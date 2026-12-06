@@ -195,3 +195,31 @@ test('sanitizeRegistryPacks keeps the legacy `heron--` owner and the empty sourc
   )
   assert.equal(sanitizeRegistryPacks(many).length, 45)
 })
+
+// ---- the tarball's unpacked size and the preview sound's path (security review, 2026-12-06) ----
+
+test('a pack tarball that unpacks past the cap is refused, not unpacked into memory', async () => {
+  const { gzipSync } = await import('node:zlib')
+  const { gunzipPack } = await import('../src/main/packRegistry')
+  const bomb = gzipSync(Buffer.alloc(4 * 1024 * 1024))
+  assert.throws(() => gunzipPack(bomb, 1024 * 1024), /unpacks to more than 1 MB/)
+  assert.equal(gunzipPack(bomb).length, 4 * 1024 * 1024)
+})
+
+test('a preview sound name that could leave the pack base is refused', async () => {
+  const { previewSoundPath } = await import('../src/main/packRegistry')
+  assert.equal(previewSoundPath('sounds/done.wav'), 'sounds/done.wav')
+  assert.equal(previewSoundPath('/sounds/done.wav'), 'sounds/done.wav')
+  for (const evil of [
+    'sounds/../../other/x.wav',
+    'sounds/%2e%2e/%2e%2e/other-repo/x.wav',
+    'sounds/.%2e/x.wav',
+    'sounds/x.wav?y=.wav',
+    'sounds/x.wav#.wav',
+    'sounds' + String.fromCharCode(92) + '..' + String.fromCharCode(92) + 'x.wav',
+    'sounds/./x.wav',
+    'sounds//x.wav'
+  ]) {
+    assert.equal(previewSoundPath(evil), null, evil)
+  }
+})
