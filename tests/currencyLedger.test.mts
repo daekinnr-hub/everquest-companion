@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { condensedInto, currencyHeld, currencyLedger, isCurrencyWindowItem } from '../src/shared/currencyLedger'
+import { currencyHeld, currencyLedger, isCurrencyWindowItem, isSilentlySpentCurrency, withoutSilentCurrency } from '../src/shared/currencyLedger'
 import { reconcile } from '../src/renderer/src/features/inventory/reconcile'
 import { computeHeldCounts, computeLogOnlyCounts } from '../src/renderer/src/features/posky/heldCounts'
 import { itemCountKey } from '../src/renderer/src/lib/itemName'
@@ -33,12 +33,12 @@ test('incoming adds, outgoing subtracts: loot in, a completed hand-in out, a des
     [loot(1, 'Wind Rune Ozah', undefined, 'currency'), loot(2, 'Wind Rune Ozah'), loot(3, 'Wind Rune Ozah', 3, 'currency'), loot(9, 'Wind Rune Ozah', 1, 'destroyed')],
     [trade(5, 'Holwin', [{ item: 'Wind Rune Ozah', count: 2 }])]
   )
-  assert.deepEqual(l['wind rune ozah'], { name: 'Wind Rune Ozah', in: 5, out: 3, held: 2, short: 0 })
+  assert.deepEqual(l['wind rune ozah'], { name: 'Wind Rune Ozah', in: 5, out: 3, held: 2, short: 0, moves: [{ ts: T + 1, n: 1 }, { ts: T + 2, n: 1 }, { ts: T + 3, n: 3 }, { ts: T + 5, n: -2 }, { ts: T + 9, n: -1 }] })
 })
 
 test('a hand-in takes only what the log saw come in; the rest is short (stock from before the oldest line)', () => {
   const l = ledger([loot(1, 'Wind Rune Kala', undefined, 'currency'), loot(9, 'Wind Rune Kala', undefined, 'currency')], [trade(5, 'Holwin', [{ item: 'Wind Rune Kala', count: 3 }])])
-  assert.deepEqual(l['wind rune kala'], { name: 'Wind Rune Kala', in: 2, out: 3, held: 1, short: 2 })
+  assert.deepEqual({ ...l['wind rune kala'], moves: undefined }, { name: 'Wind Rune Kala', in: 2, out: 3, held: 1, short: 2, moves: undefined })
 })
 
 test('a loot in the same instant as a trade folds first', () => {
@@ -47,27 +47,14 @@ test('a loot in the same instant as a trade folds first', () => {
   assert.equal(l['wind rune kala']?.short, 0)
 })
 
-test('the mote condenser: two of a tier go, one of the next comes back (its return prints no line)', () => {
-  assert.equal(condensedInto('Mote of Infinitesimal Potential'), 'Mote of Minor Potential')
-  assert.equal(condensedInto('Mote of Lesser Potential'), 'Mote of Potential')
-  assert.equal(condensedInto('Mote of Potential'), 'Mote of Major Potential')
-  assert.equal(condensedInto('Mote of Major Potential'), 'Mote of Greater Potential')
-  assert.equal(condensedInto('Fragment of Major Potential'), 'Fragment of Greater Potential')
-  assert.equal(condensedInto('Mote of Infinite Potential'), undefined, 'the top tier')
-  assert.equal(condensedInto('Wind Rune Kala'), undefined)
+test('motes and fragments are never in the ledger: upgrades spend them without a line (owner, 2026-12-06)', () => {
+  for (const n of ['Mote of Major Potential', 'Mote of Potential', 'Fragment of Infinitesimal Potential']) assert.ok(isSilentlySpentCurrency(n), n)
+  for (const n of ['Wind Rune Kala', 'Void-Touched Potential', 'Token of Reincarnation']) assert.ok(!isSilentlySpentCurrency(n), n)
   const l = ledger(
-    [loot(1, 'Mote of Infinitesimal Potential', 31, 'currency')],
-    [trade(2, 'Constructed Potential', [{ item: 'Mote of Infinitesimal Potential', count: 30 }]), trade(3, 'Constructed Potential', [{ item: 'Mote of Minor Potential', count: 14 }]), trade(4, 'Constructed Potential', [{ item: 'Mote of Lesser Potential', count: 7 }])]
+    [loot(1, 'Mote of Major Potential', 1149, 'currency'), loot(1, 'Wind Rune Kala', undefined, 'currency')],
+    [trade(2, 'Constructed Potential', [{ item: 'Mote of Major Potential', count: 118 }])]
   )
-  assert.deepEqual(l['mote of infinitesimal potential'], { name: 'Mote of Infinitesimal Potential', in: 31, out: 30, held: 1, short: 0 })
-  assert.deepEqual(l['mote of minor potential'], { name: 'Mote of Minor Potential', in: 15, out: 14, held: 1, short: 0 })
-  assert.deepEqual(l['mote of lesser potential'], { name: 'Mote of Lesser Potential', in: 7, out: 7, held: 0, short: 0 })
-  assert.equal(l['mote of potential']?.held, 3, 'seven Lesser give three: an odd one is not doubled')
-})
-
-test('the same hand-in to any other NPC returns nothing', () => {
-  const l = ledger([loot(1, 'Mote of Minor Potential', 4, 'currency')], [trade(2, 'Holwin', [{ item: 'Mote of Minor Potential', count: 4 }])])
-  assert.equal(l['mote of lesser potential'], undefined)
+  assert.deepEqual(Object.keys(l), ['wind rune kala'])
 })
 
 test('an item the log stored in your currency is counted even with a name the predicate does not know; other items never', () => {
@@ -101,13 +88,23 @@ test('Export only: a rune handed to an NPC no Sky quest names comes off (the old
   assert.equal(rows(l, t, false).net['wind rune kala'], 2, 'without the ledger: loot less Sky turn-ins only')
 })
 
-test('Export only: motes count from the ledger (they read 0 before), and a tier only the condenser gave is a row', () => {
-  const l = [loot(1, 'Mote of Major Potential', 4, 'currency')]
-  const t = [trade(2, 'Constructed Potential', [{ item: 'Mote of Major Potential', count: 4 }])]
-  const r = rows(l, t)
-  assert.equal(r.net['mote of major potential'], 0)
-  assert.equal(r.net['mote of greater potential'], 2)
-  assert.ok(r.rows.some((x) => x.key === 'mote of greater potential' && x.net === 2))
+test('every count source: a mote reads 0 from the log, never loot less hand-ins (0.1.65 said 1,057, the game 0)', () => {
+  // progressFolds.heldItemsOf hands every fold `withoutSilentCurrency(lootHistory)`; this is that input, per source
+  const counted = withoutSilentCurrency([loot(1, 'Mote of Major Potential', 1149, 'currency'), loot(2, 'Wind Rune Kala', 2, 'currency')])
+  for (const countSource of ['inventory', 'both', 'log', 'handins', 'rebaseline'] as const) {
+    const r = reconcile({
+      log: computeHeldCounts(counted),
+      inv: {},
+      lootNames: {},
+      countSource,
+      turnIns: {},
+      quests: [QUEST],
+      logOnly: computeLogOnlyCounts(counted, []),
+      currencyHeld: currencyHeld(currencyLedger(counted, [], itemCountKey))
+    })
+    assert.equal(r.net['mote of major potential'] ?? 0, 0, countSource)
+    assert.equal(r.net['wind rune kala'], 2, countSource)
+  }
 })
 
 test('the Quests tab does not take a hand-in off a ledger row twice', () => {
@@ -117,11 +114,12 @@ test('the Quests tab does not take a hand-in off a ledger row twice', () => {
   assert.deepEqual(heldFromRows([{ key: 'wind rune kala', log: 2, inv: 0, net: 2 }], 'only', hand).held, { 'wind rune kala': 1 }, 'a row the ledger did not count still owes the hand-in')
 })
 
-test('the hand-ins count source reads the same ledger for currency (the condenser return included)', () => {
-  const l = [loot(1, 'Mote of Major Potential', 4, 'currency'), loot(1, 'Sphinx Claw')]
-  const t = [trade(2, 'Constructed Potential', [{ item: 'Mote of Major Potential', count: 4 }])]
+test('the hand-ins count source reads the same ledger for currency, and no mote', () => {
+  const l = [loot(1, 'Mote of Major Potential', 4, 'currency'), loot(1, 'Sphinx Claw'), loot(1, 'Wind Rune Kala', 2, 'currency')]
+  const t = [trade(2, 'Constructed Potential', [{ item: 'Mote of Major Potential', count: 4 }]), trade(3, 'Dason Goldblade', [{ item: 'Wind Rune Kala', count: 1 }])]
   const held = computeLogOnlyCounts(l, t).held
-  assert.equal(held['mote of greater potential'], 2)
-  assert.equal(held['mote of major potential'], 0)
+  assert.equal(held['mote of greater potential'], undefined)
+  assert.equal(held['mote of major potential'], undefined)
+  assert.equal(held['wind rune kala'], 1)
   assert.equal(held['sphinx claw'], 1)
 })

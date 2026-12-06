@@ -43,7 +43,7 @@ import type { LootEvent, TurnInEvent } from '@shared/types'
 // does not.
 import { isDestroyed } from '../../../../shared/lootDisposition'
 import { itemCountKey } from '../../lib/itemName'
-import { currencyLedger } from '../../../../shared/currencyLedger'
+import { currencyLedger, isSilentlySpentCurrency } from '../../../../shared/currencyLedger'
 
 /**
  * Fold loot history into held counts keyed by the normalized counting key.
@@ -257,8 +257,9 @@ export function computeLogOnlyCounts(
     foldLootRow(held, e, () => true)
   }
   while (j < turnIns.length) take(turnIns[j++])
-  // a currency item reads the one currency ledger (shared/currencyLedger.ts): the same in and out, plus the mote
-  // condenser's return the log never prints (2026-12-06)
+  // a currency item reads the one currency ledger (shared/currencyLedger.ts): the same in and out; a silently spent
+  // one (motes, fragments: upgrades print nothing) is not counted from the log at all (owner, 2026-12-06)
   for (const [k, r] of Object.entries(currencyLedger(lootHistory, turnIns, itemCountKey))) held[k] = r.held
-  return { held, givenTo }
+  const counted = Object.fromEntries(Object.entries(held).filter(([k]) => !isSilentlySpentCurrency(k)))
+  return { held: counted, givenTo }
 }

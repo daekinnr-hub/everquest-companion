@@ -503,6 +503,12 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
   }
 }
 
+/** What the Loot tab's Currencies table reads: the loot rows, the settled trades and the progress store. */
+export function useCurrencyInputs(): { lootHistory: LootEvent[]; trades: readonly TurnInEvent[]; progress: ProgressState | null } {
+  const { lootHistory, ledger, progress } = useProgressCore()
+  return { lootHistory, trades: ledger.trades, progress }
+}
+
 /** The reconciled inventory for a surface that shows no quest (the Loot ledger). */
 export function useInventoryRows(): InventoryRowsState {
   const { lootHistory, inventoryRows, countSource, setCountSource, reloadInventory, inventoryInfo } = useProgressCore()

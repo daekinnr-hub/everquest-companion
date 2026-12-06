@@ -756,6 +756,20 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   the corpse.` 31,605 / 34,271, a merchant sale 2,084 / 2,129, an NPC's coin reward 1,533 / 3,572, `You receive <coin>.`
   with no source 11 / 7; out `You purchased N X from M for ...` 968 / 1,705 and `You give N silver to the merchant.` 0 / 1.
   Coin handed over in a trade prints nothing, and no line states a coin balance.
+- **The ledger against the currency window (2026-12-06, the owner's window screenshots at 13:00 AST against his archives
+  Aug 12 to Dec 6 plus the live log; the two `2026-08-12_to_2026-10-06` archives overlap, read the `_2` one only).**
+  Wind Runes, window / looted less handed in (a plain line count, no refusal settling): Azia 7/7, Beza 12/12, Caza
+  10/9, Dena 6/6, Ena 16/16, Fana 5/5, Geza 6/6, Heda 13/13, Izah 14/13, Jaka 18/18, Kala 16/16, Lena 12/12, Meda
+  11/11, Neza 13/13, Ozah 13/13; total 172/170 (278 looted, 108 handed in). Izah: the 2026-09-20 Holwin trade
+  returned a wrong rune ("You must turn in all quest items at once", then a refusal), which the app's
+  `settleRefusals` already puts right. Caza: 2026-09-16 00:10:24 `You offered 1 Wind Rune Caza to Wizard Schrock.`,
+  then the bank opened (`Chest told you, 'Welcome to my bank!'`), then the same rune offered again at 00:11:00 and the
+  trade completed: the engine keeps both offers (5-minute window), so the app reads one low. Only 4 trades in the
+  whole log had a bank window open inside them, 1 with a re-offer, so no rule was written for it. Motes and fragments,
+  window / ledger with the condenser model: Mote of Major Potential 0/1,056 (1,149 looted, 118 to the condenser, 25
+  back), Mote of Potential 0/164, Mote of Infinitesimal 1/301, Lesser 3/100, Minor 1/125, Superior 1/13, Greater
+  0/126; Fragment of Infinitesimal 13/50, Major 2/69, Superior 1/12, Ascendant 1/2. Upgrades spend them silently, so
+  no log count of them is kept. `You have been given: Void-Touched Potential` 48 lines; the export held 3.
 - **Achievements:** the dump holds what the window shows, following its Show/Complete checkboxes.
   `General: Keys` and `EverQuest: Keys` are printed twice.
 

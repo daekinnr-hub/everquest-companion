@@ -27,6 +27,17 @@ fn crawl_completions_and_token_steps_are_columns() {
     assert_eq!(s["crawlTs"], json!([9000]));
     assert_eq!(s["tokenTs"], json!([2000, 9000, 9000]));
     assert_eq!(s["tokenStep"], json!(["assigned", "updated", "given"]));
+    assert!(s.get("voidTs").is_none(), "no void mote given: no column");
+}
+
+#[test]
+fn each_void_mote_given_is_a_row() {
+    let s = fold(&[
+        r#"{"kind":"itemReceived","seq":1,"ts":4000,"raw":"[x] You have been given: Void-Touched Potential","item":"Void-Touched Potential","via":"given"}"#,
+        r#"{"kind":"itemReceived","seq":2,"ts":5000,"raw":"[x] You have been given: Encoded Missive","item":"Encoded Missive","via":"given"}"#,
+        r#"{"kind":"itemReceived","seq":3,"ts":7000,"raw":"[x] You have been given: Void-Touched Potential","item":"Void-Touched Potential","via":"given"}"#,
+    ]);
+    assert_eq!(s["voidTs"], json!([4000, 7000]));
 }
 
 #[test]

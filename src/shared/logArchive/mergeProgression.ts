@@ -59,7 +59,8 @@ const OPTIONAL_GROUPS: readonly { cols: readonly string[]; cap: number }[] = [
   { cols: ['coinTs', 'coinCopper', 'coinSold'], cap: 20_000 },
   { cols: ['deathTs', 'deathKiller'], cap: 4_000 },
   { cols: ['crawlTs'], cap: 4_000 },
-  { cols: ['tokenTs', 'tokenStep'], cap: 4_000 }
+  { cols: ['tokenTs', 'tokenStep'], cap: 4_000 },
+  { cols: ['voidTs'], cap: 4_000 }
 ]
 
 /**
