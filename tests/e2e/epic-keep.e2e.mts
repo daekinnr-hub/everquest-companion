@@ -14,7 +14,7 @@
  */
 
 import type { Page } from 'playwright-core'
-import { buildIfStale, check, dumpArtifacts, failures, reportRun, settle } from './appHarness.mjs'
+import { buildIfStale, check, dumpArtifacts, failures, pickSkyCountSource, reportRun, settle } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture, type FixtureLog } from './logFixture.mjs'
 
@@ -32,6 +32,20 @@ const stored = (page: Page): Promise<{ on?: boolean; offEpics?: string[] }> =>
       return {}
     }
   })
+
+/**
+ * Held counts default to the export only (owner, 2026-12-06), so a looted item not yet exported reads 0 held. This spec is
+ * about the Keep note's words, so it counts the loot too: Both, still offered on the Sky tab (the one stored pick).
+ */
+async function stepCountBoth(page: Page): Promise<boolean> {
+  await page.click('[data-testid="nav-posky"]', { timeout: 30_000 })
+  const bar = await page.waitForSelector('[data-testid="posky-count-source"]', { timeout: 60_000 }).then(
+    () => true,
+    () => false
+  )
+  if (!check('the Sky tab opens on its Count items from pick', bar)) return false
+  return pickSkyCountSource(page, 'both')
+}
 
 async function stepWarnsWithoutPlan(page: Page, log: FixtureLog): Promise<void> {
   log.append("--You have looted a Head of Sir Edwin Motte from Sir Edwin Motte's corpse.--")
@@ -83,7 +97,7 @@ async function main(): Promise<void> {
   })
   try {
     await page.waitForSelector('[data-testid="nav-overview"]', { timeout: 60_000 })
-    await stepWarnsWithoutPlan(page, log)
+    if (await stepCountBoth(page)) await stepWarnsWithoutPlan(page, log)
     if (await stepFold(page)) {
       await stepChoice(page)
       await stepQuietWhenOff(page, log)
