@@ -152,6 +152,8 @@ export interface ProgressionSnap {
   /** the reincarnation token's task lines, and `given` for the token itself, by second */
   tokenTs?: number[]
   tokenStep?: string[]
+  /** each `You have been given: Void-Touched Potential` (a weekly raid task's void mote; engine since 2026-12-06) */
+  voidTs?: number[]
 
   // --- coin received and your deaths, capped like the columns above. Optional so a snapshot
   // built without them (a test literal, the delta reducer) reads as none. ---

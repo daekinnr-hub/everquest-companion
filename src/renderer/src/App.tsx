@@ -35,7 +35,7 @@ import { loadMobCatalog } from './features/mobs/mobCatalog'
 // The Sky tab names each item's droppers from the mob catalog, which is off the boot path
 // (features/mobs/mobCatalog.ts): the tab opens once both are in, so it never draws without them.
 const PoskyView = lazyView(async () => (await Promise.all([import('./features/posky/PoskyView'), loadMobCatalog()]))[0])
-const LootView = lazyView(() => import('./features/loot/LootView'))
+const LootView = lazyView(() => import('./features/loot/LootTabs'))
 const LevelingTabs = lazyView(() => import('./features/leveling/LevelingTabs'))
 const SkillsTab = lazyTab('skills', async () => (await import('./features/skills/SkillsView')).SkillsTab)
 const AaTab = lazyTab('aa', async () => (await import('./features/aa/AaView')).AaTab)

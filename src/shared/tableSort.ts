@@ -45,6 +45,8 @@ export const TABLE_SORT_KEYS = {
   itemZones: 'eq.loot.itemZones.sort',
   lootFlat: 'eq.loot.flat.sort',
   lootEngine: 'eq.loot.engine.sort',
+  // the Loot tab's Currencies section (2026-12-06)
+  lootCurrencies: 'eq.loot.currencies.sort',
   macrosGameNow: 'eq.macros.gameNow.sort',
   skyCleanup: 'eq.sky.cleanup.sort',
   skyQuestItems: 'eq.sky.questItems.sort',

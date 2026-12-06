@@ -1,0 +1,15 @@
+# loot-currencies: what was asked for
+
+Every request this feature has taken, newest at the bottom. Read it before changing the feature;
+nothing listed here is removed or narrowed without the owner's word (RULES.md, rule 19).
+
+The Loot tab's Currencies section: every item of the game's Storage > Currencies window, the tokens the
+inventory export holds, and the void mote, each with its count and where the count came from. Related:
+the currency ledger row of 2026-12-06 in sky-rune-count.md.
+
+| Date | Asked by | The ask | Status |
+| --- | --- | --- | --- |
+| 2026-12-06 | owner, after 0.1.65 said 1,057 Mote of Major Potential | "the runes and mote of major potential calculation is extreamly wrong, i have maybe 2 to 10 motes. The change is flawed beyond belief". Motes are spent on "spell and gear upgrades" | built (`currencies-1206`): motes and fragments come off the currency ledger and are never counted from the log under any count source (`isSilentlySpentCurrency`, `withoutSilentCurrency` in shared/currencyLedger.ts; the mote condenser model is gone with them). Wind Runes stay on the ledger: the owner's window that day matched it on 13 of 15 runes (MEASURED.md) |
+| 2026-12-06 | owner, with seven screenshots of the currency window and three token windows | "we add currencies tab to the loot. This tab lists everything that normally shows up in the currencies tab, and also, class/race/reincarnation tokens" | built (`currencies-1206`): Loot gets "Ledger \| Currencies" (features/loot/LootTabs.tsx, CurrenciesView.tsx; rules in shared/currencyWindow.ts). Rows: 15 Wind Runes, 10 mote tiers, 10 fragment tiers, Tokens of Reclamation, Expedient Delivery Vouchers, then Token of Reincarnation, Dungeon Crawlers and Void-Touched Reincarnation Tokens, Primary Class, Race and Deity Unlock Tokens, Void-Touched Potential. Each row: count, From (Screen read, Log: looted less handed in, Inventory export, Export + log (estimate), Unknown with what to do), When. A mote or fragment no read has seen is "?" (Unknown) |
+| 2026-12-06 | owner, same message | "we can update this data by the people using the snapshot button on the even log (or taking an image) ... if their currencies tab is open we take an inventory of it as best we can, only updating what we see" | store built (`currencies-1206`): reads are kept per character, a read replaces only the rows it saw, an older read never over a newer (loot/currencyReads.ts, useCurrencyReads.ts); a rune's read adds the ledger's moves after it, a mote's read stands until the next. The screen reader itself: piece 2, not built yet |
+| 2026-12-06 | owner, same message | "there should be a way i'd hope to calculate void motes based on completing the weekly raids (3 max per week)" | built (`currencies-1206`): the engine's `progression` keeps each `You have been given: Void-Touched Potential` (`voidTs`, merged across archives); the row says "This week: N of 3 from the weekly raids" since the lockout reset (Tuesday 08:00 Pacific, bosses/lockout.ts), and held is the export plus the given lines since it, at most 3, marked an estimate because spending one prints nothing |

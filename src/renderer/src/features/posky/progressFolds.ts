@@ -24,7 +24,7 @@ import { countTurnIns, settleRefusals } from './turnInCelebration'
 // Relative value imports, per the repo's node-tested-module rule (useProgress.ts says why).
 import { rejectedTurnIns, resolveTurnIns, withoutRejected, type QuestTurnIns, type TurnInInstants } from '../../../../shared/questTurnIns'
 import { itemOverrideInstants, itemOverridesByKey, sanitizeItemOverrides } from '../../../../shared/itemOverrides'
-import { currencyHeld, currencyLedger } from '../../../../shared/currencyLedger'
+import { currencyHeld, currencyLedger, withoutSilentCurrency } from '../../../../shared/currencyLedger'
 
 const EMPTY_TRADES: TurnInEvent[] = []
 
@@ -74,6 +74,7 @@ const HELD = {
   destroyedSinceDump: { last: null } as Kept<Record<string, number>>,
   destroyedSinceOverride: { last: null } as Kept<Record<string, number>>,
   currency: { last: null } as Kept<Record<string, number>>,
+  counted: { last: null } as Kept<LootEvent[]>,
   reconcile: { last: null } as Kept<ReturnType<typeof reconcile>>
 }
 
@@ -124,7 +125,11 @@ export function heldItemsOf(x: {
   /** every completed trade the log shows, for the `handins` count (fork issue #2) */
   trades: readonly TurnInEvent[]
 }): HeldItems {
-  const { lootHistory, progress, countSource, turnIns, detectedTurnIns, overrides, trades } = x
+  const { progress, countSource, turnIns, detectedTurnIns, overrides, trades } = x
+  // NO HELD COUNT READS A SILENTLY SPENT CURRENCY'S LOOT (owner, 2026-12-06): motes and fragments go into spell and
+  // gear upgrades without a log line, so their loot rows are dropped here for every count source and they read the
+  // export (which never holds them) or a screen read. The drop recency below still sees every row.
+  const lootHistory = kept(HELD.counted, [x.lootHistory], () => withoutSilentCurrency(x.lootHistory))
   const logCounts = kept(HELD.logCounts, [lootHistory], () => computeHeldCounts(lootHistory))
   const logOnly = kept(HELD.logOnly, [countSource, lootHistory, trades], () =>
     countSource === 'handins' ? computeLogOnlyCounts(lootHistory, trades) : undefined
@@ -132,7 +137,7 @@ export function heldItemsOf(x: {
   const lootNames = kept(HELD.lootNames, [lootHistory], () => deriveLootNames(lootHistory))
   // Per-item drop recency, same counting key as the held counts — the whole plumbing the
   // "most recent drop" sort needs, folded from the loot history that is already here.
-  const lastLootedAt = kept(HELD.lastLootedAt, [lootHistory], () => computeLastLootedAt(lootHistory))
+  const lastLootedAt = kept(HELD.lastLootedAt, [x.lootHistory], () => computeLastLootedAt(x.lootHistory))
   // THE TWO FORWARD WINDOWS (JOS-186). Each is the same loot fold over fewer rows: what has
   // dropped since the dump was generated, and what has dropped since each hand statement was made.
   //
@@ -166,7 +171,7 @@ export function heldItemsOf(x: {
     computeDestroyedAfterPerKey(lootHistory, itemOverrideInstants(overrides))
   )
   // THE CURRENCY LEDGER (owner, 2026-12-06: "LEDGER counted (INCOMING vs OUTGOING)"): loot in, completed trades and
-  // destroys out, the mote condenser's silent return in. Read by the reconcile under `inventory` for the items no
+  // destroys out (Wind Runes; never motes or fragments, shared/currencyLedger.ts). Read by the reconcile under `inventory` for the items no
   // export holds, so the Sky tab, the Quests tab and the Loot ledger show its one number.
   const currencyHeldNow = kept(HELD.currency, [lootHistory, trades], () => currencyHeld(currencyLedger(lootHistory, trades, itemCountKey)))
   // Reconcile held items (log + inventory), subtracting anything consumed by quests that have
