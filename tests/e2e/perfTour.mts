@@ -11,7 +11,9 @@
  *   run     --versions <label=dir,label=dir,...> --install <staged install> --logs <pristine Logs>
  *           --out <results dir> [--runs 3] [--idle 120] [--settle 10] [--passes 2]
  *           Rounds of every version, the order rotated each round so drift lands on all of them.
- *           One JSON per launch in --out.
+ *           One JSON per launch in --out. `--warmup <label>` instead makes one launch of that version
+ *           and keeps the Logs it leaves as `<logs>-<label>` (an archive refreshed for a version that
+ *           captures a module the owner's segments lack), which later runs of it start from.
  *   report  --out <results dir> --after <label> --base <label,label> [--md <file>]  (perfTourReport.mts)
  *
  * ONE LAUNCH: the staged install's `Logs` is replaced by a fresh copy of the pristine one (the live
@@ -168,7 +170,9 @@ function gameRunning(): boolean {
  * stamped as written by `version`. The owner's segments carry the version that last wrote them, and
  * a launch of any other version refolds every one of them (`refreshLackingHistories`, once per
  * update). Stamped, each version meets its archive as it does from its second launch on: the steady
- * state. A refresh that still runs (a module the segments lack) shows as `archiveRefresh`.
+ * state. A refresh that still runs (the version captures a module the segments lack) shows as
+ * `archiveRefresh`; for such a version, `<logs>-<label>` (when it exists) is used instead: the pristine
+ * Logs after one warm-up launch of that version refreshed them (`--warmup <label>`).
  */
 async function freshLogs(install: string, pristine: string, version: string): Promise<void> {
   const logs = join(install, 'Logs')
@@ -229,7 +233,8 @@ async function timeline(app: ElectronApplication, t0: number): Promise<{ page: P
 }
 
 async function runOnce(v: Version, round: number, opts: { install: string; logs: string; idle: number; settle: number; passes: number }): Promise<Record<string, unknown>> {
-  await freshLogs(opts.install, opts.logs, treeVersion(v.tree))
+  const own = `${opts.logs}-${v.label}`
+  await freshLogs(opts.install, existsSync(own) ? own : opts.logs, treeVersion(v.tree))
   const userData = seededUserData()
   const b = treeBuild(v.tree)
   const game = gameRunning()
@@ -281,6 +286,13 @@ async function runAll(): Promise<void> {
   const opts = { install: arg('install'), logs: arg('logs'), idle: Number(arg('idle', '120')), settle: Number(arg('settle', '10')), passes: Number(arg('passes', '2')) }
   if (versions.length === 0 || out === '' || opts.install === '' || opts.logs === '') throw new Error('perfTour run: --versions, --out, --install and --logs are required')
   mkdirSync(out, { recursive: true })
+  const warm = versions.find((v) => v.label === arg('warmup'))
+  if (warm !== undefined) {
+    // One launch that refreshes the archive for this version, kept as its own pristine Logs.
+    await runOnce(warm, 0, opts)
+    cpSync(join(opts.install, 'Logs'), `${opts.logs}-${warm.label}`, { recursive: true })
+    return
+  }
   const runs = Number(arg('runs', '3'))
   for (let round = 1; round <= runs; round++) {
     const order = versions.map((_, i) => versions[(i + round - 1) % versions.length])

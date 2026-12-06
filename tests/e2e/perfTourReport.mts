@@ -49,7 +49,8 @@ const fmt = (s: Stat | null, digits = 0): string => (s === null ? 'n/a (not in t
 
 /** after against base: '' when either is missing. */
 function verdict(after: Stat | null, base: Stat | null, floor: number): string {
-  if (after === null || base === null || base.med === 0) return ''
+  if (after === null || base === null) return ''
+  if (Math.max(after.med, base.med) < floor) return 'both negligible'
   const pct = (100 * (after.med - base.med)) / base.med
   const sign = pct >= 0 ? '+' : ''
   const big = pct > 10 && after.med - base.med > Math.max(floor, after.h + base.h)
@@ -68,6 +69,23 @@ function loadRuns(dir: string): Map<string, Run[]> {
 
 interface Metric { name: string; get: (r: Run) => number | null | undefined; digits?: number; floor: number }
 
+const gap = (a: number | undefined, b: number | undefined): number | null => (a === undefined || b === undefined ? null : a - b)
+const visitMs = (r: Run, stop: string, visit: number): number => r.tour.stops.find((x) => x.stop === stop && x.visit === visit)?.ms ?? 0
+
+/** The stops every run of every version measured: the fair base for a tour total across versions. */
+function commonStops(by: Map<string, Run[]>, visit: number): string[] {
+  const runs = [...by.values()].flat()
+  const first = runs[0]?.tour.stops.filter((x) => x.visit === visit).map((x) => x.stop) ?? []
+  return first.filter((stop) => runs.every((r) => r.tour.stops.some((x) => x.stop === stop && x.visit === visit)))
+}
+
+function commonTotals(by: Map<string, Run[]>): Metric[] {
+  return [1, 2].map((visit) => {
+    const stops = commonStops(by, visit)
+    return { name: `Tour, the ${String(stops.length)} stops every version has, visit ${String(visit)} (sum ms)`, get: (r: Run) => stops.reduce((n, st) => n + visitMs(r, st, visit), 0), floor: 500 }
+  })
+}
+
 const idleOf = (r: Run, type: string, k: 'cpuPct' | 'wsMb' | 'writeMb'): number => r.idle.filter((p) => p.type === type).reduce((n, p) => n + p[k], 0)
 const idleAll = (r: Run, k: 'cpuPct' | 'wsMb' | 'writeMb'): number => r.idle.reduce((n, p) => n + p[k], 0)
 const stateFiles = (r: Run): { n: number; mb: number } => {
@@ -84,6 +102,7 @@ const TOTALS: Metric[] = [
   { name: 'Launch: fold landed (ms)', get: (r) => r.launch.foldLanded, floor: 1000 },
   { name: 'Launch: serving (ms)', get: (r) => r.launch.serving, floor: 1000 },
   { name: 'Launch: Overview ready (ms)', get: (r) => r.launch.overviewReady, floor: 1000 },
+  { name: 'Overview ready after serving (ms)', get: (r) => gap(r.launch.overviewReady, r.launch.serving), floor: 1000 },
   { name: 'Engine scan, its own clock (ms)', get: (r) => r.fold?.scanMs, floor: 500 },
   { name: 'Engine spell DB (ms)', get: (r) => r.fold?.spellDbMs, floor: 100 },
   { name: 'Engine peak working set (MB)', get: (r) => r.enginePeakMb, floor: 20 },
@@ -119,7 +138,7 @@ function header(labels: string[], extra: string[]): string[] {
 
 function totalsTable(by: Map<string, Run[]>, labels: string[], after: string, bases: string[]): string[] {
   const out = header(labels, bases.map((b) => `${after} vs ${b}`))
-  for (const m of TOTALS) {
+  for (const m of [...TOTALS, ...commonTotals(by)]) {
     const s = new Map(labels.map((l) => [l, stat((by.get(l) ?? []).map(m.get))]))
     const cells = labels.map((l) => fmt(s.get(l) ?? null, m.digits))
     const vs = bases.map((b) => verdict(s.get(after) ?? null, s.get(b) ?? null, m.floor))
