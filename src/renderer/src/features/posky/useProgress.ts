@@ -311,6 +311,18 @@ interface TurnInLedger extends TurnInActions {
 }
 
 
+/** The log's turn-in writes in flight, quest key → the instants sent (joined by `,`), one map per window. */
+const persisting = new Map<string, string>()
+
+/** Write one quest's detected turn-ins, marked in flight until main answers. */
+function persistTurnIns(key: string, instants: number[]): Promise<ProgressState> {
+  const sent = instants.join(',')
+  persisting.set(key, sent)
+  return window.eq.setQuestTurnIns(key, instants).finally(() => {
+    if (persisting.get(key) === sent) persisting.delete(key)
+  })
+}
+
 /**
  * THE TURN-IN LEDGER (JOS-131), split out of `useProgress` because that hook was at its measured
  * factoring ceiling and because this is one subject: where turn-in counts come from, when they
@@ -376,9 +388,11 @@ function useTurnInLedger(
     // completion: the log is re-scanned per character epoch and logs get truncated, and a
     // turn-in the log can no longer show still happened. The write settles because the merge is
     // idempotent — once stored, `turnInsToPersist` has nothing left to say.
-    const pending = turnInsToPersist(progress, turnIns.instants)
+    // Each write's push re-runs this effect before the rest of the batch lands; a write already in
+    // flight is not sent again (version benchmark 2026-12-06: N quests cost N + (N-1) + ... writes).
+    const pending = turnInsToPersist(progress, turnIns.instants, persisting)
     if (pending.length === 0) return
-    void Promise.all(pending.map((p) => window.eq.setQuestTurnIns(p.key, p.instants))).then(
+    void Promise.all(pending.map((p) => persistTurnIns(p.key, p.instants))).then(
       (results) => {
         if (results.length) setProgress(results[results.length - 1])
       }

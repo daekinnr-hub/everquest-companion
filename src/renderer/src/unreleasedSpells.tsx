@@ -7,16 +7,17 @@
 // already (`SpellDrill`'s own header records the move). So the view test lives here, App gains one
 // line, and the whole area is one import away from being deleted or graduated.
 
-import { type JSX, Suspense, lazy } from 'react'
+import { type JSX, Suspense } from 'react'
+import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import type { View } from './appViews'
 // The notice that stays up while the client's spell file is missing (owner, 2026-11-23). Small and
 // eager, outside the lazy views, so it is drawn above whichever of the three is open.
 import SpellTableNoticeFrame from './features/spells/SpellTableNotice'
 
-const LazySpellbook = lazy(() => import('./features/spells/SpellbookView'))
-const LazyUpgrades = lazy(() => import('./features/spells/SpellUpgradesView'))
-const LazyLines = lazy(() => import('./features/spells/SpellLinesView'))
+const LazySpellbook = lazyView(() => import('./features/spells/SpellbookView'))
+const LazyUpgrades = lazyView(() => import('./features/spells/SpellUpgradesView'))
+const LazyLines = lazyView(() => import('./features/spells/SpellLinesView'))
 
 /**
  * Whichever Spells-area view is on screen, or nothing at all on any other view.

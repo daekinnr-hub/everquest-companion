@@ -34,20 +34,50 @@ import { questKey } from './keys'
  */
 export function countTurnIns(turnIns: readonly TurnInEvent[], quests: PoskyQuest[]): TurnInInstants {
   const out: TurnInInstants = {}
+  const byGiver = questsByGiver(quests)
   for (const t of turnIns) {
-    const npc = t.npc.toLowerCase()
+    // Only the quests this NPC gives can match (version benchmark 2026-12-06: every turn-in against
+    // every Sky quest held the main window for seconds after launch).
+    const candidates = byGiver.get(t.npc.toLowerCase())
+    if (candidates === undefined) continue
     // What the trade really took: a cancelled or refused offer is no turn-in anywhere (owner,
     // 2026-10-23). A row from before `given` existed keeps its offers as listed.
     const taken = t.given?.map((g) => g.item) ?? t.items
     const offered = new Set(taken.map((i) => itemCountKey(i)))
-    for (const q of quests) {
-      if (q.giver?.toLowerCase() !== npc) continue
-      if (q.items.length > 0 && q.items.every((it) => offered.has(itemCountKey(it.name)))) {
-        ;(out[questKey(q)] ??= []).push(t.ts)
-      }
+    for (const q of candidates) {
+      if (q.itemKeys.every((k) => offered.has(k))) (out[q.key] ??= []).push(t.ts)
     }
   }
   return out
+}
+
+/** One quest as the matcher reads it: its key and the counting keys of every item it requires. */
+interface GiverQuest {
+  key: string
+  itemKeys: string[]
+}
+
+const BY_GIVER = new WeakMap<readonly PoskyQuest[], Map<string, GiverQuest[]>>()
+
+/**
+ * The quests keyed by their giver's lower-cased name, each giver's list in the quests' own order (so
+ * the instants land in the order the old every-quest walk pushed them). A quest with no giver or no
+ * items never matched and is left out. Built once per quest list.
+ */
+function questsByGiver(quests: readonly PoskyQuest[]): Map<string, GiverQuest[]> {
+  const known = BY_GIVER.get(quests)
+  if (known !== undefined) return known
+  const index = new Map<string, GiverQuest[]>()
+  for (const q of quests) {
+    if (q.giver == null || q.items.length === 0) continue
+    const giver = q.giver.toLowerCase()
+    const entry = { key: questKey(q), itemKeys: q.items.map((it) => itemCountKey(it.name)) }
+    const list = index.get(giver)
+    if (list === undefined) index.set(giver, [entry])
+    else list.push(entry)
+  }
+  BY_GIVER.set(quests, index)
+  return index
 }
 
 /** The rows with each refusal on the item it really handed back (`shared/turnInRefusals.ts`). */

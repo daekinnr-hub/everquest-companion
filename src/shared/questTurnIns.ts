@@ -189,13 +189,15 @@ export function resolveTurnIns(
  */
 export function turnInsToPersist(
   progress: Pick<ProgressState, 'questTurnIns' | 'completedQuests'> | null,
-  merged: TurnInInstants
+  merged: TurnInInstants,
+  /** quest key → the instants (joined by `,`) of a write already on its way: not sent again */
+  inFlight?: ReadonlyMap<string, string>
 ): { key: string; instants: number[] }[] {
   const stored = storedTurnIns(progress)
   const out: { key: string; instants: number[] }[] = []
   for (const [key, instants] of Object.entries(merged)) {
     const have = stored[key] ?? []
-    if (instants.length > have.length) out.push({ key, instants })
+    if (instants.length > have.length && inFlight?.get(key) !== instants.join(',')) out.push({ key, instants })
   }
   return out
 }

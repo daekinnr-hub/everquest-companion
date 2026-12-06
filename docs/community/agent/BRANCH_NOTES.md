@@ -3749,6 +3749,41 @@ where i came from always right?" Cause: a tab is unmounted on every tab switch; 
   mouse button. Unit: filters remembered, reset and dirty, `sameValue` (`viewHistory.test.mts`),
   `altArrow` (`mouseBack.test.mts`), every filter tab draws the button (`viewHistoryTabs.test.mts`).
 
+## Lazy tabs and the launch's turn-in walk (2026-12-06, branch `perf-fixes-1206`; requirements/perf-tab-switch.md, perf-main-stall.md)
+
+- LAW: a tab or view loaded on first use goes through `lazyView` (or `lazyTab`, built on it) from
+  `src/renderer/src/lazyTab.tsx`, never a bare `lazy(…)`. Two React 19 facts make a bare one slow: a
+  `lazy` suspends on its first render even when its module is already loaded (its initializer waits
+  on a promise), and once a Suspense fallback is shown React keeps it on screen at least 300 ms
+  (`FALLBACK_THROTTLE_MS`). That was the version benchmark's +300 ms on every first visit since 0.1.64
+  (audits/2026-12-06-version-benchmark.md). `lazyView` keeps each loader, `preloadLazyViews` fetches
+  them one per `requestIdleCallback` once the engine phase is past `starting`/`folding` (App mounts
+  `preloadLazyViewsOnceEngineUp`), and a loaded module is handed to React through a thenable that
+  calls back at once, so the first visit after the preload never suspends. The boot chunk is
+  unchanged. Overlays and always-mounted watchers keep a plain `lazy`: they mount at launch anyway.
+- Not built: `startTransition` around the nav's switch (would keep the old tab up while a chunk not
+  yet preloaded loads). A click in the first seconds after the engine answers can still meet the
+  300 ms hold.
+- The turn-in match (`countTurnIns`, `features/posky/turnInCelebration.ts`) looks up the quests by
+  giver (an index built once per quest list) instead of walking every Sky quest per turn-in, and
+  `turnInLedgerOf` keys it on the trades alone (`rejected` is rebuilt on every progress push).
+  `tests/turnInCountIndex.test.mts` keeps the old walk as the reference: same answer, key and instant
+  order included, and the same celebrations.
+- The launch's writes of the log's turn-ins (`useTurnInLedger`, the always-mounted watch): each
+  write's `onProgress` push re-ran the effect before the rest of the batch landed, so N quests sent
+  N + (N-1) + ... `setQuestTurnIns`, each copying the whole progress store three times on main. A
+  write in flight is now skipped (`turnInsToPersist`'s `inFlight`). Main's three copies per write
+  (`getProgress`, `setProgress`, the cache's `set`) are left: `setProgress` is the one write path
+  into `byCharacter` by design.
+- Measured with `tests/e2e/perfTour.mts` on copies of the owner's data (2026-12-06, trunk `14fa8c968`
+  against the branch, same engine binary, 2 rounds plus 1 with the CPU counters): Overview ready
+  13.0-13.5 s to 2.0-2.3 s from launch (11.6-12.0 s to 0.6 s after the engine serves); renderer CPU
+  launch to settled 27.7 s to 3.4 s, main 9.9 s to 4.8 s; first visits Combat 351 to 46 ms, Skills 334
+  to 24, Alerts 351 to 45, Gear 630 to 320, all first visits 14.5 to 5.5 s; second visits the same.
+  The harness now records `cpuToSettledRendererS`/`cpuToSettledMainS` and the main window's long
+  tasks after serving. TRAP: the long tasks miss the old stall (68 ms in both builds): it was many
+  tasks under 50 ms each (one walk per progress push), so read the CPU counters for that kind.
+
 ## Open items with no feature area yet
 
 - The Recommended tab ignores layer-3 era derivations on purpose (`progressionPlan.ts`

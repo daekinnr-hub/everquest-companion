@@ -5,12 +5,13 @@
 // `PlainView` is one branch per view and sits at a measured complexity ceiling, so this component
 // is rendered UNCONDITIONALLY there and answers `null` for every view but its own.
 
-import { type JSX, Suspense, lazy } from 'react'
+import { type JSX, Suspense } from 'react'
+import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import type { View } from './appViews'
 import type { AppRouting } from './appRouting'
 
-const LazyFactionsView = lazy(() => import('./features/factions/FactionsView'))
+const LazyFactionsView = lazyView(() => import('./features/factions/FactionsView'))
 
 /** The Factions tab — nothing at all on any other view. It takes
  *  the app's router whole (the SpellDrill contract) and hands the tab the three doors its
