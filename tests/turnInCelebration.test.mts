@@ -216,3 +216,31 @@ test('a completed hand-in still credits, from `given` and from an older row with
   )
   assert.deepEqual(detected[questKey(monkFists)], [1, 2])
 })
+
+// ---- runs per trade (numbers review, 2026-12-06): a trade carrying two runs' items is two runs ----
+
+const synthetic: PoskyQuest = {
+  className: 'Test',
+  name: 'Four Bones',
+  giver: 'Bone Collector',
+  items: [{ name: 'Bone Chips', who: [], where: '', count: 4 }],
+  source: 'x'
+}
+
+test('a trade handing over twice what one run needs counts two runs', () => {
+  const t: TurnInEvent = { ts: 10, npc: 'Bone Collector', items: ['Bone Chips'], given: [{ item: 'Bone Chips', count: 8 }] }
+  assert.deepEqual(countTurnIns([t], [synthetic]), { [questKey(synthetic)]: [10, 10] })
+})
+
+test('separate offer lines add up: 4 + 4 single offers are two runs, 4 + 3 is one', () => {
+  const lines = (n: number): TurnInEvent['given'] => Array.from({ length: n }, () => ({ item: 'Bone Chips', count: 1 }))
+  const eight: TurnInEvent = { ts: 20, npc: 'Bone Collector', items: [], given: lines(8) }
+  const seven: TurnInEvent = { ts: 30, npc: 'Bone Collector', items: [], given: lines(7) }
+  assert.equal(countTurnIns([eight], [synthetic])[questKey(synthetic)]?.length, 2)
+  assert.equal(countTurnIns([seven], [synthetic])[questKey(synthetic)]?.length, 1)
+})
+
+test('a completed trade with fewer than the wiki count still counts once, as before', () => {
+  const t: TurnInEvent = { ts: 40, npc: 'Bone Collector', items: ['Bone Chips'], given: [{ item: 'Bone Chips', count: 1 }] }
+  assert.deepEqual(countTurnIns([t], [synthetic]), { [questKey(synthetic)]: [40] })
+})
