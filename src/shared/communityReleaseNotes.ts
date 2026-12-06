@@ -65,6 +65,9 @@ export const COMMUNITY_RELEASE_NOTES: readonly CommunityRelease[] = [
             "text": "A screen whose answer timed out asks once more by itself."
           },
           {
+            "text": "Tabs open without the loading pause (Combat, Skills and others in under 50 ms on a first visit), and the window no longer stalls for several seconds after launch while it counts Sky turn-ins."
+          },
+          {
             "text": "Pet Den sub-tabs switch up to 5 times faster."
           }
         ]
