@@ -17,9 +17,7 @@
 //   unknown   a mote, fragment or window item no read has seen, a token with no export loaded. Never a log guess.
 
 import { editDistance } from './itemVocab'
-import { MOTE_RULES } from './planner/voidMotes'
-
-const MOTE_RULES_PER_WEEK = MOTE_RULES.perWeek
+import { VOID_MOTES_PER_WEEK } from './planner/voidMotes'
 
 export type CurrencyGroup = 'rune' | 'mote' | 'fragment' | 'other' | 'token'
 
@@ -133,12 +131,12 @@ function tokenRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
 /** The void mote: the export, plus what the log saw given since it, at most three; and the week's count. */
 function voidMoteRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   const week = x.voidGiven.filter((t) => t >= x.weekStart).length
-  const weekLine = `This week: ${String(week)} of ${String(MOTE_RULES_PER_WEEK)} from the weekly raids.`
+  const weekLine = `This week: ${String(week)} of ${String(VOID_MOTES_PER_WEEK)} from the weekly raids.`
   if (x.exported === null) return { ...c, count: null, source: 'unknown', note: weekLine }
   const held = x.exported[key(c.item)] ?? 0
   const since = x.exportAt === undefined ? 0 : x.voidGiven.filter((t) => t > (x.exportAt ?? 0)).length
   if (since === 0) return { ...c, count: held, source: 'export', note: weekLine, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
-  const count = Math.min(MOTE_RULES_PER_WEEK, held + since)
+  const count = Math.min(VOID_MOTES_PER_WEEK, held + since)
   const note = `${weekLine} Export ${String(held)}, plus ${String(since)} given since. Spending one prints nothing, so this is an estimate.`
   return { ...c, count, source: 'estimate', note, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
 }

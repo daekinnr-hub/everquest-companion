@@ -50,6 +50,7 @@ import { climbRankAt, penaltyBook, reincarnationMultiplier, type PenaltyBook } f
 import { xpBoosts, type XpBoosts } from './levelingGuideXp'
 import { lastAtOrBefore, levelLookup, levelSpans, type LevelSpan } from './levelingGuideSpans'
 import { floorOf } from './progressionFloors'
+import { isPotentialItem } from './currencyLedger'
 
 /** A gap longer than this between two activity samples is not active time. */
 export const ACTIVE_GAP_MS = 10 * 60_000
@@ -391,15 +392,14 @@ function levelRows(
 
 // ---- gold and motes --------------------------------------------------------------------------
 
-/** Fragments and Motes of any tier; Major Potential is what the guide counts. */
-const ANY_POTENTIAL = /(?:Fragment|Mote) of .*Potential/
+/** Major Potential is what the guide counts; a Fragment or Mote of any tier is `isPotentialItem` (currencyLedger.ts). */
 const MAJOR_POTENTIAL = 'Major Potential'
 
 /** Loot the player kept (bags, hoard, depot): not auto-sold, destroyed, combined or a currency, not
  *  from a Reward Chest, not a Fragment or Mote. */
 function keptLoot(ev: LootEvent): boolean {
   if (ev.disposition !== undefined && ev.disposition !== 'hoard' && ev.disposition !== 'depot') return false
-  return ev.source !== 'Reward Chest' && !ANY_POTENTIAL.test(ev.item)
+  return ev.source !== 'Reward Chest' && !isPotentialItem(ev.item)
 }
 
 type GoldCells = [string, number, GuideMode, number, number, number]

@@ -18,11 +18,15 @@
 import type { PoskyQuest } from '@shared/types'
 import { itemCountKey, normalizeItemName } from '../../lib/itemName'
 import { questKey } from './keys'
+// relative: node-tested module (no @shared alias for values under node)
+import { isWindRuneName } from '../../../../shared/itemDisplayName'
 
 /** Wind runes are currency — every Test turns one in, so they overlap universally
- *  and carry no "contention" signal. Match on the normalized base name prefix. */
+ *  and carry no "contention" signal. The app's one rune test (itemDisplayName.ts `isWindRuneName`) on the base
+ *  name, and the bare `Wind Rune` older lines name. */
 export function isCurrencyItem(name: string): boolean {
-  return normalizeItemName(name).toLowerCase().startsWith('wind rune')
+  const n = normalizeItemName(name)
+  return isWindRuneName(n) || /^\s*wind rune\s*$/i.test(n)
 }
 
 /** One other quest that shares a given item, with enough identity to render a chip. */

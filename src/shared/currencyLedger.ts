@@ -24,22 +24,27 @@
 
 import type { LootEvent } from './types'
 import type { TurnInEvent } from './turnInEvent'
+import { isWindRuneName } from './itemDisplayName'
 
 const POTENTIAL = /^(mote|fragment) of (?:([a-z]+) )?potential$/i
-const RUNE = /^wind rune [a-z]+$/i
 
 /** A trailing ` +N` off (a currency item has none, a key may). */
 const bare = (name: string): string => name.trim().replace(/ \+\d+$/, '')
 
-/** An item of the currency window, by name: a Wind Rune, a Mote or a Fragment of Potential. */
+/** A Mote or a Fragment of Potential, any tier (`Mote of Major Potential`): THE one test for them, app-wide. */
+export function isPotentialItem(name: string): boolean {
+  return POTENTIAL.test(bare(name))
+}
+
+/** An item of the currency window, by name: a Wind Rune (itemDisplayName.ts `isWindRuneName`, the one rune test), a Mote or
+ *  a Fragment of Potential. */
 export function isCurrencyWindowItem(name: string): boolean {
-  const n = bare(name)
-  return RUNE.test(n) || POTENTIAL.test(n)
+  return isWindRuneName(bare(name)) || isPotentialItem(name)
 }
 
 /** A currency the game spends without a log line (upgrades take motes and fragments): never counted from the log. */
 export function isSilentlySpentCurrency(name: string): boolean {
-  return POTENTIAL.test(bare(name))
+  return isPotentialItem(name)
 }
 
 /** The loot rows a held count may read: every row but a silently spent currency's (see the header). */
