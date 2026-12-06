@@ -54,7 +54,13 @@ pub const TRADE_MS: i64 = 300_000;
 pub fn trade_cancelled(text: &str) -> bool {
     text == "You have cancelled the trade."
         || text.ends_with(" has cancelled the trade.")
-        || text.ends_with(" told you, 'Welcome to my bank!'")
+        || bank_opened(text)
+}
+
+/// A banker's greeting (`Chest told you, 'Welcome to my bank!'`), the one window-closing line of
+/// `trade_cancelled` that is not a cancel. `turnins.rs` does not let it close a trade with a player.
+pub fn bank_opened(text: &str) -> bool {
+    text.ends_with(" told you, 'Welcome to my bank!'")
 }
 
 /// A refusal is the player's when it names the player, or names no one, or the player is unknown:

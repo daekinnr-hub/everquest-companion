@@ -2366,6 +2366,10 @@ Laws
   a pet's `Attacking X Master` is a told-you line too. Never treat a repeat offer as a replacement: two offers of
   one item in one trade are two items (19 such trades on the owner's log). The Holwin case (a wrong rune bounced)
   was already right through `settleRefusals` (tests/currencyLedger.test.mts).
+  A TRADE WITH A PLAYER is not closed by a banker's greeting in `turnins.rs` (owner 2026-12-06, "Sure fix"): the
+  partner putting an item in the window (`Malkil has offered you 1 X.`, before or after our offer, within `TRADE_MS`)
+  marks it (`with_player`); a real cancel still closes it. Neither player's log has such a trade yet (measured
+  2026-12-06); the Gaps folds already skip player-shaped partners.
 - THE CURRENCIES TABLE (owner 2026-12-06, loot-currencies.md). Loot is `LootTabs` ("Ledger | Currencies"). Rules:
   `shared/currencyWindow.ts` `currencyRows`: window rows (`CURRENCY_WINDOW`, the window's own spelling in `shown`,
   the log's in `item`) read a screen read (a rune adds the ledger's `moves` after it; a mote does not), else the
