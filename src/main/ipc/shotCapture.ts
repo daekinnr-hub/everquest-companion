@@ -86,7 +86,9 @@ async function capture(via: 'macro' | 'overlay'): Promise<void> {
       return
     }
     const read = await readCapture(got.img, READERS)
-    if (read.windows.length === 0) keep({ at: new Date().toISOString(), via, window: got.name, ms: ms(), error: 'No item window found: snip it and paste on the row.' })
+    // The currency window open: its rows go to the Loot tab's Currencies table (owner, 2026-12-06).
+    if (read.currency !== undefined) tellMain(IPC.onShotCurrency, { ...read.currency, at: Date.now() })
+    if (read.windows.length === 0 && read.currency === undefined) keep({ at: new Date().toISOString(), via, window: got.name, ms: ms(), error: 'No item window found: snip it and paste on the row.' })
     // Two windows open side by side are two readings, each filed on its own row.
     for (const w of read.windows) {
       const png = windowPng(got.img, w.box)
@@ -124,10 +126,10 @@ function keep(c: Captured): void {
   tellMain(IPC.onShotCaptured)
 }
 
-/** A notice to the main window (the Gaps tab's capture bar), when it is open. */
-function tellMain(channel: string): void {
+/** A notice to the main window (the Gaps tab's capture bar, the currency reads), when it is open. */
+function tellMain(channel: string, payload?: unknown): void {
   const w = getMainWindow()
-  if (w && !w.isDestroyed()) w.webContents.send(channel)
+  if (w && !w.isDestroyed()) w.webContents.send(channel, payload)
 }
 
 export function registerShotCaptureIpc(): void {

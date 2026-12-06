@@ -194,6 +194,14 @@ export const knowledgeBridge = {
   shotReadItem: (png: Uint8Array): Promise<import('../shared/itemWindow').ItemShotReply> => ipcRenderer.invoke(IPC.shotReadItem, png),
   /** A pasted picture's text lines, read on this machine (a spell display window). */
   shotReadText: (png: Uint8Array, mode?: 'journal' | 'popup'): Promise<import('../shared/spellWindow').ShotTextReply> => ipcRenderer.invoke(IPC.shotReadText, png, mode),
+  /** A pasted picture read as the currency window, on this machine: each row's name and quantity (main/shot/currencyShot.ts). */
+  shotReadCurrency: (png: Uint8Array): Promise<import('../shared/currencyWindow').CurrencyShotReply> => ipcRenderer.invoke(IPC.shotReadCurrency, png),
+  /** A capture read the currency window; the returned function stops listening. */
+  onShotCurrency: (cb: (read: import('../shared/currencyWindow').CurrencyShotReply & { at: number }) => void): (() => void) => {
+    const listener = (_e: unknown, read: import('../shared/currencyWindow').CurrencyShotReply & { at: number }): void => cb(read)
+    ipcRenderer.on(IPC.onShotCurrency, listener)
+    return () => ipcRenderer.removeListener(IPC.onShotCurrency, listener)
+  },
   /** The captures (the macro's line, an overlay's button) waiting to be filed; the call takes them. */
   shotCaptures: (): Promise<import('../shared/shotTrigger').Captured[]> => ipcRenderer.invoke(IPC.shotCaptures),
   /** The latest Channels line's numbers by channel name, for the capture macro. */
