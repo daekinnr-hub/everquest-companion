@@ -8,6 +8,8 @@
  * only in this process (buffTimerSteps.mts records the trap).
  */
 import { execFile, execFileSync } from 'node:child_process'
+import { statSync, watch } from 'node:fs'
+import { join } from 'node:path'
 import type { CDPSession, ElectronApplication, Page } from 'playwright-core'
 import { sleep } from './appHarness.mjs'
 
@@ -170,24 +172,29 @@ export async function tracePaints(cdp: CDPSession, kindOf: Map<number, string>, 
   ]
 }
 
-/** CPU seconds and bytes written for every process under the app's main pid (engine included). */
-export function treeCounters(rootPid: number): Map<number, { name: string; cpu: number; wbytes: number; type: string }> {
+/** One process under the app's main pid: CPU seconds, I/O bytes written, working set and its peak
+ *  (bytes), and its kind (`main`, a Chromium `--type`, or `engine`). */
+export interface TreeProc { name: string; cpu: number; wbytes: number; ws: number; peakWs: number; type: string }
+
+/** CPU seconds, bytes written and memory for every process under the app's main pid (engine included). */
+export function treeCounters(rootPid: number): Map<number, TreeProc> {
   const json = execFileSync('powershell', [
     '-NoProfile',
     '-Command',
-    'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,KernelModeTime,UserModeTime,WriteTransferCount | ConvertTo-Json -Compress'
+    'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,KernelModeTime,UserModeTime,WriteTransferCount,WorkingSetSize,PeakWorkingSetSize | ConvertTo-Json -Compress'
   ], { encoding: 'utf8', maxBuffer: 64 * 1048576 })
-  const all = JSON.parse(json) as { ProcessId: number; ParentProcessId: number; Name: string; CommandLine: string | null; KernelModeTime: number; UserModeTime: number; WriteTransferCount: number }[]
+  const all = JSON.parse(json) as { ProcessId: number; ParentProcessId: number; Name: string; CommandLine: string | null; KernelModeTime: number; UserModeTime: number; WriteTransferCount: number; WorkingSetSize: number; PeakWorkingSetSize: number }[]
   const ids = new Set([rootPid])
   for (let grew = true; grew; ) {
     grew = false
     for (const p of all) if (ids.has(p.ParentProcessId) && !ids.has(p.ProcessId)) { ids.add(p.ProcessId); grew = true }
   }
-  const out = new Map<number, { name: string; cpu: number; wbytes: number; type: string }>()
+  const out = new Map<number, TreeProc>()
   for (const p of all) {
     if (!ids.has(p.ProcessId)) continue
     const type = p.Name === 'engined.exe' ? 'engine' : (/--type=([a-z-]+)/.exec(p.CommandLine ?? '')?.[1] ?? 'main')
-    out.set(p.ProcessId, { name: p.Name, cpu: (p.KernelModeTime + p.UserModeTime) / 1e7, wbytes: p.WriteTransferCount, type })
+    // Win32_Process states the peak in KB and the working set in bytes.
+    out.set(p.ProcessId, { name: p.Name, cpu: (p.KernelModeTime + p.UserModeTime) / 1e7, wbytes: p.WriteTransferCount, ws: p.WorkingSetSize, peakWs: p.PeakWorkingSetSize * 1024, type })
   }
   return out
 }
@@ -215,4 +222,37 @@ export function gpuByPid(samples: number): Promise<Map<number, number>> {
       resolve(m)
     })
   })
+}
+
+/** Writes per file under `roots` while `run` runs: rewrite moments (1 s apart) and bytes. */
+export async function watchWrites<T>(roots: string[], run: () => Promise<T>): Promise<{ result: T; files: Map<string, { moments: number; bytes: number; size: number }> }> {
+  const files = new Map<string, { moments: number; bytes: number; size: number; last: number }>()
+  const watchers = roots.map((root) =>
+    watch(root, { recursive: true }, (_e, name) => {
+      if (!name) return
+      const p = join(root, name)
+      let size = 0
+      try {
+        const s = statSync(p)
+        if (!s.isFile()) return
+        size = s.size
+      } catch {
+        return
+      }
+      const f = files.get(p) ?? { moments: 0, bytes: 0, size, last: 0 }
+      const now = Date.now()
+      if (now - f.last > 1000) {
+        f.moments += 1
+        f.bytes += size
+      }
+      f.size = size
+      f.last = now
+      files.set(p, f)
+    })
+  )
+  try {
+    return { result: await run(), files }
+  } finally {
+    for (const w of watchers) w.close()
+  }
 }

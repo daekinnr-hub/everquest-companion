@@ -61,7 +61,10 @@ disagree, RULES.md wins; fix this file.
   inside the workspace, so every worktree's `fold` is the SAME `libfold-<hash>` in a shared target
   dir; a parallel helper's build replaced it and `cargo test` ran the new test files against the
   other tree's code (a feature's own tests read as if the feature were missing, then passed again
-  on the next rebuild). A scratch target dir is deleted when done (RULES.md rule 18).
+  on the next rebuild). Not even one tree after another (measured 2026-12-06, the version
+  benchmark): older tags built after a newer tree in the same target dir linked its `protocol` and
+  `eqlog` and failed to compile. One fresh target dir per tree, deleted after (`perfTourBuild.mts`).
+  A scratch target dir is deleted when done (RULES.md rule 18).
 - **Engine rebuild after merging engine changes:** `npm run build:engine` in the main clone. The
   dev app resolves `engine/target/release`, and runs a COPY at
   `%APPDATA%/everquest-companion-dev/engine-run/engined.exe`, so an open app never blocks a rebuild.

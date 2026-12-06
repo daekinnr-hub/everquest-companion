@@ -26,7 +26,7 @@
  * The log is COPIED (its last `--tail-mb` megabytes, cut at a line) into a temp install; the
  * source file is only read.
  */
-import { closeSync, mkdirSync, mkdtempSync, openSync, readSync, statSync, watch, writeFileSync, appendFileSync } from 'node:fs'
+import { closeSync, mkdirSync, mkdtempSync, openSync, readSync, statSync, writeFileSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { CDPSession, ElectronApplication, Page } from 'playwright-core'
@@ -41,7 +41,8 @@ import {
   takeMainTraffic,
   takePageSignals,
   tracePaints,
-  treeCounters
+  treeCounters,
+  watchWrites
 } from './resourceProbeSignals.mjs'
 
 const arg = (name: string, fallback: string): string => {
@@ -112,39 +113,6 @@ type Metrics = Record<string, number>
 async function perfMetrics(s: CDPSession): Promise<Metrics> {
   const r = (await s.send('Performance.getMetrics')) as { metrics: { name: string; value: number }[] }
   return Object.fromEntries(r.metrics.map((m) => [m.name, m.value]))
-}
-
-/** Writes per file under `roots` while `run` runs: rewrite moments (1 s apart) and bytes. */
-async function watchWrites<T>(roots: string[], run: () => Promise<T>): Promise<{ result: T; files: Map<string, { moments: number; bytes: number; size: number }> }> {
-  const files = new Map<string, { moments: number; bytes: number; size: number; last: number }>()
-  const watchers = roots.map((root) =>
-    watch(root, { recursive: true }, (_e, name) => {
-      if (!name) return
-      const p = join(root, name)
-      let size = 0
-      try {
-        const s = statSync(p)
-        if (!s.isFile()) return
-        size = s.size
-      } catch {
-        return
-      }
-      const f = files.get(p) ?? { moments: 0, bytes: 0, size, last: 0 }
-      const now = Date.now()
-      if (now - f.last > 1000) {
-        f.moments += 1
-        f.bytes += size
-      }
-      f.size = size
-      f.last = now
-      files.set(p, f)
-    })
-  )
-  try {
-    return { result: await run(), files }
-  } finally {
-    for (const w of watchers) w.close()
-  }
 }
 
 const NL = String.fromCharCode(10)
