@@ -40,6 +40,32 @@ const REGISTRY_URL = 'https://peonping.github.io/registry/index.json'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000 // 24h
 const MAX_REDIRECTS = 5
 const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024 // 100MB sanity cap
+/** The unpacked tarball's cap: a 100 MB gzip of zeros unpacks to tens of GB and would take the main process down. */
+export const MAX_UNPACKED_BYTES = 300 * 1024 * 1024
+
+/** Gunzip a pack's tarball, refusing one that unpacks past `cap` (a gzip bomb). */
+export function gunzipPack(gz: Buffer, cap = MAX_UNPACKED_BYTES): Buffer {
+  try {
+    return gunzipSync(gz, { maxOutputLength: cap })
+  } catch (err) {
+    if ((err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
+      throw new Error(`archive unpacks to more than ${Math.round(cap / 1024 / 1024)} MB`, { cause: err })
+    }
+    throw err
+  }
+}
+
+/**
+ * A manifest's sound file name as a path under the pack's raw base, or null when it could leave it: a `..`, `.`
+ * or empty segment, and `%`, `?`, `#` or a backslash, which the URL parser can turn into `..` (`%2e%2e`), a
+ * query or a fragment after this check.
+ */
+export function previewSoundPath(file: string): string | null {
+  const rel = file.replace(/^\/+/, '')
+  if (/[%?#\\]/.test(rel)) return null
+  if (rel.split('/').some((seg) => seg === '..' || seg === '.' || seg === '')) return null
+  return rel
+}
 const PREVIEW_CACHE_MAX = 20 // LRU cap for previewed audio bytes
 const AUDIO_MIME: Record<string, string> = {
   '.wav': 'audio/wav',
@@ -418,10 +444,9 @@ export async function fetchPreviewSound(pack: RegistryPack, file: string): Promi
   const mime = AUDIO_MIME[ext]
   if (!mime) return null
 
-  // Path is one of the manifest's own file entries; still normalize + strip any
-  // traversal defensively before joining onto the raw base.
-  const safeRel = file.replace(/\\/g, '/').replace(/^\/+/, '')
-  if (safeRel.split('/').includes('..')) return null
+  // Path is one of the manifest's own file entries; still refuse anything that could leave the raw base.
+  const safeRel = previewSoundPath(file)
+  if (safeRel === null) return null
   try {
     const buf = await httpGetBuffer(`${rawBase(pack)}/${safeRel}`)
     const data: SoundData = { mime, dataBase64: buf.toString('base64') }
@@ -557,7 +582,7 @@ export async function installPack(
 
   // 2. Gunzip + tar-extract in memory.
   onProgress({ name, phase: 'extracting' })
-  const tarBuf = gunzipSync(gz)
+  const tarBuf = gunzipPack(gz)
   const entries = readTar(tarBuf)
   if (entries.length === 0) throw new Error('archive contained no files')
 
