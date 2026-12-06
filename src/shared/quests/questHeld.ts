@@ -7,7 +7,7 @@
 // number: it names the witness behind the one number (`heldFrom`), the export's date, and the export's
 // own count only when the shown number is not it (the log holds more, or hand-ins came after it).
 
-import { INVENTORY_EXPORT_COMMAND, INVENTORY_EXPORT_WINDOWS, lootedSinceExport } from '../outputs/heldExport'
+import { INVENTORY_EXPORT_COMMAND, INVENTORY_EXPORT_WINDOWS, lootedSinceExport, type AcquiredRow } from '../outputs/heldExport'
 import type { LootEvent } from '../types'
 import type { QuestEvidence, QuestInventoryExport } from './types'
 
@@ -57,17 +57,16 @@ export function questHeldSource(key: string, have: number, ev: Pick<QuestEvidenc
 }
 
 /**
- * The items a quest still needs (rows with some left to get) that the log shows looted after the export:
+ * The items a quest still needs (rows with some left to get) that the log shows looted, bought or made after the export:
  * under the export-only source they count once the player exports again (owner, 2026-12-06).
  */
 export function questLootedSince(
   rows: readonly { item: string; left: number; settled: boolean }[],
-  loot: readonly LootEvent[],
-  at: number | undefined,
+  since: { loot: readonly LootEvent[]; at: number | undefined; acquired?: readonly AcquiredRow[] },
   key: (item: string) => string
 ): string[] {
   const open = new Set(rows.filter((r) => !r.settled && r.left > 0).map((r) => key(r.item)))
-  return open.size === 0 ? [] : lootedSinceExport(loot, at, (item) => open.has(key(item)))
+  return open.size === 0 ? [] : lootedSinceExport(since.loot, since.at, (item) => open.has(key(item)), since.acquired)
 }
 
 /** "inventory export, Dec 1" style words for a source; `date` formats an epoch ms (the renderer's locale). */

@@ -42,19 +42,46 @@ export function countTurnIns(turnIns: readonly TurnInEvent[], quests: PoskyQuest
     if (candidates === undefined) continue
     // What the trade really took: a cancelled or refused offer is no turn-in anywhere (owner,
     // 2026-10-23). A row from before `given` existed keeps its offers as listed.
-    const taken = t.given?.map((g) => g.item) ?? t.items
-    const offered = new Set(taken.map((i) => itemCountKey(i)))
+    const offered = offeredCounts(t)
     for (const q of candidates) {
-      if (q.itemKeys.every((k) => offered.has(k))) (out[q.key] ??= []).push(t.ts)
+      if (!q.itemKeys.every((k) => offered.has(k))) continue
+      const at = (out[q.key] ??= [])
+      for (let n = runsOf(q, offered); n > 0; n--) at.push(t.ts)
     }
   }
   return out
 }
 
-/** One quest as the matcher reads it: its key and the counting keys of every item it requires. */
+/** How many of each item (counting key) one trade took. A row from before `given` existed counts one of each. */
+function offeredCounts(t: TurnInEvent): Map<string, number> {
+  const out = new Map<string, number>()
+  const taken = t.given ?? t.items.map((item) => ({ item, count: 1 }))
+  for (const g of taken) {
+    const k = itemCountKey(g.item)
+    out.set(k, (out.get(k) ?? 0) + Math.max(1, g.count))
+  }
+  return out
+}
+
+/**
+ * How many runs of a quest one trade was (numbers review, 2026-12-06): a quest needing 4 of an item, handed 8 in
+ * one trade, ran twice, and the reconcile takes `need * runs` off. Never fewer than one once every item was there:
+ * a trade the game completed with fewer than the wiki's count still counts as before (the wiki's count can be wrong).
+ */
+function runsOf(q: GiverQuest, offered: ReadonlyMap<string, number>): number {
+  let runs = Infinity
+  q.itemKeys.forEach((k, i) => {
+    runs = Math.min(runs, Math.floor((offered.get(k) ?? 0) / (q.needs[i] ?? 1)))
+  })
+  return Math.max(1, Number.isFinite(runs) ? runs : 1)
+}
+
+/** One quest as the matcher reads it: its key, the counting keys of every item it requires, and how many of each. */
 interface GiverQuest {
   key: string
   itemKeys: string[]
+  /** how many of `itemKeys[i]` one run takes (the wiki's count, at least 1) */
+  needs: number[]
 }
 
 const BY_GIVER = new WeakMap<readonly PoskyQuest[], Map<string, GiverQuest[]>>()
@@ -71,7 +98,11 @@ function questsByGiver(quests: readonly PoskyQuest[]): Map<string, GiverQuest[]>
   for (const q of quests) {
     if (q.giver == null || q.items.length === 0) continue
     const giver = q.giver.toLowerCase()
-    const entry = { key: questKey(q), itemKeys: q.items.map((it) => itemCountKey(it.name)) }
+    const entry = {
+      key: questKey(q),
+      itemKeys: q.items.map((it) => itemCountKey(it.name)),
+      needs: q.items.map((it) => (it.count > 0 ? it.count : 1))
+    }
     const list = index.get(giver)
     if (list === undefined) index.set(giver, [entry])
     else list.push(entry)

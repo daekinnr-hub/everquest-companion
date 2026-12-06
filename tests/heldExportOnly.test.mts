@@ -101,7 +101,7 @@ test('the prompt: none loaded, looted since, or nothing to warn about', () => {
   assert.match(none.body, /Bank, Dragon’s Hoard and Tradeskill Depot/)
   const since = heldExportWords('looted-since', ['Bat Wing'], '3 hours ago')
   assert.deepEqual(since, {
-    title: 'Looted since your inventory export (3 hours ago): not counted yet',
+    title: 'New since your inventory export (3 hours ago): not counted yet',
     body: 'Bat Wing counts once you type /outputfile inventory again, with your Bank, Dragon’s Hoard and Tradeskill Depot open.'
   })
   assert.equal(heldExportWords('fresh', [], ''), null)
@@ -135,6 +135,26 @@ test('a quest page warns only for items it still needs', () => {
     { ts: T, item: 'Gnoll Fang' }
   ]
   const key = (i: string): string => i.toLowerCase().replace(/s$/, '')
-  assert.deepEqual(questLootedSince(rows, loot, DUMP_AT, key), ['Bat Wings'])
-  assert.deepEqual(questLootedSince([], loot, DUMP_AT, key), [])
+  assert.deepEqual(questLootedSince(rows, { loot, at: DUMP_AT }, key), ['Bat Wings'])
+  assert.deepEqual(questLootedSince([], { loot, at: DUMP_AT }, key), [])
+})
+
+// ---- bought and made since the export count as new too (numbers review, 2026-12-06) ----
+
+test('an item bought or made after the export is named, loot-free', async () => {
+  const { acquiredFromCrafting, lootedSinceExport } = await import('../src/shared/outputs/heldExport')
+  const snap = {
+    items: [
+      { item: 'Celestial Essence', made: 3, lastTs: 500 },
+      { item: 'Failed Brew', made: 0, lastTs: 600 }
+    ],
+    bought: [
+      { item: 'Large Sky Lapis', ts: 400 },
+      { item: 'Old Bread', ts: 50 }
+    ]
+  } as unknown as Parameters<typeof acquiredFromCrafting>[0]
+  const acquired = acquiredFromCrafting(snap)
+  assert.deepEqual(lootedSinceExport([], 100, () => true, acquired), ['Celestial Essence', 'Large Sky Lapis'])
+  assert.deepEqual(lootedSinceExport([], 100, (i) => i === 'Large Sky Lapis', acquired), ['Large Sky Lapis'])
+  assert.deepEqual(acquiredFromCrafting(null), [])
 })

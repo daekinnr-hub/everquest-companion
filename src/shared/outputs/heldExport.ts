@@ -9,6 +9,7 @@
 // (lib/outputFreshness.ts: the game defines none); loot after the export is the fact that makes it old.
 
 import type { LootEvent } from '../types'
+import type { CraftingSnap } from '../crafting'
 
 export const INVENTORY_EXPORT_COMMAND = '/outputfile inventory'
 
@@ -28,24 +29,62 @@ export function heldExportState(loaded: boolean, lootedSince: number): HeldExpor
  *  is a currency-tab item no export holds (the log counts those). */
 const NOT_KEPT: ReadonlySet<string> = new Set(['sold', 'combined', 'destroyed', 'currency'])
 
+/** An item that reached the bags by another road than loot, and when it last did. */
+export interface AcquiredRow {
+  item: string
+  ts: number
+}
+
+const NO_ACQUIRED: readonly AcquiredRow[] = []
+
 /**
- * The items the log shows you looting after the export was written (epoch ms `at`), kept ones only,
- * that `counts` says this screen counts: distinct names (the loot line's spelling), newest first.
- * Empty with no export date.
+ * The items the crafting module saw arrive without a loot line (numbers review, 2026-12-06): bought from a
+ * merchant (`You purchased ...`, the row's newest purchase) and combined (the row's newest combine; a failed one
+ * reads as new too, which only asks for an export a little early). A `You have been given:` line and a parcel
+ * are in no served module yet.
  */
-export function lootedSinceExport(loot: readonly LootEvent[], at: number | undefined, counts: (item: string) => boolean = () => true): string[] {
+export function acquiredFromCrafting(snap: CraftingSnap | null | undefined): readonly AcquiredRow[] {
+  if (snap == null) return NO_ACQUIRED
+  const out: AcquiredRow[] = snap.bought.map((b) => ({ item: b.item, ts: b.ts }))
+  for (const r of snap.items) if (r.made > 0) out.push({ item: r.item, ts: r.lastTs })
+  return out
+}
+
+/**
+ * The items the log shows reaching your bags after the export was written (epoch ms `at`), kept ones only,
+ * that `counts` says this screen counts: distinct names (the line's spelling), newest first. Loot rows, and
+ * `acquired` (bought and made, `acquiredFromCrafting`). Empty with no export date.
+ */
+export function lootedSinceExport(
+  loot: readonly LootEvent[],
+  at: number | undefined,
+  counts: (item: string) => boolean = () => true,
+  acquired: readonly AcquiredRow[] = NO_ACQUIRED
+): string[] {
   if (at === undefined) return []
+  const fresh = freshRows(loot, at, acquired)
   const seen = new Set<string>()
   const out: string[] = []
-  for (let i = loot.length - 1; i >= 0; i--) {
-    const e = loot[i]
-    if (e === undefined || e.ts <= at || (e.disposition !== undefined && NOT_KEPT.has(e.disposition))) continue
+  for (const e of fresh) {
     const k = e.item.toLowerCase()
     if (seen.has(k) || !counts(e.item)) continue
     seen.add(k)
     out.push(e.item)
   }
   return out
+}
+
+/** The kept loot rows and the acquired rows after `at`, newest first. */
+function freshRows(loot: readonly LootEvent[], at: number, acquired: readonly AcquiredRow[]): AcquiredRow[] {
+  const fresh: AcquiredRow[] = []
+  for (let i = loot.length - 1; i >= 0; i--) {
+    const e = loot[i]
+    if (e === undefined || e.ts <= at || (e.disposition !== undefined && NOT_KEPT.has(e.disposition))) continue
+    fresh.push(e)
+  }
+  for (const a of acquired) if (a.ts > at) fresh.push(a)
+  if (acquired.length > 0) fresh.sort((a, b) => b.ts - a.ts)
+  return fresh
 }
 
 /** "Bat Wing, Froglok Head and 3 more": at most `max` names. */
@@ -70,7 +109,7 @@ export function heldExportWords(state: HeldExportState, lootedSince: readonly st
   if (state === 'looted-since') {
     const n = lootedSince.length
     return {
-      title: `Looted since your inventory export${age === '' ? '' : ` (${age})`}: not counted yet`,
+      title: `New since your inventory export${age === '' ? '' : ` (${age})`}: not counted yet`,
       body: `${namesLine(lootedSince)} ${n === 1 ? 'counts' : 'count'} once you type ${INVENTORY_EXPORT_COMMAND} again, with ${INVENTORY_EXPORT_WINDOWS} open.`
     }
   }
