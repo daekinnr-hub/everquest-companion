@@ -271,6 +271,14 @@ export async function lookupMobOnCopy(name: string): Promise<MobKnowledge> {
 export const READ_KEEP_MS = 30 * 60 * 1000
 const reads = new Map<string, MobPageRead>()
 
+/** Keep one read, dropping the ones past READ_KEEP_MS first (perf review, 2026-12-06: nothing ever left the map, and a
+ *  page's whole wikitext rides on each entry). */
+function keepRead(memo: string, read: MobPageRead & { at: number }): void {
+  const now = Date.now()
+  for (const [k, r] of reads) if ('at' in r && now - r.at >= READ_KEEP_MS) reads.delete(k)
+  reads.set(memo, read)
+}
+
 /**
  * The read itself. A row that knows its page's title (a zone-titled page, a page the verdict found under
  * other capitals) asks for that page and never searches: a zone-titled row's plain name is another zone's
@@ -311,7 +319,7 @@ export async function readMobPage(name: string, title?: string): Promise<MobPage
   if (held !== undefined && 'found' in held && Date.now() - held.at < READ_KEEP_MS) return held
   try {
     const read = await wiki.enqueue(() => readFresh(id, ask, title))
-    if ('found' in read) reads.set(memo, read)
+    if ('found' in read) keepRead(memo, read)
     return read
   } catch (err) {
     logError('main:mobLookup', { message: `page read failed for ${name}`, err })
