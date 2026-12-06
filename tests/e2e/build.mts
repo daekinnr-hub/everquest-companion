@@ -196,7 +196,7 @@ export function buildEngineIfStale(): string {
 
 /** electron-vite's CLI entry, via its package manifest — `bin` is the field that names it, and
  *  the subpath itself is not in the package's `exports` map, so it cannot be resolved directly. */
-function electronViteCli(): string {
+export function electronViteCli(): string {
   const manifestPath = requireFromRoot.resolve('electron-vite/package.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
     bin?: Record<string, string> | string

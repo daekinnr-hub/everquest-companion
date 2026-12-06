@@ -345,6 +345,18 @@ export async function launchApp(
      * `--disable-frame-rate-limit` would let that window draw past the display's rate.
      */
     frameArgs?: string[]
+    /**
+     * ANOTHER CHECKOUT'S BUILD (2026-12-06, the version benchmark `perfTour.mts`): what Electron is
+     * launched with (a main bundle file, or a checkout root whose package.json names its `out/`
+     * build, as `electron-vite preview` launches) and its release engine, so one harness can launch
+     * older tags built in their own worktrees. Defaults to this checkout's MAIN_ENTRY and ENGINE_BIN.
+     * `engineBin` is named outright even when `cwd` moved, which is what such a caller wants (its
+     * cwd is the other checkout), unlike the absence spec that moves `cwd` to find no engine.
+     */
+    entry?: string
+    engineBin?: string
+    /** More Chromium switches after the frame switches (the benchmark's `--proxy-server` block). */
+    extraArgs?: string[]
   } = {}
 ): Promise<LaunchedApp> {
   const owned = opts.userData === undefined
@@ -372,7 +384,8 @@ export async function launchApp(
   // launch that relocates its working directory is deliberately asking the RESOLVER'S OWN question
   // ("is there a binary anywhere I look?"), and naming one outright would answer it for them with a
   // path that exists. A spec arranging absence must keep getting absence.
-  if (opts.cwd === undefined) env.EQ_ENGINE_BIN = ENGINE_BIN
+  if (opts.engineBin !== undefined) env.EQ_ENGINE_BIN = opts.engineBin
+  else if (opts.cwd === undefined) env.EQ_ENGINE_BIN = ENGINE_BIN
   else delete env.EQ_ENGINE_BIN
   // The other override `config.ts` honours: a bare log PATH. A staged install must not be
   // second-guessed by one left in the ambient environment.
@@ -381,7 +394,7 @@ export async function launchApp(
   Object.assign(env, opts.env ?? {})
   const app = await electron.launch({
     executablePath: electronBinary(),
-    args: [MAIN_ENTRY, ...MUTE_ARGS, ...(opts.frameArgs ?? FRAME_ARGS)],
+    args: [opts.entry ?? MAIN_ENTRY, ...MUTE_ARGS, ...(opts.frameArgs ?? FRAME_ARGS), ...(opts.extraArgs ?? [])],
     cwd: opts.cwd ?? ROOT,
     env,
     timeout: 60_000
