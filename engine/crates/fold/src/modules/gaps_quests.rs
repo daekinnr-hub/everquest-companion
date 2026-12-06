@@ -46,9 +46,15 @@ pub const REFUSAL: &str = "I have no need for this";
 pub const TRADE_MS: i64 = 300_000;
 
 /// `You have cancelled the trade.` or `<Someone> has cancelled the trade.`: its offers are no turn-in
-/// (owner, 2026-10-23: "if i cancel the trade ... it shouldn't [count]").
+/// (owner, 2026-10-23: "if i cancel the trade ... it shouldn't [count]"). A banker's greeting
+/// (`Chest told you, 'Welcome to my bank!'`) closes the trade window the same way, with no cancel line:
+/// the owner's log, 2026-09-16, offered a Wind Rune Caza to Wizard Schrock, opened the bank, offered
+/// the same rune again and completed, and his currency window held the rune the first offer seemed to
+/// give (MEASURED.md "The ledger against the currency window"). Every fold that pairs offers reads this.
 pub fn trade_cancelled(text: &str) -> bool {
-    text == "You have cancelled the trade." || text.ends_with(" has cancelled the trade.")
+    text == "You have cancelled the trade."
+        || text.ends_with(" has cancelled the trade.")
+        || text.ends_with(" told you, 'Welcome to my bank!'")
 }
 
 /// A refusal is the player's when it names the player, or names no one, or the player is unknown:
@@ -243,6 +249,11 @@ impl QuestFacts {
             return false;
         };
         self.take_back(i)
+    }
+
+    /// A zone change: the trade window closed, as `turnins.rs` reads it (every open offer goes back).
+    pub(super) fn zoned(&mut self) -> bool {
+        self.cancelled()
     }
 
     /// A cancelled trade: every open offer goes back (8 trades on the owner's log, 2026-10-23).

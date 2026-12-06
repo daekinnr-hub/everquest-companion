@@ -2359,6 +2359,13 @@ Laws
   one: 0) or, on the Currencies table, a screen read; never loot less hand-ins. The mote condenser model (2 -> 1 a
   tier up at Constructed Potential) went with it. Before adding a currency to the ledger, check its spends print a
   line; compare with the player's window.
+- A TRADE WINDOW CLOSES WITHOUT A CANCEL LINE (2026-12-06, the owner's Wind Rune Caza at Wizard Schrock): a banker's
+  greeting (`X told you, 'Welcome to my bank!'`) is a cancel in `trade_cancelled`, so `turnins.rs`, `gaps_quests.rs`
+  and `gaps_quest_log.rs` drop every open offer on it; a zone change or a camp (`Kind::Zone`, `Kind::OfflineGap`) does
+  the same in `turnins.rs` and `gaps_quests.rs` (`gaps_quest_log.rs` already cleared on a zone). Not "any told you":
+  a pet's `Attacking X Master` is a told-you line too. Never treat a repeat offer as a replacement: two offers of
+  one item in one trade are two items (19 such trades on the owner's log). The Holwin case (a wrong rune bounced)
+  was already right through `settleRefusals` (tests/currencyLedger.test.mts).
 - THE CURRENCIES TABLE (owner 2026-12-06, loot-currencies.md). Loot is `LootTabs` ("Ledger | Currencies"). Rules:
   `shared/currencyWindow.ts` `currencyRows`: window rows (`CURRENCY_WINDOW`, the window's own spelling in `shown`,
   the log's in `item`) read a screen read (a rune adds the ledger's `moves` after it; a mote does not), else the

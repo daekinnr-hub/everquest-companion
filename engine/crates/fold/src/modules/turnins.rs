@@ -222,6 +222,15 @@ impl EqModule for TurnInsModule {
             // `snapshot()`. Handing items to an NPC and walking away leaves the ledger as it was.
             Kind::Offer => self.offer(ev),
             Kind::Unknown => self.line(ev),
+            // A zone change or a camp closes the trade window: what was offered went back to the bags
+            // (as a cancel; a banker's greeting is one too, `trade_cancelled`).
+            Kind::Zone | Kind::OfflineGap => {
+                if let Some(open) = self.pending_offer.as_mut() {
+                    open.given.clear();
+                    open.back.clear();
+                    open.factions.clear();
+                }
+            }
             // A kill's faction lines print just before its death line: they are not the trade's.
             Kind::Death => {
                 if let Some(open) = self.pending_offer.as_mut() {
@@ -261,3 +270,7 @@ impl EqModule for TurnInsModule {
 #[cfg(test)]
 #[path = "turnins_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "turnins_window_tests.rs"]
+mod window_tests;

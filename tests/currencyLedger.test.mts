@@ -123,3 +123,21 @@ test('the hand-ins count source reads the same ledger for currency, and no mote'
   assert.equal(held['wind rune kala'], 1)
   assert.equal(held['sphinx claw'], 1)
 })
+
+test("the owner's Holwin trade (2026-09-20): a wrong rune bounced is not taken off, once the refusal is settled", async () => {
+  const { settleRefusals } = await import('../src/renderer/src/features/posky/turnInCelebration')
+  const { default: posky } = await import('../src/renderer/src/data/eqlegends/posky.json', { with: { type: 'json' } })
+  const quests = (posky as { quests: PoskyQuest[] }).quests
+  // what the engine's turnins row holds: the refusal guessed as the last offer (Neza), Izah among what was given
+  const raw: TurnInEvent = {
+    ts: T,
+    npc: 'Holwin',
+    items: ['Nebulous Sapphire', 'Brass Knuckles', 'Wind Rune Izah', 'Wind Rune Neza'],
+    given: [{ item: 'Nebulous Sapphire', count: 1 }, { item: 'Brass Knuckles', count: 1 }, { item: 'Wind Rune Izah', count: 1 }],
+    back: [{ item: 'Wind Rune Neza', count: 1 }]
+  }
+  const l = [loot(-9, 'Wind Rune Izah', undefined, 'currency'), loot(-9, 'Wind Rune Neza', undefined, 'currency')]
+  const settled = ledger(l, [...settleRefusals([raw], quests)])
+  assert.equal(settled['wind rune izah']?.held, 1, 'Izah came back')
+  assert.equal(settled['wind rune neza']?.held, 0, 'Neza went with the quest')
+})
