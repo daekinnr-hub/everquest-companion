@@ -23,7 +23,7 @@ import { newlyCompletedTurnIns } from './turnInCelebration'
 import { questDropRecency } from './questSort'
 import { useDerivedCompletions } from './derivedCompletions'
 import { useHeldProgress } from './progressStore'
-import { heldItemsOf, itemOverridesOf, turnInLedgerOf } from './progressFolds'
+import { heldItemsOf, itemOverridesOf, turnInLedgerOf, type HeldItems } from './progressFolds'
 // The turn-in ledger (JOS-131) — the ONE place a turn-in count is decided, shared with main's
 // store so the renderer and the persisted file cannot disagree about what a count means.
 // Relative value import, per the repo's node-tested-module rule.
@@ -435,6 +435,7 @@ interface ProgressCore extends InventoryRowsState {
   setItemOverride: UseProgress['setItemOverride']
   net: Record<string, number>
   lastLootedAt: Record<string, number>
+  currency: HeldItems['currency']
 }
 
 /**
@@ -476,7 +477,7 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
     [setProgress]
   )
 
-  const { net, inventoryRows, lastLootedAt } = heldItemsOf({
+  const { net, inventoryRows, lastLootedAt, currency } = heldItemsOf({
     lootHistory,
     progress,
     countSource,
@@ -499,14 +500,15 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
     itemOverrides,
     setItemOverride,
     net,
-    lastLootedAt
+    lastLootedAt,
+    currency
   }
 }
 
-/** What the Loot tab's Currencies table reads: the loot rows, the settled trades and the progress store. */
-export function useCurrencyInputs(): { lootHistory: LootEvent[]; trades: readonly TurnInEvent[]; progress: ProgressState | null } {
-  const { lootHistory, ledger, progress } = useProgressCore()
-  return { lootHistory, trades: ledger.trades, progress }
+/** What the Loot tab's Currencies table reads: the held counts' own currency ledger (not a second fold) and the progress store. */
+export function useCurrencyInputs(): { currency: ProgressCore['currency']; progress: ProgressState | null } {
+  const { currency, progress } = useProgressCore()
+  return { currency, progress }
 }
 
 /** The reconciled inventory for a surface that shows no quest (the Loot ledger). */

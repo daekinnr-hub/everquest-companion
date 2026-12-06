@@ -24,7 +24,7 @@ import { countTurnIns, settleRefusals } from './turnInCelebration'
 // Relative value imports, per the repo's node-tested-module rule (useProgress.ts says why).
 import { rejectedTurnIns, resolveTurnIns, withoutRejected, type QuestTurnIns, type TurnInInstants } from '../../../../shared/questTurnIns'
 import { itemOverrideInstants, itemOverridesByKey, sanitizeItemOverrides } from '../../../../shared/itemOverrides'
-import { currencyHeld, currencyLedger, withoutSilentCurrency } from '../../../../shared/currencyLedger'
+import { currencyHeld, currencyLedger, withoutSilentCurrency, type CurrencyLedgerEntry } from '../../../../shared/currencyLedger'
 
 const EMPTY_TRADES: TurnInEvent[] = []
 
@@ -56,6 +56,8 @@ export interface HeldItems {
   net: Record<string, number>
   inventoryRows: InventoryRow[]
   lastLootedAt: Record<string, number>
+  /** the currency ledger (Wind Runes; shared/currencyLedger.ts), the one fold the Loot tab's Currencies table reads too */
+  currency: Readonly<Record<string, CurrencyLedgerEntry>>
 }
 
 // ONE ANSWER PER WINDOW (efficiency review 2026-12-03, #5): the folds below and the turn-in ledger's
@@ -73,7 +75,8 @@ const HELD = {
   sinceOverride: { last: null } as Kept<Record<string, number>>,
   destroyedSinceDump: { last: null } as Kept<Record<string, number>>,
   destroyedSinceOverride: { last: null } as Kept<Record<string, number>>,
-  currency: { last: null } as Kept<Record<string, number>>,
+  currency: { last: null } as Kept<Record<string, CurrencyLedgerEntry>>,
+  currencyHeld: { last: null } as Kept<Record<string, number>>,
   counted: { last: null } as Kept<LootEvent[]>,
   reconcile: { last: null } as Kept<ReturnType<typeof reconcile>>
 }
@@ -173,7 +176,8 @@ export function heldItemsOf(x: {
   // THE CURRENCY LEDGER (owner, 2026-12-06: "LEDGER counted (INCOMING vs OUTGOING)"): loot in, completed trades and
   // destroys out (Wind Runes; never motes or fragments, shared/currencyLedger.ts). Read by the reconcile under `inventory` for the items no
   // export holds, so the Sky tab, the Quests tab and the Loot ledger show its one number.
-  const currencyHeldNow = kept(HELD.currency, [lootHistory, trades], () => currencyHeld(currencyLedger(lootHistory, trades, itemCountKey)))
+  const currency = kept(HELD.currency, [lootHistory, trades], () => currencyLedger(lootHistory, trades, itemCountKey))
+  const currencyHeldNow = kept(HELD.currencyHeld, [currency], () => currencyHeld(currency))
   // Reconcile held items (log + inventory), subtracting anything consumed by quests that have
   // been turned in, and letting a hand statement answer for the items it speaks about.
   const { net, rows: inventoryRows } = kept(
@@ -214,7 +218,7 @@ export function heldItemsOf(x: {
         currencyHeld: currencyHeldNow
       })
   )
-  return { net, inventoryRows, lastLootedAt }
+  return { net, inventoryRows, lastLootedAt, currency }
 }
 
 /** The ledger's derivations, without the effects: what `useTurnInLedger` and the Quests evidence read. */
