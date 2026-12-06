@@ -295,7 +295,9 @@ Cells: median ±half the range over the runs. Times in ms from just before the l
 **What is compared.** The tags `community-0.1.60` to `community-0.1.64` and `main_community` at
 `a9f9f4cc1` (2026-12-06 01:36, "after": with the engine `npcTalk` reader, the Pets speed fix, held counts
 from the export, the spell-name and class-evidence changes, the leveling follow-ups and the engine state
-journal), checked out and built right before its runs. Each is built as it ships: `npm run build`
+journal), checked out and built right before its runs. (0.1.65 was cut after the run, at `9e169d424`:
+after plus the quest split drops, the currency ledger, the pet level cap and a delta scrape; not measured.)
+Each is built as it ships: `npm run build`
 (electron-vite, production main, preload and renderer into the tree's own `out/`) and the release engine
 (`cargo build --release -p engined`). Nothing is installed; the owner's installed app and his dev app are not touched.
 
