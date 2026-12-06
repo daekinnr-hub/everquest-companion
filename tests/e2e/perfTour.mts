@@ -275,7 +275,13 @@ async function runOnce(v: Version, round: number, opts: { install: string; logs:
     const servingAt = t0 + (says.at.serving ?? 0)
     const toOverview = await blockedBetween(page, servingAt, t0 + (launch.overviewReady ?? 0))
     const toSettled = await blockedBetween(page, servingAt, Date.now())
+    // CPU seconds per process type from launch to here (every process began with this launch). The
+    // long-task count misses work cut into many tasks under 50 ms each, which this does not.
+    const settled = treeCounters(rootPid)
+    const cpuOf = (type: string): number => Math.round(100 * [...settled.values()].filter((p) => p.type === type).reduce((n, p) => n + p.cpu, 0)) / 100
     Object.assign(launch, {
+      cpuToSettledRendererS: cpuOf('renderer'),
+      cpuToSettledMainS: cpuOf('main'),
       blockedServingToOverview: toOverview.sum,
       blockedAfterServing: toSettled.sum,
       longestTaskAfterServing: toSettled.longest,
@@ -337,7 +343,7 @@ async function runAll(): Promise<void> {
         const rec = await runOnce(v, round, opts)
         writeFileSync(file, JSON.stringify(rec, null, 1))
         const launch = rec.launch as Record<string, number | undefined>
-        console.log(`perfTour: ${v.label} round ${String(round)} done: serving ${String(launch.serving)} ms, overview ${String(launch.overviewReady)} ms, blocked after serving ${String(launch.blockedAfterServing)} ms (to overview ${String(launch.blockedServingToOverview)}, longest ${String(launch.longestTaskAfterServing)}), tour ${String(rec.tourMs)} ms`)
+        console.log(`perfTour: ${v.label} round ${String(round)} done: serving ${String(launch.serving)} ms, overview ${String(launch.overviewReady)} ms, renderer CPU to settled ${String(launch.cpuToSettledRendererS)} s, main ${String(launch.cpuToSettledMainS)} s, blocked after serving ${String(launch.blockedAfterServing)} ms (to overview ${String(launch.blockedServingToOverview)}, longest ${String(launch.longestTaskAfterServing)}), tour ${String(rec.tourMs)} ms`)
       } catch (err) {
         console.log(`perfTour: ${v.label} round ${String(round)} FAILED: ${String(err)}`)
         writeFileSync(join(out, `${v.label}-run${String(round)}.failed.txt`), String(err instanceof Error ? err.stack : err))
