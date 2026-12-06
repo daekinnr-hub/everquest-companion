@@ -29,7 +29,7 @@
 
 use crate::event::{Event, Kind};
 use crate::message_overlay::message_text_of;
-use crate::modules::gaps::quests::{refused_here, trade_cancelled, REFUSAL, TRADE_MS};
+use crate::modules::gaps::quests::{bank_opened, refused_here, trade_cancelled, REFUSAL, TRADE_MS};
 use crate::modules::gaps_players::speaker_of;
 use crate::modules::gaps_trade::faction_of;
 use crate::EqModule;
@@ -112,6 +112,10 @@ struct PendingOffer {
     back: Vec<(i64, Given)>,
     /// Faction lines since the trade opened (at, faction, amount, raised); see the header.
     factions: Vec<(i64, String, Option<i64>, bool)>,
+    /// The other side put an item in the window (`Malkil has offered you 1 X.`): only a player does,
+    /// so this is a trade with a player, and a banker's greeting does not close it (owner, 2026-12-06).
+    #[serde(default)]
+    with_player: bool,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -121,6 +125,10 @@ pub struct TurnInsModule {
     seq: i64,
     /// The log's character: a refusal naming someone else hands back their item, not ours.
     player: Option<String>,
+    /// Who last put an item in a trade window for us (`Malkil has offered you 1 X.`), and when: only a
+    /// player does, whichever side offers first.
+    #[serde(default)]
+    offered_by: Option<(String, i64)>,
     /// The announce cursor — see [`crate::announce`]. `pending_offer` is not published state: a
     /// handed-over item is a half-formed group nobody can read until the trade closes it.
     announce: crate::announce::Announce,
@@ -136,11 +144,18 @@ impl TurnInsModule {
 
     /// A cancel or a refusal while a trade is open: what it takes back from `given`.
     fn line(&mut self, ev: &Event) {
+        let text = message_text_of(ev.raw());
+        if let Some((who, _)) = text.split_once(" has offered you ") {
+            self.offered_by = Some((who.to_string(), ev.ts()));
+            if let Some(open) = self.pending_offer.as_mut().filter(|o| o.npc == who) {
+                open.with_player = true;
+            }
+            return;
+        }
         let Some(open) = self.pending_offer.as_mut() else {
             return;
         };
-        let text = message_text_of(ev.raw());
-        if trade_cancelled(text) {
+        if trade_cancelled(text) && !(open.with_player && bank_opened(text)) {
             open.given.clear();
             open.back.clear();
             open.factions.clear();
@@ -183,12 +198,17 @@ impl TurnInsModule {
                 open.given.push((ts, given));
             }
             _ => {
+                let with_player = self
+                    .offered_by
+                    .as_ref()
+                    .is_some_and(|(who, at)| *who == npc && ev.ts() - at <= TRADE_MS);
                 self.pending_offer = Some(PendingOffer {
                     npc,
                     items: vec![item],
                     given: vec![(ev.ts(), given)],
                     back: Vec::new(),
                     factions: Vec::new(),
+                    with_player,
                 })
             }
         }
@@ -205,6 +225,7 @@ impl EqModule for TurnInsModule {
     fn reset(&mut self) {
         self.turn_ins.clear();
         self.pending_offer = None;
+        self.offered_by = None;
         self.seq = 0;
         self.announce.reset();
     }

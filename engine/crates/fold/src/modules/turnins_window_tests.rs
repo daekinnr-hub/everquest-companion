@@ -80,3 +80,55 @@ fn a_zone_change_closes_the_trade_window() {
     );
     assert_eq!(given_of(&m), json!([]));
 }
+
+#[test]
+fn a_bankers_greeting_does_not_close_a_trade_with_a_player() {
+    // only a player puts an item in the window for you; a bank opened beside a player trade leaves it open
+    for player_first in [true, false] {
+        let mut m = TurnInsModule::new(Some("Drywrought"));
+        let theirs = r#"{"kind":"unknown","seq":0,"ts":1000,"raw":"[Wed Aug 12 20:10:06 2026] Malkil has offered you 1 Skunk Scent Gland."}"#;
+        let mine = r#"{"kind":"offer","seq":1,"ts":2000,"raw":"o","item":"Wind Rune Kala","npc":"Malkil"}"#;
+        if player_first {
+            fold(&mut m, theirs);
+            fold(&mut m, mine);
+        } else {
+            fold(&mut m, mine);
+            fold(&mut m, theirs);
+        }
+        fold(
+            &mut m,
+            r#"{"kind":"unknown","seq":2,"ts":5000,"raw":"[Wed Aug 12 20:10:09 2026] Chest told you, 'Welcome to my bank!'"}"#,
+        );
+        fold(
+            &mut m,
+            r#"{"kind":"trade","seq":3,"ts":6000,"raw":"t","npc":"Malkil"}"#,
+        );
+        assert_eq!(
+            given_of(&m),
+            json!([{ "item": "Wind Rune Kala", "count": 1 }]),
+            "player first: {player_first}"
+        );
+    }
+}
+
+#[test]
+fn a_cancel_still_closes_a_trade_with_a_player() {
+    let mut m = TurnInsModule::new(Some("Drywrought"));
+    fold(
+        &mut m,
+        r#"{"kind":"unknown","seq":0,"ts":1000,"raw":"[Wed Aug 12 20:10:06 2026] Malkil has offered you 1 Skunk Scent Gland."}"#,
+    );
+    fold(
+        &mut m,
+        r#"{"kind":"offer","seq":1,"ts":2000,"raw":"o","item":"Wind Rune Kala","npc":"Malkil"}"#,
+    );
+    fold(
+        &mut m,
+        r#"{"kind":"unknown","seq":2,"ts":3000,"raw":"[Wed Aug 12 20:10:08 2026] Malkil has cancelled the trade."}"#,
+    );
+    fold(
+        &mut m,
+        r#"{"kind":"trade","seq":3,"ts":6000,"raw":"t","npc":"Malkil"}"#,
+    );
+    assert_eq!(given_of(&m), json!([]));
+}
