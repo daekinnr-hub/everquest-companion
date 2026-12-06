@@ -216,7 +216,7 @@ impl GapsModule {
         match ev.kind_of() {
             Kind::Zone => {
                 self.zone = ev.str("zone").map(str::to_string);
-                self.specials.zone(ev.str("zone"))
+                self.quests.zoned() | self.specials.zone(ev.str("zone"))
             }
             // The player's own `/who` row, parsed apart, names a player like any /who row (gaps_players.rs),
             // so a self-con (a /con with nothing targeted) is never a row (owner, 2026-10-22: "this is me").

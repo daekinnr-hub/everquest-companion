@@ -40,3 +40,9 @@ fn a_stack_offered_in_one_line_carries_its_count() {
     assert_eq!(v["count"], 11);
     assert_eq!(parsed("You offered 1,000 Platinum to Oogmug.")["count"], 1000);
 }
+
+#[test]
+fn a_bankers_greeting_reaches_the_turn_ins_as_an_unknown_line() {
+    // turnins.rs closes an open offer's copy when the same item is offered again after the bank opened
+    assert_eq!(parsed("Chest told you, 'Welcome to my bank!'")["kind"], "unknown");
+}

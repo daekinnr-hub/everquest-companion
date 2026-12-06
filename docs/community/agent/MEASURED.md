@@ -764,8 +764,11 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   returned a wrong rune ("You must turn in all quest items at once", then a refusal), which the app's
   `settleRefusals` already puts right. Caza: 2026-09-16 00:10:24 `You offered 1 Wind Rune Caza to Wizard Schrock.`,
   then the bank opened (`Chest told you, 'Welcome to my bank!'`), then the same rune offered again at 00:11:00 and the
-  trade completed: the engine keeps both offers (5-minute window), so the app reads one low. Only 4 trades in the
-  whole log had a bank window open inside them, 1 with a re-offer, so no rule was written for it. Motes and fragments,
+  trade completed: the engine kept both offers (5-minute window), so the app read one low. Fixed the same day: a
+  banker's greeting closes the trade like a cancel (`gaps_quests.rs` `trade_cancelled`, read by `turnins.rs` and both
+  Gaps folds), and a zone change or camp does too. Only 4 trades in the whole log had a bank window open inside them;
+  19 completed trades offered the same item twice with no bank between (the condenser's two motes), so a repeat offer
+  is never read as a replacement. Motes and fragments,
   window / ledger with the condenser model: Mote of Major Potential 0/1,056 (1,149 looted, 118 to the condenser, 25
   back), Mote of Potential 0/164, Mote of Infinitesimal 1/301, Lesser 3/100, Minor 1/125, Superior 1/13, Greater
   0/126; Fragment of Infinitesimal 13/50, Major 2/69, Superior 1/12, Ascendant 1/2. Upgrades spend them silently, so
