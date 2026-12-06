@@ -65,3 +65,10 @@ test('a read updates only the rows it saw, and an older read never overwrites a 
   assert.deepEqual(mergeCurrencyRead(second, { 'mote of lesser potential': 9 }, T)['mote of lesser potential'], { count: 2, at: T + H })
   assert.deepEqual(parseCurrencyReads(JSON.stringify({ a: { count: 1, at: T }, b: { count: -1, at: T }, c: 'x' })), { a: { count: 1, at: T } })
 })
+
+test('void motes at the boundaries: one given at the reset instant is this week; one given at the export instant is in it', () => {
+  const atReset = row({ exported: { 'void-touched potential': 0 }, exportAt: T - H, voidGiven: [T] }, VOID_MOTE)
+  assert.match(atReset?.note ?? '', /This week: 1 of 3/)
+  const atExport = row({ exported: { 'void-touched potential': 1 }, exportAt: T + H, voidGiven: [T + H] }, VOID_MOTE)
+  assert.deepEqual([atExport?.count, atExport?.source], [1, 'export'], 'the export already holds it')
+})

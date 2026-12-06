@@ -43,7 +43,7 @@ export function isDumpBlindItem(name: string): boolean {
  * and the last sentence is the one they act on. Plain dashes, per JOS-106.
  */
 export const DUMP_BLIND_ITEM_NOTE =
-  'Wind Runes sit in the currency tab, and the game never puts currency-tab items in an /outputfile inventory dump - re-exporting cannot help. Only the looted log can see one, so a rune you already hold reads 0 here if it dropped before this log began. Use the pencil to state how many you hold.'
+  'Wind Runes, Motes and Fragments sit in the currency window, and the game never puts those in an /outputfile inventory dump - re-exporting cannot help. A rune counts from the log (looted less handed in), so one that dropped before this log began reads low. Motes and Fragments are spent on upgrades without a log line, so the app never counts them from the log: snapshot or paste the currency window (Loot > Currencies). Use the pencil to state how many you hold.'
 
 /**
  * The same fact on the READY tab, where the consequence is a quest that is MISSING rather than a
@@ -53,4 +53,4 @@ export const DUMP_BLIND_ITEM_NOTE =
  * the dump is not consulted for anything and its blindness explains nothing at all.
  */
 export const DUMP_BLIND_READY_NOTE =
-  'Wind Runes are never in an /outputfile inventory dump - the game leaves currency-tab items out, so only the looted log can count one. If a quest is missing here because its rune reads 0, expand it and state the rune count by hand.'
+  'Wind Runes, Motes and Fragments are never in an /outputfile inventory dump - the game leaves currency-window items out. Runes count from the looted log; motes and fragments only from a snapshot or paste of the currency window. If a quest is missing here because one reads 0, expand it and state the count by hand.'

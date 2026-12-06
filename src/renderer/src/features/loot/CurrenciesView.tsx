@@ -16,7 +16,7 @@ import { itemCountKey } from '../../lib/itemName'
 import { formatDateTime } from '../../lib/formatDate'
 import { SortHeadCell } from '../../lib/SortHeadCell'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
-import { lockoutWindow } from '../bosses/lockout'
+import { useLockoutWeek } from '../bosses/useLockoutWeek'
 import { useCurrencyInputs } from '../posky/useProgress'
 import { useCurrencyReads } from './useCurrencyReads'
 
@@ -50,6 +50,8 @@ function useRows(): CurrencyRow[] {
   const reads = useCurrencyReads()
   const prog = useModule<ProgressionSnap>('progression')
   const voidGiven = prog?.voidTs
+  // the week ticks (once a minute), so a window left open over the Tuesday reset rolls to the new week
+  const weekStart = useLockoutWeek(true).week.start
   return useMemo(() => {
     const src = progress?.inventorySource
     const exportAt = src?.generatedAt ?? (src ? Date.parse(src.loadedAt) : undefined)
@@ -60,11 +62,11 @@ function useRows(): CurrencyRow[] {
         exported: src ? (progress?.inventory ?? {}) : null,
         ...(exportAt === undefined || Number.isNaN(exportAt) ? {} : { exportAt }),
         voidGiven: voidGiven ?? [],
-        weekStart: lockoutWindow(Date.now()).start
+        weekStart
       },
       itemCountKey
     )
-  }, [runes, progress, reads, voidGiven])
+  }, [runes, progress, reads, voidGiven, weekStart])
 }
 
 function CurrencyLine({ r }: { r: CurrencyRow }): JSX.Element {
