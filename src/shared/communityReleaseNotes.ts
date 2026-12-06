@@ -28,6 +28,141 @@ export interface CommunityRelease {
 
 export const COMMUNITY_RELEASE_NOTES: readonly CommunityRelease[] = [
   {
+    "version": "0.1.65",
+    "date": "2026-12-06",
+    "title": "faster and lighter, a new logo, quests that track every drop, the right reincarnation penalty",
+    "groups": [
+      {
+        "heading": "A new look",
+        "items": [
+          {
+            "text": "Our own compass logo on the window, taskbar, tray (sharp at 125% and 150%), installer and website."
+          },
+          {
+            "text": "Preferences > Thanks says plainly that Josh Moyers created EQ Legends Companion and holds the copyright on the original app."
+          },
+          {
+            "text": "The publisher in Windows Apps is Kaltinril. New install guide for the Windows warnings (docs/INSTALL.md)."
+          }
+        ]
+      },
+      {
+        "heading": "Faster and lighter",
+        "items": [
+          {
+            "text": "One reader for your log: no screen re-reads the log file anymore."
+          },
+          {
+            "text": "A \"Reading your log...\" bar with progress and time left whenever the app reads your log, and a note on Quests, Plan and Factions while ticks are still coming."
+          },
+          {
+            "text": "Far fewer disk writes: about 0.5 MB an hour from the engine (was about 350 MB), nothing big at launch, and the Gaps save writes only what changed."
+          },
+          {
+            "text": "The cursor ring costs about 13% less of a CPU core while the mouse moves. New setting: Preferences > Cursor overlay > Moves per second (15, 30, 45, 60 or Match my screen)."
+          },
+          {
+            "text": "A screen whose answer timed out asks once more by itself."
+          },
+          {
+            "text": "Pet Den sub-tabs switch up to 5 times faster."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "Each item a step needs is its own step, titled by the item, with where it drops (up to 5 sources, then \"+N more\"). \"One step per source\" puts them back in one."
+          },
+          {
+            "text": "Item steps count what is in your /outputfile inventory export (Count items from: Export only). Run it with your bank, Dragon's Hoard and Tradeskill Depot open; the page tells you what you looted since your last export."
+          },
+          {
+            "text": "Wind Runes, motes and fragments are counted from your log, in minus out."
+          },
+          {
+            "text": "A kill for an item is done when you hold the item (or handed it in); talk steps tick from the NPC's answer; reading an item ticks its read step; your pet's kills and corpses you loot count."
+          },
+          {
+            "text": "Read the quest's wiki guide in a side panel (text CC BY-SA 4.0, linked to the wiki), and View on wiki from NPC and item panels."
+          },
+          {
+            "text": "Back and Forward (Alt+Left / Alt+Right) bring back each tab as you left it; searches start empty after a restart."
+          },
+          {
+            "text": "Repeatable faction quests show under Raise it; the Factions panel hides needs you already meet."
+          },
+          {
+            "text": "The quest overlay shows what to do NEXT. Magician Epic and other pages were reviewed again."
+          }
+        ]
+      },
+      {
+        "heading": "Leveling and AAs",
+        "items": [
+          {
+            "text": "The reincarnation XP penalty is per race and class: a loadout pays 10% for each time its most reincarnated race or class was reincarnated, and only up to the level you reincarnated from. A new Races and classes penalty table shows each one."
+          },
+          {
+            "text": "Gold per hour counts loot you sold to a merchant at what it paid."
+          },
+          {
+            "text": "Unspent AA: a \"Warn at 45+\" switch per character, and \"At AA cap\" instead of 0.00 AA/hr. Shaman Stoicism casts no longer show as a 6th Stoicism rank."
+          }
+        ]
+      },
+      {
+        "heading": "Pets",
+        "items": [
+          {
+            "text": "The Pet Den shows the pet you summoned, its level from the spell and rank (never above your level), and Exaltations shows what your pet wears, read from your bag by itself."
+          },
+          {
+            "text": "Cleave and off-hand swings measured per pet kind (\"Use measured off-hand swings instead\")."
+          },
+          {
+            "text": "When the game says your pet's will is not sufficient, the proc line says so. Refresh with /pet inventory check or the pet window's Inventory button."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Buff durations come from spells_us.txt at your caster level."
+          },
+          {
+            "text": "Class detection ignores ports, illusions and spells an item can cast."
+          },
+          {
+            "text": "Spells like Burnout II or Yaulp II read as their own spell; upgrades read right."
+          },
+          {
+            "text": "Loot right after the app archives your log keeps its zone."
+          },
+          {
+            "text": "Loot to the wiki trickles in small batches; Preferences shows exactly what is sent."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Kunark quests and items are not validated yet."
+          },
+          {
+            "text": "Coin is not counted as a ledger (the log never shows your balance)."
+          },
+          {
+            "text": "The bard's Denon's Desperate Echo prints nothing when it lands, so it can't be tracked yet."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.64",
     "date": "2026-12-05",
     "title": "Pets tab (beta), Factions kills, a World map with ports and Gate, a Dungeon Crawl kill tracker, colorblind-friendly colours",
