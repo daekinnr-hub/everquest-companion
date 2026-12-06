@@ -1,4 +1,4 @@
-import { type JSX, Suspense, lazy, memo, useCallback, useEffect, useState } from 'react'
+import { type JSX, Suspense, memo, useCallback, useEffect, useState } from 'react'
 import { Box, CircularProgress, CssBaseline } from '@mui/material'
 import type { AppFocus, CharacterRef } from '@shared/types'
 import TitleBar from './components/TitleBar'
@@ -30,13 +30,13 @@ import { useBackFallback, useForwardFallback } from './appBack'
 // imports, so the main window's boot chunk carries the shell and the remembered tab only. One
 // Suspense boundary for all of them, around the content column (see App). The self-gating tabs go
 // through `lazyTab`, which keeps their view check ahead of the fetch.
-import { lazyTab } from './lazyTab'
+import { lazyTab, lazyView, preloadLazyViewsOnceEngineUp } from './lazyTab'
 import { loadMobCatalog } from './features/mobs/mobCatalog'
 // The Sky tab names each item's droppers from the mob catalog, which is off the boot path
 // (features/mobs/mobCatalog.ts): the tab opens once both are in, so it never draws without them.
-const PoskyView = lazy(async () => (await Promise.all([import('./features/posky/PoskyView'), loadMobCatalog()]))[0])
-const LootView = lazy(() => import('./features/loot/LootView'))
-const LevelingTabs = lazy(() => import('./features/leveling/LevelingTabs'))
+const PoskyView = lazyView(async () => (await Promise.all([import('./features/posky/PoskyView'), loadMobCatalog()]))[0])
+const LootView = lazyView(() => import('./features/loot/LootView'))
+const LevelingTabs = lazyView(() => import('./features/leveling/LevelingTabs'))
 const SkillsTab = lazyTab('skills', async () => (await import('./features/skills/SkillsView')).SkillsTab)
 const AaTab = lazyTab('aa', async () => (await import('./features/aa/AaView')).AaTab)
 const TradeskillsTab = lazyTab('tradeskills', async () => (await import('./features/tradeskills/TradeskillsView')).TradeskillsTab)
@@ -44,23 +44,23 @@ const CollectionsTab = lazyTab('collections', async () => (await import('./featu
 // PETS (fork #18, 2026-12-04): the Pet Den, loaded on first use.
 const PetsTab = lazyTab('pets', async () => (await import('./features/pets/PetsTab')).PetsTab)
 const MacrosTab = lazyTab('macros', async () => (await import('./features/macros/MacrosView')).MacrosTab)
-const PlannerView = lazy(() => import('./features/planner/PlannerView'))
-const GearView = lazy(() => import('./features/gear/GearView'))
-const VoidMoteView = lazy(() => import('./features/gear/VoidMoteView'))
+const PlannerView = lazyView(() => import('./features/planner/PlannerView'))
+const GearView = lazyView(() => import('./features/gear/GearView'))
+const VoidMoteView = lazyView(() => import('./features/gear/VoidMoteView'))
 const BisTab = lazyTab('bis', async () => (await import('./features/gear/BisView')).BisTab)
 // The gear area's third tab (JOS-324).
-const WishlistView = lazy(() => import('./features/wishlist/WishlistView'))
-const PlanView = lazy(() => import('./features/plan/PlanView'))
-const BossView = lazy(() => import('./features/bosses/BossView'))
-const MobsView = lazy(() => import('./features/mobs/MobsView'))
-const MapsView = lazy(() => import('./features/maps/MapsView'))
-const CombatView = lazy(() => import('./features/combat/CombatView'))
-const OverviewView = lazy(() => import('./features/overview/OverviewView'))
-const AlertsView = lazy(() => import('./features/alerts/AlertsView'))
-const BuffsView = lazy(() => import('./features/buffs/BuffsView'))
-const TimersView = lazy(() => import('./features/timers/TimersView'))
-const PreferencesView = lazy(() => import('./features/preferences/PreferencesView'))
-const OverlaysView = lazy(() => import('./features/overlays/OverlaysView'))
+const WishlistView = lazyView(() => import('./features/wishlist/WishlistView'))
+const PlanView = lazyView(() => import('./features/plan/PlanView'))
+const BossView = lazyView(() => import('./features/bosses/BossView'))
+const MobsView = lazyView(() => import('./features/mobs/MobsView'))
+const MapsView = lazyView(() => import('./features/maps/MapsView'))
+const CombatView = lazyView(() => import('./features/combat/CombatView'))
+const OverviewView = lazyView(() => import('./features/overview/OverviewView'))
+const AlertsView = lazyView(() => import('./features/alerts/AlertsView'))
+const BuffsView = lazyView(() => import('./features/buffs/BuffsView'))
+const TimersView = lazyView(() => import('./features/timers/TimersView'))
+const PreferencesView = lazyView(() => import('./features/preferences/PreferencesView'))
+const OverlaysView = lazyView(() => import('./features/overlays/OverlaysView'))
 // TWO FACTS THE PREFERENCES SNAPSHOT CANNOT LEARN FROM A CARD: what the X does (JOS-139 — the tray
 // menu carries the same checkbox) and WHICH OVERLAYS ARE OPEN (JOS-408 — the title bar's Overlay
 // menu opens them, and the Appearance rows tag a closed one). Both are recorded HERE, at the root.
@@ -70,7 +70,7 @@ import { peekPrefsSnapshot, recordPref } from './features/preferences/prefsSnaps
 // — a `UNRELEASED ? lazy(() => import(…)) : null` wrapper whose whole job was to
 // keep the tree out of packaged bytes. The owner released the tab, so that file is gone and this is
 // an ordinary lazy view like the ones above it.
-const CharacterView = lazy(() => import('./features/character/CharacterView'))
+const CharacterView = lazyView(() => import('./features/character/CharacterView'))
 // The FACTIONS TAB, lazily loaded; its view check lives in its own file (the SpellDrill
 // arrangement), so this switch pays no branch for it. See unreleasedFactions.tsx.
 import UnreleasedFactionsView from './unreleasedFactions'
@@ -517,6 +517,9 @@ export default function App(): JSX.Element {
     // does this nav row open", and both have to survive visits to every other tab in the app.
     rememberSpellTab(view)
   }, [view])
+
+  // Every tab's chunk at idle once the engine is up, so a first visit never waits on one (lazyTab.tsx).
+  useEffect(() => preloadLazyViewsOnceEngineUp(), [])
 
   useEffect(() => {
     void window.eq.getCharacter().then(setCharacter)

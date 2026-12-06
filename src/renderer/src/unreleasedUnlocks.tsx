@@ -2,12 +2,13 @@
 // for the SpellDrill precedent that file states. (The file name is from the retired review gate;
 // every build draws the tab.)
 
-import { type JSX, Suspense, lazy } from 'react'
+import { type JSX, Suspense } from 'react'
+import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import type { View } from './appViews'
 import type { AppRouting } from './appRouting'
 
-const LazyUnlocksView = lazy(() => import('./features/unlocks/UnlocksView'))
+const LazyUnlocksView = lazyView(() => import('./features/unlocks/UnlocksView'))
 
 /** The Unlocks tab: nothing at all on any other view. */
 export default function UnreleasedUnlocksView({

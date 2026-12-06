@@ -225,6 +225,7 @@ export interface TurnInDerived {
 const LEDGER = {
   rejected: { last: null } as Kept<ReturnType<typeof rejectedTurnIns>>,
   trades: { last: null } as Kept<TurnInEvent[]>,
+  counted: { last: null } as Kept<TurnInInstants>,
   detected: { last: null } as Kept<TurnInInstants>,
   turnIns: { last: null } as Kept<QuestTurnIns>,
   logCounts: { last: null } as Kept<Record<string, number>>
@@ -254,7 +255,11 @@ export function turnInLedgerOf(progress: ProgressState | null, turnInsRaw: TurnI
   const rejected = kept(LEDGER.rejected, [progress], () => rejectedTurnIns(progress))
   // Every reader below takes the trades with each refusal on the item it really handed back.
   const trades = kept(LEDGER.trades, [turnInsRaw], () => settleRefusals(turnInsRaw ?? EMPTY_TRADES, posky.quests))
-  const detected = kept(LEDGER.detected, [trades, rejected], () => withoutRejected(countTurnIns(trades, posky.quests), rejected))
+  // The match itself is keyed on the trades ALONE: `rejected` is rebuilt on every progress push (each
+  // turn-in the watch writes down answers with one), and the walk over the whole history ran again
+  // for every one of them (version benchmark 2026-12-06). The rejection is applied after, cheaply.
+  const counted = kept(LEDGER.counted, [trades], () => countTurnIns(trades, posky.quests))
+  const detected = kept(LEDGER.detected, [counted, rejected], () => withoutRejected(counted, rejected))
   // The log's turn-ins merged with the persisted ones, as the all-time count the rest of the tab
   // reads. No since-the-dump count any more (JOS-141): consumption is windowed by SOURCE rather
   // than by instant now, and reconcile.ts argues why.

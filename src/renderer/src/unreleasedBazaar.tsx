@@ -3,10 +3,11 @@
 // every build draws the tab.)
 
 import { type JSX, Suspense, lazy } from 'react'
+import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import type { View } from './appViews'
 
-const LazyBazaarView = lazy(() => import('./features/bazaar/BazaarView'))
+const LazyBazaarView = lazyView(() => import('./features/bazaar/BazaarView'))
 const LazyBazaarWatcher = lazy(() => import('./features/bazaar/BazaarWatcher'))
 
 /** The Bazaar tab: nothing at all on any other view. */

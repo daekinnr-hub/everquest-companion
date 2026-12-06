@@ -29,7 +29,8 @@
 // and so recommended Befallen at 44. MapZoneHistory.tsx is kept, unmounted, until the tab is removed;
 // shared/zoneHistory.ts still feeds the Leveling Stats range table (zoneExtras).
 
-import { Suspense, lazy, useState, type JSX, type ReactNode } from 'react'
+import { Suspense, useState, type JSX, type ReactNode } from 'react'
+import { lazyView } from '../../lazyTab'
 import { Box, Button, CircularProgress, Paper, Tab, Tabs, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { useBackTarget } from '../../appBack'
@@ -38,7 +39,7 @@ import MapZoneAdvice from './MapZoneAdvice'
 import { openGuideNext } from '../leveling/LevelingTabs'
 import { takeMapsView, type MapsTab } from './mapsSubView'
 
-const WorldMapView = lazy(() => import('./world/WorldMapView'))
+const WorldMapView = lazyView(() => import('./world/WorldMapView'))
 
 export interface MapsTabsProps {
   /** open a zone's map by stem — the view's own `pick` */

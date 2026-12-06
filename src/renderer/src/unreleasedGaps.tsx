@@ -3,13 +3,14 @@
 // build draws the tab.)
 
 import { type ComponentType, type JSX, Suspense, lazy, memo } from 'react'
+import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import { MapZoneContext, type MapZoneOpener } from './lib/mapZoneLink'
 import type { View } from './appViews'
 import { useOverlayOpen } from './lib/useOverlayOpen'
 import { useGapsTabMounted } from './lib/gapsTabMounted'
 
-const LazyGapsView = lazy(() => import('./features/gaps/GapsView'))
+const LazyGapsView = lazyView(() => import('./features/gaps/GapsView'))
 const LazyGapsOverlayPublisher = lazy(() => import('./features/gaps/GapsOverlayPublisher'))
 const LazyGlobalPaste = lazy(() => import('./features/gaps/GlobalPaste'))
 

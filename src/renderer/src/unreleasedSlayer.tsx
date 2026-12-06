@@ -6,12 +6,13 @@
 // branch per view and sits at a measured complexity ceiling, so this component is rendered
 // unconditionally there and answers `null` for every view but its own.
 
-import { type JSX, Suspense, lazy } from 'react'
+import { type JSX, Suspense } from 'react'
+import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import type { View } from './appViews'
 import type { AppRouting } from './appRouting'
 
-const LazySlayerView = lazy(() => import('./features/achievements/AchievementsView'))
+const LazySlayerView = lazyView(() => import('./features/achievements/AchievementsView'))
 
 /** The Achievements tab: nothing at all on any other view. */
 export default function UnreleasedSlayerView({
