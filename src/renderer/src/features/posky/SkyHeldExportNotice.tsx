@@ -5,7 +5,8 @@
 
 import { type JSX, useMemo } from 'react'
 import type { CountSource, LootSnap, ProgressState } from '@shared/types'
-import { lootedSinceExport } from '@shared/outputs/heldExport'
+import { acquiredFromCrafting, lootedSinceExport } from '@shared/outputs/heldExport'
+import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
 import HeldExportNotice from '../../components/HeldExportNotice'
 import { useModule } from '../../lib/useModule'
 import { rebaselineInstant } from '../inventory/countSource'
@@ -15,8 +16,10 @@ const NO_LOOT: LootSnap = []
 
 export function SkyHeldExportNotice({ countSource, inventoryInfo }: { countSource: CountSource; inventoryInfo: ProgressState['inventorySource'] }): JSX.Element | null {
   const loot = useModule<LootSnap>('loot') ?? NO_LOOT
+  const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
   const at = rebaselineInstant(inventoryInfo) ?? undefined
-  const lootedSince = useMemo(() => lootedSinceExport(loot, at, isQuestItem), [loot, at])
+  const acquired = useMemo(() => acquiredFromCrafting(crafting), [crafting])
+  const lootedSince = useMemo(() => lootedSinceExport(loot, at, isQuestItem, acquired), [loot, at, acquired])
   if (countSource !== 'inventory') return null
   return <HeldExportNotice loadedAt={inventoryInfo?.readAt ?? null} lootedSince={lootedSince} freshLine={false} testId="posky-held-export" />
 }

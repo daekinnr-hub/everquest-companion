@@ -14,6 +14,8 @@ import type { QuestEvidence } from '@shared/quests/types'
 import { questExportLine, questLootedSince } from '@shared/quests/questHeld'
 import { questCountKey } from '@shared/quests/questEvidence'
 import type { LootSnap } from '@shared/types'
+import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
+import { acquiredFromCrafting } from '@shared/outputs/heldExport'
 import HeldExportNotice from '../../components/HeldExportNotice'
 import { useModule } from '../../lib/useModule'
 import { useHeldProgress } from '../posky/progressStore'
@@ -207,16 +209,18 @@ const NO_LOOT: LootSnap = []
 /**
  * The prompt to run `/outputfile inventory` above a quest's steps (owner, 2026-12-06: held items count
  * from the export only). Under the export-only count source, and only where the quest needs items: no
- * export loaded, or items it still needs that the log shows looted after the export (they count once
+ * export loaded, or items it still needs that the log shows looted, bought or made after the export (they count once
  * the player exports again); else the quiet line with the export's age.
  */
 export function QuestHeldExportNotice({ rows }: { rows: readonly QuestStillToGetRow[] }): JSX.Element | null {
   const ev = useQuestStepView().evidence
   const countSource = useCountSource()
   const loot = useModule<LootSnap>('loot') ?? NO_LOOT
+  const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
   const [progress] = useHeldProgress()
   const at = ev.inventory?.at
-  const lootedSince = useMemo(() => questLootedSince(rows, loot, at, questCountKey), [rows, loot, at])
+  const acquired = useMemo(() => acquiredFromCrafting(crafting), [crafting])
+  const lootedSince = useMemo(() => questLootedSince(rows, { loot, at, acquired }, questCountKey), [rows, loot, at, acquired])
   if (countSource !== 'inventory' || rows.length === 0) return null
   const loadedAt = ev.inventory === undefined ? null : (progress?.inventorySource?.readAt ?? ev.inventory.at ?? null)
   return <HeldExportNotice loadedAt={loadedAt} lootedSince={lootedSince} testId="quest-held-export" />
