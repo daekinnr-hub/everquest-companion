@@ -210,6 +210,29 @@ async function quit(app: ElectronApplication, rootPid: number | null): Promise<v
 
 interface Version { label: string; tree: string }
 
+/**
+ * The main window's long tasks (over 50 ms), each as [epoch ms start, ms], from the bridge on (perf fixes,
+ * 2026-12-06: the benchmark's profile found the window held for seconds after the engine served).
+ */
+async function watchLongTasks(page: Page): Promise<void> {
+  await page
+    .evaluate(() => {
+      const w = window as unknown as { __perfLongTasks?: number[][] }
+      w.__perfLongTasks = []
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) w.__perfLongTasks?.push([performance.timeOrigin + e.startTime, e.duration])
+      }).observe({ type: 'longtask', buffered: true })
+    })
+    .catch(() => undefined)
+}
+
+/** Long-task ms in [from, to] (epoch ms), summed, and the longest one. */
+async function blockedBetween(page: Page, from: number, to: number): Promise<{ sum: number; longest: number; count: number }> {
+  const tasks = await page.evaluate(() => (window as unknown as { __perfLongTasks?: number[][] }).__perfLongTasks ?? []).catch(() => [] as number[][])
+  const inside = tasks.filter(([start]) => start >= from && start <= to)
+  return { sum: Math.round(inside.reduce((n, [, d]) => n + d, 0)), longest: Math.round(Math.max(0, ...inside.map(([, d]) => d))), count: inside.length }
+}
+
 /** The launch's timeline up to Overview ready, plus the engine's own costs. */
 async function timeline(app: ElectronApplication, t0: number): Promise<{ page: Page; launch: Record<string, number | null>; says: ReturnType<typeof timedTap> }> {
   const says = timedTap(app, t0)
@@ -219,6 +242,7 @@ async function timeline(app: ElectronApplication, t0: number): Promise<{ page: P
   const firstWindow = Date.now() - t0
   const page = await mainWindow(app, 120_000)
   const bridge = Date.now() - t0
+  await watchLongTasks(page)
   const m = await measureStop(page, null, 0, 300_000)
   let overviewReady = bridge + (m?.ms ?? 0)
   const deadline = Date.now() + 300_000
@@ -248,6 +272,15 @@ async function runOnce(v: Version, round: number, opts: { install: string; logs:
     const fold = await foldCost(page).catch(() => null)
     const phases = await startupPhases(page)
     await sleep(opts.settle * 1000)
+    const servingAt = t0 + (says.at.serving ?? 0)
+    const toOverview = await blockedBetween(page, servingAt, t0 + (launch.overviewReady ?? 0))
+    const toSettled = await blockedBetween(page, servingAt, Date.now())
+    Object.assign(launch, {
+      blockedServingToOverview: toOverview.sum,
+      blockedAfterServing: toSettled.sum,
+      longestTaskAfterServing: toSettled.longest,
+      longTasksAfterServing: toSettled.count
+    })
     const tourStart = Date.now()
     const walked = await tour(page, opts.passes)
     const tourMs = Date.now() - tourStart
@@ -304,7 +337,7 @@ async function runAll(): Promise<void> {
         const rec = await runOnce(v, round, opts)
         writeFileSync(file, JSON.stringify(rec, null, 1))
         const launch = rec.launch as Record<string, number | undefined>
-        console.log(`perfTour: ${v.label} round ${String(round)} done: serving ${String(launch.serving)} ms, overview ${String(launch.overviewReady)} ms, tour ${String(rec.tourMs)} ms`)
+        console.log(`perfTour: ${v.label} round ${String(round)} done: serving ${String(launch.serving)} ms, overview ${String(launch.overviewReady)} ms, blocked after serving ${String(launch.blockedAfterServing)} ms (to overview ${String(launch.blockedServingToOverview)}, longest ${String(launch.longestTaskAfterServing)}), tour ${String(rec.tourMs)} ms`)
       } catch (err) {
         console.log(`perfTour: ${v.label} round ${String(round)} FAILED: ${String(err)}`)
         writeFileSync(join(out, `${v.label}-run${String(round)}.failed.txt`), String(err instanceof Error ? err.stack : err))
