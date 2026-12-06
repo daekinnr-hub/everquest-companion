@@ -5,7 +5,11 @@
  *
  * WIRING ONLY (the rule is tests/logStillReading.test.mts): a launch on a large log shows the bar
  * under the title bar ("Reading your log…") and, on the Quests tab, the note above the graph while
- * the Grimrot step is not yet ticked; once the engine is live both are gone and the step is ticked.
+ * the Grimrot step is not yet ticked; once the engine is live both are gone and the step's From your
+ * log line says the kill was seen in the log (Garer, the pet, lands the killing blow). A kill for its drops ticks only once they are held, and held counts
+ * come from the inventory export (owner, 2026-12-06), so the player then exports what he looted and
+ * the step ticks. No export at launch: one holding the drops would tick the step before the read
+ * ends, and the still-reading half needs it unticked.
  * The Factions tab's note is checked when the read is still going by the time the spec gets there.
  *
  * The log: tests/fixtures/quest-kill-credit.log (the owner's Grimrot lines, scrubbed) with about
@@ -21,8 +25,8 @@ import { buildIfStale, check, dumpArtifacts, failures, note, reportRun, settle, 
 import { closeWindows, mainWindow } from './appWindow.mjs'
 import { stageBigLog } from './bigLogFixture.mjs'
 import { settleServing, tapOutput } from './engineSteps.mjs'
-import { launchOnFixture, stamp } from './logFixture.mjs'
-import { NODE, openQuest } from './questsSteps.mjs'
+import { launchOnFixture, stamp, writeInventoryItems } from './logFixture.mjs'
+import { NODE, nodeSel, openQuest } from './questsSteps.mjs'
 import { LOG_READING_BAR, LOG_STILL_READING } from '../../src/shared/logReadWords'
 
 /** Big enough that the release engine reads for several seconds (about 9 s measured on 60 MB). */
@@ -30,6 +34,8 @@ const LOG_MB = 60
 const BAR = '[data-testid="engine-launch-reading"], [data-testid="engine-launch-progress"]'
 const NOTE = '[data-testid="log-still-reading"]'
 const CORPSE_LOOT = "--You have looted a Burning Soul of the Pestilent from Lord Grimrot's corpse.--"
+/** What Lord Grimrot's kill step is for: its drops, held per the export (the fixture loots both). */
+const GRIMROT_DROPS = ['Burning Soul of the Pestilent', 'Pestilence Scythe']
 
 /** A picture of the hidden window, the WORKFLOW.md way (capturePage, twice, animations off). */
 async function shot(app: ElectronApplication, page: Page, name: string): Promise<void> {
@@ -81,11 +87,24 @@ async function armLatch(page: Page): Promise<void> {
 const latched = (page: Page, key: '__eqcBar' | '__eqcNote'): Promise<string | null> =>
   page.evaluate((k) => (window as unknown as Record<string, string | null | undefined>)[k] ?? null, key)
 
-const grimrotState = (page: Page): Promise<string | null> =>
+const grimrotAttr = (page: Page, attr: string): Promise<string | null> =>
   page.evaluate(
-    (node) => [...document.querySelectorAll(`${node}[data-kind="kill"]`)].find((e) => (e.textContent ?? '').includes('Lord Grimrot'))?.getAttribute('data-state') ?? null,
-    NODE
+    ([node, a]) => [...document.querySelectorAll(`${node}[data-kind="kill"]`)].find((e) => (e.textContent ?? '').includes('Lord Grimrot'))?.getAttribute(a) ?? null,
+    [NODE, attr] as const
   )
+
+const grimrotState = (page: Page): Promise<string | null> => grimrotAttr(page, 'data-state')
+
+/** Open the Grimrot step's panel and read its "From your log" line once it says `want`. */
+async function grimrotLogLine(page: Page, want: string): Promise<string> {
+  const key = await grimrotAttr(page, 'data-key')
+  if (key === null) return '(no Kill Lord Grimrot step)'
+  await page.click(nodeSel(key))
+  await page.waitForSelector('[data-testid="quest-node-panel"]', { timeout: 10_000 })
+  const text = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-node-log"]')?.textContent ?? ''), (t) => t.includes(want), { timeoutMs: 30_000 })
+  await page.keyboard.press('Escape')
+  return text
+}
 
 const present = (page: Page, sel: string): Promise<boolean> => page.evaluate((s) => document.querySelector(s) !== null, sel)
 
@@ -122,16 +141,20 @@ async function stepFactions(app: ElectronApplication, page: Page): Promise<void>
   check('the Factions tab shows the still-reading note while the log is read', noted)
 }
 
-/** Once live: the bar and the note are gone and the step is ticked. */
-async function stepLive(app: ElectronApplication, page: Page, served: boolean): Promise<void> {
+/** Once live: the bar and the note are gone and the log's kill is on the step; the export of its drops ticks it. */
+async function stepLive(app: ElectronApplication, page: Page, served: boolean, installDir: string): Promise<void> {
   check('the engine went live on the large log', served)
   await page.click('[data-testid="nav-quests"]')
   const barGone = await settleGone(page, BAR, { timeoutMs: 20_000 })
   check('once live, the bar is gone', barGone)
-  const ticked = await settle(() => grimrotState(page), (s) => s === 'done', { timeoutMs: 30_000 })
-  check('...Kill Lord Grimrot ticks from the log', ticked === 'done', String(ticked))
+  const said = await grimrotLogLine(page, '(seen in your log)')
+  check("...Kill Lord Grimrot's From your log says the kill was seen in the log", said.includes('(seen in your log)'), said)
   const noteGone = await settleGone(page, NOTE, { timeoutMs: 20_000 })
   check('...and the note is gone', noteGone)
+  // the player exports what he looted (held counts come from the export only, owner 2026-12-06)
+  writeInventoryItems(installDir, GRIMROT_DROPS)
+  const ticked = await settle(() => grimrotState(page), (s) => s === 'done', { timeoutMs: 30_000 })
+  check('...and, its drops in the export, the step ticks', ticked === 'done', String(ticked))
   await shot(app, page, 'quests-live')
 }
 
@@ -147,7 +170,7 @@ async function main(): Promise<void> {
     await stepWhileReading(launch.app, page)
     await stepFactions(launch.app, page)
     const served = (await settleServing(out, 0, 120_000)) !== null
-    await stepLive(launch.app, page, served)
+    await stepLive(launch.app, page, served, log.installDir)
     if (failures.length > 0) await dumpArtifacts(page, 'log-reading-indicator')
     await closeWindows(launch.app)
   } finally {
