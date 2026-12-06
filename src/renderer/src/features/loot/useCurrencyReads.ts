@@ -3,6 +3,8 @@
 // currencyReads.ts. `recordCurrencyRead` is callable from outside a render, so the screen-read path can write it.
 
 import { useSyncExternalStore } from 'react'
+import { currencyReadCounts, type CurrencyShotReply } from '@shared/currencyWindow'
+import { itemCountKey } from '../../lib/itemName'
 import { currencyReadsStorageKey, mergeCurrencyRead, parseCurrencyReads, type CurrencyReads } from './currencyReads'
 
 interface Snapshot {
@@ -65,6 +67,14 @@ export function recordCurrencyRead(seen: Readonly<Record<string, number>>, at: n
     /* a storage that won't take the write still updates the screen for this session */
   }
   emit({ ...snapshot, reads: next })
+}
+
+/** A screen read of the currency window (a paste, or a capture's): its named rows stored; how many were. */
+export function recordCurrencyShot(read: CurrencyShotReply, at: number): number {
+  const counts = currencyReadCounts(read.rows, itemCountKey)
+  const n = Object.keys(counts).length
+  if (n > 0) recordCurrencyRead(counts, at)
+  return n
 }
 
 /** The current character's reads. */

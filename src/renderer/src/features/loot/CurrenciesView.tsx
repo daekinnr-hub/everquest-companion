@@ -9,7 +9,6 @@
 import { useMemo, type JSX } from 'react'
 import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import type { ProgressionSnap } from '@shared/types'
-import { currencyLedger, withoutSilentCurrency } from '@shared/currencyLedger'
 import { currencyRows, type CurrencyRow, type CurrencySource } from '@shared/currencyWindow'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { useModule } from '../../lib/useModule'
@@ -34,7 +33,7 @@ const FROM: Record<CurrencySource, string> = {
 
 /** What an unknown row asks for. */
 function unknownHint(r: CurrencyRow): string {
-  return r.group === 'token' ? 'Run /outputfile inventory with the bank open' : 'Snapshot the currency window to read it'
+  return r.group === 'token' ? 'Run /outputfile inventory with the bank open' : 'Snapshot or paste the currency window to read it'
 }
 
 function sortValue(r: CurrencyRow, col: Col): SortValue {
@@ -44,13 +43,14 @@ function sortValue(r: CurrencyRow, col: Col): SortValue {
   return r.at
 }
 
+/** The rows: 44 of them over the held counts' own currency ledger (progressFolds.heldItemsOf), never a second fold of
+ *  the loot ledger, so a progress write costs only this table. */
 function useRows(): CurrencyRow[] {
-  const { lootHistory, trades, progress } = useCurrencyInputs()
+  const { currency: runes, progress } = useCurrencyInputs()
   const reads = useCurrencyReads()
   const prog = useModule<ProgressionSnap>('progression')
   const voidGiven = prog?.voidTs
   return useMemo(() => {
-    const runes = currencyLedger(withoutSilentCurrency(lootHistory), trades, itemCountKey)
     const src = progress?.inventorySource
     const exportAt = src?.generatedAt ?? (src ? Date.parse(src.loadedAt) : undefined)
     return currencyRows(
@@ -64,7 +64,7 @@ function useRows(): CurrencyRow[] {
       },
       itemCountKey
     )
-  }, [lootHistory, trades, progress, reads, voidGiven])
+  }, [runes, progress, reads, voidGiven])
 }
 
 function CurrencyLine({ r }: { r: CurrencyRow }): JSX.Element {
@@ -96,7 +96,8 @@ export default function CurrenciesView(): JSX.Element {
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         Everything in the game&apos;s Storage &gt; Currencies window, then the tokens your inventory export holds. Motes
         and fragments are spent on spell and gear upgrades without a log line, so the app shows them only from a screen
-        read of that window: open it, then press the snapshot button on the Events log. Wind Runes count from the log.
+        read of that window: open it, then press the camera on the Events overlay, or snip it and paste it here. A read
+        updates only the rows it saw. Wind Runes count from the log.
       </Typography>
       <Box sx={{ overflow: 'auto', minHeight: 0, flex: 1 }}>
         <Table size="small" stickyHeader>

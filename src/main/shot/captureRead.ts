@@ -16,6 +16,7 @@ import { tabLabels, windowAround } from './findWindow'
 import { readLines } from './ocr'
 import { clipBox, cropRgba, type Box, type Rgba } from './pixels'
 import { readItemShot, type ShotReaders } from './readItemShot'
+import { readCurrencyShot, type CurrencyShot } from './currencyShot'
 
 /** Yellow words whose text is read at most: ~10 ms each (0.4-0.8 s for 19-24 on the owner's screenshots). */
 const LABELS_MAX = 60
@@ -26,6 +27,11 @@ const WINDOWS_MAX = 10
 export function isTabWord(text: string): boolean {
   const w = text.toLowerCase().replace(/[^a-z]/g, '')
   return editDistance(w, 'description') <= 2 || (w.length >= 3 && editDistance(w, 'lore') <= 1)
+}
+
+/** The currency window's selected tab label (owner, 2026-12-06: "if their currencies tab is open we take an inventory of it"). */
+export function isCurrenciesWord(text: string): boolean {
+  return editDistance(text.toLowerCase().replace(/[^a-z]/g, ''), 'currencies') <= 2
 }
 
 /** The text of a yellow word, read from the word alone with a little margin. */
@@ -47,6 +53,8 @@ export interface CaptureRead {
   /** The first of them (one window open is the usual case). */
   reply?: ItemShotReply
   box?: Box
+  /** The currency window's rows, when its Currencies tab was open (currencyShot.ts). */
+  currency?: CurrencyShot
   /** How many windows got the full read. */
   tried: number
   ms: number
@@ -82,14 +90,33 @@ export function gameWindow<T extends { name: string }>(sources: readonly T[]): T
 /** A label inside a window already read is that window's (a second yellow word in it), not another. */
 const within = (b: Box, l: Box): boolean => l.x + l.w / 2 >= b.x && l.x + l.w / 2 <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h
 
+/**
+ * The currency window below its `Currencies` label: the list's place in label heights, so any UI scale (the owner's 1x
+ * window: label 9 px tall at x 39, the list from x 12 to 420 and down to 380 px under it, so 52 by 42 heights).
+ * `windowAround` is no help here: the sub-tab's own edges are the strongest verticals beside it (it gave 105 px).
+ */
+async function currencyAround(img: Rgba, label: Box, readers: ShotReaders): Promise<CurrencyShot | undefined> {
+  const h = label.h
+  const box = clipBox({ x: label.x - 3 * h, y: label.y, w: 52 * h, h: 42 * h }, img.w, img.h)
+  if (box === null) return undefined
+  const shot = await readCurrencyShot(cropRgba(img, box), readers.font)
+  return shot.rows.length === 0 ? undefined : shot
+}
+
 export async function readCapture(img: Rgba, readers: ShotReaders): Promise<CaptureRead> {
   const t0 = performance.now()
   let tried = 0
+  let currency: CurrencyShot | undefined
   const windows: CaptureWindow[] = []
   for (const label of tabLabels(img).slice(0, LABELS_MAX)) {
     if (windows.length >= WINDOWS_MAX) break
     if (windows.some((w) => within(w.box, label))) continue
-    if (!isTabWord(await labelText(img, label))) continue
+    const text = await labelText(img, label)
+    if (currency === undefined && isCurrenciesWord(text)) {
+      currency = await currencyAround(img, label, readers)
+      continue
+    }
+    if (!isTabWord(text)) continue
     const box = windowAround(img, label)
     if (box === null) continue
     tried++
@@ -97,5 +124,6 @@ export async function readCapture(img: Rgba, readers: ShotReaders): Promise<Capt
     const reply: ItemShotReply = { read: shot.read, lines: shot.lines, icons: shot.icons, known: shot.known, ms: shot.ms }
     if (shotKind(reply) !== null) windows.push({ reply, box })
   }
-  return { windows, ...(windows.length === 0 ? {} : { reply: windows[0].reply, box: windows[0].box }), tried, ms: Math.round(performance.now() - t0) }
+  const first = windows.length === 0 ? {} : { reply: windows[0].reply, box: windows[0].box }
+  return { windows, ...first, ...(currency === undefined ? {} : { currency }), tried, ms: Math.round(performance.now() - t0) }
 }

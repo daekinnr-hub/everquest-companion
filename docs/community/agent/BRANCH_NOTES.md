@@ -2367,6 +2367,18 @@ Laws
   3" counts `voidTs` since `lockoutWindow(now).start`. Screen reads: `loot/currencyReads.ts` (merge: only rows seen,
   older never over newer), `useCurrencyReads.ts` (localStorage `eq.loot.currencyReads.<name>_<server>`,
   `recordCurrencyRead(seen, at)` callable outside a render).
+- THE CURRENCY WINDOW READ (owner 2026-12-06). `main/shot/currencyShot.ts` `readCurrencyShot(img, font)`: OCR finds the
+  rows (`<icon> <Name> EverQuest <n>`) and names; the quantity comes ONLY from the game font (`readFont`) on a crop
+  of the Expansion and Quantity columns (from the `EverQuest` word, 240 px at 1x): on the whole picture the icons and
+  art leave the font no scale, and OCR alone read Meda's 11 as 1. A row with no exact digit cell on its line is left
+  out (a bottom row on the frame, 2 of the 6 pictures); OCR's number stands only when the font has no scale at all
+  (`exact: false`). Names: `shared/currencyWindow.ts` `matchCurrencyName` (prefix of the window's own spelling, l read
+  as i, icon junk dropped, a unique best within 12%). Ways in: `IPC.shotReadCurrency` from `pictureIntake.ts`
+  (`looksLikeCurrencyWindow` on the popup read's lines, before `pictureKind`), and the capture (`captureRead.ts`
+  `isCurrenciesWord` on a yellow label; the list is cropped in label heights, 52 by 42, since `windowAround` gives
+  the sub-tab's own edges) which sends `IPC.onShotCurrency`, kept by `GlobalPaste`'s listener. Both end in
+  `recordCurrencyShot` (`useCurrencyReads.ts`). PERF: the Currencies table reads `heldItemsOf`'s own currency ledger
+  (`HeldItems.currency`), never a second fold of the loot ledger.
 - GAME NAMES (owner 2026-12-06: "make sure the quest says Shovel in our tool"). `questItemGameName` (questItemCard.ts)
   maps a wiki page whose title has an article the game does not print to the game's name (`A Broom` -> Broom, `A
   Shovel` -> Shovel; Malkil's log), inside `questItemShownName`, so every shown name takes it. A map, not a rule: 111

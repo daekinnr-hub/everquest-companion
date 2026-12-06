@@ -770,6 +770,11 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   back), Mote of Potential 0/164, Mote of Infinitesimal 1/301, Lesser 3/100, Minor 1/125, Superior 1/13, Greater
   0/126; Fragment of Infinitesimal 13/50, Major 2/69, Superior 1/12, Ascendant 1/2. Upgrades spend them silently, so
   no log count of them is kept. `You have been given: Void-Touched Potential` 48 lines; the export held 3.
+- **Reading the currency window (2026-12-06, the owner's six pictures, `tests/fixtures/shots/currency-window-*.png`).**
+  OCR (tesseract, 2-3x) found every row and name but slipped on digits: `Meda Wind Runes ... 1` for 11 on the whole
+  625x556 window (2x), and its journal prep read `Li}`, `ta]`, `18` for 16. The game font (GDI Arial) on the whole
+  picture found no scale on 3 of 6 (icons and art), and on a crop of the Expansion and Quantity columns read every
+  quantity exactly on all 6 (scale 1). OCR 0.7-1.5 s a picture; the crop's font read well under that.
 - **Achievements:** the dump holds what the window shows, following its Show/Complete checkboxes.
   `General: Keys` and `EverQuest: Keys` are printed twice.
 

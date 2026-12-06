@@ -16,6 +16,7 @@
 //   estimate  the void mote: the export plus the ones the log saw given since, at most three.
 //   unknown   a mote, fragment or window item no read has seen, a token with no export loaded. Never a log guess.
 
+import { editDistance } from './itemVocab'
 import { MOTE_RULES } from './planner/voidMotes'
 
 const MOTE_RULES_PER_WEEK = MOTE_RULES.perWeek
@@ -145,4 +146,64 @@ function voidMoteRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow 
 /** The table, window order first, then the tokens. */
 export function currencyRows(x: CurrencyInputs, key: Key): CurrencyRow[] {
   return [...CURRENCY_WINDOW.map((c) => windowRow(c, x, key)), ...EXPORT_TOKENS.map((c) => tokenRow(c, x, key))]
+}
+
+/** Lower-case letters only, `l` read as `i`: OCR reads the window's capital I as l (`lzah`), and no two names differ by it. */
+const letters = (s: string): string => s.toLowerCase().replace(/[^a-z]/g, '').replace(/l/g, 'i')
+
+/**
+ * The window row a screen read's name stands for, or undefined when none is clearly it. The window cuts long names
+ * (`Fragments of Ascendant Potent`), so a read is matched against the start of each name; OCR's slips (`lzah`,
+ * `Notes of`) and the icon read as a letter or two in front (`P Motes`, `ESExpedient`) are allowed within a small
+ * distance, and the best match must beat the next by one.
+ */
+export function matchCurrencyName(read: string): CurrencyItem | undefined {
+  const words = read.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean)
+  while (words.length > 1 && words[0].length <= 2) words.shift()
+  const s = letters(words.join(''))
+  if (s.length < 6) return undefined
+  const scored = CURRENCY_WINDOW.map((c) => ({ c, d: editDistance(s, letters(c.shown).slice(0, s.length)) })).sort((a, b) => a.d - b.d)
+  const [best, next] = scored
+  const allowed = Math.max(2, Math.floor(s.length * 0.12))
+  return best.d <= allowed && (next === undefined || next.d > best.d) ? best.c : undefined
+}
+
+/** One row of a screen read of the currency window (main/shot/currencyShot.ts). */
+export interface CurrencyShotRow {
+  /** the name as OCR read it, the window's spelling (often cut short: `Fragments of Ascendant Potent`) */
+  name: string
+  count: number
+  /** true when the game's font read the quantity exactly; false when OCR's number stands */
+  exact: boolean
+}
+
+/** A screen read of the currency window: the rows read, none when the picture is not that window. */
+export interface CurrencyShotReply {
+  rows: CurrencyShotRow[]
+  ms: number
+  error?: string
+}
+
+/** A read's rows by item key, only those that name one window row; two rows naming one item with two counts drop it. */
+export function currencyReadCounts(rows: readonly CurrencyShotRow[], key: Key): Record<string, number> {
+  const out: Record<string, number> = {}
+  const clash = new Set<string>()
+  for (const r of rows) {
+    const c = matchCurrencyName(r.name)
+    if (c === undefined) continue
+    const k = key(c.item)
+    if (out[k] !== undefined && out[k] !== r.count) clash.add(k)
+    out[k] = r.count
+  }
+  return Object.fromEntries(Object.entries(out).filter(([k]) => !clash.has(k)))
+}
+
+/** Plain OCR lines that look like the currency window: two or more `<a window row's name> EverQuest <n>` lines. */
+export function looksLikeCurrencyWindow(lines: readonly string[]): boolean {
+  let n = 0
+  for (const l of lines) {
+    const m = /^(.*?)\s+[EF]ver\s?Q\w*\s+\d+/.exec(l)
+    if (m !== null && matchCurrencyName(m[1]) !== undefined) n++
+  }
+  return n >= 2
 }

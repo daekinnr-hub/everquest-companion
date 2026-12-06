@@ -1258,6 +1258,11 @@ export const IPC = {
   // Payload: (png: Uint8Array, mode?: 'journal'): a Quest Journal is read its own way, with each
   // line's shade (shared/questJournal.ts). Answers ShotTextReply.
   shotReadText: 'shot:readText',
+  // A pasted picture read as the game's Storage > Currencies window (src/main/shot/currencyShot.ts): each row's
+  // name and quantity. Payload: (png: Uint8Array). Answers CurrencyShotReply (shared/currencyWindow.ts).
+  shotReadCurrency: 'shot:readCurrency',
+  // main -> renderer: a capture found the currency window open and read it. Payload: CurrencyShotReply & { at: number }.
+  onShotCurrency: 'shot:currency',
   // overlay -> main: capture the EverQuest window now (an overlay's camera button; shotCapture.ts). Payload: none.
   shotCaptureNow: 'shot:captureNow',
   // The captures waiting for the Gaps tab, taken (emptied) by the call. Payload: none.

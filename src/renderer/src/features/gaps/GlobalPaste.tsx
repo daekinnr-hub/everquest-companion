@@ -9,6 +9,7 @@
 // from the Quests tab's line (UnsortedPictures.tsx), every picture in the dev log.
 
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react'
+import { recordCurrencyShot } from '../loot/useCurrencyReads'
 import { Button, IconButton, Menu, MenuItem, Snackbar } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import { useQuestJournals } from './itemShotsStore'
@@ -77,6 +78,16 @@ export default function GlobalPaste(): JSX.Element {
   usePictureInbox(enqueue)
   usePasteAndDrop(enqueue)
   useReroute(journalsRef)
+  // A capture (the Events overlay's camera, the macro) that found the currency window open: its rows kept for the Loot
+  // tab's Currencies table, and a note (owner, 2026-12-06).
+  useEffect(
+    () =>
+      window.eq.onShotCurrency((read) => {
+        const n = recordCurrencyShot(read, read.at)
+        if (n > 0) show({ kind: 'currency', text: `Currency window read: ${String(n)} rows kept (Loot > Currencies).` })
+      }),
+    [show]
+  )
 
   const move = menu?.move
   return (
