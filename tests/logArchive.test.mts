@@ -102,6 +102,17 @@ test('segment: listing for one character leaves the others out', () => {
   assert.deepEqual(listSegments(dir, 'primitive_freeport').segments.map((s) => s.id), ['mine'])
 })
 
+test('segment: a file named for another character is not even read when one character is asked (perf review 2026-12-06)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'logarchive-'))
+  writeSegment(dir, segment({ id: 'primitive_freeport-20260801100000-1000' }))
+  // unreadable on purpose: read, it would be listed as skipped
+  writeFileSync(join(dir, 'someone_else-20260801100000-2000.segment.json'), '{not json')
+  const mine = listSegments(dir, 'primitive_freeport')
+  assert.deepEqual(mine.segments.map((s) => s.id), ['primitive_freeport-20260801100000-1000'])
+  assert.deepEqual(mine.skipped, [])
+  assert.equal(listSegments(dir).skipped.length, 1)
+})
+
 test('segment: an id that could leave the folder is refused', () => {
   assert.throws(() => segmentPath('x', '../escape'))
   assert.throws(() => segmentPath('x', '.hidden'))

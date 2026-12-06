@@ -37,6 +37,13 @@ export interface CachedStore<T extends object> {
   get<K extends keyof T>(key: K): T[K]
   get<K extends keyof T>(key: K, defaultValue: Required<T>[K]): Required<T>[K]
   set<K extends keyof T>(key: K, value: T[K]): void
+  /**
+   * The stored value ITSELF, not a copy: for a reader that copies only the part it needs, or reads and never
+   * mutates (perf review, 2026-12-06: a turn-in write cloned every character's progress three times).
+   */
+  peek<K extends keyof T>(key: K): Readonly<T[K]> | undefined
+  /** `set`, taking ownership of `value`: the caller built it fresh and never touches it again, so no copy is kept. */
+  setOwned<K extends keyof T>(key: K, value: T[K]): void
   delete(key: keyof T): void
   /**
    * Run `fn` with every `set` landing in the copy only; the keys it touched reach the file in ONE
@@ -119,23 +126,32 @@ export function cachedStore<T extends object>(backing: StoreBacking<T>, options:
     // Never what keeps a quitting process (or a test) alive: the quit path flushes by hand.
     timer.unref?.()
   }
+  const put = <K extends keyof T>(key: K, value: T[K], keep: (v: T[K]) => T[K]): void => {
+    // conf's own refusal, said to the caller now: written behind, it would fail every later
+    // flush and take the other pending keys with it.
+    if (value === undefined) throw new TypeError('Use `delete()` to clear values')
+    if (batchDepth > 0 || behindMs > 0) {
+      loaded()[key] = keep(value)
+      dirty.add(key)
+      if (batchDepth === 0) scheduleFlush()
+      return
+    }
+    backing.set(key, value)
+    loaded()[key] = keep(value)
+  }
   return {
     get<K extends keyof T>(key: K, defaultValue?: Required<T>[K]) {
       const value = loaded()[key]
       return value === undefined ? defaultValue : copy(value)
     },
     set(key, value) {
-      // conf's own refusal, said to the caller now: written behind, it would fail every later
-      // flush and take the other pending keys with it.
-      if (value === undefined) throw new TypeError('Use `delete()` to clear values')
-      if (batchDepth > 0 || behindMs > 0) {
-        loaded()[key] = copy(value)
-        dirty.add(key)
-        if (batchDepth === 0) scheduleFlush()
-        return
-      }
-      backing.set(key, value)
-      loaded()[key] = copy(value)
+      put(key, value, copy)
+    },
+    peek(key) {
+      return loaded()[key]
+    },
+    setOwned(key, value) {
+      put(key, value, (v) => v)
     },
     delete(key) {
       // A delete mid-batch flushes the pending sets first, so the file never sees them reordered.

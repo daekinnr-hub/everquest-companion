@@ -209,3 +209,32 @@ describe('storeCache', () => {
     })
   })
 })
+
+describe('storeCache peek and setOwned (perf review, 2026-12-06)', () => {
+  it('peek hands back the stored object itself; get still copies', () => {
+    const store = cachedStore(fake({ overlays: { toast: { open: true } } }))
+    assert.equal(store.peek('overlays'), store.peek('overlays'))
+    assert.notEqual(store.get('overlays'), store.peek('overlays'))
+    assert.deepEqual(store.peek('overlays'), { toast: { open: true } })
+  })
+
+  it('setOwned keeps the given object without a copy and writes it through', () => {
+    const backing = fake({})
+    const store = cachedStore(backing)
+    const next = { toast: { open: false } }
+    store.setOwned('overlays', next)
+    assert.equal(store.peek('overlays'), next)
+    assert.deepEqual(store.get('overlays'), { toast: { open: false } })
+    assert.deepEqual(backing.writes, ['overlays'])
+  })
+
+  it('setOwned in a batch lands in one write like set', () => {
+    const backing = fake({})
+    const store = cachedStore(backing)
+    store.batch(() => {
+      store.setOwned('overlays', { a: { open: true } })
+      store.set('count', 3)
+    })
+    assert.deepEqual(backing.writes, ['{overlays,count}'])
+  })
+})
