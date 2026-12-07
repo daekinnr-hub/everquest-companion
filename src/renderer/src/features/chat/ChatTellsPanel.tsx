@@ -51,7 +51,7 @@ function Message({ row, clean }: { row: ChatRow; clean: boolean }): JSX.Element 
         · {head} · {formatTime(row.t)}
       </Typography>
       <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-        <ChatText text={row.m} q="" clean={clean} />
+        <ChatText text={row.m} q="" clean={clean} mine={row.w === 'You'} />
       </Typography>
     </Box>
   )

@@ -16,6 +16,7 @@ import { IPC } from '../shared/ipc'
 import type { ItemKnowledge, MobKnowledge, SpellCatalog } from '../shared/types'
 import type { ItemMarks } from '../shared/itemKnowledge'
 import type { ItemSpan } from '../shared/itemTextMatch'
+import type { MentionSpan } from '../shared/chatMentions'
 import type { TradeskillBookPayload } from '../shared/tradeskillBook'
 import type { GuidePayload } from '../shared/tradeskillGuide'
 import type { MobResistCell, MobResistProfile, ResistAxis } from '../shared/resistTypes'
@@ -93,6 +94,10 @@ export const knowledgeBridge = {
   itemMarks: (names: string[]): Promise<Record<string, ItemMarks>> => ipcRenderer.invoke(IPC.itemsMarks, names),
   /** The item names inside each text, one list per text (the Chat tab's links, for the rows on screen only). */
   itemsInText: (texts: string[]): Promise<ItemSpan[][]> => ipcRenderer.invoke(IPC.itemsInText, texts),
+  /** The Chat tab's quick filters: the name bits (item, NPC, zone) of each text, at most 2,000 a call. */
+  chatMentionBits: (texts: string[]): Promise<number[]> => ipcRenderer.invoke(IPC.chatMentionBits, texts),
+  /** The NPC and zone names in each text on screen, for the highlight. */
+  chatMentionSpans: (texts: string[]): Promise<MentionSpan[][]> => ipcRenderer.invoke(IPC.chatMentionSpans, texts),
   /** The Tradeskills section's recipe book: every wiki recipe and where its materials come from.
    *  Committed data, built once in main: fetch once and keep. */
   tradeskillBook: (): Promise<TradeskillBookPayload> => ipcRenderer.invoke(IPC.tradeskillBook),

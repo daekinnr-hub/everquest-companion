@@ -117,6 +117,46 @@ async function polish(page: Page): Promise<void> {
   check('a channel takes the game’s colour (stock group cyan)', groupColor === 'rgb(0, 255, 255)', String(groupColor))
 }
 
+/** The labelled rows and the quick filters (owner, 2026-12-06: "Channels: (Tells: 0) (Group 0) etc.... Quick Filters:
+ *  (Mentions Item) (Mentions NPC) (Mentions Zone) etc?"). */
+async function quickFilters(page: Page): Promise<void> {
+  const labels = await page.evaluate(() => document.querySelector('[data-testid="chat-toolbar"]')?.textContent ?? '')
+  check('the chip rows are labelled Channels: and Quick filters:', labels.includes('Channels:') && labels.includes('Quick filters:'), labels.slice(0, 200))
+  const before = await page.textContent('[data-testid="chat-quick-zone"]')
+  check('a name chip shows no count before it is switched on (nothing asked of main yet)', (before ?? '').trim() === 'Mentions zone', String(before))
+  await page.click('[data-testid="chat-quick-zone"]')
+  const zoned = await settle(
+    () => tableMessages(page),
+    (m) => has(m, 'Kedge D0') && !has(m, 'pull to the wall'),
+    { timeoutMs: 15_000 }
+  )
+  check('Mentions zone keeps the messages naming a zone (Kedge), drops the rest', has(zoned ?? [], 'Kedge D0') && has(zoned ?? [], 'port to Kedge') && !has(zoned ?? [], 'pull to the wall'), JSON.stringify(zoned))
+  check('a one-word zone short form needs its capital ("is kedge worth it" is not kept)', !has(zoned ?? [], 'is kedge worth it'), JSON.stringify(zoned))
+  const marked = await page.evaluate(() => [...document.querySelectorAll('[data-testid="chat-mention"][data-kind="zone"]')].map((m) => m.textContent ?? ''))
+  check('the zone name is marked in the message', marked.includes('Kedge'), JSON.stringify(marked))
+  const counted = await settle(
+    () => page.textContent('[data-testid="chat-quick-zone"]'),
+    (t) => /Mentions zone \d+$/.test((t ?? '').trim()),
+    { timeoutMs: 10_000 }
+  )
+  check('once main has answered, the chip shows its count', /Mentions zone \d+$/.test((counted ?? '').trim()), String(counted))
+  await page.click('[data-testid="chat-quick-zone"]')
+  await page.click('[data-testid="chat-quick-loc"]')
+  const located = await settle(
+    () => tableMessages(page),
+    (m) => m.length === 1 && has(m, '+2513, +920'),
+    { timeoutMs: 10_000 }
+  )
+  check('Has a location keeps only the message with a /loc spot', (located ?? []).length === 1 && has(located ?? [], '+2513, +920'), JSON.stringify(located))
+  await page.click('[data-testid="chat-clear-filters"]')
+  const cleared = await settle(
+    () => page.getAttribute('[data-testid="chat-quick-loc"]', 'aria-pressed'),
+    (v) => v === 'false',
+    { timeoutMs: 10_000 }
+  )
+  check('Clear filters switches the quick filters off', cleared === 'false', String(cleared))
+}
+
 async function panelHeadAndSearch(page: Page): Promise<void> {
   check('the panel’s chips and search stay at the top (sticky)', (await sticky(page, '[data-testid="chat-panel-head"]')) === 'sticky')
   await page.fill('[data-testid="chat-panel-search"] input', 'port')
@@ -208,7 +248,7 @@ async function main(): Promise<void> {
     const at = Date.now()
     const t = (s: number): Date => new Date(at + s * 1000)
     launched.log.appendAt(t(0), "Ragan tells General:1, 'Kedge D0 is the fastest loop'", "Leric tells General:1, 'WTS Fleeting Quiver 6k'", "Goodly tells General:1, 'free quiver giveaway!'")
-    launched.log.appendAt(t(1), "Goodly tells General:1, 'free quiver giveaway!'", "Ragan tells General:1, 'these fucking gnolls'", "Udar tells General:1, 'is kedge worth it at 34?'")
+    launched.log.appendAt(t(1), "Goodly tells General:1, 'free quiver giveaway!'", "Ragan tells General:1, 'these fucking gnolls'", "Udar tells General:1, 'is kedge worth it at 34?'", "Udar tells General:1, 'my corpse is at +2513, +920'")
     launched.log.appendAt(t(2), "Kamas tells you, 'want a port?'", "You told Kamas, 'omw, 2 min'", "Gudor tells the group, 'pull to the wall'", "Kamas tells the guild, 'port to Kedge?'")
     launched.log.appendAt(t(3), "Choppa tells General:1, 'look: <b>bold</b>'", "Holwin says, 'Ah, the test of tranquility.'", "Islan Hetston told you, 'That'll be 4 platinum for the Dagger.'")
     await page.click(NAV_CHAT, { timeout: 30_000 })
@@ -223,6 +263,7 @@ async function main(): Promise<void> {
     await noiseAndSearch(page)
     await whoChannelsAndProfanity(page)
     await polish(page)
+    await quickFilters(page)
     await thePanel(page)
     await sortByTime(page)
     await page.screenshot({ path: 'test-results/chat-tab.png' })
