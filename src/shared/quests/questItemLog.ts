@@ -55,7 +55,7 @@ export interface QuestItemLog {
 export const EMPTY_QUEST_ITEM_LOG: QuestItemLog = { entries: [] }
 
 /** Each signal's colour when its alert names none: the colour it was seeded with. */
-const SIGNAL_COLOR: Record<QuestItemSignal, keyof typeof ALERT_BANNER_COLOR_HEX> = { questItemKeep: 'green', questItemOffer: 'red', questItemLost: 'orange' }
+const SIGNAL_COLOR: Record<QuestItemSignal, keyof typeof ALERT_BANNER_COLOR_HEX> = { questItemKeep: 'orange', questItemOffer: 'red', questItemLost: 'red' }
 
 /** The enabled alert that listens for the signal, or null: no enabled alert, no line (and no fire). */
 export function questItemAlertFor(defs: readonly Pick<AlertDef, 'enabled' | 'trigger' | 'bannerColor'>[], signal: QuestItemSignal): Pick<AlertDef, 'bannerColor'> | null {

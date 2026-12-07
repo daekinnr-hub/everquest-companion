@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { QUEST_ITEM_ALERT_IDS, silencedQuestItemAlert, silenceQuestItemAlertsOnce, withQuestItemAlerts } from '../src/main/alertQuestItemSeed'
+import { QUEST_ITEM_ALERT_IDS, recolorQuestItemAlertsOnce, recoloredQuestItemAlert, silencedQuestItemAlert, silenceQuestItemAlertsOnce, withQuestItemAlerts } from '../src/main/alertQuestItemSeed'
 import { alertGain } from '../src/renderer/src/features/alerts/audioThrottle'
 import { alertShowsOnScreen } from '../src/shared/alertBanner'
 import type { CachedStore } from '../src/main/storeCache'
@@ -92,4 +92,38 @@ test('the banner: the loot note and the loss start off screen (the Event log say
   assert.equal(alertShowsOnScreen(lost), false)
   assert.equal(alertShowsOnScreen(offer), true)
   assert.equal(alertShowsOnScreen({ ...keep, showOnScreen: true }), true, 'the row toggle still wins')
+})
+
+test('the new default colours: the loot note orange, the loss red, the offer red (owner 2026-12-06)', () => {
+  const seeded = Object.fromEntries(withQuestItemAlerts([], undefined, copySeed).map((d) => [d.id, d.bannerColor]))
+  assert.deepEqual(seeded, { 'quest-item-keep': 'orange', 'quest-item-offer': 'red', 'quest-item-lost': 'red' })
+})
+
+test('an install on the old default colours moves once; a colour the player picked stands', () => {
+  const oldKeep: AlertDef = { ...firstBuild()[0], bannerColor: 'green' }
+  const oldLost: AlertDef = { ...firstBuild()[2], bannerColor: 'orange' }
+  const offer = firstBuild()[1]
+  assert.equal(oldKeep.id, 'quest-item-keep')
+  assert.equal(oldLost.id, 'quest-item-lost')
+  const data: Record<string, unknown> = {}
+  const next = recolorQuestItemAlertsOnce([other, oldKeep, offer, oldLost], stubStore(data))
+  assert.deepEqual(next.map((d) => d.bannerColor), [undefined, 'orange', 'red', 'red'])
+  assert.equal(data.alertQuestItemRecolor, true)
+  assert.deepEqual(data.alerts, next, 'the moved list is stored')
+  assert.equal(next[2], offer, 'the offer was already red: the same def')
+  // the player's own colours
+  assert.equal(recoloredQuestItemAlert({ ...oldKeep, bannerColor: 'blue' }).bannerColor, 'blue')
+  assert.equal(recoloredQuestItemAlert({ ...oldLost, bannerColor: 'yellow' }).bannerColor, 'yellow')
+  assert.equal(recoloredQuestItemAlert({ ...oldKeep, bannerColor: 'default' }).bannerColor, 'default')
+  // once: a player who sets the loot note back to green after the move keeps it
+  const again = [other, { ...oldKeep, bannerColor: 'green' as const }]
+  assert.equal(recolorQuestItemAlertsOnce(again, stubStore(data)), again)
+})
+
+test('an install with nothing to move still records that the move ran', () => {
+  const data: Record<string, unknown> = {}
+  const fresh = withQuestItemAlerts([], undefined, copySeed)
+  assert.equal(recolorQuestItemAlertsOnce(fresh, stubStore(data)), fresh)
+  assert.equal(data.alertQuestItemRecolor, true)
+  assert.equal(data.alerts, undefined, 'nothing written')
 })
