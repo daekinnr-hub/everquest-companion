@@ -165,6 +165,14 @@ export function currencyRows(x: CurrencyInputs, key: Key): CurrencyRow[] {
   return [...CURRENCY_WINDOW.map((c) => windowRow(c, x, key)), ...EXPORT_TOKENS.map((c) => tokenRow(c, x, key))]
 }
 
+/** One item's row alone (the token card's void-mote count), or undefined for an item the table does not list. */
+export function currencyRowFor(item: string, x: CurrencyInputs, key: Key): CurrencyRow | undefined {
+  const w = CURRENCY_WINDOW.find((c) => c.item === item)
+  if (w !== undefined) return windowRow(w, x, key)
+  const t = EXPORT_TOKENS.find((c) => c.item === item)
+  return t === undefined ? undefined : tokenRow(t, x, key)
+}
+
 /** What a row is for, in a few words (the table's "Used for" column); '' when nothing is known. */
 export function currencyUse(c: CurrencyItem): string {
   if (c.group === 'rune') return 'Plane of Sky tests'
