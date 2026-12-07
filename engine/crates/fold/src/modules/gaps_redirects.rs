@@ -13,7 +13,15 @@ use crate::event::Event;
 
 impl GapsModule {
     /// File a name known only through a redirect to `page`, as a row to check. True when a row changed.
-    pub(super) fn redirected(&mut self, domain: Domain, key: String, name: &str, page: String, kind: &'static str, ev: &Event) -> bool {
+    pub(super) fn redirected(
+        &mut self,
+        domain: Domain,
+        key: String,
+        name: &str,
+        page: String,
+        kind: &'static str,
+        ev: &Event,
+    ) -> bool {
         let filed = self.note(domain, key.clone(), name, false, kind, ev);
         if let Some(row) = self.rows.get_mut(&(domain, key)) {
             row.via_redirect = Some(page);

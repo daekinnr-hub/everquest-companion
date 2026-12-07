@@ -28,7 +28,10 @@ fn gaps_corpus() {
     let cold_ms = started.elapsed().as_millis();
     let started = std::time::Instant::now();
     let _again = folder.registry.snapshots();
-    println!("snapshot: {cold_ms} ms cold, {} ms cached", started.elapsed().as_millis());
+    println!(
+        "snapshot: {cold_ms} ms cold, {} ms cached",
+        started.elapsed().as_millis()
+    );
     let gaps = all["modules"]
         .as_array()
         .expect("modules")
@@ -45,7 +48,12 @@ fn gaps_corpus() {
     for domain in ["item", "mob", "spell"] {
         println!("\n== {domain} ==");
         let rows = state["rows"].as_array().expect("rows");
-        for (i, r) in rows.iter().filter(|r| r["domain"] == domain).take(15).enumerate() {
+        for (i, r) in rows
+            .iter()
+            .filter(|r| r["domain"] == domain)
+            .take(15)
+            .enumerate()
+        {
             println!(
                 "{:>5}  {:<40} {:<28} {}  {}",
                 r["count"],
@@ -62,5 +70,8 @@ fn gaps_corpus() {
             }
         }
     }
-    assert!(lookups.take_misses().is_empty(), "the gaps module noted a miss");
+    assert!(
+        lookups.take_misses().is_empty(),
+        "the gaps module noted a miss"
+    );
 }

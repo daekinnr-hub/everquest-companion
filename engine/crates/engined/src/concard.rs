@@ -171,7 +171,10 @@ mod tests {
     fn the_card_carries_the_standing_and_the_verdict_the_line_printed() {
         let full = card(&con("a fire giant warlord"), &*corpus()).expect("a card");
         assert_eq!(full.faction.as_deref(), Some("scowls"));
-        assert_eq!(full.difficulty.as_deref(), Some("looks like quite a gamble."));
+        assert_eq!(
+            full.difficulty.as_deref(),
+            Some("looks like quite a gamble.")
+        );
         // …and an event that carried neither sends neither, rather than two empty strings.
         let mut ev = con("a fire giant warlord");
         ev.faction.clear();

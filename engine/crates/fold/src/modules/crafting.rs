@@ -45,7 +45,10 @@ pub(super) struct Rows<T> {
 
 impl<T> Default for Rows<T> {
     fn default() -> Self {
-        Rows { list: Vec::new(), at: HashMap::new() }
+        Rows {
+            list: Vec::new(),
+            at: HashMap::new(),
+        }
     }
 }
 
@@ -170,7 +173,10 @@ impl CraftingModule {
     /// A same-name rebirth: everything counted belongs to the character before it. True when
     /// there was anything.
     fn clear(&mut self) -> bool {
-        let had = !(self.items.is_empty() && self.levels.is_empty() && self.money.is_empty() && self.gather.is_empty());
+        let had = !(self.items.is_empty()
+            && self.levels.is_empty()
+            && self.money.is_empty()
+            && self.gather.is_empty());
         self.gather.clear();
         self.items.clear();
         self.levels.clear();
@@ -200,8 +206,15 @@ impl CraftingModule {
 
     /// A combine of `item`, made or failed. Always a change.
     fn combine(&mut self, item: &str, made: bool, ts: i64) -> bool {
-        let trivial = self.trivial_at.take().is_some_and(|at| (0..=TRIVIAL_WINDOW_MS).contains(&(ts - at)));
-        let row = self.items.entry(item, || ItemRow { item: item.to_string(), first_ts: ts, ..ItemRow::default() });
+        let trivial = self
+            .trivial_at
+            .take()
+            .is_some_and(|at| (0..=TRIVIAL_WINDOW_MS).contains(&(ts - at)));
+        let row = self.items.entry(item, || ItemRow {
+            item: item.to_string(),
+            first_ts: ts,
+            ..ItemRow::default()
+        });
         row.last_ts = ts;
         if made {
             row.made += 1;
@@ -226,7 +239,10 @@ impl CraftingModule {
 
     /// A skill line. Only a tradeskill's is read; true when it changed what is served.
     fn skill_line(&mut self, ev: &Event) -> bool {
-        let (Some(skill), Some(value)) = (ev.str(Key::Skill).filter(|s| is_tradeskill(s)), ev.int(Key::Value)) else {
+        let (Some(skill), Some(value)) = (
+            ev.str(Key::Skill).filter(|s| is_tradeskill(s)),
+            ev.int(Key::Value),
+        ) else {
             return false;
         };
         let ts = ev.ts();
@@ -234,12 +250,27 @@ impl CraftingModule {
             Some(level) => {
                 let raise = level.value != value;
                 level.value = value;
-                Tick { value, raise, first: false }
+                Tick {
+                    value,
+                    raise,
+                    first: false,
+                }
             }
             None => {
-                let make = || LevelRow { skill: skill.to_string(), value, first_value: value, first_ts: ts, first_item: None, first_in_session: true };
+                let make = || LevelRow {
+                    skill: skill.to_string(),
+                    value,
+                    first_value: value,
+                    first_ts: ts,
+                    first_item: None,
+                    first_in_session: true,
+                };
                 self.levels.entry(skill, make);
-                Tick { value, raise: true, first: true }
+                Tick {
+                    value,
+                    raise: true,
+                    first: true,
+                }
             }
         };
         let changed = tick.raise;

@@ -36,7 +36,9 @@ type Coins = [i64; 4];
 
 /// `You receive 3 platinum, 5 gold and 8 copper from the corpse.` → `[3, 5, 0, 8]`.
 pub fn corpse_coins(text: &str) -> Option<Coins> {
-    let clause = text.strip_prefix("You receive ")?.strip_suffix(" from the corpse.")?;
+    let clause = text
+        .strip_prefix("You receive ")?
+        .strip_suffix(" from the corpse.")?;
     let mut out = [0; 4];
     let mut any = false;
     for part in clause.split(", ").flat_map(|p| p.split(" and ")) {
@@ -59,7 +61,11 @@ struct Tally {
 impl Tally {
     /// No kill yet: the first `add` sets the range to its coins.
     fn of(coins: Coins) -> Self {
-        Self { n: 0, min: coins, max: coins }
+        Self {
+            n: 0,
+            min: coins,
+            max: coins,
+        }
     }
 
     fn add(&mut self, coins: Coins) {
@@ -113,11 +119,14 @@ impl KillCoin {
             return false;
         }
         let (coins, _) = self.pending.remove(0);
-        let range = self.mobs.entry(mob.to_lowercase()).or_insert_with(|| Range {
-            mob: mob.to_string(),
-            all: Tally::of(coins),
-            zones: Vec::new(),
-        });
+        let range = self
+            .mobs
+            .entry(mob.to_lowercase())
+            .or_insert_with(|| Range {
+                mob: mob.to_string(),
+                all: Tally::of(coins),
+                zones: Vec::new(),
+            });
         range.all.add(coins);
         if let Some(zone) = zone.filter(|z| !z.is_empty()) {
             match range.zones.iter_mut().find(|(z, _)| z == zone) {
@@ -168,7 +177,10 @@ mod tests {
 
     #[test]
     fn every_coin_sentence_the_log_prints_reads_in_page_order() {
-        assert_eq!(corpse_coins("You receive 7 copper from the corpse."), Some([0, 0, 0, 7]));
+        assert_eq!(
+            corpse_coins("You receive 7 copper from the corpse."),
+            Some([0, 0, 0, 7])
+        );
         assert_eq!(
             corpse_coins("You receive 3 platinum, 5 gold and 8 copper from the corpse."),
             Some([3, 5, 0, 8])
@@ -177,25 +189,46 @@ mod tests {
             corpse_coins("You receive 1 platinum, 2 gold, 3 silver and 4 copper from the corpse."),
             Some([1, 2, 3, 4])
         );
-        assert_eq!(corpse_coins("You receive 4 silver and 1 copper from the corpse."), Some([0, 0, 4, 1]));
-        assert_eq!(corpse_coins("You receive 2 platinum from Murga for the Bone Chips(s)."), None);
+        assert_eq!(
+            corpse_coins("You receive 4 silver and 1 copper from the corpse."),
+            Some([0, 0, 4, 1])
+        );
+        assert_eq!(
+            corpse_coins("You receive 2 platinum from Murga for the Bone Chips(s)."),
+            None
+        );
     }
 
     #[test]
     fn a_death_claims_one_coin_line_just_before_it_and_an_old_line_is_no_kills() {
         let mut k = KillCoin::default();
         k.line(&coin("You receive 9 copper from the corpse.", 1_000));
-        k.line(&coin("You receive 4 silver and 1 copper from the corpse.", 1_000));
+        k.line(&coin(
+            "You receive 4 silver and 1 copper from the corpse.",
+            1_000,
+        ));
         assert!(k.death("a rabid kobold", 1_000, None));
-        assert!(k.death("A rabid kobold", 1_000, None), "the second corpse takes the second line");
-        assert!(!k.death("a rabid kobold", 2_000, None), "no line left: nothing recorded");
+        assert!(
+            k.death("A rabid kobold", 1_000, None),
+            "the second corpse takes the second line"
+        );
+        assert!(
+            !k.death("a rabid kobold", 2_000, None),
+            "no line left: nothing recorded"
+        );
         k.line(&coin("You receive 1 gold from the corpse.", 6_000));
-        assert!(!k.death("a rabid kobold", 60_000, None), "a line a minute old is no kill's");
+        assert!(
+            !k.death("a rabid kobold", 60_000, None),
+            "a line a minute old is no kill's"
+        );
         let served = k.serve();
         assert_eq!(served[0]["n"], 2);
         assert_eq!(served[0]["min"], serde_json::json!([0, 0, 0, 1]));
         assert_eq!(served[0]["max"], serde_json::json!([0, 0, 4, 9]));
-        assert!(served[0].get("zones").is_none(), "no kill had a zone: none is served");
+        assert!(
+            served[0].get("zones").is_none(),
+            "no kill had a zone: none is served"
+        );
     }
 
     /// Owner, 2026-11-28: the Warrens kobolds' gold is no Rathe Mountains kobold's. One name, two
@@ -208,10 +241,26 @@ mod tests {
             k.line(&coin(text, ts));
             assert!(k.death("a kobold", ts, zone));
         };
-        kill("You receive 2 gold from the corpse.", 1_000, Some("The Warrens"));
-        kill("You receive 7 copper from the corpse.", 10_000, Some("The Rathe Mountains"));
-        kill("You receive 3 silver and 1 copper from the corpse.", 20_000, Some("The Rathe Mountains 2 (Adaptive)"));
-        kill("You receive 9 copper from the corpse.", 30_000, Some("The Rathe Mountains"));
+        kill(
+            "You receive 2 gold from the corpse.",
+            1_000,
+            Some("The Warrens"),
+        );
+        kill(
+            "You receive 7 copper from the corpse.",
+            10_000,
+            Some("The Rathe Mountains"),
+        );
+        kill(
+            "You receive 3 silver and 1 copper from the corpse.",
+            20_000,
+            Some("The Rathe Mountains 2 (Adaptive)"),
+        );
+        kill(
+            "You receive 9 copper from the corpse.",
+            30_000,
+            Some("The Rathe Mountains"),
+        );
         kill("You receive 5 gold from the corpse.", 40_000, None);
         let served = k.serve();
         assert_eq!(served[0]["n"], 5);

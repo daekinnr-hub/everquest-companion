@@ -76,10 +76,16 @@ pub struct Consumed<'a> {
 }
 
 pub fn consumed_of(text: &str) -> Option<Consumed<'_>> {
-    let body = text.strip_prefix("Consumed ")?.strip_suffix(" from your personal depot.")?;
+    let body = text
+        .strip_prefix("Consumed ")?
+        .strip_suffix(" from your personal depot.")?;
     let (qty, rest) = body.split_once(" x ")?;
     let (item, left) = rest.rsplit_once(" (leaving ")?;
-    let consumed = Consumed { qty: qty.parse().ok()?, item, left: left.strip_suffix(')')?.parse().ok()? };
+    let consumed = Consumed {
+        qty: qty.parse().ok()?,
+        item,
+        left: left.strip_suffix(')')?.parse().ok()?,
+    };
     (!item.is_empty()).then_some(consumed)
 }
 
@@ -116,7 +122,10 @@ impl Money {
         };
         let qty = ev.int(Key::Count).unwrap_or(1);
         let copper = price_of(ev.raw(), " for ").map_or(0, |(_, copper)| copper);
-        let row = self.bought.entry(item, || BoughtRow { item: item.to_string(), ..BoughtRow::default() });
+        let row = self.bought.entry(item, || BoughtRow {
+            item: item.to_string(),
+            ..BoughtRow::default()
+        });
         row.qty += qty;
         row.copper += copper;
         (row.last_qty, row.last_copper) = (qty, copper);
@@ -138,7 +147,10 @@ impl Money {
         let Some(copper) = sale_copper(message_text_of(ev.raw())) else {
             return false;
         };
-        let row = self.sold.entry(item, || SoldRow { item: item.to_string(), ..SoldRow::default() });
+        let row = self.sold.entry(item, || SoldRow {
+            item: item.to_string(),
+            ..SoldRow::default()
+        });
         row.lines += 1;
         row.copper += copper;
         row.last_copper = copper;
@@ -149,12 +161,20 @@ impl Money {
     }
 
     fn traded(&mut self, merchant: &str, ts: i64) {
-        self.merchants.entry(merchant, || MerchantRow { merchant: merchant.to_string(), ts }).ts = ts;
+        self.merchants
+            .entry(merchant, || MerchantRow {
+                merchant: merchant.to_string(),
+                ts,
+            })
+            .ts = ts;
     }
 
     /// A depot draw: the item's stock is what the line says is left.
     pub fn consumed(&mut self, c: &Consumed, ts: i64) -> bool {
-        let row = self.depot.entry(c.item, || DepotRow { item: c.item.to_string(), ..DepotRow::default() });
+        let row = self.depot.entry(c.item, || DepotRow {
+            item: c.item.to_string(),
+            ..DepotRow::default()
+        });
         (row.left, row.ts) = (c.left, ts);
         true
     }

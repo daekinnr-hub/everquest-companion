@@ -112,8 +112,13 @@ pub fn hail_of(text: &str) -> Option<&str> {
 
 /// `You have scrounged up a Tuft of Black Bear Fur.` → the item: a forage, which no parser family reads.
 pub fn forage_of(text: &str) -> Option<&str> {
-    let item = text.strip_prefix("You have scrounged up ")?.strip_suffix('.')?;
-    let item = ["a ", "an "].iter().find_map(|a| item.strip_prefix(a)).unwrap_or(item);
+    let item = text
+        .strip_prefix("You have scrounged up ")?
+        .strip_suffix('.')?;
+    let item = ["a ", "an "]
+        .iter()
+        .find_map(|a| item.strip_prefix(a))
+        .unwrap_or(item);
     (!item.is_empty()).then_some(item)
 }
 
@@ -250,10 +255,19 @@ mod tests {
             Some("Kasobn")
         );
         assert_eq!(joined_or_listed("[ANONYMOUS] Squiz"), Some("Squiz"));
-        assert_eq!(joined_or_listed("AFK [50 WAR/MNK/SHM] Drywrought (Iksar)  ZONE: Oggok (oggok)"), Some("Drywrought"));
-        assert_eq!(joined_or_listed(" * RIP * [12 CLR] Kamas (Ogre)  ZONE: Oggok (oggok)"), Some("Kamas"));
+        assert_eq!(
+            joined_or_listed("AFK [50 WAR/MNK/SHM] Drywrought (Iksar)  ZONE: Oggok (oggok)"),
+            Some("Drywrought")
+        );
+        assert_eq!(
+            joined_or_listed(" * RIP * [12 CLR] Kamas (Ogre)  ZONE: Oggok (oggok)"),
+            Some("Kamas")
+        );
         assert_eq!(hail_of("You say, 'Hail, Grapok'"), Some("Grapok"));
-        assert_eq!(super::caught_of("You caught Fresh Fish!"), Some("Fresh Fish"));
+        assert_eq!(
+            super::caught_of("You caught Fresh Fish!"),
+            Some("Fresh Fish")
+        );
         assert_eq!(super::caught_of("You caught something..."), None);
     }
 
@@ -287,8 +301,15 @@ mod tests {
         let mut p = Players::default();
         // `Bordag regards you indifferently -- ... (Lvl: 70)`, the owner's line of 2026-10-18.
         assert!(p.conned_at("Bordag", Some(70), PLAYER_LEVEL_CAP));
-        assert!(!p.candidate("Bordag", Some("Oggok"), 0, false), "never may be a player");
-        assert_eq!(p.line("Bordag tells you, 'hi'", 1_000), None, "no chat line undoes it");
+        assert!(
+            !p.candidate("Bordag", Some("Oggok"), 0, false),
+            "never may be a player"
+        );
+        assert_eq!(
+            p.line("Bordag tells you, 'hi'", 1_000),
+            None,
+            "no chat line undoes it"
+        );
         assert!(p.is_npc("Bordag") && !p.is_player("Bordag"));
         // At the cap or below, or with no level stated, a con proves nothing.
         assert!(!p.conned_at("Rognok", Some(50), PLAYER_LEVEL_CAP));
@@ -306,20 +327,35 @@ mod tests {
         assert_eq!(player_level_cap(launch), 55);
         assert_eq!(player_level_cap(later), 55);
         // No readable stamp: the Kunark cap, so a doubtful line never makes an NPC for good.
-        assert_eq!(player_level_cap("Kamas regards you as an ally"), KUNARK_PLAYER_LEVEL_CAP);
+        assert_eq!(
+            player_level_cap("Kamas regards you as an ally"),
+            KUNARK_PLAYER_LEVEL_CAP
+        );
     }
 
     #[test]
     fn a_con_at_51_to_55_is_an_npc_before_kunark_and_may_be_a_player_after() {
         let mut p = Players::default();
         let before = "[Mon Dec 07 22:00:00 2026] Kamas regards you as an ally -- (Lvl: 53)";
-        assert!(p.conned_at("Kamas", Some(53), player_level_cap(before)), "53 is beyond a level-50 era");
+        assert!(
+            p.conned_at("Kamas", Some(53), player_level_cap(before)),
+            "53 is beyond a level-50 era"
+        );
         assert!(p.is_npc("Kamas"));
         let mut p = Players::default();
         let after = "[Tue Dec 08 09:00:00 2026] Kamas regards you as an ally -- (Lvl: 53)";
-        assert!(!p.conned_at("Kamas", Some(53), player_level_cap(after)), "53 is a player level from Dec 8");
-        assert!(p.candidate("Kamas", Some("Oggok"), 0, false), "still may be a player");
-        assert_eq!(p.line("Kamas tells you, 'hi'", 1_000), Some("Kamas".to_string()));
+        assert!(
+            !p.conned_at("Kamas", Some(53), player_level_cap(after)),
+            "53 is a player level from Dec 8"
+        );
+        assert!(
+            p.candidate("Kamas", Some("Oggok"), 0, false),
+            "still may be a player"
+        );
+        assert_eq!(
+            p.line("Kamas tells you, 'hi'", 1_000),
+            Some("Kamas".to_string())
+        );
         assert!(p.is_player("Kamas"));
         // Above 55 is still an NPC at once after launch.
         let at = "[Tue Dec 08 09:00:00 2026] Bordag regards you indifferently -- (Lvl: 70)";

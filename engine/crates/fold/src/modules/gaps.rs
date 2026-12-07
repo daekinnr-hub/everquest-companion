@@ -26,15 +26,17 @@
 //! AA or an item's effect cast as a spell — is in [`super::gaps_names`] and [`super::gaps_keys`].
 
 use super::gaps_coin::KillCoin;
+use super::gaps_cons::MobCons;
 use super::gaps_details::{stamp_of, Details};
-use super::gaps_keys::{aa_known, item_gap_key, loose_key, spell_gap_key, spell_known, spell_via_redirect};
+use super::gaps_keys::{
+    aa_known, item_gap_key, loose_key, spell_gap_key, spell_known, spell_via_redirect,
+};
+use super::gaps_locs::MobLocs;
 use super::gaps_names::{no_mob, no_spell};
 use super::gaps_offers::{offer_of, Offer, Standings};
 use super::gaps_players::{caught_of, hail_of, player_level_cap, speaker_of, Players};
 use super::gaps_specials::MobSpecials;
 use super::gaps_suggest::{spell_candidates, suggest, Candidate, Suggest};
-use super::gaps_cons::MobCons;
-use super::gaps_locs::MobLocs;
 use super::gaps_trade::{merchant_of, KillFactions};
 use crate::event::{Event, Kind};
 use crate::jsfn::item_base_name;
@@ -80,7 +82,14 @@ pub enum Domain {
 }
 
 impl Domain {
-    const ALL: [Domain; 6] = [Domain::Item, Domain::Mob, Domain::Spell, Domain::Merchant, Domain::Notice, Domain::Quest];
+    const ALL: [Domain; 6] = [
+        Domain::Item,
+        Domain::Mob,
+        Domain::Spell,
+        Domain::Merchant,
+        Domain::Notice,
+        Domain::Quest,
+    ];
 
     fn as_str(self) -> &'static str {
         match self {
@@ -221,9 +230,16 @@ impl GapsModule {
             // The player's own `/who` row, parsed apart, names a player like any /who row (gaps_players.rs),
             // so a self-con (a /con with nothing targeted) is never a row (owner, 2026-10-22: "this is me").
             Kind::SelfWho => self.unparsed(ev),
-            Kind::Loot | Kind::ItemReceived | Kind::ItemMerge => self.fought(ev) | self.item_event(ev),
+            Kind::Loot | Kind::ItemReceived | Kind::ItemMerge => {
+                self.fought(ev) | self.item_event(ev)
+            }
             Kind::Purchase | Kind::Coin | Kind::Unknown => self.fought(ev) | self.trade(ev),
-            Kind::Death => self.fought(ev) | self.kill_factions_of(ev) | self.specials.death(ev) | self.death(ev),
+            Kind::Death => {
+                self.fought(ev)
+                    | self.kill_factions_of(ev)
+                    | self.specials.death(ev)
+                    | self.death(ev)
+            }
             Kind::Consider => self.considered(ev),
             Kind::Damage | Kind::Miss => self.specials.event(ev),
             Kind::CastBegin | Kind::OtherCastBegin => self.spell(ev),
@@ -250,7 +266,9 @@ impl GapsModule {
                 let filed = if ev.str("disposition") == Some("destroyed") {
                     self.disposal(ev)
                 } else {
-                    self.item(ev, "looted") | self.stored(ev) | self.mob(ev.str("source"), "dropped-by", ev)
+                    self.item(ev, "looted")
+                        | self.stored(ev)
+                        | self.mob(ev.str("source"), "dropped-by", ev)
                 };
                 self.mark_loot(ev);
                 filed
@@ -271,16 +289,31 @@ impl GapsModule {
     }
 
     fn item(&mut self, ev: &Event, kind: &'static str) -> bool {
-        ev.str("item").is_some_and(|name| self.item_named(name, kind, ev))
+        ev.str("item")
+            .is_some_and(|name| self.item_named(name, kind, ev))
     }
 
     fn item_named(&mut self, name: &str, kind: &'static str, ev: &Event) -> bool {
         // A known scroll is an item the log named and we could place: checked, never a row.
         let known = self.installed.items.known(name);
         if let Some(page) = self.installed.items.via_redirect(name) {
-            return self.redirected(Domain::Item, item_gap_key(name), &item_base_name(name), page, kind, ev);
+            return self.redirected(
+                Domain::Item,
+                item_gap_key(name),
+                &item_base_name(name),
+                page,
+                kind,
+                ev,
+            );
         }
-        self.note(Domain::Item, item_gap_key(name), &item_base_name(name), known, kind, ev)
+        self.note(
+            Domain::Item,
+            item_gap_key(name),
+            &item_base_name(name),
+            known,
+            kind,
+            ev,
+        )
     }
 
     /// A later disposal of an item already filed: its disposition and its line go on the row,
@@ -313,165 +346,18 @@ impl GapsModule {
         if self.players.contains(&key) || no_mob(name) {
             return false;
         }
-        let (known, filed) = self.installed.knowledge.as_deref().map_or((false, name), |k| self.filed_as(k, name));
-        if let Some(page) = (self.installed.knowledge.as_ref()).and_then(|k| self.installed.mob_names.via_redirect(k.as_ref(), name)) {
+        let (known, filed) = self
+            .installed
+            .knowledge
+            .as_deref()
+            .map_or((false, name), |k| self.filed_as(k, name));
+        if let Some(page) = (self.installed.knowledge.as_ref())
+            .and_then(|k| self.installed.mob_names.via_redirect(k.as_ref(), name))
+        {
             return self.redirected(Domain::Mob, key, name, page, kind, ev);
         }
         let filed_key = if filed == name { key } else { mob_key(filed) };
         self.note(Domain::Mob, filed_key, filed, known, kind, ev)
-    }
-
-    /// A purchase (an item and its merchant), a vendor sale or a corpse's coin (held for the kill
-    /// after it), or an unparsed line (a price quote, or a faction line held for the kill after it).
-    fn trade(&mut self, ev: &Event) -> bool {
-        match ev.kind_of() {
-            Kind::Purchase => self.item_event(ev) | self.merchant(ev) | self.stocked(ev),
-            Kind::Coin => {
-                self.kill_coin.line(ev);
-                self.merchant(ev)
-            }
-            Kind::Unknown => {
-                self.kill_factions.line(ev);
-                // The zone is borrowed beside the one reader that takes it; `|` keeps the order.
-                let located = { let Self { zone, mob_locs, .. } = self; mob_locs.line(ev, zone.as_deref()) };
-                located | self.quest_line(ev) | self.unparsed(ev) | self.merchant(ev) | self.offered(ev) | self.stocked(ev)
-            }
-            _ => self.merchant(ev),
-        }
-    }
-
-    /// A merchant's offer for an item (owner, 2026-10-20: "more information is gathered about the
-    /// items if a merchant tries to sell"): an unknown item is filed as `appraised`, placed nowhere,
-    /// with the offer and the player's standing with that merchant on its row (`gaps_offers.rs`).
-    fn offered(&mut self, ev: &Event) -> bool {
-        let filed = |o: &Offer| self.item_named(o.item, "appraised", ev);
-        let Some(o) = offer_of(message_text_of(ev.raw())).filter(filed) else {
-            return false;
-        };
-        let (at, standing) = (stamp_of(ev.raw()).unwrap_or_default(), self.standings.of(o.merchant));
-        let row = self.rows.get_mut(&(Domain::Item, item_gap_key(o.item)));
-        // A known item's offer filed only its Given proof (gaps_quests.rs `handed_over`): a change all the same.
-        row.is_none_or(|r| r.details.offer(&o, standing, self.zone.as_deref(), &at))
-    }
-
-    /// An unparsed line the parser has no family for: a forage, a hail, or a player's chat.
-    fn unparsed(&mut self, ev: &Event) -> bool {
-        let text = message_text_of(ev.raw());
-        if let Some(t) = target_of(text) {
-            return self.targeted(&t);
-        }
-        if let Some(item) = caught_of(text) {
-            return self.fished(item, ev);
-        }
-        if let Some(filed) = self.item_line(text, ev) {
-            return filed;
-        }
-        if let Some(name) = hail_of(text) {
-            return self.met(name, true, ev);
-        }
-        // `A fallen froglok says, '...'` (owner, 2026-10-19): a mob-shaped name speaking is an NPC met.
-        if let Some(name) = speaker_of(text) {
-            if self.npc_met(Some(name), "spoke", ev) {
-                return true;
-            }
-        }
-        match self.who.line(text, ev.ts()) {
-            Some(player) => self.rows.remove(&(Domain::Mob, mob_key(&player))).is_some(),
-            None => false,
-        }
-    }
-
-    /// An NPC met by giving it an item or hearing it speak. Only a mob-shaped name (`a fallen
-    /// froglok`): a one-word name says and trades as players do, so it takes the hail/con path.
-    fn npc_met(&mut self, name: Option<&str>, kind: &'static str, ev: &Event) -> bool {
-        match name {
-            Some(n) if !is_player_shaped_name(n) => self.mob(Some(n), kind, ev),
-            _ => false,
-        }
-    }
-
-    /// A mob hailed or conned. A mob-shaped name is filed as before; a one-word name is filed too
-    /// (owner, 2026-10-19) unless the log showed it to be a player, and served "may be a player"
-    /// until it shows an NPC.
-    fn met(&mut self, name: &str, hail: bool, ev: &Event) -> bool {
-        let kind = if hail { "hailed" } else { "considered" };
-        if !is_player_shaped_name(name) {
-            return self.mob(Some(name), kind, ev);
-        }
-        // A con above any player's level on the line's own day is an NPC outright (gaps_players.rs,
-        // `player_level_cap`: 50, then 55 from Rulers of Kunark).
-        if !hail && self.who.conned_at(name, ev.int("level"), player_level_cap(ev.raw())) {
-            self.players.remove(&mob_key(name));
-        } else if self.who.is_player(name) {
-            return false;
-        }
-        {
-            let Self { zone, who, .. } = self;
-            who.candidate(name, zone.as_deref(), ev.ts(), hail);
-        }
-        self.mob(Some(name), kind, ev)
-    }
-
-    /// An NPC the event shows trading, filed unless the wiki lists it as a merchant.
-    fn merchant(&mut self, ev: &Event) -> bool {
-        let Some((name, kind)) = merchant_of(ev) else {
-            return false;
-        };
-        let known = (self.installed.knowledge.as_ref()).is_some_and(|k| k.known_merchant(name));
-        self.note(Domain::Merchant, mob_key(name), name, known, kind, ev)
-    }
-
-    /// A death claims the faction lines and the corpse coin just before it (`gaps_trade.rs`,
-    /// `gaps_coin.rs`).
-    fn kill_factions_of(&mut self, ev: &Event) -> bool {
-        let Self { zone, kill_factions, kill_coin, .. } = self;
-        ev.str("name").is_some_and(|mob| kill_factions.death(ev, mob, zone.as_deref()) | kill_coin.death(mob, ev.ts(), zone.as_deref()))
-    }
-
-    /// The death rule from the module header: a player-shaped name that dies to a mob is a player
-    /// (or a pet), filed as one, and its row — if a kill or a /con filed one earlier — withdrawn.
-    fn death(&mut self, ev: &Event) -> bool {
-        let Some(name) = ev.str("name") else {
-            return false;
-        };
-        // A one-word killer the catalog has (`Terror`) is a mob too, so its victim is a pet.
-        let known = |k: &str| self.installed.knowledge.as_ref().is_some_and(|kn| kn.known_mob(k));
-        if is_player_death(name, ev.str("killer"), known) {
-            let key = mob_key(name);
-            self.players.insert(key.clone());
-            return self.rows.remove(&(Domain::Mob, key)).is_some();
-        }
-        self.mob(Some(name), "killed", ev)
-    }
-
-    /// A player's pet, by its own words: filed as a player, and any row it had withdrawn.
-    /// The player's own pet: never a row, and its kills count as the player's.
-    fn own_pet(&mut self, name: Option<&str>) -> bool {
-        let added = name.is_some_and(|n| self.own_pets.insert(n.to_string()));
-        self.player_pet(name) | added
-    }
-
-    fn player_pet(&mut self, name: Option<&str>) -> bool {
-        let Some(key) = name.map(mob_key) else {
-            return false;
-        };
-        self.players.insert(key.clone());
-        self.rows.remove(&(Domain::Mob, key)).is_some()
-    }
-
-    fn spell(&mut self, ev: &Event) -> bool {
-        let Some(name) = ev.str("spell").filter(|n| !no_spell(n)) else {
-            return false;
-        };
-        let key = spell_gap_key(name);
-        let known =
-            spell_known(name) || aa_known(name) || self.installed.item_effects.contains(&loose_key(&key));
-        let display = strip_rank_tail(name);
-        let effect = self.installed.item_effects.contains(&loose_key(&key));
-        if let Some(spell) = spell_via_redirect(name).filter(|_| !aa_known(name) && !effect) {
-            return self.redirected(Domain::Spell, key, display.trim(), spell, "cast", ev);
-        }
-        self.note(Domain::Spell, key, display.trim(), known, "cast", ev)
     }
 
     /// One mention. Counted as seen either way; a row only when nothing committed knows the name.
@@ -488,7 +374,9 @@ impl GapsModule {
         if known {
             // A known name's page can still be work: a notice on it, a quest it gives and lacks, or a
             // giver its item page may lack.
-            return self.noticed(domain, &key, name, kind, ev) | self.quest_gap(domain, &key, name, kind, ev) | self.handed_over(domain, &key, name, kind, first, ev);
+            return self.noticed(domain, &key, name, kind, ev)
+                | self.quest_gap(domain, &key, name, kind, ev)
+                | self.handed_over(domain, &key, name, kind, first, ev);
         }
         let at = stamp_of(ev.raw()).unwrap_or_default();
         let row = self.rows.entry((domain, key)).or_insert_with(|| GapRow {
@@ -507,7 +395,20 @@ impl GapsModule {
         // No zone for an offer (where the item went), a fusion or a combine, failed or its by-product
         // too (where made): none says where it drops (owner, 2026-10-25: looted in the castle, fused at the lake).
         // Nor for a destroy, which says what became of it, not where it came from (owner, 2026-10-11).
-        let zone = if ["appraised", "fused", "crafted", "failed-combine", "by-product", "destroyed"].contains(&kind) { None } else { self.zone.as_deref() };
+        let zone = if [
+            "appraised",
+            "fused",
+            "crafted",
+            "failed-combine",
+            "by-product",
+            "destroyed",
+        ]
+        .contains(&kind)
+        {
+            None
+        } else {
+            self.zone.as_deref()
+        };
         row.details.record(domain.as_str(), ev, zone);
         row.count += 1;
         row.last = at;
@@ -521,59 +422,6 @@ impl GapsModule {
             row.name = name.to_string();
         }
         true
-    }
-
-    /// Every row under the domain it is served under, in one pass over the rows: the snapshot
-    /// asks for eight domains and `served_under` is a lookup per row, so one pass beats eight.
-    fn bucketed(&self) -> HashMap<Domain, Vec<(&String, &GapRow)>> {
-        let mut by_domain: HashMap<Domain, Vec<(&String, &GapRow)>> = HashMap::new();
-        for ((d, k), r) in &self.rows {
-            if let Some(served) = self.served_under(*d, k) {
-                by_domain.entry(served).or_default().push((k, r));
-            }
-        }
-        by_domain
-    }
-
-    /// The domain's rows with their keys, most mentioned first, then by name; the first
-    /// CAP_PER_DOMAIN of them. `count` is how many the domain holds before the cap.
-    fn served<'a>(&self, bucket: Option<&[(&'a String, &'a GapRow)]>) -> (Vec<(&'a String, &'a GapRow)>, usize) {
-        let mut rows: Vec<(&String, &GapRow)> = bucket.map(<[_]>::to_vec).unwrap_or_default();
-        rows.sort_by(|a, b| b.1.count.cmp(&a.1.count).then_with(|| a.1.name.cmp(&b.1.name)));
-        let count = rows.len();
-        rows.truncate(CAP_PER_DOMAIN);
-        (rows, count)
-    }
-
-    /// The row as served: its fields, and `suggest` when one known name is within reach.
-    fn serve_row(&self, domain: Domain, key: &str, row: &GapRow) -> Value {
-        let mut v = serde_json::to_value(row).unwrap_or(Value::Null);
-        if domain == Domain::Mob && self.maybe_player(row) {
-            v["maybePlayer"] = json!(true);
-        }
-        // Its plain name is taken by zone-titled pages: the new page is titled with its zone too.
-        if domain == Domain::Mob && self.installed.mob_names.zone_titled(&row.name) {
-            v["zoneTitled"] = json!(true);
-        }
-        self.serve_extras(domain, key, &mut v);
-        if let Some(s) = self.suggestion(domain, key) {
-            v["suggest"] = json!(s);
-        }
-        v
-    }
-
-    /// Computed once per (domain, key) and cached; mobs have no list to compare against.
-    fn suggestion(&self, domain: Domain, key: &str) -> Option<Suggest> {
-        let candidates: &[Candidate] = match domain {
-            Domain::Item => &self.installed.item_candidates,
-            Domain::Spell => spell_candidates(),
-            Domain::Mob | Domain::Merchant | Domain::Forage | Domain::Depot | Domain::Given | Domain::Notice | Domain::Quest => return None,
-        };
-        let mut cache = self.suggests.lock().ok()?;
-        cache
-            .entry((domain, key.to_string()))
-            .or_insert_with(|| suggest(&loose_key(key), candidates))
-            .clone()
     }
 }
 
@@ -637,8 +485,14 @@ impl EqModule for GapsModule {
 /// A forage's zone and a combine's tradeskill: a child module, so it files onto the rows.
 #[path = "gaps_craft.rs"]
 pub(crate) mod craft;
+/// Trades, offers, NPC lines, deaths, pets and casts (2026-12-06): a child module for the factoring bar.
+#[path = "gaps_events.rs"]
+mod events;
 #[path = "gaps_quests.rs"]
 pub(crate) mod quests;
+/// Serving the rows (2026-12-06): a child module for the factoring bar.
+#[path = "gaps_serve.rs"]
+mod serve;
 use quests::QuestFacts;
 #[path = "gaps_quest_log.rs"]
 mod quest_log;
@@ -649,19 +503,19 @@ use roles::{target_of, Roles};
 #[path = "gaps_fished.rs"]
 mod fished;
 use fished::Fished;
-#[path = "gaps_notices.rs"]
-mod notices;
 #[path = "gaps_installed.rs"]
 mod installed;
+#[path = "gaps_notices.rs"]
+mod notices;
 #[path = "gaps_quest_givers.rs"]
 mod quest_givers;
 use quest_givers::QuestGaps;
+#[path = "gaps_marks.rs"]
+pub mod marks;
 #[path = "gaps_redirects.rs"]
 mod redirects;
 #[path = "gaps_stock.rs"]
 mod stock;
-#[path = "gaps_marks.rs"]
-pub mod marks;
 use marks::MarkSlot;
 use notices::Noticed;
 

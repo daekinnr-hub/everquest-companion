@@ -42,7 +42,11 @@ fn is_slot_list(s: &str) -> bool {
 pub fn shift(text: &str) -> usize {
     let mut votes: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
     for line in text.split('\n').take(SAMPLE_ROWS) {
-        let at = line.split('^').enumerate().skip(OLD_SLOTS).find(|(_, f)| is_slot_list(f));
+        let at = line
+            .split('^')
+            .enumerate()
+            .skip(OLD_SLOTS)
+            .find(|(_, f)| is_slot_list(f));
         if let Some((i, _)) = at {
             *votes.entry(i - OLD_SLOTS).or_default() += 1;
         }

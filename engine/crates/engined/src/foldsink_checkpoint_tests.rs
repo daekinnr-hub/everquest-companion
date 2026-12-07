@@ -84,9 +84,7 @@ fn cuts_of(bytes: &[u8]) -> Vec<usize> {
         .filter(|&i| bytes[i] == b'\n')
         .map(|i| i + 1)
         .collect();
-    let mut cuts: Vec<usize> = (1..PARTS)
-        .map(|q| ends[ends.len() * q / PARTS])
-        .collect();
+    let mut cuts: Vec<usize> = (1..PARTS).map(|q| ends[ends.len() * q / PARTS]).collect();
     cuts.extend([0, *ends.last().expect("a line end")]);
     cuts.sort_unstable();
     cuts.dedup();

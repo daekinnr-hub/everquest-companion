@@ -113,7 +113,12 @@ impl Node {
 
     /// What the NPC said in it, one string: the text names, keywords and instructions are read from.
     pub fn reply(&self) -> String {
-        let said: Vec<&str> = self.lines.iter().filter(|l| l.who != "You").map(|l| l.text.as_str()).collect();
+        let said: Vec<&str> = self
+            .lines
+            .iter()
+            .filter(|l| l.who != "You")
+            .map(|l| l.text.as_str())
+            .collect();
         said.join(" ")
     }
 }
@@ -157,10 +162,25 @@ fn hand_ins(talk: &VecDeque<Raw>) -> Vec<HandIn> {
             }
             Raw::Cancel => open.clear(),
             Raw::TradeDone { npc, ts, at, zone } => {
-                let items: Vec<String> = open.iter().filter(|(n, _)| n == npc).map(|(_, i)| i.clone()).collect();
+                let items: Vec<String> = open
+                    .iter()
+                    .filter(|(n, _)| n == npc)
+                    .map(|(_, i)| i.clone())
+                    .collect();
                 open.retain(|(n, _)| n != npc);
                 if !items.is_empty() {
-                    let h = HandIn { npc: npc.clone(), items, ts: *ts, at: at.clone(), zone: zone.clone(), replies: Vec::new(), experience: false, factions: Vec::new(), achievements: Vec::new(), given: Vec::new() };
+                    let h = HandIn {
+                        npc: npc.clone(),
+                        items,
+                        ts: *ts,
+                        at: at.clone(),
+                        zone: zone.clone(),
+                        replies: Vec::new(),
+                        experience: false,
+                        factions: Vec::new(),
+                        achievements: Vec::new(),
+                        given: Vec::new(),
+                    };
                     out.push(h);
                 }
             }
@@ -176,15 +196,25 @@ fn hand_ins(talk: &VecDeque<Raw>) -> Vec<HandIn> {
 /// Experience, a faction line, an achievement or an item given within REWARD_MS of a hand-in: its.
 fn reward(hs: &mut [HandIn], r: &Raw) {
     let ts = match r {
-        Raw::Xp { ts } | Raw::Faction { ts, .. } | Raw::Achieve { ts, .. } | Raw::Given { ts, .. } => *ts,
+        Raw::Xp { ts }
+        | Raw::Faction { ts, .. }
+        | Raw::Achieve { ts, .. }
+        | Raw::Given { ts, .. } => *ts,
         _ => return,
     };
-    let Some(h) = hs.iter_mut().filter(|h| (h.ts - ts).abs() <= REWARD_MS).min_by_key(|h| (h.ts - ts).abs()) else {
+    let Some(h) = hs
+        .iter_mut()
+        .filter(|h| (h.ts - ts).abs() <= REWARD_MS)
+        .min_by_key(|h| (h.ts - ts).abs())
+    else {
         return;
     };
     match r {
         Raw::Xp { .. } => h.experience = true,
-        Raw::Faction { faction, line, .. } => h.factions.push(FactionLine { faction: faction.clone(), line: line.clone() }),
+        Raw::Faction { faction, line, .. } => h.factions.push(FactionLine {
+            faction: faction.clone(),
+            line: line.clone(),
+        }),
         Raw::Achieve { name, .. } => h.achievements.push(name.clone()),
         Raw::Given { item, .. } => h.given.push(item.clone()),
         _ => {}
@@ -202,22 +232,56 @@ fn turns(talk: &VecDeque<Raw>, hs: &mut [HandIn]) -> Vec<Turn> {
     let mut zone: Option<String> = None;
     for r in talk {
         match r {
-            Raw::Hail { npc, ts, at, zone: z } => {
+            Raw::Hail {
+                npc,
+                ts,
+                at,
+                zone: z,
+            } => {
                 zone.clone_from(z);
-                out.push(Turn { npc: npc.clone(), said: None, ts: *ts, at: at.clone(), zone: z.clone(), replies: Vec::new() });
+                out.push(Turn {
+                    npc: npc.clone(),
+                    said: None,
+                    ts: *ts,
+                    at: at.clone(),
+                    zone: z.clone(),
+                    replies: Vec::new(),
+                });
                 last = Some((npc.clone(), *ts));
             }
-            Raw::Say { text, ts, at } => {
-                match last.as_ref().filter(|(_, t)| ts - t <= SAY_MS) {
-                    Some((npc, _)) => out.push(Turn { npc: npc.clone(), said: Some(text.clone()), ts: *ts, at: at.clone(), zone: zone.clone(), replies: Vec::new() }),
-                    None => loose = Some((text.clone(), *ts, at.clone())),
-                }
-            }
+            Raw::Say { text, ts, at } => match last.as_ref().filter(|(_, t)| ts - t <= SAY_MS) {
+                Some((npc, _)) => out.push(Turn {
+                    npc: npc.clone(),
+                    said: Some(text.clone()),
+                    ts: *ts,
+                    at: at.clone(),
+                    zone: zone.clone(),
+                    replies: Vec::new(),
+                }),
+                None => loose = Some((text.clone(), *ts, at.clone())),
+            },
             Raw::Npc { npc, text, ts, at } => {
                 if let Some((said, t, a)) = loose.take().filter(|(_, t, _)| ts - t <= ANSWER_MS) {
-                    out.push(Turn { npc: npc.clone(), said: Some(said), ts: t, at: a, zone: zone.clone(), replies: Vec::new() });
+                    out.push(Turn {
+                        npc: npc.clone(),
+                        said: Some(said),
+                        ts: t,
+                        at: a,
+                        zone: zone.clone(),
+                        replies: Vec::new(),
+                    });
                 }
-                answer(&mut out, hs, Line { who: npc.clone(), text: text.clone(), ms: *ts }, at, zone.as_ref());
+                answer(
+                    &mut out,
+                    hs,
+                    Line {
+                        who: npc.clone(),
+                        text: text.clone(),
+                        ms: *ts,
+                    },
+                    at,
+                    zone.as_ref(),
+                );
                 last = Some((npc.clone(), *ts));
             }
             _ => {}
@@ -229,149 +293,44 @@ fn turns(talk: &VecDeque<Raw>, hs: &mut [HandIn]) -> Vec<Turn> {
 
 fn answer(out: &mut Vec<Turn>, hs: &mut [HandIn], line: Line, at: &str, zone: Option<&String>) {
     let ts = line.ms;
-    if let Some(h) = hs.iter_mut().find(|h| h.npc == line.who && (h.ts - ts).abs() <= REWARD_MS) {
+    if let Some(h) = hs
+        .iter_mut()
+        .find(|h| h.npc == line.who && (h.ts - ts).abs() <= REWARD_MS)
+    {
         h.replies.push(line);
         return;
     }
-    if let Some(t) = out.iter_mut().rev().take_while(|t| ts - t.ts <= ANSWER_MS).find(|t| t.npc == line.who) {
+    if let Some(t) = out
+        .iter_mut()
+        .rev()
+        .take_while(|t| ts - t.ts <= ANSWER_MS)
+        .find(|t| t.npc == line.who)
+    {
         t.replies.push(line);
         return;
     }
     if line.text.contains('[') {
-        out.push(Turn { npc: line.who.clone(), said: None, ts, at: at.to_string(), zone: zone.cloned(), replies: vec![line] });
-    }
-}
-
-/// The node with `id`, made by `make` the first time; every later sighting adds its time.
-fn upsert(nodes: &mut Vec<Node>, id: String, ts: i64, make: impl FnOnce(String) -> Node) -> &mut Node {
-    match nodes.iter().position(|n| n.id == id) {
-        Some(i) => {
-            nodes[i].times.push(ts);
-            &mut nodes[i]
-        }
-        None => {
-            nodes.push(make(id));
-            nodes.last_mut().expect("just pushed")
-        }
-    }
-}
-
-/// Greetings (a hail and its answer, or an unprompted `[keyword]` line) and asked keywords, each
-/// distinct one once: hailing Doug three times is one greeting.
-fn talk_nodes(turns: &[Turn], nodes: &mut Vec<Node>) {
-    let mut greetings: BTreeMap<(String, String), String> = BTreeMap::new();
-    for t in turns {
-        let first = t.replies[0].text.clone();
-        let (kind, id) = match &t.said {
-            Some(s) => (Kind::Ask, format!("ask:{}:{}", t.npc, s.to_lowercase())),
-            None => {
-                let n = greetings.len();
-                let id = greetings.entry((t.npc.clone(), first)).or_insert_with(|| format!("greet:{}#{n}", t.npc)).clone();
-                (Kind::Greet, id)
-            }
-        };
-        upsert(nodes, id, t.ts, |id| {
-            let mut n = Node::new(id, kind, t.ts, &t.at, t.zone.as_ref());
-            n.npc = Some(t.npc.clone());
-            n.said.clone_from(&t.said);
-            let you = match &t.said {
-                Some(s) => s.clone(),
-                None => format!("Hail, {}", t.npc),
-            };
-            n.lines.push(Line { who: "You".into(), text: you, ms: t.ts });
-            n.lines.extend(t.replies.iter().cloned());
-            n
+        out.push(Turn {
+            npc: line.who.clone(),
+            said: None,
+            ts,
+            at: at.to_string(),
+            zone: zone.cloned(),
+            replies: vec![line],
         });
     }
 }
 
-/// Hand-ins of the same items to the same NPC are one node, counted (six trades of two skulls each).
-fn hand_in_nodes(hs: &[HandIn], nodes: &mut Vec<Node>) {
-    for h in hs {
-        let mut set: Vec<&str> = h.items.iter().map(String::as_str).collect();
-        set.sort_unstable();
-        set.dedup();
-        let id = format!("handin:{}:{}", h.npc, set.join("+"));
-        let node = upsert(nodes, id, h.ts, |id| {
-            let mut n = Node::new(id, Kind::HandIn, h.ts, &h.at, h.zone.as_ref());
-            n.npc = Some(h.npc.clone());
-            n.lines.clone_from(&h.replies);
-            n.factions.clone_from(&h.factions);
-            n.achievements.clone_from(&h.achievements);
-            n
-        });
-        node.experience |= h.experience;
-        let mut this: BTreeMap<String, u32> = BTreeMap::new();
-        for i in &h.items {
-            *node.items.entry(i.clone()).or_insert(0) += 1;
-            *this.entry(i.clone()).or_insert(0) += 1;
-        }
-        if node.trades == 0 {
-            node.per_trade = this;
-        } else {
-            for (k, v) in &this {
-                node.per_trade.entry(k.clone()).and_modify(|n| *n = (*n).min(*v)).or_insert(*v);
-            }
-        }
-        node.trades += 1;
-        for g in &h.given {
-            *node.rewards.entry(g.clone()).or_insert(0) += 1;
-        }
-    }
-}
-
-/// Purchases, each item from each merchant once, counted.
-fn buy_nodes(talk: &VecDeque<Raw>, nodes: &mut Vec<Node>) {
-    for r in talk {
-        if let Raw::Buy { npc, item, ts, at } = r {
-            let node = upsert(nodes, format!("buy:{npc}:{item}"), *ts, |id| {
-                let mut n = Node::new(id, Kind::Buy, *ts, at, None);
-                n.npc = Some(npc.clone());
-                n
-            });
-            *node.items.entry(item.clone()).or_insert(0) += 1;
-        }
-    }
-}
-
-/// Loots of an item some hand-in took, and the kills of the mob that dropped it.
-fn fight_nodes(fight: &VecDeque<Fight>, nodes: &mut Vec<Node>) {
-    let handed: HashSet<String> = nodes.iter().filter(|n| n.kind == Kind::HandIn).flat_map(|n| n.items.keys().cloned()).collect();
-    for f in fight {
-        if let Fight::Loot { item, mob, ts, at } = f {
-            if handed.contains(item) {
-                let node = upsert(nodes, format!("loot:{mob}:{item}"), *ts, |id| {
-                    let mut n = Node::new(id, Kind::Loot, *ts, at, None);
-                    n.mob = Some(mob.clone());
-                    n
-                });
-                *node.items.entry(item.clone()).or_insert(0) += 1;
-            }
-        }
-    }
-    let loots: Vec<(String, i64, i64)> = nodes
-        .iter()
-        .filter(|n| n.kind == Kind::Loot)
-        .filter_map(|n| Some((n.mob.clone()?, n.first(), *n.times.iter().max()?)))
-        .collect();
-    for (mob, first, last) in loots {
-        for f in fight {
-            if let Fight::Kill { mob: m, ts, at, zone } = f {
-                if *m == mob && *ts >= first - KILLS_BEFORE_MS && *ts <= last {
-                    let node = upsert(nodes, format!("kill:{mob}"), *ts, |id| {
-                        let mut n = Node::new(id, Kind::Kill, *ts, at, zone.as_ref());
-                        n.mob = Some(mob.clone());
-                        n
-                    });
-                    node.count += 1;
-                }
-            }
-        }
-    }
-}
+/// The node builders (2026-12-06): a child module for the factoring bar.
+#[path = "gaps_threads_nodes.rs"]
+mod nodes;
+use nodes::{buy_nodes, fight_nodes, hand_in_nodes, talk_nodes};
 
 /// Every node the log gives, the hails (who, when) for the "go talk to" edges, the task lines' times.
-pub(super) fn make_nodes(talk: &VecDeque<Raw>, fight: &VecDeque<Fight>) -> (Vec<Node>, Vec<(String, i64)>) {
+pub(super) fn make_nodes(
+    talk: &VecDeque<Raw>,
+    fight: &VecDeque<Fight>,
+) -> (Vec<Node>, Vec<(String, i64)>) {
     let mut hs = hand_ins(talk);
     let ts = turns(talk, &mut hs);
     let mut nodes = Vec::new();
@@ -379,12 +338,33 @@ pub(super) fn make_nodes(talk: &VecDeque<Raw>, fight: &VecDeque<Fight>) -> (Vec<
     hand_in_nodes(&hs, &mut nodes);
     buy_nodes(talk, &mut nodes);
     fight_nodes(fight, &mut nodes);
-    let tasks: Vec<i64> = talk.iter().filter_map(|r| if let Raw::Task { ts } = r { Some(*ts) } else { None }).collect();
+    let tasks: Vec<i64> = talk
+        .iter()
+        .filter_map(|r| {
+            if let Raw::Task { ts } = r {
+                Some(*ts)
+            } else {
+                None
+            }
+        })
+        .collect();
     for n in &mut nodes {
-        n.claimed = n.times.iter().any(|t| tasks.iter().any(|k| (k - t).abs() <= TASK_MS));
+        n.claimed = n
+            .times
+            .iter()
+            .any(|t| tasks.iter().any(|k| (k - t).abs() <= TASK_MS));
         n.times.sort_unstable();
     }
-    let hails = talk.iter().filter_map(|r| if let Raw::Hail { npc, ts, .. } = r { Some((npc.clone(), *ts)) } else { None }).collect();
+    let hails = talk
+        .iter()
+        .filter_map(|r| {
+            if let Raw::Hail { npc, ts, .. } = r {
+                Some((npc.clone(), *ts))
+            } else {
+                None
+            }
+        })
+        .collect();
     (nodes, hails)
 }
 

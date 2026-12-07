@@ -35,9 +35,14 @@ pub struct Notices {
 impl Notices {
     pub fn new(index: &GapIndex) -> Self {
         let fold = |list: &[(String, String, Vec<String>)], key: fn(&str) -> String| {
-            list.iter().map(|(n, p, ns)| (key(n), (p.clone(), ns.clone()))).collect()
+            list.iter()
+                .map(|(n, p, ns)| (key(n), (p.clone(), ns.clone())))
+                .collect()
         };
-        Self { items: fold(&index.item_notices, item_gap_key), mobs: fold(&index.mob_notices, mob_key) }
+        Self {
+            items: fold(&index.item_notices, item_gap_key),
+            mobs: fold(&index.mob_notices, mob_key),
+        }
     }
 
     fn of(&self, domain: Domain, key: &str) -> Option<&(String, Vec<String>)> {
@@ -52,7 +57,14 @@ impl Notices {
 impl GapsModule {
     /// A known item or mob met: filed under its page in the Notices domain when that page carries a
     /// notice. True when a row changed.
-    pub(super) fn noticed(&mut self, domain: Domain, key: &str, name: &str, kind: &'static str, ev: &Event) -> bool {
+    pub(super) fn noticed(
+        &mut self,
+        domain: Domain,
+        key: &str,
+        name: &str,
+        kind: &'static str,
+        ev: &Event,
+    ) -> bool {
         let Some((page, notices)) = self.installed.notices.of(domain, key).cloned() else {
             return false;
         };
@@ -60,7 +72,11 @@ impl GapsModule {
         let filed = self.note(Domain::Notice, row_key.clone(), name, false, kind, ev);
         let subject = domain.as_str();
         if let Some(row) = self.rows.get_mut(&(Domain::Notice, row_key)) {
-            row.notice = Some(Noticed { page, notices, subject });
+            row.notice = Some(Noticed {
+                page,
+                notices,
+                subject,
+            });
         }
         filed
     }

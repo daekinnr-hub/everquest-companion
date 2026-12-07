@@ -84,7 +84,10 @@ impl<C: Default + PartialEq + Serialize> Tally<C> {
     }
 
     fn item(&mut self, item: &str, ts: i64) {
-        let row = self.items.entry(item, || GatheredRow { item: item.to_string(), ..GatheredRow::default() });
+        let row = self.items.entry(item, || GatheredRow {
+            item: item.to_string(),
+            ..GatheredRow::default()
+        });
         row.count += 1;
         row.last_ts = ts;
     }

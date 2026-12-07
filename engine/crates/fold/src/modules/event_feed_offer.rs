@@ -70,17 +70,24 @@ mod tests {
             Vec::new()
         }
         fn gap_index(&self) -> GapIndex {
-            GapIndex { item_pages: vec![("bone chips".into(), "Bone Chips".into())], ..GapIndex::default() }
+            GapIndex {
+                item_pages: vec![("bone chips".into(), "Bone Chips".into())],
+                ..GapIndex::default()
+            }
         }
     }
 
     fn offer(seq: i64, text: &str) -> String {
         let raw = format!("[Tue Oct 20 22:27:39 2026] Klok Koglin told you, 'I'll give you {text}");
-        json!({ "kind": "unknown", "seq": seq, "ts": 1_792_000_000_000_i64 + seq, "raw": raw }).to_string()
+        json!({ "kind": "unknown", "seq": seq, "ts": 1_792_000_000_000_i64 + seq, "raw": raw })
+            .to_string()
     }
 
     fn rows(feed: &EventFeedModule) -> Vec<Value> {
-        feed.snapshot()["state"].as_array().cloned().unwrap_or_default()
+        feed.snapshot()["state"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
     }
 
     #[test]
@@ -96,10 +103,16 @@ mod tests {
         for line in &lines {
             feed.on_event(&Event::from_json(line).expect("an event"), true);
         }
-        let shown: Vec<Value> = rows(&feed).iter().map(|r| json!([r["kind"], r["title"], r["detail"]])).collect();
+        let shown: Vec<Value> = rows(&feed)
+            .iter()
+            .map(|r| json!([r["kind"], r["title"], r["detail"]]))
+            .collect();
         assert_eq!(
             Value::Array(shown),
-            json!([["keep", "Fungus Spores", null], ["keep", "Noble's Robes", null]]),
+            json!([
+                ["keep", "Fungus Spores", null],
+                ["keep", "Noble's Robes", null]
+            ]),
             "the item and the mark only, tier stripped as the Gaps row names it"
         );
     }

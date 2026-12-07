@@ -251,7 +251,11 @@ impl QuestFacts {
     /// turn-in was taken back.
     fn refused(&mut self, npc: &str, ts: i64) -> bool {
         // Case-blind: a line opens `A fallen froglok says` for an offer to `a fallen froglok`.
-        let Some(i) = self.offers.iter().rposition(|(_, n, at)| n.eq_ignore_ascii_case(npc) && ts - at <= REFUSE_MS) else {
+        let Some(i) = self
+            .offers
+            .iter()
+            .rposition(|(_, n, at)| n.eq_ignore_ascii_case(npc) && ts - at <= REFUSE_MS)
+        else {
             return false;
         };
         self.take_back(i)
@@ -275,10 +279,19 @@ impl QuestFacts {
     /// turn-ins, the only ones the log proves (review E4; owner's log: 404 offers completed, 96 of
     /// them handed back first, 2 never completed). True when an item's facts changed.
     pub fn trade_done(&mut self, npc: &str) -> bool {
-        let (done, open): (Vec<_>, Vec<_>) = self.offers.drain(..).partition(|(_, n, _)| n.eq_ignore_ascii_case(npc));
+        let (done, open): (Vec<_>, Vec<_>) = self
+            .offers
+            .drain(..)
+            .partition(|(_, n, _)| n.eq_ignore_ascii_case(npc));
         self.offers = open;
         for (key, to, _) in &done {
-            *self.by_item.entry(key.clone()).or_default().turned_in.entry(to.clone()).or_default() += 1;
+            *self
+                .by_item
+                .entry(key.clone())
+                .or_default()
+                .turned_in
+                .entry(to.clone())
+                .or_default() += 1;
         }
         !done.is_empty()
     }
@@ -288,7 +301,11 @@ impl QuestFacts {
     fn take_back(&mut self, i: usize) -> bool {
         let (key, npc, at) = self.offers.remove(i);
         self.pending.retain(|(k, t)| !(*k == key && *t == at));
-        if self.last_offer.as_ref().is_some_and(|(n, t)| *n == npc && *t == at) {
+        if self
+            .last_offer
+            .as_ref()
+            .is_some_and(|(n, t)| *n == npc && *t == at)
+        {
             self.last_offer = None;
         }
         true
@@ -406,7 +423,8 @@ impl GapsModule {
         if !self.quests.offered(item, npc, ev.ts()) {
             return false;
         }
-        self.quest_log.offered(item, npc, ev.ts(), self.zone.as_deref());
+        self.quest_log
+            .offered(item, npc, ev.ts(), self.zone.as_deref());
         // Handed over, taken or handed back: the item exists either way.
         self.item_named(item, "offered", ev);
         true

@@ -29,26 +29,79 @@ const FIGHT_CAP: usize = 8000;
 /// One talk-side event, as the graph reads it. `at` is the log's own stamp.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Raw {
-    Hail { npc: String, ts: i64, at: String, zone: Option<String> },
-    Say { text: String, ts: i64, at: String },
-    Npc { npc: String, text: String, ts: i64, at: String },
-    Offer { npc: String, item: String },
-    Refused { npc: String },
+    Hail {
+        npc: String,
+        ts: i64,
+        at: String,
+        zone: Option<String>,
+    },
+    Say {
+        text: String,
+        ts: i64,
+        at: String,
+    },
+    Npc {
+        npc: String,
+        text: String,
+        ts: i64,
+        at: String,
+    },
+    Offer {
+        npc: String,
+        item: String,
+    },
+    Refused {
+        npc: String,
+    },
     Cancel,
-    TradeDone { npc: String, ts: i64, at: String, zone: Option<String> },
-    Buy { npc: String, item: String, ts: i64, at: String },
-    Given { item: String, ts: i64 },
-    Xp { ts: i64 },
-    Faction { faction: String, line: String, ts: i64 },
-    Achieve { name: String, ts: i64 },
-    Task { ts: i64 },
+    TradeDone {
+        npc: String,
+        ts: i64,
+        at: String,
+        zone: Option<String>,
+    },
+    Buy {
+        npc: String,
+        item: String,
+        ts: i64,
+        at: String,
+    },
+    Given {
+        item: String,
+        ts: i64,
+    },
+    Xp {
+        ts: i64,
+    },
+    Faction {
+        faction: String,
+        line: String,
+        ts: i64,
+    },
+    Achieve {
+        name: String,
+        ts: i64,
+    },
+    Task {
+        ts: i64,
+    },
 }
 
 /// A kill or a loot, for the item flow (a skull looted, then handed in).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Fight {
-    Kill { mob: String, ts: i64, at: String, zone: Option<String> },
-    Loot { item: String, mob: String, ts: i64, at: String },
+    Kill {
+        mob: String,
+        ts: i64,
+        at: String,
+        zone: Option<String>,
+    },
+    Loot {
+        item: String,
+        mob: String,
+        ts: i64,
+        at: String,
+    },
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -94,7 +147,10 @@ impl Threads {
         self.at(at, zone);
         if task_of(text).is_some() {
             self.task(ts);
-        } else if let Some(s) = text.strip_prefix("You say, '").and_then(|r| r.strip_suffix('\'')) {
+        } else if let Some(s) = text
+            .strip_prefix("You say, '")
+            .and_then(|r| r.strip_suffix('\''))
+        {
             match hail_of(text) {
                 Some(npc) => self.hail(npc, ts),
                 None => self.say(s, ts),
@@ -110,25 +166,44 @@ impl Threads {
 
     pub fn hail(&mut self, npc: &str, ts: i64) {
         let (at, zone) = (self.last_at.clone(), self.zone.clone());
-        self.push(Raw::Hail { npc: npc.to_string(), ts, at, zone });
+        self.push(Raw::Hail {
+            npc: npc.to_string(),
+            ts,
+            at,
+            zone,
+        });
     }
 
     pub fn say(&mut self, text: &str, ts: i64) {
         let at = self.last_at.clone();
-        self.push(Raw::Say { text: text.to_string(), ts, at });
+        self.push(Raw::Say {
+            text: text.to_string(),
+            ts,
+            at,
+        });
     }
 
     pub fn npc(&mut self, npc: &str, text: &str, ts: i64) {
         let at = self.last_at.clone();
-        self.push(Raw::Npc { npc: npc.to_string(), text: text.to_string(), ts, at });
+        self.push(Raw::Npc {
+            npc: npc.to_string(),
+            text: text.to_string(),
+            ts,
+            at,
+        });
     }
 
     pub fn offer(&mut self, npc: &str, item: &str) {
-        self.push(Raw::Offer { npc: npc.to_string(), item: item.to_string() });
+        self.push(Raw::Offer {
+            npc: npc.to_string(),
+            item: item.to_string(),
+        });
     }
 
     pub fn refused(&mut self, npc: &str) {
-        self.push(Raw::Refused { npc: npc.to_string() });
+        self.push(Raw::Refused {
+            npc: npc.to_string(),
+        });
     }
 
     pub fn cancel(&mut self) {
@@ -137,15 +212,28 @@ impl Threads {
 
     pub fn trade_done(&mut self, npc: &str, ts: i64) {
         let (at, zone) = (self.last_at.clone(), self.zone.clone());
-        self.push(Raw::TradeDone { npc: npc.to_string(), ts, at, zone });
+        self.push(Raw::TradeDone {
+            npc: npc.to_string(),
+            ts,
+            at,
+            zone,
+        });
     }
 
     pub fn buy(&mut self, npc: &str, item: &str, ts: i64, at: &str) {
-        self.push(Raw::Buy { npc: npc.to_string(), item: item.to_string(), ts, at: at.to_string() });
+        self.push(Raw::Buy {
+            npc: npc.to_string(),
+            item: item.to_string(),
+            ts,
+            at: at.to_string(),
+        });
     }
 
     pub fn given(&mut self, item: &str, ts: i64) {
-        self.push(Raw::Given { item: item.to_string(), ts });
+        self.push(Raw::Given {
+            item: item.to_string(),
+            ts,
+        });
     }
 
     pub fn xp(&mut self, ts: i64) {
@@ -153,11 +241,18 @@ impl Threads {
     }
 
     pub fn faction(&mut self, faction: &str, line: &str, ts: i64) {
-        self.push(Raw::Faction { faction: faction.to_string(), line: line.to_string(), ts });
+        self.push(Raw::Faction {
+            faction: faction.to_string(),
+            line: line.to_string(),
+            ts,
+        });
     }
 
     pub fn achievement(&mut self, name: &str, ts: i64) {
-        self.push(Raw::Achieve { name: name.to_string(), ts });
+        self.push(Raw::Achieve {
+            name: name.to_string(),
+            ts,
+        });
     }
 
     pub fn task(&mut self, ts: i64) {
@@ -165,12 +260,22 @@ impl Threads {
     }
 
     pub fn kill(&mut self, mob: &str, ts: i64, at: &str, zone: Option<&str>) {
-        let f = Fight::Kill { mob: mob.to_string(), ts, at: at.to_string(), zone: zone.map(str::to_string) };
+        let f = Fight::Kill {
+            mob: mob.to_string(),
+            ts,
+            at: at.to_string(),
+            zone: zone.map(str::to_string),
+        };
         self.push_fight(f);
     }
 
     pub fn loot(&mut self, item: &str, mob: &str, ts: i64, at: &str) {
-        self.push_fight(Fight::Loot { item: item.to_string(), mob: mob.to_string(), ts, at: at.to_string() });
+        self.push_fight(Fight::Loot {
+            item: item.to_string(),
+            mob: mob.to_string(),
+            ts,
+            at: at.to_string(),
+        });
     }
 
     /// The chains, rebuilt only when something new was recorded.
@@ -210,9 +315,16 @@ impl super::QuestLogs {
     pub fn fight(&mut self, ev: &Event, zone: Option<&str>) {
         let at = stamp_of(ev.raw()).unwrap_or_default();
         match (ev.kind(), ev.str("name"), ev.str("item")) {
-            ("death", Some(mob), _) if ev.bool("bySelf") => self.threads.kill(mob, ev.ts(), &at, zone),
-            ("loot", _, Some(item)) if ev.str("disposition") != Some("destroyed") => self.threads.loot(item, ev.str("source").unwrap_or_default(), ev.ts(), &at),
-            ("purchase", _, Some(item)) => self.threads.buy(ev.str("npc").unwrap_or_default(), item, ev.ts(), &at),
+            ("death", Some(mob), _) if ev.bool("bySelf") => {
+                self.threads.kill(mob, ev.ts(), &at, zone)
+            }
+            ("loot", _, Some(item)) if ev.str("disposition") != Some("destroyed") => self
+                .threads
+                .loot(item, ev.str("source").unwrap_or_default(), ev.ts(), &at),
+            ("purchase", _, Some(item)) => {
+                self.threads
+                    .buy(ev.str("npc").unwrap_or_default(), item, ev.ts(), &at)
+            }
             _ => {}
         }
     }
