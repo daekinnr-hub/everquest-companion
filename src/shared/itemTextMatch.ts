@@ -8,6 +8,12 @@
 // THE MATCH: every item name, case folded (chat is typed in any case; the owner's "link all"), at a word start and
 // ending at a word boundary, longest name first, so "Cloak of Flames" wins over "Cloak" and "Bronze" is not found
 // inside "Bronzed". Names are keyed by their first word, so a message costs one map lookup per word.
+//
+// NO LINK ON A SHORT EVERYDAY WORD (owner, 2026-12-06, AA1: "If they are not unique words then yeah remove short 4
+// letter word links"). A one-word name of 4 letters or fewer that is an ordinary English word (Ale, Key, Pot, Rod,
+// Coin, Axe, Ruby...) is left out of the index, since chat says those words without meaning the item. A short name
+// that is the game's own word (Dhea, Seax) still links. Of the item DB's 11,882 names, 33 are one word of 4 letters or
+// fewer; 31 of them are everyday words. Multi-word names are never affected.
 
 /** An item name found in a text: `text.slice(start, end)` is how the text spells it, `name` the item's name. */
 export interface ItemSpan {
@@ -24,6 +30,37 @@ const WORD = /[\p{L}\p{N}`']/u
 const isWordChar = (ch: string | undefined): boolean =>
   ch !== undefined && WORD.test(ch)
 
+/** Longest one-word name that can be an everyday word (AA1); longer one-word names always link. */
+export const SHORT_NAME_MAX = 4
+
+/**
+ * Everyday English words of 2 to 4 letters, lower case: the 31 the item DB has today (2026-12-06) plus common short
+ * words a future item could be named, so a new "Bag" or "Rope" does not light up chat. A short name NOT here is the
+ * game's own word and links.
+ */
+const EVERYDAY_SHORT_WORDS: ReadonlySet<string> = new Set(
+  (
+    // the item DB's short names that are everyday words
+    'ale aloe axe cask club cogs coin cork envy file foil gift hops horn jade key lute mace malt mead note onyx opal ' +
+    'pick pot rice rod ruby spit wand woe ' +
+    // common short words a later item could take
+    'arm arms ash bag bags bar bars bat bead bean bell belt bib bit bits boar bolt bone book boot bow bowl box bran ' +
+    'bun cake cap cape card cart cat claw clay coal coat cod cog comb cord cow crab cup dart dirt doll dust ear ears ' +
+    'egg eggs eye eyes fang fat fern fig fin fish flag fly foot fork fur gel gem gems glue gold gown hat hay head hide ' +
+    'hilt hoe hood hook ink iron jar jug keg keys kit knot lamp lard leaf leg legs lens lock log logs loaf mail map ' +
+    'mask mat meat milk mint mold moss mud mug nail net nut nuts oak oar oil orb ore pan pea pear peg pelt pen pie pig ' +
+    'pin pipe pit plum pod pole pork pots rag rags ram rat rib ribs ring robe rock rope rose rug rum rune rye sack ' +
+    'sail salt sand saw scab seed shoe silk skin slab sled soap sock sod soil sole soup spud stem stew tail tar tea ' +
+    'tin toe toes tome tool toy tub tusk twig urn vase veil vial vine wax web whip wig wine wing wire wood wool yam yarn'
+  ).split(' ')
+)
+
+/** A one-word name short enough to be an everyday word, and one (AA1): not linked. */
+export function isEverydayShortName(name: string): boolean {
+  const n = name.trim()
+  return !n.includes(' ') && n.length <= SHORT_NAME_MAX && EVERYDAY_SHORT_WORDS.has(n.toLowerCase())
+}
+
 /** The key a name or a text position is looked up by: its first word, lower case. */
 function firstWord(s: string): string {
   const at = s.indexOf(' ')
@@ -37,7 +74,7 @@ export function buildItemTextIndex(names: Iterable<string>): ItemTextIndex {
   for (const raw of names) {
     const name = raw.trim()
     const folded = name.toLowerCase()
-    if (name.length < 2 || seen.has(folded)) continue
+    if (name.length < 2 || seen.has(folded) || isEverydayShortName(name)) continue
     seen.add(folded)
     const k = firstWord(name)
     const list = byFirst.get(k)
