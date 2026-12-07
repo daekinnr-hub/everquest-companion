@@ -34,6 +34,8 @@ import { useCurrencyInputs } from '../posky/useProgress'
 import { useCurrencyReads } from './useCurrencyReads'
 import { useCurrencyPaste } from './useCurrencyPaste'
 import { pasteStateText, type PasteState } from './currencyReads'
+import { withTokenNotes } from '@shared/reincarnationTokens'
+import { exportInstant, useTokenStatus } from './useTokenStatus'
 
 type Col = 'name' | 'count' | 'acquired' | 'use' | 'from'
 const SPEC: ColumnSortSpec<Col> = { keys: ['name', 'count', 'acquired', 'use', 'from'], initial: null, natural: namesUpNumbersDown<Col>(['name', 'use', 'from']) }
@@ -55,21 +57,24 @@ function useRows(): CurrencyRow[] {
   const voidGiven = prog?.voidTs
   // the week ticks (once a minute), so a window left open over the Tuesday reset rolls to the new week
   const weekStart = useLockoutWeek(true).week.start
-  return useMemo(() => {
+  // the token rows' notes: "Held, so none given this week", "Held: 8 crawls this week wasted" (layout C, 2026-12-06)
+  const tokens = useTokenStatus()
+  const rows = useMemo(() => {
     const src = progress?.inventorySource
-    const exportAt = src?.generatedAt ?? (src ? Date.parse(src.loadedAt) : undefined)
+    const exportAt = exportInstant(src)
     return currencyRows(
       {
         screen: reads,
         runes,
         exported: src ? (progress?.inventory ?? {}) : null,
-        ...(exportAt === undefined || Number.isNaN(exportAt) ? {} : { exportAt }),
+        ...(exportAt === undefined ? {} : { exportAt }),
         voidGiven: voidGiven ?? [],
         weekStart
       },
       itemCountKey
     )
   }, [runes, progress, reads, voidGiven, weekStart])
+  return useMemo(() => withTokenNotes(rows, tokens), [rows, tokens])
 }
 
 /** Text with its hover, or the text alone when it needs none. */
@@ -108,7 +113,7 @@ function CurrencyLine({ r, onOpen }: { r: CurrencyRow; onOpen: (item: string) =>
         {r.count === null ? <Hinted text="Unknown" hint={hint} /> : r.count.toLocaleString('en-US')}
       </TableCell>
       <TableCell align="right" data-testid="currency-acquired">
-        {r.acquired === null ? <Hinted text="—" hint={ACQUIRED_UNKNOWN_HINT} /> : r.acquired.toLocaleString('en-US')}
+        {r.acquired === null ? <Hinted text="-" hint={ACQUIRED_UNKNOWN_HINT} /> : r.acquired.toLocaleString('en-US')}
       </TableCell>
       <TableCell sx={{ color: 'text.secondary' }}>{currencyUse(r)}</TableCell>
       <TableCell data-testid="currency-from">

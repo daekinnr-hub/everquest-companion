@@ -37,6 +37,7 @@ import AlertPlayer, { fireAppSignal } from '../features/alerts/player'
 import { UnreleasedBazaarWatcher } from '../unreleasedBazaar'
 import RespawnAlertWatcher from '../features/timers/RespawnAlertWatcher'
 import AaPointsWatcher from '../features/aa/AaPointsWatcher'
+import TokenWasteWatcher from '../features/loot/TokenWasteWatcher'
 import { getBossData } from '../data'
 import { useBossKills } from '../features/bosses/useBossKills'
 import type { TargetStatus } from '../features/bosses/bossStatus'
@@ -232,6 +233,8 @@ export default function AppCelebrations(): JSX.Element {
       <UnreleasedBazaarWatcher />
       <RespawnAlertWatcher />
       <AaPointsWatcher />
+      {/* a crawl the game refused the token task for: the overlay toast (owner, 2026-12-06) */}
+      <TokenWasteWatcher />
       <CelebrationToasts
         defeatToast={defeatToast}
         questToast={questToast}
