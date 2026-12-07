@@ -57,8 +57,9 @@ export interface Segment {
   character: string
   state: SegmentState
   log: SegmentLog
-  /** Which build produced the totals, so a later parser can re-derive them (phase 5). */
-  producedBy: { app: string; engine: string }
+  /** Which build produced the totals, so a later parser can re-derive them (phase 5), and the archive re-read epoch
+   *  it folded at (`rereadEpoch.ts`; absent on an archive written before 2026-12-06, read as 0). */
+  producedBy: { app: string; engine: string; rereadEpoch?: number }
   /** The compressed archive, once one exists. */
   archivePath: string | null
   /** What the archive holds once uncompressed. It can be longer than `log` when the game wrote
@@ -81,6 +82,11 @@ export interface Segment {
   extrasTriedBy?: string
   /** The same for the respawn state's learned evidence (`lacksLearned`, main/logArchive/refresh.ts). */
   learnedTriedBy?: string
+  /** The re-read epoch whose refresh last tried to fill the extras (`rereadEpoch.ts`, since 2026-12-06: tried once per
+   *  epoch, not per version). `extrasTriedBy` is kept as written by older builds and no longer read. */
+  extrasTriedEpoch?: number
+  /** The same for the respawn state's learned evidence. */
+  learnedTriedEpoch?: number
 }
 
 export type ParsedSegment = { ok: true; segment: Segment } | { ok: false; reason: string }

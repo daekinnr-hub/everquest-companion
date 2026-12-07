@@ -113,7 +113,7 @@ async function totalAcquired(page: Page): Promise<void> {
   const vm = await rowOf(page, 'Void-Touched Potential')
   check("…the void mote's given lines", vm !== null && Number(vm.acquired) >= 1, JSON.stringify(vm))
   const recl = await rowOf(page, 'Token of Reclamation')
-  check('…and a dash where no line tells how it is earned', recl?.acquired === '—', JSON.stringify(recl))
+  check('…and a dash where no line tells how it is earned', recl?.acquired === '-', JSON.stringify(recl))
 }
 
 async function main(): Promise<void> {

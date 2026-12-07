@@ -10,6 +10,7 @@
 
 import type { LootEvent } from '../types'
 import type { CraftingSnap } from '../crafting'
+import type { ArrivalColumns } from '../currencyWindow'
 
 export const INVENTORY_EXPORT_COMMAND = '/outputfile inventory'
 
@@ -38,15 +39,21 @@ export interface AcquiredRow {
 const NO_ACQUIRED: readonly AcquiredRow[] = []
 
 /**
- * The items the crafting module saw arrive without a loot line (numbers review, 2026-12-06): bought from a
+ * The items that arrived without a loot line (numbers review, 2026-12-06): from the crafting module, bought from a
  * merchant (`You purchased ...`, the row's newest purchase) and combined (the row's newest combine; a failed one
- * reads as new too, which only asks for an export a little early). A `You have been given:` line and a parcel
- * are in no served module yet.
+ * reads as new too, which only asks for an export a little early); from progression's arrival columns (`arrivals`,
+ * engine since 2026-12-06), `You have been given:`, `... has been placed in your inventory!`, a parcel delivery and
+ * an item bought with a currency.
  */
-export function acquiredFromCrafting(snap: CraftingSnap | null | undefined): readonly AcquiredRow[] {
-  if (snap == null) return NO_ACQUIRED
-  const out: AcquiredRow[] = snap.bought.map((b) => ({ item: b.item, ts: b.ts }))
-  for (const r of snap.items) if (r.made > 0) out.push({ item: r.item, ts: r.lastTs })
+export function acquiredFromCrafting(snap: CraftingSnap | null | undefined, arrivals?: ArrivalColumns | null): readonly AcquiredRow[] {
+  const got = arrivals?.gotTs ?? []
+  if (snap == null && got.length === 0) return NO_ACQUIRED
+  const out: AcquiredRow[] = snap == null ? [] : snap.bought.map((b) => ({ item: b.item, ts: b.ts }))
+  if (snap != null) for (const r of snap.items) if (r.made > 0) out.push({ item: r.item, ts: r.lastTs })
+  got.forEach((ts, i) => {
+    const item = arrivals?.gotItem?.[i]
+    if (item !== undefined) out.push({ item, ts })
+  })
   return out
 }
 

@@ -158,3 +158,11 @@ test('an item bought or made after the export is named, loot-free', async () => 
   assert.deepEqual(lootedSinceExport([], 100, (i) => i === 'Large Sky Lapis', acquired), ['Large Sky Lapis'])
   assert.deepEqual(acquiredFromCrafting(null), [])
 })
+
+test('an item given, placed in your inventory, parcelled or bought with a currency after the export is named too', async () => {
+  const { acquiredFromCrafting, lootedSinceExport } = await import('../src/shared/outputs/heldExport')
+  const arrivals = { gotTs: [50, 300, 700], gotItem: ['Encoded Missive', 'Token of Reclamation', 'Void-Touched Potential'] }
+  const acquired = acquiredFromCrafting(null, arrivals)
+  assert.deepEqual(lootedSinceExport([], 100, () => true, acquired), ['Void-Touched Potential', 'Token of Reclamation'])
+  assert.deepEqual(acquiredFromCrafting(null, {}), [])
+})

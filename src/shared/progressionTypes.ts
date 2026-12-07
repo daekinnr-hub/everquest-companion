@@ -154,6 +154,18 @@ export interface ProgressionSnap {
   tokenStep?: string[]
   /** each `You have been given: Void-Touched Potential` (a weekly raid task's void mote; engine since 2026-12-06) */
   voidTs?: number[]
+  /** every item that reached you without a corpse or a purchase line (engine since 2026-12-06): `You have been
+   *  given: X` (`given`), `X has been placed in your inventory!` (`inventory`), a parcel delivery (`parcel`) and an
+   *  item bought with a currency (`bought`); index-aligned */
+  gotTs?: number[]
+  gotItem?: string[]
+  gotVia?: string[]
+  /** the line's count (a parcel's), else 1 */
+  gotCount?: number[]
+  /** what a currency buy cost: `You receive Bixie Stinger from Klok Lagnoz for the 1 Token of Reclamation.` */
+  spendTs?: number[]
+  spendCurrency?: string[]
+  spendAmount?: number[]
 
   // --- coin received and your deaths, capped like the columns above. Optional so a snapshot
   // built without them (a test literal, the delta reducer) reads as none. ---

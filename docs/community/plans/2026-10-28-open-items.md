@@ -69,6 +69,12 @@ Status on 2026-11-28 (docs review; the sections below are left as written):
 
 ## Candidate work (owner to pick; the ones ruled above are queued)
 
+- **Backlog: the DST fall-back hour can run log time backwards** (owner, 2026-12-06: "backlog, worst case it screws
+  stuff up for an hour"). `engine/crates/eqlog/src/timestamp.rs` maps both passes through the repeated 01:00-01:59
+  hour to the first instant, so a line from the second pass sorts an hour early (numbers review 2026-12-06, finding
+  3). A fix needs a parser that remembers the previous line, which the one-line-at-a-time design (and the Rust and
+  app-side parity) does not have. Not seen in the owner's logs.
+
 - **Armor set tracking. Document only, do not build yet** (owner, 2026-11-28: "the game is going to
   allow people to track armor sets for achievements or something (see the announcements for eql) so
   we should build out (not now in documents) a section for set tracking so users can go get set
