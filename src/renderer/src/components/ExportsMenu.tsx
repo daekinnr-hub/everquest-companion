@@ -1,5 +1,7 @@
 // components/ExportsMenu.tsx — the title bar's Exports button: every `/outputfile` command the app reads, each with a
-// copy button and how old its file is, and a dot when the inventory export is stale.
+// copy button and how old its file is, and a dot when the inventory export is stale. The menu's switch turns the dot off
+// for this character (owner, 2026-12-06: "with an ignore option somehow like that one guy that doesn't like the
+// exclamation mark", the Alt. Adv. "Warn at 45+" switch's pattern).
 //
 // Owner, 2026-12-06: "Not on EVERY tab, but i mean, maybe a button to some sort of 'extraction commands' up top?" It
 // sits beside the Overlay button and is styled like it. The inventory row also says what arrived since the export (the
@@ -7,14 +9,15 @@
 // forgets to run it") and which storages a field export left out ("if someone does outputfile inventory without their
 // bank open, we should not penalize them"). The words are shared/outputs/exportsSummary.ts; the in-page notices stay.
 
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Box, Menu, Typography } from '@mui/material'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Badge, Box, FormControlLabel, Menu, Switch, Tooltip, Typography } from '@mui/material'
 import TerminalIcon from '@mui/icons-material/Terminal'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import type { LootSnap, ProgressionSnap } from '@shared/types'
 import type { OutputFileStatus } from '@shared/outputs/kinds'
+import type { CharacterSnap } from '@shared/characterTypes'
 import { acquiredFromCrafting, INVENTORY_EXPORT_WINDOWS, lootedSinceExport } from '@shared/outputs/heldExport'
-import { exportsSummary, readExportKinds } from '@shared/outputs/exportsSummary'
+import { exportsDotKey, exportsDotShown, exportsSummary, readExportKinds } from '@shared/outputs/exportsSummary'
 import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
 import { useModule } from '../lib/useModule'
 import { formatAge } from '../lib/formatDate'
@@ -22,6 +25,7 @@ import { CopyButton } from '../features/combat/CopyButton'
 import { useHeldProgress } from '../features/posky/progressStore'
 import { rebaselineInstant } from '../features/inventory/countSource'
 import { isQuestItem } from '../features/loot/lootItemData'
+import { useBoolPref } from '../features/combat/useCombatPrefs'
 
 const NO_LOOT: LootSnap = []
 
@@ -64,6 +68,36 @@ function useInventorySummary(): ReturnType<typeof exportsSummary> {
   return useMemo(() => exportsSummary({ at, since, storages, now: Date.now(), age: (ms) => formatAge(ms) }), [at, since, storages])
 }
 
+const DOT_TIP =
+  'On: a dot on the Exports button when a quest item arrived after your inventory export, or the export is over 12 hours old. Off: no dot for this character until you switch it back on; this menu still says what arrived since.'
+const NO_CHARACTER_TIP = 'Waits for your log to name the character.'
+
+/** The player's per-character switch for the button's dot (shared/outputs/exportsSummary.ts `exportsDotKey`). */
+function useExportsDot(): { on: boolean; setOn: (on: boolean) => void; canSet: boolean } {
+  const character = useModule<CharacterSnap>('character')?.character?.name ?? null
+  const [stored, store] = useBoolPref(exportsDotKey(character ?? ''), true)
+  const setOn = useCallback(
+    (v: boolean) => {
+      if (character !== null) store(v)
+    },
+    [character, store]
+  )
+  return { on: character === null || stored, setOn, canSet: character !== null }
+}
+
+function DotSwitch({ on, setOn, canSet }: { on: boolean; setOn: (on: boolean) => void; canSet: boolean }): JSX.Element {
+  return (
+    <Tooltip title={canSet ? DOT_TIP : NO_CHARACTER_TIP}>
+      <FormControlLabel
+        control={<Switch size="small" checked={on} disabled={!canSet} onChange={(_e, v) => setOn(v)} slotProps={{ input: { 'aria-label': 'Exports dot' } }} data-testid="exports-dot-switch" />}
+        label="Dot when the inventory export is out of date"
+        slotProps={{ typography: { variant: 'body2' } }}
+        sx={{ mx: 0, px: 2, pt: 0.5, whiteSpace: 'nowrap' }}
+      />
+    </Tooltip>
+  )
+}
+
 function ExportRow({ s, extra }: { s: OutputFileStatus; extra?: readonly string[] }): JSX.Element {
   const age = s.updatedAt === null ? 'not yet run' : formatAge(Date.parse(s.updatedAt))
   return (
@@ -94,6 +128,8 @@ export default function ExportsMenu(): JSX.Element {
   const btnRef = useRef<HTMLButtonElement>(null)
   const statuses = useOutputStatuses()
   const inv = useInventorySummary()
+  const dot = useExportsDot()
+  const shown = exportsDotShown(inv.stale, dot.on)
   const rows = readExportKinds(statuses)
   const invExtra = [`Open ${INVENTORY_EXPORT_WINDOWS} first.`, ...(inv.hover === '' ? [] : [inv.hover]), ...inv.storages]
   return (
@@ -105,7 +141,7 @@ export default function ExportsMenu(): JSX.Element {
         ref={btnRef}
         data-testid="exports-button"
         aria-label="Export commands"
-        title={inv.stale ? inv.hover : 'Export commands: the /outputfile commands this app reads'}
+        title={shown ? inv.hover : 'Export commands: the /outputfile commands this app reads'}
         aria-haspopup="true"
         aria-expanded={anchor != null}
         onClick={() => setAnchor(btnRef.current)}
@@ -118,9 +154,9 @@ export default function ExportsMenu(): JSX.Element {
           px: 1,
           borderRadius: 1,
           border: '1px solid',
-          borderColor: inv.stale ? 'warning.main' : 'divider',
+          borderColor: shown ? 'warning.main' : 'divider',
           bgcolor: 'transparent',
-          color: inv.stale ? 'warning.main' : 'text.secondary',
+          color: shown ? 'warning.main' : 'text.secondary',
           cursor: 'pointer',
           outline: 'none',
           transition: 'background-color 120ms, color 120ms, border-color 120ms',
@@ -128,7 +164,7 @@ export default function ExportsMenu(): JSX.Element {
           '&:hover': { bgcolor: 'rgba(255,255,255,0.08)', color: 'text.primary' }
         }}
       >
-        <Badge variant="dot" color="warning" invisible={!inv.stale} data-testid="exports-dot">
+        <Badge variant="dot" color="warning" invisible={!shown} data-testid="exports-dot">
           <TerminalIcon />
         </Badge>
         <Typography variant="caption" sx={{ fontWeight: 600, ml: 0.5 }}>
@@ -149,6 +185,7 @@ export default function ExportsMenu(): JSX.Element {
         {rows.map((s) => (
           <ExportRow key={s.kind} s={s} {...(s.kind === 'inventory' ? { extra: invExtra } : {})} />
         ))}
+        <DotSwitch {...dot} />
       </Menu>
     </Box>
   )

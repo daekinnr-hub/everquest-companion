@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { exportsSummary, INVENTORY_EXPORT_OLD_MS } from '../src/shared/outputs/exportsSummary'
+import { exportsDotKey, exportsDotShown, exportsSummary, INVENTORY_EXPORT_OLD_MS } from '../src/shared/outputs/exportsSummary'
 
 const NOW = 10_000_000_000
 const age = (ms: number): string => `${String(Math.round((NOW - ms) / 60_000))} min ago`
@@ -28,4 +28,12 @@ test('a field export: the bank says when it was last seen; a storage no export s
     'Tradeskill Depot: not in an export yet (open it first)',
     "Dragon's Hoard: not in an export yet (open it first)"
   ])
+})
+
+test('the dot has a per-character off switch (owner: "an ignore option ... like that one guy that does not like the exclamation mark")', () => {
+  assert.equal(exportsDotKey('Drywrought'), 'eq.exports.staleDot.Drywrought')
+  assert.notEqual(exportsDotKey('Drywrought'), exportsDotKey('Malkil'))
+  assert.equal(exportsDotShown(true, true), true)
+  assert.equal(exportsDotShown(true, false), false, 'switched off: no dot even when stale')
+  assert.equal(exportsDotShown(false, true), false)
 })

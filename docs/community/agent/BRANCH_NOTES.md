@@ -2365,6 +2365,11 @@ Laws
   each storage a field export left out ("Bank last seen 2 days ago"). A warning dot when quest items (`isQuestItem`, the
   Sky notice's filter) arrived after the export, none is loaded, or it is over 12 h old (`INVENTORY_EXPORT_OLD_MS`).
   Words: shared/outputs/exportsSummary.ts. The in-page notices stay, now "counted from your log for now".
+  THE DOT HAS AN OFF SWITCH, PER CHARACTER (owner 2026-12-06, Z1: "Sure for now with an ignore option somehow like that
+  one guy that doesn't like the exclamation mark"): the menu's "Dot when the inventory export is out of date" switch, the
+  Alt. Adv. "Warn at 45+" pattern (`exportsDotKey` = `eq.exports.staleDot.<character>`, `useBoolPref`, on by default,
+  disabled before the log names a character). Off: no dot and no amber on the button until switched back on; the menu
+  still lists what arrived since. Nothing turns it on again by itself.
 - HELD COUNTS COME FROM THE EXPORT (owner 2026-12-06: "only show what's in the outputfile inventory"). The default
   count source is `inventory` (countSource.ts; a stored `both` moves once, `eq.countSource.exportDefault`), so the Sky
   and Quests tabs' one number is the export less what the log shows handed in, destroyed or sold after it. A
