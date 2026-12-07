@@ -411,10 +411,11 @@ where one exists.
   speed, run speed)", then "maybe just WALK / RUN / SoW / Mount level 1 / Mount level 4" and "no button though").
   maps/MapZoneSize.tsx, a card over the map's bottom-left with NO CONTROLS but a "more" fold: the drawn extent
   (`MapData.bounds`, legend layer excluded) as "width × length units", then "about M:SS" across the long side at FIXED
-  TIERS (shared/zoneSize.ts `SPEED_TIERS`): Walk, Run, SoW, Mount L1, Mount L4, and under "more" Selo's and SoC. Each tier
-  carries its source in the hover ("Estimate. Spirit of Wolf: +55% ..."); a tier no data answers (Walk, Mount L1) shows
-  "-" with why, never a guess. Percentages are the client's spells_us.txt SPA 3 at caster level 50; the run is an anchor
-  measured from /loc (`RUN_UPS`), since no file states it (MEASURED.md "Movement speed tiers"). Last line "You,
+  TIERS (shared/zoneSize.ts `SPEED_TIERS`): Walk, Run, SoW, Mount L1, Mount L4, SoC, and under "more" JBoots, Bih'Li,
+  Mount L2, Mount L3, Selo's. A TIER IS THE GAME'S OWN VELOCITY (units a second) READ IN GAME, never a percentage over
+  the run: the owner's Stats-window readings (run 39, JBoots 41, SoW 46, Bih'Li 47, SoC 64) and the wiki's fast mount
+  (64); Velocity is not linear in the buff's % (+115% gives 64). A tier with no reading (Walk, Mount L1-L3, Selo's)
+  shows "-" with why, never a guess. MEASURED.md "Movement speed tiers". Last line "You,
   measured: N/s, M:SS" is the player's fastest /loc pair (engine `move_speeds.rs`, character snapshot `moveSpeeds`; a
   pair 2 s to 2 min apart, over 200 u/s is a port), kept per character in localStorage `eq.maps.moveSpeeds.<character>`.
   The hand-marked walk ("that was walking") is gone; an old stored walk is ignored on read.

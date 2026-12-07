@@ -745,19 +745,21 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   the currency tab (motes "stored it in your currency" Dec 5, none in the dump; no coin row) and the
   pet's gear (`/pet inventory check` in the log is the only reader). The parser counts `Hoard N` rows
   as held but does not record the hoard in `storagesCovered` (the token is unknown to `parsePlace`).
-- **Movement speed tiers (2026-12-06; the client's spells_us.txt movement effect, SPA 3, and the owner's /loc pairs
-  across his archives and live log).** Effect slots read `slot|3|base|limit|calc|max`; calc 101 = base + level / 2, 102 =
-  base + level, each capped at max. Spirit of Wolf (ids 278, 1776) `2|3|30|0|101|55`: +55% from level 50 (id 8245 caps
-  at 50). Scale of Wolf (424) +45..70. Spirit of Eagle (2517) +30..70; Flight of Eagles (3185) 65 cap 70. Selo's
-  Accelerando (717), Accelerating Chorus (2605) and Song of Travel (1750, 2007) `1|3|15|0|102|65`: +65% from level 50;
-  Song of Travel 1330 is a flat 65. Spirit of Cheetah (220, 7256) `6|3|75|0|102|115`: +115% at level 40 and up. Spirit
-  of the Shrew and Feral Pack (4054, 4058): flat +30. MOUNTS STATE NO SPEED: every Summon Horse / Holy Steed / Unholy
-  Steed row is one `1|113|1|0|100|0` slot (summon the mount), the bridles and drums in items.json carry only the click,
-  and the install's Resources has no horse table. So mount tiers come only from timing one. The owner's /loc pairs
-  (4 to 120 s apart, one zone, 5-200 u/s): on foot the steady ones read 38.1, 39.9, 43.3 (Aug 25) and 45.0 (Oct 23);
-  his fastest purchasable mount (his words; the log shows Bristly Boar Reins from the Marketplace) 64.2, 62.6, 63.8 across South Karana Dec 6
-  18:04-18:07. The run anchor `RUN_UPS` = 64.2 / 1.55 = 41.4 sits inside the on-foot pairs, so the top mount and SoW
-  read the same speed. No walking speed is stated anywhere; the many 4-12 u/s pairs are stop-start, not provably walks.
+- **Movement speed tiers: the game's own Velocity (2026-12-06, the owner read the Stats window's "Velocity" with each
+  buff on; screenshots, his words: "run 39 / SoW (Jboots) 36% 41 / SoW (Shaman/dru) 55% 46 / SoW (Level 1) 56% 46 /
+  Spirit of Bih'Li 55% (level 5 is 59%) 47 velocity / SoC (Cheetah) 115% velocity 64 / Mounts get from the mount page
+  there are 4 levels").** Velocity is units a second: run 39 sits inside his steady on-foot /loc pairs (38.1, 39.9, 43.3
+  Aug 25; 45.0 Oct 23) and SoC's 64 equals his fastest timed pair (64.2, 62.6, 63.8 across South Karana Dec 6 18:04-18:07,
+  on his Brown Chain Bridle, the fast horse; his Activated keyring holds it and Bristly Boar Reins). VELOCITY IS NOT
+  LINEAR IN THE PERCENTAGE: +36% gives 41, +55% gives 46, +115% gives 64 (a linear +115% over 39 would be 84). The
+  earlier reading here (2026-12-06, merge 127c3ac7e), a run of 41.4 and every tier as run x (1 + %), was wrong; a tier
+  is only a Velocity read in game, or "-". Mounts (eqlwiki "Mounts" page and the bridle/drum item pages, 2026-12-06):
+  four speeds by material, horses rope / leather / silken / chain, Drogmor drums small / plain / large / giant, named
+  Very Slow, Slow, Moderate, Fast; only Fast states a Velocity (64, the same as SoC); the three slower pages read
+  "Velocity: Unknown"; Bristly Boar Reins (Marketplace) is Moderate. No Velocity read yet for walking or Selo's. The
+  spell file's movement percentages (spells_us.txt SPA 3: Spirit of Wolf +55% from level 50, Selo's +65%, Spirit of
+  Cheetah +115%) match the buff windows, but they are the percentage, not the speed. Mount spells state no speed at all
+  (Summon Horse is one summon slot).
 - **A field export keeps the bank (2026-12-06, the owner's dump of Dec 6 19:51 taken in Lake Rathetear, bank window
   closed; his last "Welcome to my bank!" was 16:33 in another zone).** The file still listed the whole bank: `Bank1..24`
   with 672 items and 1,323 `Empty` slots, so the client writes the bank from its own memory of the last visit, open or

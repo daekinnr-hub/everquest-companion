@@ -332,8 +332,8 @@ async function stepZoneSize(page: Page): Promise<void> {
   const text = (await textOf(page, card)).replace(/\s+/g, ' ').trim()
   check('the map shows the zone size in units (width × length)', /\d[\d,]* × \d[\d,]* units/.test(text), text)
   check(
-    '…and the five fixed tiers: Run, SoW and Mount L4 with a time, Walk and Mount L1 "-" (no game data)',
-    /Walk -/.test(text) && /Run \d+:\d\d/.test(text) && /SoW \d+:\d\d/.test(text) && /Mount L1 -/.test(text) && /Mount L4 \d+:\d\d/.test(text),
+    '…and the fixed tiers: Run, SoW, Mount L4 and SoC with a time, Walk and Mount L1 "-" (no Velocity read yet)',
+    /Walk -/.test(text) && /Run \d+:\d\d/.test(text) && /SoW \d+:\d\d/.test(text) && /Mount L1 -/.test(text) && /Mount L4 \d+:\d\d/.test(text) && /SoC \d+:\d\d/.test(text),
     text
   )
   check('…with no button on the card', (await countOf(page, `${card} button`)) === 0, `${String(await countOf(page, `${card} button`))} buttons`)
@@ -341,7 +341,7 @@ async function stepZoneSize(page: Page): Promise<void> {
   check('…and no "You, measured" line without a measured /loc pair', (await countOf(page, '[data-testid="maps-zone-size-mine"]')) === 0, text)
   await page.click('[data-testid="maps-zone-size-more"]')
   const more = (await textOf(page, card)).replace(/\s+/g, ' ').trim()
-  check(`"more" opens Selo's and SoC`,/Selo's \d+:\d\d/.test(more) && /SoC \d+:\d\d/.test(more), more)
+  check(`"more" opens JBoots, Bih'Li, Mount L2 and L3, and Selo's`, /JBoots \d+:\d\d/.test(more) && /Bih'Li \d+:\d\d/.test(more) && /Mount L2 -/.test(more) && /Mount L3 -/.test(more) && /Selo's -/.test(more), more)
 }
 
 /** 4. THE HEADER STATES THE ZONE, AND NAMES WHERE EACH LAYER CAME FROM. */
