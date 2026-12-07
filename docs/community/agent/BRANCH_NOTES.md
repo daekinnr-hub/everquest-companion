@@ -7294,7 +7294,7 @@ test that failed before the fix.
   that zone interval: zone intervals are contiguous and a logout does NOT end one). A ding's level
   is split over visits by the same stated percents (`gatherShares` `byVisit`), so a zone's visits
   sum to its row. `buildGuide` `rateMode`: 'all' (default, the pooled rows) | 'best' | 'typical'
-  (`chooseVisits`: 20 min / 3 Major Potential floors, `iqrKeep` 1.5 x IQR from 4 visits);
+  (`chooseVisits`: the player's floors since 2026-11-29, `iqrKeep` 1.5 x IQR from 4 visits);
   Best/Typical need the pooled side to pass the pickers AND a qualifying visit. `window` ("Since",
   `sinceFrom` = local midnight N days back) cuts gaps, coin and loot too, not only dings (dev-route's
   piece windows hold all their own data, so its output is unchanged). Prefs `rateMode` (default
@@ -7307,6 +7307,21 @@ test that failed before the fix.
   takes minutes at low levels, so low levels often have no 20-minute visit and the band keeps the
   zone before it. The level-span code moved to `levelingGuideSpans.ts` (re-exported by
   levelingGuideLog) to keep files under max-lines.
+- **Typical Gold and Potential over active play (2026-12-06, branch `guide-active-rates-1206`; owner:
+  "If we are actively killing mobs, that should be the timeframe counted toward the motes timeframe
+  ... that same 20 mins should apply towards the other gold and potentials tabs, not 4 hours").**
+  LAW: every Gold and Major Potential rate divides by ACTIVE time, the XP view's own gaps
+  (`activeGaps`: <= 10 min between XP lines / credited kills in one zone stay, no logout inside),
+  never the stay's length; that was already so (`farmRows` adds `g.ms` per gap; measured on the
+  owner's log Oct 6 to Dec 6: visit hours equal the gaps). What changed is Typical: a visit of active
+  play that looted nothing is a rate of 0, never left out (`visitQualifies(s, f, 'typical')` asks
+  only the "Time in zone" floor in Gold and Potential); the "Potential looted" pick holds for the cell
+  (`passes`) and for Best's one visit. And `iqrKeep` drops nothing when Q1 = Q3: a zero-width fence
+  dropped every visit that looted anything once most looted none. Owner's log, Lake Nerius 4
+  (Refined) solo 50-55 Major Potential: 30 visits, 26 empty (3.0 of 3.6 active h); Typical was 7.2/hr,
+  now 1.1 = Every visit. New Sebilis 4 (Refined) solo 0-5: 24.4 to 21.4. Still true: Tukey's fence
+  can drop the one visit that looted among mostly empty ones when the rates have spread ([0, 0, 0,
+  12/hr] keeps the three zeros), and a Typical of 0 does not rank (`sidesOf` needs an amount).
 - **Speed (2026-11-29, branch `guide-speed`; owner: 700 to 1200 ms per view switch).** Measured:
   the shared math is 1 to 4 ms a switch (filter, buildGuide, visitCells, route); the cost was
   (1) `guideFromLog` + `guideClimbs` re-run on EVERY pick (~85 ms at the fold caps, Node), because
