@@ -1603,3 +1603,18 @@ spells and mana". Scripts were scratch (Python over the logs, the release `parit
   pets, claimed by `told you, 'Attacking ... Master.'` or `My leader is Malkil.`).
 - Tradeskills (his first archive, Aug 7 to Oct 16): 11,825 combines made, 1,354 failed
   (`You lacked the skills to fashion <item>.`); the `crafting` module matched per item.
+
+## Mote and fragment drops by difficulty (2026-12-06, the owner's log and archives Aug 12 to Dec 6, Malkil's Aug 7 to Dec 5)
+
+Full tables, method and the rule: [../audits/2026-12-06-mote-drop-rates.md](../audits/2026-12-06-mote-drop-rates.md).
+- **One mote tier per difficulty:** D0 Infinitesimal, D1 Minor, D2 Lesser, D3 plain, D4 Major. Each is
+  about 2% of kills, Major 5% (49.7 per 1,000 over 46,308 D4 kills). A crawl at the same difficulty is
+  2 to 5 times that.
+- **Major at D3:** 4.3 per 1,000 kills (11 drops). D2: 1 drop. D0: 1 drop. Greater and higher only
+  drop in D4 and DC-D4.
+- **D4 drops lower tiers from low-level mobs:** level 0-9 Infinitesimal/Minor, 10-19 Lesser/plain, 20+
+  Major (45-99 per 1,000, rising with level).
+- **Named mobs drop Major about twice as often** as common ones in D4 (79/96 against 38/46 per 1,000).
+- **Fragments are mostly from Reward Chests:** Major fragment 154 chest payouts against 74 corpse drops.
+- **Ordinary items:** drop chance = drops / all kills of that mob, and the two players agree (Bone Chips
+  from a decaying skeleton 47% and 47%).

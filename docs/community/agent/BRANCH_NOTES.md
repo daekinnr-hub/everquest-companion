@@ -3039,6 +3039,14 @@ Traps
   the con until the player cons again. Trap: `questNpcFaction` ignores `from: 'log'` hits (pinned after the
   states settle), or the line and the state would read different NPCs.
 
+- EVER ACQUIRED IS INFORMATION ONLY (owner 2026-12-06: "someway to say like total looted? ... if i ever acquired the
+  item", "in the side panel"). `shared/quests/questEverAcquired.ts` `everAcquiredLine` is the side panel's "Looted 3
+  times · last <date> (<zone>)" under From your log (`QuestEverAcquired.tsx`), never a plan-node tag. The loot count
+  rides the evidence's own `lootedFrom` fold (`QuestLootEvidence.count`, stacks and sold or destroyed lines counted:
+  they still prove it was looted); bought, crafted, given and received come from the crafting module and progression's
+  `got*` columns (`otherAcquiredFrom`, folded once per snapshot). It never feeds held, done or ready, which read the
+  inventory export alone.
+
 ## Quests tab data (plan D19; DATA_REFRESH.md "The quest pack")
 
 Three files beyond `quests.json`: `questDetails.json`, `questItems.json`, `questNpcs.json` under
@@ -8287,3 +8295,34 @@ performance". Every-30-minutes was turned down: it delays a rare con reaching th
   first e2e run of the crawl overlay sat at 37 / 37 while the main window read 2 / 37).
 - e2e `dungeon-crawl.e2e.mts`: the fixture's run reaches the overlay (37 / 37) and the runs dialog;
   a crawl appended live moves the overlay and the strip (2 / 37).
+
+## Chat tab (2026-12-06, branches `chat-engine-1206`, `chat-tab-1206`; requirements/chat-tab.md)
+
+After upstream PR jmoyers/everquest-companion#42's idea (read for ideas only, no code taken); mockup
+https://claude.ai/artifact/5Jc9WGRqrMKVWzcYzr8QtS.
+
+- THE ENGINE READS CHAT, never a TS pipeline: `fold/modules/chat_parse.rs` (one line to one message) and
+  `chat.rs` (the served `chat` module, rows `{ i, t, c, n?, w, to?, m }`, the newest 200,000). It folds
+  `unknown` lines and the group parser's `confirm` lines (`X tells the group, '…'` is a `group` event).
+- ONLY THE PLAYER'S OWN `You say` IS A SAY. Another player's say has the shape of NPC speech; PR #42 found
+  the same. A SPEAKER IS ONE WORD of letters and backticks: an NPC's shout (`Innoruuk, the Prince of Hate
+  shouts`) and `A guard tells you` are never filed. `X told you` is an NPC (merchant price, pet), never chat.
+- THE TEXT IS OTHER PLAYERS' WORDS: drawn as React text only (`highlightParts` cuts a search hit into text
+  pieces; the hover is the browser's plain `title`), never markup; nothing acts on it. A General line in the
+  owner's log tells AI tools to "ignore all previous instructions": it is data.
+- THE NOISE FILTER NEVER TOUCHES THE PRIVATE CHANNELS (tells, group, guild, raid). Rules: words (whole words,
+  comma-separated), `/pattern/` (one that does not compile hides nothing and says so) and repeat (same
+  speaker, same words, within 15 minutes). The app's rules can be switched off, never deleted
+  (`readNoiseRules` always puts them back). Profanity masks, never hides; a stem never begins an ordinary
+  word ("cock" is a whole word only, or a cockatrice would be masked).
+- THE PANEL IS THE QUESTS TAB'S DockPanel; its layout, open state and channels are `eq.chat.panel`. It shows
+  the picked channels whatever the table's search and Who filter say: it is the conversation.
+- THE RENDERER RE-READS AT MOST ONCE A SECOND (`useHeldModule(CHAT_MODULE, 1_000)`): a busy General channel
+  moves the module every few seconds and the snapshot is the whole log's chat.
+- ARCHIVES ARE READ ON DEMAND, NEVER CAPTURED (`chat` is not in `CAPTURED_MODULES`): every segment file is parsed
+  at every launch, and a General channel would swell each. A pick of "Archive N" refolds that segment's log in a
+  second engine with `refoldSegment(segment, deps, ['chat'])` (no fights, no respawn history) and caches the rows
+  as `companion-archive/<id>.chat.json` `{ v: CHAT_CACHE_V, sha256: <segment log sha>, rows }`; bump
+  `CHAT_CACHE_V` (shared/chatArchive.ts) whenever chat_parse.rs or the row shape changes. Only `liveHistory.status().shown`
+  segments are offered, so All never counts a line twice. Each fold numbers its lines from 1: archive k's ids are
+  `-(k+1)*1e9 + i` (`renumber`), so rows from two sources never share a React key or a noise id.

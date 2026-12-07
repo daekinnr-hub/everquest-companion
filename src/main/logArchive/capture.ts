@@ -55,7 +55,7 @@ export interface CaptureDeps {
   /** Every remembered mob's learned respawn rows, given the modules just taken; null when unread. */
   respawnHistory?: (modules: Record<string, SegmentModule>) => Promise<RespawnRow[] | null>
   readPrefix: (path: string, bytes: number) => Promise<SegmentLog>
-  producedBy: () => { app: string; engine: string }
+  producedBy: () => Segment['producedBy']
 }
 
 /** `factionLines`: the engine's faction lines for the segment's bytes, kept out of the segment (the

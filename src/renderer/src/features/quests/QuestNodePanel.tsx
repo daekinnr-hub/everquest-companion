@@ -33,6 +33,7 @@ import { SayChip } from './QuestStartCard'
 import { QuestPanelMarks } from './QuestPanelMarks'
 import { QuestFactionName } from './QuestFactCards'
 import { QuestDropSources } from './QuestDropSources'
+import { QuestEverAcquired } from './QuestEverAcquired'
 import { QuestFocusBlock } from './QuestFocusBlock'
 import { QuestFoldCard } from './QuestFoldCard'
 import { QuestMarkIcon } from './QuestMarkIcons'
@@ -346,6 +347,8 @@ function LogFactions({ fs }: { fs: readonly QuestLogFaction[] | undefined }): JS
 
 function FromLog({ n, ctx }: BodyProps): JSX.Element {
   const line = questNodeLog(n, nodeTickOf(n, ctx.progress.ticks))
+  // "Looted 3 times · last ...": every way the log shows the step's items arriving, all time (owner 2026-12-06)
+  const items = n.item === undefined || n.kind === 'quest' || n.kind === 'coin' || n.kind === 'gate' ? [] : questNodeYields(n)
   const when = line.ts === undefined ? '' : ` on ${new Date(line.ts).toLocaleString()}`
   return (
     <Section title="From your log">
@@ -357,6 +360,7 @@ function FromLog({ n, ctx }: BodyProps): JSX.Element {
       ) : (
         <Box data-testid="quest-node-log" sx={dim}>{line.text}</Box>
       )}
+      <QuestEverAcquired items={items} evidence={ctx.evidence} />
     </Section>
   )
 }

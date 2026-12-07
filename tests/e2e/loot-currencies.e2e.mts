@@ -6,7 +6,8 @@
  * less handed in mean"): an unknown row says "Unknown", a rune "From your log". A picture dropped on the section is read
  * there ("Image received, processing…", then "Currencies updated: N rows"); the Paste screenshot button with no picture
  * on the clipboard says so; the picture inbox still reads app-wide; the search box narrows; a row opens the item's
- * page. "Total acquired" counts what the log saw come in, a dash where no line tells. The rules are tests/currencyWindow.test.mts and tests/currencyShot.test.mts.
+ * page. "Total acquired" counts what the log saw come in, a dash where no line tells. The token card: the crawl token's
+ * Currencies row and the Overview pills that open the card (tests/reincarnationTokens.test.mts). The rules are tests/currencyWindow.test.mts and tests/currencyShot.test.mts.
  *
  * Run: `npm run test:e2e -- loot-currencies`.
  */
@@ -102,6 +103,23 @@ async function searchAndOpen(page: Page): Promise<void> {
 }
 
 /**
+ * DROP CHANCE (owner, 2026-12-06: "not just times seen, but also drop chance (times killed vs times seen)"): the item
+ * page's Dropped by row says the mob's drops of the item against its kills (shared/moteDropTiers.ts; the rule's tests
+ * are tests/moteDropTiers.test.mts). One azarack killed, one rune looted from it: "1 of 1 kills", no percent on so few.
+ */
+async function dropChanceRow(page: Page): Promise<void> {
+  await page.fill('[data-testid="currency-search"]', 'heda')
+  await settle(() => page.evaluate(() => document.querySelectorAll('[data-testid="currency-row"]').length), (n) => n === 1, { timeoutMs: 10_000 })
+  await page.click('[data-testid="currency-row"][data-item="Wind Rune Heda"]')
+  const dialog = await page.waitForSelector('[role="dialog"]', { timeout: 15_000 }).then(async (d) => {
+    return settle(() => d.textContent(), (t) => t?.includes('of 1 kills') === true, { timeoutMs: 30_000 })
+  }, () => null)
+  check("the item page's Dropped by row gives the mob's drops against its kills", dialog?.includes('1× seen · 1 of 1 kills') === true && !dialog.includes('1 of 1 kills ('), String(dialog).slice(0, 300))
+  await page.keyboard.press('Escape')
+  await page.fill('[data-testid="currency-search"]', '')
+}
+
+/**
  * TOTAL ACQUIRED (owner, 2026-12-06: "Add total looted or acquired if we can calculate from log, if not leave it with a
  * dash"): every one the log shows coming in, a mote's stack included, even while its count is Unknown.
  */
@@ -113,7 +131,29 @@ async function totalAcquired(page: Page): Promise<void> {
   const vm = await rowOf(page, 'Void-Touched Potential')
   check("…the void mote's given lines", vm !== null && Number(vm.acquired) >= 1, JSON.stringify(vm))
   const recl = await rowOf(page, 'Token of Reclamation')
-  check('…and a dash where no line tells how it is earned', recl?.acquired === '—', JSON.stringify(recl))
+  check('…and a dash where no line tells how it is earned', recl?.acquired === '-', JSON.stringify(recl))
+}
+
+/**
+ * THE TOKEN CARD (owner, 2026-12-06, on the mockup: "M1. Maybe B and C?"): the Currencies token row says the crawl token
+ * is held and this week's crawl was wasted (C), and the Overview's zone strip has the pills that open the card (B). Here
+ * no export is loaded, so the game's own refusal line is what says the token is held.
+ */
+async function tokenCard(page: Page): Promise<void> {
+  const dc = await settle(() => rowOf(page, 'Dungeon Crawlers Reincarnation Token'), (r) => r?.text.includes('Held') === true, { timeoutMs: 45_000 })
+  check('the crawl token row says it is held and the crawl was wasted (layout C)', dc?.text.includes('Held: 1 crawl this week wasted') === true, JSON.stringify(dc))
+  await page.click(NAV_OVERVIEW, { timeout: 30_000 })
+  const pill = await settle(() => page.textContent('[data-testid="token-pill-crawl"]').catch(() => null), (t) => t !== null, { timeoutMs: 30_000 })
+  check('the Overview strip has the crawl pill, saying the token is held (layout B)', pill?.includes('token held') === true, String(pill))
+  const vpill = await page.textContent('[data-testid="token-pill-void"]').catch(() => null)
+  check('…and the void pill, counting this week', /Void [1-3]\/3/.test(String(vpill)), String(vpill))
+  await page.click('[data-testid="token-pill-crawl"]')
+  const card = await page.waitForSelector('[data-testid="token-card"]', { timeout: 15_000 }).then((c) => c.textContent(), () => null)
+  check('a pill opens the token card with the game-backed warning', card?.includes('use it to start earning the next') === true && !/Dec 8/.test(card), String(card).slice(0, 200))
+  await page.keyboard.press('Escape')
+  await page.click(NAV_LOOT, { timeout: 30_000 })
+  await page.click(TAB, { timeout: 30_000 })
+  await page.waitForSelector(VIEW, { timeout: 30_000 })
 }
 
 async function main(): Promise<void> {
@@ -126,8 +166,11 @@ async function main(): Promise<void> {
     launched.log.appendAt(
       new Date(),
       "You looted 12 Mote of Major Potential from Reward Chest and stored it in your currency",
+      'You have slain an azarack!',
       "You looted a Wind Rune Heda from an azarack's corpse and stored it in your currency",
-      'You have been given: Void-Touched Potential'
+      'You have been given: Void-Touched Potential',
+      'You have completed the Dungeon Crawl and earned reward loot!',
+      'You were unable to receive the task for a new Dungeon Crawlers Reincarnation Token because you already have a token.'
     )
     await page.click(NAV_LOOT, { timeout: 30_000 })
     await page.click(TAB, { timeout: 30_000 })
@@ -143,10 +186,12 @@ async function main(): Promise<void> {
     const vm = await settle(() => rowOf(page as Page, 'Void-Touched Potential'), (r) => r !== null && /This week: [1-3] of 3/.test(r.text), { timeoutMs: 45_000 })
     check('a void mote given today counts toward this week', vm !== null && /This week: [1-3] of 3/.test(vm.text), JSON.stringify(vm))
     await totalAcquired(page)
+    await tokenCard(page)
     await dropTheWindow(page)
     await inboxTheWindow(page, launched.app)
     await pasteWithNoPicture(page, launched.app)
     await searchAndOpen(page)
+    await dropChanceRow(page)
     await page.screenshot({ path: 'test-results/loot-currencies.png' })
     if (failures.length) await dumpArtifacts(page, 'loot-currencies-FAIL')
   } finally {

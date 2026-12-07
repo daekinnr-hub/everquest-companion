@@ -104,3 +104,37 @@ fn a_kill_takes_the_level_of_its_mobs_latest_con_in_the_zone_stay() {
     let s = fold(&refs);
     assert_eq!(s["killConLevel"], json!([25, 31, -1, -1, -1]));
 }
+
+#[test]
+fn every_item_arrival_without_a_corpse_is_a_got_row_and_a_currency_buy_a_spend_row() {
+    let s = fold(&[
+        r#"{"kind":"itemReceived","seq":1,"ts":1000,"raw":"[x] You have been given: Void-Touched Potential","item":"Void-Touched Potential","via":"given"}"#,
+        r#"{"kind":"itemReceived","seq":2,"ts":2000,"raw":"[x] Token of Reclamation has been placed in your inventory!","item":"Token of Reclamation","via":"inventory"}"#,
+        r#"{"kind":"itemReceived","seq":3,"ts":3000,"raw":"[x] You have fashioned the items together to create something new: Silver Malachite Ring.","item":"Silver Malachite Ring","via":"fashioned"}"#,
+        r#"{"kind":"itemReceived","seq":4,"ts":4000,"raw":"[x] You have received a new parcel delivery containing 2 Bone Chips from Rokky!","item":"Bone Chips","via":"parcel","count":2,"npc":"Rokky"}"#,
+        r#"{"kind":"itemReceived","seq":5,"ts":5000,"raw":"[x] You receive Bixie Stinger from Klok Lagnoz for the 1 Token of Reclamation.","item":"Bixie Stinger","via":"bought","npc":"Klok Lagnoz","source":"Token of Reclamation","amount":1}"#,
+    ]);
+    assert_eq!(
+        s["gotTs"],
+        json!([1000, 2000, 4000, 5000]),
+        "a combine is the crafting module's"
+    );
+    assert_eq!(
+        s["gotItem"],
+        json!([
+            "Void-Touched Potential",
+            "Token of Reclamation",
+            "Bone Chips",
+            "Bixie Stinger"
+        ])
+    );
+    assert_eq!(
+        s["gotVia"],
+        json!(["given", "inventory", "parcel", "bought"])
+    );
+    assert_eq!(s["gotCount"], json!([1, 1, 2, 1]));
+    assert_eq!(s["spendTs"], json!([5000]));
+    assert_eq!(s["spendCurrency"], json!(["Token of Reclamation"]));
+    assert_eq!(s["spendAmount"], json!([1]));
+    assert_eq!(s["voidTs"], json!([1000]), "the void column is unchanged");
+}

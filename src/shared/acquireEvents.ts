@@ -83,14 +83,25 @@ export interface CoinEvent extends LogEventBase {
  *                tradeskill combine. Distinct from `itemMerge`, which is the +N upgrade line.
  *   'given'      `You have been given: <item>` — an NPC hands it over, a quest step (owner's log,
  *                2026-10-22: 14 lines; Encoded Missive from Ty`Klerr).
+ *   'parcel'     `You have received a new parcel delivery containing 1 <item> from <sender>!` (count, npc).
+ *   'bought'     `You receive <item> from <merchant> for the 1 Token of Reclamation.` — bought with a currency, not
+ *                coin (npc, source = the currency, amount = what it cost). Since 2026-12-06.
  */
-export type ItemReceivedVia = 'inventory' | 'overflow' | 'fashioned' | 'given'
+export type ItemReceivedVia = 'inventory' | 'overflow' | 'fashioned' | 'given' | 'parcel' | 'bought'
 
 /** An item reaching the player outside the loot family. */
 export interface ItemReceivedEvent extends LogEventBase {
   kind: 'itemReceived'
   item: string
   via: ItemReceivedVia
+  /** 'parcel': the stack size */
+  count?: number
+  /** 'parcel': the sender; 'bought': the merchant */
+  npc?: string
+  /** 'bought': the currency paid */
+  source?: string
+  /** 'bought': how many of it */
+  amount?: number
 }
 
 /**

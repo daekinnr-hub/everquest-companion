@@ -58,7 +58,7 @@ export function QuestDropSources({ n, sources, data, links }: { n: QuestGraphNod
         <Box sx={{ mt: 0.25 }}>
           <QuestItemCardOn item={item}>
             <Box component="span" data-testid="quest-node-sources-more" title="">
-              <NameLink text={`+${String(rest)} more sources`} onOpen={() => links.onOpenItem(item)} />
+              <NameLink text={`${String(rest)} more sources`} onOpen={() => links.onOpenItem(item)} />
             </Box>
           </QuestItemCardOn>
         </Box>

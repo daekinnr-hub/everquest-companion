@@ -364,6 +364,8 @@ pub const WIRING_ORDER: &[&str] = &[
     "questReads",
     // What NPCs said back to the player, by NPC, for the Quests tab's talk steps (`npc_talk.rs`).
     "npcTalk",
+    // Every chat message, for the Chat tab (`chat.rs`).
+    "chat",
     "eventFeed",
 ];
 
@@ -1011,6 +1013,7 @@ pub fn registered(deps: ClusterDeps) -> Registry {
     r.register(Box::new(modules::faction_log::FactionLogModule::new()));
     r.register(Box::new(modules::quest_reads::QuestReadsModule::new()));
     r.register(Box::new(modules::npc_talk::NpcTalkModule::new()));
+    r.register(Box::new(modules::chat::ChatModule::new()));
     r.register(Box::new(modules::event_feed::EventFeedModule::sharing(
         mark_slot,
     )));

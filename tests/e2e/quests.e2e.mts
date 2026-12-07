@@ -137,6 +137,9 @@ async function stepLog(page: Page, log: FixtureLog): Promise<void> {
   await page.click(nodeSel(LOOT_KEY))
   await page.waitForSelector('[data-testid="quest-node-panel"]', { timeout: 10_000 })
   const said = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-node-log"]')?.textContent ?? ''), (t) => t.includes('Xicotl'), { timeoutMs: 30_000 })
+  // "did I ever get it?" (owner, 2026-12-06): the panel says the all-time loot even while the export says not held
+  const ever = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-node-ever"]')?.textContent ?? ''), (t) => t.startsWith('Looted'), { timeoutMs: 10_000 })
+  check('the side panel says the item was looted before ("Looted once · last ...")', /^Looted once · last [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(ever), ever)
   await page.keyboard.press('Escape')
   check('a looted item line alone does not mark its node held (held comes from the export)', said.includes('not in your inventory export') && (await stateOf(page, LOOT_KEY)) !== 'held', said)
   writeInventoryItems(log.installDir, ['Glowing Sword Hilt'])

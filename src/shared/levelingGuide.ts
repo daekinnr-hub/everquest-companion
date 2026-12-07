@@ -88,7 +88,7 @@ export function parseGuideData(raw: unknown): GuideData {
 // ---- zone names -----------------------------------------------------------------------------------
 
 /** The game's printed names: "Befallen 4 (Refined)" is difficulty 4; no suffix is D0. */
-const TIER_SUFFIX = / (\d) \((?:Refined|Fused|Adaptive|Awakened)\)$/
+export const TIER_SUFFIX = / (\d) \((?:Refined|Fused|Adaptive|Awakened)\)$/
 /** "The Plane of Hate - Group", "The Plane of Fear - Solo 4 (Refined)": a Dungeon Crawl. */
 const CRAWL_NAME = / - (?:Solo|Group)\b/
 

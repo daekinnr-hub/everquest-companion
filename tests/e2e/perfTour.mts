@@ -183,7 +183,7 @@ async function freshLogs(install: string, pristine: string, version: string): Pr
   for (const f of existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.segment.json')) : []) {
     const seg = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Record<string, unknown>
     if (seg.producedBy === undefined) continue
-    writeFileSync(join(dir, f), JSON.stringify({ ...seg, producedBy: { app: version, engine: version }, extrasTriedBy: version, learnedTriedBy: version }))
+    writeFileSync(join(dir, f), JSON.stringify({ ...seg, producedBy: { app: version, engine: version, rereadEpoch: 1_000 }, extrasTriedBy: version, learnedTriedBy: version, extrasTriedEpoch: 1_000, learnedTriedEpoch: 1_000 }))
   }
 }
 

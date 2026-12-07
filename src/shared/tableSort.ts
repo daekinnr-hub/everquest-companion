@@ -75,7 +75,9 @@ export const TABLE_SORT_KEYS = {
   // the Quests Plan page's epic keep list (2026-12-04)
   questEpicKeep: 'eq.quests.epicKeep.sort',
   // the Dungeon Crawl past runs (2026-12-04)
-  crawlRuns: 'eq.overview.crawlRuns.sort'
+  crawlRuns: 'eq.overview.crawlRuns.sort',
+  // the Chat tab's messages (2026-12-06)
+  chat: 'eq.chat.sort'
 } as const
 
 /** The natural first direction: the named (text) columns ascending, everything else descending. */
