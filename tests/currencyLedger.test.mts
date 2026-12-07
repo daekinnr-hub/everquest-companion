@@ -47,14 +47,29 @@ test('a loot in the same instant as a trade folds first', () => {
   assert.equal(l['wind rune kala']?.short, 0)
 })
 
-test('motes and fragments are never in the ledger: upgrades spend them without a line (owner, 2026-12-06)', () => {
+test('motes and fragments are never held in the ledger: upgrades spend them without a line (owner, 2026-12-06)', () => {
   for (const n of ['Mote of Major Potential', 'Mote of Potential', 'Fragment of Infinitesimal Potential']) assert.ok(isSilentlySpentCurrency(n), n)
   for (const n of ['Wind Rune Kala', 'Void-Touched Potential', 'Token of Reincarnation']) assert.ok(!isSilentlySpentCurrency(n), n)
   const l = ledger(
     [loot(1, 'Mote of Major Potential', 1149, 'currency'), loot(1, 'Wind Rune Kala', undefined, 'currency')],
     [trade(2, 'Constructed Potential', [{ item: 'Mote of Major Potential', count: 118 }])]
   )
-  assert.deepEqual(Object.keys(l), ['wind rune kala'])
+  // what came in is kept (the Currencies table's "Total acquired"); no hand-in, no held count, no moves
+  assert.deepEqual(l['mote of major potential'], { name: 'Mote of Major Potential', in: 1149, out: 0, held: 0, short: 0, moves: [], silent: true })
+  assert.deepEqual(Object.keys(currencyHeld(l)), ['wind rune kala'], 'no held count for a mote')
+})
+
+test("total acquired: a mote's loot stacks add up, a sold or destroyed one does not (owner, 2026-12-06)", () => {
+  const l = ledger([
+    loot(1, 'Mote of Major Potential', undefined, 'currency'),
+    loot(2, 'Mote of Major Potential', 6, 'currency'),
+    loot(3, 'Mote of Major Potential', 2, 'sold'),
+    loot(4, 'Mote of Major Potential', 1, 'destroyed'),
+    loot(5, 'Fragment of Major Potential', 3, 'currency')
+  ])
+  assert.equal(l['mote of major potential']?.in, 7)
+  assert.equal(l['fragment of major potential']?.in, 3)
+  assert.deepEqual(currencyHeld(l), {})
 })
 
 test('an item the log stored in your currency is counted even with a name the predicate does not know; other items never', () => {

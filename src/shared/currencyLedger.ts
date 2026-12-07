@@ -21,6 +21,10 @@
 // and prints nothing, so in less out only ever grows; no log count of them is shown anywhere
 // (`isSilentlySpentCurrency`). Their count is a screen read of the currency window or unknown. Wind Runes have
 // no silent spend: the ledger matched the owner's window on 13 of 15 runes, total 170 against 172 (MEASURED.md).
+//
+// WHAT CAME IN IS STILL KNOWN for motes and fragments (owner, 2026-12-06: "Add total looted or acquired if we can
+// calculate from log"): the same loot loop keeps a `silent` entry per tier with `in` only, its `held` 0 and no moves.
+// `currencyHeld` and every held count skip it, so it feeds the Currencies table's "Total acquired" and nothing else.
 
 import type { LootEvent } from './types'
 import type { TurnInEvent } from './turnInEvent'
@@ -66,6 +70,8 @@ export interface CurrencyLedgerEntry {
   short: number
   /** every move, time order: a loot (+n), a hand-in or destroy (−n); the Currencies table adds those after a screen read */
   moves: { ts: number; n: number }[]
+  /** a silently spent currency (motes, fragments): only `in` is kept; never a held count (see the header) */
+  silent?: true
 }
 
 type Key = (name: string) => string
@@ -75,6 +81,14 @@ interface Step {
   /** 0 = loot (folds first at the same instant, as `computeLogOnlyCounts` does), 1 = trade */
   order: 0 | 1
   apply: () => void
+}
+
+/** A silently spent currency's loot: what came in only, no step, no held count (the header's "WHAT CAME IN"). */
+function cameIn(out: Record<string, CurrencyLedgerEntry>, e: LootEvent, keyOf: Key): void {
+  if (e.disposition === 'destroyed') return
+  const r = (out[keyOf(e.item)] ??= { name: e.item, in: 0, out: 0, held: 0, short: 0, moves: [], silent: true })
+  r.name = e.item
+  r.in += e.count ?? 1
 }
 
 /**
@@ -103,7 +117,12 @@ export function currencyLedger(loot: readonly LootEvent[], trades: readonly Turn
   }
   const steps: Step[] = []
   for (const e of loot) {
-    if (!isCurrency(e.item) || e.disposition === 'sold' || e.disposition === 'combined') continue
+    if (e.disposition === 'sold' || e.disposition === 'combined') continue
+    if (isSilentlySpentCurrency(e.item)) {
+      cameIn(out, e, keyOf)
+      continue
+    }
+    if (!isCurrency(e.item)) continue
     const n = e.count ?? 1
     steps.push({ ts: e.ts, order: 0, apply: () => (e.disposition === 'destroyed' ? take(e.item, n, e.ts) : add(e.item, n, e.ts)) })
   }
@@ -117,9 +136,9 @@ export function currencyLedger(loot: readonly LootEvent[], trades: readonly Turn
   return out
 }
 
-/** The held count per key, for a reader that needs only the number. */
+/** The held count per key, for a reader that needs only the number; a silent entry (motes, fragments) has none. */
 export function currencyHeld(ledger: Readonly<Record<string, CurrencyLedgerEntry>>): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const [k, r] of Object.entries(ledger)) out[k] = r.held
+  for (const [k, r] of Object.entries(ledger)) if (r.silent !== true) out[k] = r.held
   return out
 }

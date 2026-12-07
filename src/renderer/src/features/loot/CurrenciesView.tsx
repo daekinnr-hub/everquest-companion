@@ -14,7 +14,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import ContentPasteIcon from '@mui/icons-material/ContentPaste'
 import type { ProgressionSnap } from '@shared/types'
-import { currencyHint, currencyRows, currencySourceText, currencyUse, searchCurrencyRows, type CurrencyRow } from '@shared/currencyWindow'
+import { ACQUIRED_HEAD_HINT, ACQUIRED_UNKNOWN_HINT, currencyHint, currencyRows, currencySourceText, currencyUse, searchCurrencyRows, type CurrencyRow } from '@shared/currencyWindow'
 import { EMPTY_TERM_SEARCH, matchWords, searchWords, type TermSearch } from '@shared/searchTerms'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { ChipTermSearch } from '../../components/ChipTermSearch'
@@ -35,12 +35,13 @@ import { useCurrencyReads } from './useCurrencyReads'
 import { useCurrencyPaste } from './useCurrencyPaste'
 import { pasteStateText, type PasteState } from './currencyReads'
 
-type Col = 'name' | 'count' | 'use' | 'from'
-const SPEC: ColumnSortSpec<Col> = { keys: ['name', 'count', 'use', 'from'], initial: null, natural: namesUpNumbersDown<Col>(['name', 'use', 'from']) }
+type Col = 'name' | 'count' | 'acquired' | 'use' | 'from'
+const SPEC: ColumnSortSpec<Col> = { keys: ['name', 'count', 'acquired', 'use', 'from'], initial: null, natural: namesUpNumbersDown<Col>(['name', 'use', 'from']) }
 
 function sortValue(r: CurrencyRow, col: Col): SortValue {
   if (col === 'name') return r.shown
   if (col === 'count') return r.count
+  if (col === 'acquired') return r.acquired
   if (col === 'use') return currencyUse(r)
   return currencySourceText(r)
 }
@@ -106,6 +107,9 @@ function CurrencyLine({ r, onOpen }: { r: CurrencyRow; onOpen: (item: string) =>
       <TableCell align="right" data-testid="currency-count">
         {r.count === null ? <Hinted text="Unknown" hint={hint} /> : r.count.toLocaleString('en-US')}
       </TableCell>
+      <TableCell align="right" data-testid="currency-acquired">
+        {r.acquired === null ? <Hinted text="—" hint={ACQUIRED_UNKNOWN_HINT} /> : r.acquired.toLocaleString('en-US')}
+      </TableCell>
       <TableCell sx={{ color: 'text.secondary' }}>{currencyUse(r)}</TableCell>
       <TableCell data-testid="currency-from">
         {source !== '' && <Hinted text={source} hint={hint} />}
@@ -164,6 +168,11 @@ export default function CurrenciesView({ onOpenLoot }: { onOpenLoot?: (item: str
             <TableRow>
               <SortHeadCell col="name" state={sort}>Name</SortHeadCell>
               <SortHeadCell col="count" state={sort} align="right">Count</SortHeadCell>
+              <SortHeadCell col="acquired" state={sort} align="right">
+                <Tooltip title={ACQUIRED_HEAD_HINT}>
+                  <span>Total acquired</span>
+                </Tooltip>
+              </SortHeadCell>
               <SortHeadCell col="use" state={sort}>Used for</SortHeadCell>
               <SortHeadCell col="from" state={sort}>From</SortHeadCell>
             </TableRow>

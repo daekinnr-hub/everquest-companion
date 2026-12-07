@@ -15,6 +15,12 @@
 //   export    the tokens and the void mote: the last `/outputfile inventory`.
 //   estimate  the void mote: the export plus the ones the log saw given since, at most three.
 //   unknown   a mote, fragment or window item no read has seen, a token with no export loaded. Never a log guess.
+//
+// TOTAL ACQUIRED (owner, 2026-12-06: "Add total looted or acquired if we can calculate from log, if not leave it with a
+// dash or the word unknown"): every one the log shows coming in, all time. A rune, mote or fragment: the ledger's `in`
+// (loot, stacks counted). The void mote: its `You have been given` lines. Anything else (Tokens of Reclamation, the
+// vouchers, the other tokens): null, drawn as a dash, since no line the app reads says how it is earned. The mote
+// condenser's return prints nothing, so it is never added.
 
 import { editDistance } from './itemVocab'
 import { VOID_MOTES_PER_WEEK } from './planner/voidMotes'
@@ -73,6 +79,8 @@ export interface CurrencyRow extends CurrencyItem {
   note?: string
   /** the hover on the source, when the source needs one (an estimate's sum) */
   hint?: string
+  /** every one the log shows coming in, all time; null when no line the app reads tells (see the header) */
+  acquired: number | null
 }
 
 /** A read of one window row: the game's number at `at`. */
@@ -81,9 +89,12 @@ export interface ScreenCount {
   at: number
 }
 
-/** The ledger's view of one rune (shared/currencyLedger.ts `CurrencyLedgerEntry`): held, and its moves for "since a read". */
+/** The ledger's view of one item (shared/currencyLedger.ts `CurrencyLedgerEntry`): a rune's held count and moves for
+ *  "since a read"; for every item, what came in (a mote's or fragment's entry carries only that). */
 export interface RuneMoves {
   held: number
+  /** every one the log saw come in, all time */
+  in: number
   /** every loot (+) and hand-in or destroy (−), time order */
   moves: readonly { ts: number; n: number }[]
 }
@@ -91,7 +102,7 @@ export interface RuneMoves {
 export interface CurrencyInputs {
   /** screen reads by item key */
   screen: Readonly<Record<string, ScreenCount>>
-  /** the Wind Rune ledger by item key */
+  /** the currency ledger by item key: the runes' counts, and every rune's, mote's and fragment's total in */
   runes: Readonly<Record<string, RuneMoves>>
   /** the export's counts by item key, null when no export is loaded */
   exported: Readonly<Record<string, number>> | null
@@ -108,38 +119,45 @@ type Key = (name: string) => string
 const sinceRead = (r: RuneMoves, at: number): number => r.moves.reduce((s, m) => (m.ts > at ? s + m.n : s), 0)
 const newest = (r: RuneMoves): number | undefined => (r.moves.length === 0 ? undefined : r.moves[r.moves.length - 1].ts)
 
+/** A window item's total in: the ledger's, for the kinds the log loots (runes, motes, fragments); null for the rest. */
+function windowAcquired(c: CurrencyItem, x: CurrencyInputs, k: string): number | null {
+  return c.group === 'other' ? null : (x.runes[k]?.in ?? 0)
+}
+
 function windowRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   const k = key(c.item)
   const read = x.screen[k]
   const rune = c.group === 'rune' ? x.runes[k] : undefined
+  const acquired = windowAcquired(c, x, k)
   if (read !== undefined) {
     const later = rune === undefined ? 0 : sinceRead(rune, read.at)
-    return { ...c, count: Math.max(0, read.count + later), source: 'screen', at: read.at }
+    return { ...c, count: Math.max(0, read.count + later), source: 'screen', at: read.at, acquired }
   }
   if (c.group === 'rune') {
     const at = rune === undefined ? undefined : newest(rune)
-    return { ...c, count: rune?.held ?? 0, source: 'ledger', ...(at === undefined ? {} : { at }) }
+    return { ...c, count: rune?.held ?? 0, source: 'ledger', acquired, ...(at === undefined ? {} : { at }) }
   }
-  return { ...c, count: null, source: 'unknown' }
+  return { ...c, count: null, source: 'unknown', acquired }
 }
 
 function tokenRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   if (c.item === VOID_MOTE) return voidMoteRow(c, x, key)
-  if (x.exported === null) return { ...c, count: null, source: 'unknown' }
-  return { ...c, count: x.exported[key(c.item)] ?? 0, source: 'export', ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
+  if (x.exported === null) return { ...c, count: null, source: 'unknown', acquired: null }
+  return { ...c, count: x.exported[key(c.item)] ?? 0, source: 'export', acquired: null, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
 }
 
 /** The void mote: the export, plus what the log saw given since it, at most three; and the week's count. */
 function voidMoteRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   const week = x.voidGiven.filter((t) => t >= x.weekStart).length
   const weekLine = `This week: ${String(week)} of ${String(VOID_MOTES_PER_WEEK)}`
-  if (x.exported === null) return { ...c, count: null, source: 'unknown', note: weekLine }
+  const acquired = x.voidGiven.length
+  if (x.exported === null) return { ...c, count: null, source: 'unknown', note: weekLine, acquired }
   const held = x.exported[key(c.item)] ?? 0
   const since = x.exportAt === undefined ? 0 : x.voidGiven.filter((t) => t > (x.exportAt ?? 0)).length
-  if (since === 0) return { ...c, count: held, source: 'export', note: weekLine, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
+  if (since === 0) return { ...c, count: held, source: 'export', note: weekLine, acquired, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
   const count = Math.min(VOID_MOTES_PER_WEEK, held + since)
   const hint = `Your export had ${String(held)}, plus ${String(since)} given since. Spending one prints nothing.`
-  return { ...c, count, source: 'estimate', note: weekLine, hint, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
+  return { ...c, count, source: 'estimate', note: weekLine, hint, acquired, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
 }
 
 /** The table, window order first, then the tokens. */
@@ -176,6 +194,12 @@ const SOURCE_TEXT: Record<CurrencySource, string> = {
 export function currencySourceText(r: CurrencyRow): string {
   return SOURCE_TEXT[r.source]
 }
+
+/** The hover on a dash in "Total acquired". */
+export const ACQUIRED_UNKNOWN_HINT = "The log doesn't show how this is earned"
+
+/** The hover on the "Total acquired" header. */
+export const ACQUIRED_HEAD_HINT = 'Every one your log shows you looting or being given, all time'
 
 /** The hover that tells the player how to fill in or correct a row, or undefined when it needs none. */
 export function currencyHint(r: CurrencyRow): string | undefined {
