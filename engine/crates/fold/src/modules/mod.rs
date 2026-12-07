@@ -47,6 +47,8 @@ pub mod buffs_shapes;
 pub mod buffs_stats;
 pub mod buffs_view;
 pub mod character;
+pub mod chat;
+pub mod chat_parse;
 pub mod class_unlocks;
 pub mod combo;
 pub mod consider;
