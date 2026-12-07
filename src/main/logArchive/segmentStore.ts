@@ -106,20 +106,36 @@ export async function prewarmSegments(dir: string): Promise<void> {
   }
 }
 
-/** Every readable segment in `dir`, optionally only one character's. A missing folder is empty. */
+/**
+ * Every readable segment in `dir`, optionally only one character's. A missing folder is empty. Asked for one
+ * character, a file `segmentId` named for another character is not read at all (perf review, 2026-12-06): the
+ * file name is the id, `<character>-<first stamp>-<bytes>`, and `parseOne` refuses a file whose id does not
+ * match its name. A name of any other shape is read and judged by its `character`, as before.
+ */
 export function listSegments(dir: string, character?: string): SegmentListing {
   const out: SegmentListing = { segments: [], skipped: [] }
   if (!existsSync(dir)) return out
   const seen = new Set<string>()
+  const mine = character === undefined ? undefined : character.replace(/[^a-z0-9_]/gi, '')
   for (const file of readdirSync(dir)) {
     if (!file.endsWith(SUFFIX)) continue
     seen.add(join(dir, file))
+    if (mine !== undefined && namedForOther(file, mine)) continue
     const one = readOne(dir, file)
     if ('reason' in one) out.skipped.push(one)
     else if (character === undefined || one.character === character) out.segments.push(one)
   }
   for (const path of parsedFiles.keys()) if (path.startsWith(dir) && !seen.has(path)) parsedFiles.delete(path)
   return out
+}
+
+/** `segmentId`'s file-name shape: character, first stamp (or `nostamp`), byte length. */
+const ID_SHAPE = /^([A-Za-z0-9_]+)-(?:\d+|nostamp)-\d+\.segment\.json$/
+
+/** A file `segmentId` named for a character other than `mine` (already sanitized as `segmentId` does). */
+function namedForOther(file: string, mine: string): boolean {
+  const m = ID_SHAPE.exec(file)
+  return m !== null && m[1] !== mine
 }
 
 /**

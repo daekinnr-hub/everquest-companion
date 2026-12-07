@@ -28,7 +28,7 @@ import { clientBuffDurations } from '../buffClientDurations'
 import { loadSpellDb } from '../data/spellDb'
 import { heldProcSpells } from '../itemLookup'
 import { spellTableNow } from '../resist/spellTable'
-import { getAlerts, getBuffTrustPrefs, getComboCorrections, getProgress, getRosterEdits } from '../store'
+import { getAlerts, getBuffTrustPrefs, getComboCorrections, getRosterEdits, readProgress } from '../store'
 import { getRespawnPrefs } from '../storeRespawn'
 import { activeCharId } from '../session'
 import type { DefineOp, DefineParams } from './definePush'
@@ -59,7 +59,7 @@ export function readDefine<O extends DefineOp>(op: O): DefineParams<O> {
       return {
         trust: {
           ...getBuffTrustPrefs(),
-          procSpells: [...heldProcSpells(getProgress(activeCharId()).inventory ?? {})],
+          procSpells: [...heldProcSpells(readProgress(activeCharId()).inventory ?? {})],
           clientDurations: clientBuffDurations(spellTableNow(), loadSpellDb().byKey.keys())
         }
       } as unknown as DefineParams<O>

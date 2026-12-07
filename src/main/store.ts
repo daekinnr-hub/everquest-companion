@@ -198,12 +198,20 @@ export function setWindowBounds(b: WindowBounds): void {
   if (next) store.set('windowBounds', next)
 }
 
-function allProgress(): Record<string, ProgressState> {
-  return store.get('byCharacter', {})
+/** Every character's progress as stored: the cache's own object, never mutated here (`setProgress` replaces it). */
+function storedProgress(): Readonly<Record<string, ProgressState>> {
+  return store.peek('byCharacter') ?? {}
 }
 
+/** One character's progress, a copy the caller may change (only this character's record is cloned, not every one). */
 export function getProgress(charId: string): ProgressState {
-  return allProgress()[charId] ?? emptyProgress
+  const p = storedProgress()[charId]
+  return p === undefined ? emptyProgress : structuredClone(p)
+}
+
+/** One character's progress as stored, for a reader that never mutates it: no copy at all. */
+export function readProgress(charId: string): Readonly<ProgressState> {
+  return storedProgress()[charId] ?? emptyProgress
 }
 
 /**
@@ -213,9 +221,9 @@ export function getProgress(charId: string): ProgressState {
  * It remains the only write path into `byCharacter`; the split moved code rather than widening it.
  */
 export function setProgress(charId: string, next: ProgressState): ProgressState {
-  const all = allProgress()
-  all[charId] = next
-  store.set('byCharacter', all)
+  // A new top-level object holding the other characters' stored records as they are, and a copy of this one
+  // (the caller keeps `next` and returns it to the renderer): one character cloned per write, not three times all.
+  store.setOwned('byCharacter', { ...storedProgress(), [charId]: structuredClone(next) })
   return next
 }
 
