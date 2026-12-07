@@ -19,6 +19,7 @@
 import type { HeldCounts } from '@shared/types'
 import { FACTION_TIER_FLOORS } from './factionTiers'
 import { repeatsSurely, type FactionQuestRef, type FactionWork } from './factionQuests'
+import type { TurnInEffort } from './factionRepeatEffort'
 
 /** How many of an item the player holds, by the item's catalog name. */
 export type HeldOf = (item: string) => number
@@ -89,22 +90,31 @@ export function repeatPlanOf(ref: FactionQuestRef, selfKey: string, held: HeldOf
   }
 }
 
-/** What a raise ranks by: 0 a sure repeat doable now, 1 everything else (kept in the index's order). */
-function tierOf(plan: RepeatPlan | null): number {
-  return plan !== null && plan.now > 0 ? 0 : 1
+/** A raise's estimated effort (factionRepeatEffort.ts), or undefined when it cannot be said. */
+export type EffortOf = (ref: FactionQuestRef) => TurnInEffort | undefined
+
+/** What a raise ranks by: 0 a sure repeat doable now, 1 one whose effort is known (owner, 2026-12-06: "it's easier
+ *  than camping minos"), 2 everything else (kept in the index's order). */
+function tierOf(plan: RepeatPlan | null, effort: TurnInEffort | undefined): number {
+  if (plan !== null && plan.now > 0) return 0
+  return effort === undefined ? 2 : 1
 }
 
-/** A faction's raises, those the player can repeat NOW first (biggest gain now leading), the rest in their order. */
-export function rankRaises(raise: readonly FactionQuestRef[], selfKey: string, held: HeldOf): FactionQuestRef[] {
+/** A faction's raises: those the player can repeat NOW first (biggest gain now leading), then those with an effort
+ *  estimate by faction gained a minute, the rest in their order. */
+export function rankRaises(raise: readonly FactionQuestRef[], selfKey: string, held: HeldOf, effortOf?: EffortOf): FactionQuestRef[] {
   const plans = new Map(raise.map((r) => [r, repeatPlanOf(r, selfKey, held)]))
+  const efforts = new Map(raise.map((r) => [r, effortOf?.(r)]))
   const gainOf = (r: FactionQuestRef): number => plans.get(r)?.gain ?? -1
+  const rateOf = (r: FactionQuestRef): number => efforts.get(r)?.perMinute ?? 0
   return raise
     .map((r, i) => ({ r, i }))
     .sort((a, b) => {
-      const ta = tierOf(plans.get(a.r) ?? null)
-      const tb = tierOf(plans.get(b.r) ?? null)
+      const ta = tierOf(plans.get(a.r) ?? null, efforts.get(a.r))
+      const tb = tierOf(plans.get(b.r) ?? null, efforts.get(b.r))
       if (ta !== tb) return ta - tb
       if (ta === 0 && gainOf(a.r) !== gainOf(b.r)) return gainOf(b.r) - gainOf(a.r)
+      if (ta === 1 && rateOf(a.r) !== rateOf(b.r)) return rateOf(b.r) - rateOf(a.r)
       return a.i - b.i
     })
     .map(({ r }) => r)
@@ -117,9 +127,14 @@ export interface RepeatPick {
 }
 
 /** The faction's best sure repeats in the one order (`rankRaises`), at most `max`; quests in `skip` (pages) left out. */
-export function bestRepeats(work: FactionWork | undefined, selfKey: string, held: HeldOf, { max, skip }: { max: number; skip?: ReadonlySet<string> }): RepeatPick[] {
+export function bestRepeats(
+  work: FactionWork | undefined,
+  selfKey: string,
+  held: HeldOf,
+  { max, skip, effortOf }: { max: number; skip?: ReadonlySet<string>; effortOf?: EffortOf }
+): RepeatPick[] {
   const sure = (work?.raise ?? []).filter((r) => repeatsSurely(r) && skip?.has(r.page) !== true)
-  return rankRaises(sure, selfKey, held)
+  return rankRaises(sure, selfKey, held, effortOf)
     .slice(0, max)
     .map((ref) => ({ ref, plan: repeatPlanOf(ref, selfKey, held) }))
 }

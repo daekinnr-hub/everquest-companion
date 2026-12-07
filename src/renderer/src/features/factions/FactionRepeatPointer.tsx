@@ -11,7 +11,8 @@ import { factionNameKey } from '@shared/outputs/factions'
 import type { CareOf } from '@shared/factionKills'
 import { CellLink } from '../../lib/CellLink'
 import { useQuestPageLink } from '../../lib/questPageLink'
-import { factionWorkIndex } from './factionQuests'
+import { factionWorkIndex, type FactionQuestRef } from './factionQuests'
+import { useRaiseEffort } from './useRaiseEffort'
 import {
   bestRepeats,
   repeatCostWords,
@@ -105,11 +106,16 @@ export interface FactionRepeatPointerProps {
   inset?: boolean
 }
 
+const NO_RAISES: readonly FactionQuestRef[] = []
+
 /** "Raise it:" under a faction need not met: its best repeatable turn-ins (factionRepeatRank.ts); nothing when none. */
 export function FactionRepeatPointer({ faction, standing, points, held, care, skip, onOpenQuest, inset = true }: FactionRepeatPointerProps): JSX.Element | null {
   const appDoor = useQuestPageLink()
   const key = factionNameKey(faction)
-  const picks = bestRepeats(factionWorkIndex().get(key), key, held, { max: REPEAT_POINTER_MAX, ...(skip === undefined ? {} : { skip }) })
+  const work = factionWorkIndex().get(key)
+  // the same effort order as the Factions tab (factionRepeatEffort.ts, owner 2026-12-06)
+  const effortOf = useRaiseEffort(work?.raise ?? NO_RAISES, key)
+  const picks = bestRepeats(work, key, held, { max: REPEAT_POINTER_MAX, ...(skip === undefined ? {} : { skip }), ...(effortOf === undefined ? {} : { effortOf }) })
   if (picks.length === 0) return null
   return (
     <Box data-testid="faction-repeat-pointer" data-faction={faction} sx={inset ? { pl: 2.25 } : undefined}>

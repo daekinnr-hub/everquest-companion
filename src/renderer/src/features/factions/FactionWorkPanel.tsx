@@ -41,7 +41,9 @@ import type { QuestFavorites } from '../quests/questProgressSeam'
 import UnlockChips from '../unlocks/UnlockChips'
 import type { FactionQuestRef, FactionWork } from './factionQuests'
 import FactionReceipt, { type ReceiptLinks } from './FactionReceipt'
-import { heldOfCounts, rankRaises, repeatPlanOf } from './factionRepeatRank'
+import { heldOfCounts, rankRaises, repeatPlanOf, type EffortOf } from './factionRepeatRank'
+import { effortCostWords, effortHowWords } from './factionRepeatEffort'
+import { useRaiseEffort } from './useRaiseEffort'
 import { RepeatPlanWords } from './FactionRepeatPointer'
 
 /** The links a quest line can offer — threaded once rather than as four props per level. */
@@ -247,7 +249,8 @@ function QuestLine({
   tone,
   held,
   selfKey,
-  links
+  links,
+  effortOf
 }: {
   quest: FactionQuestRef
   tone: QuestTone
@@ -255,6 +258,8 @@ function QuestLine({
   /** the expanded faction's join key — its hit on the receipt is drawn bold */
   selfKey?: string
   links: WorkPanelLinks
+  /** the raise's effort estimate, for the "~26 min per +20" line (raising rows only) */
+  effortOf?: EffortOf
 }): JSX.Element {
   // The name opens the quest in the Quests tab when the app published that door; the arrow keeps the wiki.
   const openPage = useQuestPageLink()
@@ -338,6 +343,7 @@ function QuestLine({
           testId="factions-quest-items"
         />
         {tone === 'up' && selfKey !== undefined && <RepeatCount quest={quest} selfKey={selfKey} held={held} links={links} />}
+        {tone === 'up' && effortOf !== undefined && <EffortLine quest={quest} effortOf={effortOf} />}
         <ItemLinks
           label="rewards:"
           names={quest.rewards}
@@ -358,6 +364,18 @@ function RepeatCount({ quest, selfKey, held, links }: { quest: FactionQuestRef; 
   return (
     <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }}>
       <RepeatPlanWords plan={plan} {...(links.care === undefined ? {} : { care: links.care })} testId="factions-repeat-plan" />
+    </Typography>
+  )
+}
+
+/** The raise's estimated cost and how its items are had: "~26 min per +20 · Minotaur Horn drops 7.8% from a minotaur
+ *  slaver (your log)" (owner, 2026-12-06: "it's easier than camping minos"). Nothing when it cannot be estimated. */
+function EffortLine({ quest, effortOf }: { quest: FactionQuestRef; effortOf: EffortOf }): JSX.Element | null {
+  const e = effortOf(quest)
+  if (e === undefined) return null
+  return (
+    <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }} data-testid="factions-quest-effort">
+      {`${effortCostWords(e)} (estimate) · ${effortHowWords(e)}`}
     </Typography>
   )
 }
@@ -417,10 +435,14 @@ function favoredFirst(list: readonly FactionQuestRef[], links: WorkPanelLinks): 
   return links.favorites === undefined ? list : favoritesFirst(list, links.favorites.pages)
 }
 
+const NO_RAISES: readonly FactionQuestRef[] = []
+
 export default function FactionWorkPanel({ work, held, selfKey, links }: QuestListProps): JSX.Element {
   const [all, setAll] = useState(false)
   // a repeat the player can do NOW with items in the bags leads (factionRepeatRank.ts, owner 2026-12-05); favorites stay first
-  const ranked = useMemo(() => rankRaises(work?.raise ?? [], selfKey ?? '', heldOfCounts(held)), [work, selfKey, held])
+  // …then a raise whose effort is known, by faction gained a minute (owner 2026-12-06: "easier than camping minos")
+  const effortOf = useRaiseEffort(work?.raise ?? NO_RAISES, selfKey)
+  const ranked = useMemo(() => rankRaises(work?.raise ?? [], selfKey ?? '', heldOfCounts(held), effortOf), [work, selfKey, held, effortOf])
   const raise = favoredFirst(ranked, links)
   if (work === null || (raise.length === 0 && work.nearby.length === 0)) {
     return (
@@ -434,7 +456,7 @@ export default function FactionWorkPanel({ work, held, selfKey, links }: QuestLi
   return (
     <Stack spacing={0.5} sx={{ py: 0.5 }} data-testid="factions-work">
       {(all ? raise : raise.slice(0, QUEST_CAP)).map((q) => (
-        <QuestLine key={q.name} quest={q} tone="up" held={held} selfKey={selfKey} links={links} />
+        <QuestLine key={q.name} quest={q} tone="up" held={held} selfKey={selfKey} links={links} {...(effortOf === undefined ? {} : { effortOf })} />
       ))}
       <ShowAllButton all={all} total={raise.length} cap={QUEST_CAP} noun="quests" onToggle={() => setAll((v) => !v)} testId="factions-quests-all" />
       {/* THE SILENT HOME-ZONE QUESTS — candidates, said as exactly that. The wiki attributes a

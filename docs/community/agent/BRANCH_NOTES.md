@@ -1052,6 +1052,23 @@ Traps
   ranking. Counts only for a repeat STEP row (`stepOfPage`): a whole-quest row does not say what one turn-in takes.
   Held counts are each page's own (`HeldOf`): the Factions tab's inventory export, the Quests tab's evidence `held`
   (`questCountKey`). Trap: a hand-in line's figures can be a spot ("+780, -5440"): `LOC_RE` strips them before a count.
+- Factions, EFFORT ranks the raises (2026-12-06, owner on Eldritch Collective, Series C Black Boxes listed below
+  Minotaur Horns: "our factions should report this as best as it's easier than camping minos..."). `factions/
+  factionRepeatEffort.ts` `turnInEffort`: per turn-in of the quest's own `give` step that raises the faction (else the
+  whole quest), gain = that step's stated raise, minutes = the sum over its items by source: DIALOGUE (another step of
+  the same quest hands it out for a say line) `DIALOGUE_MIN` = 45/400 min, BOUGHT (a `buy` step for it) `BUY_MIN`, DROP
+  (the player's own drops of it over the kills of the mobs that dropped it, pooled, 10 kills at least, `itemRates`)
+  count/chance kills at `KILL_MIN` = 1 min; anything else, or an item another step still works on (Air Tight Box:
+  "Combine 10 Infected Rat Livers in the Air Tight Box"), has NO estimate. `rankRaises(..., effortOf)`: held-now repeats
+  first, then raises with an estimate by faction a minute, then the rest in the index order; the Factions list and the
+  "Raise it:" pointer read one `useRaiseEffort`. The row's line: "under a minute per +5 (estimate) · say 'I am a new
+  warrior' to Manik Compolten for Shiny Card · hand in to Clockwork XIIC · no kills". Owner's log: Minotaur Horn 22
+  drops in 281 minotaur slaver kills (7.8%; pooled over every minotaur he killed 8.3%), so ~24 min per +20. PLAYER
+  REPORTS behind `DIALOGUE_MIN` (the owner's General:1, 2026-12-06 22:27-22:36, public chat, quoted as reports, not
+  facts): Binamar "I just maxed Gnome earlier today in like 45 minutes", "Do the Clockwork turn in quest 400 times",
+  "You say 'new warrior' to a Gnome, he gives you an item. You repeat until inventory is full ... Then turn all those
+  in to the same clockwork. +5 per turn in", "you don't have to kill anything"; Schaden "bind at the warrior GM so you
+  can get back to him easily"; Keysier "Killing Eldritch NPCs (Neriak)", "400 Vasty Deep Ales works too".
 - Factions, faction-change lines (2026-12-04, owner: list every faction "like quests do"; "stick to red/green"):
   quest receipts, a kill's side effects and a family's all draw through `FactionReceipt.tsx` `HitList` (gains
   `success.main`, costing losses `error.main`, free losses dimmed, marks struck, click = Ignore). Law: no "+N
