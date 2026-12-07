@@ -72,6 +72,7 @@ test('each table keeps its sort under its own fixed key (a rename forgets every 
     guideClimbs: 'eq.leveling.guideClimbs.sort',
     guideTokens: 'eq.leveling.guideTokens.sort',
     guideHeatmap: 'eq.leveling.guideHeatmap.sort',
+    guideJourneyTime: 'eq.leveling.guideJourneyTime.sort',
     bestSpellsCatalogue: 'eq.leveling.bestSpellsCatalogue.sort',
     itemZones: 'eq.loot.itemZones.sort',
     lootFlat: 'eq.loot.flat.sort',

@@ -15,7 +15,7 @@
 // (owner, 2026-11-28).
 
 import { levelCapNow } from './eraScope'
-import { chosenSides, pooledSides, RATE_MODES, SINCE_CHOICES, visitCells, type Chosen, type GuideVisits, type RateMode, type SinceDays, type VisitNote } from './levelingGuideRate'
+import { chosenSides, pooledSides, visitCells, type Chosen, type GuideVisits, type RateMode, type SinceDays, type VisitNote } from './levelingGuideRate'
 // visit rows (My log): levelingGuideRate.ts
 export type { FarmVisitRow, GuideVisits, LevelVisitRow } from './levelingGuideRate'
 import { bandRate, betterOf, eitherSide, perLevel, ROUTE_MIN_HOURS, ROUTE_MIN_LEVELS, type PerLevel } from './levelingGuideEither'
@@ -27,11 +27,11 @@ export type GuideMode = 'S' | 'G'
 /** Solo, group, or both summed. */
 export type GuidePick = 'A' | GuideMode
 export type GuideView = 'levels' | 'gold' | 'potential'
-export type GroupBy = 1 | 2 | 3 | 5
+export type GroupBy = 1 | 2 | 3 | 5 | 10
 
 export const GUIDE_VIEWS: readonly GuideView[] = ['levels', 'gold', 'potential']
 export const GUIDE_PICKS: readonly GuidePick[] = ['S', 'G', 'A']
-export const GROUP_BYS: readonly GroupBy[] = [1, 2, 3, 5]
+export const GROUP_BYS: readonly GroupBy[] = [1, 2, 3, 5, 10]
 
 /** The level cap the ranges stop at, today's (`eraScope.levelCapNow`); was `LEVEL_CAP = 50`. */
 export const guideLevelCap = (): number => levelCapNow()
@@ -380,7 +380,7 @@ export function rankColumn(table: GuideTable, col: string, view: GuideView): Gui
 
 /** The range to show first: the stored pick while it still exists, else the first with a winner. */
 export function pickColumn(table: GuideTable, stored: string | null): string | null {
-  if (stored !== null && table.columns.includes(stored)) return stored
+  if (stored !== null && (stored === '' || table.columns.includes(stored))) return stored || null
   return table.columns.find((c) => table.best.has(c)) ?? table.columns[0] ?? null
 }
 
@@ -540,6 +540,7 @@ export interface GuidePrefs {
   minLevels: number
   /** Major Potential looted a cell needs to rank */
   minDrops: number
+  /** null: automatic initial choice; empty string: explicitly deselected */
   col: string | null
   /** zones hidden: a printed name, or a base name for all its versions */
   hidden: string[]
@@ -558,7 +559,16 @@ export interface GuidePrefs {
   rateMode: RateMode
   /** My log: the last N days only, 0 for every day */
   since: SinceDays
+  /** "Current trio & journey" (PR #25): the guide reads only the current trio's run */
+  journey: boolean
+  /** the run's time under each rate: active (the rates' own time) or real (zone presence) */
+  timeMode: JourneyTime
+  /** a run started by hand, per character and trio (`journeyKey`): its first instant */
+  runStarts: Record<string, number>
 }
+
+export type JourneyTime = 'active' | 'real'
+export const JOURNEY_TIMES: readonly JourneyTime[] = ['active', 'real']
 
 export const DEFAULT_GUIDE_PREFS: GuidePrefs = {
   view: 'levels',
@@ -580,57 +590,11 @@ export const DEFAULT_GUIDE_PREFS: GuidePrefs = {
   bestOnly: false,
   alternates: false,
   rateMode: 'best',
-  since: 0
+  since: 0,
+  journey: false,
+  timeMode: 'active',
+  runStarts: {}
 }
 
 /** Reincarnations a penalty may count: +300% is the cap. */
 export const MAX_CLIMB_RANK = 30
-
-const str = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 80) : '')
-
-function readRanks(v: unknown): Record<string, number> {
-  const out: Record<string, number> = {}
-  if (v === null || typeof v !== 'object') return out
-  for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
-    if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_CLIMB_RANK) out[k.slice(0, 32)] = n
-  }
-  return out
-}
-
-function readNext(v: unknown): NextClimb {
-  const o = (v !== null && typeof v === 'object' ? v : {}) as Record<string, unknown>
-  const c = Array.isArray(o.classes) ? (o.classes as unknown[]) : []
-  return { race: str(o.race), classes: [str(c[0]), str(c[1]), str(c[2])] }
-}
-
-function oneOf<T>(v: unknown, list: readonly T[], dflt: T): T {
-  return list.includes(v as T) ? (v as T) : dflt
-}
-
-/** Stored JSON to settings; a field that does not read takes its default. */
-export function sanitizeGuidePrefs(raw: unknown): GuidePrefs {
-  const o = (raw !== null && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const d = DEFAULT_GUIDE_PREFS
-  return {
-    view: oneOf(o.view, GUIDE_VIEWS, d.view),
-    pick: oneOf(o.pick, GUIDE_PICKS, d.pick),
-    by: oneOf(o.by, GROUP_BYS, d.by),
-    kept: typeof o.kept === 'boolean' ? o.kept : d.kept,
-    source: oneOf(o.source, GUIDE_SOURCES, d.source),
-    rate: oneOf(o.rate, LEVEL_RATES, d.rate),
-    minMinutes: oneOf(o.minMinutes, MIN_MINUTES_CHOICES, d.minMinutes),
-    minLevels: oneOf(o.minLevels, MIN_LEVELS_CHOICES, d.minLevels),
-    minDrops: oneOf(o.minDrops, MIN_DROPS_CHOICES, d.minDrops),
-    col: typeof o.col === 'string' ? o.col : null,
-    hidden: Array.isArray(o.hidden) ? (o.hidden as unknown[]).map(str).filter((z) => z !== '').slice(0, 200) : [],
-    wishOnly: o.wishOnly === true,
-    merge: o.merge === true,
-    excludeRaid: o.excludeRaid === true,
-    climbRanks: readRanks(o.climbRanks),
-    next: readNext(o.next),
-    bestOnly: o.bestOnly === true,
-    alternates: o.alternates === true,
-    rateMode: oneOf(o.rateMode, RATE_MODES, d.rateMode),
-    since: oneOf(o.since, SINCE_CHOICES, d.since)
-  }
-}

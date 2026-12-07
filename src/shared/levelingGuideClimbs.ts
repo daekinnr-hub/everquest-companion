@@ -12,6 +12,7 @@ import type { AASpendEvent, LevelEvent, LootEvent } from './types'
 import type { CrawlRow, NextClimb } from './levelingGuide'
 import { climbKey, lastAtOrBefore, levelLookup, levelSpans, PRE_CLIMB } from './levelingGuideLog'
 import { measureClimbs, type ClimbMeasure } from './levelingGuideMeasure'
+import { stayIndexAt } from './progressionAt'
 import { reincarnationClimbs, reincarnations, type ClimbStatus } from './reincarnationClimbs'
 import { climbRankAt, memberCounts, penaltyBook, penaltyLevelsText, penaltyText, reincarnationMultiplier, type PenaltyLoadout, type PenaltyMember } from './reincarnationPenalty'
 import { AA_EFFECT_DEFS } from './aaEffectTable'
@@ -201,9 +202,8 @@ export interface PlayerCrawls {
 
 /** A zone stay's index and name for an instant, or null outside every band. */
 function stayAt(snap: ProgressionSnap, ts: number): { i: number; zone: string } | null {
-  const i = lastAtOrBefore(snap.zoneStart, ts)
-  if (i < 0 || ts >= (snap.zoneEnd[i] || Infinity)) return null
-  return { i, zone: snap.zoneName[i] ?? '' }
+  const i = stayIndexAt(snap, ts)
+  return i < 0 ? null : { i, zone: snap.zoneName[i] ?? '' }
 }
 
 /**
