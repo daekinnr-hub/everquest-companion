@@ -40,6 +40,13 @@ export interface InventoryRow {
   /** the number is the currency ledger's (log in less out: shared/currencyLedger.ts), so a reader must not take
    *  hand-ins off it again. Set on a currency row under `inventory`. */
   ledger?: true
+  /**
+   * HOW MANY OF `net` THE LOG CREDITED AFTER THE EXPORT (owner, 2026-12-06: "it should attempt to track from inventory
+   * export to next one, what if someone forgets to run it"). Under `inventory` a non-currency row is the export plus
+   * what the log shows arriving after it, less what it shows going; this is the arriving part, so a surface can say the
+   * number is an estimate until the next `/outputfile inventory` ("1 of 1 · since your export"). Absent when 0.
+   */
+  sinceExport?: number
 }
 
 export interface ReconcileInput {
@@ -288,7 +295,7 @@ function dumpNet(w: Witnesses): number {
  *
  * So the combination is FULLY ADDITIVE again, and this is the whole rule:
  *   'log'       all-time looted. Never consults the dump.
- *   'inventory' the dump, exactly as written. Never consults the log.
+ *   'inventory' the dump, then the log counts forward from it (since 2026-12-06; see below).
  *   'both'      `max(log, dump)` per item — whichever source can vouch for more copies.
  *
  * A maximum rather than a sum because the two sources OVERLAP: an item you looted and still have
@@ -332,9 +339,11 @@ function dumpNet(w: Witnesses): number {
  * row has to be able to name the quest.
  *
  * AND SINCE JOS-409 THE `both` DUMP READING IS ALSO "PLUS WHAT DROPPED SINCE IT WAS WRITTEN" — the
- * same window again, the credit side of it. `inventory` is deliberately NOT given that term: its
- * label is "Export only (as dumped)" and it stays literal. The argument is in the turn-in block
- * below, under the heading about earning in the window you pay in.
+ * same window again, the credit side of it. `inventory` was deliberately NOT given that term until
+ * 2026-12-06, when the owner asked for it ("it should attempt to track from inventory export to next
+ * one, what if someone forgets to run it"): the export is the base, the log's arrivals after it add
+ * (marked `sinceExport` on the row), its hand-ins, destroys and sales after it subtract, and the next
+ * export resets the base.
  *
  * ============================================================================
  * AND SINCE JOS-186 THERE ARE TWO WAYS TO SAY "NO, IT IS GONE" — BOTH OPT-IN.
@@ -705,9 +714,27 @@ function logOnlyNet(k: string, fold: LogOnlyCounts | null): number | undefined {
   return fold ? (fold.held[k] ?? 0) : undefined
 }
 
-/** The post-dump loot one row earns: under `inventory` only a currency row with no ledger (it counts as `both`). */
+/**
+ * The post-dump loot one row earns. Under `inventory` since 2026-12-06 (owner: "it should attempt to track from
+ * inventory export to next one") every non-currency row earns it: the export is the base and the log counts forward
+ * from it until the next export resets the base. A currency row earns it only with no ledger (it then counts as
+ * `both`); with the ledger, the ledger already holds that loot.
+ */
 function invSinceFor(k: string, blind: boolean, x: RowInputs): number {
-  return (blind && x.currency === null) || x.countSource !== 'inventory' ? (x.lootSinceDump[k] ?? 0) : 0
+  if (blind && x.countSource === 'inventory') return x.currency === null ? (x.lootSinceDump[k] ?? 0) : 0
+  return x.lootSinceDump[k] ?? 0
+}
+
+/** No witness vouches for the item: no loot, no export, no subtraction, no statement, no ledger, nothing held. */
+function rowIsSilent(w: Witnesses, spent: number, net: number): boolean {
+  return w.log === 0 && w.inv === 0 && spent === 0 && !w.override && !w.ledger && net === 0
+}
+
+/** The row's since-export part (`InventoryRow.sinceExport`): the export-only count's post-export arrivals still in `net`. */
+function sinceExportOf(w: Witnesses, net: number, countSource: CountSource): { sinceExport?: number } {
+  if (countSource !== 'inventory' || w.blind || w.override || w.invSince <= 0) return {}
+  const part = Math.min(net, w.invSince)
+  return part > 0 ? { sinceExport: part } : {}
 }
 
 /** Gather one key's witnesses, building only the windows that actually apply to it. */
@@ -765,7 +792,9 @@ function buildRows(x: RowInputs): ReconcileResult {
     // quest counting reads `net` — so its key has to be in this set or the count it states would
     // simply never be computed.
     ...Object.keys(x.overrides),
-    ...Object.keys(x.currency ?? {})
+    ...Object.keys(x.currency ?? {}),
+    // …and what reached the bags after the export with no loot line (bought, given, made: 2026-12-06)
+    ...Object.keys(x.lootSinceDump)
   ])
   for (const k of keys) {
     const w = witnessesFor(k, x)
@@ -798,7 +827,7 @@ function buildRows(x: RowInputs): ReconcileResult {
     // whatever the log and the dump say — including the "I have none of these" that is the whole
     // point of the feature, which every other witness reports as silence.
     // …and the currency ledger is a witness too: a tier only the condenser gave you is a row (2026-12-06)
-    if (l === 0 && i === 0 && spent === 0 && !w.override && !w.ledger) continue
+    if (rowIsSilent(w, spent, n)) continue
     rows.push({
       key: k,
       name: x.nameByKey[k] ?? k,
@@ -809,7 +838,8 @@ function buildRows(x: RowInputs): ReconcileResult {
       net: n,
       consumedBy: spent > 0 ? blameFor(k, w, x) : [],
       ...(w.override ? { override: w.override.statement } : {}),
-      ...(w.ledger !== undefined && !w.override ? { ledger: true as const } : {})
+      ...(w.ledger !== undefined && !w.override ? { ledger: true as const } : {}),
+      ...sinceExportOf(w, n, x.countSource)
     })
   }
   rows.sort((a, b) => b.net - a.net || a.name.localeCompare(b.name))
@@ -867,8 +897,8 @@ function dumpAnchored(input: ReconcileInput, quests: PoskyQuest[], windowed: (at
   return {
     dumpWindow,
     rebaseline: at === null ? null : { since, consumption: windowedDetected(at) },
-    // JOS-409 — the dump witness earns in its own window under `both`, and only there: `inventory`
-    // means "as dumped" and says so on its label, `rebaseline` carries the same loot inside its own
+    // JOS-409 — the dump witness earns in its own window under `both`, and under `inventory` since
+    // 2026-12-06 (tracking between exports); `rebaseline` carries the same loot inside its own
     // baseline, and `log` never opens the file. An undatable dump is no window at all, exactly as
     // for the two discounts.
     lootSinceDump: (input.countSource === 'both' || input.countSource === 'inventory') && dumpAt !== null ? since : {}

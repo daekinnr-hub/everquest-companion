@@ -46,6 +46,7 @@ import {
   getEqInstallDir,
   batchStore,
   getProgress,
+  readProgress,
   setActiveLogPath,
   setInventory
 } from './store'
@@ -565,9 +566,10 @@ function outputFileKey(pathOrName: string): string {
 function loadInventoryNow(ref: CharacterRef, why: 'startup' | 'watch'): void {
   const who = character
   if (who?.logPath !== ref.logPath) return
-  const res = loadInventory(who.name, who.server, inventoryWrittenAt)
+  // field exports: the storages this dump leaves out keep the newest dump that saw them (owner, 2026-12-06)
+  const res = loadInventory(who.name, who.server, inventoryWrittenAt, { prev: readProgress(activeCharId()).inventoryStorages })
   if (!res) return
-  setInventory(activeCharId(), res.counts, res.source)
+  setInventory(activeCharId(), res.counts, res.source, res.storages)
   // A dump is the ONLY evidence that a cast-less firing was a click you made (JOS-438). The set
   // used to be re-derived here and pushed into this process's combat engine; it is an ENGINE
   // construction input now and reaches it on the next attach. NAMED GAP: a dump read mid-session

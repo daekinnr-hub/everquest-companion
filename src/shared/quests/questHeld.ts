@@ -28,6 +28,9 @@ export interface QuestHeldSource {
   exportAt?: number
   /** hand-ins the log shows after the export took this many off its count */
   lessSince: number
+  /** loot (or another arrival) the log shows after the export added this many: counted until the next export
+   *  (owner, 2026-12-06: "it should attempt to track from inventory export to next one") */
+  plusSince?: number
   /** the export saw the bank (absent: the record does not say) */
   bank?: boolean
   /** an export is loaded but the count source ignores it */
@@ -49,30 +52,39 @@ export function questHeldSource(key: string, have: number, ev: Pick<QuestEvidenc
   const base = heldBase(have, inv)
   const exp = inv === undefined ? {} : { exportCount: inv.counts[key] ?? 0, ...(inv.at === undefined ? {} : { exportAt: inv.at }) }
   if (from === 'inventory' && inv !== undefined) {
-    const own = inv.counts[key] ?? have
-    return { ...base, ...exp, witness: 'export', lessSince: Math.max(0, own - have) }
+    const own = inv.counts[key] ?? 0
+    const plus = Math.max(0, have - own)
+    return { ...base, ...exp, witness: 'export', lessSince: Math.max(0, own - have), ...(plus > 0 ? { plusSince: plus } : {}) }
   }
   if (have > 0) return { ...base, ...exp, witness: 'log' }
   return { ...base, ...exp, witness: 'none' }
 }
 
 /**
- * The items a quest still needs (rows with some left to get) that the log shows looted, bought or made after the export:
- * under the export-only source they count once the player exports again (owner, 2026-12-06).
+ * The items a quest still takes or holds (rows not settled, or held) that the log shows looted, bought or made after the export: under
+ * the export-only source they count from the log until the player exports again (owner, 2026-12-06).
  */
 export function questLootedSince(
-  rows: readonly { item: string; left: number; settled: boolean }[],
+  rows: readonly { item: string; left: number; settled: boolean; have?: number }[],
   since: { loot: readonly LootEvent[]; at: number | undefined; acquired?: readonly AcquiredRow[] },
   key: (item: string) => string
 ): string[] {
-  const open = new Set(rows.filter((r) => !r.settled && r.left > 0).map((r) => key(r.item)))
+  // every item the quest still takes, and every held one: what arrived after the export now counts from the log, so a
+  // row it settled (held) is still named, as the item to export again for
+  const open = new Set(rows.filter((r) => !r.settled || (r.have ?? 0) > 0).map((r) => key(r.item)))
   return open.size === 0 ? [] : lootedSinceExport(since.loot, since.at, (item) => open.has(key(item)), since.acquired)
+}
+
+/** The export witness's words: its date, the hand-ins after it, and what the log added after it. */
+function exportCaption(s: QuestHeldSource, date: (ms: number) => string): string {
+  const since = (s.plusSince ?? 0) > 0 ? `, plus ${String(s.plusSince)} since (counted from your log until you type ${INVENTORY_EXPORT_COMMAND})` : ''
+  return `inventory export${s.exportAt === undefined ? '' : ', ' + date(s.exportAt)}${s.lessSince > 0 ? `, less ${String(s.lessSince)} handed in since` : ''}${since}`
 }
 
 /** "inventory export, Dec 1" style words for a source; `date` formats an epoch ms (the renderer's locale). */
 export function questHeldCaption(s: QuestHeldSource, date: (ms: number) => string): string {
   const when = s.exportAt === undefined ? '' : ` of ${date(s.exportAt)}`
-  if (s.witness === 'export') return `inventory export${s.exportAt === undefined ? '' : ', ' + date(s.exportAt)}${s.lessSince > 0 ? `, less ${String(s.lessSince)} handed in since` : ''}`
+  if (s.witness === 'export') return exportCaption(s, date)
   if (s.exportCount === undefined) return s.witness === 'log' ? 'from your log' : ''
   if (s.ignored) return `from your log (the export${when} is not counted: see Count items from)`
   // export only: the log answers just for what no export holds (a currency-tab Wind Rune)
@@ -83,7 +95,7 @@ export function questHeldCaption(s: QuestHeldSource, date: (ms: number) => strin
 
 /** The short tag under a count in a table cell: "export, Dec 1" or "log", or ''. */
 export function questHeldTag(s: QuestHeldSource, date: (ms: number) => string): string {
-  if (s.witness === 'export') return s.exportAt === undefined ? 'export' : `export, ${date(s.exportAt)}`
+  if (s.witness === 'export') return `${s.exportAt === undefined ? 'export' : `export, ${date(s.exportAt)}`}${(s.plusSince ?? 0) > 0 ? ' + since' : ''}`
   return s.witness === 'log' ? 'log' : ''
 }
 
@@ -93,7 +105,7 @@ export function questExportLine(inv: QuestInventoryExport | undefined, date: (ms
   const when = inv.at === undefined ? '' : ` of ${date(inv.at)}`
   if (!inv.counted) return `Your inventory export${when} is not counted under your Count items from pick (Plane of Sky tab).`
   const what = inv.bank === undefined ? '' : inv.bank ? ' (bags and bank)' : ' (bags; the bank was closed)'
-  if (inv.only === true) return `Have counts only your inventory export${when}${what}: what you loot after it counts once you type ${INVENTORY_EXPORT_COMMAND} again.`
+  if (inv.only === true) return `Have counts your inventory export${when}${what}, plus what your log shows you get after it, until you type ${INVENTORY_EXPORT_COMMAND} again.`
   return `Have counts your inventory export${when}${what} and your log.`
 }
 

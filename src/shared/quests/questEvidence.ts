@@ -165,6 +165,8 @@ export interface HeldRow {
   consumed?: number
   /** the number is the currency ledger's, which already took every hand-in off (`InventoryRow.ledger`) */
   ledger?: boolean
+  /** how many of `net` the log credited after the export (`InventoryRow.sinceExport`, owner 2026-12-06) */
+  sinceExport?: number
 }
 
 /** The hand-ins the log holds, for taking off what the Sky ledger did not already discount. */
@@ -269,7 +271,10 @@ export function heldFromRows(
   const h = handTotals(hand)
   const dumpKnown = readsDump !== false && h.dumpAt !== undefined
   for (const r of rows) {
-    const from = readsDump !== false && r.inv > 0 && (readsDump === 'only' || r.inv >= r.log) ? 'inventory' : 'loot'
+    // export only: a row the log credited after the export (tracking between exports, 2026-12-06) is still the export
+    // witness's own count, so it owes only the hand-ins and sales after the export, never the older ones
+    const since = readsDump === 'only' && (r.sinceExport ?? 0) > 0
+    const from = since || (readsDump !== false && r.inv > 0 && (readsDump === 'only' || r.inv >= r.log)) ? 'inventory' : 'loot'
     const net = heldAfterHandIns(r, from, { ...rowGiven(r.key, h.given, h.sold, h.dumpAt), counted: h.counted || r.ledger === true, dumpKnown })
     if (net > 0) fileHeld(out, h.fold(r.key), net, from)
   }

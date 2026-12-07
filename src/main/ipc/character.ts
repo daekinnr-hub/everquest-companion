@@ -20,7 +20,7 @@ import {
   inventoryWrittenAt,
   tailCharacter
 } from '../session'
-import { getProgress, setEqInstallDir, setInventory, setQuestTurnIns } from '../store'
+import { getProgress, readProgress, setEqInstallDir, setInventory, setQuestTurnIns } from '../store'
 import { setItemOverride } from '../storeItemOverrides'
 import { getMainWindow, sendToMain } from '../windows'
 
@@ -125,9 +125,9 @@ export function registerCharacterIpc(): void {
   ipcMain.handle(IPC.getProgress, () => getProgress(activeCharId()))
   ipcMain.handle(IPC.reloadInventory, () => {
     const active = getActiveCharacter()
-    const res = loadInventory(active?.name, active?.server, inventoryWrittenAt)
+    const res = loadInventory(active?.name, active?.server, inventoryWrittenAt, { prev: readProgress(activeCharId()).inventoryStorages })
     if (!res) return { ok: false as const, error: 'No *-Inventory.txt found in the EQ folder.' }
-    setInventory(activeCharId(), res.counts, res.source)
+    setInventory(activeCharId(), res.counts, res.source, res.storages)
     // …and the same news for the buff engine's proc gate, exactly as `loadInventoryNow` sends it.
     pushAppKnowledge('buffTrust.define')
     const progress = getProgress(activeCharId())

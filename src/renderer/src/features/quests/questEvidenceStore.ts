@@ -26,6 +26,7 @@
 
 import type { ConsiderSnap, CountSource, LootEvent, ProgressionSnap, ProgressState, TurnInSnap } from '@shared/types'
 import type { QuestReadsSnap } from '@shared/questReads'
+import type { CraftingSnap } from '@shared/crafting'
 import type { NpcTalkSnap } from '@shared/npcTalk'
 import type { QuestSale } from '@shared/quests/questLootLines'
 import type { QuestCon, QuestEvidence, QuestKillEvidence } from '../../../../shared/quests/types'
@@ -53,7 +54,11 @@ export interface QuestEvidenceInputs {
   talks?: NpcTalkSnap | null
   /** the progression snapshot (its credited-kill columns); undefined keeps the last one passed */
   progression?: ProgressionSnap | null
+  /** the crafting module (bought and made after the export count, 2026-12-06); undefined keeps the last one passed */
+  crafting?: CraftingSnap | null
 }
+
+let lastCrafting: CraftingSnap | null = null
 
 const NO_ROWS: readonly FactionRowVm[] = []
 
@@ -119,6 +124,8 @@ export function questEvidenceOf(x: QuestEvidenceInputs): QuestEvidence {
   // the loot module's snapshot is never mutated: the reconcile's folds read it as their own type
   const lootHistory = x.loot as LootEvent[]
   const ledger = turnInLedgerOf(progress, x.turnIns)
+  if (x.progression !== undefined) lastProgression = x.progression
+  if (x.crafting !== undefined) lastCrafting = x.crafting
   const { inventoryRows } = heldItemsOf({
     lootHistory,
     progress,
@@ -126,7 +133,8 @@ export function questEvidenceOf(x: QuestEvidenceInputs): QuestEvidence {
     turnIns: ledger.turnIns,
     detectedTurnIns: ledger.detected,
     trades: ledger.trades,
-    overrides: itemOverridesOf(progress)
+    overrides: itemOverridesOf(progress),
+    acquired: { crafting: lastCrafting, arrivals: lastProgression }
   })
   const trades = ledger.trades
   const inventoryInfo = progress?.inventorySource

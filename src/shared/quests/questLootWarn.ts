@@ -27,6 +27,7 @@ import type { QuestGraph } from './questGraphTypes'
 import { questItemsNeeded } from './questPlan'
 import type { QuestSale } from './questLootLines'
 import type { QuestItemIndex } from './types'
+import { INVENTORY_EXPORT_COMMAND } from '../outputs/heldExport'
 
 export interface QuestItemNeed {
   item: string
@@ -144,11 +145,23 @@ const WORDS = {
 } as const
 
 /**
+ * The Keep line. Under the export-only count a loot is counted from the log until the next export (owner, 2026-12-06:
+ * "it should attempt to track from inventory export to next one"): the short line says so, the full line says how to
+ * make it stick.
+ */
+function keepWarning(x: { keep: string; need: QuestItemNeed; quest: string; base: Record<string, string>; page: { page?: string }; sinceExport: boolean }): QuestItemWarning {
+  const since = x.sinceExport ? ' (since export)' : ''
+  const short = `${x.keep}: ${x.need.item}, ${String(x.need.have)} of ${String(x.need.need)}${since}`
+  const tail = x.sinceExport ? `: type ${INVENTORY_EXPORT_COMMAND} to count it from your inventory` : ''
+  return { signal: 'questItemKeep', text: `${short} for ${x.quest}${tail}`, short, quest: x.quest, captures: x.base, ...x.page }
+}
+
+/**
  * The warning an event raises, or null. `need` is the plan's (or the epic list's) need for the item
  * with `have` read AFTER the event (a loot is counted, a sale or a destroy taken off); an offer
  * changes nothing yet.
  */
-export function questItemWarning(ev: QuestItemEvent, need: QuestItemNeed | undefined): QuestItemWarning | null {
+export function questItemWarning(ev: QuestItemEvent, need: QuestItemNeed | undefined, opts: { sinceExport?: boolean } = {}): QuestItemWarning | null {
   if (need === undefined || need.need <= 0) return null
   const w = WORDS[need.from ?? 'plan']
   const quest = `${questNames(need.quests)}${w.tail}`
@@ -157,8 +170,7 @@ export function questItemWarning(ev: QuestItemEvent, need: QuestItemNeed | undef
   if (ev.kind === 'looted') {
     // the loot was needed only when the count before it was short
     if (need.have - ev.count >= need.need) return null
-    const short = `${w.keep}: ${need.item}, ${String(need.have)} of ${String(need.need)}`
-    return { signal: 'questItemKeep', text: `${short} for ${quest}`, short, quest, captures: base, ...page }
+    return keepWarning({ keep: w.keep, need, quest, base, page, sinceExport: opts.sinceExport === true })
   }
   if (ev.kind === 'offered') {
     // selling one would leave the plan short

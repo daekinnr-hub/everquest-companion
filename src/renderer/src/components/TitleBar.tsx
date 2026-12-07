@@ -15,6 +15,7 @@ import { overlayActionItems, overlayToggleItems, useCloseToTrayMirror } from './
 import { OverlayResetDialog, useOverlayReset } from './OverlayResetDialog'
 import PerfChip from './PerfChip'
 import LootSendChip from './LootSendChip'
+import ExportsMenu from './ExportsMenu'
 import { isDragSurfaceDoubleClick } from './titleBarDrag'
 import NavRailToggle from './NavRailToggle'
 import { formatAge } from '../lib/formatDate'
@@ -312,6 +313,10 @@ export default function TitleBar({
       {/* Sending loot to the wiki (requirements/drop-db-submit.md, 2026-11-28): nothing unless the
           player turned it on in Preferences → Loot to the wiki and loot is being sent. */}
       <LootSendChip onOpen={onOpenLootPrefs} />
+
+      {/* The /outputfile commands the app reads, with a dot when the inventory export is stale (owner, 2026-12-06:
+          "maybe a button to some sort of 'extraction commands' up top?"). */}
+      <ExportsMenu />
 
       <OverlayMenu overlayState={overlayState} />
 

@@ -206,3 +206,12 @@ test("an item whose name holds a '#' is still a need (Bunker Cell #1)", () => {
   const needs = questPlanItemNeeds(g, [ZIMEL], {}, key)
   assert.equal(needs.get('bunker cell #1')?.item, 'Bunker Cell #1')
 })
+
+test('under the export-only count a loot says it is counted since the export, and the full line says how to keep it', () => {
+  // owner, 2026-12-06: "it should attempt to track from inventory export to next one, what if someone forgets to run it"
+  const heart: QuestItemNeed = { item: 'Heart of Frost', need: 1, have: 1, quests: ['Warrior Epic Quest'] }
+  const w = questItemWarning({ kind: 'looted', item: 'Heart of Frost', count: 1 }, heart, { sinceExport: true })
+  assert.equal(w?.short, 'Keep: Heart of Frost, 1 of 1 (since export)')
+  assert.equal(w?.text, 'Keep: Heart of Frost, 1 of 1 (since export) for Warrior Epic Quest: type /outputfile inventory to count it from your inventory')
+  assert.equal(questItemWarning({ kind: 'looted', item: 'Heart of Frost', count: 1 }, heart)?.short, 'Keep: Heart of Frost, 1 of 1', 'other count sources say nothing of it')
+})
