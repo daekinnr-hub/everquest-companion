@@ -745,6 +745,17 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   the currency tab (motes "stored it in your currency" Dec 5, none in the dump; no coin row) and the
   pet's gear (`/pet inventory check` in the log is the only reader). The parser counts `Hoard N` rows
   as held but does not record the hoard in `storagesCovered` (the token is unknown to `parsePlace`).
+- **A field export keeps the bank (2026-12-06, the owner's dump of Dec 6 19:51 taken in Lake Rathetear, bank window
+  closed; his last "Welcome to my bank!" was 16:33 in another zone).** The file still listed the whole bank: `Bank1..24`
+  with 672 items and 1,323 `Empty` slots, so the client writes the bank from its own memory of the last visit, open or
+  not. `SharedBank1..6` listed, all `Empty`. No `Hoard N` and no `Personal-DepotN` rows (both windows closed). Worn and
+  augments 215 items, bags 142. So only the Dragon's Hoard and the Tradeskill Depot depend on their window being open;
+  the bank is in every export (its contents as of the last bank visit). Other facts an agent needs: one file per
+  character, `<Name>_<server>-Inventory.txt` in the install root, rewritten whole on every run (no history kept by the
+  game: the app keeps the earlier reads); tab-separated columns `Location Name ID Count Slots`; an empty slot is a row
+  named `Empty` with ID 0; a bag is its own row (`General 5	Spacious Rucksack`) and its contents are `General 5-SlotN`
+  rows; an item's exaltations and ornament are `-SlotN` children of the worn slot. Never in it: currency, coin, the
+  pet's gear.
 - **Currency in the log (2026-12-06; the owner's archives Aug 12 to Dec 6 and live log, Malkil's Aug 7 to Dec 5;
   counted lines, owner / Malkil).** In: `You looted a Mote of Major Potential from a gnoll's corpse and stored it in
   your currency` 2,347 / 3,082; from a Reward Chest (often a stack, `You looted 4 Fragment of ...`) 163 / 303; the older

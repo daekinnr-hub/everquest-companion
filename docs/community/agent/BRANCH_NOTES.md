@@ -2368,6 +2368,10 @@ Laws
   had rows for it (an `Empty` row counts: an empty bank is real), with that export's time; `inventory` is their sum
   (shared/outputs/storageSnapshots.ts, merged in `loadInventory`). Cost, accepted: an item moved from a carried-over
   storage into the bags between two exports counts twice until a full export (reads high, never low).
+  MEASURED 2026-12-06 19:51: the client writes the BANK into every export, window open or not (its memory of the last
+  bank visit), so a field export never drops the bank; only `Hoard N` and `Personal-DepotN` rows need their window open.
+  The carry-over still matters for those two. The bank's own age is the last bank visit, not the export time
+  (MEASURED.md "A field export keeps the bank").
 - THE EXPORTS BUTTON (owner 2026-12-06: "Not on EVERY tab, but i mean, maybe a button to some sort of 'extraction
   commands' up top?"). components/ExportsMenu.tsx, beside Overlay in the title bar: each `/outputfile` kind the app reads
   (`supported`), its file's age and a copy button; the inventory row adds the windows to open, what arrived since, and
