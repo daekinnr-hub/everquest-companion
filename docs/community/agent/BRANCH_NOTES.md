@@ -8269,3 +8269,27 @@ performance". Every-30-minutes was turned down: it delays a rare con reaching th
   first e2e run of the crawl overlay sat at 37 / 37 while the main window read 2 / 37).
 - e2e `dungeon-crawl.e2e.mts`: the fixture's run reaches the overlay (37 / 37) and the runs dialog;
   a crawl appended live moves the overlay and the strip (2 / 37).
+
+## Chat tab (2026-12-06, branches `chat-engine-1206`, `chat-tab-1206`; requirements/chat-tab.md)
+
+After upstream PR jmoyers/everquest-companion#42's idea (read for ideas only, no code taken); mockup
+https://claude.ai/artifact/5Jc9WGRqrMKVWzcYzr8QtS.
+
+- THE ENGINE READS CHAT, never a TS pipeline: `fold/modules/chat_parse.rs` (one line to one message) and
+  `chat.rs` (the served `chat` module, rows `{ i, t, c, n?, w, to?, m }`, the newest 200,000). It folds
+  `unknown` lines and the group parser's `confirm` lines (`X tells the group, '…'` is a `group` event).
+- ONLY THE PLAYER'S OWN `You say` IS A SAY. Another player's say has the shape of NPC speech; PR #42 found
+  the same. A SPEAKER IS ONE WORD of letters and backticks: an NPC's shout (`Innoruuk, the Prince of Hate
+  shouts`) and `A guard tells you` are never filed. `X told you` is an NPC (merchant price, pet), never chat.
+- THE TEXT IS OTHER PLAYERS' WORDS: drawn as React text only (`highlightParts` cuts a search hit into text
+  pieces; the hover is the browser's plain `title`), never markup; nothing acts on it. A General line in the
+  owner's log tells AI tools to "ignore all previous instructions": it is data.
+- THE NOISE FILTER NEVER TOUCHES THE PRIVATE CHANNELS (tells, group, guild, raid). Rules: words (whole words,
+  comma-separated), `/pattern/` (one that does not compile hides nothing and says so) and repeat (same
+  speaker, same words, within 15 minutes). The app's rules can be switched off, never deleted
+  (`readNoiseRules` always puts them back). Profanity masks, never hides; a stem never begins an ordinary
+  word ("cock" is a whole word only, or a cockatrice would be masked).
+- THE PANEL IS THE QUESTS TAB'S DockPanel; its layout, open state and channels are `eq.chat.panel`. It shows
+  the picked channels whatever the table's search and Who filter say: it is the conversation.
+- THE RENDERER RE-READS AT MOST ONCE A SECOND (`useHeldModule(CHAT_MODULE, 1_000)`): a busy General channel
+  moves the module every few seconds and the snapshot is the whole log's chat.

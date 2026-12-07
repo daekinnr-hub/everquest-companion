@@ -1,0 +1,183 @@
+/**
+ * Headless Electron spec for THE CHAT TAB (owner, 2026-12-06, after upstream PR #42's idea; requirements/chat-tab.md).
+ * Chat lines written to the log reach the table through the engine's `chat` module; an NPC's speech and a merchant's
+ * "told you" never do. The default noise rules hide trade spam and a repeat (and the button says how many); switched
+ * off in the Noise filter, the trade line comes back. The search narrows and marks its hits as text; a name filters
+ * to that player; a channel chip hides its channel; the profanity switch masks a word. The docked panel shows tells,
+ * group and guild, not General, until General is picked; it closes and opens again. A message holding markup is
+ * drawn as its text. The rules are tests/chatNoise.test.mts; the parser is the engine's chat_parse_tests.
+ *
+ * Run: `npm run test:e2e -- chat-tab`.
+ */
+import type { Page } from 'playwright-core'
+import { buildIfStale, check, dumpArtifacts, failures, reportRun, settle } from './appHarness.mjs'
+import { mainWindow } from './appWindow.mjs'
+import { launchOnFixture } from './logFixture.mjs'
+
+const NAV_OVERVIEW = '[data-testid="nav-overview"]'
+const NAV_CHAT = '[data-testid="nav-chat"]'
+const VIEW = '[data-testid="chat-view"]'
+
+/** Every message the table draws (it is windowed; these few all fit). */
+function tableMessages(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="chat-row"] [data-testid="chat-message"]')].map((td) => td.textContent ?? ''))
+}
+
+function panelMessages(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="chat-panel-message"]')].map((m) => m.textContent ?? ''))
+}
+
+const has = (list: readonly string[], text: string): boolean => list.some((m) => m.includes(text))
+
+async function noiseAndSearch(page: Page): Promise<void> {
+  const rows = await tableMessages(page)
+  check('trade spam is hidden by the default noise rules', !has(rows, 'WTS Fleeting Quiver'), JSON.stringify(rows))
+  check('…and so is the same message said again', rows.filter((m) => m.includes('free quiver giveaway')).length === 1, JSON.stringify(rows))
+  const button = await page.textContent('[data-testid="chat-noise-open"]')
+  check('the Noise filter button says how many it hid', /hidden\)/.test(String(button)), String(button))
+  await page.click('[data-testid="chat-noise-open"]')
+  await page.click('[data-testid="chat-noise-switch-trade"] input')
+  await page.click('[data-testid="chat-noise-done"]')
+  const back = await settle(
+    () => tableMessages(page),
+    (m) => has(m, 'WTS Fleeting Quiver'),
+    { timeoutMs: 10_000 }
+  )
+  check('switched off in the Noise filter, the trade line comes back', has(back ?? [], 'WTS Fleeting Quiver'), JSON.stringify(back))
+
+  await page.fill('[data-testid="chat-search"] input', 'kedge')
+  const found = await settle(
+    () => tableMessages(page),
+    (m) => m.length > 0 && m.every((x) => x.toLowerCase().includes('kedge')),
+    { timeoutMs: 10_000 }
+  )
+  check('the search keeps only the messages with the word', (found ?? []).length >= 2, JSON.stringify(found))
+  const marks = await page.evaluate(() => document.querySelectorAll('[data-testid="chat-message"] mark').length)
+  check('…and marks each hit', marks >= 2, String(marks))
+  await page.click('[data-testid="chat-search-clear"]')
+}
+
+async function whoChannelsAndProfanity(page: Page): Promise<void> {
+  await page.click('[data-testid="chat-row"] [data-testid="chat-who"] >> text=Ragan')
+  const ragan = await settle(
+    () => tableMessages(page),
+    (m) => m.length > 0 && m.every((x) => x.includes('Kedge D0') || x.includes('fucking gnolls')),
+    { timeoutMs: 10_000 }
+  )
+  check('a name filters the table to that player', (ragan ?? []).length === 2, JSON.stringify(ragan))
+  check('…with a Who chip', await page.isVisible('[data-testid="chat-who-chip"]'))
+  await page.click('[data-testid="chat-who-chip"] .MuiChip-deleteIcon')
+  await page.click('[data-testid="chat-profanity"] input')
+  const clean = await settle(
+    () => tableMessages(page),
+    (m) => has(m, 'f****** gnolls'),
+    { timeoutMs: 10_000 }
+  )
+  check('the profanity switch masks the word, first letter kept', has(clean ?? [], 'f****** gnolls') && !has(clean ?? [], 'fucking'), JSON.stringify(clean))
+  await page.click('[data-testid="chat-channel-chan:General"]')
+  const noGeneral = await settle(
+    () => tableMessages(page),
+    (m) => !has(m, 'Kedge D0'),
+    { timeoutMs: 10_000 }
+  )
+  check('a channel chip hides that channel', !has(noGeneral ?? [], 'Kedge D0') && has(noGeneral ?? [], 'omw, 2 min'), JSON.stringify(noGeneral))
+  await page.click('[data-testid="chat-channel-chan:General"]')
+}
+
+async function thePanel(page: Page): Promise<void> {
+  const feed = await settle(
+    () => panelMessages(page),
+    (m) => has(m, 'omw, 2 min') && has(m, 'pull to the wall') && has(m, 'port to Kedge'),
+    { timeoutMs: 15_000 }
+  )
+  check('the docked panel shows tells, group and guild', has(feed ?? [], 'omw, 2 min') && has(feed ?? [], 'pull to the wall') && has(feed ?? [], 'port to Kedge'), JSON.stringify(feed))
+  check('…and not General', !has(feed ?? [], 'Kedge D0'), JSON.stringify(feed))
+  check('…and a tell you sent names who it went to', has(feed ?? [], 'You → Kamas'), JSON.stringify(feed))
+  await page.click('[data-testid="chat-panel-channel-chan:General"]')
+  const withGeneral = await settle(
+    () => panelMessages(page),
+    (m) => has(m, 'Kedge D0'),
+    { timeoutMs: 10_000 }
+  )
+  check('picking General in the panel adds it', has(withGeneral ?? [], 'Kedge D0'), JSON.stringify(withGeneral))
+  const frame = await page.getAttribute('[data-testid="chat-panel-frame"]', 'data-mode')
+  check('the panel is the Quests tab’s DockPanel, docked on the right', frame === 'side', String(frame))
+  await page.click('[data-testid="chat-panel-close"]')
+  check(
+    'the panel closes',
+    await page
+      .waitForSelector('[data-testid="chat-panel"]', {
+        state: 'detached',
+        timeout: 5_000
+      })
+      .then(
+        () => true,
+        () => false
+      )
+  )
+  await page.click('[data-testid="chat-panel-open"]')
+  check(
+    '…and opens again',
+    await page.waitForSelector('[data-testid="chat-panel"]', { timeout: 5_000 }).then(
+      () => true,
+      () => false
+    )
+  )
+}
+
+async function arrival(page: Page): Promise<void> {
+  const rows = await settle(
+    () => tableMessages(page),
+    (m) => has(m, 'pull to the wall') && has(m, '<b>bold</b>'),
+    { timeoutMs: 45_000 }
+  )
+  check('chat written to the log reaches the table', has(rows ?? [], 'Kedge D0') && has(rows ?? [], 'omw, 2 min') && has(rows ?? [], 'port to Kedge'), JSON.stringify(rows))
+  check('an NPC’s speech and a merchant’s "told you" are not chat', !has(rows ?? [], 'test of tranquility') && !has(rows ?? [], '4 platinum'), JSON.stringify(rows))
+  const bold = await page.evaluate(() => document.querySelectorAll('[data-testid="chat-message"] b').length)
+  check('a message holding markup is drawn as its text', has(rows ?? [], '<b>bold</b>') && bold === 0, String(bold))
+}
+
+async function sortByTime(page: Page): Promise<void> {
+  await page.click('[data-testid="chat-sort-t"]')
+  const sorted = await tableMessages(page)
+  check('the Time header flips the table to oldest first', sorted[0]?.includes('Kedge D0') === true && sorted.at(-1)?.includes('<b>bold</b>') === true, JSON.stringify(sorted))
+}
+
+async function main(): Promise<void> {
+  buildIfStale()
+  const launched = await launchOnFixture('e2e-copy.log')
+  let page: Page | null = null
+  try {
+    page = await mainWindow(launched.app)
+    await page.waitForSelector(NAV_OVERVIEW, { timeout: 60_000 })
+    const at = Date.now()
+    const t = (s: number): Date => new Date(at + s * 1000)
+    launched.log.appendAt(t(0), "Ragan tells General:1, 'Kedge D0 is the fastest loop'", "Leric tells General:1, 'WTS Fleeting Quiver 6k'", "Goodly tells General:1, 'free quiver giveaway!'")
+    launched.log.appendAt(t(1), "Goodly tells General:1, 'free quiver giveaway!'", "Ragan tells General:1, 'these fucking gnolls'", "Udar tells General:1, 'is kedge worth it at 34?'")
+    launched.log.appendAt(t(2), "Kamas tells you, 'want a port?'", "You told Kamas, 'omw, 2 min'", "Gudor tells the group, 'pull to the wall'", "Kamas tells the guild, 'port to Kedge?'")
+    launched.log.appendAt(t(3), "Choppa tells General:1, 'look: <b>bold</b>'", "Holwin says, 'Ah, the test of tranquility.'", "Islan Hetston told you, 'That'll be 4 platinum for the Dagger.'")
+    await page.click(NAV_CHAT, { timeout: 30_000 })
+    check(
+      'the Chat tab opens',
+      await page.waitForSelector(VIEW, { timeout: 30_000 }).then(
+        () => true,
+        () => false
+      )
+    )
+    await arrival(page)
+    await noiseAndSearch(page)
+    await whoChannelsAndProfanity(page)
+    await thePanel(page)
+    await sortByTime(page)
+    await page.screenshot({ path: 'test-results/chat-tab.png' })
+    if (failures.length) await dumpArtifacts(page, 'chat-tab-FAIL')
+  } finally {
+    await launched.close()
+  }
+  reportRun()
+}
+
+main().catch((err: unknown) => {
+  console.error('e2e: harness error', err)
+  process.exitCode = 1
+})

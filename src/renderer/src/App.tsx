@@ -43,6 +43,7 @@ const TradeskillsTab = lazyTab('tradeskills', async () => (await import('./featu
 const CollectionsTab = lazyTab('collections', async () => (await import('./features/collections/CollectionsTab')).CollectionsTab)
 // PETS (fork #18, 2026-12-04): the Pet Den, loaded on first use.
 const PetsTab = lazyTab('pets', async () => (await import('./features/pets/PetsTab')).PetsTab)
+const ChatTab = lazyTab('chat', async () => (await import('./features/chat/ChatTab')).ChatTab)
 const MacrosTab = lazyTab('macros', async () => (await import('./features/macros/MacrosView')).MacrosTab)
 const PlannerView = lazyView(() => import('./features/planner/PlannerView'))
 const GearView = lazyView(() => import('./features/gear/GearView'))
@@ -201,6 +202,7 @@ function PlainView({
       <TradeskillsTab view={view} viewKey={viewKey} routing={routing} />
       <CollectionsTab view={view} viewKey={viewKey} onOpenLoot={routing.openLoot} />
       <PetsTab view={view} viewKey={viewKey} routing={routing} />
+      <ChatTab view={view} viewKey={viewKey} />
       {/* MACROS (fork #11). Its view check lives in its own file; not keyed by character. */}
       <MacrosTab view={view} />
       {/* The Plan tab (its place in the gear area's tab bar comes from appViews, not this list).
