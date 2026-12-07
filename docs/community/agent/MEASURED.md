@@ -745,6 +745,19 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   the currency tab (motes "stored it in your currency" Dec 5, none in the dump; no coin row) and the
   pet's gear (`/pet inventory check` in the log is the only reader). The parser counts `Hoard N` rows
   as held but does not record the hoard in `storagesCovered` (the token is unknown to `parsePlace`).
+- **Movement speed tiers (2026-12-06; the client's spells_us.txt movement effect, SPA 3, and the owner's /loc pairs
+  across his archives and live log).** Effect slots read `slot|3|base|limit|calc|max`; calc 101 = base + level / 2, 102 =
+  base + level, each capped at max. Spirit of Wolf (ids 278, 1776) `2|3|30|0|101|55`: +55% from level 50 (id 8245 caps
+  at 50). Scale of Wolf (424) +45..70. Spirit of Eagle (2517) +30..70; Flight of Eagles (3185) 65 cap 70. Selo's
+  Accelerando (717), Accelerating Chorus (2605) and Song of Travel (1750, 2007) `1|3|15|0|102|65`: +65% from level 50;
+  Song of Travel 1330 is a flat 65. Spirit of Cheetah (220, 7256) `6|3|75|0|102|115`: +115% at level 40 and up. Spirit
+  of the Shrew and Feral Pack (4054, 4058): flat +30. MOUNTS STATE NO SPEED: every Summon Horse / Holy Steed / Unholy
+  Steed row is one `1|113|1|0|100|0` slot (summon the mount), the bridles and drums in items.json carry only the click,
+  and the install's Resources has no horse table. So mount tiers come only from timing one. The owner's /loc pairs
+  (4 to 120 s apart, one zone, 5-200 u/s): on foot the steady ones read 38.1, 39.9, 43.3 (Aug 25) and 45.0 (Oct 23);
+  his fastest purchasable mount (his words; the log shows Bristly Boar Reins from the Marketplace) 64.2, 62.6, 63.8 across South Karana Dec 6
+  18:04-18:07. The run anchor `RUN_UPS` = 64.2 / 1.55 = 41.4 sits inside the on-foot pairs, so the top mount and SoW
+  read the same speed. No walking speed is stated anywhere; the many 4-12 u/s pairs are stop-start, not provably walks.
 - **A field export keeps the bank (2026-12-06, the owner's dump of Dec 6 19:51 taken in Lake Rathetear, bank window
   closed; his last "Welcome to my bank!" was 16:33 in another zone).** The file still listed the whole bank: `Bank1..24`
   with 672 items and 1,323 `Empty` slots, so the client writes the bank from its own memory of the last visit, open or

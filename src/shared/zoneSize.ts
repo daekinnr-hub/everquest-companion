@@ -3,22 +3,62 @@
 //
 // Owner, 2026-12-06, after timing South Karana end to end on his fastest purchasable mount (about 63
 // units a second, 3 1/2 minutes): "wow do we know how big each zone is?", then AC1: "Sure (mount
-// speed, walk speed, run speed)". The size is the zone map's drawn extent (MapData.bounds, the game's
-// own maps\*.txt, legend layer excluded); the zone line can sit a little past the last drawn line,
-// so a crossing is "about". The speeds are the player's own:
-//   run, mount  the engine's fastest /loc pair in each band (move_speeds.rs), kept per character so
-//               an older log's best is not lost when the live log rolls
-//   walk        the log cannot tell walking from a stop-start run, so the player marks a pair walked
-// A speed nobody measured shows "-", never a guess.
+// speed, walk speed, run speed)", then, rather than classifying his /loc pairs: "just show (walking,
+// running, SoW, SoC, Mount level 1, 2, 3, 4, bard speed, and SHD/PAL mount) or something I dunno, or
+// maybe just WALK / RUN / SoW / Mount level 1 / Mount level 4", and "no button though".
+//
+// The size is the zone map's drawn extent (MapData.bounds, the game's own maps\*.txt, legend layer
+// excluded); the zone line can sit a little past the last drawn line, so a crossing is "about". The
+// times are for FIXED SPEED TIERS (SPEED_TIERS below, each with its source; MEASURED.md "Movement
+// speed tiers"), plus the player's own fastest measured /loc pair (move_speeds.rs) as a last line.
+// A tier no data answers shows "-" with its reason, never a guess.
 
 import type { MapBounds } from './maps'
-import type { LoggedLoc, MoveSpeeds, SpeedSample } from './characterTypes'
+import type { MoveSpeeds, SpeedSample } from './characterTypes'
 
-export type MoveMode = 'walk' | 'run' | 'mount'
-export const MOVE_MODES: readonly MoveMode[] = ['walk', 'run', 'mount']
+/** The engine's two measured bands (move_speeds.rs). */
+export type MeasuredBand = 'run' | 'mount'
 
-/** The kept speeds of one character: the engine's bands plus a walk marked by hand. */
-export type KeptSpeeds = Partial<Record<MoveMode, SpeedSample>>
+/** The kept speeds of one character: the engine's fastest /loc pair per band. */
+export type KeptSpeeds = Partial<Record<MeasuredBand, SpeedSample>>
+
+/**
+ * One fixed speed tier: `ups` units a second, or null when no data answers it (then `why` says so).
+ * `basis` is the hover: where the number comes from.
+ */
+export interface SpeedTier {
+  key: string
+  label: string
+  ups: number | null
+  basis: string
+  /** shown in the collapsed "more" row */
+  more?: true
+}
+
+/**
+ * THE RUN ANCHOR. The game files state movement as a percentage over the base run, never the run itself, so it is
+ * measured: the owner's steady /loc pairs on foot read 38.1, 39.9 and 43.3 units a second (Aug 25) and his best mount
+ * pair 64.2 (Dec 6, South Karana), and 64.2 / 1.55 = 41.4 is the run the +55% tier implies. MEASURED.md.
+ */
+export const RUN_UPS = 41.4
+
+/** A tier `pct` per cent over the run anchor. */
+const over = (pct: number): number => RUN_UPS * (1 + pct / 100)
+
+/**
+ * The tiers, from the client's spells_us.txt movement effect (SPA 3, base, calc and cap read 2026-12-06) at caster
+ * level 50, and the owner's measured mount. A calc of 101 is base + level / 2 and 102 is base + level, each up to the
+ * cap. MEASURED.md "Movement speed tiers".
+ */
+export const SPEED_TIERS: readonly SpeedTier[] = [
+  { key: 'walk', label: 'Walk', ups: null, basis: 'No game file states the walking speed and the log cannot tell a walk from a stop-start run, so it is not shown.' },
+  { key: 'run', label: 'Run', ups: RUN_UPS, basis: `About ${RUN_UPS.toFixed(1)} units a second: measured on foot from /loc lines (38 to 43 a second).` },
+  { key: 'sow', label: 'SoW', ups: over(55), basis: 'Spirit of Wolf: +55% movement (spell file: 30% + level / 2, capped at 55%, so full from level 50).' },
+  { key: 'mount1', label: 'Mount L1', ups: null, basis: "Not known yet: no game file states a mount's speed (a mount spell only summons the horse). Time one with /loc and it can be added." },
+  { key: 'mount4', label: 'Mount L4', ups: 64.2, basis: 'About 64 units a second: the fastest purchasable mount, timed with /loc across South Karana (Dec 6, 2026).' },
+  { key: 'selo', label: "Selo's", ups: over(65), basis: "Selo's Accelerando: +65% movement (spell file: 15% + level, capped at 65%, so full from level 50).", more: true },
+  { key: 'soc', label: 'SoC', ups: over(115), basis: 'Spirit of Cheetah: +115% movement (spell file: 75% + level, capped at 115%). Short duration.', more: true }
+]
 
 export interface ZoneExtent {
   /** west to east, units */
@@ -44,6 +84,10 @@ export function crossingTime(units: number, ups: number | undefined): string | n
   return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`
 }
 
+/** The card's two rows: the five tiers the owner named, and the "more" fold. */
+export const SHORT_TIERS: readonly SpeedTier[] = SPEED_TIERS.filter((t) => t.more === undefined)
+export const MORE_TIERS: readonly SpeedTier[] = SPEED_TIERS.filter((t) => t.more === true)
+
 /** The kept speeds with the engine's newest bands folded in: the faster pair wins per band. */
 export function mergeSpeeds(kept: KeptSpeeds, served: MoveSpeeds | undefined): KeptSpeeds {
   let out = kept
@@ -54,18 +98,10 @@ export function mergeSpeeds(kept: KeptSpeeds, served: MoveSpeeds | undefined): K
   return out
 }
 
-/** Pairs closer than this or further apart say too little (the engine's window, move_speeds.rs). */
-const PAIR_MIN_MS = 2_000
-const PAIR_MAX_MS = 120_000
-
-/** The speed of the zone's last two logged /loc lines, or null when they are no usable pair. */
-export function lastPairSpeed(locs: readonly LoggedLoc[] | undefined): SpeedSample | null {
-  if (locs === undefined || locs.length < 2) return null
-  const [a, b] = locs.slice(-2)
-  const dt = b.ts - a.ts
-  if (dt < PAIR_MIN_MS || dt > PAIR_MAX_MS) return null
-  const ups = (Math.hypot(b.ns - a.ns, b.ew - a.ew) * 1000) / dt
-  return ups > 0 ? { ups, ts: b.ts } : null
+/** The player's fastest measured speed (either band), or null: the card's "You, measured" line. */
+export function fastestMeasured(speeds: KeptSpeeds): SpeedSample | null {
+  const all = [speeds.run, speeds.mount].filter((x): x is SpeedSample => x !== undefined)
+  return all.length === 0 ? null : all.reduce((a, b) => (b.ups > a.ups ? b : a))
 }
 
 /** The kept speeds as stored (JSON), dropping anything malformed. */
@@ -74,7 +110,7 @@ export function readKeptSpeeds(raw: string | null): KeptSpeeds {
   try {
     const o = JSON.parse(raw) as Record<string, unknown>
     const out: KeptSpeeds = {}
-    for (const mode of MOVE_MODES) {
+    for (const mode of ['run', 'mount'] as const) {
       const v = o[mode] as Partial<SpeedSample> | undefined
       if (v !== undefined && typeof v.ups === 'number' && v.ups > 0 && typeof v.ts === 'number') out[mode] = { ups: v.ups, ts: v.ts }
     }
@@ -87,11 +123,4 @@ export function readKeptSpeeds(raw: string | null): KeptSpeeds {
 /** localStorage key of one character's kept speeds. */
 export function keptSpeedsKey(character: string): string {
   return `eq.maps.moveSpeeds.${character}`
-}
-
-/** How to measure a speed nobody has measured yet (the "-"'s hover). */
-export const MEASURE_HOW: Record<MoveMode, string> = {
-  walk: 'Not measured: walk without stopping, type /loc, keep walking about 10 seconds, /loc again, then press "That was walking".',
-  run: 'Not measured: run without stopping, type /loc, keep running about 10 seconds, then /loc again.',
-  mount: 'Not measured: ride without stopping, type /loc, keep riding about 10 seconds, then /loc again.'
 }

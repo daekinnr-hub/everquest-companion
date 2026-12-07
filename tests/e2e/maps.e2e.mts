@@ -325,12 +325,23 @@ async function stepCanvas(page: Page): Promise<void> {
   )
 }
 
-/** 3b. THE ZONE'S SIZE AND CROSSING TIMES (owner, 2026-12-06, AC1: "Sure (mount speed, walk speed, run speed)"). */
+/** 3b. THE ZONE'S SIZE AND CROSSING TIMES (owner, 2026-12-06, AC1, then fixed tiers: "maybe just WALK / RUN / SoW /
+ *  Mount level 1 / Mount level 4", "no button though"). */
 async function stepZoneSize(page: Page): Promise<void> {
-  const text = (await textOf(page, '[data-testid="maps-zone-size"]')).replace(/\s+/g, ' ').trim()
+  const card = '[data-testid="maps-zone-size"]'
+  const text = (await textOf(page, card)).replace(/\s+/g, ' ').trim()
   check('the map shows the zone size in units (width × length)', /\d[\d,]* × \d[\d,]* units/.test(text), text)
-  // the fixture has no /loc pair: every speed is "-", never a guess
-  check('…and walk, run and mount crossing times, "-" with nothing measured', /walk -/.test(text) && /run -/.test(text) && /mount -/.test(text), text)
+  check(
+    '…and the five fixed tiers: Run, SoW and Mount L4 with a time, Walk and Mount L1 "-" (no game data)',
+    /Walk -/.test(text) && /Run \d+:\d\d/.test(text) && /SoW \d+:\d\d/.test(text) && /Mount L1 -/.test(text) && /Mount L4 \d+:\d\d/.test(text),
+    text
+  )
+  check('…with no button on the card', (await countOf(page, `${card} button`)) === 0, `${String(await countOf(page, `${card} button`))} buttons`)
+  // the fixture has no /loc pair, so no "You, measured" line
+  check('…and no "You, measured" line without a measured /loc pair', (await countOf(page, '[data-testid="maps-zone-size-mine"]')) === 0, text)
+  await page.click('[data-testid="maps-zone-size-more"]')
+  const more = (await textOf(page, card)).replace(/\s+/g, ' ').trim()
+  check(`"more" opens Selo's and SoC`,/Selo's \d+:\d\d/.test(more) && /SoC \d+:\d\d/.test(more), more)
 }
 
 /** 4. THE HEADER STATES THE ZONE, AND NAMES WHERE EACH LAYER CAME FROM. */
