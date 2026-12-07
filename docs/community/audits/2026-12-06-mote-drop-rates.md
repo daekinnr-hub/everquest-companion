@@ -118,26 +118,29 @@ everywhere.
 
 ## The rule the app uses (shared/moteDropTiers.ts)
 
-A mote or fragment tier's drop chance from a mob counts that mob's kills only in the difficulties
-where the tier drops:
-1. **A difficulty counts for a tier** when both logs together saw it drop there at least 3 times and
-   at least 0.5 per 1,000 kills. For a tier with no such difficulty, every difficulty it dropped in at
-   all counts.
-2. **The difficulties where that mob itself dropped it** count too, so a mob's own drop is never
-   divided by zero kills.
-3. **Tiers never seen in the logs** (Infinite) are assumed to drop where Superior does: D4 and DC-D4.
+Owner, 2026-12-06 (U1): "lets leave D2 out, and focus in same level, because it's a super small chance from
+lower, so MAJOR = D4, infinitesimal = D0, etc right?"
 
-Result (mote): Infinitesimal D0, D1, D4, DC-D0. Minor D0, D1, D3, D4, DC-D0, DC-D1. Lesser D1, D2,
-D3, D4, DC-D0, DC-D1, DC-D2. Plain D2, D3, D4, DC-D2, DC-D3. Major D3, D4, DC-D2, DC-D3, DC-D4. Greater
-D4, DC-D4. Superior D4, DC-D4. Grand and Ascendant D4, DC-D4 (by step 1's fallback).
-(Fragment): Infinitesimal D0. Minor D0. Major, Greater, Superior, Grand D4, DC-D4.
+1. **Each tier counts at its own difficulty only**, open world plus a Dungeon Crawl at that difficulty:
+   Infinitesimal D0, Minor D1, Lesser D2, plain D3, Major D4, and Greater, Superior, Grand, Ascendant
+   (and the never-seen Infinite) D4. Fragments follow the same rule by tier name.
+2. **Both sides of the chance**, drops and kills, count only there. A stray drop a tier away (Major at
+   D3, 4.3 per 1,000; the one D0 Major in The Plane of Sky) is left out together with its kills, so a
+   chance is never inflated by kills where the tier almost never drops.
+3. **Group kills count** (owner, 2026-12-06, U2: "every group member has their complete own loot
+   table"): a groupmate's kill is a full roll for the player, so K is every kill the kills module saw.
+
+The first build (same day) counted every difficulty that passed 3 drops and 0.5 per 1,000 kills, plus
+any difficulty where the mob itself dropped the tier; the owner's rule above replaced it.
+Known gap: Fragment of Minor Potential was seen only at D0 (2 drops, 0.1 per 1,000), so its D1 chance
+shows nothing until one drops at D1.
 
 ## Doubtful, or not settled by these logs
 
 - **Major in D2:** 1 open-world drop plus 3 in D2 crawls. Too few to say whether D2 can roll Major or
-  whether these were mislabelled zones. Not counted as a D2 drop.
+  whether these were mislabelled zones. Left out by the owner's rule (U1).
 - **D3's plain mote rate differs** between the players (30.7 against 9.4 per 1,000).
 - **Mob level inside D4** decides the tier (finding 4), but the app's per-mob drop chance needs no
   level rule: a mob that drops Major is a mob of the right level.
-- **Group kills:** a kill by a groupmate counts as a kill (the kills module's rule), but whether every
-  group member gets a mote roll isn't shown by these logs. A grouped player's chance may read low.
+- **Group kills:** settled by the owner (U2): "every group member has their complete own loot table",
+  so a groupmate's kill counts as a full roll.

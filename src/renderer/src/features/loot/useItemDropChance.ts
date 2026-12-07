@@ -38,6 +38,8 @@ export function useItemDropChance(item: string, looted: readonly LootEvent[]): D
     const cache = new Map<string, DropChance | undefined>()
     return (source: string) => {
       if (cache.has(source)) return cache.get(source)
+      // K is every kill the kills module saw, the group's kills too: owner, 2026-12-06, "every group member has
+      // their complete own loot table", so a groupmate's kill is a full roll for the player
       const c = dropChance(item, dropsBySource.get(source) ?? [], killsByKey.get(mobKey(source)))
       cache.set(source, c)
       return c
