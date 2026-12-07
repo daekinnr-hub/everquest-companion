@@ -9,6 +9,7 @@ import { backupNow, keepHistory, logArchiveStatus, refreshHistory, restoreNow, r
 import { autoArchiveCheck } from '../logArchive/autoArchive'
 import { refoldTrial } from '../logArchive/refoldActions'
 import { chatArchive, chatArchives } from '../logArchive/chatArchive'
+import { chatColors } from '../chatColors'
 
 export function registerLogArchiveIpc(): void {
   ipcMain.handle(IPC.logArchiveStatus, () => logArchiveStatus())
@@ -27,4 +28,5 @@ export function registerLogArchiveIpc(): void {
   )
   ipcMain.handle(IPC.chatArchives, () => chatArchives())
   ipcMain.handle(IPC.chatArchive, (_e, id: unknown) => chatArchive(typeof id === 'string' ? id : ''))
+  ipcMain.handle(IPC.chatColors, () => chatColors())
 }

@@ -6,7 +6,9 @@
  * to that player; a channel chip hides its channel; the profanity switch masks a word. The docked panel shows tells,
  * group and guild, not General, until General is picked; it closes and opens again. An item name in a message is a
  * link (T1). A message holding markup is
- * drawn as its text. The rules are tests/chatNoise.test.mts; the parser is the engine's chat_parse_tests.
+ * drawn as its text. The toolbar and the panel's head stay at the top (sticky); a left-out chip reads struck through;
+ * Hide mine drops your own lines; the panel searches by itself; a channel takes the game's colour (stock here: the
+ * fixture install has no eqclient.ini). The rules are tests/chatNoise.test.mts; the parser is the engine's chat_parse_tests.
  *
  * Run: `npm run test:e2e -- chat-tab`.
  */
@@ -85,6 +87,48 @@ async function whoChannelsAndProfanity(page: Page): Promise<void> {
   await page.click('[data-testid="chat-channel-chan:General"]')
 }
 
+const sticky = (page: Page, sel: string): Promise<string> =>
+  page.evaluate((s) => {
+    const el = document.querySelector(s)
+    return el === null ? 'missing' : getComputedStyle(el).position
+  }, sel)
+
+async function polish(page: Page): Promise<void> {
+  check('the toolbar stays at the top (sticky)', (await sticky(page, '[data-testid="chat-toolbar"]')) === 'sticky')
+  await page.click('[data-testid="chat-channel-chan:General"]')
+  const struck = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="chat-channel-chan:General"]')
+    return el === null ? null : { text: el.textContent ?? '', deco: getComputedStyle(el).textDecorationLine }
+  })
+  check('a left-out channel reads "not": a minus, struck through', struck !== null && struck.text.startsWith('−') && struck.deco.includes('line-through'), JSON.stringify(struck))
+  await page.click('[data-testid="chat-channel-chan:General"]')
+  await page.click('[data-testid="chat-hide-mine"] input')
+  const notMine = await settle(
+    () => tableMessages(page),
+    (m) => !has(m, 'omw, 2 min') && has(m, 'want a port?'),
+    { timeoutMs: 10_000 }
+  )
+  check('Hide mine drops the lines you wrote and keeps the rest', !has(notMine ?? [], 'omw, 2 min') && has(notMine ?? [], 'want a port?'), JSON.stringify(notMine))
+  await page.click('[data-testid="chat-hide-mine"] input')
+  const groupColor = await page.evaluate(() => {
+    const td = document.querySelector('[data-testid="chat-row"][data-channel="group"] td:nth-child(2)')
+    return td === null ? null : getComputedStyle(td).color
+  })
+  check('a channel takes the game’s colour (stock group cyan)', groupColor === 'rgb(0, 255, 255)', String(groupColor))
+}
+
+async function panelHeadAndSearch(page: Page): Promise<void> {
+  check('the panel’s chips and search stay at the top (sticky)', (await sticky(page, '[data-testid="chat-panel-head"]')) === 'sticky')
+  await page.fill('[data-testid="chat-panel-search"] input', 'port')
+  const found = await settle(
+    () => panelMessages(page),
+    (m) => m.length > 0 && !has(m, 'pull to the wall'),
+    { timeoutMs: 10_000 }
+  )
+  check('the panel searches by itself', has(found ?? [], 'want a port?') && has(found ?? [], 'port to Kedge') && !has(found ?? [], 'pull to the wall'), JSON.stringify(found))
+  await page.click('[data-testid="chat-panel-search-clear"]')
+}
+
 async function thePanel(page: Page): Promise<void> {
   const feed = await settle(
     () => panelMessages(page),
@@ -94,6 +138,7 @@ async function thePanel(page: Page): Promise<void> {
   check('the docked panel shows tells, group and guild', has(feed ?? [], 'omw, 2 min') && has(feed ?? [], 'pull to the wall') && has(feed ?? [], 'port to Kedge'), JSON.stringify(feed))
   check('…and not General', !has(feed ?? [], 'Kedge D0'), JSON.stringify(feed))
   check('…and a tell you sent names who it went to', has(feed ?? [], 'You → Kamas'), JSON.stringify(feed))
+  await panelHeadAndSearch(page)
   await page.click('[data-testid="chat-panel-channel-chan:General"]')
   const withGeneral = await settle(
     () => panelMessages(page),
@@ -177,6 +222,7 @@ async function main(): Promise<void> {
     await arrival(page)
     await noiseAndSearch(page)
     await whoChannelsAndProfanity(page)
+    await polish(page)
     await thePanel(page)
     await sortByTime(page)
     await page.screenshot({ path: 'test-results/chat-tab.png' })

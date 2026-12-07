@@ -17,6 +17,7 @@ import { useWindowedRows } from '../../lib/useWindowedRows'
 import { formatDateTime } from '../../lib/formatDate'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { useChatItemSpans } from './useChatItemSpans'
+import { useChannelColor } from './useChatColors'
 import type { ChatCol } from './chatSort'
 
 const ROW_HEIGHT = 30
@@ -31,22 +32,6 @@ const FIXED_ROW = {
     textOverflow: 'ellipsis'
   }
 } as const
-
-/** Each channel its in-game chat colour, muted for the dark theme (the mockup's palette). */
-const CHANNEL_COLOR: Record<string, string> = {
-  tell: '#d58cff',
-  group: '#6fb3ff',
-  guild: '#5fdc6a',
-  raid: '#ff9f5a',
-  say: '#e8e8ea',
-  ooc: '#5fd0c8',
-  shout: '#ff7a7a',
-  auction: '#5fdc6a'
-}
-
-export function channelColor(key: string): string {
-  return CHANNEL_COLOR[key] ?? '#7fd1a8'
-}
 
 /** The search hits of one piece of text, as text pieces (a hit is a <mark>). */
 function Highlighted({ text, q }: { text: string; q: string }): JSX.Element {
@@ -128,6 +113,8 @@ function PadRow({ height }: { height: number }): JSX.Element | null {
 const ChatTableRow = memo(function ChatTableRow({ row, q, clean, onWho }: { row: ChatRow; q: string; clean: boolean; onWho: (name: string) => void }): JSX.Element {
   const key = chatKey(row)
   const shown = clean ? maskProfanity(row.m) : row.m
+  // the game's own colour for the channel (eqclient.ini [TextColors], else stock: useChatColors.ts)
+  const channelColor = useChannelColor()
   return (
     <TableRow hover data-testid="chat-row" data-channel={key} sx={FIXED_ROW}>
       <TableCell sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>

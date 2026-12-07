@@ -94,6 +94,14 @@ export interface ChatQuery {
   q: string
   /** a player name, any case; '' for everyone */
   who: string
+  /** drop every line the player wrote (owner, 2026-12-06: "exclude buttons for my own messages ... maybe i want
+   *  to find people talking about this app not in my group or guild or whatever") */
+  hideMine?: boolean
+}
+
+/** A line the player wrote: their say, a tell they sent, their own line on any channel (the engine names them `You`). */
+export function isMine(r: Pick<ChatRow, 'w'>): boolean {
+  return r.w === 'You'
 }
 
 /** The rows a query keeps, in their own order. `texts` is `chatSearchText` per row, built once. */
@@ -103,6 +111,7 @@ export function filterChat(rows: readonly ChatRow[], texts: readonly string[], q
   const out: ChatRow[] = []
   rows.forEach((r, i) => {
     if (hidden.has(chatKey(r))) return
+    if (query.hideMine === true && isMine(r)) return
     if (query.q !== '' && !texts[i].includes(query.q)) return
     if (who !== '' && !chatPeople(r).some((p) => p.toLowerCase() === who)) return
     out.push(r)
@@ -125,10 +134,11 @@ export function highlightParts(text: string, q: string): { text: string; hit: bo
   return out
 }
 
-/** The docked panel's conversation: the rows on the picked channels, oldest first, the newest `limit`. */
-export function panelRows(rows: readonly ChatRow[], keys: readonly string[], limit: number): ChatRow[] {
+/** The docked panel's conversation: the rows on the picked channels, oldest first, the newest `limit`. `q`
+ *  (normalized) keeps only the rows whose words or names hold it: the panel's own search. */
+export function panelRows(rows: readonly ChatRow[], keys: readonly string[], limit: number, q = ''): ChatRow[] {
   const on = new Set(keys)
-  const kept = rows.filter((r) => on.has(chatKey(r)))
+  const kept = rows.filter((r) => on.has(chatKey(r)) && (q === '' || chatSearchText(r).includes(q)))
   kept.sort((a, b) => a.t - b.t || a.i - b.i)
   return kept.slice(-limit)
 }

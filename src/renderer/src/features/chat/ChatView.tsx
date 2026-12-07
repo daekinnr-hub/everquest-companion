@@ -31,6 +31,7 @@ import { ChatNoiseDialog } from './ChatNoiseDialog'
 import { CHAT_SORT, chatTie, chatValue } from './chatSort'
 import { useChatNoise, useChatPanel, useChatProfanity } from './chatPrefs'
 import { useChatSource } from './useChatSource'
+import { ChatColorsContext, useChatColorsFromGame } from './useChatColors'
 import { ChatSourcePicker } from './ChatSourcePicker'
 
 const NO_HIDDEN: string[] = []
@@ -45,10 +46,13 @@ function ChannelChips({ counts, hidden, onHidden }: { counts: readonly { key: st
           <TagChip
             key={c.key}
             size="clickable"
-            label={`${c.label} ${c.count.toLocaleString()}`}
+            label={on ? `${c.label} ${c.count.toLocaleString()}` : `− ${c.label} ${c.count.toLocaleString()}`}
             variant={on && c.count > 0 ? 'filled' : 'outlined'}
             disabled={c.count === 0}
             aria-pressed={on}
+            title={on ? `Click to leave out ${c.label}` : `${c.label} is left out: click to show it again`}
+            // a left-out channel reads as "not": struck through, so "not group, not guild" is plain to see
+            sx={on || c.count === 0 ? undefined : { textDecoration: 'line-through', opacity: 0.75 }}
             onClick={() => onHidden(on ? [...hidden, c.key] : hidden.filter((k) => k !== c.key))}
             data-testid={`chat-channel-${c.key}`}
           />
@@ -70,6 +74,8 @@ export default function ChatView(): JSX.Element {
   const [hidden, setHidden] = useFilterState<string[]>('chat', 'hidden', NO_HIDDEN)
   const [who, setWho] = useFilterState('chat', 'who', '')
   const [source, setSource] = useFilterState('chat', 'source', 'live')
+  const [hideMine, setHideMine] = useFilterState('chat', 'mine', false)
+  const colors = useChatColorsFromGame()
   const sort = useColumnSort(TABLE_SORT_KEYS.chat, CHAT_SORT)
   const deferredQ = normalizeQuery(useDeferredValue(query))
 
@@ -79,16 +85,20 @@ export default function ChatView(): JSX.Element {
   const texts = useMemo(() => quiet.rows.map(chatSearchText), [quiet])
   const counts = useMemo(() => chatKeyCounts(quiet.rows), [quiet])
   const shown = useMemo(() => {
-    const kept = filterChat(quiet.rows, texts, { hidden, q: deferredQ, who })
+    const kept = filterChat(quiet.rows, texts, { hidden, q: deferredQ, who, hideMine })
     return sortByColumn(kept, sort.sort, chatValue, chatTie)
-  }, [quiet, texts, hidden, deferredQ, who, sort.sort])
+  }, [quiet, texts, hidden, deferredQ, who, hideMine, sort.sort])
 
   const wide = useDockWide()
   const room = panel.open ? dockRoom(panel.layout, wide, window.innerWidth) : 0
 
   return (
+    <ChatColorsContext.Provider value={colors}>
     <ChatItemOpen.Provider value={setItem}>
       <Box sx={{ pr: `${String(room)}px` }} data-testid="chat-view">
+        {/* the picker, the search, the filters and the chips stay at the top while the page scrolls (owner,
+            2026-12-06: "these items need to always be at the top") */}
+        <Box data-testid="chat-toolbar" sx={{ position: 'sticky', top: 0, zIndex: 3, bgcolor: 'background.default', pb: 0.5 }}>
         <ChatSourcePicker list={list} source={source} onSource={setSource} reading={reading} failed={failed} />
         <Stack direction="row" useFlexGap spacing={1.5} sx={{ mb: 1, alignItems: 'center', flexWrap: 'wrap' }}>
           <SearchField
@@ -107,6 +117,7 @@ export default function ChatView(): JSX.Element {
             Noise filter
             {quiet.hidden > 0 ? ` (${quiet.hidden.toLocaleString()} hidden)` : ''}
           </Button>
+          <FormControlLabel control={<Switch size="small" checked={hideMine} onChange={(e) => setHideMine(e.target.checked)} data-testid="chat-hide-mine" />} label="Hide mine" />
           <FormControlLabel control={<Switch size="small" checked={clean} onChange={(e) => setClean(e.target.checked)} data-testid="chat-profanity" />} label="Profanity filter" />
           {!panel.open && (
             <Button size="small" startIcon={<ForumIcon />} onClick={() => setPanel({ ...panel, open: true })} data-testid="chat-panel-open">
@@ -120,11 +131,13 @@ export default function ChatView(): JSX.Element {
         <Box sx={{ mb: 1 }}>
           <ChannelChips counts={counts} hidden={hidden} onHidden={setHidden} />
         </Box>
+        </Box>
         <ChatTable rows={shown} sort={sort} q={deferredQ} clean={clean} onWho={setWho} />
         {panel.open && <ChatTellsPanel rows={quiet.rows} keys={counts} prefs={panel} onPrefs={setPanel} clean={clean} />}
         <ChatNoiseDialog open={noiseOpen} rules={rules} onRules={setRules} onClose={() => setNoiseOpen(false)} />
         {item !== null && <ItemDrillDown item={item} onClose={() => setItem(null)} />}
       </Box>
     </ChatItemOpen.Provider>
+    </ChatColorsContext.Provider>
   )
 }

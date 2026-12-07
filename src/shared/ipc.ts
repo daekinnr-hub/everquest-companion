@@ -1179,6 +1179,8 @@ export const IPC = {
   // archive's chat (arg: segment id), read from its cache or folded on demand.
   chatArchives: 'chat:archives',
   chatArchive: 'chat:archive',
+  // The Chat tab's channel colours: the game's own, from eqclient.ini [TextColors] (main/chatColors.ts).
+  chatColors: 'chat:colors',
 
   // ---- Send loot to the wiki's drop database (main/ipc/dropObs.ts; requirements/drop-db-submit.md) ----
   // renderer -> main. Each returns DropObsReply (shared/dropObs.ts) except the status read, which
