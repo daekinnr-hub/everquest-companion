@@ -125,7 +125,12 @@ impl LearnedStore {
     /// how many. The estimate reads from here (`respawn_places.rs pooled_gaps`) because the history
     /// forgets a place (a closed private instance, the 800-mob LRU) while this keeps what it taught.
     /// `floor` is 0 for every gap; a shared name's floor leaves two spawns' short gaps out.
-    pub fn pooled(&self, key: &str, same_zone: impl Fn(&str) -> bool, floor: i64) -> (Option<i64>, i64) {
+    pub fn pooled(
+        &self,
+        key: &str,
+        same_zone: impl Fn(&str) -> bool,
+        floor: i64,
+    ) -> (Option<i64>, i64) {
         let mut min: Option<i64> = None;
         let mut count: i64 = 0;
         for e in self.map.values() {
@@ -151,7 +156,9 @@ impl LearnedStore {
             .filter(|g| *g >= floor)
             .collect();
         gaps.sort_unstable();
-        let lowest = gaps.windows(AGREE_LEAST).find(|w| w[AGREE_LEAST - 1] - w[0] <= AGREE_WITHIN_MS)?[0];
+        let lowest = gaps
+            .windows(AGREE_LEAST)
+            .find(|w| w[AGREE_LEAST - 1] - w[0] <= AGREE_WITHIN_MS)?[0];
         (lowest >= AGREE_SUSPECT_UNDER_MS).then_some(lowest)
     }
 

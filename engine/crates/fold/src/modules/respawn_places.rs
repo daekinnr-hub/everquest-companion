@@ -109,7 +109,8 @@ impl RespawnModule {
             samples += above.clone().count() as i64;
             min = least(min, above.min());
         }
-        let (learned_min, learned_count) = self.learned.pooled(&h.key, |z| zone_base(z) == base, floor);
+        let (learned_min, learned_count) =
+            self.learned.pooled(&h.key, |z| zone_base(z) == base, floor);
         (least(min, learned_min), samples.max(learned_count))
     }
 

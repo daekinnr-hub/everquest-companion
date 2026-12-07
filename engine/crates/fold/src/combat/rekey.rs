@@ -44,13 +44,7 @@ impl EngineState {
     ///
     /// A stay before `since` is left alone, because summoned-pet names come round and that row
     /// was another pet's. `None` is a pet never seen acting unowned, which has no closed stay.
-    pub fn rekey_other(
-        &mut self,
-        name_key: &str,
-        to: &SourceRef,
-        why: &str,
-        since: Option<i64>,
-    ) {
+    pub fn rekey_other(&mut self, name_key: &str, to: &SourceRef, why: &str, since: Option<i64>) {
         if name_key.is_empty() || self.roster.admitted.contains(name_key) {
             return;
         }

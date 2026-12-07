@@ -18,7 +18,7 @@
 use crate::event::{Event, Kind};
 use crate::jsfn::item_base_name;
 use crate::knowledge::Knowledge;
-use crate::modules::gaps::marks::{marks_for, MarkSlot, FeedMarks};
+use crate::modules::gaps::marks::{marks_for, FeedMarks, MarkSlot};
 use crate::EqModule;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -47,12 +47,21 @@ pub const CONSIDER_FEED_DEDUPE_MS: i64 = 10_000;
 /// verbatim clause — never a guessed tier, and no numeric ordering, which the log does not state.
 const CONSIDER_DIFFICULTY_SHORT: &[(&str, &str)] = &[
     ("what would you like your tombstone to say?", "suicide"),
-    ("looks like it would wipe the floor with you!", "wipes the floor"),
+    (
+        "looks like it would wipe the floor with you!",
+        "wipes the floor",
+    ),
     ("it appears to be quite formidable.", "formidable"),
     ("looks like quite a gamble.", "a gamble"),
     ("looks kind of dangerous.", "dangerous"),
-    ("you would probably win this fight... it's not certain though.", "probably win"),
-    ("looks quite risky, but might be worth a try.", "worth a try"),
+    (
+        "you would probably win this fight... it's not certain though.",
+        "probably win",
+    ),
+    (
+        "looks quite risky, but might be worth a try.",
+        "worth a try",
+    ),
     ("looks kind of risky, but you might win.", "might win"),
     ("looks kind of risky... you might win.", "might win"),
     ("you could probably win this fight.", "likely win"),
@@ -164,7 +173,10 @@ impl EventFeedModule {
     /// A feed that reads its con and loot marks from the Gaps module holding the same slot.
     #[must_use]
     pub fn sharing(mark_slot: MarkSlot) -> Self {
-        Self { mark_slot, ..Self::default() }
+        Self {
+            mark_slot,
+            ..Self::default()
+        }
     }
 
     /// The feed pull seam — the ring as the module keeps it, oldest first. The view reverses it.
@@ -287,7 +299,11 @@ impl EventFeedModule {
                 .to_owned()
         };
         // Sold on loot: gone before a screenshot, so the mark says to keep the next one.
-        let sold = if ev.str("disposition") == Some("sold") { "auto-sold " } else { "" };
+        let sold = if ev.str("disposition") == Some("sold") {
+            "auto-sold "
+        } else {
+            ""
+        };
         let detail = if destroyed {
             Some("destroyed".to_owned())
         } else {
@@ -374,7 +390,8 @@ impl EqModule for EventFeedModule {
 
     fn install_knowledge(&mut self, k: &Arc<dyn Knowledge>) {
         let index = k.gap_index();
-        self.items = crate::modules::gaps_keys::ItemIndex::new(&index.item_pages).with_redirects(&index.item_redirects);
+        self.items = crate::modules::gaps_keys::ItemIndex::new(&index.item_pages)
+            .with_redirects(&index.item_redirects);
         self.knowledge = Some(Arc::clone(k));
     }
 }
@@ -487,8 +504,14 @@ mod tests {
         feed.on_event(&ev(&loot(1, "Black Lizard Talon")), true);
         let con = r#"{"kind":"consider","mob":"a lizardman forager","level":12,"seq":2,"ts":1787181767000,"raw":"x"}"#;
         feed.on_event(&ev(con), true);
-        let flagged: Vec<Value> = state(&feed).iter().map(|r| json!([r["title"], r["unknown"]])).collect();
-        assert_eq!(Value::Array(flagged), json!([["a lizardman forager", null]]));
+        let flagged: Vec<Value> = state(&feed)
+            .iter()
+            .map(|r| json!([r["title"], r["unknown"]]))
+            .collect();
+        assert_eq!(
+            Value::Array(flagged),
+            json!([["a lizardman forager", null]])
+        );
     }
 
     #[test]

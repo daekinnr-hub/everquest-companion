@@ -47,16 +47,9 @@ pub mod buffs_shapes;
 pub mod buffs_stats;
 pub mod buffs_view;
 pub mod character;
-/// `/pet inventory check`: the pet's equipped items, published on `character`.
-pub mod pet_gear;
-/// Your own pet summon casts, newest per line, published on `character` (the Pets tab's pet and rank).
-pub mod pet_summons;
 pub mod class_unlocks;
 pub mod combo;
 pub mod consider;
-/// `crawlKills`: the Dungeon Crawl kill counter, its runs and the rules for which kills count.
-pub mod crawl_kills;
-pub mod crawl_kills_rules;
 /// `crafting`: combines per item, crafting spans, merchant money, depot stock, and fishing and
 /// forage outcomes (fork #6).
 pub mod crafting;
@@ -67,6 +60,9 @@ pub mod crafting_money;
 pub mod crafting_spans;
 #[cfg(test)]
 mod crafting_tests;
+/// `crawlKills`: the Dungeon Crawl kill counter, its runs and the rules for which kills count.
+pub mod crawl_kills;
+pub mod crawl_kills_rules;
 pub mod event_feed;
 /// `factionLog`: every faction standing line and Factions dump receipt, so main never reads the log
 /// for them (fork #20).
@@ -101,6 +97,10 @@ pub mod met;
 pub mod npc_talk;
 pub mod observed_spell_ranks;
 pub mod output_files;
+/// `/pet inventory check`: the pet's equipped items, published on `character`.
+pub mod pet_gear;
+/// Your own pet summon casts, newest per line, published on `character` (the Pets tab's pet and rank).
+pub mod pet_summons;
 pub mod progression;
 pub mod progression_crawls;
 pub mod progression_ledger;

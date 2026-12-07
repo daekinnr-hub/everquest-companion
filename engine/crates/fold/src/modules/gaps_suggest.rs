@@ -66,7 +66,13 @@ impl Candidate {
     pub fn new(key: String, name: String, page: String) -> Self {
         let chars = key.chars().count();
         let words = key.split_whitespace().count();
-        Self { key, name, page, chars, words }
+        Self {
+            key,
+            name,
+            page,
+            chars,
+            words,
+        }
     }
 }
 
@@ -192,7 +198,13 @@ fn distance_within(a: &str, b: &str, bound: usize) -> Option<usize> {
 pub fn item_candidates(pages: &[(String, String)]) -> Vec<Candidate> {
     pages
         .iter()
-        .map(|(key, page)| Candidate::new(loose_key(&super::gaps_keys::item_gap_key(key)), page.clone(), page.clone()))
+        .map(|(key, page)| {
+            Candidate::new(
+                loose_key(&super::gaps_keys::item_gap_key(key)),
+                page.clone(),
+                page.clone(),
+            )
+        })
         .collect()
 }
 
@@ -203,7 +215,13 @@ pub fn spell_candidates() -> &'static [Candidate] {
         eqlog::spelldb::shared()
             .spells
             .iter()
-            .map(|s| Candidate::new(loose_key(&spell_gap_key(&s.name)), s.name.clone(), s.name.clone()))
+            .map(|s| {
+                Candidate::new(
+                    loose_key(&spell_gap_key(&s.name)),
+                    s.name.clone(),
+                    s.name.clone(),
+                )
+            })
             .collect()
     })
 }
@@ -218,16 +236,27 @@ mod tests {
         assert_eq!(single_edit("teir'dal", "tier'dal"), Edit::Transposition);
         assert_eq!(single_edit("egg sac", "egg sack"), Edit::InsertDelete);
         assert_eq!(single_edit("egg sack", "egg sac"), Edit::InsertDelete);
-        assert_eq!(single_edit("same", "same"), Edit::Substitution, "no edit reads as the strictest kind");
+        assert_eq!(
+            single_edit("same", "same"),
+            Edit::Substitution,
+            "no edit reads as the strictest kind"
+        );
     }
 
     #[test]
     fn a_transposition_counts_one_and_the_bound_cuts_the_work_short() {
-        assert_eq!(distance_within("teir'dal arcane insignia", "tier'dal arcane insignia", 2), Some(1));
+        assert_eq!(
+            distance_within("teir'dal arcane insignia", "tier'dal arcane insignia", 2),
+            Some(1)
+        );
         assert_eq!(distance_within("bone chips", "bone chops", 1), Some(1));
         assert_eq!(distance_within("bane chaps", "bone chips", 1), None);
         assert_eq!(distance_within("bane chaps", "bone chips", 2), Some(2));
-        assert_eq!(distance_within("a", "abcd", 2), None, "the length gap alone refuses it");
+        assert_eq!(
+            distance_within("a", "abcd", 2),
+            None,
+            "the length gap alone refuses it"
+        );
         assert_eq!(distance_within("same", "same", 1), Some(0));
     }
 }

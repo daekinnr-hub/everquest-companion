@@ -966,7 +966,9 @@ pub fn registered(deps: ClusterDeps) -> Registry {
     r.register(Box::new(modules::leveling::LevelingModule::new()));
     r.register(Box::new(modules::skills::SkillsModule::new()));
     r.register(Box::new(modules::crafting::CraftingModule::new()));
-    r.register(Box::new(modules::character::CharacterModule::new(character.clone())));
+    r.register(Box::new(modules::character::CharacterModule::new(
+        character.clone(),
+    )));
     r.register(Box::new(modules::output_files::OutputFilesModule::new()));
     r.register(Box::new(modules::spell_sets::SpellSetsModule::new()));
     r.register(Box::new(modules::item_tiers::ItemTiersModule::new()));
@@ -994,15 +996,24 @@ pub fn registered(deps: ClusterDeps) -> Registry {
     // for it: one decision, the Gaps module's, handed over in one slot cloned into both (`gaps_marks.rs`).
     let mark_slot = modules::gaps::marks::MarkSlot::default();
     // The quest log writes the player as `Soandso` and keeps refusals said to others (gaps_quest_log.rs).
-    r.register(Box::new(modules::gaps::GapsModule::for_log(mark_slot.clone(), &character)));
-    r.register(Box::new(modules::gaps_samples::KillFactionSamplesModule::new()));
+    r.register(Box::new(modules::gaps::GapsModule::for_log(
+        mark_slot.clone(),
+        &character,
+    )));
+    r.register(Box::new(
+        modules::gaps_samples::KillFactionSamplesModule::new(),
+    ));
     r.register(Box::new(modules::met::MetModule::new(met)));
     r.register(Box::new(modules::hails::HailsModule::new()));
-    r.register(Box::new(modules::crawl_kills::CrawlKillsModule::new(log_name)));
+    r.register(Box::new(modules::crawl_kills::CrawlKillsModule::new(
+        log_name,
+    )));
     r.register(Box::new(modules::faction_log::FactionLogModule::new()));
     r.register(Box::new(modules::quest_reads::QuestReadsModule::new()));
     r.register(Box::new(modules::npc_talk::NpcTalkModule::new()));
-    r.register(Box::new(modules::event_feed::EventFeedModule::sharing(mark_slot)));
+    r.register(Box::new(modules::event_feed::EventFeedModule::sharing(
+        mark_slot,
+    )));
     r
 }
 

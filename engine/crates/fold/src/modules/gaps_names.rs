@@ -56,7 +56,10 @@ impl MobNames {
     /// The wiki redirects that land on mob pages too (`GapIndex::mob_redirects`): known names.
     #[must_use]
     pub fn with_redirects(mut self, redirects: &[(String, String)]) -> Self {
-        self.redirects = redirects.iter().map(|(n, page)| (mob_loose(n), page.clone())).collect();
+        self.redirects = redirects
+            .iter()
+            .map(|(n, page)| (mob_loose(n), page.clone()))
+            .collect();
         self.pages = redirects.iter().map(|(_, page)| mob_loose(page)).collect();
         self
     }
@@ -65,7 +68,11 @@ impl MobNames {
     #[must_use]
     pub fn with_zone_splits(mut self, pages: &[String], splits: &[(String, Vec<String>)]) -> Self {
         let titled = |t: &str| t.ends_with(')') && t.contains(" (");
-        self.plain = pages.iter().filter(|p| !titled(p)).map(|p| mob_loose(p)).collect();
+        self.plain = pages
+            .iter()
+            .filter(|p| !titled(p))
+            .map(|p| mob_loose(p))
+            .collect();
         for (page, zones) in splits {
             let at = self.split_zones.entry(mob_loose(page)).or_default();
             at.extend(zones.iter().map(|z| zone_loose(z)));
@@ -77,7 +84,9 @@ impl MobNames {
     /// elsewhere wants a zone-titled page of its own.
     pub fn zone_titled(&self, name: &str) -> bool {
         let key = mob_loose(name);
-        !self.plain.contains(&key) && !self.redirects.contains_key(&key) && self.split_zones.contains_key(&key)
+        !self.plain.contains(&key)
+            && !self.redirects.contains_key(&key)
+            && self.split_zones.contains_key(&key)
     }
 
     /// [`Self::known`], except that a name known only through zone-titled pages is known in their
@@ -90,14 +99,17 @@ impl MobNames {
             return true;
         };
         let here = zone_loose(zone);
-        self.split_zones.get(&mob_loose(name)).is_some_and(|zones| zones.iter().any(|z| zone_matches(&here, z)))
+        self.split_zones
+            .get(&mob_loose(name))
+            .is_some_and(|zones| zones.iter().any(|z| zone_matches(&here, z)))
     }
 
     /// The page a mob name reaches only through a wiki redirect that is more than a respelling
     /// (`Hoptor Thaggelum` → `The Ghoul Lord`): a row to check, since a redirect can be wrong (owner,
     /// 2026-10-22). None for a name the catalog or the raid roster has as its own.
     pub fn via_redirect(&self, k: &dyn Knowledge, name: &str) -> Option<String> {
-        let own = |n: &str| self.loose.contains(&mob_loose(n)) || self.pages.contains(&mob_loose(n));
+        let own =
+            |n: &str| self.loose.contains(&mob_loose(n)) || self.pages.contains(&mob_loose(n));
         if own(name) || k.identity_keys(name).iter().any(|key| own(key)) {
             return None;
         }
@@ -108,7 +120,9 @@ impl MobNames {
     /// Known as the catalog spells it, as the roster aliases it, loosely, or as a known mob's pet.
     pub fn known(&self, k: &dyn Knowledge, name: &str) -> bool {
         let redirected = |n: &str| self.redirects.contains_key(&mob_loose(n));
-        self.spelled(k, name) || redirected(name) || (name.ends_with(" pet") && self.spelled(k, owner_of_pet(name)))
+        self.spelled(k, name)
+            || redirected(name)
+            || (name.ends_with(" pet") && self.spelled(k, owner_of_pet(name)))
     }
 
     /// The event feed's "no picture" mark for a conned name the catalog knows: its pages have none
@@ -175,12 +189,20 @@ fn zone_matches(here: &str, stated: &str) -> bool {
     if here == stated || here.contains(stated) || stated.contains(here) {
         return true;
     }
-    if ZONE_SHORT_FORMS.iter().any(|&(wiki, log)| (stated == wiki && here == log) || (stated == log && here == wiki)) {
+    if ZONE_SHORT_FORMS
+        .iter()
+        .any(|&(wiki, log)| (stated == wiki && here == log) || (stated == log && here == wiki))
+    {
         return true;
     }
-    const COMMON: [&str; 14] = ["north", "south", "east", "west", "northern", "southern", "eastern", "western", "greater", "lesser", "upper", "lower", "plane", "plains"];
+    const COMMON: [&str; 14] = [
+        "north", "south", "east", "west", "northern", "southern", "eastern", "western", "greater",
+        "lesser", "upper", "lower", "plane", "plains",
+    ];
     fn telling(z: &str) -> Vec<&str> {
-        z.split(' ').filter(|w| w.len() >= 5 && !COMMON.contains(w)).collect()
+        z.split(' ')
+            .filter(|w| w.len() >= 5 && !COMMON.contains(w))
+            .collect()
     }
     let a = telling(here);
     telling(stated).iter().any(|w| a.contains(w))
@@ -193,12 +215,16 @@ pub fn owner_of_pet(name: &str) -> &str {
 
 /// The EQ Legends Tutorial, where `a fragile pet` and `a rambunctious pet` are mobs by their whole names.
 pub fn is_tutorial_zone(zone: &str) -> bool {
-    zone.trim().eq_ignore_ascii_case("EverQuest Legends Tutorial")
+    zone.trim()
+        .eq_ignore_ascii_case("EverQuest Legends Tutorial")
 }
 
 /// The game's ability switch (`<player> begins casting Disable Ability.`): no spell, no page.
 pub fn no_spell(name: &str) -> bool {
-    matches!(name.trim(), "Use Ability" | "Enable Ability" | "Disable Ability")
+    matches!(
+        name.trim(),
+        "Use Ability" | "Enable Ability" | "Disable Ability"
+    )
 }
 
 /// The `Reward Chest` a Dungeon Crawl pays out of: no mob, and what it pays is no mob's drop, since
@@ -263,7 +289,10 @@ mod zone_tests {
         assert!(m("The Estate of Unrest", "Unrest"));
         assert!(m("Runnyeye Citadel", "Clan Runnyeye"));
         assert!(m("The Permafrost Caverns - Group", "Permafrost"));
-        assert!(!m("The Rathe Mountains", "The Warrens"), "the owner's kobold");
+        assert!(
+            !m("The Rathe Mountains", "The Warrens"),
+            "the owner's kobold"
+        );
         assert!(!m("The Rathe Mountains", "Lake Rathetear"));
         assert!(!m("Toxxulia Forest", "Greater Faydark"));
     }
@@ -278,10 +307,19 @@ mod zone_tests {
         assert!(m("The Ruins of Old Guk", "Lower Guk"));
         assert!(m("The City of Guk", "Upper Guk"));
         assert!(m("Gorge of King Xorbb", "Beholder's Maze"));
-        assert!(m("The Ruins of Old Guk 4 (Refined) [instance 2]", "Lower Guk"), "at any tier");
-        assert!(!m("The Northern Desert of Ro", "Southern Ro"), "the other Ro keeps its own page");
+        assert!(
+            m("The Ruins of Old Guk 4 (Refined) [instance 2]", "Lower Guk"),
+            "at any tier"
+        );
+        assert!(
+            !m("The Northern Desert of Ro", "Southern Ro"),
+            "the other Ro keeps its own page"
+        );
         assert!(!m("The City of Guk", "Lower Guk"), "the other Guk too");
-        assert!(!m("Ocean of Tears", "Southern Ro"), "the cyclops of another zone is not this page");
+        assert!(
+            !m("Ocean of Tears", "Southern Ro"),
+            "the cyclops of another zone is not this page"
+        );
     }
 }
 
@@ -291,7 +329,9 @@ mod pet_tests {
 
     #[test]
     fn generated_pet_names_are_not_mobs() {
-        for pet in ["Genekn", "Xasarn", "Genab", "Kaser", "Vabekn", "Zasann", "Zobektik", "Jonobtik"] {
+        for pet in [
+            "Genekn", "Xasarn", "Genab", "Kaser", "Vabekn", "Zasann", "Zobektik", "Jonobtik",
+        ] {
             assert!(is_pet_name(pet), "{pet} is a pet name");
             assert!(no_mob(pet), "{pet} is never a gap");
         }
@@ -299,7 +339,18 @@ mod pet_tests {
 
     #[test]
     fn other_names_are_left_alone() {
-        for other in ["Lowejak", "Toejam", "Gn", "Ker", "Gabber", "a gnoll", "Genekns", "genekn", "Hoptor", "Lord Nagafen"] {
+        for other in [
+            "Lowejak",
+            "Toejam",
+            "Gn",
+            "Ker",
+            "Gabber",
+            "a gnoll",
+            "Genekns",
+            "genekn",
+            "Hoptor",
+            "Lord Nagafen",
+        ] {
             assert!(!is_pet_name(other), "{other} is not a pet name");
         }
     }

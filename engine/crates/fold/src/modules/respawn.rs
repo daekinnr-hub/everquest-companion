@@ -220,7 +220,10 @@ impl RespawnPrefs {
                 .filter(|s| s.is_finite())
                 .map(|s| s as i64)
                 .filter(|s| (MIN_SEC..=MAX_SEC).contains(s));
-            let shared_name = w.get("sharedName").and_then(Value::as_bool).unwrap_or(false);
+            let shared_name = w
+                .get("sharedName")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             watches.push(RespawnWatchPref {
                 display: if display.is_empty() {
                     key.clone()
@@ -540,10 +543,22 @@ impl RespawnModule {
         let wiki_ms = wiki_row.and_then(|w| w.seconds).map(|s| s * 1000);
         // A shared name's short gaps are two spawns mixed (owner, 2026-11-09): only the gaps of ten
         // minutes or more count, and the lowest of those is the estimate.
-        let (min_gap_ms, samples) = if watch.shared_name { self.pooled_gaps_above(h, SHARED_NAME_FLOOR_MS) } else { self.pooled_gaps(h) };
+        let (min_gap_ms, samples) = if watch.shared_name {
+            self.pooled_gaps_above(h, SHARED_NAME_FLOOR_MS)
+        } else {
+            self.pooled_gaps(h)
+        };
         // Three agreeing gaps beat a longer wiki time (fork #8); a shared name's short gaps stay out.
-        let agreed_ms = self.agreed_gap(h, if watch.shared_name { SHARED_NAME_FLOOR_MS } else { 0 });
-        let (estimate_ms, source) = resolve_respawn(custom_ms, min_gap_ms, samples, floor_of(wiki_ms, agreed_ms));
+        let agreed_ms = self.agreed_gap(
+            h,
+            if watch.shared_name {
+                SHARED_NAME_FLOOR_MS
+            } else {
+                0
+            },
+        );
+        let (estimate_ms, source) =
+            resolve_respawn(custom_ms, min_gap_ms, samples, floor_of(wiki_ms, agreed_ms));
         let base = base_of(h);
         let mut row = RespawnRow {
             id: format!("{}::{}", id_key(&h.zone), h.key),

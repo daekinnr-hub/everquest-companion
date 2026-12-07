@@ -350,7 +350,13 @@ fn count_into(into: &mut JsMap<RoundLaneTally>, g: &CollapsedRound) {
 
 /// [`count_into`] by parts, so the one-lane flush can count without first copying the lane into a
 /// `CollapsedRound`.
-fn count_lane(into: &mut JsMap<RoundLaneTally>, verb: &str, skill: &str, swings: usize, targets: i64) {
+fn count_lane(
+    into: &mut JsMap<RoundLaneTally>,
+    verb: &str,
+    skill: &str,
+    swings: usize,
+    targets: i64,
+) {
     let lane = into.get_or_insert_with(verb, || new_lane(verb, skill));
     if lane.skill != skill {
         lane.skill = skill.to_string();

@@ -28,7 +28,9 @@ pub fn merchant_of<'a>(ev: &'a Event) -> Option<(&'a str, &'static str)> {
         // A sell offer (`X told you, 'I'll give you …`) shows a merchant too (owner, 2026-10-20).
         Kind::Unknown => {
             let text = message_text_of(ev.raw());
-            let quote = text.split_once(" told you, 'That'll be ").map(|(n, _)| (n, "quoted"));
+            let quote = text
+                .split_once(" told you, 'That'll be ")
+                .map(|(n, _)| (n, "quoted"));
             quote.or_else(|| offer_of(text).map(|o| (o.merchant, "appraised")))
         }
         _ => None,
@@ -224,7 +226,10 @@ mod tests {
         let sold =
             ev(r#"{"kind":"coin","source":"vendor","npc":"Zok Zribb","ts":1,"seq":1,"raw":"x"}"#);
         assert_eq!(merchant_of(&sold), Some(("Zok Zribb", "sold")));
-        let offer = line("Klok Koglin told you, 'I'll give you 3 copper per Rat Ear'", 1);
+        let offer = line(
+            "Klok Koglin told you, 'I'll give you 3 copper per Rat Ear'",
+            1,
+        );
         assert_eq!(merchant_of(&offer), Some(("Klok Koglin", "appraised")));
         assert_eq!(merchant_of(&line("Soandso tells you, 'hi'", 1)), None);
     }
@@ -270,7 +275,10 @@ mod tests {
             ]
         );
         assert_eq!(served[1]["adjust"], -20, "the amount a line stated is kept");
-        assert!(served[0].get("adjust").is_none(), "a capped line states none");
+        assert!(
+            served[0].get("adjust").is_none(),
+            "a capped line states none"
+        );
         assert_eq!(served[0]["raised"], true, "but a capped better is a raise");
         assert_eq!(served[1]["raised"], false);
     }
@@ -279,8 +287,15 @@ mod tests {
     fn every_stated_amount_is_served_with_its_count_so_two_logs_can_be_weighed() {
         let mut k = KillFactions::default();
         let mut kill = |text: &str, ts: i64| {
-            k.line(&line(&format!("Your faction standing with Gem Choppers {text}"), ts));
-            k.death(&death("You have slain a guard!", ts), "a guard", Some("Ak'Anon"));
+            k.line(&line(
+                &format!("Your faction standing with Gem Choppers {text}"),
+                ts,
+            ));
+            k.death(
+                &death("You have slain a guard!", ts),
+                "a guard",
+                Some("Ak'Anon"),
+            );
         };
         for i in 0..369 {
             kill("has been adjusted by -5.", i * 10_000);
@@ -291,24 +306,39 @@ mod tests {
         let served = k.serve();
         assert_eq!(served[0]["n"], 371);
         assert_eq!(served[0]["adjust"], -5, "the amount most lines stated");
-        assert_eq!(served[0]["adjusts"], serde_json::json!([[-5, 369], [-4, 1]]));
+        assert_eq!(
+            served[0]["adjusts"],
+            serde_json::json!([[-5, 369], [-4, 1]])
+        );
         assert_eq!(served[0]["raised"], false);
     }
 
     #[test]
     fn a_pair_with_no_stated_amount_serves_no_counts_and_a_tie_goes_to_the_larger_hit() {
         let mut k = KillFactions::default();
-        k.line(&line("Your faction standing with Pests could not possibly get any worse.", 1_000));
+        k.line(&line(
+            "Your faction standing with Pests could not possibly get any worse.",
+            1_000,
+        ));
         k.death(&death("You have slain a rat!", 1_000), "a rat", None);
         for (by, ts) in [(-4, 20_000), (-5, 30_000)] {
-            k.line(&line(&format!("Your faction standing with Snakes has been adjusted by {by}."), ts));
+            k.line(&line(
+                &format!("Your faction standing with Snakes has been adjusted by {by}."),
+                ts,
+            ));
             k.death(&death("You have slain a snake!", ts), "a snake", None);
         }
         let served = k.serve();
-        assert!(served[0].get("adjusts").is_none(), "a capped line states none");
+        assert!(
+            served[0].get("adjusts").is_none(),
+            "a capped line states none"
+        );
         assert_eq!(served[1]["adjust"], -5);
         assert_eq!(served[1]["adjusts"], serde_json::json!([[-5, 1], [-4, 1]]));
-        assert!(served[0].get("zones").is_none(), "no kill had a zone: none is served");
+        assert!(
+            served[0].get("zones").is_none(),
+            "no kill had a zone: none is served"
+        );
     }
 
     /// Owner, 2026-11-28: the Warrens kobolds' Clan Kolbok is no Rathe Mountains kobold's. A pair
@@ -317,12 +347,19 @@ mod tests {
     fn each_zone_keeps_its_own_kills_amounts_and_direction() {
         let mut k = KillFactions::default();
         let mut kill = |text: &str, ts: i64, zone: Option<&str>| {
-            k.line(&line(&format!("Your faction standing with Clan Kolbok {text}"), ts));
+            k.line(&line(
+                &format!("Your faction standing with Clan Kolbok {text}"),
+                ts,
+            ));
             k.death(&death("You have slain a kobold!", ts), "a kobold", zone);
         };
         kill("has been adjusted by -5.", 1_000, Some("The Warrens"));
         kill("has been adjusted by -5.", 10_000, Some("The Warrens"));
-        kill("could not possibly get any worse.", 20_000, Some("The Rathe Mountains"));
+        kill(
+            "could not possibly get any worse.",
+            20_000,
+            Some("The Rathe Mountains"),
+        );
         kill("has been adjusted by -3.", 30_000, None);
         let served = k.serve();
         assert_eq!(served[0]["n"], 4);

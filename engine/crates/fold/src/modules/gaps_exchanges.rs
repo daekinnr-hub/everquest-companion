@@ -55,7 +55,11 @@ impl Exchange {
     fn push(&mut self, who: &str, text: &str, ts: i64) {
         self.end_ms = ts;
         if self.talk.len() < LINE_CAP && !self.talk.iter().any(|t| t.who == who && t.text == text) {
-            self.talk.push(Talk { who: who.to_string(), text: text.to_string(), ms: ts });
+            self.talk.push(Talk {
+                who: who.to_string(),
+                text: text.to_string(),
+                ms: ts,
+            });
         }
     }
 }
@@ -68,12 +72,18 @@ pub struct Exchanges {
 impl Exchanges {
     /// The open visit with `npc`, while it is still going.
     fn open_for(&mut self, npc: &str, ts: i64) -> Option<&mut Exchange> {
-        self.list.iter_mut().rev().find(|e| e.open && e.npc == npc && ts - e.end_ms <= QUIET_MS)
+        self.list
+            .iter_mut()
+            .rev()
+            .find(|e| e.open && e.npc == npc && ts - e.end_ms <= QUIET_MS)
     }
 
     /// The open visit spoken in last, within `ms`.
     fn latest(&mut self, ts: i64, ms: i64) -> Option<&mut Exchange> {
-        self.list.iter_mut().filter(|e| e.open && ts - e.end_ms <= ms).max_by_key(|e| e.end_ms)
+        self.list
+            .iter_mut()
+            .filter(|e| e.open && ts - e.end_ms <= ms)
+            .max_by_key(|e| e.end_ms)
     }
 
     fn open(&mut self, npc: &str, ts: i64, zone: Option<&str>, at: &str) -> &mut Exchange {
@@ -81,7 +91,18 @@ impl Exchanges {
             self.list.pop_front();
         }
         let id = format!("{npc}@{ts}");
-        let e = Exchange { id, npc: npc.to_string(), zone: zone.map(str::to_string), at: at.to_string(), start_ms: ts, end_ms: ts, talk: Vec::new(), offered: Vec::new(), given: Vec::new(), open: true };
+        let e = Exchange {
+            id,
+            npc: npc.to_string(),
+            zone: zone.map(str::to_string),
+            at: at.to_string(),
+            start_ms: ts,
+            end_ms: ts,
+            talk: Vec::new(),
+            offered: Vec::new(),
+            given: Vec::new(),
+            open: true,
+        };
         self.list.push_back(e);
         self.list.back_mut().expect("just pushed")
     }
@@ -98,7 +119,14 @@ impl Exchanges {
 
     /// An NPC's line. `opens`: a `[keyword]` line or an answer to the player's hail, which starts a
     /// visit; any other line only joins one already going.
-    pub fn npc_line(&mut self, npc: &str, said: &str, ts: i64, at: (Option<&str>, &str), opens: bool) {
+    pub fn npc_line(
+        &mut self,
+        npc: &str,
+        said: &str,
+        ts: i64,
+        at: (Option<&str>, &str),
+        opens: bool,
+    ) {
         if self.open_for(npc, ts).is_none() && opens {
             self.open(npc, ts, at.0, at.1);
         }
@@ -150,18 +178,26 @@ impl super::QuestLogs {
             return;
         }
         let keyword = said.contains('[') || self.keyword_speakers.contains(name);
-        let answered = self.addressed.as_ref().is_some_and(|(n, t)| n == name && ts - t <= HAIL_ANSWER_MS);
+        let answered = self
+            .addressed
+            .as_ref()
+            .is_some_and(|(n, t)| n == name && ts - t <= HAIL_ANSWER_MS);
         if is_player_shaped_name(name) && !keyword && !answered {
             return;
         }
         let said = self.scrub(said);
         self.threads.npc(name, &said, ts);
-        self.talks.npc_line(name, &said, ts, at, said.contains('[') || answered);
+        self.talks
+            .npc_line(name, &said, ts, at, said.contains('[') || answered);
     }
 
     /// The visits no task step falls in, oldest first: what a quest the player names is made of.
     pub fn served_talks(&self) -> Vec<&Exchange> {
         let steps: Vec<&Step> = self.quests.values().flat_map(|q| q.steps.iter()).collect();
-        self.talks.served(move |e| steps.iter().any(|s| e.covers(s.npc.as_deref(), s.ts, AFTER_MS)))
+        self.talks.served(move |e| {
+            steps
+                .iter()
+                .any(|s| e.covers(s.npc.as_deref(), s.ts, AFTER_MS))
+        })
     }
 }

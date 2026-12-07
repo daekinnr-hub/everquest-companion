@@ -32,7 +32,10 @@ impl QuestGivers {
     pub fn new(index: &GapIndex) -> Self {
         let mut mobs: HashMap<String, QuestGaps> = HashMap::new();
         for (name, page, quests) in &index.mob_quest_gaps {
-            mobs.entry(mob_key(name)).or_insert_with(|| QuestGaps { page: page.clone(), quests: quests.clone() });
+            mobs.entry(mob_key(name)).or_insert_with(|| QuestGaps {
+                page: page.clone(),
+                quests: quests.clone(),
+            });
         }
         Self { mobs }
     }
@@ -41,7 +44,14 @@ impl QuestGivers {
 impl GapsModule {
     /// A known mob met whose page lacks a quest it gives: a Mobs row for it, the gaps on the row.
     /// True when a row changed.
-    pub(super) fn quest_gap(&mut self, domain: Domain, key: &str, name: &str, kind: &'static str, ev: &Event) -> bool {
+    pub(super) fn quest_gap(
+        &mut self,
+        domain: Domain,
+        key: &str,
+        name: &str,
+        kind: &'static str,
+        ev: &Event,
+    ) -> bool {
         if domain != Domain::Mob {
             return false;
         }

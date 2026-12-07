@@ -138,8 +138,17 @@ fn coin_each(coin: &str, copper: i64, count: i64) -> Option<String> {
         return None;
     }
     let each = copper / count;
-    let parts = [(each / 1000, "platinum"), (each / 100 % 10, "gold"), (each / 10 % 10, "silver"), (each % 10, "copper")];
-    let words: Vec<String> = parts.iter().filter(|(n, _)| *n > 0).map(|(n, w)| format!("{n} {w}")).collect();
+    let parts = [
+        (each / 1000, "platinum"),
+        (each / 100 % 10, "gold"),
+        (each / 10 % 10, "silver"),
+        (each % 10, "copper"),
+    ];
+    let words: Vec<String> = parts
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, w)| format!("{n} {w}"))
+        .collect();
     Some(words.join(" "))
 }
 
@@ -182,7 +191,13 @@ impl Details {
 
     /// A merchant's offer for the item (`record` kept its line). The zone is the offer's, not
     /// the item's: a sale says where it went, not where it came from. True: the row moved.
-    pub fn offer(&mut self, o: &Offer, standing: Option<&str>, zone: Option<&str>, last: &str) -> bool {
+    pub fn offer(
+        &mut self,
+        o: &Offer,
+        standing: Option<&str>,
+        zone: Option<&str>,
+        last: &str,
+    ) -> bool {
         self.offers.add(o, standing, zone, last);
         true
     }
@@ -205,7 +220,8 @@ impl Details {
 
     /// A later disposal of the name — the disposition and the line, nothing placing it anywhere.
     pub fn disposal(&mut self, ev: &Event) {
-        self.dispositions.add(ev.str("disposition").unwrap_or_default());
+        self.dispositions
+            .add(ev.str("disposition").unwrap_or_default());
         self.sample(ev);
     }
 
@@ -222,7 +238,8 @@ impl Details {
                 // A chest payout is still looted, but the chest is no source (`is_reward_chest`).
                 let source = ev.str("source").filter(|s| !is_reward_chest(s));
                 self.sources.add(source.unwrap_or_default());
-                self.dispositions.add(ev.str("disposition").unwrap_or_default());
+                self.dispositions
+                    .add(ev.str("disposition").unwrap_or_default());
                 if let Some((coin, copper)) = price_of(ev.raw(), " and sold it for ") {
                     if let Some(each) = coin_each(&coin, copper, ev.int("count").unwrap_or(1)) {
                         self.sales.add(&each);
@@ -244,7 +261,9 @@ impl Details {
     fn mob(&mut self, ev: &Event) {
         match ev.kind_of() {
             // An item at any tier is one item (owner, 2026-10-19).
-            Kind::Loot => self.drops.add(&item_base_name(ev.str("item").unwrap_or_default())),
+            Kind::Loot => self
+                .drops
+                .add(&item_base_name(ev.str("item").unwrap_or_default())),
             Kind::Consider => {
                 let level = ev.int("level").unwrap_or_default();
                 let faction = ev.str("faction").unwrap_or_default();
@@ -355,7 +374,11 @@ impl Serialize for Details {
         // Every name past the cap: the tab's zone filter reads `zones`, a page's `|foraged` lists
         // every forage zone, and a page's `level` is the lowest to the highest /con (the capped
         // entries drop the readings seen least, which are the ends of the range).
-        for (name, tally) in [("zones", &self.zones), ("forageZones", &self.forage_zones), ("cons", &self.cons)] {
+        for (name, tally) in [
+            ("zones", &self.zones),
+            ("forageZones", &self.forage_zones),
+            ("cons", &self.cons),
+        ] {
             if let Some(list) = out.get_mut(name) {
                 let mut all: Vec<&String> = tally.0.keys().collect();
                 all.sort();
@@ -365,7 +388,10 @@ impl Serialize for Details {
         if let Some(v) = self.offers.serve() {
             out.insert("offers".to_string(), v);
         }
-        let sums = [("salesCopper", self.sales_copper), ("paidCopper", self.paid_copper)];
+        let sums = [
+            ("salesCopper", self.sales_copper),
+            ("paidCopper", self.paid_copper),
+        ];
         for (name, copper) in sums {
             if copper > 0 {
                 out.insert(name.to_string(), json!(copper));

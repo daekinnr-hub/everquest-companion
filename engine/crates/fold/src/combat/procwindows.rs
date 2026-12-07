@@ -174,7 +174,10 @@ impl WindowAccum {
                 }
             }
         }
-        let w = self.windows.get_mut(&key).expect("present or just inserted");
+        let w = self
+            .windows
+            .get_mut(&key)
+            .expect("present or just inserted");
         if present {
             // A state can turn on mid-window; the set is a union over the window, not a snapshot.
             for k in active {

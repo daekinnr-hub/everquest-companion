@@ -61,7 +61,12 @@ fn sold_item(ev: &Event) -> String {
     }
     ev.raw()
         .rsplit_once(" for the ")
-        .map(|(_, item)| item.trim_end_matches('.').trim_end_matches("(s)").trim().to_string())
+        .map(|(_, item)| {
+            item.trim_end_matches('.')
+                .trim_end_matches("(s)")
+                .trim()
+                .to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -80,14 +85,20 @@ impl Ledger {
                 .raw()
                 .split_once(" sold it for ")
                 .and_then(|(_, price)| copper_in(price)),
-            Kind::PlayerDeath => return self.push_death(ev.ts(), ev.str("killer").unwrap_or_default()),
+            Kind::PlayerDeath => {
+                return self.push_death(ev.ts(), ev.str("killer").unwrap_or_default())
+            }
             _ => return false,
         };
         match copper {
             Some(c) if c > 0 => {
                 self.coin_ts.push(ev.ts());
                 self.coin_copper.push(c);
-                self.coin_sold.push(if ev.kind_of() == Kind::Coin { sold_item(ev) } else { String::new() });
+                self.coin_sold.push(if ev.kind_of() == Kind::Coin {
+                    sold_item(ev)
+                } else {
+                    String::new()
+                });
                 true
             }
             _ => false,

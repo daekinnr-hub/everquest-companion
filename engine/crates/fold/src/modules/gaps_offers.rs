@@ -37,7 +37,9 @@ pub struct Offer<'a> {
 pub fn offer_of(text: &str) -> Option<Offer<'_>> {
     let (merchant, rest) = text.split_once(" told you, 'I'll give you ")?;
     // The coin never holds ` for the ` or ` per `, so the first one ends it; an item may hold either.
-    let whole = rest.strip_suffix(".'").and_then(|r| r.split_once(" for the "));
+    let whole = rest
+        .strip_suffix(".'")
+        .and_then(|r| r.split_once(" for the "));
     let (coin, item, per) = match whole {
         Some((coin, item)) => (coin, item, false),
         None => {
@@ -50,7 +52,13 @@ pub fn offer_of(text: &str) -> Option<Offer<'_>> {
         // The whole clause must be coin: an item name never leaks into the price.
         _ => coin_of(coin).filter(|(c, _)| c == coin)?,
     };
-    (!merchant.is_empty() && !item.is_empty()).then_some(Offer { merchant, item, coin, copper, per })
+    (!merchant.is_empty() && !item.is_empty()).then_some(Offer {
+        merchant,
+        item,
+        coin,
+        copper,
+        per,
+    })
 }
 
 /// The last /con rung of every name conned (`ally`, `indifferent`…): an offer's standing.
@@ -92,10 +100,24 @@ pub struct Offers(Vec<OfferSeen>);
 
 impl Offers {
     pub fn add(&mut self, o: &Offer, standing: Option<&str>, zone: Option<&str>, last: &str) {
-        let same = |s: &OfferSeen| s.merchant == o.merchant && s.copper == o.copper && s.per == o.per && s.standing.as_deref() == standing;
+        let same = |s: &OfferSeen| {
+            s.merchant == o.merchant
+                && s.copper == o.copper
+                && s.per == o.per
+                && s.standing.as_deref() == standing
+        };
         let mut seen = match self.0.iter().position(same) {
             Some(at) => self.0.remove(at),
-            None => OfferSeen { merchant: o.merchant.to_string(), coin: o.coin.clone(), copper: o.copper, per: o.per, standing: standing.map(str::to_string), n: 0, last: String::new(), zone: None },
+            None => OfferSeen {
+                merchant: o.merchant.to_string(),
+                coin: o.coin.clone(),
+                copper: o.copper,
+                per: o.per,
+                standing: standing.map(str::to_string),
+                n: 0,
+                last: String::new(),
+                zone: None,
+            },
         };
         seen.n += 1;
         seen.last = last.to_string();
@@ -135,9 +157,21 @@ mod tests {
     #[test]
     fn both_shapes_and_every_coin_subset_read_off_the_real_lines() {
         let whole = "Klok Koglin told you, 'I'll give you 1 platinum 1 gold 4 silver 3 copper for the Fungus Spores.'";
-        assert_eq!(offer(whole), Some(("Klok Koglin".into(), "Fungus Spores".into(), 1143, false)));
-        let per = "Klok Koglin told you, 'I'll give you 5 silver 7 copper per Pristine Lizard Scale'";
-        assert_eq!(offer(per), Some(("Klok Koglin".into(), "Pristine Lizard Scale".into(), 57, true)));
+        assert_eq!(
+            offer(whole),
+            Some(("Klok Koglin".into(), "Fungus Spores".into(), 1143, false))
+        );
+        let per =
+            "Klok Koglin told you, 'I'll give you 5 silver 7 copper per Pristine Lizard Scale'";
+        assert_eq!(
+            offer(per),
+            Some((
+                "Klok Koglin".into(),
+                "Pristine Lizard Scale".into(),
+                57,
+                true
+            ))
+        );
         let coins = [
             ("3 copper per Tuft of Black Bear Fur'", 3),
             ("1 gold 9 silver per Polar Bear Skin'", 190),
@@ -149,20 +183,33 @@ mod tests {
             assert_eq!(offer_of(&line).map(|o| o.copper), Some(copper), "{line}");
         }
         let o = offer_of(whole).expect("an offer");
-        assert_eq!(o.coin, "1 platinum 1 gold 4 silver 3 copper", "the coin as printed");
+        assert_eq!(
+            o.coin, "1 platinum 1 gold 4 silver 3 copper",
+            "the coin as printed"
+        );
     }
 
     #[test]
     fn odd_names_nothing_and_lines_that_are_no_offer() {
         let nothing = "Klok Koglin told you, 'I'll give you absolutely nothing for the Kelin`s Seven Stringed Lute +4.'";
         let o = offer_of(nothing).expect("an offer of nothing");
-        assert_eq!((o.item, o.copper, o.coin.as_str()), ("Kelin`s Seven Stringed Lute +4", 0, "nothing"));
+        assert_eq!(
+            (o.item, o.copper, o.coin.as_str()),
+            ("Kelin`s Seven Stringed Lute +4", 0, "nothing")
+        );
         let apostrophe = "Elder Jantiz told you, 'I'll give you 4 platinum 5 gold 6 copper for the Noble's Robes +4.'";
-        assert_eq!(offer_of(apostrophe).map(|o| o.item), Some("Noble's Robes +4"));
+        assert_eq!(
+            offer_of(apostrophe).map(|o| o.item),
+            Some("Noble's Robes +4")
+        );
         let period = "Klok Koglin told you, 'I'll give you 2 silver per Mr. T's Snack'";
         assert_eq!(offer_of(period).map(|o| o.item), Some("Mr. T's Snack"));
         let dotted = "Klok Koglin told you, 'I'll give you 2 silver for the Wand of St..'";
-        assert_eq!(offer_of(dotted).map(|o| o.item), Some("Wand of St."), "only the line's own full stop goes");
+        assert_eq!(
+            offer_of(dotted).map(|o| o.item),
+            Some("Wand of St."),
+            "only the line's own full stop goes"
+        );
         for no in [
             "Murga told you, 'That'll be 5 silver 3 copper per Tunic Pattern.'",
             "Kamas tells you, 'I'll give you 5 platinum for the Gold Ring.'",
@@ -177,14 +224,33 @@ mod tests {
     fn a_row_keeps_distinct_offers_with_the_standing_newest_last() {
         let mut standings = Standings::default();
         standings.con("Klok Koglin", Some("ally"));
-        assert_eq!(standings.of("klok koglin"), Some("ally"), "a merchant's key is its mob key");
-        let o: Offer = offer_of("Klok Koglin told you, 'I'll give you 5 silver per Rat Ear'").expect("an offer");
+        assert_eq!(
+            standings.of("klok koglin"),
+            Some("ally"),
+            "a merchant's key is its mob key"
+        );
+        let o: Offer = offer_of("Klok Koglin told you, 'I'll give you 5 silver per Rat Ear'")
+            .expect("an offer");
         let mut offers = Offers::default();
-        offers.add(&o, standings.of(o.merchant), Some("Oggok"), "2026-10-20 22:27:39");
+        offers.add(
+            &o,
+            standings.of(o.merchant),
+            Some("Oggok"),
+            "2026-10-20 22:27:39",
+        );
         offers.add(&o, None, Some("Oggok"), "2026-10-20 22:28:00");
-        offers.add(&o, standings.of(o.merchant), Some("Oggok"), "2026-10-20 22:29:00");
+        offers.add(
+            &o,
+            standings.of(o.merchant),
+            Some("Oggok"),
+            "2026-10-20 22:29:00",
+        );
         let served = offers.serve().expect("offers");
-        assert_eq!(served.as_array().map(Vec::len), Some(2), "same price and standing is one entry");
+        assert_eq!(
+            served.as_array().map(Vec::len),
+            Some(2),
+            "same price and standing is one entry"
+        );
         assert_eq!(served[1]["standing"], "ally");
         assert_eq!(served[1]["n"], 2);
         assert_eq!(served[1]["last"], "2026-10-20 22:29:00");

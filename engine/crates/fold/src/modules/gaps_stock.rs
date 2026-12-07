@@ -37,14 +37,14 @@
 //!
 //! A child of `gaps.rs`, apart so that file keeps its size.
 
-use crate::jsfn::item_base_name;
-use crate::modules::gaps_details::coin_of;
-use crate::modules::gaps_players::{faction_reply, hail_of, ANSWER_MS};
-use crate::modules::gaps_keys::{item_gap_key, scroll_spell, ItemIndex};
 use super::{Domain, GapsModule};
 use crate::event::{Event, Kind};
+use crate::jsfn::item_base_name;
 use crate::message_overlay::message_text_of;
 use crate::modules::consider::mob_key;
+use crate::modules::gaps_details::coin_of;
+use crate::modules::gaps_keys::{item_gap_key, scroll_spell, ItemIndex};
+use crate::modules::gaps_players::{faction_reply, hail_of, ANSWER_MS};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 
@@ -64,7 +64,9 @@ pub fn quote_of(text: &str) -> Option<(&str, &str, i64)> {
     let rest = rest.strip_suffix('\'')?;
     let rest = rest.strip_suffix('.').unwrap_or(rest);
     // The coin never holds ` for the ` or ` per `, so the first one ends it; an item may hold either.
-    let (coin, item) = rest.split_once(" for the ").or_else(|| rest.split_once(" per "))?;
+    let (coin, item) = rest
+        .split_once(" for the ")
+        .or_else(|| rest.split_once(" per "))?;
     let (_, copper) = coin_of(coin).filter(|(w, _)| w == coin)?;
     (!merchant.is_empty() && !item.is_empty()).then_some((merchant, item, copper))
 }
@@ -77,7 +79,9 @@ fn sold_title(item: &str, items: &ItemIndex) -> String {
     };
     match scroll_spell(item) {
         // The scroll word as printed, `Spell: ` or `Song: `, in front of the spell page.
-        Some(_) if scroll_spell(page).is_none() => format!("{}{page}", &item[..item.find(": ").map_or(0, |i| i + 2)]),
+        Some(_) if scroll_spell(page).is_none() => {
+            format!("{}{page}", &item[..item.find(": ").map_or(0, |i| i + 2)])
+        }
         _ => page.to_string(),
     }
 }
@@ -100,9 +104,15 @@ const SHOP_GREETINGS: [(&str, &str); 4] = [
 /// `Konro Strongfoot says, 'Aye, ...'` from `Konro Strongfoot` → `Aye, ...`; None for another speaker,
 /// a shop window's greeting or a faction's stock reply (`gaps_players.rs faction_reply`).
 fn said_by<'a>(text: &'a str, name: &str) -> Option<&'a str> {
-    let head = text.get(..name.len()).filter(|h| h.eq_ignore_ascii_case(name))?;
-    let said = text[head.len()..].strip_prefix(" says, '")?.strip_suffix('\'')?;
-    let shop = SHOP_GREETINGS.iter().any(|(open, within)| said.starts_with(open) && said.contains(within));
+    let head = text
+        .get(..name.len())
+        .filter(|h| h.eq_ignore_ascii_case(name))?;
+    let said = text[head.len()..]
+        .strip_prefix(" says, '")?
+        .strip_suffix('\'')?;
+    let shop = SHOP_GREETINGS
+        .iter()
+        .any(|(open, within)| said.starts_with(open) && said.contains(within));
     (!shop && !faction_reply(said) && !said.is_empty()).then_some(said)
 }
 
@@ -131,8 +141,17 @@ impl Stock {
 
     /// A /con of `mob`: its label as the Mobs row tallies it (gaps_details.rs).
     pub fn conned(&mut self, mob: &str, level: Option<i64>, faction: Option<&str>) {
-        let label = format!("L{} {}", level.unwrap_or_default(), faction.unwrap_or_default());
-        *self.cons.entry(mob_key(mob)).or_default().entry(label).or_default() += 1;
+        let label = format!(
+            "L{} {}",
+            level.unwrap_or_default(),
+            faction.unwrap_or_default()
+        );
+        *self
+            .cons
+            .entry(mob_key(mob))
+            .or_default()
+            .entry(label)
+            .or_default() += 1;
     }
 
     /// The cons as a row's `details.cons` serves them: most seen first, and `all`, every reading by
@@ -141,7 +160,10 @@ impl Stock {
         let seen = self.cons.get(key)?;
         let mut all: Vec<(&String, &u32)> = seen.iter().collect();
         all.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
-        let entries: Vec<Value> = all.iter().map(|(name, n)| json!({ "name": name, "n": n })).collect();
+        let entries: Vec<Value> = all
+            .iter()
+            .map(|(name, n)| json!({ "name": name, "n": n }))
+            .collect();
         let names: Vec<&String> = seen.keys().collect();
         Some(json!({ "entries": entries, "distinct": all.len(), "all": names }))
     }
@@ -174,7 +196,10 @@ impl Stock {
             self.hailed = Some((name, at));
             return false;
         };
-        self.greetings.insert(mob_key(&name), said.to_string()).as_deref() != Some(said)
+        self.greetings
+            .insert(mob_key(&name), said.to_string())
+            .as_deref()
+            != Some(said)
     }
 
     /// The merchant sold or quoted `item`, at `ally_copper` when the player stood at ally. True when
@@ -192,7 +217,10 @@ impl Stock {
         if items.len() >= STOCK_CAP {
             return false;
         }
-        items.push(Sold { item: item.to_string(), ally_copper });
+        items.push(Sold {
+            item: item.to_string(),
+            ally_copper,
+        });
         true
     }
 
@@ -214,10 +242,21 @@ impl Stock {
     /// pages do (owner, 2026-11-10: Scribe Noglleg's page transcluded a spell page as an item).
     fn sold_of(&self, key: &str, items: &ItemIndex) -> Option<Value> {
         let sold = self.sold.get(key)?;
-        let mut rows: Vec<(String, Option<i64>)> = sold.iter().map(|s| (sold_title(&s.item, items), s.ally_copper)).collect();
+        let mut rows: Vec<(String, Option<i64>)> = sold
+            .iter()
+            .map(|s| (sold_title(&s.item, items), s.ally_copper))
+            .collect();
         rows.sort_by_key(|(item, _)| item.to_lowercase());
         rows.dedup_by(|a, b| a.0.eq_ignore_ascii_case(&b.0));
-        let rows: Vec<Value> = rows.iter().map(|(item, copper)| copper.map_or_else(|| json!({ "item": item }), |c| json!({ "item": item, "copper": c }))).collect();
+        let rows: Vec<Value> = rows
+            .iter()
+            .map(|(item, copper)| {
+                copper.map_or_else(
+                    || json!({ "item": item }),
+                    |c| json!({ "item": item, "copper": c }),
+                )
+            })
+            .collect();
         Some(Value::Array(rows))
     }
 }
@@ -230,7 +269,11 @@ impl GapsModule {
         }
         self.stock.serve(key, &self.installed.items, v);
         let lacks = v["details"].is_object() && v["details"].get("cons").is_none();
-        if let Some(cons) = self.stock.cons_of(key).filter(|_| domain == Domain::Merchant && lacks) {
+        if let Some(cons) = self
+            .stock
+            .cons_of(key)
+            .filter(|_| domain == Domain::Merchant && lacks)
+        {
             v["details"]["cons"] = cons;
         }
     }
@@ -248,7 +291,8 @@ impl GapsModule {
                     return self.stock.heard(text, ev.ts());
                 };
                 let ally = self.standings.of(merchant) == Some(ALLY);
-                self.stock.sold(merchant, item, ally.then_some(copper)) | self.quoted(merchant, item, ev)
+                self.stock.sold(merchant, item, ally.then_some(copper))
+                    | self.quoted(merchant, item, ev)
             }
             _ => false,
         }
@@ -285,17 +329,28 @@ mod tests {
             quote_of("Kaelin K`Toz told you, 'That'll be 1 platinum 4 silver 9 copper for the Jeweler's Kit.'"),
             Some(("Kaelin K`Toz", "Jeweler's Kit", 1_049))
         );
-        assert_eq!(quote_of("Mindiinya N`Zar told you, 'That'll be 2 gold 9 copper per Cat's Eye Agate.'"), Some(("Mindiinya N`Zar", "Cat's Eye Agate", 209)));
-        assert_eq!(quote_of("Klok Koglin told you, 'I'll give you 1 platinum for the Fungus Spores.'"), None, "a sale to it is no stock");
+        assert_eq!(
+            quote_of("Mindiinya N`Zar told you, 'That'll be 2 gold 9 copper per Cat's Eye Agate.'"),
+            Some(("Mindiinya N`Zar", "Cat's Eye Agate", 209))
+        );
+        assert_eq!(
+            quote_of("Klok Koglin told you, 'I'll give you 1 platinum for the Fungus Spores.'"),
+            None,
+            "a sale to it is no stock"
+        );
     }
 
     #[test]
     fn the_latest_ally_price_stays_and_a_later_quote_at_another_standing_does_not_clear_it() {
         let mut s = Stock::default();
-        let items = ItemIndex::new(&[("cat's eye agate".to_string(), "Cat's Eye Agate".to_string())]);
+        let items =
+            ItemIndex::new(&[("cat's eye agate".to_string(), "Cat's Eye Agate".to_string())]);
         assert!(s.sold("Mindiinya N`Zar", "Malachite", None));
         assert!(s.sold("Mindiinya N`Zar", "cat's eye agate", Some(209)));
-        assert!(!s.sold("Mindiinya N`Zar", "Cat's Eye Agate", None), "an unknown standing changes nothing");
+        assert!(
+            !s.sold("Mindiinya N`Zar", "Cat's Eye Agate", None),
+            "an unknown standing changes nothing"
+        );
         assert!(s.sold("Mindiinya N`Zar", "Cat's Eye Agate", Some(210)));
         assert_eq!(
             s.sold_of("mindiinya n'zar", &items),
@@ -312,17 +367,35 @@ mod tests {
     #[test]
     fn an_upgraded_copy_is_a_players_resell_and_never_the_merchants_stock() {
         let mut s = Stock::default();
-        let items = ItemIndex::new(&[("braided cinch cord".to_string(), "Braided Cinch Cord".to_string())]);
+        let items = ItemIndex::new(&[(
+            "braided cinch cord".to_string(),
+            "Braided Cinch Cord".to_string(),
+        )]);
         let (merchant, item, copper) = quote_of("Klok Walrot told you, 'That'll be 2 gold 6 silver 2 copper for the Rusty Shan`Tok +1.'").unwrap();
         assert_eq!(item, "Rusty Shan`Tok +1");
-        assert!(!s.sold(merchant, item, Some(copper)), "an unknown item's resell");
+        assert!(
+            !s.sold(merchant, item, Some(copper)),
+            "an unknown item's resell"
+        );
         let (merchant, item, copper) = quote_of("Svinal Wyspin told you, 'That'll be 70 platinum 5 gold 5 silver 9 copper for the Braided Cinch Cord +2.'").unwrap();
-        assert!(!s.sold(merchant, item, Some(copper)), "a known item's resell");
-        assert!(!s.sold("Klok Walrot", "Rusty Sheer Blade +10", None), "a purchase of one");
+        assert!(
+            !s.sold(merchant, item, Some(copper)),
+            "a known item's resell"
+        );
+        assert!(
+            !s.sold("Klok Walrot", "Rusty Sheer Blade +10", None),
+            "a purchase of one"
+        );
         assert!(s.sold("Klok Walrot", "Rusty Shan`Tok", Some(250)));
         assert!(s.sold("Svinal Wyspin", "Braided Cinch Cord", None));
-        assert_eq!(s.sold_of("klok walrot", &items), Some(json!([{ "item": "Rusty Shan`Tok", "copper": 250 }])));
-        assert_eq!(s.sold_of("svinal wyspin", &items), Some(json!([{ "item": "Braided Cinch Cord" }])));
+        assert_eq!(
+            s.sold_of("klok walrot", &items),
+            Some(json!([{ "item": "Rusty Shan`Tok", "copper": 250 }]))
+        );
+        assert_eq!(
+            s.sold_of("svinal wyspin", &items),
+            Some(json!([{ "item": "Braided Cinch Cord" }]))
+        );
     }
 
     /// Owner, 2026-11-10: Scribe Noglleg's page wrote `{{:Improved Invis vs Undead}}`, the spell page as
@@ -330,8 +403,15 @@ mod tests {
     #[test]
     fn a_scroll_the_catalog_files_under_its_spell_page_keeps_its_spell_word() {
         let mut s = Stock::default();
-        let items = ItemIndex::new(&[("spell: improved invis vs undead".to_string(), "Improved Invis vs Undead".to_string())]);
-        assert!(s.sold("Scribe Noglleg", "Spell: Improved Invis vs. Undead", Some(51_918)));
+        let items = ItemIndex::new(&[(
+            "spell: improved invis vs undead".to_string(),
+            "Improved Invis vs Undead".to_string(),
+        )]);
+        assert!(s.sold(
+            "Scribe Noglleg",
+            "Spell: Improved Invis vs. Undead",
+            Some(51_918)
+        ));
         assert!(s.sold("Scribe Noglleg", "Spell: Animate Dead", Some(3_149)));
         assert!(s.sold("Scribe Noglleg", "Song: Chords of Dissonance", None));
         assert_eq!(
@@ -355,12 +435,22 @@ mod tests {
         assert!(!s.heard("You say, 'Hail, Mindiinya N`Zar'", 2_000));
         assert!(!s.heard("Mindiinya N`Zar says, 'Greetings, Drywrought. You look like you could use a Star Rose Quartz.'", 3_000));
         assert!(!s.heard("You say, 'Hail, Kaelin K`Toz'", 4_000));
-        assert!(!s.heard("Kaelin K`Toz says, 'Hurry up and buy something.'", 20_000), "too late");
+        assert!(
+            !s.heard("Kaelin K`Toz says, 'Hurry up and buy something.'", 20_000),
+            "too late"
+        );
         assert!(!s.heard("You say, 'Hail, Drip Drop'", 21_000));
         assert!(!s.heard("Drip Drop says, 'Is that your BREATH, or did something die in here?  Now go away!'", 21_000), "a faction's reply");
         let mut v = json!({});
         s.serve("konro strongfoot", &ItemIndex::new(&[]), &mut v);
-        assert_eq!(v, json!({ "greeting": "Aye, you looking for materials or tools of the trade? I have it all!" }));
-        assert!(!s.greetings.contains_key("mindiinya n'zar") && !s.greetings.contains_key("kaelin k'toz") && !s.greetings.contains_key("drip drop"));
+        assert_eq!(
+            v,
+            json!({ "greeting": "Aye, you looking for materials or tools of the trade? I have it all!" })
+        );
+        assert!(
+            !s.greetings.contains_key("mindiinya n'zar")
+                && !s.greetings.contains_key("kaelin k'toz")
+                && !s.greetings.contains_key("drip drop")
+        );
     }
 }

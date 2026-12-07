@@ -95,7 +95,11 @@ fn a_known_mobs_pet_is_known_and_a_players_pet_or_mount_is_no_mob() {
 #[test]
 fn a_reward_chest_payout_files_the_item_and_no_source() {
     let mut m = module();
-    feed(&mut m, 1, json!({ "kind": "zone", "zone": "Befallen 4 (Refined)" }));
+    feed(
+        &mut m,
+        1,
+        json!({ "kind": "zone", "zone": "Befallen 4 (Refined)" }),
+    );
     let raw = "[Tue Oct 06 18:12:26 2026] You looted a Glowing Widget from Reward Chest and sold it for free.";
     feed(
         &mut m,
@@ -107,9 +111,16 @@ fn a_reward_chest_payout_files_the_item_and_no_source() {
     assert!(details.get("sources").is_none(), "{details}");
     assert_eq!(details["zones"]["all"], json!(["Befallen 4 (Refined)"]));
     assert_eq!(details["dispositions"]["entries"][0]["name"], "sold");
-    feed(&mut m, 3, json!({ "kind": "loot", "item": "Glowing Widget", "source": "a decaying skeleton" }));
+    feed(
+        &mut m,
+        3,
+        json!({ "kind": "loot", "item": "Glowing Widget", "source": "a decaying skeleton" }),
+    );
     let details = &m.snapshot()["state"]["rows"][0]["details"];
-    assert_eq!(details["sources"], json!({ "entries": [{ "name": "a decaying skeleton", "n": 1 }], "distinct": 1 }));
+    assert_eq!(
+        details["sources"],
+        json!({ "entries": [{ "name": "a decaying skeleton", "n": 1 }], "distinct": 1 })
+    );
 }
 
 #[test]
@@ -141,9 +152,17 @@ fn an_aa_an_item_effect_and_a_spell_that_ends_in_a_numeral_are_known() {
 #[test]
 fn the_players_own_pets_are_served_and_another_players_are_not() {
     let mut m = module();
-    feed(&mut m, 1, json!({ "kind": "petSay", "name": "Gonekn", "say": "attack" }));
+    feed(
+        &mut m,
+        1,
+        json!({ "kind": "petSay", "name": "Gonekn", "say": "attack" }),
+    );
     feed(&mut m, 2, json!({ "kind": "petClaim", "name": "Gonekn" }));
-    feed(&mut m, 3, json!({ "kind": "allyPetLeader", "pet": "Ztik", "owner": "Malkil" }));
+    feed(
+        &mut m,
+        3,
+        json!({ "kind": "allyPetLeader", "pet": "Ztik", "owner": "Malkil" }),
+    );
     assert_eq!(m.snapshot()["state"]["ownPets"], json!(["Gonekn"]));
 }
 
@@ -153,7 +172,11 @@ fn the_players_own_pets_are_served_and_another_players_are_not() {
 #[test]
 fn a_store_delivery_is_a_received_item_and_an_unknown_one_is_a_row() {
     let mut m = module();
-    feed(&mut m, 1, json!({ "kind": "zone", "zone": "Nektulos Forest" }));
+    feed(
+        &mut m,
+        1,
+        json!({ "kind": "zone", "zone": "Nektulos Forest" }),
+    );
     feed(
         &mut m,
         2,
@@ -168,14 +191,46 @@ fn a_store_delivery_is_a_received_item_and_an_unknown_one_is_a_row() {
 #[test]
 fn a_met_mob_or_item_whose_page_says_not_legends_is_a_notices_row() {
     let mut m = module();
-    feed(&mut m, 1, json!({ "kind": "zone", "zone": "Nektulos Forest" }));
-    feed(&mut m, 2, json!({ "kind": "consider", "mob": "a rotting citizen", "level": 7 }));
-    feed(&mut m, 3, json!({ "kind": "death", "name": "a rotting citizen", "bySelf": true }));
-    feed(&mut m, 4, json!({ "kind": "loot", "item": "Old Wand", "source": "a rotting citizen" }));
-    feed(&mut m, 5, json!({ "kind": "loot", "item": "Bone Chips", "source": "a decaying skeleton" }));
-    assert_eq!(rows(&m), ["notice a rotting citizen x3 [considered,killed,dropped-by]", "notice Old Wand x1 [looted]"]);
+    feed(
+        &mut m,
+        1,
+        json!({ "kind": "zone", "zone": "Nektulos Forest" }),
+    );
+    feed(
+        &mut m,
+        2,
+        json!({ "kind": "consider", "mob": "a rotting citizen", "level": 7 }),
+    );
+    feed(
+        &mut m,
+        3,
+        json!({ "kind": "death", "name": "a rotting citizen", "bySelf": true }),
+    );
+    feed(
+        &mut m,
+        4,
+        json!({ "kind": "loot", "item": "Old Wand", "source": "a rotting citizen" }),
+    );
+    feed(
+        &mut m,
+        5,
+        json!({ "kind": "loot", "item": "Bone Chips", "source": "a decaying skeleton" }),
+    );
+    assert_eq!(
+        rows(&m),
+        [
+            "notice a rotting citizen x3 [considered,killed,dropped-by]",
+            "notice Old Wand x1 [looted]"
+        ]
+    );
     let state = m.snapshot()["state"].clone();
-    let citizen = state["rows"].as_array().unwrap().iter().find(|r| r["name"] == "a rotting citizen").unwrap().clone();
+    let citizen = state["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "a rotting citizen")
+        .unwrap()
+        .clone();
     assert_eq!(citizen["page"], "A Rotting Citizen");
     assert_eq!(citizen["notices"], json!(["delete", "DNE"]));
     assert_eq!(citizen["subject"], "mob");
@@ -188,30 +243,78 @@ fn a_met_mob_or_item_whose_page_says_not_legends_is_a_notices_row() {
 #[test]
 fn a_name_known_only_through_a_redirect_is_a_row_to_check() {
     let mut m = module();
-    feed(&mut m, 1, json!({ "kind": "zone", "zone": "Nektulos Forest" }));
-    feed(&mut m, 2, json!({ "kind": "loot", "item": "Halfling Blood", "source": "Leatherfoot Scout" }));
-    feed(&mut m, 3, json!({ "kind": "loot", "item": "A Wooden Heart", "source": "Leatherfoot Scout" }));
-    feed(&mut m, 4, json!({ "kind": "loot", "item": "Bone Chips", "source": "a decaying skeleton" }));
-    feed(&mut m, 5, json!({ "kind": "consider", "mob": "Hoptor Thaggelum" }));
-    feed(&mut m, 6, json!({ "kind": "consider", "mob": "a lizardman warrior" }));
+    feed(
+        &mut m,
+        1,
+        json!({ "kind": "zone", "zone": "Nektulos Forest" }),
+    );
+    feed(
+        &mut m,
+        2,
+        json!({ "kind": "loot", "item": "Halfling Blood", "source": "Leatherfoot Scout" }),
+    );
+    feed(
+        &mut m,
+        3,
+        json!({ "kind": "loot", "item": "A Wooden Heart", "source": "Leatherfoot Scout" }),
+    );
+    feed(
+        &mut m,
+        4,
+        json!({ "kind": "loot", "item": "Bone Chips", "source": "a decaying skeleton" }),
+    );
+    feed(
+        &mut m,
+        5,
+        json!({ "kind": "consider", "mob": "Hoptor Thaggelum" }),
+    );
+    feed(
+        &mut m,
+        6,
+        json!({ "kind": "consider", "mob": "a lizardman warrior" }),
+    );
     let state = m.snapshot()["state"].clone();
     let checks: Vec<(String, String, String)> = state["rows"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|r| r["viaRedirect"].is_string())
-        .map(|r| (r["domain"].as_str().unwrap().into(), r["name"].as_str().unwrap().into(), r["viaRedirect"].as_str().unwrap().into()))
+        .map(|r| {
+            (
+                r["domain"].as_str().unwrap().into(),
+                r["name"].as_str().unwrap().into(),
+                r["viaRedirect"].as_str().unwrap().into(),
+            )
+        })
         .collect();
     assert_eq!(
         checks,
         [
-            ("item".to_string(), "Halfling Blood".to_string(), "Vial of Halfling Blood".to_string()),
-            ("mob".to_string(), "Hoptor Thaggelum".to_string(), "The Ghoul Lord".to_string())
+            (
+                "item".to_string(),
+                "Halfling Blood".to_string(),
+                "Vial of Halfling Blood".to_string()
+            ),
+            (
+                "mob".to_string(),
+                "Hoptor Thaggelum".to_string(),
+                "The Ghoul Lord".to_string()
+            )
         ]
     );
     // The respelled and the owned names are no rows at all.
-    let names: Vec<&str> = state["rows"].as_array().unwrap().iter().filter_map(|r| r["name"].as_str()).collect();
-    for silent in ["A Wooden Heart", "Wooden Heart", "Bone Chips", "a lizardman warrior"] {
+    let names: Vec<&str> = state["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| r["name"].as_str())
+        .collect();
+    for silent in [
+        "A Wooden Heart",
+        "Wooden Heart",
+        "Bone Chips",
+        "a lizardman warrior",
+    ] {
         assert!(!names.contains(&silent), "{silent} in {names:?}");
     }
 }

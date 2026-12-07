@@ -372,12 +372,18 @@ mod tests {
             "[Wed Aug 19 16:21:54 2026] You gain experience (with a bonus)! (0.092%)",
         );
         assert!(out.starts_with(r#"{"kind":"expGain","#), "{out}");
-        assert!(out.ends_with(r#""party":false,"pct":0.092,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":false,"pct":0.092,"bonus":true}"#),
+            "{out}"
+        );
         let out = parse_one(
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain party experience (with a bonus)! (1%)",
         );
-        assert!(out.ends_with(r#""party":true,"pct":1,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":true,"pct":1,"bonus":true}"#),
+            "{out}"
+        );
         let out = parse_one(
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain experience (with a bonus)!",
@@ -392,13 +398,19 @@ mod tests {
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain experience (with a bonus)! (3.118%)",
         );
-        assert!(out.ends_with(r#""party":false,"pct":3.118,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":false,"pct":3.118,"bonus":true}"#),
+            "{out}"
+        );
         // The two parentheticals are independent; this arm carries no sample of its own.
         let out = parse_one(
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain party experience (with a bonus)! (1.5%)",
         );
-        assert!(out.ends_with(r#""party":true,"pct":1.5,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":true,"pct":1.5,"bonus":true}"#),
+            "{out}"
+        );
         // …and a player QUOTING the message is chat: the anchors still refuse it.
         let out = parse_one(
             &p,
