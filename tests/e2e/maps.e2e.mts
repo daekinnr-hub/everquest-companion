@@ -325,6 +325,14 @@ async function stepCanvas(page: Page): Promise<void> {
   )
 }
 
+/** 3b. THE ZONE'S SIZE AND CROSSING TIMES (owner, 2026-12-06, AC1: "Sure (mount speed, walk speed, run speed)"). */
+async function stepZoneSize(page: Page): Promise<void> {
+  const text = (await textOf(page, '[data-testid="maps-zone-size"]')).replace(/\s+/g, ' ').trim()
+  check('the map shows the zone size in units (width × length)', /\d[\d,]* × \d[\d,]* units/.test(text), text)
+  // the fixture has no /loc pair: every speed is "-", never a guess
+  check('…and walk, run and mount crossing times, "-" with nothing measured', /walk -/.test(text) && /run -/.test(text) && /mount -/.test(text), text)
+}
+
 /** 4. THE HEADER STATES THE ZONE, AND NAMES WHERE EACH LAYER CAME FROM. */
 async function stepHeader(page: Page, zone: string | undefined): Promise<void> {
   const header = (await textOf(page, HEADER)).replace(/\s+/g, ' ').trim()
@@ -618,6 +626,7 @@ async function main(): Promise<void> {
         // being that the canvas has stopped resizing, which is exactly what stepCanvas measures.
         await settleStable(() => canvasMetrics(page), { timeoutMs: 15_000 })
         await stepCanvas(page)
+        await stepZoneSize(page)
         await stepHeader(page, zone)
         await stepTravelRow(page)
         await stepPane(page)

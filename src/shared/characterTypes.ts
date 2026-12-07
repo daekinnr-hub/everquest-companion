@@ -34,6 +34,11 @@ export interface CharacterSnap {
    */
   locs?: LoggedLoc[]
   /**
+   * Your fastest run and mount pair of `/loc` lines in one zone (engine `move_speeds.rs`): the Maps tab's
+   * "about N min across". Absent until a pair fast enough to be a run.
+   */
+  moveSpeeds?: MoveSpeeds
+  /**
    * The newest `/pet inventory check` in the log (engine `pet_gear.rs`): the pet's equipped items
    * as the game printed them, at the check's LOG time. Absent until a check is seen.
    */
@@ -84,6 +89,18 @@ export interface LoggedLoc {
   ew: number
   z: number
   ts: number
+}
+
+/** One measured speed: units a second, and the LOG time of the `/loc` that ended the pair. */
+export interface SpeedSample {
+  ups: number
+  ts: number
+}
+
+/** The engine's speed bands (move_speeds.rs): run 20-50 units a second, mount 50 and up. Walking is marked by hand. */
+export interface MoveSpeeds {
+  run?: SpeedSample
+  mount?: SpeedSample
 }
 
 /** Every field is optional in a delta — the module pushes only what actually moved. */

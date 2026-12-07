@@ -47,6 +47,7 @@ import { bandRange, type FloorBand } from './floorSlice'
 import type { MapViewport } from './useMapViewport'
 import { Tooltip } from '../../lib/Tooltip'
 import UnreleasedSlayerMap from '../../unreleasedSlayerMap'
+import MapZoneSize from './MapZoneSize'
 
 /** How long the jump-to marker stays on screen. Long enough to find, short enough to forget. */
 const MARKER_MS = 2600
@@ -411,6 +412,7 @@ export default function MapBody(props: MapBodyProps): JSX.Element {
           }}
         />
       )}
+      {data != null && <MapZoneSize bounds={data.bounds} />}
       <WaypointNotice notice={waypoint.notice} onClose={waypoint.dismiss} />
     </Stack>
   )
