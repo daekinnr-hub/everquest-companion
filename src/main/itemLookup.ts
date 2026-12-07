@@ -45,6 +45,7 @@ import { createKnowledgeCache } from './knowledgeCache'
 import { normalizeItemName, parseItemWikitext } from './itemLookupParse'
 import { buildQuestItemIndex } from './questItemIndex'
 import { buildItemDbIndex, itemKey, knowledgeFromDb, type ItemDbEntry, type ItemDbFile } from './itemsDb'
+import { buildItemTextIndex, findItemSpans, type ItemSpan, type ItemTextIndex } from '../shared/itemTextMatch'
 import { heldClickySpells as clickySpells, heldProcSpells as procSpells } from './itemClickies'
 import type { HeldCounts, ItemKnowledge, ItemQuestUse, PoskyData, QuestData } from '../shared/types'
 import { questKey } from '../shared/poskyKey'
@@ -133,6 +134,24 @@ let itemDbIndex: Map<string, ItemDbEntry> | null = null
 export function itemDb(): Map<string, ItemDbEntry> {
   itemDbIndex ??= buildItemDbIndex(readCorpus('items') as ItemDbFile)
   return itemDbIndex
+}
+
+let itemTextIdx: ItemTextIndex | null = null
+
+/** At most this many texts per ask, and this many characters of each: a window's visible rows, never a history. */
+const TEXT_ASK_MAX = 200
+const TEXT_MAX_CHARS = 2000
+
+/**
+ * The item names inside each text (the Chat tab's links; owner, 2026-12-06: "attempt to link all, but only do it
+ * for actively shown text"). The index is built once from the committed records' names; the renderer sends only
+ * the messages it is drawing. Not an array of strings: answers nothing.
+ */
+export function itemSpansInTexts(texts: unknown): ItemSpan[][] {
+  if (!Array.isArray(texts)) return []
+  itemTextIdx ??= buildItemTextIndex(Object.values(itemDbRecords()).map((e) => e.page))
+  const idx = itemTextIdx
+  return texts.slice(0, TEXT_ASK_MAX).map((t) => (typeof t === 'string' ? findItemSpans(t.slice(0, TEXT_MAX_CHARS), idx) : []))
 }
 
 /** When the committed item data was scraped (the file's own `scrapedAt`): what a screen that names its sources states. */

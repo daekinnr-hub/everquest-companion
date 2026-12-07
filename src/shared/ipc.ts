@@ -628,6 +628,9 @@ export const IPC = {
   // item names at once, from the committed DB plus the local quest sources (the Loot rows, one
   // call per paint). Returns Record<name, ItemMarks> for the names the DB knows.
   itemsMarks: 'items:marks',
+  // renderer -> main: the item names inside each of the given texts (the Chat tab's links, only for the rows it is
+  // drawing; at most 200 texts of 2,000 characters). Returns ItemSpan[][] (shared/itemTextMatch.ts), one list per text.
+  itemsInText: 'items:inText',
   // renderer -> main: the Tradeskills section's recipe book: every wiki recipe (tradeskill,
   // trivial, container, yield, materials) and where each material drops or is foraged, off the
   // committed item database. Returns TradeskillBookPayload (shared/tradeskillBook.ts). Built on
