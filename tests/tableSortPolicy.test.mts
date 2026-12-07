@@ -29,7 +29,8 @@ const SORTABLE_HEADS: Readonly<Record<string, string>> = {
 
 /** Tables left unsorted on purpose, each with its reason. */
 const EXEMPT: Readonly<Record<string, string>> = {
-  'features/macros/GameFileSend.tsx': 'the Send confirmation: a headerless list of the buttons a send changes, in page and button order'
+  'features/macros/GameFileSend.tsx': 'the Send confirmation: a headerless list of the buttons a send changes, in page and button order',
+  'features/gaps/WindowCompare.tsx': 'the <> Compare dialog: the few fields that differ, wiki against game, in the order the item window lists them'
 }
 
 function tsxFiles(dir: string): string[] {
