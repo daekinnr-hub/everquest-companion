@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material'
-import { LEGACY_SWING_NOTE, SWING_COLUMNS, swingRow, type SwingRow } from '@shared/combatSwingRows'
+import { LEGACY_SWING_NOTE, SWING_COLUMNS, swingRows, type SwingRow } from '@shared/combatSwingRows'
 import type { SourceView, SegmentView } from '@shared/combat'
 import { QuietNote } from './combatShared'
 
@@ -33,7 +33,7 @@ function ActorRow({ row }: { row: SwingRow }): React.JSX.Element {
 }
 
 export function SwingPanel({ sources, kind }: { sources: SourceView[]; kind: SegmentView['kind'] }): React.JSX.Element {
-  const rows = sources.map(swingRow)
+  const rows = swingRows(sources, kind)
   const scopeNote = rows.some((r) => r.legacy)
     ? LEGACY_SWING_NOTE
     : 'Melee includes combat skills and excludes archery and spell damage.'

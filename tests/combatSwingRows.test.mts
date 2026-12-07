@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { CategoryView, DamageCategory, MissBreakdown, SourceKind } from '../src/shared/combat.ts'
-import { formatSwingText, swingRow } from '../src/shared/combatSwingRows.ts'
+import { formatSwingText, swingRow, swingRows } from '../src/shared/combatSwingRows.ts'
 
 function category(category: DamageCategory, hits: number): CategoryView {
   return { category, hits, total: hits, pct: 0, crits: 0, critPct: 0, max: 1, resists: 0, resistPct: 0, skills: [] }
@@ -52,4 +52,42 @@ test('a spell-only source has no physical accuracy denominator', () => {
   assert.equal(row.swings, 0)
   assert.equal(row.hitRate, '—')
   assert.equal(row.role, 'Other combatant')
+})
+
+test('Overall pools the six confirmed warder lifetimes and preserves per-fight rows', () => {
+  const results = [
+    [194, 192, 8, 8, 3], [184, 163, 7, 8, 0], [155, 84, 3, 5, 0],
+    [128, 140, 5, 4, 0], [139, 120, 4, 10, 0], [3, 5, 0, 0, 0]
+  ]
+  const name = 'Bullets\'s warder'
+  const warders = results.map(([hits, miss, dodge, parry, absorb], i) => {
+    const base = source([`pet:bullets's warder#${i + 1}`, name, 'pet'], [], { miss, dodge, parry, absorb })
+    return { ...base, ownSummonedWarder: true, meleeSwings: { ...base.missBreakdown, hits, invulnerable: 0 } }
+  })
+  const self = source(['you', 'You', 'you'], [])
+  const unknown = source(['member:warder', name, 'other'], [])
+  const charm = source(['pet:soldier#1', 'Soldier of V Zher', 'pet'], [])
+  const ally = source(['allypet:someone:warder', 'Pet (warder) - Someone', 'allyPet'], [])
+  const sources = [self, warders[0], unknown, charm, ally, ...warders.slice(1)]
+  const rows = swingRows(sources, 'zone')
+  assert.deepEqual(rows.map(r => r.id), ['you', 'warder:you', unknown.id, charm.id, ally.id])
+  assert.deepEqual([rows[1].swings, rows[1].hits, rows[1].misses, rows[1].defended, rows[1].hitRate],
+    [1572, 803, 704, 65, '51.1%'])
+  assert.equal(rows[1].detail, '27 dodged · 35 parried · 3 absorbed')
+  assert.equal(rows[1].legacy, false)
+  assert.deepEqual(swingRows(sources, 'fight').map(r => r.id), sources.map(s => s.id))
+  assert.match(formatSwingText('Zone', sources, 'zone'), /Your pet\)\t1572\t803\t704\t65\t51\.1%/)
+  assert.equal(warders[0].meleeSwings.hits, 194)
+})
+
+test('legacy estimates and ambiguity stay visible; labels alone never grant a grouping key', () => {
+  const base = source(['pet:bullets#1', 'Bullets\'s warder', 'pet'], [category('melee', 3)], { parry: 1 })
+  const legacy = { ...base, ownSummonedWarder: true, ambiguousHits: 1 }
+  const fresh = { ...legacy, id: 'pet:bullets#2', ambiguousHits: 0,
+    meleeSwings: { ...base.missBreakdown, parry: 0, hits: 1, invulnerable: 2 } }
+  const rows = swingRows([base, legacy, fresh], 'zone')
+  assert.deepEqual(rows.map(r => r.id), [base.id, 'warder:you'])
+  assert.equal(rows[1].legacy, true)
+  assert.equal(rows[1].hitRate, '57.1%')
+  assert.equal(rows[1].detail, '1 parried · 2 invulnerable · Pet name has ambiguous matches')
 })

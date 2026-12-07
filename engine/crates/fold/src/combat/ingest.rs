@@ -34,11 +34,11 @@ use crate::combat::procrouting::{
 };
 use crate::combat::procwindows::WindowFold;
 use crate::combat::routing::{self, Attribution, HealLine, MissLine, MitigationLine, ResistLine};
-use crate::combat::spellfacts::is_pet_summon_spell;
+use crate::combat::spellfacts::{is_pet_only_spell, is_pet_summon_spell};
 use crate::combat::state::EngineState;
 use crate::combat::swing;
 use crate::event::{Event, Key, Kind};
-use eqlog::names::{id_key, id_key_ref};
+use eqlog::names::{id_key, id_key_ref, is_summoned_pet_name, warder_owner};
 use std::borrow::Cow;
 
 /// Fold one canonical event into the state machine.
@@ -147,7 +147,7 @@ fn ingest_world(st: &mut EngineState, ev: &Event) -> bool {
             st.drain_retirements();
             let keys: Vec<String> = survivors.iter().map(|s| s.name_key().to_string()).collect();
             st.pet_names = keys.iter().cloned().collect();
-            st.charm.zone(&keys);
+            st.charm.zone();
             // Somebody else's charm cannot survive a zone either, and neither can a cast in flight.
             // The friendly set survives — it is about people, not about the room.
             zone_ally_binds(st, ev.ts());
@@ -161,9 +161,7 @@ fn ingest_world(st: &mut EngineState, ev: &Event) -> bool {
             true
         }
         Kind::PetClaim => {
-            // `via: 'petBuff'` never comes off a line: it is `bind_pet_buff_landing` handed to the
-            // bus, which delivers it straight back here. Re-binding would be harmless — every route
-            // is idempotent — but refusing it makes the seam provably loop-free.
+            // A legacy synthesized petBuff has no statement of its caster or owner.
             if ev.str(Key::Via) != Some("petBuff") {
                 if let Some(name) = ev.str(Key::Name).map(str::to_string) {
                     let via = ev.str(Key::Via).unwrap_or("tell").to_owned();
@@ -197,7 +195,9 @@ fn ingest_world(st: &mut EngineState, ev: &Event) -> bool {
             // real even if the pet never spoke or swung), then release.
             if let Some(mob) = ev.str(Key::Mob).map(str::to_string) {
                 let key = id_key(&mob);
-                st.charm.note_pet_evidence(&key);
+                if st.charm.matches_wearoff(&key, ev.str(Key::Spell).unwrap_or_default()) {
+                    bind_pet_claim(st, &mob, ev.ts(), "wearoff");
+                }
                 st.world.uncharm(&mob, ev.ts());
                 st.drain_retirements();
                 st.pet_names.remove(&key);
@@ -233,10 +233,8 @@ fn zone_ally_binds(st: &mut EngineState, ts: i64) {
     }
 }
 
-/// `<mob> has been charmed.` — the ownership gate. The line is a broadcast and names no caster, so
-/// it binds only when it resolved one of the owner's own charm casts. A foreign charm is remembered
-/// as an observation, so it stays available to the petClaim promote path but never enters the
-/// attribution set.
+/// A public charm matching our attempted cast starts a candidate. An explicit owner may later
+/// confirm it. Other broadcasts still go through the ally model.
 fn ingest_charm(st: &mut EngineState, ev: &Event) {
     let Some(mob) = ev.str(Key::Mob).map(str::to_string) else {
         return;
@@ -272,41 +270,25 @@ fn ingest_charm(st: &mut EngineState, ev: &Event) {
         st.log(ev.ts(), "charm", "dropped", text);
         return;
     }
-    // Your charm wins outright over any ally bind of the same mob — you can charm what somebody
-    // else's charm just broke off, and two models calling one entity a pet is the duplicated
-    // ownership law 4 forbids.
-    st.ally.release(&key);
-    let inst = st.world.charm(&mob, ev.ts());
-    let (label, id) = (inst.label.clone(), inst.instance_id.clone());
-    st.drain_retirements();
-    st.note_pet(&key);
+    // Nobody is named as caster. An uncorroborated broadcast alone cannot give you this mob.
     st.log_lazy(ev.ts(), "charm", "info", || {
-        format!("⚡ charmed {label} [{id}]")
+        format!("⚡ {mob} was charmed during your cast - waiting for ownership evidence")
     });
 }
 
-/// The parenthetical a claim's ring line carries, one per route.
-///
-/// `via` reaches the processing log and nothing else: all three routes are ownership-definitive and
-/// the model treats them identically. What differs is what a reader needs in order to know why the
-/// engine believes it.
+/// The ownership witness shown beside a claim in the reading log.
 fn claim_note(via: &str) -> &'static str {
     match via {
         "leader" => " (it named you its leader)",
-        "petBuff" => " (you cast a pet-only spell on it)",
+        "petHeal" => " (your named pet-only heal landed on it)",
+        "warder" => " (its name identifies you as its owner)",
+        "wearoff" => " (your charm wore off this mob)",
         // `tell` — the private, unforgeable route, which needs no explaining.
         _ => "",
     }
 }
 
-/// A pet identified you as its owner, so the named entity is your pet. Three lines produce this one
-/// transition and this function deliberately does not care which — a second binding path is what
-/// law 4 forbids.
-///
-/// Ownership-definitive and pet-only, which is why it also PROMOTES: a name we saw charmed but
-/// declined to bind is bound here, and bound as charmed rather than summoned. Otherwise it binds a
-/// summoned pet idempotently — a charmed mob sends the tell too, and `world.claim()` leaves an
-/// already-charmed instance's kind alone.
+/// Apply a named ownership witness and identify the creature as summoned or charmed.
 fn bind_pet_claim(st: &mut EngineState, name: &str, ts: i64, via: &str) {
     let key = id_key(name);
     // `says` is forgeable: a person saying it is no pet, and binding one retires the real pet.
@@ -316,6 +298,11 @@ fn bind_pet_claim(st: &mut EngineState, name: &str, ts: i64, via: &str) {
         });
         return;
     }
+    if let Some(owner) = warder_owner(name) {
+        if !st.player_key.as_deref().is_some_and(|player| player.eq_ignore_ascii_case(owner)) {
+            return;
+        }
+    }
     // Anything that names itself yours stops being anybody else's. All three claim routes are
     // first-person and ownership-definitive; an ally bind rests on a broadcast, which is weaker by
     // construction, so this override needs no tie-break.
@@ -323,7 +310,12 @@ fn bind_pet_claim(st: &mut EngineState, name: &str, ts: i64, via: &str) {
     let since = st.ally.watch.first_seen(&key);
     let guess = st.ally.release(&key);
     st.ally.watch.clear_own();
-    let promote = st.world.pet_instance(name).is_none() && st.charm.claim_is_charmed(&key, ts);
+    let candidate = st.charm.take_swings(&key);
+    let observed_charm = st.charm.claim_is_charmed(&key, ts);
+    // A named NPC can answer a pet command when its charm cast was outside log range.
+    // An explicitly confirmed NPC charm ends on zone and does not displace a summoned warder.
+    let summon_name = is_summoned_pet_name(name) || warder_owner(name).is_some();
+    let promote = st.world.pet_instance(name).is_none() && (observed_charm || !summon_name);
     let inst = if promote {
         st.world.charm(name, ts)
     } else {
@@ -337,15 +329,20 @@ fn bind_pet_claim(st: &mut EngineState, name: &str, ts: i64, via: &str) {
     // row, so it moves, as a group mate's pet's does on its leader line (`ally_pet_leader`). A mob a
     // charm broadcast named was retracted then (`ingest_charm`), so a promote finds nothing to move.
     let why = format!("claimed as your pet{}", claim_note(via));
-    let mine = routing::pet_source(&id, label.clone());
-    st.rekey_other(&key, &mine, &why, since);
-    // …and so does a row a summon guess had given to a group mate.
-    if let Some(guess) = guess {
-        st.settle_guessed_pet(&guess, &mine);
+    let summoned = inst.pet_kind == Some(super::world::PetKind::Summoned);
+    let mine = routing::pet_source(inst, st.player_key.as_deref());
+    // A summoned pet was always a pet. An NPC may have fought as somebody else before it
+    // became our charm. Only the swings buffered within the confirmed charm interval belong.
+    if summoned {
+        st.rekey_other(&key, &mine, &why, since);
+        if let Some(guess) = guess {
+            st.settle_guessed_pet(&guess, &mine);
+        }
+    }
+    if let Some(swings) = candidate {
+        swings.credit(st, &mine);
     }
     st.note_pet(&key);
-    // The claim is also the corroboration a provisional charm bind was waiting for.
-    st.charm.note_pet_evidence(&key);
     // …and it answers the nudge, whichever route produced it: a bound pet needs no coaching, and a
     // claim inside the grace window means the nudge was never drawn at all.
     st.pet_nudge.note_bound();
@@ -383,6 +380,7 @@ fn ally_pet_leader(st: &mut EngineState, ev: &Event) {
     if st.is_player_side(&id_key(pet)) {
         return;
     }
+    st.charm.release(&id_key(pet));
     // A summon guess about this pet, as it stood before the line: the line replaces it.
     let guess = st.ally.bind_of(&id_key(pet)).cloned();
     // Read before the bind, which spends it.
@@ -409,29 +407,32 @@ fn ingest_ally_pet_leader(st: &mut EngineState, ev: &Event) -> Option<SourceRef>
     let (Some(pet), Some(owner)) = (ev.str(Key::Pet), ev.str(Key::Owner)) else {
         return None;
     };
-    let (pet, owner) = (pet.to_string(), owner.to_string());
-    let owner_key = id_key(&owner);
-    let pet_key = id_key(&pet);
+    bind_other_leader(st, pet, owner, ev.ts())
+}
+
+/// A named owner can come from the speaker's direct leader answer or a warder's possessive.
+fn bind_other_leader(st: &mut EngineState, pet: &str, owner: &str, ts: i64) -> Option<SourceRef> {
+    let owner_key = id_key(owner);
+    let pet_key = id_key(pet);
     if !st.ally_caster_allowed(&owner_key) {
         return None;
     }
-    // The pet you have NOW is yours, whatever a broadcast says. `says` is forgeable and the cost of
-    // getting this wrong is deleting a real pet's damage, so that refusal is absolute.
-    //
-    // A name that was your pet ONCE and is not one now is no such claim. Summoned pets are named
-    // from a small pool and the names come round: a group mate's new pet rolled the name your own
-    // had a week before, this refusal read `ever_pet`, and the pet's damage was credited to nobody
-    // (owner, 2026-11-19: Malkil's Xabantik). The line names its leader, and that is who has it.
+    // A confirmed summoned pet can share a pool name with another owner's pet. A charm can
+    // change hands, so a real leader answer ends that charm before starting the ally's interval.
     if st.pet_names.contains(&pet_key) {
-        return None;
+        if st.world.uncharm(pet, ts).is_none() {
+            return None;
+        }
+        st.pet_names.remove(&pet_key);
+        st.charm.release(&pet_key);
     }
     let ever_charmed = st.charm.ever_charmed(&pet_key);
     let bind = st.ally.bind_by_leader(&AllyLeaderLine {
         pet_key: &pet_key,
-        pet: &pet,
-        owner: &owner,
+        pet,
+        owner,
         owner_key: &owner_key,
-        ts: ev.ts(),
+        ts,
         ever_charmed,
     });
     // The classification is said out loud: a lifecycle you cannot see is one nobody can report a bug
@@ -441,7 +442,10 @@ fn ingest_ally_pet_leader(st: &mut EngineState, ev: &Event) -> Option<SourceRef>
     } else {
         "charmed"
     };
-    st.log_lazy(ev.ts(), "charm", "info", || {
+    st.log_lazy(ts, "charm", "info", || {
+        if warder_owner(pet).is_some_and(|named| named.eq_ignore_ascii_case(owner)) {
+            return format!("⚡ {pet}: the warder's name identifies {owner} as its owner");
+        }
         format!(
             "⚡ {pet} named {} its leader ({shape}) - crediting its damage to them",
             bind.charmer
@@ -564,6 +568,12 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
                 spell: ev.str(Key::Spell),
                 crit: ev.bool(Key::Crit),
             };
+            if line.healer.is_some_and(|h| h.eq_ignore_ascii_case("you")) && line.spell.is_some_and(is_pet_only_spell)
+                && !st.pet_names.contains(id_key_ref(line.target).as_ref())
+                && !st.is_player_side(&id_key_ref(line.target)) && !line.target.eq_ignore_ascii_case("you")
+            {
+                bind_pet_claim(st, line.target, line.ts, "petHeal");
+            }
             routing::route_heal(st, &line);
             deathrecap::note_heal(st, &line);
             fold_heal_analytics(st, &line, ev.bool(Key::OverTime));
@@ -615,6 +625,7 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
                 return true;
             };
             let attacker = ev.str(Key::Attacker).unwrap_or_default();
+            bind_named_warder(st, attacker, ev.ts());
             // Built once here: the routing record and the swing timer both borrow it.
             let modifiers = ev.arr_str(Key::Modifiers);
             routing::route_miss(
@@ -703,6 +714,7 @@ fn ingest_damage(st: &mut EngineState, ev: &Event) {
         st.log_lazy(ev.ts(), "other", "dropped", || ev.raw().to_owned());
         return;
     };
+    bind_named_warder(st, attacker, ev.ts());
     // Built here rather than inside `to_damage_event` so the record can borrow it. The swing timer
     // reads it too: a line with no attacker is never your swing, so noting it after the gate above
     // is the same as noting it first.
@@ -1111,14 +1123,6 @@ fn ingest_modifier(st: &mut EngineState, ev: &Event) {
         Kind::BuffApply => {
             let names = ev.candidate_names(Key::Candidates);
             let target = ev.str(Key::Target).unwrap_or_default().to_string();
-            // The pet bind runs FIRST so the three gates below see a world model that already knows
-            // whose the buffed entity is. Four disjoint gates over one event, none consuming
-            // another's lines: this one binds, the dispel family names a lane on a mob, the
-            // proc-buff catalog opens a self-buff span, and the self-landing registry counts a
-            // firing.
-            if target != "self" {
-                bind_pet_buff_landing(st, ev);
-            }
             route_dispel_landing(st, ev.ts(), &target, &names);
             route_proc_buff_apply(st, ev.ts(), &target, &names);
             route_self_landing_proc(st, ev.ts(), &target, &names);
@@ -1158,40 +1162,16 @@ fn ingest_modifier(st: &mut EngineState, ev: &Event) {
     }
 }
 
-/// The third pet-binding signal, and the only one that costs the player nothing —
-/// `You begin casting Burnout.` … `<Name> goes berserk.`
-///
-/// 40 spells in the DB are `targetType: Pet` and the game will not let one land on anything but your
-/// own pet, while `You begin casting <Spell>.` is printed for the player and nobody else. The pair —
-/// own cast, then a landing that resolves it — names your pet as surely as a tell does, and it fires
-/// when a summoner buffs the pet they just summoned rather than when they first order it. That
-/// matters because single-pet succession is triggered by the successor's own claim, and an UPGRADED
-/// summon produces none: both other binding lines require the player to talk to the pet.
-///
-/// The message is not the gate; the armed own cast is. `goes berserk.` resolves to Burnout / Fury /
-/// Rage / Voice of the Berserker and only Burnout is a pet spell, so the candidate list must contain
-/// the spell we are mid-cast of.
-///
-/// Silent precondition: the DB must be able to name the spell. A candidate list comes from the
-/// cast-on-other suffix table, so a `targetType: Pet` spell whose scraped third-person message
-/// carries some other subject token is in no table and can never be a candidate for its own landing.
-/// If a report says a pet stopped being attributed, check the candidate list first.
-fn bind_pet_buff_landing(st: &mut EngineState, ev: &Event) {
-    let target = ev.str(Key::Target).unwrap_or_default().to_string();
-    // The parser emits `target: 'self'` for the msgCastOnYou form; only a named landing can bind.
-    if target == "self" || target.is_empty() {
-        return;
+/// A warder's owner is part of its logged name, including on the first swing after a resummon.
+fn bind_named_warder(st: &mut EngineState, name: &str, ts: i64) {
+    let Some(owner) = warder_owner(name) else { return };
+    let Some(player) = &st.player_key else { return };
+    let key = id_key_ref(name);
+    if player.eq_ignore_ascii_case(owner) {
+        if !st.pet_names.contains(key.as_ref()) {
+            bind_pet_claim(st, name, ts, "warder");
+        }
+    } else if st.ally.bind_of(&key).is_none() {
+        bind_other_leader(st, name, owner, ts);
     }
-    let names = ev.candidate_names(Key::Candidates);
-    if !st.charm.pet_buff_landing(&names, ev.ts()) {
-        return;
-    }
-    // A landing on YOURSELF is a self-buff the DB mislabels, never a pet: the third-person form can
-    // still name you when another player's buff lands on you in the same second. The
-    // `unwrap_or_default` is load-bearing: with no player key known yet the comparison is against
-    // the empty string, which a whitespace-only target's key also is.
-    if id_key_ref(&target).as_ref() == st.player_key.as_deref().unwrap_or_default() {
-        return;
-    }
-    bind_pet_claim(st, &target, ev.ts(), "petBuff");
 }

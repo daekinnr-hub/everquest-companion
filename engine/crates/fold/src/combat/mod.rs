@@ -19,6 +19,7 @@ pub mod aggregate;
 pub mod ally;
 pub mod ally_summon;
 pub mod charm;
+mod charm_swings;
 /// The engine's part of the fold checkpoint (`crate::checkpoint`).
 mod checkpoint;
 pub mod collate;
@@ -702,24 +703,24 @@ mod tests {
 
         let e = fold_then_go_live(&lines);
         assert!(
-            e.st.borrow().pet_names.contains("a rock golem"),
-            "the broadcast resolved our own cast, so it bound"
+            e.st.borrow().charm.is_provisional("a rock golem"),
+            "the broadcast might have resolved our cast"
         );
         e.snapshot(horizon - 1, &SnapshotOpts::full(), None);
         assert!(
-            e.st.borrow().pet_names.contains("a rock golem"),
+            e.st.borrow().charm.is_provisional("a rock golem"),
             "one ms early is early"
         );
         e.snapshot(horizon, &SnapshotOpts::full(), None);
         assert!(
-            !e.st.borrow().pet_names.contains("a rock golem"),
+            !e.st.borrow().charm.is_provisional("a rock golem"),
             "the corroboration window closed and the bind is gone"
         );
 
         // …and the replay is untouched however late the poll.
         let e = fold(&lines);
         e.snapshot(horizon + 1_000_000, &SnapshotOpts::full(), None);
-        assert!(e.st.borrow().pet_names.contains("a rock golem"));
+        assert!(e.st.borrow().charm.is_provisional("a rock golem"));
     }
 
     /// The pet nudge is live-only, and this pins the gate rather than the model: the same two lines

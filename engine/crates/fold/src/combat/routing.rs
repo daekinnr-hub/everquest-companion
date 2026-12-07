@@ -28,8 +28,8 @@ use crate::combat::healing::{HealInput, HealSourceKind, SELF_ROW_ID};
 use crate::combat::lifecycle::encounter_for;
 use crate::combat::procdetect::base_lane_name;
 use crate::combat::state::EngineState;
-use crate::combat::world::Resolved;
-use eqlog::names::{id_key_ref, is_summoned_pet_name};
+use crate::combat::world::{PetKind, Resolved};
+use eqlog::names::{id_key_ref, is_summoned_pet_name, warder_owner};
 use std::borrow::Cow;
 
 /// How a damage event `A → B` is attributed given the pet-name set.
@@ -98,6 +98,11 @@ pub fn classify(st: &EngineState, attacker: &str, target: &str) -> Attribution {
         if st.known_players.contains(b_key.as_ref()) || st.roster.admitted.contains(b_key.as_ref())
         {
             return Attribution::Ignore; // …but never AT a player, nor at a group-mate
+        }
+        if st.world.ambiguous_charm(&a_key, a_key == b_key)
+            || (a_key != b_key && st.is_own_pet_target(&b_key))
+        {
+            return Attribution::Ignore;
         }
         let ambiguous = a_key == b_key; // same-name twin: cannot tell pet from twin
         return Attribution::OutPet {
@@ -185,18 +190,24 @@ fn out_source(st: &mut EngineState, attacker: &str, kind: OutKind, ts: i64) -> S
                 Some(i) => i,
                 None => st.resolve(attacker, ts, true),
             };
-            pet_source(&inst.instance_id, inst.label)
+            pet_source(inst, st.player_key.as_deref())
         }
     }
 }
 
 /// Your pet's meter row: the one id its swings book under, and the one a claim moves its earlier
 /// recorded row to (`ingest.rs bind_pet_claim`).
-pub(crate) fn pet_source(instance_id: &str, label: String) -> SourceRef {
+pub(crate) fn pet_source(inst: Resolved, player_key: Option<&str>) -> SourceRef {
+    let own_warder = inst.pet_kind == Some(PetKind::Summoned)
+        && warder_owner(inst.name_key()).is_some_and(|owner| Some(owner) == player_key);
     SourceRef {
-        id: format!("pet:{instance_id}"),
-        name: label,
-        kind: SourceKind::Pet,
+        id: format!("pet:{}", inst.instance_id),
+        name: inst.label,
+        kind: if own_warder {
+            SourceKind::SummonedWarder
+        } else {
+            SourceKind::Pet
+        },
     }
 }
 
@@ -269,6 +280,9 @@ pub fn route(st: &mut EngineState, ev: &DamageEvent<'_>) -> Option<Attribution> 
     // "You hit it", filed once, off the verdict `classify` just reached — here rather than inside
     // `classify`, which is pure and asked by the miss and resist probes too, so a decision that also
     // mutated state would count one swing three times.
+    if let Some(row) = super::charm_swings::candidate_row(st, ev.attacker, ev.target, ev.ts) {
+        super::aggregate::add_to_source(row, ev, false);
+    }
     if at == Attribution::OutYou {
         st.note_struck(&id_key_ref(ev.target), ev.dtype);
     }
@@ -378,7 +392,6 @@ fn route_outgoing_damage(st: &mut EngineState, ev: &DamageEvent<'_>, at: &Attrib
     let src = out_source(st, ev.attacker, at.out_kind(), ev.ts);
     let mut ambiguous = false;
     if let Attribution::OutPet {
-        pet_key,
         ambiguous: amb,
         ..
     } = at
@@ -387,8 +400,6 @@ fn route_outgoing_damage(st: &mut EngineState, ev: &DamageEvent<'_>, at: &Attrib
         // The pet is trading blows with its target — record that engagement for death case (b).
         st.world
             .note_pet_engagement(ev.attacker, &id_key_ref(ev.target));
-        // A pet LANDING a hit is pet-shaped evidence (see the miss and resist twins).
-        st.charm.note_pet_evidence(pet_key);
     }
     // A member's hit records no pet engagement and no charm evidence: a member is not a pet. The one
     // thing it does beyond its own row is engage its TARGET, because the mob your group-mate is
@@ -501,6 +512,12 @@ fn miss_fold<'a>(st: &EngineState, ev: &'a MissLine<'a>, is_you: bool) -> MissFo
 /// twin; a melee skill name is not in the miss line, so avoided swings bucket under `Melee`.
 pub fn route_miss(st: &mut EngineState, ev: &MissLine<'_>) {
     let at = classify(st, ev.attacker, ev.target);
+    if !st.charm.idle() {
+        let fold = miss_fold(st, ev, false);
+        if let Some(row) = super::charm_swings::candidate_row(st, ev.attacker, ev.target, ev.ts) {
+            super::aggregate::add_miss_to_source(row, &fold);
+        }
+    }
     // An ally pet's swing at a friendly proves the break whether or not it connected.
     note_ally_pet_evidence(st, ev.attacker, ev.target, ev.ts);
     if at == Attribution::Ignore {
@@ -555,11 +572,6 @@ fn route_outgoing_miss(
     kind: OutKind,
 ) {
     let src = out_source(st, ev.attacker, kind, ev.ts);
-    // A pet whiffing is as much proof it is fighting for us as a landed hit. A member's whiff proves
-    // nothing about charm: they are bound by a group line, not by evidence.
-    if kind == OutKind::Pet {
-        st.charm.note_pet_evidence(&id_key_ref(ev.attacker));
-    }
     both(st, ev.ts, true, |agg| agg.add_out_miss(&src, fold));
     // A miss tick lanes under `Melee`. The defender goes through `defender_label` so it matches the
     // instance label the damage path writes; a raw name piles every whiff at a twin onto a bare row.
@@ -663,11 +675,6 @@ pub fn route_resist(st: &mut EngineState, ev: &ResistLine<'_>) {
         return;
     };
     let src = out_source(st, ev.caster, kind, ev.ts);
-    // A pet whose spell got resisted was casting for us. A member's resisted cast is not charm
-    // evidence.
-    if kind == OutKind::Pet {
-        st.charm.note_pet_evidence(&id_key_ref(ev.caster));
-    }
     both(st, ev.ts, true, |agg| {
         agg.add_out_resist(&src, ev.spell, CATEGORY)
     });
@@ -746,12 +753,6 @@ pub fn route_heal(st: &mut EngineState, ev: &HealLine<'_>) {
     if (is_you_tgt || is_player_tgt) && healer_key.is_some() {
         st.note_player(healer_key.as_deref());
     }
-    // Pet evidence, the other way round: the owner healing something already treated as a pet
-    // corroborates a charm bind that is still provisional.
-    if healer_key.as_deref() == Some("you") && is_pet_tgt {
-        st.charm.note_pet_evidence(&t_key);
-    }
-
     if is_you_tgt || is_pet_tgt || is_player_tgt {
         add_friendly_heal(st, ev, healer_key.as_deref());
         return;
@@ -778,7 +779,7 @@ fn outgoing_heal_row(
     if hk == SELF_ROW_ID {
         return Some((SELF_ROW_ID.to_string(), HealSourceKind::You));
     }
-    let bound_pet = st.pet_names.contains(hk) && !st.charm.is_provisional(hk);
+    let bound_pet = st.pet_names.contains(hk);
     let mates_pet = st
         .ally
         .creditable(t_key)
@@ -1336,6 +1337,22 @@ fn route_lone_tick(st: &mut EngineState, ev: &DamageEvent<'_>) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn only_the_tail_characters_confirmed_summoned_warder_has_a_shared_identity() {
+        let mut world = crate::combat::world::WorldModel::default();
+        let me = Some("bullets");
+        let unconfirmed = world.resolve("Bullets`s warder", 1, false);
+        assert_eq!(pet_source(unconfirmed, me).kind, SourceKind::Pet);
+        let npc = world.charm("Bullets`s warder", 2);
+        assert_eq!(pet_source(npc, me).kind, SourceKind::Pet);
+        let warder = world.claim("Bullets's warder", 3);
+        assert_eq!(
+            pet_source(warder.clone(), me).kind,
+            SourceKind::SummonedWarder
+        );
+        assert_eq!(pet_source(warder, Some("krieg")).kind, SourceKind::Pet);
+    }
+
     fn dmg<'a>(attacker: &'a str, target: &'a str, amount: i64, ts: i64) -> DamageEvent<'a> {
         DamageEvent {
             ts,
@@ -1358,6 +1375,21 @@ mod tests {
         st.world.claim(pet, 0);
         st.note_pet(&id_key_ref(pet));
         st
+    }
+
+    #[test]
+    fn an_npc_hitting_the_owners_warder_never_becomes_an_outgoing_charm_swing() {
+        let mut st = EngineState::new();
+        st.set_player_name("Bullets");
+        st.world.charm("a ranger", 0);
+        st.note_pet("a ranger");
+        let warder = "Bullets`s warder";
+        assert!(!st.pet_names.contains("bullets`s warder"));
+        assert_eq!(classify(&st, "a ranger", warder), Attribution::Ignore);
+        assert!(st.ally_friendly("bullets`s warder"));
+        st.world.claim(warder, 1);
+        st.note_pet("bullets`s warder");
+        assert_eq!(classify(&st, "a ranger", warder), Attribution::Ignore);
     }
 
     /// You → a pet name is outgoing to a hostile twin, never dropped as friendly fire.

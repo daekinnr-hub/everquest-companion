@@ -337,6 +337,8 @@ export interface SourceView {
   id: string
   name: string
   kind: SourceKind
+  /** A confirmed summon with the selected character's possessive warder name. */
+  ownSummonedWarder?: boolean
   total: number
   /** `total / ownSec`: this source's rate over its OWN attacking time, not over the fight it may
    *  have joined late (fork owner, 2026-11-17). Rows therefore do not sum to the fight's rate. */

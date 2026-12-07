@@ -29,7 +29,7 @@ use crate::combat::roster::{RosterSnap, RosterSource};
 use crate::combat::statetimeline::StateTimeline;
 use crate::combat::swing::SwingTrack;
 use crate::combat::world::{Resolved, WorldModel};
-use eqlog::names::{id_key, id_key_ref};
+use eqlog::names::{id_key, id_key_ref, warder_owner};
 use std::collections::{HashSet, VecDeque};
 
 /// One half of the combat-modifier pair — the last stance (or invocation) the player committed to,
@@ -558,11 +558,8 @@ impl EngineState {
             return;
         }
         for d in self.charm.sweep(now) {
-            self.world.uncharm(&d.display, now);
-            self.drain_retirements();
-            self.pet_names.remove(&d.name_key);
             self.log_lazy(now, "charm", "dropped", || {
-                format!("✕ {}: charm bind never corroborated - unbound", d.display)
+                format!("✕ {}: charm ownership never confirmed", d.display)
             });
         }
     }
@@ -629,10 +626,16 @@ impl EngineState {
         if name_key.is_empty() || name_key == "you" {
             return true;
         }
-        if self.pet_names.contains(name_key) {
+        if self.is_own_pet_target(name_key) {
             return true;
         }
         self.is_known_player(name_key) || self.is_member(name_key)
+    }
+
+    /// A warder's possessive identifies its owner even if an enemy hits it before its first swing.
+    pub(super) fn is_own_pet_target(&self, key: &str) -> bool {
+        self.pet_names.contains(key)
+            || warder_owner(key).is_some_and(|owner| Some(owner) == self.player_key.as_deref())
     }
 
     /// Learn the player's proper name as a FALLBACK only (an injected name wins): `You healed
@@ -856,6 +859,7 @@ impl EngineState {
     /// because two callers share it and must not drift: the zone line and the session mark. The mark
     /// is this and nothing else; everything else the zone case does states that the ROOM changed.
     pub fn reset_zone_accumulators(&mut self) {
+        self.charm.clear_candidates();
         self.zone_agg = Agg::new();
         self.zone_finalized_ms = 0;
         self.zone_active_ms = 0;

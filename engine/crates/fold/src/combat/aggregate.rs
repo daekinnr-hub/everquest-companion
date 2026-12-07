@@ -56,8 +56,7 @@ pub struct SourceRef {
     pub kind: SourceKind,
 }
 
-/// `shared/combat.ts SourceKind`. An enum because exactly one transition between two kinds is legal
-/// (`Other` → `Member`, see `reid`); every other kind is constant for a given row id.
+/// Meter source identity. SummonedWarder is a subtype of the renderer's `pet` role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SourceKind {
     You,
@@ -66,18 +65,24 @@ pub enum SourceKind {
     Other,
     AllyPet,
     Enemy,
+    /// Confirmed summoned warder of the selected character. Its instance stays distinct in fights.
+    SummonedWarder,
 }
 
 impl SourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             SourceKind::You => "you",
-            SourceKind::Pet => "pet",
+            SourceKind::Pet | SourceKind::SummonedWarder => "pet",
             SourceKind::Member => "member",
             SourceKind::Other => "other",
             SourceKind::AllyPet => "allyPet",
             SourceKind::Enemy => "enemy",
         }
+    }
+
+    pub fn is_own(self) -> bool {
+        matches!(self, Self::You | Self::Pet | Self::SummonedWarder)
     }
 }
 
@@ -409,8 +414,7 @@ impl Agg {
     }
 
     /// Re-state a row's identity from the ref that just arrived: latest display name wins, and the
-    /// kind may make exactly one transition, `Other` → `Member`, so a combatant the roster admits
-    /// mid-fight re-labels its bar instead of splitting into two.
+    /// a roster admission or warder confirmation refines the existing row without splitting it.
     ///
     /// One-way on purpose: the roster's admission set is cleared by a self-leave, and what a fight's
     /// damage was must not change when the group ends.
@@ -418,8 +422,11 @@ impl Agg {
         if s.name != r.name {
             s.name = r.name.clone();
         }
-        if s.kind == SourceKind::Other && r.kind == SourceKind::Member {
-            s.kind = SourceKind::Member;
+        if matches!(
+            (s.kind, r.kind),
+            (SourceKind::Other, SourceKind::Member) | (SourceKind::Pet, SourceKind::SummonedWarder)
+        ) {
+            s.kind = r.kind;
         }
     }
 
@@ -504,7 +511,7 @@ fn bump(map: &mut JsMap<NamedTotal>, id: &str, name: &str, amount: i64, counted:
     }
 }
 
-fn add_to_source(src: &mut SourceStat, ev: &DamageEvent<'_>, ambiguous: bool) {
+pub(super) fn add_to_source(src: &mut SourceStat, ev: &DamageEvent<'_>, ambiguous: bool) {
     src.total += ev.amount;
     src.hits += 1;
     if ev.crit {
@@ -605,7 +612,7 @@ fn add_to_category(src: &mut SourceStat, ev: &DamageEvent<'_>) {
 
 /// Fold a miss (avoided swing) into a source's accuracy stats. The lane is created lazily, which is
 /// what makes an encounter of nothing but whiffs a real encounter rather than an empty one.
-fn add_miss_to_source(src: &mut SourceStat, m: &MissFold<'_>) {
+pub(super) fn add_miss_to_source(src: &mut SourceStat, m: &MissFold<'_>) {
     src.misses += 1;
     src.miss[m.mtype.slot()] += 1;
     if m.verb == Some("shoot") {

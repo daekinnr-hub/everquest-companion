@@ -13,7 +13,9 @@
 //! answerable once every line of the segment is in. That is why this file carries its own row shape
 //! rather than reusing `SkillStat`.
 
-use crate::combat::aggregate::{finalize_rounds, Agg, CategoryStat, MissCounts, SkillStat, SourceStat};
+use crate::combat::aggregate::{
+    finalize_rounds, Agg, CategoryStat, MissCounts, SkillStat, SourceKind, SourceStat,
+};
 use crate::combat::collate::compare_names;
 use crate::combat::encounter::{encounter_name, Encounter, ACTIVE_MS};
 use crate::combat::healing::{build_healing_view, HealingView};
@@ -353,6 +355,8 @@ pub struct SourceView {
     id: String,
     name: String,
     kind: &'static str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    own_summoned_warder: bool,
     total: i64,
     /// `total / own_sec`: this source's rate over its own attacking time.
     dps: f64,
@@ -680,6 +684,7 @@ fn source_views(
                 id: id.to_string(),
                 name: s.name.clone(),
                 kind: s.kind.as_str(),
+                own_summoned_warder: s.kind == SourceKind::SummonedWarder,
                 total: s.total,
                 dps: s.total as f64 / s.clock.secs_or(duration_sec),
                 own_sec: s.clock.secs_or(duration_sec),

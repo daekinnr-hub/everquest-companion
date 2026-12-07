@@ -95,6 +95,7 @@ pub struct Instance {
 pub struct Resolved {
     pub instance_id: String,
     pub label: String,
+    pub pet_kind: Option<PetKind>,
 }
 
 impl Resolved {
@@ -273,6 +274,7 @@ impl WorldModel {
             return Resolved {
                 instance_id: "you".to_string(),
                 label: "You".to_string(),
+                pet_kind: None,
             };
         }
         self.retire_stale(&key, ts);
@@ -376,6 +378,12 @@ impl WorldModel {
     pub fn pet_instance(&self, name: &str) -> Option<Resolved> {
         self.charmed_active(&id_key_ref(name))
             .map(|at| self.resolved(at))
+    }
+
+    /// Once an NPC charm has a hostile twin, its bare name cannot identify who swung.
+    pub(super) fn ambiguous_charm(&self, key: &str, same_name: bool) -> bool {
+        self.charmed_active(key).is_some_and(|at| self.insts[at].pet_kind == Some(PetKind::Charmed))
+            && (same_name || self.hostile_active(key).is_some())
     }
 
     /// `charm(name)` — produce the charmed pet instance (decision table, row 2).
@@ -707,6 +715,7 @@ impl WorldModel {
         Resolved {
             instance_id: inst.instance_id.clone(),
             label: inst.label.clone(),
+            pet_kind: inst.pet_kind,
         }
     }
 }

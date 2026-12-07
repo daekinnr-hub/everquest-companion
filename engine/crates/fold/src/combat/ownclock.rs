@@ -210,7 +210,7 @@ impl Agg {
     /// The named line's instant and fight, after stamping the You scope's clock when the row
     /// about to be written is you or a pet of yours.
     pub(crate) fn stamp_self(&mut self, kind: SourceKind) -> (i64, u64) {
-        if matches!(kind, SourceKind::You | SourceKind::Pet) {
+        if kind.is_own() {
             self.self_clock.stamp(self.cur.0, self.cur.1);
         }
         self.cur

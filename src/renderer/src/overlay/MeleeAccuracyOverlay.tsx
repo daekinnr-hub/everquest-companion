@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import type { CombatSnapshot, SegmentView } from '@shared/combat'
-import { SWING_COLUMNS, swingRow, type SwingRow } from '@shared/combatSwingRows'
+import { SWING_COLUMNS, swingRows, type SwingRow } from '@shared/combatSwingRows'
 import { OVERLAY_FONT } from '@shared/overlayFont'
 import { EMPTY_ROSTER } from '@shared/roster'
 import { scopeSources } from '../features/combat/meterScope'
@@ -60,7 +60,8 @@ function MeterBody({ snap, seg, procs, ownOnly, locked }: MeterBodyProps): React
 }
 
 function SwingResults({ snap, seg, ownOnly }: { snap: CombatSnapshot; seg: SegmentView | null; ownOnly: boolean }) {
-  const rows = scopeSources(seg?.entities ?? [], ownOnly ? 'you' : 'everyone', snap.roster ?? EMPTY_ROSTER).map(swingRow)
+  const sources = scopeSources(seg?.entities ?? [], ownOnly ? 'you' : 'everyone', snap.roster ?? EMPTY_ROSTER)
+  const rows = seg ? swingRows(sources, seg.kind) : []
   return rows.length ? <AccuracyTable rows={rows} /> : <div className="accuracy-empty">No outgoing attacks recorded in this scope.</div>
 }
 

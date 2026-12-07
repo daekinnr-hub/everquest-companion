@@ -336,6 +336,9 @@ impl AllyCharms {
     ///      explain a pet already talking, hence the `<=`.
     ///   3. Neither ⇒ `Charm`, the safer default.
     fn classify(&self, l: &AllyLeaderLine) -> AllyKind {
+        if eqlog::names::warder_owner(l.pet).is_some_and(|o| o.eq_ignore_ascii_case(l.owner)) {
+            return AllyKind::Summon;
+        }
         if l.ever_charmed {
             return AllyKind::Charm;
         }

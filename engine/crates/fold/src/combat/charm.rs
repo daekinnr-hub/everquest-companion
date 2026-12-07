@@ -2,7 +2,7 @@
 //!
 //! Charm and mez broadcasts are zone-wide and name no caster, so binding one unconditionally adopts
 //! a stranger's pet. `You begin casting <Spell>.` prints for the player alone, so an own cast ARMS
-//! the model and a broadcast inside the arm is ours.
+//! the model. A broadcast inside that window is a candidate until the log names its owner.
 //!
 //! Two windows are the spell's own numbers rather than tuned constants. The arm is the spell's cast
 //! time plus a slack, because the observed broadcast delay tracks cast time (Charm, a 2400 ms cast,
@@ -13,8 +13,7 @@
 //! timestamp it is reasoning at, so a replay and a live tail behave identically.
 
 use crate::combat::spellfacts::{
-    arm_window_ms, is_cc_spell, is_charm_spell, is_pet_only_spell, provisional_window_ms,
-    PROMOTE_MS,
+    arm_window_ms, is_cc_spell, is_charm_broadcast_spell, provisional_window_ms, PROMOTE_MS,
 };
 use eqlog::names::spell_canon_key;
 use std::collections::{HashMap, HashSet};
@@ -22,11 +21,11 @@ use std::collections::{HashMap, HashSet};
 /// What a `<mob> has been charmed.` broadcast means for US.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharmVerdict {
-    Own,
+    Candidate,
     Foreign,
 }
 
-/// A provisional bind that has aged out and must be unbound.
+/// A possible charm which expired without confirmation.
 #[derive(Debug, Clone)]
 pub struct CharmDemotion {
     pub name_key: String,
@@ -37,7 +36,6 @@ pub struct CharmDemotion {
 enum ArmKind {
     Charm,
     Cc,
-    PetBuff,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -50,6 +48,8 @@ struct Arm {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct Provisional {
+    spell: String,
+    swings: super::charm_swings::PendingSwings,
     until: i64,
     display: String,
 }
@@ -60,8 +60,6 @@ pub struct CharmModel {
     arm: Option<Arm>,
     /// nameKey → binds awaiting corroboration. Insertion order is the sweep's report order.
     provisional: Vec<(String, Provisional)>,
-    /// nameKey of binds proven ours. Never auto-expires.
-    confirmed: HashSet<String>,
     /// nameKey → ts of a charm broadcast we did NOT bind, for the PROMOTE path.
     observed: HashMap<String, i64>,
     /// Every nameKey a charm broadcast has ever named, ours or not. A name the zone has seen
@@ -77,7 +75,6 @@ impl CharmModel {
     pub fn reset(&mut self) {
         self.arm = None;
         self.provisional.clear();
-        self.confirmed.clear();
         self.observed.clear();
         self.seen_charmed.clear();
     }
@@ -90,12 +87,10 @@ impl CharmModel {
     /// `You begin casting <Spell>.` — arms the model, or clears a stale arm when the player moves
     /// on to an unrelated spell.
     pub fn note_cast_begin(&mut self, spell: &str, ts: i64) {
-        let kind = if is_charm_spell(spell) {
+        let kind = if is_charm_broadcast_spell(spell) {
             ArmKind::Charm
         } else if is_cc_spell(spell) {
             ArmKind::Cc
-        } else if is_pet_only_spell(spell) {
-            ArmKind::PetBuff
         } else {
             self.arm = None;
             return;
@@ -126,9 +121,6 @@ impl CharmModel {
     /// DB is single-target, so a second broadcast in the same window is somebody else's.
     pub fn charm_broadcast(&mut self, name_key: &str, display: &str, ts: i64) -> CharmVerdict {
         self.seen_charmed.insert(name_key.to_string());
-        if self.confirmed.contains(name_key) || self.provisional_has(name_key) {
-            return CharmVerdict::Own;
-        }
         let hit = match &self.arm {
             Some(a) if a.kind == ArmKind::Charm && ts >= a.ts && ts <= a.until => {
                 Some(a.spell_key.clone())
@@ -138,15 +130,19 @@ impl CharmModel {
         if let Some(spell_key) = hit {
             self.arm = None;
             let until = ts + provisional_window_ms(&spell_key);
+            self.take_provisional(name_key);
             self.provisional.push((
                 name_key.to_string(),
                 Provisional {
                     until,
+                    spell: spell_key,
+                    swings: Default::default(),
                     display: display.to_string(),
                 },
             ));
-            return CharmVerdict::Own;
+            return CharmVerdict::Candidate;
         }
+        self.take_provisional(name_key);
         self.observed.insert(name_key.to_string(), ts);
         CharmVerdict::Foreign
     }
@@ -159,54 +155,39 @@ impl CharmModel {
             .is_some_and(|a| a.kind == ArmKind::Cc && ts >= a.ts && ts <= a.until)
     }
 
-    /// A NAMED buff landing (`<Name> goes berserk.`) — was it YOUR pet-only spell resolving?
-    ///
-    /// The message is not the gate: one landing message resolves to several spells and most are
-    /// ordinary buffs, so the armed cast must be AMONG the candidates. Consumes the arm on a hit —
-    /// one cast is one bind.
-    ///
-    /// The candidate list comes from the spell DB, so a pet-only spell whose third-person message
-    /// the suffix table cannot key is in no candidate list and its pet never binds.
-    pub fn pet_buff_landing(&mut self, spell_names: &[String], ts: i64) -> bool {
-        let Some(a) = &self.arm else { return false };
-        if a.kind != ArmKind::PetBuff || ts < a.ts || ts > a.until {
-            return false;
-        }
-        if !spell_names
+    pub fn matches_wearoff(&self, key: &str, spell: &str) -> bool {
+        self.provisional
             .iter()
-            .any(|k| spell_canon_key(k) == a.spell_key)
-        {
-            return false;
-        }
-        self.arm = None;
-        true
+            .any(|(k, c)| k == key && c.spell == spell_canon_key(spell))
     }
 
-    /// Pet-shaped evidence for `name_key`: its own outgoing damage or miss, its resisted cast, its
-    /// `… Master.` tell, the owner healing it, or YOUR charm spell wearing off it. Promotes a
-    /// provisional bind to confirmed.
-    pub fn note_pet_evidence(&mut self, name_key: &str) {
-        self.take_provisional(name_key);
-        self.confirmed.insert(name_key.to_string());
-        self.observed.remove(name_key);
+    pub(super) fn pending_swings(
+        &mut self,
+        key: &str,
+    ) -> Option<&mut super::charm_swings::PendingSwings> {
+        self.provisional
+            .iter_mut()
+            .find(|(k, _)| k == key)
+            .map(|(_, c)| &mut c.swings)
     }
 
-    /// A `<Name> told you, '… Master.'` tell arrived for a name we saw charmed but declined to
-    /// bind. The tell is ownership-definitive and pet-only, so this promotes the name — as a
-    /// CHARMED pet, never a summoned one. Returns true when the caller should bind it as a charm.
+    pub(super) fn take_swings(&mut self, key: &str) -> Option<super::charm_swings::PendingSwings> {
+        self.pending_swings(key).map(std::mem::take)
+    }
+
+    pub fn clear_candidates(&mut self) {
+        self.provisional.clear();
+    }
+
+    /// A private command answer, explicit leader line, or named own pet-only heal settled the
+    /// owner. Did a recent broadcast identify it as a charm as well?
     pub fn claim_is_charmed(&mut self, name_key: &str, ts: i64) -> bool {
-        let Some(&seen) = self.observed.get(name_key) else {
-            return false;
-        };
-        if ts - seen > PROMOTE_MS {
-            return false;
-        }
-        self.observed.remove(name_key);
-        self.confirmed.insert(name_key.to_string());
-        true
+        let pending = self.take_provisional(name_key);
+        let seen = self.observed.remove(name_key);
+        pending || seen.is_some_and(|t| ts >= t && ts - t <= PROMOTE_MS)
     }
 
-    /// True while `name_key` is bound but still awaiting corroboration.
+    /// Whether an own cast and public charm are awaiting ownership evidence.
     pub fn is_provisional(&self, name_key: &str) -> bool {
         self.provisional.iter().any(|(k, _)| k == name_key)
     }
@@ -214,18 +195,14 @@ impl CharmModel {
     /// Forget a name entirely (death, un-charm, left behind on a zone).
     pub fn release(&mut self, name_key: &str) {
         self.take_provisional(name_key);
-        self.confirmed.remove(name_key);
         self.observed.remove(name_key);
     }
 
-    /// Charm cannot survive a zone. Keep only the pets that actually walked through with you (the
-    /// summoned survivors the world model hands back) and drop every pending arm and sighting.
-    pub fn zone(&mut self, survivor_keys: &[String]) {
+    /// Charm observations belong to the room in which they were made.
+    pub fn zone(&mut self) {
         self.arm = None;
         self.provisional.clear();
         self.observed.clear();
-        let keep: HashSet<&str> = survivor_keys.iter().map(String::as_str).collect();
-        self.confirmed.retain(|k| keep.contains(k.as_str()));
     }
 
     /// True when the model has nothing that could expire — lets the caller skip the sweep.
@@ -233,8 +210,7 @@ impl CharmModel {
         self.provisional.is_empty()
     }
 
-    /// Provisional binds whose corroboration window has closed as of `now`. Removing them from the
-    /// model is this call's side effect; unbinding them in the world is the caller's.
+    /// Discard candidates and their buffered swings when their spell duration expires.
     pub fn sweep(&mut self, now: i64) -> Vec<CharmDemotion> {
         let mut out = Vec::new();
         for (name_key, v) in &self.provisional {
@@ -248,10 +224,6 @@ impl CharmModel {
         }
         self.provisional.retain(|(_, v)| v.until > now);
         out
-    }
-
-    fn provisional_has(&self, name_key: &str) -> bool {
-        self.provisional.iter().any(|(k, _)| k == name_key)
     }
 
     fn take_provisional(&mut self, name_key: &str) -> bool {
@@ -273,7 +245,7 @@ mod tests {
         m.note_cast_begin("Charm", 0);
         assert_eq!(
             m.charm_broadcast("a rock golem", "a rock golem", 3_000),
-            CharmVerdict::Own
+            CharmVerdict::Candidate
         );
 
         let mut m = CharmModel::new();
@@ -289,7 +261,7 @@ mod tests {
     fn charm_consumes_the_arm_and_cc_does_not() {
         let mut m = CharmModel::new();
         m.note_cast_begin("Charm", 0);
-        assert_eq!(m.charm_broadcast("a", "a", 1_000), CharmVerdict::Own);
+        assert_eq!(m.charm_broadcast("a", "a", 1_000), CharmVerdict::Candidate);
         assert_eq!(m.charm_broadcast("b", "b", 1_000), CharmVerdict::Foreign);
 
         let mut m = CharmModel::new();
@@ -305,7 +277,7 @@ mod tests {
         let mut m = CharmModel::new();
         m.note_cast_begin("Charm", 0);
         m.note_cast_failed("Beguile", 500);
-        assert_eq!(m.charm_broadcast("a", "a", 1_000), CharmVerdict::Own);
+        assert_eq!(m.charm_broadcast("a", "a", 1_000), CharmVerdict::Candidate);
 
         let mut m = CharmModel::new();
         m.note_cast_begin("Charm", 0);
@@ -337,7 +309,7 @@ mod tests {
         let mut m = CharmModel::new();
         m.note_cast_begin("Charm", 0);
         m.charm_broadcast("a rock golem", "a rock golem", 1_000);
-        m.note_pet_evidence("a rock golem");
+        assert!(m.claim_is_charmed("a rock golem", 2_000));
         assert!(m.idle());
         assert!(m.sweep(horizon + 1_000_000).is_empty());
     }
@@ -357,14 +329,12 @@ mod tests {
         assert!(!m.claim_is_charmed("a rock golem", PROMOTE_MS));
     }
 
-    /// A zone keeps only the pets that walked through with you.
     #[test]
-    fn a_zone_keeps_only_the_survivors() {
+    fn a_zone_clears_unconfirmed_charm_candidates() {
         let mut m = CharmModel::new();
-        m.note_pet_evidence("vebarn");
-        m.note_pet_evidence("a rock golem");
-        m.zone(&["vebarn".to_string()]);
-        assert!(m.confirmed.contains("vebarn"));
-        assert!(!m.confirmed.contains("a rock golem"));
+        m.note_cast_begin("Charm", 0);
+        m.charm_broadcast("a rock golem", "a rock golem", 1_000);
+        m.zone();
+        assert!(!m.claim_is_charmed("a rock golem", 2_000));
     }
 }

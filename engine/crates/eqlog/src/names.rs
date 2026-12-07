@@ -33,6 +33,30 @@ pub fn id_key(name: &str) -> String {
     id_key_ref(name).into_owned()
 }
 
+/// The character in EQ's possessive warder name. NPC names containing "warder" don't qualify.
+pub fn warder_owner(name: &str) -> Option<&str> {
+    let (owner, suffix) = name.trim().rsplit_once(['\'', '`', '’'])?;
+    (suffix.eq_ignore_ascii_case("s warder")
+        && !owner.is_empty()
+        && owner.bytes().all(|c| c.is_ascii_alphabetic()))
+    .then_some(owner)
+}
+
+#[test]
+fn warder_names_require_a_single_character_and_the_full_possessive_suffix() {
+    for name in ["Bullets's warder", "Bullets`s Warder", " Bullets’s WARDER "] {
+        assert_eq!(warder_owner(name), Some("Bullets"));
+    }
+    for name in [
+        "a warder",
+        "a guard's warder",
+        "Bullets's warder (2)",
+        "'s warder",
+    ] {
+        assert_eq!(warder_owner(name), None);
+    }
+}
+
 /// The identity key, borrowed where the name is already its own key. The fold asks this several
 /// times per damage line and throws almost every answer away after one comparison, so the
 /// allocation was the whole cost.

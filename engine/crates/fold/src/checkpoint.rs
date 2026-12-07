@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 use crate::Fold;
 
 /// The checkpoint body's format. A different number is a refusal, never a migration.
-// The first format did not capture ranged misses or invulnerability. Both require raw-log replay.
-pub const FORMAT: u32 = 2;
+// Earlier aggregates lack verified NPC ownership and warder provenance. Rebuild from the raw log.
+pub const FORMAT: u32 = 3;
 
 /// The only codec this build writes and reads.
 pub const CODEC: &str = "json";

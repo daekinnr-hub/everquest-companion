@@ -5,9 +5,7 @@
 //! from the Corrupted Kedgespawn fight once it named Malkil its leader). Into a row already there it is
 //! summed. Apart from `state.rs` and `aggregate.rs`, which sit at their recorded sizes.
 
-use super::aggregate::{
-    Agg, CategoryStat, ModifierTally, SkillStat, SourceKind, SourceRef, SourceStat,
-};
+use super::aggregate::{Agg, CategoryStat, ModifierTally, SkillStat, SourceRef, SourceStat};
 use super::state::EngineState;
 use crate::jsmap::JsMap;
 
@@ -20,8 +18,7 @@ impl Agg {
         };
         // A row a claim brings into the You scope brings its swing time too, or the You headline
         // divides the pet's damage by your seconds alone (`self_clock`'s second writer).
-        let own = |k| matches!(k, SourceKind::You | SourceKind::Pet);
-        if own(to.kind) && !own(row.kind) {
+        if to.kind.is_own() && !row.kind.is_own() {
             self.self_clock.merge(row.clock.clone());
         }
         match self.out.get_mut(&to.id) {
@@ -131,7 +128,7 @@ impl EngineState {
 
 /// `from` summed into `into`. The attack-round grouper (`round_acc`) is kept as `into` had it: it holds
 /// open sequences, not totals, and a pet's rounds before the bind read the same either way.
-fn merge_source(into: &mut SourceStat, from: SourceStat) {
+pub(super) fn merge_source(into: &mut SourceStat, from: SourceStat) {
     into.clock.merge(from.clock);
     into.total += from.total;
     into.hits += from.hits;

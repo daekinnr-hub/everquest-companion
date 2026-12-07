@@ -399,7 +399,7 @@ export function SegmentBody({
   // mitigation from the paste would also silently retire the one place JOS-354's answer is
   // shareable. The tab decides what is on SCREEN; the clipboard still gets the whole direction.
   const copyView = (): string => {
-    if (shownTab === 'swings') return formatSwingText(seg.name, scoped)
+    if (shownTab === 'swings') return formatSwingText(seg.name, scoped, seg.kind)
     if (panel.level !== 1) {
       // Copy carries the SAME self-label the meter shows (`<Char> (You)` when the pref is on,
       // `You` when off) at every drill level — `sourceName` applies it to the `kind === 'you'`
