@@ -12,7 +12,7 @@
 import { useDeferredValue, useMemo, useState, type JSX } from 'react'
 import { Box, Button, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 import ForumIcon from '@mui/icons-material/Forum'
-import { CHAT_MODULE, chatKeyCounts, chatSearchText, filterChat, type ChatSnap } from '@shared/chat'
+import { CHAT_MODULE, chatKeyCounts, chatSearchText, filterChat, type ChatRow, type ChatSnap } from '@shared/chat'
 import { withoutNoise } from '@shared/chatNoise'
 import { dockRoom } from '@shared/dockPanel'
 import { sortByColumn, TABLE_SORT_KEYS } from '@shared/tableSort'
@@ -29,8 +29,11 @@ import { ChatTellsPanel } from './ChatTellsPanel'
 import { ChatNoiseDialog } from './ChatNoiseDialog'
 import { CHAT_SORT, chatTie, chatValue } from './chatSort'
 import { useChatNoise, useChatPanel, useChatProfanity } from './chatPrefs'
+import { useChatSource } from './useChatSource'
+import { ChatSourcePicker } from './ChatSourcePicker'
 
 const NO_HIDDEN: string[] = []
+const NO_ROWS: ChatRow[] = []
 
 function ChannelChips({ counts, hidden, onHidden }: { counts: readonly { key: string; label: string; count: number }[]; hidden: readonly string[]; onHidden: (next: string[]) => void }): JSX.Element {
   return (
@@ -63,10 +66,12 @@ export default function ChatView(): JSX.Element {
   const [query, setQuery] = useFilterState('chat', 'q', '')
   const [hidden, setHidden] = useFilterState<string[]>('chat', 'hidden', NO_HIDDEN)
   const [who, setWho] = useFilterState('chat', 'who', '')
+  const [source, setSource] = useFilterState('chat', 'source', 'live')
   const sort = useColumnSort(TABLE_SORT_KEYS.chat, CHAT_SORT)
   const deferredQ = normalizeQuery(useDeferredValue(query))
 
-  const all = useMemo(() => snap?.rows ?? [], [snap])
+  const live = snap?.rows ?? NO_ROWS
+  const { list, rows: all, reading, failed } = useChatSource(source, live)
   const quiet = useMemo(() => withoutNoise(all, rules), [all, rules])
   const texts = useMemo(() => quiet.rows.map(chatSearchText), [quiet])
   const counts = useMemo(() => chatKeyCounts(quiet.rows), [quiet])
@@ -80,6 +85,7 @@ export default function ChatView(): JSX.Element {
 
   return (
     <Box sx={{ pr: `${String(room)}px` }} data-testid="chat-view">
+      <ChatSourcePicker list={list} source={source} onSource={setSource} reading={reading} failed={failed} />
       <Stack direction="row" useFlexGap spacing={1.5} sx={{ mb: 1, alignItems: 'center', flexWrap: 'wrap' }}>
         <SearchField
           query={query}

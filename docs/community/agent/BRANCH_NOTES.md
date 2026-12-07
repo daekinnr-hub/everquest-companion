@@ -8293,3 +8293,10 @@ https://claude.ai/artifact/5Jc9WGRqrMKVWzcYzr8QtS.
   the picked channels whatever the table's search and Who filter say: it is the conversation.
 - THE RENDERER RE-READS AT MOST ONCE A SECOND (`useHeldModule(CHAT_MODULE, 1_000)`): a busy General channel
   moves the module every few seconds and the snapshot is the whole log's chat.
+- ARCHIVES ARE READ ON DEMAND, NEVER CAPTURED (`chat` is not in `CAPTURED_MODULES`): every segment file is parsed
+  at every launch, and a General channel would swell each. A pick of "Archive N" refolds that segment's log in a
+  second engine with `refoldSegment(segment, deps, ['chat'])` (no fights, no respawn history) and caches the rows
+  as `companion-archive/<id>.chat.json` `{ v: CHAT_CACHE_V, sha256: <segment log sha>, rows }`; bump
+  `CHAT_CACHE_V` (shared/chatArchive.ts) whenever chat_parse.rs or the row shape changes. Only `liveHistory.status().shown`
+  segments are offered, so All never counts a line twice. Each fold numbers its lines from 1: archive k's ids are
+  `-(k+1)*1e9 + i` (`renumber`), so rows from two sources never share a React key or a noise id.

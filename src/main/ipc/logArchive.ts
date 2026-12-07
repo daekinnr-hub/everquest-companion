@@ -8,6 +8,7 @@ import { IPC } from '../../shared/ipc'
 import { backupNow, keepHistory, logArchiveStatus, refreshHistory, restoreNow, rotateNow, setLogArchiveEnabled } from '../logArchive/actions'
 import { autoArchiveCheck } from '../logArchive/autoArchive'
 import { refoldTrial } from '../logArchive/refoldActions'
+import { chatArchive, chatArchives } from '../logArchive/chatArchive'
 
 export function registerLogArchiveIpc(): void {
   ipcMain.handle(IPC.logArchiveStatus, () => logArchiveStatus())
@@ -24,4 +25,6 @@ export function registerLogArchiveIpc(): void {
   ipcMain.handle(IPC.logArchiveRefoldTrial, (_e, id: unknown, withTables: unknown) =>
     refoldTrial(typeof id === 'string' ? id : '', withTables === true)
   )
+  ipcMain.handle(IPC.chatArchives, () => chatArchives())
+  ipcMain.handle(IPC.chatArchive, (_e, id: unknown) => chatArchive(typeof id === 'string' ? id : ''))
 }

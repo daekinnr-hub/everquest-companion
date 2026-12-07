@@ -110,8 +110,12 @@ function removeIfEmpty(dir: string): void {
   }
 }
 
-/** Fold a segment's archived lines in a second engine and read every module back. */
-export async function refoldSegment(segment: Segment, deps: RefoldDeps): Promise<RefoldResult> {
+/**
+ * Fold a segment's archived lines in a second engine and read every module back. `only` names the modules to read
+ * instead (the Chat tab reads `chat`, which no segment captures: main/logArchive/chatArchive.ts); then the fight
+ * list and the respawn history are not read either.
+ */
+export async function refoldSegment(segment: Segment, deps: RefoldDeps, only?: readonly string[]): Promise<RefoldResult> {
   mkdirSync(deps.workRoot, { recursive: true })
   const root = mkdtempSync(join(deps.workRoot, 'refold-'))
   try {
@@ -124,12 +128,12 @@ export async function refoldSegment(segment: Segment, deps: RefoldDeps): Promise
       spawn: deps.spawn,
       logPath: staged.logPath,
       bytes: segment.log.bytes,
-      modules: CAPTURED_MODULES,
+      modules: only ?? CAPTURED_MODULES,
       defines: deps.defines,
       clock: deps.clock,
       timeoutMs: FOLD_TIMEOUT_MS,
-      respawnHistory: true,
-      fights: true
+      respawnHistory: only === undefined,
+      fights: only === undefined
     })
     return { ok: true, fold, stageMs, tables: staged.tables }
   } catch (err) {
