@@ -492,6 +492,7 @@ export const DEFAULT_OVERLAY_CONFIG: Record<OverlayKind, OverlayConfig> = {
   gaps: { open: false, locked: false, bgAlpha: 0.72, bounds: undefined, drill: null },
   // The swing timer overlay (owner, 2026-10-29). Default off, no migration, as above.
   swing: { open: false, locked: false, bgAlpha: 0.72, bounds: undefined, drill: null },
+  meleeAccuracy: { open: false, locked: false, bgAlpha: 0.90, bounds: undefined, drill: null },
   // The one-line stat overlay (owner, 2026-11-27). Default off, no migration, as above.
   statLine: { open: false, locked: false, bgAlpha: 0.72, bounds: undefined, drill: null },
   // The Zone & loot overlay (owner, 2026-11-28). Default off, no migration, as above.

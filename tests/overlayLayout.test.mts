@@ -433,6 +433,15 @@ test('the stat line opens one line tall, top-left and on-screen, and holds no me
   assert.equal(fittedOverlayHeight(208, 16, area, overlayMinHeight('statLine')), 208, 'the picker gets what it asks for')
 })
 
+test('melee accuracy fits an offset ultrawide display and keeps the existing DPS meter dock intact', () => {
+  const area = { x: -2560, y: 0, width: 2560, height: 720 }
+  assert.deepEqual(overlayDefaultSize('meleeAccuracy', area), { width: 460, height: 235 })
+  const b = defaultOverlayBounds('meleeAccuracy', area)
+  assert.ok(b.x >= area.x && b.x + b.width <= area.x + area.width)
+  assert.ok(b.y >= area.y && b.y + b.height <= area.y + area.height)
+  assert.ok(!METER_KINDS.includes('meleeAccuracy'))
+})
+
 test('the swing timer opens small, on-screen, and holds no meter slot', () => {
   assert.ok(!METER_KINDS.includes('swing'), 'a one-bar window must not take a dock slot')
   for (const [name, area] of Object.entries(WORK_AREAS)) {

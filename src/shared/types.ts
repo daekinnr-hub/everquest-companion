@@ -119,9 +119,9 @@ export type { LootDisposition, ItemStatBlock }
  * tests/overlayLayout.test.mts pins both halves.
  */
 // prettier-ignore
-export type OverlayKind = 'fight' | 'overall' | 'events' | 'heal-fight' | 'heal-overall' | 'toast' | 'buffs' | 'debuffs' | 'xp' | 'respawn' | 'alertBanner' | 'conCard' | 'mapPins' | 'skyQuests' | 'gaps' | 'swing' | 'statLine' | 'zoneLoot' | 'spellSet' | 'quests' | 'crawl'
+export type OverlayKind = 'fight' | 'overall' | 'events' | 'heal-fight' | 'heal-overall' | 'toast' | 'buffs' | 'debuffs' | 'xp' | 'respawn' | 'alertBanner' | 'conCard' | 'mapPins' | 'skyQuests' | 'gaps' | 'swing' | 'meleeAccuracy' | 'statLine' | 'zoneLoot' | 'spellSet' | 'quests' | 'crawl'
 // prettier-ignore
-export const OVERLAY_KINDS: OverlayKind[] = ['fight', 'overall', 'events', 'heal-fight', 'heal-overall', 'toast', 'buffs', 'debuffs', 'xp', 'respawn', 'mapPins', 'skyQuests', 'gaps', 'swing', 'statLine', 'zoneLoot', 'spellSet', 'quests', 'crawl', 'alertBanner', 'conCard']
+export const OVERLAY_KINDS: OverlayKind[] = ['fight', 'overall', 'events', 'heal-fight', 'heal-overall', 'toast', 'buffs', 'debuffs', 'xp', 'respawn', 'mapPins', 'skyQuests', 'gaps', 'swing', 'meleeAccuracy', 'statLine', 'zoneLoot', 'spellSet', 'quests', 'crawl', 'alertBanner', 'conCard']
 
 /** True for the two HEALING overlay kinds (they render HealMeter, not OverlayMeter). */
 export function isHealOverlayKind(kind: OverlayKind): boolean {

@@ -17,6 +17,8 @@
 
 import type { OverlayKind } from './types'
 
+export const MELEE_ACCURACY_WINDOW_TITLE = 'Melee Accuracy Overlay'
+
 /** The name of each overlay window, as the app says it out loud. Keyed by the WHOLE union, so a
  *  new kind cannot ship without being named. */
 export const OVERLAY_KIND_LABEL: Record<OverlayKind, string> = {
@@ -36,6 +38,7 @@ export const OVERLAY_KIND_LABEL: Record<OverlayKind, string> = {
   skyQuests: 'Sky quests',
   gaps: 'Wiki Gaps',
   swing: 'Swing timer',
+  meleeAccuracy: 'Melee accuracy',
   statLine: 'Stat line',
   zoneLoot: 'Zone & loot',
   spellSet: 'Spell set (beta)',
@@ -68,6 +71,7 @@ export const OVERLAY_LABEL_ORDER: readonly OverlayKind[] = [
   'skyQuests',
   'gaps',
   'swing',
+  'meleeAccuracy',
   'statLine',
   'zoneLoot',
   'spellSet',

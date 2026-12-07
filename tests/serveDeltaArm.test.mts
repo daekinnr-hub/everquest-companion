@@ -203,7 +203,7 @@ test('the world-rebuilt signal reaches the damage-meter overlay, without widenin
   // hand-copied literal (JOS-172's lesson, one list).
   assert.match(
     mod,
-    /CHARACTER_AWARE_OVERLAYS:\s*OverlayKind\[\]\s*=\s*\[\s*\.\.\.MODULE_READING_OVERLAYS,\s*'fight',\s*'overall',\s*'heal-fight',\s*'heal-overall',\s*'swing'\s*\]/,
+    /CHARACTER_AWARE_OVERLAYS:\s*OverlayKind\[\]\s*=\s*\[\s*\.\.\.MODULE_READING_OVERLAYS,\s*'fight',\s*'overall',\s*'heal-fight',\s*'heal-overall',\s*'swing',\s*'meleeAccuracy'\s*\]/,
     'CHARACTER_AWARE_OVERLAYS must extend MODULE_READING_OVERLAYS with the four meter kinds and the swing timer'
   )
 

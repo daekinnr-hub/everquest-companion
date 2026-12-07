@@ -73,6 +73,7 @@ test('every kind gets the zone style its own renderer sensor implies', () => {
     skyQuests: 'chrome',
     gaps: 'chrome',
     swing: 'chrome',
+    meleeAccuracy: 'chrome',
     // The stat line is all header: only the pin's corner at its right end wakes it.
     statLine: 'tail',
     // The Zone & loot list: the header strip wakes it; its interact hotkey gives it the rest.

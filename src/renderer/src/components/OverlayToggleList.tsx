@@ -51,6 +51,7 @@ export const OVERLAY_MENU_ROWS: readonly (readonly [OverlayKind, string])[] = [
   ['heal-fight', 'Healing + absorption, current fight'],
   ['heal-overall', 'Healing + absorption, zone total'],
   ['swing', 'Time to your next weapon swing, from your swings'],
+  ['meleeAccuracy', 'Swings, hits, misses and defended attacks by player and pet'],
   ['buffs', 'Buffs you have running, with timers'],
   ['debuffs', 'Debuffs and mez you are holding, per target'],
   ['respawn', 'Countdowns started by your own kills'],

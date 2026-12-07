@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { isHealOverlayKind, type OverlayKind } from '@shared/types'
 import { isTimerOverlayKind } from '@shared/buffTimers'
 import { installOverlayPointerExit } from './pointerExit'
+import { MELEE_ACCURACY_WINDOW_TITLE } from '@shared/overlayLabels'
 import { installOverlayFont } from './fontPick'
 import { installGoodBadColors } from './goodBadColors'
 import { useExpansionPrefsFeed } from '../lib/useMetInLog'
@@ -61,6 +62,7 @@ import { useExpansionPrefsFeed } from '../lib/useMetInLog'
 // which is the root's first render, so only this window's kind is ever fetched. The Suspense
 // fallback is nothing: a transparent window for the one local chunk read, as before React drew.
 const kind = window.eqOverlay?.kind ?? 'fight'
+if (kind === 'meleeAccuracy') document.title = MELEE_ACCURACY_WINDOW_TITLE
 
 const EventLogOverlay = lazy(() => import('./EventLogOverlay'))
 const ToastOverlay = lazy(() => import('./ToastOverlay'))
@@ -72,6 +74,7 @@ const MapPinsOverlay = lazy(() => import('./MapPinsOverlay'))
 const SkyQuestsOverlay = lazy(() => import('./SkyQuestsOverlay'))
 const GapsOverlay = lazy(() => import('./GapsOverlay'))
 const SwingOverlay = lazy(() => import('./SwingOverlay'))
+const MeleeAccuracyOverlay = lazy(() => import('./MeleeAccuracyOverlay'))
 const StatLineOverlay = lazy(() => import('./StatLineOverlay'))
 const ZoneLootOverlay = lazy(() => import('./ZoneLootOverlay'))
 const SpellSetOverlay = lazy(() => import('./SpellSetOverlay'))
@@ -94,6 +97,7 @@ const SURFACES: Partial<Record<OverlayKind, React.ComponentType>> = {
   skyQuests: SkyQuestsOverlay,
   gaps: GapsOverlay,
   swing: SwingOverlay,
+  meleeAccuracy: MeleeAccuracyOverlay,
   statLine: StatLineOverlay,
   zoneLoot: ZoneLootOverlay,
   spellSet: SpellSetOverlay,

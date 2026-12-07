@@ -72,6 +72,7 @@ const ALL_KINDS = [
   'skyQuests',
   'gaps',
   'swing',
+  'meleeAccuracy',
   'statLine',
   'zoneLoot',
   'toast',

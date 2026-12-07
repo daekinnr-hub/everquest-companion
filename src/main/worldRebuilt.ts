@@ -53,7 +53,8 @@ export const CHARACTER_AWARE_OVERLAYS: OverlayKind[] = [
   'overall',
   'heal-fight',
   'heal-overall',
-  'swing'
+  'swing',
+  'meleeAccuracy'
 ]
 
 /**

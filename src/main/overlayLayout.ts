@@ -26,6 +26,7 @@
 // display big enough for the full grid (anything 1080p or larger) is untouched at 380x320.
 
 import { OVERLAY_KINDS, type OverlayKind } from '../shared/types'
+import { MELEE_ACCURACY_WINDOW_TITLE } from '../shared/overlayLabels'
 
 export interface Size {
   width: number
@@ -211,6 +212,7 @@ function fixedSizeOf(kind: OverlayKind): Size | undefined {
     alertBanner: BANNER_SIZE,
     conCard: CON_CARD_SIZE,
     swing: SWING_SIZE,
+    meleeAccuracy: ACCURACY_SIZE,
     statLine: STAT_LINE_SIZE,
     crawl: CRAWL_SIZE
   }
@@ -305,6 +307,7 @@ function bannerBounds(workArea: Bounds): Bounds {
 
 /** The swing timer: one bar under its header, so it opens small and holds no meter slot. */
 const SWING_SIZE: Size = { width: 220, height: 96 }
+const ACCURACY_SIZE: Size = { width: 460, height: 235 }
 
 /** The stat line: one line of stats, so it opens short and holds no meter slot. 224 wide fits the
  *  column left of the meter grid on a 1366x728 laptop (the swing timer's column); drag it wider. */
@@ -464,7 +467,7 @@ export function opaqueStripRests(kind: OverlayKind, builtOpaque: boolean | undef
 // So is the stat line (statLineBounds), the Zone & loot list (zoneLootBounds), the Spell set
 // list (spellSetBounds) and the quest list (questsBounds).
 export const METER_KINDS: OverlayKind[] = OVERLAY_KINDS.filter(
-  (k) => !isStripKind(k) && k !== 'swing' && k !== 'statLine' && k !== 'zoneLoot' && k !== 'spellSet' && k !== 'quests' && k !== 'crawl'
+  (k) => !isStripKind(k) && k !== 'swing' && k !== 'meleeAccuracy' && k !== 'statLine' && k !== 'zoneLoot' && k !== 'spellSet' && k !== 'quests' && k !== 'crawl'
 )
 
 // ============================================================================================
@@ -632,6 +635,13 @@ export function defaultOverlayBounds(kind: OverlayKind, workArea: Bounds): Bound
   if (kind === 'alertBanner') return bannerBounds(workArea)
   if (kind === 'conCard') return conCardBounds(workArea)
   if (kind === 'swing') return swingBounds(workArea)
+  if (kind === 'meleeAccuracy') {
+    return {
+      ...ACCURACY_SIZE,
+      x: workArea.x + Math.max(0, Math.round((workArea.width - ACCURACY_SIZE.width) / 2)),
+      y: workArea.y + Math.max(0, Math.round((workArea.height - ACCURACY_SIZE.height) / 2))
+    }
+  }
   if (kind === 'statLine') return statLineBounds(workArea)
   if (kind === 'zoneLoot') return zoneLootBounds(workArea)
   if (kind === 'spellSet') return spellSetBounds(workArea)
@@ -684,6 +694,7 @@ export const OVERLAY_TITLE: Partial<Record<OverlayKind, string>> = {
   skyQuests: 'Sky Quest Overlay',
   gaps: 'Wiki Gaps Overlay',
   swing: 'Swing Timer Overlay',
+  meleeAccuracy: MELEE_ACCURACY_WINDOW_TITLE,
   statLine: 'Stat Line Overlay',
   zoneLoot: 'Zone and Loot Overlay',
   spellSet: 'Spell Set Overlay (beta)',

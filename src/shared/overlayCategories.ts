@@ -29,6 +29,7 @@ export const OVERLAY_KIND_CATEGORY: Record<OverlayKind, OverlayCategory> = {
   'heal-fight': 'combat',
   'heal-overall': 'combat',
   swing: 'combat',
+  meleeAccuracy: 'combat',
   buffs: 'timers',
   debuffs: 'timers',
   respawn: 'timers',
