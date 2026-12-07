@@ -42,8 +42,8 @@ use crate::event::{Event, Kind};
 use crate::jsfn::item_base_name;
 use crate::message_overlay::message_text_of;
 use crate::modules::consider::mob_key;
-use crate::modules::gaps_details::coin_of;
 use crate::modules::gaps_keys::{item_gap_key, scroll_spell, ItemIndex};
+use crate::modules::gaps_offers::quote_of;
 use crate::modules::gaps_players::{faction_reply, hail_of, ANSWER_MS};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -57,19 +57,6 @@ const STOCK_CAP: usize = 200;
 
 /// The /con rung a quote's price stands at on the page (`eqlog` parse/data.rs: `regards you as an ally`).
 const ALLY: &str = "ally";
-
-/// `X told you, 'That'll be <coin> per <item>.'` / `... for the <item>.'` → (X, item, copper).
-pub fn quote_of(text: &str) -> Option<(&str, &str, i64)> {
-    let (merchant, rest) = text.split_once(" told you, 'That'll be ")?;
-    let rest = rest.strip_suffix('\'')?;
-    let rest = rest.strip_suffix('.').unwrap_or(rest);
-    // The coin never holds ` for the ` or ` per `, so the first one ends it; an item may hold either.
-    let (coin, item) = rest
-        .split_once(" for the ")
-        .or_else(|| rest.split_once(" per "))?;
-    let (_, copper) = coin_of(coin).filter(|(w, _)| w == coin)?;
-    (!merchant.is_empty() && !item.is_empty()).then_some((merchant, item, copper))
-}
 
 /// The name an item sold is served under: its catalog page title when the data has one, a scroll's
 /// with its `Spell: ` / `Song: ` word kept in front of the spell page's title; else as printed.

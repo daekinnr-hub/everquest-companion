@@ -61,6 +61,21 @@ pub fn offer_of(text: &str) -> Option<Offer<'_>> {
     })
 }
 
+/// The buy quote: `X told you, 'That'll be <coin> per <item>.'` / `... for the <item>.'` → (X, item,
+/// copper). Printed when an item in a merchant's list is clicked; read by the merchant's stock
+/// (`gaps_stock.rs`) and by the Event log's KEEP row (`event_feed_offer.rs`), so it lives here, public.
+pub fn quote_of(text: &str) -> Option<(&str, &str, i64)> {
+    let (merchant, rest) = text.split_once(" told you, 'That'll be ")?;
+    let rest = rest.strip_suffix('\'')?;
+    let rest = rest.strip_suffix('.').unwrap_or(rest);
+    // The coin never holds ` for the ` or ` per `, so the first one ends it; an item may hold either.
+    let (coin, item) = rest
+        .split_once(" for the ")
+        .or_else(|| rest.split_once(" per "))?;
+    let (_, copper) = coin_of(coin).filter(|(w, _)| w == coin)?;
+    (!merchant.is_empty() && !item.is_empty()).then_some((merchant, item, copper))
+}
+
 /// The last /con rung of every name conned (`ally`, `indifferent`…): an offer's standing.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Standings(HashMap<String, String>);
