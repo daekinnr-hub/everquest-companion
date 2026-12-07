@@ -67,7 +67,6 @@ export const TABLE_SORT_KEYS = {
   petsStorage: 'eq.pets.storage.sort',
   petsWish: 'eq.pets.wish.sort',
   petsFacts: 'eq.pets.facts.sort',
-  petsRules: 'eq.pets.rules.sort',
   // the Pets tab's Exaltations sockets (2026-12-04)
   petsExalt: 'eq.pets.exalt.sort',
   petsExaltWorn: 'eq.pets.exaltWorn.sort',
