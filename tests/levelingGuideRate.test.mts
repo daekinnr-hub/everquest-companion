@@ -333,3 +333,68 @@ test('Best never stars a cell with nothing looted in it', () => {
   const t = buildGuide(data, { view: 'potential', pick: 'S', by: 1, kept: true, rateMode: 'best', minHours: 0, minDrops: 3 })
   assert.equal(t.cells.filter((c) => c.soloRate !== null).length, 0)
 })
+
+// ---- Gold and Major Potential over active time (owner, 2026-12-06) ----------------------------------
+// "If we are actively killing mobs, that should be the timeframe counted toward the motes timeframe.
+// fix it. If we were in a zone, and we had 20 mins active time tracked on the exp tab, that same 20
+// mins should apply towards the other gold and potentials tabs, not 4 hours."
+
+test('owner, 2026-12-06: 20 active minutes inside a 4-hour stay: coin and motes divide by the 20 minutes', () => {
+  const snap = { ...snapOf({ samples: every2(0, 20), zones: [['A', -1, 240]] }), coinTs: [T0 + 5 * MIN, T0 + 15 * MIN], coinCopper: [50_000, 50_000], coinSold: ['', ''] }
+  snap.lastTs = T0 + 240 * MIN
+  const log = guideFromLog({ snap, dings: [ding(0, 20)], spends: [], loot: [mote(10, 4)], rate: 'base' })
+  const farm = log.data.visits?.farm ?? []
+  assert.equal(farm.length, 1)
+  assert.equal(Math.round((farm[0]?.[3] ?? 0) * 60), 20) // the visit's hours are the XP view's active time, not the stay
+  assert.equal(Math.round(log.activeHours * 60), 20)
+  for (const rateMode of ['best', 'typical', 'all'] as const) {
+    const o = { pick: 'S' as const, by: 5 as const, kept: true, rateMode, minHours: 0, minDrops: 0 }
+    const gold = buildGuide(log.data, { ...o, view: 'gold' }).best.get('20-25')
+    const pot = buildGuide(log.data, { ...o, view: 'potential' }).best.get('20-25')
+    assert.ok(Math.abs((gold?.rate ?? 0) - 100 / (20 / 60)) < 1e-6, `gold ${rateMode}: ${String(gold?.rate)}`) // 100 pp in 20 min = 300 pp/hr
+    assert.ok(Math.abs((pot?.rate ?? 0) - 4 / (20 / 60)) < 1e-6, `potential ${rateMode}: ${String(pot?.rate)}`) // 4 motes in 20 min = 12/hr, not 1/hr
+  }
+})
+
+test('owner, 2026-12-06: Typical Gold and Potential count a visit of active play that looted nothing as 0, not left out', () => {
+  const data: GuideData = {
+    ...empty,
+    gold: [['Z', 46, 'S', 5, 300, 0]],
+    motes: [['Z', 46, 6, 'S']],
+    visits: {
+      levels: [],
+      farm: [
+        ['Z', 46, 'S', 2.5, 0, 0, 0, 1], // 2.5 h of killing, nothing
+        ['Z', 46, 'S', 2, 0, 0, 0, 2], // 2 h, nothing
+        ['Z', 46, 'S', 0.5, 300, 0, 6, 3] // 0.5 h: 6 motes, 300 pp
+      ]
+    }
+  }
+  const o = { pick: 'S' as const, by: 5 as const, kept: true, minHours: 0, minDrops: 0 }
+  const pot = buildGuide(data, { ...o, view: 'potential', rateMode: 'typical' }).best.get('45-50')
+  assert.ok(Math.abs((pot?.rate ?? 0) - 6 / 5) < 1e-9, String(pot?.rate)) // 1.2 an hour, was 12
+  assert.deepEqual([pot?.note?.used, pot?.note?.of], [3, 3])
+  const gold = buildGuide(data, { ...o, view: 'gold', rateMode: 'typical' }).best.get('45-50')
+  assert.ok(Math.abs((gold?.rate ?? 0) - 300 / 5) < 1e-9, String(gold?.rate)) // 60 pp/hr, was 600
+  // Best is still the fastest single visit
+  assert.equal(buildGuide(data, { ...o, view: 'potential', rateMode: 'best' }).best.get('45-50')?.rate, 12)
+})
+
+test('owner, 2026-12-06: Typical Potential keeps a visit under the "Potential looted" pick; the pick holds for the cell', () => {
+  const data: GuideData = {
+    ...empty,
+    gold: [['Z', 46, 'S', 2, 0, 0]],
+    motes: [['Z', 46, 6, 'S']],
+    visits: { levels: [], farm: [['Z', 46, 'S', 1, 0, 0, 1, 1], ['Z', 46, 'S', 1, 0, 0, 5, 2]] }
+  }
+  const o = { view: 'potential' as const, pick: 'S' as const, by: 5 as const, kept: true, minHours: 0 }
+  assert.equal(buildGuide(data, { ...o, rateMode: 'typical', minDrops: 3 }).best.get('45-50')?.rate, 3) // 6 over 2 h, was 5 (the 1-mote hour left out)
+  assert.equal(buildGuide(data, { ...o, rateMode: 'best', minDrops: 3 }).best.get('45-50')?.rate, 5) // Best's single visit still needs the pick
+  assert.equal(buildGuide(data, { ...o, rateMode: 'typical', minDrops: 7 }).best.get('45-50'), undefined) // the cell's 6 are under 7
+})
+
+test('a fence of no width drops nothing: 26 of 30 Lake Nerius visits looted no Major Potential (2026-12-06)', () => {
+  assert.deepEqual(iqrKeep([0, 0, 0, 0, 0, 0, 6, 0]), [true, true, true, true, true, true, true, true])
+  assert.deepEqual(iqrKeep([2, 2, 2, 2]), [true, true, true, true])
+  assert.deepEqual(iqrKeep([2, 2.2, 2.4, 2.1, 9]), [true, true, true, true, false]) // spread: the fence still works
+})
