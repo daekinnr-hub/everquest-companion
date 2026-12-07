@@ -310,6 +310,8 @@ export interface QuestLootEvidence {
   ts: number
   source?: string
   zone?: string
+  /** how many the log ever shows looted, archives included (stacks counted); information only, never a held count */
+  count?: number
 }
 
 /** The newest loot from an NPC's corpse: the log's word that it died and that the player could loot it

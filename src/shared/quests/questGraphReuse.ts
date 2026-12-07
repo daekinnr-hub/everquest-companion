@@ -77,7 +77,7 @@ export function graphEvidenceRead(g: QuestGraph, ev: QuestEvidence, countKey: (n
 
 function sameLoot(a: QuestLootEvidence | undefined, b: QuestLootEvidence | undefined): boolean {
   if (a === undefined || b === undefined) return a === b
-  return a.ts === b.ts && a.source === b.source && a.zone === b.zone
+  return a.ts === b.ts && a.source === b.source && a.zone === b.zone && a.count === b.count
 }
 
 function sameCorpse(a: QuestCorpseEvidence | undefined, b: QuestCorpseEvidence | undefined): boolean {
