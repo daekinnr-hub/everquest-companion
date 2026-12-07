@@ -202,14 +202,19 @@ pub fn quest_key(name: &str) -> String {
 impl QuestLogs {
     pub fn clear(&mut self) {
         let (player, player_word) = (self.player.take(), self.player_word.take());
-        *self = Self { player, player_word, ..Self::default() };
+        *self = Self {
+            player,
+            player_word,
+            ..Self::default()
+        };
     }
 
     /// The log's character, off its file name (`ClusterDeps.character`).
     pub fn set_player(&mut self, name: Option<&str>) {
         let name = name.map(str::trim).filter(|n| !n.is_empty());
         self.player = name.map(str::to_string);
-        self.player_word = name.and_then(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).ok());
+        self.player_word =
+            name.and_then(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).ok());
     }
 
     /// The player's name as quest pages write it.
@@ -245,10 +250,20 @@ impl QuestLogs {
     /// `<NPC> bows as a courtesy. ... 'Greetings ...'` from the NPC just addressed: its name and quote.
     /// The line names no speaker apart from its words, so a longer name `known` to the fold that the
     /// line opens with is that NPC's emote, not this one's (`A gnoll pup growls` after a hail of `a gnoll`).
-    fn emote_of(&self, text: &str, ts: i64, known: &dyn Fn(&str) -> bool) -> Option<(String, String)> {
-        let (npc, _) = self.addressed.as_ref().filter(|(_, at)| ts - at <= TALK_MS)?;
+    fn emote_of(
+        &self,
+        text: &str,
+        ts: i64,
+        known: &dyn Fn(&str) -> bool,
+    ) -> Option<(String, String)> {
+        let (npc, _) = self
+            .addressed
+            .as_ref()
+            .filter(|(_, at)| ts - at <= TALK_MS)?;
         // Case-blind, as a say line is: `A gnoll ...` for a hail of `a gnoll`.
-        let head = text.get(..npc.len()).filter(|h| h.eq_ignore_ascii_case(npc))?;
+        let head = text
+            .get(..npc.len())
+            .filter(|h| h.eq_ignore_ascii_case(npc))?;
         let (act, quote) = text[head.len()..].strip_prefix(' ')?.split_once(" '")?;
         let words: Vec<&str> = act.split_whitespace().take(LONGER_NAME_WORDS).collect();
         if (1..=words.len()).any(|n| known(&format!("{head} {}", words[..n].join(" ")))) {
@@ -260,13 +275,25 @@ impl QuestLogs {
     fn trim(&mut self, ts: i64) {
         self.now = ts;
         // OFFER_MS, not TALK_MS: a step's talk may start at a hail that long before (`talk_of`).
-        while self.heard.front().is_some_and(|(at, _, _)| ts - at > OFFER_MS) {
+        while self
+            .heard
+            .front()
+            .is_some_and(|(at, _, _)| ts - at > OFFER_MS)
+        {
             self.heard.pop_front();
         }
-        while self.others.front().is_some_and(|(at, _)| ts - at > OFFER_MS) {
+        while self
+            .others
+            .front()
+            .is_some_and(|(at, _)| ts - at > OFFER_MS)
+        {
             self.others.pop_front();
         }
-        while self.offers.front().is_some_and(|(at, _, _)| ts - at > OFFER_MS) {
+        while self
+            .offers
+            .front()
+            .is_some_and(|(at, _, _)| ts - at > OFFER_MS)
+        {
             self.offers.pop_front();
         }
         while self.gives.front().is_some_and(|(at, _)| ts - at > GIVE_MS) {
@@ -288,7 +315,8 @@ impl QuestLogs {
         if self.zone.as_deref() != zone {
             self.zoned(zone);
         }
-        self.offers.push_back((ts, item.to_string(), npc.to_string()));
+        self.offers
+            .push_back((ts, item.to_string(), npc.to_string()));
         self.addressed = Some((npc.to_string(), ts));
         self.talks.offer(npc, item, ts);
         self.threads.offer(npc, item);
@@ -296,18 +324,32 @@ impl QuestLogs {
 
     /// An unparsed line. A task line returns its quest and kind, for the row. `known`: a name the fold
     /// knows for an NPC (seen in the log or in the mob catalog).
-    pub fn line(&mut self, text: &str, ts: i64, zone: Option<&str>, at: &str, known: &dyn Fn(&str) -> bool) -> Option<(String, &'static str)> {
+    pub fn line(
+        &mut self,
+        text: &str,
+        ts: i64,
+        zone: Option<&str>,
+        at: &str,
+        known: &dyn Fn(&str) -> bool,
+    ) -> Option<(String, &'static str)> {
         self.trim(ts);
         self.threads.line(text, ts, at, zone);
         if self.zone.as_deref() != zone {
             self.zoned(zone);
         }
         if let Some(q) = task_of(text) {
-            let kind = if text.starts_with("You have been assigned") { "assigned" } else { "updated" };
+            let kind = if text.starts_with("You have been assigned") {
+                "assigned"
+            } else {
+                "updated"
+            };
             self.step(q, kind, ts, zone, at);
             return Some((q.to_string(), kind));
         }
-        if let Some(s) = text.strip_prefix("You say, '").and_then(|r| r.strip_suffix('\'')) {
+        if let Some(s) = text
+            .strip_prefix("You say, '")
+            .and_then(|r| r.strip_suffix('\''))
+        {
             let s = self.scrub(s);
             if let Some(npc) = hail_of(text) {
                 self.addressed = Some((npc.to_string(), ts));
@@ -317,7 +359,9 @@ impl QuestLogs {
             }
             self.heard.push_back((ts, None, s));
         } else if let Some(name) = speaker_of(text) {
-            let said = text.split_once(" says, '").map_or(text, |(_, s)| s.strip_suffix('\'').unwrap_or(s));
+            let said = text
+                .split_once(" says, '")
+                .map_or(text, |(_, s)| s.strip_suffix('\'').unwrap_or(s));
             self.npc_talk(name, said, ts, (zone, at));
             self.speaker(name, said, ts);
         } else if let Some((name, said)) = self.emote_of(text, ts, known) {
@@ -334,7 +378,10 @@ impl QuestLogs {
         if trade_cancelled(text) {
             self.offers.clear();
         } else if let Some((faction, _, _)) = faction_of(text) {
-            let moved = FactionMoved { faction: faction.to_string(), line: text.to_string() };
+            let moved = FactionMoved {
+                faction: faction.to_string(),
+                line: text.to_string(),
+            };
             if let Some(s) = self.answer_step(ts, AFTER_MS) {
                 s.factions.push(moved);
             }
@@ -358,7 +405,11 @@ impl QuestLogs {
             if !refused_here(said, self.player.as_deref()) {
                 return;
             }
-            if let Some(i) = self.offers.iter().rposition(|(at, _, n)| n.eq_ignore_ascii_case(name) && ts - at <= REFUSE_MS) {
+            if let Some(i) = self
+                .offers
+                .iter()
+                .rposition(|(at, _, n)| n.eq_ignore_ascii_case(name) && ts - at <= REFUSE_MS)
+            {
                 self.offers.remove(i);
             }
             self.threads.refused(name);
@@ -372,7 +423,8 @@ impl QuestLogs {
             return;
         }
         let said = self.scrub(said);
-        self.heard.push_back((ts, Some(name.to_string()), said.clone()));
+        self.heard
+            .push_back((ts, Some(name.to_string()), said.clone()));
         let Some(s) = self.answer_step(ts, AFTER_MS) else {
             return;
         };
@@ -380,7 +432,11 @@ impl QuestLogs {
             s.npc = Some(name.to_string());
         }
         if s.npc.as_deref() == Some(name) && !s.answers.iter().any(|t| t.text == said) {
-            s.answers.push(Talk { who: name.to_string(), text: said, ms: ts });
+            s.answers.push(Talk {
+                who: name.to_string(),
+                text: said,
+                ms: ts,
+            });
         }
     }
 
@@ -393,103 +449,6 @@ impl QuestLogs {
             s.others.push((ts, hailed));
         }
     }
-
-    /// The step a line after the newest one belongs to: the newest, or the step that chained it.
-    fn answer_step(&mut self, ts: i64, ms: i64) -> Option<&mut Step> {
-        let (key, i) = self.last.clone()?;
-        let s = self.quests.get(&key)?.steps.get(i).filter(|s| ts - s.ts <= ms)?;
-        let (key, i) = s.from.clone().unwrap_or((key, i));
-        self.quests.get_mut(&key)?.steps.get_mut(i)
-    }
-
-    /// The newest step, when it is within `ms` of `ts`.
-    fn last_step(&mut self, ts: i64, ms: i64) -> Option<&mut Step> {
-        let (key, i) = self.last.clone()?;
-        let s = self.quests.get_mut(&key)?.steps.get_mut(i)?;
-        (ts - s.ts <= ms).then_some(s)
-    }
-
-    /// A task assigned in the second after another quest's step is that quest's next, given by that
-    /// step (Something Fishy's hand-in to Nikko Canti assigns Alchemical Solution): that step.
-    fn chain_of(&mut self, name: &str, key: &str, ts: i64) -> Option<(String, usize)> {
-        let from = self.last.clone().filter(|(k, _)| k != key)?;
-        self.last_step(ts, AFTER_MS)?.next = Some(name.to_string());
-        Some(from)
-    }
-
-    fn step(&mut self, name: &str, kind: &'static str, ts: i64, zone: Option<&str>, at: &str) {
-        let key = quest_key(name);
-        let chained = if kind == "assigned" { self.chain_of(name, &key, ts) } else { None };
-        let from_name = chained.as_ref().and_then(|(k, _)| self.quests.get(k)).map(|q| q.name.clone());
-        let quest = self.quests.entry(key.clone()).or_insert_with(|| Quest { name: name.to_string(), ..Quest::default() });
-        if kind == "assigned" && !quest.steps.is_empty() {
-            quest.reruns += 1;
-        }
-        let same_second = quest.steps.last().is_some_and(|s| s.ts / 1000 == ts / 1000);
-        if same_second && quest.reruns == 0 {
-            if let Some(s) = quest.steps.last_mut() {
-                s.lines += 1;
-            }
-        }
-        if quest.reruns > 0 || same_second || quest.steps.len() >= STEP_CAP {
-            return;
-        }
-        let since = quest.steps.last().map_or(i64::MIN, |s| s.ts);
-        let base = Step { at: at.to_string(), ts, kind, zone: zone.map(str::to_string), lines: 1, ..Step::default() };
-        let step = match chained {
-            // The talk, the hand-in and the reward are the chaining step's (`answer_step`).
-            Some(from) => {
-                quest.chained_from = from_name;
-                Step { from: Some(from), ..base }
-            }
-            None => self.gathered(since, base),
-        };
-        let Some(quest) = self.quests.get_mut(&key) else {
-            return;
-        };
-        quest.steps.push(step);
-        self.last = Some((key, quest.steps.len() - 1));
-        self.offers.clear();
-        self.gives.clear();
-    }
-
-    /// What the buffers hold for a step after `since`: the open trade's offers to one NPC, the items
-    /// given, the NPC (the trade's, else the one that just spoke) and the lines heard.
-    fn gathered(&self, since: i64, base: Step) -> Step {
-        let offers: Vec<&(i64, String, String)> = self.offers.iter().filter(|(t, _, _)| *t > since).collect();
-        let took = offers.last().map(|(_, _, n)| n.clone());
-        let (offered_ms, offered) =
-            offers.iter().filter(|(_, _, n)| Some(n) == took.as_ref()).map(|(t, item, _)| (*t, item.clone())).unzip();
-        let (given_ms, given) = self.gives.iter().filter(|(t, _)| *t > since).cloned().unzip();
-        let npc = took.or_else(|| {
-            let spoke = self.heard.iter().rev().find(|(t, who, _)| who.is_some() && base.ts - t <= SPOKE_MS);
-            spoke.and_then(|(_, who, _)| who.clone())
-        });
-        let heard = self.heard.iter().filter(|(t, _, _)| *t > since).cloned().collect();
-        let others = self.others.iter().filter(|(t, _)| *t > since).cloned().collect();
-        Step { npc, offered, offered_ms, given, given_ms, heard, others, ..base }
-    }
-
-    /// A Quest row's `quest`: the giver, the zone, the steps with their talk, the NPCs met, re-runs.
-    pub fn served(&self, key: &str) -> Option<Value> {
-        let q = self.quests.get(key)?;
-        let steps: Vec<StepOut> = q.steps.iter().map(|s| StepOut { step: s, talk: talk_of(s) }).collect();
-        let assigned = q.steps.first().filter(|s| s.kind == "assigned" && s.from.is_none());
-        let giver = assigned.and_then(|s| s.npc.as_deref());
-        let mut npcs: Vec<&str> = Vec::new();
-        for n in q.steps.iter().filter_map(|s| s.npc.as_deref()) {
-            if !npcs.contains(&n) {
-                npcs.push(n);
-            }
-        }
-        // Where the task was assigned: a quest first seen mid-way, or chained, has no start of its own.
-        let zone = assigned.and_then(|s| s.zone.as_deref());
-        let mut v = json!({ "giver": giver, "zone": zone, "npcs": npcs, "steps": steps, "reruns": q.reruns });
-        if let Some(from) = &q.chained_from {
-            v["chainedFrom"] = json!(from);
-        }
-        Some(v)
-    }
 }
 
 impl GapsModule {
@@ -500,10 +459,22 @@ impl GapsModule {
         let text = message_text_of(ev.raw());
         let zone = self.zone.clone();
         // A mob the log noted or the catalog has: whose emote a line opening with its name is.
-        let (seen, names, knowledge) = (self.seen.get(&Domain::Mob), &self.installed.mob_names, self.installed.knowledge.as_deref());
-        let known = |name: &str| seen.is_some_and(|s| s.contains(&mob_key(name))) || knowledge.is_some_and(|k| names.known(k, name));
-        match self.quest_log.line(text, ev.ts(), zone.as_deref(), &at, &known) {
-            Some((quest, kind)) => self.note(Domain::Quest, quest_key(&quest), &quest, false, kind, ev) | facts,
+        let (seen, names, knowledge) = (
+            self.seen.get(&Domain::Mob),
+            &self.installed.mob_names,
+            self.installed.knowledge.as_deref(),
+        );
+        let known = |name: &str| {
+            seen.is_some_and(|s| s.contains(&mob_key(name)))
+                || knowledge.is_some_and(|k| names.known(k, name))
+        };
+        match self
+            .quest_log
+            .line(text, ev.ts(), zone.as_deref(), &at, &known)
+        {
+            Some((quest, kind)) => {
+                self.note(Domain::Quest, quest_key(&quest), &quest, false, kind, ev) | facts
+            }
             None => facts,
         }
     }
@@ -536,6 +507,9 @@ impl GapsModule {
 
 #[path = "gaps_exchanges.rs"]
 mod exchanges;
+/// Steps and serving (2026-12-06): a child module for the factoring bar.
+#[path = "gaps_quest_steps.rs"]
+mod steps;
 
 #[path = "gaps_threads.rs"]
 mod threads;
