@@ -18,7 +18,8 @@ import CheckIcon from '@mui/icons-material/Check'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutlineOutlined'
-import { captureRow, iconFree, keptAfter, otherItemNote, PART_WORDS, plausibleItemName, shotKind } from '@shared/itemShotKeep'
+import { captureRow, ICON_FIT_MAX, iconFree, keptAfter, otherItemNote, PART_WORDS, plausibleItemName, shotKind } from '@shared/itemShotKeep'
+import { windowIcon, windowUpdateOf } from '@shared/itemWindowDiff'
 import { partPicture } from '@shared/mobPicture'
 import { captureHowTo, readNames, type Captured } from '@shared/shotTrigger'
 import type { CharacterSnap } from '@shared/types'
@@ -27,6 +28,7 @@ import { Tooltip } from '../../lib/Tooltip'
 import { useModule } from '../../lib/useModule'
 import { itemRowNamesNow, itemShotNow, keepPartPicture, setCapturedRead, setItemRowNames, setItemShot } from './itemShotsStore'
 import { addCapturedItem } from './capturedItemsStore'
+import { addWindowUpdate, removeWindowUpdate } from './windowUpdatesStore'
 
 const HOW_TIP = "The macro, or an overlay's 📷, reads the item window open in game."
 /** How long a check (or a no-window mark) stays before the bar is idle again. */
@@ -73,13 +75,48 @@ function fileOn(c: Captured, reply: NonNullable<Captured['reply']>, kind: NonNul
 /**
  * A capture of an item no row names and the wiki data has no page for is the witness of its own row
  * (owner, 2026-10-22: a store purchase prints no log line, "neither worked"): the row is kept
- * (capturedItemsStore.ts) and the reading lands on it as on any row. One the wiki knows stays ignored.
+ * (capturedItemsStore.ts) and the reading lands on it as on any row. One the wiki knows is compared with
+ * its page (owner, 2026-12-06, AH1; shared/itemWindowDiff.ts): an "Update page" row when they differ.
  */
 async function withNewRows(results: readonly Filed[]): Promise<Exclude<Filed, { unplaced: Captured }>[]> {
   const unplaced = results.flatMap((r) => (typeof r === 'object' && 'unplaced' in r ? [r.unplaced] : []))
   const names = readNames(unplaced).map(iconFree)
   const unknown = new Set(names.length === 0 ? [] : await window.eq.gapUnknownItems(names).catch(() => [] as string[]))
-  return results.map((r) => (typeof r === 'object' && 'unplaced' in r ? fileNew(r.unplaced, unknown) : r))
+  const filed: Promise<Exclude<Filed, { unplaced: Captured }>>[] = results.map(async (r) =>
+    typeof r === 'object' && 'unplaced' in r ? (fileNew(r.unplaced, unknown) ?? fileKnown(r.unplaced, unknown)) : r
+  )
+  return Promise.all(filed)
+}
+
+/** The window capture of an item the wiki has a page for, and its name; undefined for any other capture. */
+function knownWindow(c: Captured, unknown: ReadonlySet<string>): { reply: NonNullable<Captured['reply']>; name: string } | undefined {
+  const read = c.reply?.read
+  const name = read?.name === undefined ? undefined : iconFree(read.name)
+  if (c.reply === undefined || name === undefined || unknown.has(name) || shotKind(c.reply) !== 'window' || !plausibleItemName(name)) return undefined
+  return { reply: c.reply, name }
+}
+
+/**
+ * A captured window of an item the wiki HAS a page for: compared with that page (itemWindowDiff.ts). When
+ * they differ the item becomes an "Update page" row whose reading is kept like any capture; when they
+ * agree, any older update of it goes and nothing is filed.
+ */
+async function fileKnown(c: Captured, unknown: ReadonlySet<string>): Promise<string | undefined> {
+  const known = knownWindow(c, unknown)
+  if (known === undefined) return undefined
+  const { reply, name } = known
+  const wiki = await window.eq.lookupItem(name).catch(() => null)
+  if (wiki === null || (wiki.statsBlock === undefined && wiki.stats === undefined)) return undefined
+  const update = windowUpdateOf(name, wiki, reply.read, windowIcon(reply.icons, ICON_FIT_MAX))
+  if (update === undefined) {
+    removeWindowUpdate(name)
+    return undefined
+  }
+  addWindowUpdate(name, update)
+  setItemShot(name, keptAfter(itemShotNow(name), reply, 'window'))
+  void keepPartPicture(partPicture('window'), name, c.png)
+  setCapturedRead(name, { reply, kind: 'window', ...(c.png === undefined ? {} : { png: c.png }) })
+  return name
 }
 
 /** A captured item with no row, onto a row of its own when the wiki has no page for it. */

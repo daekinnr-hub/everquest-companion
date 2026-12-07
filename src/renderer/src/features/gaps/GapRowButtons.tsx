@@ -12,6 +12,8 @@ import DoneIcon from '@mui/icons-material/Done'
 import UndoIcon from '@mui/icons-material/Undo'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined'
 import { removeCapturedItem } from './capturedItemsStore'
+import { removeWindowUpdate } from './windowUpdatesStore'
+import { WindowCompareButton } from './WindowCompare'
 import NoteAddIcon from '@mui/icons-material/NoteAdd'
 import SearchIcon from '@mui/icons-material/Search'
 import AssignmentIcon from '@mui/icons-material/Assignment'
@@ -106,6 +108,7 @@ function pageExists(row: GapRow): boolean {
 function itemFieldCopyWords(row: GapRow): { label: string; tip: string } | undefined {
   if (row.forageUpdate !== undefined) return { label: 'Copy wiki page', tip: forageButtons(row.forageUpdate).copyTip }
   if (row.iconUpdate !== undefined) return { label: 'Copy icon line', tip: iconButtons(row.iconUpdate).copyTip }
+  if (row.windowUpdate !== undefined) return { label: 'Copy wiki page', tip: `The item page built from your game window, to paste over ${row.windowUpdate.page}. <> Compare shows what changes.` }
   if (row.recipeUpdate !== undefined) return { label: 'Copy recipe', tip: `The recipe, ready to replace |playercrafted on ${row.recipeUpdate.page}.` }
   if (readsItemPage(row)) return { label: 'Copy dropsfrom', tip: `Reads ${row.dropsFromUpdate?.page ?? row.name} on the wiki and adds the NPC that gave it to you under dropsfrom: the whole page on your clipboard, the change shown first.` }
   if (row.dropsFromUpdate !== undefined) return { label: 'Copy dropsfrom', tip: `Where you looted it, as the dropsfrom field of ${row.dropsFromUpdate.page}.` }
@@ -237,6 +240,7 @@ function fieldPageEditor(row: GapRow): { target: string; create: string; existin
     return { target: i.page, create: i.edit, existing: true }
   }
   if (row.recipeUpdate !== undefined) return { target: row.recipeUpdate.page, create: 'Edit item page', existing: true }
+  if (row.windowUpdate !== undefined) return { target: row.windowUpdate.page, create: 'Edit item page', existing: true }
   // An NPC page with no spawn point (gapLocUpdates.ts): its page, which Copy reads and fills.
   if (row.locUpdate !== undefined) return { target: row.locUpdate.page, create: 'Edit page', existing: true }
   // An NPC page with no level, or one the player should look at again (gapLevelUpdates.ts).
@@ -352,7 +356,10 @@ function RemoveCaptureButton({ row }: { row: GapRow }): JSX.Element | null {
       label="Remove capture"
       tip="Forget this capture (a misread name, say). The item's log and inventory rows stay."
       icon={<DeleteOutlineIcon fontSize="small" />}
-      onClick={() => removeCapturedItem(row.name)}
+      onClick={() => {
+        removeCapturedItem(row.name)
+        removeWindowUpdate(row.name)
+      }}
       testId="gaps-remove-capture"
     />
   )
@@ -378,6 +385,7 @@ export default memo(function GapRowButtons({
     <>
       {/* A look row has nothing to paste yet (gapLevelUpdates.ts). */}
       {row.lookHint === undefined && <CopyPageButton key={row.name} text={() => applyEditText(pageText(row), row)} row={shownRow(row)} compact={compact} />}
+      <WindowCompareButton row={row} compact={compact} Action={ActionButton} text={() => applyEditText(pageText(row), row)} />
       <WikiLinks row={shownRow(row)} compact={compact} />
       <ForcedRowButtons row={row} compact={compact} Action={ActionButton} />
       <EditRowButton row={row} compact={compact} Action={ActionButton} />
