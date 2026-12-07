@@ -700,7 +700,8 @@ function sourceNeed(row: GapRow): string[] {
 
 const NEEDED_OF: Partial<Record<GapDomain, (row: GapRow, seen: PageExtras) => string[]>> = {
   item: (row, seen) => {
-    if (row.forageUpdate) return []
+    // A forage update, or a page that exists whose window the player captured (itemWindowDiff.ts): its sources are the page's already.
+    if (row.forageUpdate || row.windowUpdate) return []
     // A page that exists lacks only its recipe; a crafted new page needs it beside its stats.
     if (row.recipeUpdate) return recipeNeed(row)
     const shot = seen.itemShots?.[row.name]

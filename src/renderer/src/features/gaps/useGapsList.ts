@@ -31,6 +31,8 @@ import { withExtraItemRows } from '@shared/gapExtraItems'
 import { withGapEdits } from '@shared/gapEdits'
 import { useRecipeRows } from './useRecipeRows'
 import { useExtraItemRows } from './useExtraItemRows'
+import { useWindowUpdates } from './windowUpdatesStore'
+import { windowUpdateRows } from '@shared/gapWindowUpdates'
 import { useIconRows } from './useIconRows'
 import { useExtraSpellRows } from './useExtraSpellRows'
 import { useAaGapRows } from './useAaGapRows'
@@ -154,14 +156,20 @@ export function useGapsList(opts: { background?: boolean } = {}): GapsList {
   // And known items the player combined whose page states no materials (owner, 2026-11-21: Picnic Basket).
   const beforeRecipes = useMemo(() => (icons.length === 0 ? extraItems : [...extraItems, ...icons]), [extraItems, icons])
   const recipes = useRecipeRows(engineData.snap?.rows, beforeRecipes)
+  // And known items whose captured window the page states otherwise (owner, 2026-12-06, AH1; shared/itemWindowDiff.ts).
+  const windowKept = useWindowUpdates()
+  const windows = useMemo(
+    () => (windowKept.length === 0 ? [] : windowUpdateRows(windowKept, [...(engineData.snap?.rows ?? []), ...beforeRecipes, ...recipes])),
+    [windowKept, engineData.snap?.rows, beforeRecipes, recipes]
+  )
   // And the AAs the game states otherwise than the wiki's AA page (owner, 2026-11-25; shared/gapAas.ts).
   const aas = useAaGapRows()
   // And the spell pages whose figures the game's own spell file states otherwise (fork #13; shared/gapSpellFigures.ts).
   const figures = useSpellFigureRows()
   // Added after useGapsData applied the hand edits, so they take them here (a captured item's Edit name, 2026-10-24).
   const extra = useMemo(
-    () => withGapEdits([...extraItems, ...extraSpells, ...icons, ...recipes, ...aas, ...figures], engineData.edits),
-    [extraItems, extraSpells, icons, recipes, aas, figures, engineData.edits]
+    () => withGapEdits([...extraItems, ...extraSpells, ...icons, ...recipes, ...windows, ...aas, ...figures], engineData.edits),
+    [extraItems, extraSpells, icons, recipes, windows, aas, figures, engineData.edits]
   )
   const data = useMemo(() => (engineData.snap && extra.length > 0 ? { ...engineData, snap: withExtraItemRows(engineData.snap, extra) } : engineData), [engineData, extra])
   const shownQuery = useGapsQuery()

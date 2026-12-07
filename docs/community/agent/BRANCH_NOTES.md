@@ -1388,6 +1388,16 @@ Traps
 
 ## Gaps tab (was gaps-tab, gaps-item-facts, gaps-all-characters, gaps-overlay)
 
+- A CAPTURED WINDOW OF A KNOWN ITEM IS COMPARED, NOT IGNORED (owner 2026-12-06, AH1: "a normal copy should just copy,
+  but they need a <> compare"). CaptureBar `fileKnown`: a window capture (never a Lore tab or an icon alone) of an item
+  `gapUnknownItems` does not list is looked up (`lookupItem`) and compared (shared/itemWindowDiff.ts). Laws: only the
+  fields the window READ are compared (OCR misses lines; a missing line is never a difference); `No Drop` == `No Trade`
+  and `Magic Item` == `Magic` (wording alone is no update); a `+N` window compares its `baseStatsblock` numbers or none;
+  the icon only under `ICON_FIT_MAX`. A difference keeps the reading (itemShotsStore) and a `windowUpdatesStore` entry,
+  which `gapWindowUpdates.windowUpdateRows` turns into an Items row with `windowUpdate` (an Update page by gapJob, chip
+  "Update item page", no "where it comes from" need) for an item no other row names. Copy stays the ordinary page copy;
+  WindowCompare.tsx is the separate side-by-side view. A newer agreeing window removes the entry.
+
 - 2026-12-06 AN NPC'S HAND-STATED PAGE FIELDS (owner: "let me add things like class and race etc that we can't get
   from con/tag/loc/kill"). Branch `gaps-mob-fields-1206`. The Edit form (GapRowEdit.tsx) is the one place: its NPC list
   (`gapEdits.ts NPC_FIELDS`) is every `{{Namedmobpage}}` field the log never shows, the log-filled three (`fromLog`)
