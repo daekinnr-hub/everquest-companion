@@ -1,16 +1,19 @@
-// components/HeldExportNotice.tsx — THE PROMPT TO RUN `/outputfile inventory`, on a screen whose held
-// counts read it (owner, 2026-12-06: held items come from the export only, "make sure it's obvious they
-// need to run that command (with the bank open, and with the dragon hoard and tradeskill depot open)").
+// components/HeldExportNotice.tsx — what a screen whose held counts read `/outputfile inventory` says about
+// the export (owner, 2026-12-06: held items come from the export; "make sure it's obvious they need to run
+// that command (with the bank open, and with the dragon hoard and tradeskill depot open)").
 //
-// Two warnings in the app's notice look (MUI Alert with a title, as the Quests list's epics banner and
-// the log-still-reading note): no export loaded yet, and items this screen counts that the log shows
-// looted after the export (they count once the player exports again). Otherwise the quiet freshness
-// line (OutputKindLine: the command, How, the export's age, when the app read it), or nothing where the
-// screen already draws that line. The words are shared/outputs/heldExport.ts.
+// Quiet since tonight's tracking between exports (owner, 2026-12-06, on the amber box: "maybe we don't be
+// so annoying about this message?"): items the log shows arriving after the export ARE counted, and the
+// title bar's Exports button (its dot, its off switch) is the reminder. So:
+//   - no export loaded at all (counting cannot work): a short warning box;
+//   - items arrived after the export: one muted line, no icon, no box, the full words in its hover;
+//   - nothing to say, or `nothingLeft` (the page has nothing left to do): the quiet freshness line where the
+//     screen asks for it, else nothing.
+// The words are shared/outputs/heldExport.ts.
 
 import type { JSX } from 'react'
-import { Alert, AlertTitle } from '@mui/material'
-import { heldExportState, heldExportWords, INVENTORY_EXPORT_COMMAND } from '@shared/outputs/heldExport'
+import { Alert, AlertTitle, Tooltip, Typography } from '@mui/material'
+import { heldExportSinceLine, heldExportState, heldExportWords, INVENTORY_EXPORT_COMMAND } from '@shared/outputs/heldExport'
 import { CommandText } from '../lib/GameCommand'
 import { formatAge } from '../lib/formatDate'
 import { outputUpdatedMillis } from '../lib/outputFreshness'
@@ -23,6 +26,8 @@ export interface HeldExportNoticeProps {
   lootedSince?: readonly string[]
   /** the quiet freshness line when there is nothing to warn about (off where the screen draws one) */
   freshLine?: boolean
+  /** the page has nothing left to do (every step done): say nothing at all */
+  nothingLeft?: boolean
   testId?: string
 }
 
@@ -33,15 +38,10 @@ const refresh = (): void => {
   void window.eq.reloadInventory().catch(() => undefined)
 }
 
-export default function HeldExportNotice({ loadedAt, lootedSince = [], freshLine = true, testId = 'held-export' }: HeldExportNoticeProps): JSX.Element | null {
-  const { status, ready } = useOutputStatus('inventory')
-  if (!ready) return null
-  const fileAt = outputUpdatedMillis(status?.updatedAt ?? undefined)
-  const state = heldExportState(fileAt !== undefined && loadedAt !== null, lootedSince.length)
-  const words = heldExportWords(state, lootedSince, formatAge(fileAt, Date.now(), 'long'))
-  if (words === null) {
-    return freshLine ? <OutputKindLine kind="inventory" quiet loadedAt={loadedAt} onRefresh={refresh} testId={`${testId}-fresh`} /> : null
-  }
+/** The box, only when no export is loaded: counting truly cannot work then. */
+function NoExportBox({ state, testId }: { state: string; testId: string }): JSX.Element | null {
+  const words = heldExportWords(state === 'none' ? 'none' : 'fresh')
+  if (words === null) return null
   return (
     <Alert severity="warning" data-testid={testId} data-state={state} sx={{ mb: 1.5 }}>
       <AlertTitle sx={{ mb: 0.25 }}>
@@ -50,4 +50,27 @@ export default function HeldExportNotice({ loadedAt, lootedSince = [], freshLine
       <CommandText text={words.body} cmds={CMDS} />
     </Alert>
   )
+}
+
+/** The one muted line for items counted from the log since the export, the full words in its hover. */
+function SinceLine({ names, age, testId }: { names: readonly string[]; age: string; testId: string }): JSX.Element | null {
+  const since = heldExportSinceLine(names, age)
+  if (since === null) return null
+  return (
+    <Tooltip title={since.hover}>
+      <Typography variant="caption" component="div" color="text.secondary" data-testid={testId} data-state="looted-since" sx={{ mt: 0.5, mb: 1 }}>
+        <CommandText text={since.text} cmds={CMDS} />
+      </Typography>
+    </Tooltip>
+  )
+}
+
+export default function HeldExportNotice({ loadedAt, lootedSince = [], freshLine = true, nothingLeft = false, testId = 'held-export' }: HeldExportNoticeProps): JSX.Element | null {
+  const { status, ready } = useOutputStatus('inventory')
+  if (!ready || nothingLeft) return null
+  const fileAt = outputUpdatedMillis(status?.updatedAt ?? undefined)
+  const state = heldExportState(fileAt !== undefined && loadedAt !== null, lootedSince.length)
+  if (state === 'none') return <NoExportBox state={state} testId={testId} />
+  if (state === 'looted-since') return <SinceLine names={lootedSince} age={formatAge(fileAt, Date.now(), 'long')} testId={testId} />
+  return freshLine ? <OutputKindLine kind="inventory" quiet loadedAt={loadedAt} onRefresh={refresh} testId={`${testId}-fresh`} /> : null
 }

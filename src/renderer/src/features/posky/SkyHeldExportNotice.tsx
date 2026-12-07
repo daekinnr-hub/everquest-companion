@@ -1,4 +1,4 @@
-// posky/SkyHeldExportNotice.tsx — the prompt to run `/outputfile inventory` on the Plane of Sky tab
+// posky/SkyHeldExportNotice.tsx — the inventory export note on the Plane of Sky tab (a short box with no export, one muted line for items after it)
 // (owner, 2026-12-06: held items count from the export only; components/HeldExportNotice.tsx). Under
 // the export-only count source: no export loaded, or Sky quest items the log shows looted after the
 // export. The quiet freshness line already hangs under "Count items from", so nothing when all is well.

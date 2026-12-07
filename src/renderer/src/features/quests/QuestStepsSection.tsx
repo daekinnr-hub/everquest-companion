@@ -10,7 +10,7 @@ import { questStepsProvenance } from '@shared/quests/questPageView'
 import { buildQuestGraph } from '@shared/quests/questGraph'
 import { questCountKey } from '@shared/quests/questEvidence'
 import type { QuestGraph } from '@shared/quests/questGraphTypes'
-import { questOldSteps, readQuestGraphState } from '@shared/quests/questGraphView'
+import { questOldSteps, questStepCount, readQuestGraphState } from '@shared/quests/questGraphView'
 import { questAlsoMentioned, questItemsNeeded } from '@shared/quests/questPlan'
 import type { QuestTabData } from './questData'
 import { useQuestColors } from './questColors'
@@ -79,9 +79,9 @@ export function QuestStepsSection(p: QuestStepsSectionProps): JSX.Element {
   const needed = useMemo(() => questItemsNeeded(graph, [], data.items), [graph, data])
   const mentioned = useMemo(() => questAlsoMentioned(p.detail?.mentioned, needed), [p.detail, needed])
   const prov = questStepsProvenance(p.detail)
+  const steps = questStepCount(graph)
   return (
     <>
-      <QuestHeldExportNotice rows={needed} />
       <QuestWhatToDo
         title="What to do"
         graph={graph}
@@ -98,6 +98,7 @@ export function QuestStepsSection(p: QuestStepsSectionProps): JSX.Element {
         onClearOld={(key) => setTick([key], null)}
       />
       <QuestStillToGet rows={needed} data={data} colors={colors} onOpenItem={p.onOpenItem} title="Items needed" empty="The page names no items for this quest." testId="quest-items-needed" />
+      <QuestHeldExportNotice rows={needed} nothingLeft={steps.total > 0 && steps.done === steps.total} />
       <QuestAlsoMentioned names={mentioned} data={data} onOpenItem={p.onOpenItem} />
     </>
   )

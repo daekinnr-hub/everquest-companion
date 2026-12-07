@@ -146,7 +146,6 @@ export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
           <QuestPlanStatCards stats={summary.stats} />
           <QuestPlanConflicts conflicts={summary.conflicts} name={(page) => data.byPage.get(page)?.name ?? page} />
           <QuestPlanSellWarnings graph={rg.graph} plan={plan} data={data} onOpenItem={p.links.onOpenItem} onOpenQuest={p.links.onOpenQuest} />
-          <QuestHeldExportNotice rows={summary.stillToGet} />
           <QuestWhatToDo
             title={PLAN_TITLE}
             graph={rg.graph}
@@ -162,6 +161,7 @@ export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
             onClearOld={(key) => setTick([key], null)}
           />
           <QuestStillToGet rows={summary.stillToGet} plan={plan} data={data} colors={colors} onOpenItem={p.links.onOpenItem} />
+          <QuestHeldExportNotice rows={summary.stillToGet} />
           <QuestEpicKeepFold data={data} onOpenQuest={p.links.onOpenQuest} />
           <Typography variant="caption" component="div" data-testid="quest-plan-foot" sx={{ color: 'text.secondary', mt: 2.5, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
             {PLAN_FOOT}
