@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CURRENCY_WINDOW, currencyRows, VOID_MOTE, type CurrencyInputs } from '../src/shared/currencyWindow'
+import { CURRENCY_WINDOW, currencyHint, currencyRows, currencySourceText, currencyUse, VOID_MOTE, type CurrencyInputs } from '../src/shared/currencyWindow'
 import { itemCountKey } from '../src/renderer/src/lib/itemName'
 
 const T = 1_765_000_000_000
@@ -71,4 +71,66 @@ test('void motes at the boundaries: one given at the reset instant is this week;
   assert.match(atReset?.note ?? '', /This week: 1 of 3/)
   const atExport = row({ exported: { 'void-touched potential': 1 }, exportAt: T + H, voidGiven: [T + H] }, VOID_MOTE)
   assert.deepEqual([atExport?.count, atExport?.source], [1, 'export'], 'the export already holds it')
+})
+
+test('the words are plain (owner, 2026-12-06: "what the heck does looted less handed in mean")', () => {
+  const unknown = row({}, 'Mote of Major Potential')
+  assert.ok(unknown)
+  assert.equal(currencySourceText(unknown), '', 'an unknown row says Unknown in its count cell, nothing beside it')
+  assert.equal(currencyHint(unknown), 'Paste a screenshot of your Currencies window to fill this in')
+  const token = row({}, 'Token of Reincarnation')
+  assert.ok(token)
+  assert.match(currencyHint(token) ?? '', /outputfile inventory/)
+  const rune = row({ runes: { 'wind rune caza': { held: 9, moves: [{ ts: T, n: 9 }] } } }, 'Wind Rune Caza')
+  assert.ok(rune)
+  assert.equal(currencySourceText(rune), 'From your log')
+  assert.equal(currencyHint(rune), 'Counted from loot and hand-ins. Paste a screenshot to correct it.')
+  const read = row({ screen: { 'mote of lesser potential': { count: 3, at: T } } }, 'Mote of Lesser Potential')
+  assert.ok(read)
+  assert.deepEqual([currencySourceText(read), currencyHint(read), read.note], ['Screen read', undefined, undefined])
+  for (const r of rows({ exported: {}, exportAt: T })) assert.doesNotMatch(currencySourceText(r), /looted less handed in/)
+})
+
+test('what each row is for, in a few words', () => {
+  const use = (item: string): string => currencyUse(row({}, item) ?? CURRENCY_WINDOW[0])
+  assert.equal(use('Wind Rune Azia'), 'Plane of Sky tests')
+  assert.equal(use('Fragment of Major Potential'), 'Spell and gear upgrades')
+  assert.equal(use('Dungeon Crawlers Reincarnation Token'), 'Reincarnation')
+  assert.equal(use('Primary Class Unlock Token'), 'Unlocks a class')
+  assert.equal(use(VOID_MOTE), 'Lifts an item a full tier')
+})
+
+test('the void estimate says its sum in the hover, the week under the name', () => {
+  const r = row({ exported: { 'void-touched potential': 1 }, exportAt: T - H, voidGiven: [T + H] }, VOID_MOTE)
+  assert.ok(r)
+  assert.equal(r.note, 'This week: 1 of 3')
+  assert.equal(currencyHint(r), 'Your export had 1, plus 1 given since. Spending one prints nothing.')
+})
+
+test('the paste line: received, then the result', async () => {
+  const { pasteStateText } = await import('../src/renderer/src/features/loot/currencyReads')
+  assert.equal(pasteStateText({ kind: 'busy' }), 'Image received, processing…')
+  assert.equal(pasteStateText({ kind: 'done', rows: 18 }), 'Currencies updated: 18 rows')
+  assert.equal(pasteStateText({ kind: 'done', rows: 1 }), 'Currencies updated: 1 row')
+  assert.equal(pasteStateText({ kind: 'failed', text: "Couldn't read a Currencies window in that image" }), "Couldn't read a Currencies window in that image")
+  assert.equal(pasteStateText({ kind: 'idle' }), '')
+})
+
+test('the search box keeps rows by window name, item name or use', async () => {
+  const { searchCurrencyRows } = await import('../src/shared/currencyWindow')
+  const { matchWords } = await import('../src/shared/searchTerms')
+  const all = rows({})
+  assert.equal(searchCurrencyRows(all, null).length, all.length)
+  const runes = searchCurrencyRows(all, matchWords(['sky'], 'any'))
+  assert.equal(runes.length, 15, 'Plane of Sky tests: the 15 runes')
+  assert.deepEqual(searchCurrencyRows(all, matchWords(['azia'], 'any')).map((r) => r.item), ['Wind Rune Azia'])
+})
+
+test("the owner's three void motes of Tue Dec 1 (Alaska time) are this week's: 3 of 3", async () => {
+  const { lockoutWindow } = await import('../src/renderer/src/features/bosses/lockout')
+  const given = ['2026-12-01T20:34:34-09:00', '2026-12-01T20:47:58-09:00', '2026-12-01T21:10:14-09:00'].map((s) => Date.parse(s))
+  const weekStart = lockoutWindow(Date.parse('2026-12-06T15:00:00-09:00')).start
+  assert.equal(new Date(weekStart).toISOString(), '2026-12-01T16:00:00.000Z', 'the week began Tue Dec 1, 08:00 Pacific')
+  const r = row({ exported: { 'void-touched potential': 3 }, exportAt: Date.parse('2026-12-06T01:06:00-09:00'), voidGiven: given, weekStart }, VOID_MOTE)
+  assert.deepEqual([r?.note, r?.count, r?.source], ['This week: 3 of 3', 3, 'export'])
 })

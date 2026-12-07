@@ -51,3 +51,17 @@ export function mergeCurrencyRead(prev: CurrencyReads, seen: Readonly<Record<str
   }
   return next
 }
+
+/** What the Currencies section's paste line says about the last picture (loot/useCurrencyPaste.ts). */
+export type PasteState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; rows: number } | { kind: 'none' } | { kind: 'failed'; text: string }
+
+export const NOT_A_CURRENCY_WINDOW = "Couldn't read a Currencies window in that image"
+
+/** The section's one line about the last picture (owner, 2026-12-06: "image received, processing"). */
+export function pasteStateText(s: PasteState): string {
+  if (s.kind === 'busy') return 'Image received, processing…'
+  if (s.kind === 'done') return `Currencies updated: ${String(s.rows)} ${s.rows === 1 ? 'row' : 'rows'}`
+  if (s.kind === 'none') return 'No picture on the clipboard. Snip your Currencies window first.'
+  if (s.kind === 'failed') return s.text
+  return ''
+}

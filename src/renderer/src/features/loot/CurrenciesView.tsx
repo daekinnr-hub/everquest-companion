@@ -1,46 +1,48 @@
 // loot/CurrenciesView.tsx — the Loot tab's Currencies section (owner, 2026-12-06): every item of the game's Storage >
 // Currencies window, then the tokens and the void mote the inventory export holds, each with its count and where the
-// count came from. The rules are shared/currencyWindow.ts; this file only gathers the inputs and draws the table.
+// count came from. The rules are shared/currencyWindow.ts; this file gathers the inputs and draws the table.
 //
 // A MOTE OR FRAGMENT IS NEVER COUNTED FROM THE LOG: spell and gear upgrades spend them without a line (0.1.65 said
 // 1,057 Mote of Major Potential, the window said 0). Until a screen read of the currency window has seen a row, it
-// says "unknown".
+// says "Unknown", and its hover says how to fill it in.
+//
+// THE WORDS ARE FEW ON PURPOSE (owner, 2026-12-06: "some of this info is useless, what the heck does looted less handed
+// in mean"; "Just say 'All currencies and tokens'"). A row is an item like any other: its icon, the item hover, and a
+// click that opens the item's page (the drill-down dialog the Mobs tab's drops open).
 
-import { useMemo, type JSX } from 'react'
-import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { useMemo, useState, type JSX } from 'react'
+import { Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import ContentPasteIcon from '@mui/icons-material/ContentPaste'
 import type { ProgressionSnap } from '@shared/types'
-import { currencyRows, type CurrencyRow, type CurrencySource } from '@shared/currencyWindow'
+import { currencyHint, currencyRows, currencySourceText, currencyUse, searchCurrencyRows, type CurrencyRow } from '@shared/currencyWindow'
+import { EMPTY_TERM_SEARCH, matchWords, searchWords, type TermSearch } from '@shared/searchTerms'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
+import { ChipTermSearch } from '../../components/ChipTermSearch'
+import { ClearFilters } from '../../lib/ClearFilters'
 import { useModule } from '../../lib/useModule'
 import { itemCountKey } from '../../lib/itemName'
 import { formatDateTime } from '../../lib/formatDate'
+import { ItemIcon } from '../../lib/ItemIcon'
+import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { SortHeadCell } from '../../lib/SortHeadCell'
+import { Tooltip } from '../../lib/Tooltip'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
+import { useFilterState } from '../../lib/useViewHistory'
 import { useLockoutWeek } from '../bosses/useLockoutWeek'
+import { ItemDrillDown } from '../mobs/MobDropRow'
 import { useCurrencyInputs } from '../posky/useProgress'
 import { useCurrencyReads } from './useCurrencyReads'
+import { useCurrencyPaste } from './useCurrencyPaste'
+import { pasteStateText, type PasteState } from './currencyReads'
 
-type Col = 'name' | 'count' | 'from' | 'when'
-const SPEC: ColumnSortSpec<Col> = { keys: ['name', 'count', 'from', 'when'], initial: null, natural: namesUpNumbersDown<Col>(['name', 'from']) }
-
-const FROM: Record<CurrencySource, string> = {
-  screen: 'Screen read',
-  ledger: 'Log: looted less handed in',
-  export: 'Inventory export',
-  estimate: 'Export + log (estimate)',
-  unknown: 'Unknown'
-}
-
-/** What an unknown row asks for. */
-function unknownHint(r: CurrencyRow): string {
-  return r.group === 'token' ? 'Run /outputfile inventory with the bank open' : 'Snapshot or paste the currency window to read it'
-}
+type Col = 'name' | 'count' | 'use' | 'from'
+const SPEC: ColumnSortSpec<Col> = { keys: ['name', 'count', 'use', 'from'], initial: null, natural: namesUpNumbersDown<Col>(['name', 'use', 'from']) }
 
 function sortValue(r: CurrencyRow, col: Col): SortValue {
   if (col === 'name') return r.shown
   if (col === 'count') return r.count
-  if (col === 'from') return FROM[r.source]
-  return r.at
+  if (col === 'use') return currencyUse(r)
+  return currencySourceText(r)
 }
 
 /** The rows: 44 of them over the held counts' own currency ledger (progressFolds.heldItemsOf), never a second fold of
@@ -69,55 +71,111 @@ function useRows(): CurrencyRow[] {
   }, [runes, progress, reads, voidGiven, weekStart])
 }
 
-function CurrencyLine({ r }: { r: CurrencyRow }): JSX.Element {
+/** Text with its hover, or the text alone when it needs none. */
+function Hinted({ text, hint }: { text: string; hint: string | undefined }): JSX.Element {
+  if (hint === undefined) return <>{text}</>
   return (
-    <TableRow data-testid="currency-row" data-item={r.item}>
+    <Tooltip title={hint}>
+      <Box component="span" sx={{ textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>
+        {text}
+      </Box>
+    </Tooltip>
+  )
+}
+
+function CurrencyLine({ r, onOpen }: { r: CurrencyRow; onOpen: (item: string) => void }): JSX.Element {
+  const hint = currencyHint(r)
+  const source = currencySourceText(r)
+  return (
+    <TableRow hover data-testid="currency-row" data-item={r.item} onClick={() => onOpen(r.item)} sx={{ cursor: 'pointer' }}>
       <TableCell>
-        {r.shown}
-        {r.note !== undefined && (
-          <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }}>
-            {r.note}
-          </Typography>
-        )}
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+          <ItemIcon name={r.item} />
+          <Box sx={{ minWidth: 0 }}>
+            <KnownItemTooltip name={r.item} clickThrough>
+              <Box component="span">{r.shown}</Box>
+            </KnownItemTooltip>
+            {r.note !== undefined && (
+              <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }}>
+                {r.note}
+              </Typography>
+            )}
+          </Box>
+        </Stack>
       </TableCell>
       <TableCell align="right" data-testid="currency-count">
-        {r.count === null ? '?' : r.count.toLocaleString('en-US')}
+        {r.count === null ? <Hinted text="Unknown" hint={hint} /> : r.count.toLocaleString('en-US')}
       </TableCell>
-      <TableCell>{r.source === 'unknown' ? `Unknown: ${unknownHint(r)}` : FROM[r.source]}</TableCell>
-      <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.at === undefined ? '' : formatDateTime(r.at)}</TableCell>
+      <TableCell sx={{ color: 'text.secondary' }}>{currencyUse(r)}</TableCell>
+      <TableCell data-testid="currency-from">
+        {source !== '' && <Hinted text={source} hint={hint} />}
+        {source !== '' && r.at !== undefined && (
+          <Box component="span" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+            {` · ${formatDateTime(r.at)}`}
+          </Box>
+        )}
+      </TableCell>
     </TableRow>
   )
 }
 
-export default function CurrenciesView(): JSX.Element {
+function PasteLine({ state, onPaste }: { state: PasteState; onPaste: () => void }): JSX.Element {
+  const text = pasteStateText(state)
+  const bad = state.kind === 'failed' || state.kind === 'none'
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+      <Button size="small" variant="outlined" startIcon={<ContentPasteIcon />} onClick={onPaste} disabled={state.kind === 'busy'} data-testid="currency-paste">
+        Paste screenshot
+      </Button>
+      {text !== '' && (
+        <Typography variant="body2" role="status" sx={{ color: bad ? 'warning.main' : 'text.secondary' }} data-testid="currency-paste-status">
+          {text}
+        </Typography>
+      )}
+    </Stack>
+  )
+}
+
+export default function CurrenciesView({ onOpenLoot }: { onOpenLoot?: (item: string) => void }): JSX.Element {
   const rows = useRows()
   const sort = useColumnSort(TABLE_SORT_KEYS.lootCurrencies, SPEC)
-  const shown = sortByColumn(rows, sort.sort, sortValue, (r) => r.shown)
+  const [search, setSearch] = useFilterState<TermSearch>('loot', 'currencySearch', EMPTY_TERM_SEARCH)
+  const [open, setOpen] = useState<string | null>(null)
+  const { state, pasteClipboard } = useCurrencyPaste()
+  const match = matchWords(searchWords(search), search.mode)
+  const kept = searchCurrencyRows(rows, match)
+  const shown = sortByColumn(kept, sort.sort, sortValue, (r) => r.shown)
   return (
-    <Stack spacing={1.5} sx={{ minHeight: 0, height: '100%' }} data-testid="currencies-view">
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        Everything in the game&apos;s Storage &gt; Currencies window, then the tokens your inventory export holds. Motes
-        and fragments are spent on spell and gear upgrades without a log line, so the app shows them only from a screen
-        read of that window: open it, then press the camera on the Events overlay, or snip it and paste it here. A read
-        updates only the rows it saw. Wind Runes count from the log.
-      </Typography>
+    <Stack spacing={1.5} sx={{ minHeight: 0, height: '100%' }} data-testid="currencies-view" data-paste-owner="currencies">
+      <Box>
+        <Typography variant="subtitle1">All currencies and tokens</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          * Take screenshots of your Currencies window and paste them here
+        </Typography>
+      </Box>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
+        <ChipTermSearch label="Search currencies" value={search} onChange={setSearch} testId="currency-search" />
+        <ClearFilters view="loot" />
+        <PasteLine state={state} onPaste={pasteClipboard} />
+      </Stack>
       <Box sx={{ overflow: 'auto', minHeight: 0, flex: 1 }}>
         <Table size="small" stickyHeader>
           <TableHead>
             <TableRow>
               <SortHeadCell col="name" state={sort}>Name</SortHeadCell>
               <SortHeadCell col="count" state={sort} align="right">Count</SortHeadCell>
+              <SortHeadCell col="use" state={sort}>Used for</SortHeadCell>
               <SortHeadCell col="from" state={sort}>From</SortHeadCell>
-              <SortHeadCell col="when" state={sort}>When</SortHeadCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {shown.map((r) => (
-              <CurrencyLine key={r.item} r={r} />
+              <CurrencyLine key={r.item} r={r} onOpen={setOpen} />
             ))}
           </TableBody>
         </Table>
       </Box>
+      {open !== null && <ItemDrillDown item={open} onClose={() => setOpen(null)} {...(onOpenLoot === undefined ? {} : { onOpenLoot })} />}
     </Stack>
   )
 }
