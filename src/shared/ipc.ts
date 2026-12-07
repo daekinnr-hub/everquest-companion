@@ -1172,6 +1172,10 @@ export const IPC = {
   logArchiveRefoldTrial: 'logArchive:refoldTrial',
   // Arg: segment id. Refold a segment an older build produced, and swap the new totals in (5.5).
   logArchiveRefresh: 'logArchive:refresh',
+  // The Chat tab's source picker (main/logArchive/chatArchive.ts): the shown archives, newest first, and one
+  // archive's chat (arg: segment id), read from its cache or folded on demand.
+  chatArchives: 'chat:archives',
+  chatArchive: 'chat:archive',
 
   // ---- Send loot to the wiki's drop database (main/ipc/dropObs.ts; requirements/drop-db-submit.md) ----
   // renderer -> main. Each returns DropObsReply (shared/dropObs.ts) except the status read, which

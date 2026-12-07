@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { LogArchiveReply, LogArchiveStatus } from '../shared/logArchive/panel'
 import type { RefoldTrialReport } from '../shared/logArchive/refoldCompare'
+import type { ChatArchiveList, ChatArchiveReply } from '../shared/chatArchive'
 
 /** Summarize and archive log (docs/plans/log-archive). Every action refuses while the switch is off. */
 export const logArchiveBridge = {
@@ -16,5 +17,9 @@ export const logArchiveBridge = {
   logArchiveRefresh: (id: string): Promise<LogArchiveReply> => ipcRenderer.invoke(IPC.logArchiveRefresh, id),
   /** Developer-only (step 5.4): refused in a packaged build, and no player surface calls it. */
   logArchiveRefoldTrial: (id: string, withTables: boolean): Promise<RefoldTrialReport> =>
-    ipcRenderer.invoke(IPC.logArchiveRefoldTrial, id, withTables)
+    ipcRenderer.invoke(IPC.logArchiveRefoldTrial, id, withTables),
+  /** The Chat tab's source picker: the shown archives, newest first. */
+  chatArchives: (): Promise<ChatArchiveList> => ipcRenderer.invoke(IPC.chatArchives),
+  /** One archive's chat, from its cache or folded on demand (a minute or so the first time). */
+  chatArchive: (id: string): Promise<ChatArchiveReply> => ipcRenderer.invoke(IPC.chatArchive, id)
 }
