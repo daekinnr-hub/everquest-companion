@@ -4,8 +4,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeGuidePrefs, DEFAULT_GUIDE_PREFS } from '../src/shared/levelingGuide'
-import { sharePrefParts } from '../src/shared/levelingGuidePrefs'
+import { DEFAULT_GUIDE_PREFS } from '../src/shared/levelingGuide'
+import { sanitizeGuidePrefs, sharePrefParts } from '../src/shared/levelingGuidePrefs'
 
 const read = (o: object) => sanitizeGuidePrefs(JSON.parse(JSON.stringify({ ...DEFAULT_GUIDE_PREFS, ...o })))
 

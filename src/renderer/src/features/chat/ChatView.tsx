@@ -24,7 +24,8 @@ import { TagChip } from '../../lib/TagChip'
 import { useColumnSort } from '../../lib/useTableSort'
 import { useFilterState } from '../../lib/useViewHistory'
 import { useDockWide } from '../../lib/DockPanel'
-import { ChatTable } from './ChatTable'
+import { ChatItemOpen, ChatTable } from './ChatTable'
+import { ItemDrillDown } from '../mobs/MobDropRow'
 import { ChatTellsPanel } from './ChatTellsPanel'
 import { ChatNoiseDialog } from './ChatNoiseDialog'
 import { CHAT_SORT, chatTie, chatValue } from './chatSort'
@@ -63,6 +64,8 @@ export default function ChatView(): JSX.Element {
   const [clean, setClean] = useChatProfanity()
   const [panel, setPanel] = useChatPanel()
   const [noiseOpen, setNoiseOpen] = useState(false)
+  // an item name clicked in a message: its window (the Loot tab's item dialog, as every item surface opens)
+  const [item, setItem] = useState<string | null>(null)
   const [query, setQuery] = useFilterState('chat', 'q', '')
   const [hidden, setHidden] = useFilterState<string[]>('chat', 'hidden', NO_HIDDEN)
   const [who, setWho] = useFilterState('chat', 'who', '')
@@ -84,41 +87,44 @@ export default function ChatView(): JSX.Element {
   const room = panel.open ? dockRoom(panel.layout, wide, window.innerWidth) : 0
 
   return (
-    <Box sx={{ pr: `${String(room)}px` }} data-testid="chat-view">
-      <ChatSourcePicker list={list} source={source} onSource={setSource} reading={reading} failed={failed} />
-      <Stack direction="row" useFlexGap spacing={1.5} sx={{ mb: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-        <SearchField
-          query={query}
-          onChange={setQuery}
-          placeholder="Search chat: words or a name"
-          testid="chat-search"
-          testidOnRoot
-          clearTestid="chat-search-clear"
-          clearLabel="Clear the search"
-          sx={{ minWidth: 260, flexGrow: 1, maxWidth: 380 }}
-        />
-        {who !== '' && <TagChip size="clickable" label={`Who: ${who}`} onDelete={() => setWho('')} data-testid="chat-who-chip" />}
-        <ClearFilters view="chat" />
-        <Button size="small" variant="outlined" onClick={() => setNoiseOpen(true)} data-testid="chat-noise-open">
-          Noise filter
-          {quiet.hidden > 0 ? ` (${quiet.hidden.toLocaleString()} hidden)` : ''}
-        </Button>
-        <FormControlLabel control={<Switch size="small" checked={clean} onChange={(e) => setClean(e.target.checked)} data-testid="chat-profanity" />} label="Profanity filter" />
-        {!panel.open && (
-          <Button size="small" startIcon={<ForumIcon />} onClick={() => setPanel({ ...panel, open: true })} data-testid="chat-panel-open">
-            Chat panel
+    <ChatItemOpen.Provider value={setItem}>
+      <Box sx={{ pr: `${String(room)}px` }} data-testid="chat-view">
+        <ChatSourcePicker list={list} source={source} onSource={setSource} reading={reading} failed={failed} />
+        <Stack direction="row" useFlexGap spacing={1.5} sx={{ mb: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          <SearchField
+            query={query}
+            onChange={setQuery}
+            placeholder="Search chat: words or a name"
+            testid="chat-search"
+            testidOnRoot
+            clearTestid="chat-search-clear"
+            clearLabel="Clear the search"
+            sx={{ minWidth: 260, flexGrow: 1, maxWidth: 380 }}
+          />
+          {who !== '' && <TagChip size="clickable" label={`Who: ${who}`} onDelete={() => setWho('')} data-testid="chat-who-chip" />}
+          <ClearFilters view="chat" />
+          <Button size="small" variant="outlined" onClick={() => setNoiseOpen(true)} data-testid="chat-noise-open">
+            Noise filter
+            {quiet.hidden > 0 ? ` (${quiet.hidden.toLocaleString()} hidden)` : ''}
           </Button>
-        )}
-        <Typography variant="caption" sx={{ color: 'text.secondary', ml: 'auto' }} data-testid="chat-count">
-          {snap === null ? 'Reading your log…' : `${shown.length.toLocaleString()} of ${quiet.rows.length.toLocaleString()} messages`}
-        </Typography>
-      </Stack>
-      <Box sx={{ mb: 1 }}>
-        <ChannelChips counts={counts} hidden={hidden} onHidden={setHidden} />
+          <FormControlLabel control={<Switch size="small" checked={clean} onChange={(e) => setClean(e.target.checked)} data-testid="chat-profanity" />} label="Profanity filter" />
+          {!panel.open && (
+            <Button size="small" startIcon={<ForumIcon />} onClick={() => setPanel({ ...panel, open: true })} data-testid="chat-panel-open">
+              Chat panel
+            </Button>
+          )}
+          <Typography variant="caption" sx={{ color: 'text.secondary', ml: 'auto' }} data-testid="chat-count">
+            {snap === null ? 'Reading your log…' : `${shown.length.toLocaleString()} of ${quiet.rows.length.toLocaleString()} messages`}
+          </Typography>
+        </Stack>
+        <Box sx={{ mb: 1 }}>
+          <ChannelChips counts={counts} hidden={hidden} onHidden={setHidden} />
+        </Box>
+        <ChatTable rows={shown} sort={sort} q={deferredQ} clean={clean} onWho={setWho} />
+        {panel.open && <ChatTellsPanel rows={quiet.rows} keys={counts} prefs={panel} onPrefs={setPanel} clean={clean} />}
+        <ChatNoiseDialog open={noiseOpen} rules={rules} onRules={setRules} onClose={() => setNoiseOpen(false)} />
+        {item !== null && <ItemDrillDown item={item} onClose={() => setItem(null)} />}
       </Box>
-      <ChatTable rows={shown} sort={sort} q={deferredQ} clean={clean} onWho={setWho} />
-      {panel.open && <ChatTellsPanel rows={quiet.rows} keys={counts} prefs={panel} onPrefs={setPanel} clean={clean} />}
-      <ChatNoiseDialog open={noiseOpen} rules={rules} onRules={setRules} onClose={() => setNoiseOpen(false)} />
-    </Box>
+    </ChatItemOpen.Provider>
   )
 }

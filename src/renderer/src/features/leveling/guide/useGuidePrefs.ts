@@ -7,8 +7,8 @@
 // folded again, and `set` is one function for the hook's life, so memoized views keep their props.
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { sanitizeGuidePrefs, type GuidePrefs } from '@shared/levelingGuide'
-import { sharePrefParts } from '@shared/levelingGuidePrefs'
+import type { GuidePrefs } from '@shared/levelingGuide'
+import { sanitizeGuidePrefs, sharePrefParts } from '@shared/levelingGuidePrefs'
 import { useRawPref } from '../../combat/useCombatPrefs'
 
 const KEY = 'eq.leveling.guide'

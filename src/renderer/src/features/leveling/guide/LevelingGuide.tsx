@@ -18,7 +18,7 @@
 
 import { useCallback, useDeferredValue, useMemo, type JSX } from 'react'
 import { Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
-import { atCapColumn, buildGuide, pickColumn, type GuideData, type GuidePrefs } from '@shared/levelingGuide'
+import { atCapColumn, buildGuide, pickColumn, type GuideData, type GuidePrefs, type GuideTable } from '@shared/levelingGuide'
 import { guideLogHasData, type GuideLog } from '@shared/levelingGuideLog'
 import { filterGuideData, guideRaidZones, guideZoneNames, wishesFor, type WishIndex } from '@shared/levelingGuideZones'
 import type { Reincarnated } from '@shared/levelingGuideClimbs'
@@ -39,6 +39,11 @@ import { useLogGuide } from './useLogGuide'
 import { useGuideWishes } from './useGuideWishes'
 import { formatDate } from '../../../lib/formatDate'
 import { getBossData } from '../../../data'
+import { useGuideJourney } from './useGuideJourney'
+import GuideJourneyControls from './GuideJourneyControls'
+import { guideShowsOwnLog } from '@shared/guideJourney'
+import GuideJourneyTime from './GuideJourneyTime'
+import { guideJourneyHours, guideJourneyTime, guideJourneyTimeColumn, journeyBands, toggleGuideColumn } from '@shared/guideJourneyTime'
 
 const SUBTITLE: Record<GuidePrefs['view'], string> = {
   levels: 'Levels per hour of active killing, by zone and level range.',
@@ -52,6 +57,9 @@ type SetPrefs = (patch: Partial<GuidePrefs>) => void
 const RAID_ZONES = guideRaidZones(getBossData().targets)
 
 interface TablesProps {
+  timeSource?: GuideData
+  timeLabel: 'active' | 'real'
+  journey: boolean
   /** the source's rows, unfiltered */
   source: GuideData
   /** the settings as picked: the controls */
@@ -64,11 +72,18 @@ interface TablesProps {
   reincarnated: Reincarnated
 }
 
-function GuideTables({ source, prefs, shown, set, mine, wishes, reincarnated }: TablesProps): JSX.Element {
+/** The table with the at-cap column added when the run has time there and the view has none. */
+function withRunCap(table: GuideTable, runHours: ReadonlyMap<string, ReadonlyMap<string, number>> | undefined): GuideTable {
+  const cap = atCapColumn()
+  if (runHours === undefined || table.columns.includes(cap)) return table
+  return [...runHours.values()].some((cols) => cols.has(cap)) ? { ...table, columns: [...table.columns, cap] } : table
+}
+
+function GuideTables({ source, timeSource, timeLabel, prefs, shown, set, mine, wishes, reincarnated, journey }: TablesProps): JSX.Element {
   const { view, pick, by, kept, minMinutes, minLevels, minDrops, hidden, wishOnly, merge, excludeRaid, bestOnly, alternates } = shown
   // Best visit / Typical / Every visit over My log; the developer's route has final rates only
   const rateMode = mine ? shown.rateMode : 'all'
-  const names = useMemo(() => guideZoneNames(source), [source])
+  const names = useMemo(() => guideZoneNames(timeSource === undefined ? source : { ...source, gold: [...source.gold, ...timeSource.gold] }), [source, timeSource])
   const data = useMemo(
     () => filterGuideData(source, { hidden, wishOnly, wishes, merge, excludeRaid, raidZones: RAID_ZONES }),
     [source, hidden, wishOnly, wishes, merge, excludeRaid]
@@ -81,12 +96,22 @@ function GuideTables({ source, prefs, shown, set, mine, wishes, reincarnated }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- capCol: buildGuide reads the cap itself
     [data, view, pick, by, kept, minMinutes, minLevels, minDrops, bestOnly, alternates, rateMode, capCol]
   )
-  const col = pickColumn(table, shown.col)
+  const timeData = useMemo(() => timeSource === undefined ? data : filterGuideData(timeSource,
+    { hidden, wishOnly, wishes, merge, excludeRaid, raidZones: RAID_ZONES }), [timeSource, data, hidden, wishOnly, wishes, merge, excludeRaid])
+  // the run's time, one walk of its rows per data change; the cell times, the heads' totals and the
+  // range's table are all read from it
+  const bands = useMemo(() => (journey ? journeyBands(timeData, by) : undefined), [journey, timeData, by])
+  const runHours = useMemo(() => (bands !== undefined ? guideJourneyHours(bands, pick) : undefined), [bands, pick])
+  // Levels has no at-cap column, but a run's time at the cap is time all the same: under a run the
+  // grid gets that column, so the heads' totals add up to the note's active hours
+  const grid = useMemo(() => withRunCap(table, runHours), [table, runHours])
+  const col = bands !== undefined ? guideJourneyTimeColumn(bands, grid.columns, shown.col) : pickColumn(table, shown.col)
+  const runTime = useMemo(() => (bands !== undefined && col !== null ? guideJourneyTime(bands, col, pick) : undefined), [bands, col, pick])
   const onSelect = useCallback(
     (next: string) => {
-      set({ col: next })
+      set({ col: toggleGuideColumn(col, next) })
     },
-    [set]
+    [col, set]
   )
   const zoneWishes = useCallback((zone: string) => wishesFor(zone, wishes), [wishes])
   // the live list, not the deferred one: two quick hides must both stick
@@ -123,7 +148,9 @@ function GuideTables({ source, prefs, shown, set, mine, wishes, reincarnated }: 
       <GuideZoneBar names={names} prefs={prefs} set={set} />
       {view === 'levels' && <GuideRoute data={data} pick={pick} alternates={alternates} rateMode={rateMode} minHours={minMinutes / 60} />}
       <GuideHeatmap
-        table={table}
+        table={grid}
+        runHours={runHours}
+        timeLabel={timeLabel}
         view={view}
         pick={pick}
         sel={col}
@@ -133,7 +160,8 @@ function GuideTables({ source, prefs, shown, set, mine, wishes, reincarnated }: 
         wishesFor={zoneWishes}
         onHide={onHide}
       />
-      {col !== null && <GuideRangeDetail table={table} view={view} col={col} marks={alternates} />}
+      {col !== null && <GuideRangeDetail table={table} view={view} col={col} marks={alternates} runTime={runTime} timeLabel={timeLabel} />}
+      {runTime !== undefined && col !== null && <GuideJourneyTime timeLabel={timeLabel} time={runTime} col={col} pick={pick} />}
     </Paper>
   )
 }
@@ -144,7 +172,7 @@ function spanWords(log: GuideLog, days: SinceDays): string {
   return days === 0 ? `since ${formatDate(log.since)}` : `since ${formatDate(log.since, { month: 'short', day: 'numeric' })} (last ${String(days)} days)`
 }
 
-function SourceNote({ mine, log, days }: { mine: boolean; log: GuideLog; days: SinceDays }): JSX.Element {
+function SourceNote({ mine, log, days, scoped }: { mine: boolean; log: GuideLog; days: SinceDays; scoped: boolean }): JSX.Element {
   if (!mine) {
     return (
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -158,7 +186,9 @@ function SourceNote({ mine, log, days }: { mine: boolean; log: GuideLog; days: S
     <>
       <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="guide-log-span">
         {log.since === null
-          ? 'Your log has no experience lines yet.'
+          ? scoped
+            ? 'No experience lines in the selected scope yet.'
+            : 'Your log has no experience lines yet.'
           : `From your log ${spanWords(log, days)}: ${String(log.levelsMeasured)} levels measured, ${log.activeHours.toFixed(1)} active hours${log.levelsUnstated > 0 ? `, ${String(log.levelsUnstated)} levels not enough data (no experience line stated a percent)` : ''}. Archived logs are included while Summarize and archive log (Preferences) is on.`}
       </Typography>
       {unknownBonus.lines > 0 && (
@@ -171,15 +201,29 @@ function SourceNote({ mine, log, days }: { mine: boolean; log: GuideLog; days: S
   )
 }
 
+/**
+ * Which source the Guide shows, and whether the run applies. THE RUN IS MY LOG'S ONLY (owner,
+ * 2026-12-06: "remove current trio from developers that makes no sense"): the developer's route has no
+ * run of yours, so the switch, its scope and its columns all stay with My log. The checkbox keeps its
+ * state, so going back to My log brings the run back.
+ */
+function useGuideSource(prefs: GuidePrefs, shown: GuidePrefs, journey: ReturnType<typeof useGuideJourney>): {
+  own: ReturnType<typeof useLogGuide>; hasLog: boolean; mine: boolean; mineNow: boolean; journeyOn: boolean
+} {
+  const scope = journey.enabled && shown.source !== 'dev' ? journey.run?.startTs ?? null : undefined
+  const own = useLogGuide(shown, scope, journey.timeMode)
+  const hasLog = guideLogHasData(own.log)
+  const mine = guideShowsOwnLog(shown.source, hasLog, shown.journey)
+  return { own, hasLog, mine, mineNow: guideShowsOwnLog(prefs.source, hasLog, prefs.journey), journeyOn: journey.enabled && mine }
+}
+
 export default function LevelingGuide(): JSX.Element {
   const [prefs, set] = useGuidePrefs()
+  const journey = useGuideJourney(prefs, set)
   // the tables, the log's rows and the cards below follow this one: see SPEED in the header
   const shown = useDeferredValue(prefs)
-  const own = useLogGuide(shown)
+  const { own, hasLog, mine, mineNow, journeyOn } = useGuideSource(prefs, shown, journey)
   const wishes = useGuideWishes()
-  const hasLog = guideLogHasData(own.log)
-  const mine = shown.source === 'log' || (shown.source === 'auto' && hasLog)
-  const mineNow = prefs.source === 'log' || (prefs.source === 'auto' && hasLog)
   return (
     <Stack spacing={2} sx={{ minWidth: 0 }} data-testid="leveling-guide">
       <GuideTips />
@@ -190,6 +234,7 @@ export default function LevelingGuide(): JSX.Element {
           color="primary"
           value={mineNow ? 'log' : 'dev'}
           onChange={(_e, next: 'log' | 'dev' | null) => {
+            // the run's checkbox is left as it is: hidden under the developer's route, back with My log
             if (next !== null) set({ source: next })
           }}
           sx={{ justifySelf: 'start' }}
@@ -201,7 +246,9 @@ export default function LevelingGuide(): JSX.Element {
             Developer&apos;s route
           </ToggleButton>
         </ToggleButtonGroup>
-        <SourceNote mine={mine} log={own.log} days={shown.since} />
+        {/* the run never rewrites the other settings: grouping, rate and range stay the player's */}
+        {mineNow && <GuideJourneyControls journey={journey} />}
+        <SourceNote mine={mine} log={own.log} days={shown.since} scoped={journeyOn || shown.since !== 0} />
         {mine && !hasLog && (
           <Typography variant="body2" sx={{ color: 'text.disabled' }}>
             Nothing to rank yet: play a while with the log on, or look at the developer&apos;s route.
@@ -209,6 +256,9 @@ export default function LevelingGuide(): JSX.Element {
         )}
       </Paper>
       <GuideTables
+        journey={journeyOn}
+        timeLabel={journey.timeMode}
+        timeSource={own.elapsed}
         source={mine ? own.log.data : DEV_ROUTE}
         prefs={prefs}
         shown={shown}

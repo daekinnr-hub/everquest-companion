@@ -4,14 +4,15 @@
 // seen). Obviously for motes of major potential and fragments of major potential you can't get those in a +0
 // ... so it's not fair to count kills from them. Only count from the level".
 //
-// THE RULE IS MEASURED (docs/community/audits/2026-12-06-mote-drop-rates.md, the owner's and Malkil's logs
-// and archives, 47k D0 and 46k D4 kills): each difficulty has its own mote tier (D0 Infinitesimal, D1 Minor,
-// D2 Lesser, D3 plain, D4 Major), Major drops at D3 at a tenth of D4's rate, and the tiers above Major drop
-// only at D4. So a mote or fragment's chance counts a mob's kills only in the difficulties of
-// `POTENTIAL_DROP_KINDS` (a difficulty counts when both logs saw the tier drop there 3+ times and 0.5+ per
-// 1,000 kills), plus the difficulties where that mob itself dropped it. An ordinary item drops at every
-// difficulty, so its chance counts every kill of the mob (Bone Chips from a decaying skeleton: 47% in both
-// players' logs). PURE, relative imports (the shared house rule) so the node test runner loads it.
+// THE RULE (owner, 2026-12-06: "lets leave D2 out, and focus in same level, because it's a super small chance
+// from lower, so MAJOR = D4, infinitesimal = D0, etc right?"), on the measurement in
+// docs/community/audits/2026-12-06-mote-drop-rates.md (the owner's and Malkil's logs and archives, 47k D0 and
+// 46k D4 kills): each difficulty has its own mote tier, D0 Infinitesimal, D1 Minor, D2 Lesser, D3 plain, D4
+// Major, and the tiers above Major drop only at D4. A tier's chance counts a mob's kills, and its drops, ONLY at
+// its own difficulty, open world or a Dungeon Crawl at that difficulty (`POTENTIAL_DROP_KINDS`): the strays a
+// tier below or above (Major at D3, a tenth of D4's rate) are left out of both sides. An ordinary item drops at
+// every difficulty, so its chance counts every kill of the mob (Bone Chips from a decaying skeleton: 47% in
+// both players' logs). PURE, relative imports (the shared house rule) so the node test runner loads it.
 
 import { isPotentialItem } from './currencyLedger'
 import { TIER_SUFFIX, zoneKind } from './levelingGuide'
@@ -27,23 +28,25 @@ export function dropKindOfZone(zone: string): DropKind {
   return (zoneKind(zone) === 'DC' ? `DC-${d}` : d) as DropKind
 }
 
-const ABOVE_MAJOR: readonly DropKind[] = ['D4', 'DC-D4']
+const AT = (d: 0 | 1 | 2 | 3 | 4): readonly DropKind[] => [`D${String(d)}`, `DC-D${String(d)}`] as DropKind[]
+const ABOVE_MAJOR = AT(4)
 
 /**
- * Where each tier drops, keyed `Mote:Major` / `Fragment:plain`, from the audit's pooled table (per 1,000
- * kills; the audit has the intervals). A tier missing here (Infinite: never seen) drops where Superior does.
+ * The one difficulty each tier counts at, keyed `Mote:Major` / `Fragment:plain` (owner: "MAJOR = D4,
+ * infinitesimal = D0, etc"); a crawl at that difficulty counts too. A tier missing here (Infinite: never seen)
+ * counts where Superior does. The audit's per-1,000-kill rates are in the comments.
  */
 export const POTENTIAL_DROP_KINDS: Readonly<Record<string, readonly DropKind[]>> = {
-  // D0 18.9, D1 1.7, D4 2.7 (low-level mobs), DC-D0 40.7
-  'Mote:Infinitesimal': ['D0', 'D1', 'D4', 'DC-D0'],
-  // D0 2.5, D1 23.2, D3 1.2, D4 3.2, DC-D0 9.0, DC-D1 39.9
-  'Mote:Minor': ['D0', 'D1', 'D3', 'D4', 'DC-D0', 'DC-D1'],
-  // D1 2.7, D2 20.4, D3 3.5, D4 3.7, DC-D0 4.5, DC-D1 8.0, DC-D2 57.5 (D0 0.4: not counted)
-  'Mote:Lesser': ['D1', 'D2', 'D3', 'D4', 'DC-D0', 'DC-D1', 'DC-D2'],
-  // D2 2.7, D3 20.0, D4 4.4, DC-D2 12.8, DC-D3 98.1
-  'Mote:plain': ['D2', 'D3', 'D4', 'DC-D2', 'DC-D3'],
-  // D3 4.3, D4 49.7, DC-D2 4.8, DC-D3 23.0, DC-D4 85.7 (D2 and D0: one drop each, not counted)
-  'Mote:Major': ['D3', 'D4', 'DC-D2', 'DC-D3', 'DC-D4'],
+  // D0 18.9, DC-D0 40.7 (strays: D1 1.7, D4 2.7 from low-level mobs)
+  'Mote:Infinitesimal': AT(0),
+  // D1 23.2, DC-D1 39.9
+  'Mote:Minor': AT(1),
+  // D2 20.4, DC-D2 57.5
+  'Mote:Lesser': AT(2),
+  // D3 20.0, DC-D3 98.1
+  'Mote:plain': AT(3),
+  // D4 49.7, DC-D4 85.7 (D3 4.3 left out by the owner's word; D2 and D0 one drop each)
+  'Mote:Major': ABOVE_MAJOR,
   // D4 4.3, DC-D4 15.2
   'Mote:Greater': ABOVE_MAJOR,
   // D4 0.6 (29 drops), DC-D4 4.8
@@ -51,9 +54,12 @@ export const POTENTIAL_DROP_KINDS: Readonly<Record<string, readonly DropKind[]>>
   // 1-2 drops each, all D4 or DC-D4
   'Mote:Grand': ABOVE_MAJOR,
   'Mote:Ascendant': ABOVE_MAJOR,
-  // Fragments: Infinitesimal 0.5 and Minor 0.1 per 1,000, D0 only; Major and up D4 and DC-D4
-  'Fragment:Infinitesimal': ['D0'],
-  'Fragment:Minor': ['D0'],
+  // Fragments by the same rule. Measured: Infinitesimal 0.5 per 1,000 at D0; Minor 0.1 per 1,000, seen at D0
+  // only (2 drops), so its D1 chance reads "no kills to judge" until one drops there.
+  'Fragment:Infinitesimal': AT(0),
+  'Fragment:Minor': AT(1),
+  'Fragment:Lesser': AT(2),
+  'Fragment:plain': AT(3),
   'Fragment:Major': ABOVE_MAJOR,
   'Fragment:Greater': ABOVE_MAJOR,
   'Fragment:Superior': ABOVE_MAJOR,
@@ -107,16 +113,17 @@ export function dropChance(
   let k: number | undefined
   if (kinds === undefined) {
     n = drops.length
+    // every kill, the group's too: "every group member has their complete own loot table" (owner, 2026-12-06)
     k = kill.count
   } else {
-    // the mob's own drops add their difficulty: a drop is never divided by kills that exclude it
+    // the tier's own difficulty only, on both sides: a drop elsewhere is a stray, left out with its kills
     const eligible = new Set<DropKind>(kinds)
-    const zoned = drops.filter((d) => d.zone !== undefined && d.zone !== '')
-    for (const d of zoned) eligible.add(dropKindOfZone(d.zone ?? ''))
-    n = zoned.length
-    k = killsInZone(kill, (zone) => zone !== undefined && eligible.has(dropKindOfZone(zone)))
+    const at = (zone: string | undefined): boolean => zone !== undefined && zone !== '' && eligible.has(dropKindOfZone(zone))
+    n = drops.filter((d) => at(d.zone)).length
+    // K counts the group's kills too (owner, 2026-12-06: "every group member has their complete own loot table")
+    k = killsInZone(kill, at)
   }
-  if (k === undefined || k <= 0 || n > k) return undefined
+  if (k === undefined || k <= 0 || n === 0 || n > k) return undefined
   return k >= DROP_CHANCE_MIN_KILLS ? { n, k, p: n / k } : { n, k }
 }
 

@@ -74,7 +74,10 @@ export function itemSourceWords(n: QuestGraphNode, items: QuestItemIndex): strin
 function itemLines(n: QuestGraphNode, ctx: TextCtx): Lines {
   const parts = itemSourceLine(n, ctx.items).split(' · ')
   const recipe = n.expandable ? (n.open ? '  ▾ recipe' : '  ▸ recipe') : ''
-  return [parts[0] + recipe, shownIn(ctx.items, n.item ?? '') + times(n.need), parts.slice(1).join(' · ')]
+  // a source with no name of its own (a ground spawn: "Retrieve ... from the chessboard in Timorous Deep") says
+  // the step's zone, as every other node does (owner, 2026-12-06: "this requirement isn't showing")
+  const where = parts.slice(1).join(' · ') || place(n, ctx, false)
+  return [parts[0] + recipe, shownIn(ctx.items, n.item ?? '') + times(n.need), where]
 }
 
 /** A quest root's name: its reward, "+N more" when the quest gives several. */

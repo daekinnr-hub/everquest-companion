@@ -8,7 +8,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildGuide, DEFAULT_GUIDE_PREFS, rankColumn, routeBands, sanitizeGuidePrefs, type GuideData, type GuideOptions } from '../src/shared/levelingGuide'
+import { buildGuide, DEFAULT_GUIDE_PREFS, rankColumn, routeBands, type GuideData, type GuideOptions } from '../src/shared/levelingGuide'
+import { sanitizeGuidePrefs } from '../src/shared/levelingGuidePrefs'
 import { iqrKeep, routeRows, sinceFrom } from '../src/shared/levelingGuideRate'
 import { guideFromLog } from '../src/shared/levelingGuideLog'
 import type { ProgressionSnap } from '../src/shared/progressionTypes'

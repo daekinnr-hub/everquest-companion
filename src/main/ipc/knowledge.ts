@@ -7,7 +7,7 @@ import { IPC } from '../../shared/ipc'
 import { buildLevelUnlocks, isUnlocksRequest } from '../data/levelUnlocks'
 import { buildSpellCatalog } from '../data/spellDb'
 import { buildSpellDetail } from '../data/spellDetail'
-import { itemMarks, lookupItem } from '../itemLookup'
+import { itemMarks, itemSpansInTexts, lookupItem } from '../itemLookup'
 import { lookupMob } from '../mobLookup'
 import { appSpellDb } from '../appSpellDb'
 // THE SERVED ARM (JOS-496). These three reads are the census's `spell catalog stats`,
@@ -216,6 +216,8 @@ export function registerKnowledgeIpc(): void {
   ipcMain.handle(IPC.itemsLookup, (_e, name: string) => lookupItem(name))
   // The list-row marks for a whole list of names at once (the Loot rows): DB and local sources only, synchronous.
   ipcMain.handle(IPC.itemsMarks, (_e, names: string[]) => itemMarks(names))
+  // The item names inside the texts the Chat tab is drawing (its links): the committed DB's names, synchronous.
+  ipcMain.handle(IPC.itemsInText, (_e, texts: unknown) => itemSpansInTexts(texts))
   // Mob knowledge (Task #63) — "what does this thing drop". The catalog, local sources and what a
   // Copy lookup cached; never the wiki (owner, 2026-10-26). Never rejects.
   /**

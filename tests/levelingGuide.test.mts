@@ -23,13 +23,13 @@ import {
   rangeOf,
   rankColumn,
   routeBands,
-  sanitizeGuidePrefs,
   DEFAULT_GUIDE_PREFS,
   zoneKind,
   type GuideData,
   type LevelRow
 } from '../src/shared/levelingGuide'
 import { CLASSIC_TOKEN_CRAWL_ZONES, tokenZones } from '../src/shared/levelingGuideToken'
+import { sanitizeGuidePrefs } from '../src/shared/levelingGuidePrefs'
 import { bandAlternates } from '../src/shared/levelingGuideAlternates'
 import { setEraClock } from '../src/shared/eraScope'
 import devRouteJson from '../src/renderer/src/data/levelingDevRoute.json'
@@ -445,4 +445,27 @@ test('the cap follows the date (owner, 2026-11-29: "sure we can follow the date"
   } finally {
     setEraClock(null)
   }
+})
+
+test('ten-level grouping is selectable and partitions ding milestones without overlap', () => {
+  assert.equal(sanitizeGuidePrefs({ by: 10 }).by, 10)
+  assert.equal(rangeOf(2, 10), '1-10')
+  assert.equal(rangeOf(10, 10), '1-10')
+  assert.equal(rangeOf(11, 10), '10-20')
+  assert.equal(rangeOf(20, 10), '10-20')
+  assert.equal(farmRange(10, 10), '10-20')
+})
+
+test('the run settings (PR #25) read from the one Guide key, and a broken value is the default', () => {
+  const d = sanitizeGuidePrefs({})
+  assert.equal(d.journey, false)
+  assert.equal(d.timeMode, 'active')
+  assert.deepEqual(d.runStarts, {})
+  const p = sanitizeGuidePrefs({ journey: true, timeMode: 'real', runStarts: { 'drywrought_oggok:enc/mnk/pal': 5, bad: 'x', neg: -1 } })
+  assert.equal(p.journey, true)
+  assert.equal(p.timeMode, 'real')
+  assert.deepEqual(p.runStarts, { 'drywrought_oggok:enc/mnk/pal': 5 })
+  assert.equal(sanitizeGuidePrefs({ timeMode: 'wall' }).timeMode, 'active')
+  assert.equal(sanitizeGuidePrefs({ by: 10 }).by, 10, 'groups of 10 sit beside 1, 2, 3 and 5')
+  assert.deepEqual(Object.keys(DEFAULT_GUIDE_PREFS).filter((k) => !(k in sanitizeGuidePrefs({}))), [])
 })

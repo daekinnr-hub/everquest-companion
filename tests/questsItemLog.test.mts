@@ -26,7 +26,7 @@ function news(ev: QuestItemEvent, n: QuestItemNeed | undefined, defs: readonly A
 }
 
 const def = (signal: 'questItemKeep' | 'questItemOffer' | 'questItemLost', o: Partial<AlertDef> = {}): AlertDef => ({ id: signal, name: signal, enabled: true, trigger: { type: 'app', signal }, sound: { packId: 'p', soundId: 's' }, volume: 0, ...o })
-const DEFS = [def('questItemKeep', { bannerColor: 'green' }), def('questItemOffer', { bannerColor: 'red' }), def('questItemLost', { bannerColor: 'orange' })]
+const DEFS = [def('questItemKeep', { bannerColor: 'orange' }), def('questItemOffer', { bannerColor: 'red' }), def('questItemLost', { bannerColor: 'red' })]
 
 test('the short lines the Event log and the Status section show', () => {
   assert.equal(questItemWarning(loot(), need(2, 4))?.short, 'Keep: Bat Wing, 2 of 4')
@@ -75,7 +75,7 @@ test('no event when the plan\'s steps for that item are done', () => {
 test('a line follows its alert: switched off, no line; recoloured, the line takes the colour', () => {
   assert.equal(news(loot(), need(2, 4), [def('questItemKeep', { enabled: false })]), null, 'the Alerts tab switch is the off switch')
   assert.equal(news(loot(), need(2, 4), []), null, 'no alert at all')
-  assert.equal(news(loot(), need(2, 4), DEFS)?.entry.color, ALERT_BANNER_COLOR_HEX.green)
+  assert.equal(news(loot(), need(2, 4), DEFS)?.entry.color, ALERT_BANNER_COLOR_HEX.orange)
   assert.equal(news(loot(), need(2, 4), [def('questItemKeep', { bannerColor: 'blue' })])?.entry.color, ALERT_BANNER_COLOR_HEX.blue)
   assert.equal(news({ kind: 'offered', item: 'Bat Wing', merchant: 'x' }, need(2, 4), [def('questItemOffer')])?.entry.color, ALERT_BANNER_COLOR_HEX.red, 'no colour named: the seeded one')
 })
@@ -91,7 +91,7 @@ test('the list: per character, capped, read back safely', () => {
   assert.equal(log.entries.length, QUEST_ITEM_LOG_MAX)
   assert.deepEqual(parseQuestItemLog(JSON.stringify(log)), log)
   assert.deepEqual(parseQuestItemLog('{bad'), EMPTY_QUEST_ITEM_LOG)
-  assert.deepEqual(parseQuestItemLog(JSON.stringify({ entries: [{ id: 'x', ts: 1, signal: 'nope', line: 'a' }, { id: 'y', ts: 2, signal: 'questItemLost', line: 'b', color: 'red' }] })).entries.map((e) => [e.id, e.color]), [['y', ALERT_BANNER_COLOR_HEX.orange]])
+  assert.deepEqual(parseQuestItemLog(JSON.stringify({ entries: [{ id: 'x', ts: 1, signal: 'nope', line: 'a' }, { id: 'y', ts: 2, signal: 'questItemLost', line: 'b', color: 'red' }] })).entries.map((e) => [e.id, e.color]), [['y', ALERT_BANNER_COLOR_HEX.red]])
   assert.deepEqual(freshQuestItemLog('Kam|freeport'), { character: 'Kam|freeport', entries: [] })
 })
 
@@ -134,5 +134,5 @@ test('the three moments read as the owner\'s examples in the Status section', ()
     log = appendQuestItemLog(log, questItemLogEntry(w, questItemAlertFor(DEFS, w.signal) ?? {}, now + i, i), 'Kam|freeport')
   })
   assert.deepEqual(questStatusLines(log, now + 10).map((e) => e.line), ['Sold: Bat Wing, now 1 of 4', 'Needed: Bat Wing offered to a merchant'])
-  assert.deepEqual(questStatusLines(log, now + 10).map((e) => e.color), [ALERT_BANNER_COLOR_HEX.orange, ALERT_BANNER_COLOR_HEX.red])
+  assert.deepEqual(questStatusLines(log, now + 10).map((e) => e.color), [ALERT_BANNER_COLOR_HEX.red, ALERT_BANNER_COLOR_HEX.red])
 })
