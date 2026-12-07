@@ -407,6 +407,15 @@ where one exists.
   has no hover (it is shown in full); a hotkey row's hover holds the hotkey text only.
 ## Maps (was map-improvements)
 
+- ZONE SIZE AND CROSSING TIMES (owner 2026-12-06: "wow do we know how big each zone is?", then AC1: "Sure (mount speed,
+  walk speed, run speed)"). maps/MapZoneSize.tsx, a card over the map's bottom-left: the drawn extent (`MapData.bounds`,
+  legend layer excluded) as "width × length units", and "about M:SS" across the long side at walk, run and mount
+  (shared/zoneSize.ts). SPEEDS ARE THE PLAYER'S OWN, NEVER A GUESS: run and mount are the fastest pair of `/loc` lines in
+  one zone (engine `move_speeds.rs`, character snapshot `moveSpeeds`; a pair 2 s to 2 min apart, bands run 20-50 and
+  mount 50+ units/s, over 200 is a port), kept per character in localStorage `eq.maps.moveSpeeds.<character>` so the
+  best survives the live log rolling; walk is a pair the player marks walked ("that was walking"), since the log cannot
+  tell walking from a stop-start run and prints no mount line (the owner's 63 u/s South Karana run had none). Unmeasured
+  shows "-" with how to measure it. The owner's run: 2049.85 -> -2056.33 in 64 s = 64.2 u/s.
 - Owner ruling: nothing that does not relate to EQ Legends. `portsInClient` drops a cast port
   whose spell the client lacks; item ports pass on the item.
 - Zone graph: built at idle from label (`P`) records only, as the union across ALL map packs (plane

@@ -15,6 +15,7 @@
 use crate::event::{Event, Kind};
 use crate::message_overlay::message_text_of;
 use crate::modules::gaps_locs::loc_of;
+use crate::modules::move_speeds::MoveSpeeds;
 use crate::modules::pet_gear::PetGearReader;
 use crate::modules::pet_summons::PetSummons;
 use crate::EqModule;
@@ -95,6 +96,9 @@ pub struct CharacterModule {
     /// first summon after it is newer than every old one.
     #[serde(default)]
     pet_summons: PetSummons,
+    /// Your fastest run and mount pair of `/loc` lines (`move_speeds.rs`, the Maps tab's zone size).
+    #[serde(default)]
+    speeds: MoveSpeeds,
 }
 
 impl CharacterModule {
@@ -109,6 +113,7 @@ impl CharacterModule {
             pending: Some(character),
             pet_gear: PetGearReader::default(),
             pet_summons: PetSummons::default(),
+            speeds: MoveSpeeds::default(),
         }
     }
 
@@ -135,6 +140,11 @@ impl CharacterModule {
         let Some([ns, ew, z]) = loc_of(message_text_of(ev.raw())) else {
             return;
         };
+        // a zone line empties `locs`, so the newest one is in this zone
+        if let Some(prev) = self.locs.last() {
+            self.speeds
+                .observe((prev.ns, prev.ew, prev.ts), (ns, ew, ev.ts()));
+        }
         self.locs.push(LoggedLoc {
             ns,
             ew,
@@ -175,6 +185,7 @@ impl EqModule for CharacterModule {
         self.bind = None;
         self.pet_gear.clear();
         self.pet_summons.clear();
+        self.speeds.clear();
         self.rev += 1;
         // The construction ref lands here, once: `rev` IS the published `seq`, so the ORDER of the
         // two bumps is observable, and the composition root spends them as reset-then-setCharacter.
@@ -262,6 +273,13 @@ impl EqModule for CharacterModule {
                 serde_json::to_value(&self.locs).expect("a"),
             );
         }
+        // Absent until a `/loc` pair fast enough to be a run (`move_speeds.rs`).
+        if !self.speeds.is_empty() {
+            state.insert(
+                "moveSpeeds".to_string(),
+                serde_json::to_value(&self.speeds).expect("a"),
+            );
+        }
         // Absent until the first `/pet inventory check`.
         if let Some(gear) = self.pet_gear.gear() {
             state.insert(
@@ -304,6 +322,30 @@ mod tests {
         ev(&format!(
             r#"{{"kind":"zone","ts":{ts},"seq":1,"zone":"{name}"}}"#
         ))
+    }
+
+    #[test]
+    fn a_loc_pair_in_one_zone_serves_your_speed_and_a_zone_line_breaks_the_pair() {
+        let mut m = CharacterModule::new(None);
+        m.reset();
+        m.on_event(&zone("The Southern Plains of Karana", 0), false);
+        m.on_event(
+            &loc("Your Location is 2049.85, 907.50, 44.91", 1_000),
+            false,
+        );
+        m.on_event(
+            &loc("Your Location is -2056.33, 907.50, -0.33", 65_000),
+            false,
+        );
+        let ups = m.snapshot()["state"]["moveSpeeds"]["mount"]["ups"].as_f64();
+        assert!(ups.is_some_and(|u| (u - 64.16).abs() < 0.01), "{ups:?}");
+        // across a zone line the two positions are in different zones: no pair
+        m.on_event(&zone("Lake Rathetear", 66_000), false);
+        m.on_event(
+            &loc("Your Location is 3000.00, 900.00, 0.00", 70_000),
+            false,
+        );
+        assert!(m.snapshot()["state"]["moveSpeeds"].get("run").is_none());
     }
 
     #[test]

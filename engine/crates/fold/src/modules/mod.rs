@@ -96,13 +96,14 @@ pub mod log_clock;
 pub mod loot;
 /// `met`: the names the log met and the roster's kill records, served small for the era verdicts.
 pub mod met;
+/// Your own pet summon casts, newest per line, published on `character` (the Pets tab's pet and rank).
+pub mod move_speeds;
 /// `npcTalk`: what NPCs said back to the player, by NPC, for the Quests tab's talk steps.
 pub mod npc_talk;
 pub mod observed_spell_ranks;
 pub mod output_files;
 /// `/pet inventory check`: the pet's equipped items, published on `character`.
 pub mod pet_gear;
-/// Your own pet summon casts, newest per line, published on `character` (the Pets tab's pet and rank).
 pub mod pet_summons;
 pub mod progression;
 pub mod progression_crawls;
