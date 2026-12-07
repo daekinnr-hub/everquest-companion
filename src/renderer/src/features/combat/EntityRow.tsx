@@ -57,6 +57,7 @@ function missSummary(m: SourceView['missBreakdown']): string {
   if (m.riposte) parts.push(`${m.riposte} riposte`)
   if (m.block) parts.push(`${m.block} block`)
   if (m.absorb) parts.push(`${m.absorb} absorb`)
+  if (m.invulnerable) parts.push(`${m.invulnerable} invulnerable`)
   return parts.join(' · ') || 'none'
 }
 
@@ -70,7 +71,7 @@ function missSummary(m: SourceView['missBreakdown']): string {
  * the defender, and the incoming row points at the panel that states the rates.
  */
 function missLead(kind: SourceView['kind']): string {
-  return kind === 'enemy' ? 'you avoided' : 'the defender avoided'
+  return kind === 'enemy' ? 'You avoided' : 'The defender avoided'
 }
 
 /**
@@ -80,13 +81,13 @@ function missLead(kind: SourceView['kind']): string {
  * test rather than three.
  */
 export function StatBadges({ e }: { e: SourceView }): React.JSX.Element {
-  const swings = e.hits + e.misses
+  const events = e.hits + e.misses
   return (
     <>
       {e.misses > 0 && (
-        <Tooltip title={`${e.hits} landed / ${swings} swings - ${missLead(e.kind)}: ${missSummary(e.missBreakdown)}`}>
+        <Tooltip title={`${e.hits} damage events landed out of ${events} recorded outcomes, including spell and damage shield hits. ${missLead(e.kind)} ${missSummary(e.missBreakdown)}.`}>
           <Typography component="span" variant="caption" sx={{ ml: 0.5, color: 'text.secondary' }}>
-            {Math.round(e.hitPct)}% hit
+            {Math.round(e.hitPct)}% hit (all damage)
           </Typography>
         </Tooltip>
       )}

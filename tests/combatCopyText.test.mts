@@ -321,6 +321,16 @@ test('formatSegmentText (incoming) uses the incoming totals and appends the heal
   assert.ok(fits(text))
 })
 
+test('incoming mitigation includes invulnerability recorded by newer engines', () => {
+  const defense = {
+    ...SEG.defense,
+    avoided: { ...SEG.defense.avoided, invulnerable: 3 },
+    rates: { ...SEG.defense.rates, invulnerable: 3.7 }
+  }
+  assert.match(formatSegmentText({ ...SEG, defense }, 'in'), /Invulnerable 3 \(3\.7%\)/)
+  assert.doesNotMatch(formatSegmentText(SEG, 'in'), /NaN|Invulnerable/)
+})
+
 test('a panel showing the whole direction pastes exactly these goldens', () => {
   // The panel hands over its own rows and headline (tests/combatCopyScope.test.mts). With nothing
   // scoped or folded those are the segment's, so both pastes above hold through that door too.

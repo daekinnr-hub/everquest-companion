@@ -58,6 +58,8 @@ export const TEST_BUILD = true
 // the user-data dir — the ability to RUN BESIDE the official app instead of focusing it.
 const PROD_DIR_NAME = 'everquest-companion-test'
 const DEV_DIR_NAME = 'everquest-companion-dev'
+const PERSONAL_DIR_NAME = 'everquest-companion-krieg'
+export const PERSONAL_BUILD = app.isPackaged && app.getName() === PERSONAL_DIR_NAME
 /**
  * Source of the one-time seed: the OFFICIAL install's userData (upstream seeds from the
  * pre-rename 'eq-tools' here). First launch of the test build copies the user's real
@@ -88,7 +90,8 @@ function resolveUserData(): string {
     return mkdtempSync(join(tmpdir(), 'everquest-companion-e2e-'))
   }
   const base = app.getPath('appData')
-  const target = join(base, CHANNEL === 'prod' ? PROD_DIR_NAME : DEV_DIR_NAME)
+  const prodDir = PERSONAL_BUILD ? PERSONAL_DIR_NAME : PROD_DIR_NAME
+  const target = join(base, CHANNEL === 'prod' ? prodDir : DEV_DIR_NAME)
   const legacy = join(base, LEGACY_DIR_NAME)
   const copied = seedFromLegacy(target, legacy, SEED_OPTIONS)
   if (copied.length > 0) {

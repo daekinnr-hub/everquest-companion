@@ -175,7 +175,8 @@ function combinedSelf(self: SourceView, pets: SourceView[]): SourceView {
       parry: sum(all, (s) => s.missBreakdown.parry),
       riposte: sum(all, (s) => s.missBreakdown.riposte),
       block: sum(all, (s) => s.missBreakdown.block),
-      absorb: sum(all, (s) => s.missBreakdown.absorb)
+      absorb: sum(all, (s) => s.missBreakdown.absorb),
+      invulnerable: sum(all, (s) => s.missBreakdown.invulnerable ?? 0)
     },
     resists,
     resistPct: casts ? (resists / casts) * 100 : 0

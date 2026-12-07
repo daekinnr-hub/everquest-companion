@@ -8,7 +8,8 @@
 //!   |.+?'s magical skin (absorbs) the blow|(YOUR) magical skin absorbs the blow)!(?: \([A-Za-z ]+\))?$
 //! ```
 //!
-//! read exactly as the regex engine reads it, leftmost-first and lazy, and nothing else:
+//! read leftmost-first and lazy. The splitter also accepts invulnerability and the
+//! client's explicit shield/staff block outcomes (eqstr_us 8313–8316).
 //!
 //!   * the attacker is the shortest non-empty prefix after which ` try to ` or ` tries to `, a
 //!     non-empty word of `[0-9A-Za-z_]` and a space leave a rest the remainder accepts;
@@ -37,6 +38,10 @@ pub enum Outcome<'t> {
     SkinAbsorbs,
     /// `YOUR magical skin absorbs the blow` (group 9).
     YourSkinAbsorbs,
+    /// A physical attempt against an invulnerable defender.
+    Invulnerable,
+    /// The named defender (or YOU) blocked with a shield or a staff.
+    EquipmentBlock(&'t str),
 }
 
 /// One miss line's groups, borrowed from the line.
@@ -146,8 +151,35 @@ fn outcome(r: &str) -> Option<(Outcome<'_>, Option<&str>)> {
     if let Some(m) = skin_absorbs(r) {
         return Some((Outcome::SkinAbsorbs, m));
     }
+    if let Some(block) = equipment_block(r) {
+        return Some(block);
+    }
+    if let Some(m) = literal_then_tail(r, "YOU are INVULNERABLE").or_else(|| {
+        let (name, rest) = r.split_once(" is INVULNERABLE!")?;
+        if name.is_empty() {
+            return None;
+        }
+        tail(rest)
+    }) {
+        return Some((Outcome::Invulnerable, m));
+    }
     literal_then_tail(r, "YOUR magical skin absorbs the blow")
         .map(|m| (Outcome::YourSkinAbsorbs, m))
+}
+
+fn equipment_block(r: &str) -> Option<(Outcome<'_>, Option<&str>)> {
+    let (defender, gear) = r
+        .strip_prefix("YOU block with ")
+        .map(|gear| ("YOU", gear))
+        .or_else(|| r.rsplit_once(" blocks with "))?;
+    let (possessive, weapon) = gear.split_once(' ')?;
+    if defender.is_empty()
+        || !["your", "his", "her", "its", "their"].iter().any(|p| possessive.eq_ignore_ascii_case(p))
+    {
+        return None;
+    }
+    let modifier = literal_then_tail(weapon, "shield").or_else(|| literal_then_tail(weapon, "staff"))?;
+    Some((Outcome::EquipmentBlock(defender), modifier))
 }
 
 /// `(.+?) (parries|dodges|ripostes|blocks)`: the shortest non-empty defender, then a space and a
@@ -238,7 +270,7 @@ mod tests {
         "Drywrought tries to backstab a spite golem, but a spite golem dodges!",
         "Drywrought tries to backstab a spite golem, but a spite golem ripostes!",
         "Drywrought tries to backstab a spite golem, but a spite golem blocks!",
-        "Drywrought tries to backstab a spite golem, but a spite golem blocks with his shield!",
+        "Drywrought tries to backstab a spite golem, but a spite golem blocks with his sword!",
         "Drywrought tries to hit a spite golem, but a spite golem's magical skin absorbs the blow!",
         "Drywrought tries to hit a spite golem, but a spite golem's magical skin absorbs the blow! (Critical)",
         "Drywrought tries to hit X, but X's magical skin absorbs the blow! Y's magical skin absorbs the blow!",
@@ -311,6 +343,8 @@ mod tests {
             Outcome::YouDefended(v) => (format!("YOU {v}"), None),
             Outcome::SkinAbsorbs => ("absorbs".to_string(), None),
             Outcome::YourSkinAbsorbs => ("YOUR".to_string(), None),
+            Outcome::Invulnerable => ("invulnerable".to_string(), None),
+            Outcome::EquipmentBlock(defender) => ("blocks".to_string(), Some(defender.to_string())),
         };
         Some((
             m.attacker.to_string(),

@@ -371,7 +371,7 @@ export interface MitigationEvent extends LogEventBase {
   source?: string
 }
 
-export type MissType = 'miss' | 'dodge' | 'parry' | 'riposte' | 'block' | 'absorb'
+export type MissType = 'miss' | 'dodge' | 'parry' | 'riposte' | 'block' | 'absorb' | 'invulnerable'
 
 /**
  * `<A> tr(y|ies) to <verb> <B>, but <outcome>!` — an avoided melee swing.

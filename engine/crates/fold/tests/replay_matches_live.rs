@@ -182,6 +182,63 @@ fn a_heal_after_the_kill_is_not_booked_in_the_fight_that_ended() {
     assert_eq!(scope(&e, "zone")["healing"]["total"], json!(120));
 }
 
+/// The swing ledger counts physical melee attempts once per actor, including actors that only miss.
+#[test]
+fn melee_swings_separate_players_pets_and_nonmelee_lines() {
+    let lines = [
+        "[Tue Nov 17 12:00:00 2026] You slash a skeleton for 100 points of damage. (Critical Slay Undead)",
+        "[Tue Nov 17 12:00:01 2026] Gobekn says, 'My leader is Primitive.'",
+        "[Tue Nov 17 12:00:02 2026] You kick a skeleton for 10 points of damage.",
+        "[Tue Nov 17 12:00:02 2026] You try to kick a skeleton, but miss! (Riposte)",
+        "[Tue Nov 17 12:00:02 2026] You try to kick a skeleton, but miss! (Riposte)",
+        "[Tue Nov 17 12:00:03 2026] You try to slash a skeleton, but a skeleton dodges!",
+        "[Tue Nov 17 12:00:03 2026] You try to slash a skeleton, but a skeleton ripostes!",
+        "[Tue Nov 17 12:00:03 2026] You try to slash a skeleton, but a skeleton blocks!",
+        "[Tue Nov 17 12:00:03 2026] You try to slash a skeleton, but a skeleton blocks with his shield!",
+        "[Tue Nov 17 12:00:03 2026] You try to cast Siphon Life on a skeleton, but a skeleton blocks with his shield!",
+        "[Tue Nov 17 12:00:03 2026] You try to slash a skeleton, but a skeleton's magical skin absorbs the blow!",
+        "[Tue Nov 17 12:00:03 2026] You try to slash a skeleton, but a skeleton is INVULNERABLE!",
+        "[Tue Nov 17 12:00:03 2026] You shoot a skeleton for 8 points of damage.",
+        "[Tue Nov 17 12:00:03 2026] You try to shoot a skeleton, but miss!",
+        "[Tue Nov 17 12:00:03 2026] You try to shoot a skeleton, but a skeleton is INVULNERABLE!",
+        "[Tue Nov 17 12:00:04 2026] You hit a skeleton for 25 points of magic damage by Siphon Life.",
+        "[Tue Nov 17 12:00:04 2026] Gobekn tries to bite a skeleton, but a skeleton parries!",
+        "[Tue Nov 17 12:00:04 2026] Gobekn tries to bite a skeleton, but misses!",
+        "[Tue Nov 17 12:00:04 2026] Gobekn tries to bite a skeleton, but a skeleton blocks with its staff! (Riposte)",
+        "[Tue Nov 17 12:00:04 2026] A skeleton slashes YOU for 5 points of damage.",
+        "[Tue Nov 17 12:00:04 2026] A skeleton tries to slash YOU, but YOU block with YOUR staff!",
+        "[Tue Nov 17 12:00:04 2026] A skeleton tries to slash YOU, but YOU block with your shield!",
+        "[Tue Nov 17 12:00:04 2026] A skeleton tries to cast a spell on YOU, but YOU block with your shield!",
+    ];
+    for engine in [live(&lines), replayed(&lines)] {
+        for id in ["e1", "zone"] {
+            let segment = scope(&engine, id);
+            assert_eq!(
+                you(&segment)["meleeSwings"],
+                json!({
+                    "hits": 2, "miss": 2, "dodge": 1, "riposte": 1, "parry": 0,
+                    "block": 2, "absorb": 1, "invulnerable": 1,
+                })
+            );
+            let pets: Vec<_> = segment["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| s["kind"] == "pet")
+                .collect();
+            assert_eq!(pets.len(), 1);
+            assert_eq!(
+                pets[0]["meleeSwings"],
+                json!({
+                    "hits": 0, "miss": 1, "parry": 1, "dodge": 0, "riposte": 0,
+                    "block": 1, "absorb": 0, "invulnerable": 0,
+                })
+            );
+            assert_eq!(segment["defense"]["avoided"]["block"], json!(2));
+        }
+    }
+}
+
 /// The promise itself: every list and every scope, the same from a replay as from the live tail.
 #[test]
 fn the_same_lines_read_the_same_live_and_replayed() {

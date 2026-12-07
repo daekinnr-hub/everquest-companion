@@ -1,0 +1,10 @@
+extends: ./electron-builder.yml
+appId: local.krieg.everquest-companion
+productName: EQ Companion - Krieg
+executableName: EQ Companion - Krieg
+extraMetadata:
+  name: everquest-companion-krieg
+directories:
+  output: ../outputs/Krieg-Companion
+win:
+  target: dir

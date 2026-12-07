@@ -3,7 +3,7 @@
 //! (`docs/community/plans/2026-12-05-engine-checkpoint.md`, P1).
 //!
 //! The body is line-oriented: one line per part, `<id> <compact JSON>\n`, in a fixed order — the
-//! `header` (`{"format":1,"codec":"json"}`), every registered module in delivery order, then
+//! `header` (format and codec), every registered module in delivery order, then
 //! `combat`, then `fold` (the event count, the log clock, the two detectors). Compact JSON never
 //! holds a raw newline, so a line is a part, and a part is read without parsing the rest. The
 //! header comes first and is always this JSON line, so another codec (a binary one, researched in
@@ -24,7 +24,8 @@ use serde::{Deserialize, Serialize};
 use crate::Fold;
 
 /// The checkpoint body's format. A different number is a refusal, never a migration.
-pub const FORMAT: u32 = 1;
+// The first format did not capture ranged misses or invulnerability. Both require raw-log replay.
+pub const FORMAT: u32 = 2;
 
 /// The only codec this build writes and reads.
 pub const CODEC: &str = "json";

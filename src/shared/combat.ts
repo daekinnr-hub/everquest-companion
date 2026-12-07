@@ -103,6 +103,9 @@ export interface MissBreakdown {
   absorb: number
 }
 
+/** Snapshots from before invulnerability tracking have the original six counters. */
+export type LoggedMissBreakdown = MissBreakdown & { invulnerable?: number }
+
 // ---------------------------------------------------------------------------
 // DEFENSIVE STATS (JOS-354) — "how often am I blocking, dodging, parrying, riposting?"
 //
@@ -177,7 +180,7 @@ export interface DefenseView {
   /** …of those, the ones that landed damage on you. */
   hits: number
   /** avoided swings by outcome — the same six buckets a source's `missBreakdown` uses. */
-  avoided: MissBreakdown
+  avoided: LoggedMissBreakdown
   /** Σ `avoided`. */
   avoidedTotal: number
   /** `avoidedTotal / swings * 100`; 0 when nothing swung at you. */
@@ -191,7 +194,7 @@ export interface DefenseView {
   /** `defended / swings * 100`. */
   defendedPct: number
   /** per-outcome rate over `swings`, same keys as `avoided` (so a renderer never re-divides). */
-  rates: MissBreakdown
+  rates: LoggedMissBreakdown
   /** your riposte, both halves. */
   riposte: RiposteView
 }
@@ -355,7 +358,10 @@ export interface SourceView {
   /** hits / (hits + misses) as a percentage; 100 when no swings avoided. */
   hitPct: number
   /** Avoided-swing breakdown by outcome (for tooltip / expanded row). */
-  missBreakdown: MissBreakdown
+  missBreakdown: LoggedMissBreakdown
+  /** Logged melee attempts for this actor. Includes physical specials and excludes archery.
+   * Older snapshots predate the melee/ranged split. */
+  meleeSwings?: MissBreakdown & { hits: number; invulnerable: number }
   /** Total spell resists against this source's detrimental spells (Task #51 v2). */
   resists: number
   /** resists / (spell+dot hits + resists) as a percentage; 0 when no spells cast. */

@@ -142,6 +142,10 @@ fn merge_source(into: &mut SourceStat, from: SourceStat) {
     for (a, b) in into.miss.iter_mut().zip(from.miss) {
         *a += b;
     }
+    into.ranged_hits += from.ranged_hits;
+    for (a, b) in into.ranged_miss.iter_mut().zip(from.ranged_miss) {
+        *a += b;
+    }
     into.resists += from.resists;
     merge_skills(&mut into.by_skill, from.by_skill);
     for c in from.by_category.into_values() {

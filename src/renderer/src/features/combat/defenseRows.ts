@@ -23,11 +23,11 @@
 // the four active defences still draw at zero and simply sort to the bottom, which is the honest
 // place for them.
 
-import type { DefenseView, MissBreakdown } from '../../../../shared/combat'
+import type { DefenseView, LoggedMissBreakdown } from '../../../../shared/combat'
 
 /** One outcome's row. `active` marks the four the user actually asked about. */
 export interface DefenseRow {
-  key: keyof MissBreakdown
+  key: keyof LoggedMissBreakdown
   label: string
   count: number
   /** share of swings aimed at you, as a percentage (the engine's own `rates`). */
@@ -41,12 +41,12 @@ export interface DefenseRow {
 }
 
 /**
- * The six outcomes. This order is no longer the DRAWING order (JOS-361 ranks the rows by count) —
+ * The outcomes. This order is no longer the DRAWING order (JOS-361 ranks the rows by count) —
  * it is the DECLARATION order, and it survives as the tie-break: `Array.prototype.sort` is stable,
  * so two outcomes with the same count keep the order the reporter named them in and the block does
  * not shuffle between two equal rows from one snapshot tick to the next.
  */
-const ROWS: { key: keyof MissBreakdown; label: string; active: boolean; hint: string }[] = [
+const ROWS: { key: keyof LoggedMissBreakdown; label: string; active: boolean; hint: string }[] = [
   { key: 'block', label: 'Block', active: true, hint: 'Swings you blocked ("but YOU block!").' },
   { key: 'dodge', label: 'Dodge', active: true, hint: 'Swings you dodged ("but YOU dodge!").' },
   { key: 'parry', label: 'Parry', active: true, hint: 'Swings you parried ("but YOU parry!").' },
@@ -67,6 +67,12 @@ const ROWS: { key: keyof MissBreakdown; label: string; active: boolean; hint: st
     label: 'Rune absorbed',
     active: false,
     hint: 'A rune ate the blow. Not a defensive skill either - it is your buff, not your reflexes.'
+  },
+  {
+    key: 'invulnerable',
+    label: 'Invulnerable',
+    active: false,
+    hint: 'The attacker swung while you were invulnerable.'
   }
 ]
 
@@ -79,18 +85,14 @@ const ROWS: { key: keyof MissBreakdown; label: string; active: boolean; hint: st
  * number the row actually leads with.
  */
 export function defenseRows(d: DefenseView): DefenseRow[] {
-  const shown = ROWS.filter((r) => r.active || d.avoided[r.key] > 0).sort(
-    (a, b) => d.avoided[b.key] - d.avoided[a.key]
-  )
-  const max = Math.max(1, ...shown.map((r) => d.avoided[r.key]))
+  const shown = ROWS
+    .map((r) => ({ ...r, count: d.avoided[r.key] ?? 0, pct: d.rates[r.key] ?? 0 }))
+    .filter((r) => r.active || r.count > 0)
+    .sort((a, b) => b.count - a.count)
+  const max = Math.max(1, ...shown.map((r) => r.count))
   return shown.map((r) => ({
-    key: r.key,
-    label: r.label,
-    count: d.avoided[r.key],
-    pct: d.rates[r.key],
-    fill: (d.avoided[r.key] / max) * 100,
-    active: r.active,
-    hint: r.hint
+    ...r,
+    fill: (r.count / max) * 100
   }))
 }
 

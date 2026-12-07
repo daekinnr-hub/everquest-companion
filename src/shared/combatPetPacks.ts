@@ -116,7 +116,8 @@ function packSource(owner: Owner, kind: SourceView['kind'], members: SourceView[
       parry: sum(members, (s) => s.missBreakdown.parry),
       riposte: sum(members, (s) => s.missBreakdown.riposte),
       block: sum(members, (s) => s.missBreakdown.block),
-      absorb: sum(members, (s) => s.missBreakdown.absorb)
+      absorb: sum(members, (s) => s.missBreakdown.absorb),
+      invulnerable: sum(members, (s) => s.missBreakdown.invulnerable ?? 0)
     },
     resists,
     resistPct: casts ? (resists / casts) * 100 : 0,

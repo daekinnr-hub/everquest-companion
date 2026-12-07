@@ -81,7 +81,7 @@ impl SourceKind {
     }
 }
 
-/// `shared/logEvents.ts MissType` — the six avoided-swing outcomes, in the order the breakdown is
+/// `shared/logEvents.ts MissType` — avoided-swing outcomes, in the order the breakdown is
 /// serialized in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissType {
@@ -91,7 +91,10 @@ pub enum MissType {
     Riposte,
     Block,
     Absorb,
+    Invulnerable,
 }
+
+pub type MissCounts = [i64; 7];
 
 impl MissType {
     pub fn parse(s: &str) -> Option<MissType> {
@@ -102,6 +105,7 @@ impl MissType {
             "riposte" => MissType::Riposte,
             "block" => MissType::Block,
             "absorb" => MissType::Absorb,
+            "invulnerable" => MissType::Invulnerable,
             _ => return None,
         })
     }
@@ -119,6 +123,7 @@ impl MissType {
             MissType::Riposte => "riposte",
             MissType::Block => "block",
             MissType::Absorb => "absorb",
+            MissType::Invulnerable => "invulnerable",
         }
     }
 }
@@ -290,8 +295,12 @@ pub struct SourceStat {
     pub ambiguous_total: i64,
     /// Avoided swings by this source, all outcomes.
     pub misses: i64,
-    /// The six-slot breakdown, indexed by `MissType`.
-    pub miss: [i64; 6],
+    /// Outcomes for all physical attacks, including archery, indexed by `MissType`.
+    pub miss: MissCounts,
+    /// The ranged subset, subtracted for the melee-only swing ledger. Required in the
+    /// checkpoint so older state with no way to identify ranged misses is replayed.
+    pub ranged_hits: i64,
+    pub ranged_miss: MissCounts,
     pub resists: i64,
     pub by_skill: JsMap<SkillStat>,
     pub by_category: JsMap<CategoryStat>,
@@ -315,7 +324,9 @@ pub fn new_source(name: &str, kind: SourceKind) -> SourceStat {
         ambiguous_hits: 0,
         ambiguous_total: 0,
         misses: 0,
-        miss: [0; 6],
+        miss: MissCounts::default(),
+        ranged_hits: 0,
+        ranged_miss: MissCounts::default(),
         resists: 0,
         by_skill: JsMap::new(),
         by_category: JsMap::new(),
@@ -524,6 +535,9 @@ fn add_swing_counters(src: &mut SourceStat, ev: &DamageEvent<'_>) {
     let is_swing = ev.category == "melee" || ev.category == "slay";
     // Only melee/slay hits cluster into rounds; spells and DoTs are single applications.
     if is_swing {
+        if ev.verb == Some("shoot") {
+            src.ranged_hits += 1;
+        }
         accrue_round(&mut src.rounds, &ev.skill, ev.ts);
     }
     tally_modifiers(src, ev.modifiers, false, ev.amount);
@@ -594,6 +608,9 @@ fn add_to_category(src: &mut SourceStat, ev: &DamageEvent<'_>) {
 fn add_miss_to_source(src: &mut SourceStat, m: &MissFold<'_>) {
     src.misses += 1;
     src.miss[m.mtype.slot()] += 1;
+    if m.verb == Some("shoot") {
+        src.ranged_miss[m.mtype.slot()] += 1;
+    }
     lane(&mut src.by_skill, m.skill).misses += 1;
     // A miss line can carry an annotation (`… but miss! (Flurry)`), and roughly half the log's
     // flurry annotations are on miss lines, so counting only landed ones would halve the stat.
@@ -630,10 +647,6 @@ fn add_resist_to_source(src: &mut SourceStat, spell: &str, category: &str) {
     c.resists += 1;
     lane(&mut c.by_skill, spell).resists += 1;
 }
-
-/// The six avoided-swing slots, in serialization order. A list so merge and rate loops iterate
-/// instead of naming five fields and missing the sixth.
-pub const MISS_KEYS: [usize; 6] = [0, 1, 2, 3, 4, 5];
 
 fn lane<'a>(map: &'a mut JsMap<SkillStat>, name: &str) -> &'a mut SkillStat {
     map.get_or_insert_with(name, || new_skill(name))

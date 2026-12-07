@@ -144,6 +144,7 @@ import { app, ipcMain, powerMonitor, type BrowserWindow } from 'electron'
 import type * as ElectronUpdater from 'electron-updater'
 import type { AppUpdater } from 'electron-updater'
 import { IPC } from '../shared/ipc'
+import { PERSONAL_BUILD } from './channel'
 import type { UpdateChannel, UpdateStatus } from '../shared/types'
 import {
   MAX_DOWNLOAD_ATTEMPTS,
@@ -664,7 +665,7 @@ export function initUpdater(
 
   // A packaged TEST build updates too (since test.20): its electron-builder.yml points the feed
   // at the fork's own releases, never the creator's, so the official app can never replace it.
-  if (!app.isPackaged) {
+  if (!app.isPackaged || PERSONAL_BUILD) {
     // Say so in the status itself: without the flag the chip renders "not checked yet"
     // forever (dev never checks), which reads as a broken updater rather than an absent one.
     // No checkedAt — a stamp inherited from the store would claim a check this process
@@ -672,7 +673,7 @@ export function initUpdater(
     lastStatus = { state: 'idle', disabled: true, autoUpdateOff }
     ipcMain.handle(IPC.installUpdate, noInstallInDev)
     ipcMain.handle(IPC.checkForUpdates, () => lastStatus)
-    logInfo('[everquest-companion] Auto-update disabled (dev / not packaged).')
+    logInfo('[everquest-companion] Auto-update disabled for this local build.')
     return
   }
 

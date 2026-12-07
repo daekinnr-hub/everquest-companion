@@ -13,9 +13,7 @@
 //! answerable once every line of the segment is in. That is why this file carries its own row shape
 //! rather than reusing `SkillStat`.
 
-use crate::combat::aggregate::{
-    finalize_rounds, Agg, CategoryStat, SkillStat, SourceStat, MISS_KEYS,
-};
+use crate::combat::aggregate::{finalize_rounds, Agg, CategoryStat, MissCounts, SkillStat, SourceStat};
 use crate::combat::collate::compare_names;
 use crate::combat::encounter::{encounter_name, Encounter, ACTIVE_MS};
 use crate::combat::healing::{build_healing_view, HealingView};
@@ -246,10 +244,11 @@ pub struct MissBreakdown {
     riposte: i64,
     block: i64,
     absorb: i64,
+    invulnerable: i64,
 }
 
 impl MissBreakdown {
-    fn of(m: &[i64; 6]) -> MissBreakdown {
+    fn of(m: &MissCounts) -> MissBreakdown {
         MissBreakdown {
             miss: m[0],
             dodge: m[1],
@@ -257,6 +256,7 @@ impl MissBreakdown {
             riposte: m[3],
             block: m[4],
             absorb: m[5],
+            invulnerable: m[6],
         }
     }
 }
@@ -270,6 +270,24 @@ pub struct RatesView {
     riposte: f64,
     block: f64,
     absorb: f64,
+    invulnerable: f64,
+}
+
+#[derive(Debug, Serialize)]
+struct MeleeSwings {
+    hits: i64,
+    #[serde(flatten)]
+    outcomes: MissBreakdown,
+}
+
+impl MeleeSwings {
+    fn of(source: &SourceStat) -> Self {
+        let melee = std::array::from_fn(|i| source.miss[i] - source.ranged_miss[i]);
+        Self {
+            hits: swing_hits(source) - source.ranged_hits,
+            outcomes: MissBreakdown::of(&melee),
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -349,6 +367,7 @@ pub struct SourceView {
     misses: i64,
     hit_pct: f64,
     miss_breakdown: MissBreakdown,
+    melee_swings: MeleeSwings,
     resists: i64,
     resist_pct: f64,
     skills: Vec<SkillView>,
@@ -681,6 +700,7 @@ fn source_views(
                     100.0
                 },
                 miss_breakdown: MissBreakdown::of(&s.miss),
+                melee_swings: MeleeSwings::of(s),
                 resists: s.resists,
                 resist_pct: if casts > 0 {
                     (s.resists as f64 / casts as f64) * 100.0
@@ -745,11 +765,11 @@ fn build_defense_view(
     you: Option<&SourceStat>,
     taken: i64,
 ) -> DefenseView {
-    let mut avoided = [0i64; 6];
+    let mut avoided = MissCounts::default();
     let mut hits = 0;
     for s in inc.values() {
-        for k in MISS_KEYS {
-            avoided[k] += s.miss[k];
+        for (total, count) in avoided.iter_mut().zip(s.miss) {
+            *total += count;
         }
         hits += swing_hits(s);
     }
@@ -786,6 +806,7 @@ fn build_defense_view(
             riposte: rate(avoided[3]),
             block: rate(avoided[4]),
             absorb: rate(avoided[5]),
+            invulnerable: rate(avoided[6]),
         },
         riposte: RiposteView {
             events: avoided[3],

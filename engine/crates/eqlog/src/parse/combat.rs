@@ -221,6 +221,14 @@ pub fn classify_miss(r: &CombatRes, c: &Ctx, out: &mut Ev) -> bool {
     if let Some(m) = super::miss::split(c.text) {
         use super::miss::Outcome;
         let attacker = norm(m.attacker);
+        let verb = super::miss::first_verb(c.text).map(melee_verb_base);
+        // These extra client messages only prove a physical attempt when the initiating
+        // verb is one the physical damage parser recognizes.
+        if matches!(m.outcome, Outcome::Invulnerable | Outcome::EquipmentBlock(_))
+            && !verb.as_deref().is_some_and(|v| MELEE_VERB_BASES.contains(&v))
+        {
+            return false;
+        }
         let (mtype, target): (&str, Cow<str>) = match m.outcome {
             Outcome::Miss => ("miss", norm(m.target)),
             Outcome::Defended(defender, verb) => (avoid_type(verb), norm(defender)),
@@ -229,6 +237,8 @@ pub fn classify_miss(r: &CombatRes, c: &Ctx, out: &mut Ev) -> bool {
             // Self rune absorb: YOUR skin means the swing was aimed at you.
             Outcome::YourSkinAbsorbs => ("absorb", Cow::Borrowed("You")),
             Outcome::SkinAbsorbs => ("absorb", norm(m.target)),
+            Outcome::Invulnerable => ("invulnerable", norm(m.target)),
+            Outcome::EquipmentBlock(defender) => ("block", norm(defender)),
         };
         out.begin(Kind::Miss);
         out.envelope(c.seq, c.ts, c.raw);
@@ -237,8 +247,8 @@ pub fn classify_miss(r: &CombatRes, c: &Ctx, out: &mut Ev) -> bool {
         out.s(Key::Mtype, mtype);
         // Verb then modifiers, each written only when present. The verb is the first on the
         // line, as the separate rescan found it (`miss::first_verb`).
-        if let Some(v) = super::miss::first_verb(c.text) {
-            out.s(Key::Verb, &melee_verb_base(v));
+        if let Some(v) = verb {
+            out.s(Key::Verb, &v);
         }
         if let Some(md) = m.modifier {
             out.strs(Key::Modifiers, &parse_modifiers(Some(md)));

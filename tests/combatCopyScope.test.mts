@@ -100,6 +100,13 @@ test('the paste is the scoped, pet-folded rows and the headline over them', () =
   assert.ok(text.split('\n').every((l) => l.length <= MAX_WIDTH))
 })
 
+test('nesting a pet retains recorded invulnerable outcomes alongside an older owner row', () => {
+  const pet = { ...PET, missBreakdown: { ...PET.missBreakdown, invulnerable: 4 } }
+  const rows = meterSources([YOU, pet], true)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].missBreakdown.invulnerable, 4)
+})
+
 test('the pet stays a row of its own when the layout keeps it apart', () => {
   const lines = formatSegmentText(SEG, 'out', null, shownAs('you', false)).split('\n')
   assert.equal(lines[1], 'Outgoing damage · 40.2k · 805 dps over 0:50')

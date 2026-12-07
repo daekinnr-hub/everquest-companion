@@ -372,12 +372,25 @@ export async function stepDrillAcrossFights(page: Page): Promise<void> {
   )
   check(
     '…and Outgoing offers no Mitigation TAB either — not a disabled one, none',
-    await settleGone(page, TABS, { timeoutMs: 10_000 })
+    await settleGone(page, `${TABS} button[value="mitigation"]`, { timeoutMs: 10_000 })
   )
+  await page.click(`${TABS} button[value="swings"]`, { timeout: 10_000 })
+  const swingPanel = '[data-testid="swing-panel"]'
+  const count = await settleCount(page, swingPanel, 1, { timeoutMs: 10_000 })
+  check('Outgoing Swings opens for the selected fight', count === 1)
+  const rowsReconcile = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('[data-testid="swing-row"]')]
+    return rows.length > 0 && rows.every((row) => {
+      const counts = [...row.querySelectorAll('td')].map((c) => Number(c.textContent?.replace(/\D/g, '') ?? ''))
+      return counts[0] === counts[1] + counts[2] + counts[3]
+    })
+  })
+  check('each actor’s swings add up to hits, misses and defended', rowsReconcile)
+  await page.click(`${TABS} button[value="damage"]`, { timeout: 10_000 })
   await settleStable(() => countOf(page, ROW), { timeoutMs: 10_000 })
 }
 
-/** The meter card's own tab strip (JOS-361) — Incoming only, and only while nothing is drilled. */
+/** The meter card's own tab strip at the top level of each damage direction. */
 const TABS = '[data-testid="meter-tabs"]'
 
 /** The `count · pct%` a defence row ends with, per row, top to bottom — the RANK as drawn. */
