@@ -90,17 +90,15 @@ test('a clipped gap uses the level and mode at the window end, before a later di
   assert.deepEqual(log.data.visits?.farm, [['A', 2, 'S', 2 / 60, 2, 0, 1, at(-1)]])
 })
 
-test('windowed farm time splits at level 10, including gaps ending on or crossing the ding', () => {
+test('a window counts farm time by the same rule as no window: a gap goes to the level at its end', () => {
   for (const tenth of [8, 6]) {
     const data = input()
     data.dings = [{ ts: at(0), level: 9 }, { ts: at(tenth), level: 10 }]
-    const log = guideFromLog({ ...data, window: { from: at(0), to: at(16) } })
-    const hoursAt = (level: number): number => log.data.gold.filter((r) => r[1] === level).reduce((n, r) => n + r[3], 0)
-    assert.ok(Math.abs(hoursAt(9) - tenth / 60) < 1e-12)
-    assert.ok(Math.abs(hoursAt(10) - (16 - tenth) / 60) < 1e-12)
-    assert.ok(Math.abs(hoursAt(9) + hoursAt(10) - log.activeHours) < 1e-12)
-    assert.ok(Math.abs((log.data.visits?.farm.filter((r) => r[1] === 9).reduce((n, r) => n + r[3], 0) ?? 0) - tenth / 60) < 1e-12)
+    const windowed = guideFromLog({ ...data, window: { from: at(0), to: at(16) } })
     const whole = guideFromLog(data)
+    const hoursAt = (log: typeof whole, level: number): number => log.data.gold.filter((r) => r[1] === level).reduce((n, r) => n + r[3], 0)
+    for (const level of [9, 10]) assert.ok(Math.abs(hoursAt(windowed, level) - hoursAt(whole, level)) < 1e-12, `level ${String(level)}`)
+    assert.ok(Math.abs(hoursAt(windowed, 9) + hoursAt(windowed, 10) - windowed.activeHours) < 1e-12)
     assert.equal(whole.data.gold.find((r) => r[1] === 9)?.[3], 4 / 60, 'unwindowed endpoint attribution is unchanged')
     assert.equal(whole.data.gold.find((r) => r[1] === 10)?.[3], 12 / 60)
   }

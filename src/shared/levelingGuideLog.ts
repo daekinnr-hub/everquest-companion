@@ -50,6 +50,7 @@ import { climbRankAt, penaltyBook, reincarnationMultiplier, type PenaltyBook } f
 import { xpBoosts, type XpBoosts } from './levelingGuideXp'
 import { lastAtOrBefore, levelLookup, levelSpans, type LevelSpan } from './levelingGuideSpans'
 import { floorOf } from './progressionFloors'
+import { guideModeAt, stayIndexAt } from './progressionAt'
 import { isPotentialItem } from './currencyLedger'
 
 /** A gap longer than this between two activity samples is not active time. */
@@ -129,16 +130,8 @@ interface Where {
 }
 
 function whereOf(snap: ProgressionSnap): Where {
-  const zoneIdx = (t: number): number => {
-    const i = lastAtOrBefore(snap.zoneStart, t)
-    if (i < 0) return -1
-    const end = snap.zoneEnd[i] || Infinity
-    return t < end ? i : -1
-  }
-  const mode = (t: number): GuideMode => {
-    const i = Math.max(0, lastAtOrBefore(snap.expTs, t))
-    return ((snap.expFlag[i] ?? 0) & 2) !== 0 ? 'G' : 'S'
-  }
+  const zoneIdx = (t: number): number => stayIndexAt(snap, t)
+  const mode = (t: number): GuideMode => guideModeAt(snap, t)
   const offlineBetween = (a: number, b: number): boolean => {
     const i = lastAtOrBefore(snap.offlineStart, b)
     return i >= 0 && snap.offlineEnd[i] > a
@@ -461,22 +454,6 @@ function addKept(book: GoldBook, prices: KeptPrices, ev: LootEvent): void {
   for (const row of rows) row[5] += value / 1000
 }
 
-/** Windowed journeys count elapsed time at each known level, not the level at a gap's end.
- * Half-open overlaps leave a gap ending exactly on a ding entirely at the preceding level. */
-function addWindowHours(book: GoldBook, gaps: readonly Gap[], spans: readonly LevelSpan[]): void {
-  const starts = spans.map((s) => s.t0)
-  for (const g of gaps) {
-    const from = g.ts - g.ms
-    for (let i = Math.max(0, lastAtOrBefore(starts, from)); i < spans.length && spans[i].t0 < g.ts; i++) {
-      const s = spans[i]
-      const ms = Math.min(g.ts, s.t1) - Math.max(from, s.t0)
-      if (ms <= 0) continue
-      book.cell(g.zone, s.level, g.mode)[3] += ms / HOUR
-      book.visit(g.zone, s.level, g.mode, g.visit)[3] += ms / HOUR
-    }
-  }
-}
-
 function farmRows(
   input: GuideLogInput,
   w: Where,
@@ -489,14 +466,13 @@ function farmRows(
   // "Since": loot outside the window is left out; prices still come from every instant sale
   const loot = input.loot.filter((ev) => inWin(ev.ts))
   const book = new GoldBook(w, levelLookup(spans))
-  if (win !== undefined) addWindowHours(book, gaps, spans)
-  else {
-    for (const g of gaps) {
-      const level = book.levelAt(g.ts)
-      if (level === null || w.zone(g.ts) === null) continue
-      book.cell(g.zone, level, g.mode)[3] += g.ms / HOUR
-      book.visit(g.zone, level, g.mode, g.visit)[3] += g.ms / HOUR
-    }
+  // ONE RULE with "Since" on or off (and under a run): a gap's time goes to the level at its end.
+  // A window only trims the gaps at its edges (guideFromLog), it never re-splits them at dings.
+  for (const g of gaps) {
+    const level = book.levelAt(g.ts)
+    if (level === null || w.zone(g.ts) === null) continue
+    book.cell(g.zone, level, g.mode)[3] += g.ms / HOUR
+    book.visit(g.zone, level, g.mode, g.visit)[3] += g.ms / HOUR
   }
   for (const [ts, copper] of coinBySecond(snap)) {
     const rows = inWin(ts) ? book.at(ts) : null

@@ -85,6 +85,8 @@ function GuideRangeDetail({
   runTime?: ReturnType<typeof guideJourneyTime>
 }): JSX.Element {
   const list = useMemo(() => rankColumn(table, col, view), [table, col, view])
+  // the run's time per zone, one lookup per bar
+  const runByZone = useMemo(() => new Map(runTime?.rows.map((row) => [row.zone, row])), [runTime])
   const top = Math.max(1e-9, ...list.map((c) => (allBar(view, c) ? c.rate : Math.max(c.soloRate ?? 0, c.groupRate ?? 0))))
   const unit = guideUnit(view)
   const rng = col === atCapColumn() ? `At level ${col}` : `Levels ${col}`
@@ -111,10 +113,10 @@ function GuideRangeDetail({
                 ) : (
                   <>
                     {c.soloRate !== null && (
-                      <Bar rate={c.soloRate} top={top} color={SOLO_COLOR} text={`${formatGuideRate(view, c.soloRate)} ${unit} solo`} amount={amountOf(view, c.solo, runTime?.rows.find((row) => row.zone === c.zone)?.soloHours, timeLabel)} />
+                      <Bar rate={c.soloRate} top={top} color={SOLO_COLOR} text={`${formatGuideRate(view, c.soloRate)} ${unit} solo`} amount={amountOf(view, c.solo, runByZone.get(c.zone)?.soloHours, timeLabel)} />
                     )}
                     {c.groupRate !== null && (
-                      <Bar rate={c.groupRate} top={top} color={GROUP_COLOR} text={`${formatGuideRate(view, c.groupRate)} ${unit} group`} amount={amountOf(view, c.group, runTime?.rows.find((row) => row.zone === c.zone)?.groupHours, timeLabel)} />
+                      <Bar rate={c.groupRate} top={top} color={GROUP_COLOR} text={`${formatGuideRate(view, c.groupRate)} ${unit} group`} amount={amountOf(view, c.group, runByZone.get(c.zone)?.groupHours, timeLabel)} />
                     )}
                   </>
                 )}

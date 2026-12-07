@@ -69,6 +69,19 @@ function validManual(start: number | null, from: number, now: number): number | 
   return start !== null && Number.isFinite(start) && start >= from && start <= now ? start : null
 }
 
+/** The current trio's key (`ENC/MNK/PAL`) when its three classes are known, else null: cheap, so a
+ *  caller can find a hand-started run's key before asking for the run itself. */
+export function currentTrioKey(combo: ComboSnap): string | null {
+  const current = combo.current
+  if (!combo.ready || current?.endTs !== null) return null
+  return classesOf(current)?.join('/') ?? null
+}
+
+/** A hand-started run's key: one character on one server, one exact trio. */
+export function journeyKey(character: string, server: string, trioKey: string): string {
+  return `${character}_${server}:${trioKey}`.toLowerCase()
+}
+
 /** Detect a run only from recorded level-ups of the trustworthy current trio. */
 export function guideJourney({ combo, levels, manualStart, now }: GuideJourneyInput): GuideJourney | null {
   const current = combo.current

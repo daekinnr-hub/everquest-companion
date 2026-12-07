@@ -278,8 +278,16 @@ function HeatCell({ v, hours, timeLabel, view, pick, last, onPick }: CellProps):
   )
 }
 
+const RUN_TIME_SX = { display: 'block', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 400 } as const
+
+/** The run's time in one cell, under its rate (PR #25): nothing when the run spent none there. */
 function RunTime({ hours, timeLabel }: { hours?: number; timeLabel: 'active' | 'real' }): JSX.Element | null {
-  return hours === undefined ? null : <span style={{ display: 'block', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 400 }} data-testid="guide-cell-run-time">{fmtDuration(hours * 3_600_000)} {timeLabel}</span>
+  if (hours === undefined) return null
+  return (
+    <Typography component="span" sx={RUN_TIME_SX} data-testid="guide-cell-run-time">
+      {fmtDuration(hours * 3_600_000)} {timeLabel}
+    </Typography>
+  )
 }
 
 interface RowProps {
@@ -355,9 +363,11 @@ const HeatHead = memo(function HeatHead({ columns, sel, onSelect, sort, onSort, 
             {colLabel(col)}
           </ButtonBase>
           {sort?.key === col && arrow(col)}
-          {totals !== undefined && <Typography variant="caption" component="div" data-testid="guide-band-total" sx={{ whiteSpace: 'nowrap' }}>
-            {fmtDuration((totals.get(col) ?? 0) * 3_600_000)} total
-          </Typography>}
+          {(totals?.get(col) ?? 0) > 0 && (
+            <Typography variant="caption" component="div" data-testid="guide-band-total" sx={{ whiteSpace: 'nowrap' }}>
+              {fmtDuration((totals?.get(col) ?? 0) * 3_600_000)} total
+            </Typography>
+          )}
         </TableCell>
       ))}
     </TableRow>

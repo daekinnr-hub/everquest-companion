@@ -41,6 +41,8 @@ export const TABLE_SORT_KEYS = {
   guideClimbs: 'eq.leveling.guideClimbs.sort',
   guideTokens: 'eq.leveling.guideTokens.sort',
   guideHeatmap: 'eq.leveling.guideHeatmap.sort',
+  // the Leveling guide's run time per zone, "Current trio & journey" (PR #25, 2026-12-06)
+  guideJourneyTime: 'eq.leveling.guideJourneyTime.sort',
   bestSpellsCatalogue: 'eq.leveling.bestSpellsCatalogue.sort',
   itemZones: 'eq.loot.itemZones.sort',
   lootFlat: 'eq.loot.flat.sort',

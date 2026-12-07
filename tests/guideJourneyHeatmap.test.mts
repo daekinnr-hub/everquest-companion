@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import React, { createElement } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { registerHooks } from 'node:module'
 // Resolve the renderer's Vite alias for this isolated component render.
@@ -10,15 +10,11 @@ const aliases = registerHooks({ resolve(specifier, context, next) {
 const { default: GuideHeatmap } = await import('../src/renderer/src/features/leveling/guide/GuideHeatmap')
 aliases.deregister()
 import { buildGuide, type GuideData } from '../src/shared/levelingGuide'
-import { guideJourneyHours } from '../src/shared/guideJourneyTime'
+import { guideJourneyHours, journeyBands } from '../src/shared/guideJourneyTime'
+import { withReactGlobal } from './reactGlobal.mts'
 
 test('run time is visible in the grid, including a zone with no ranked rate, and disappears when off', (t) => {
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'React')
-  Object.defineProperty(globalThis, 'React', { configurable: true, value: React })
-  t.after(() => {
-    if (before) Object.defineProperty(globalThis, 'React', before)
-    else Reflect.deleteProperty(globalThis, 'React')
-  })
+  withReactGlobal(t)
   const data: GuideData = { levels: [['Ranked', 3, 'S', 1, 0.5]], gold: [
     ['Ranked', 2, 'S', 0.75, 0, 0], ['Unfinished', 4, 'G', 0.25, 0, 0]
   ], motes: [], dc: [] }
@@ -26,7 +22,7 @@ test('run time is visible in the grid, including a zone with no ranked rate, and
   const render = (enabled: boolean, timeLabel: 'active' | 'real' = 'active'): string => renderToStaticMarkup(createElement(GuideHeatmap, {
     timeLabel, table, view: 'levels', pick: 'A', sel: '1-10', onSelect: () => undefined,
     merged: false, wishesFor: (zone) => zone === 'Unfinished' ? [{ item: 'Wanted item', mob: 'Wanted mob' }] : [], onHide: () => undefined, alternates: false,
-    runHours: enabled ? guideJourneyHours(data, 10, 'A') : undefined
+    runHours: enabled ? guideJourneyHours(journeyBands(data, 10), 'A') : undefined
   }))
   const on = render(true)
   assert.match(on, /Unfinished/)

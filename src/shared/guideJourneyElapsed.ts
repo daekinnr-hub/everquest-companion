@@ -1,6 +1,7 @@
-import type { GuideData, GoldRow, GuideMode } from './levelingGuide'
+import type { GuideData, GoldRow } from './levelingGuide'
 import { lastAtOrBefore, levelSpans, type LevelSpan } from './levelingGuideSpans'
 import { floorOfAll } from './progressionFloors'
+import { guideModeAt, offlineAt, stayIndexAt } from './progressionAt'
 import type { ProgressionSnap } from './progressionTypes'
 import { reincarnations } from './reincarnationClimbs'
 import type { AASpendEvent, LevelEvent } from './types'
@@ -28,23 +29,6 @@ function boundaries(snap: ProgressionSnap, spans: readonly LevelSpan[], from: nu
   return [...points].sort((a, b) => a - b)
 }
 
-function zoneAt(snap: ProgressionSnap, ts: number): string | null {
-  const i = lastAtOrBefore(snap.zoneStart, ts)
-  if (i < 0 || ts >= (snap.zoneEnd[i] || Infinity)) return null
-  return snap.zoneName[i] || null
-}
-
-function offlineAt(snap: ProgressionSnap, ts: number): boolean {
-  const i = lastAtOrBefore(snap.offlineStart, ts)
-  return i >= 0 && ts < snap.offlineEnd[i]
-}
-
-/** Match the Guide's latest-XP mode, including its first-sample fallback before the first XP. */
-function modeAt(snap: ProgressionSnap, ts: number): GuideMode {
-  const i = Math.max(0, lastAtOrBefore(snap.expTs, ts))
-  return ((snap.expFlag[i] ?? 0) & 2) === 0 ? 'S' : 'G'
-}
-
 /** Zone-presence time includes idle/preparation, excluding recorded offline intervals. The gold
  * hours slot carries elapsed hours only; this dataset never supplies XP, currency or loot rates.
  * Unknown levels are omitted using the same level spans as active journey time. Open stays stop
@@ -62,10 +46,11 @@ export function guideJourneyElapsed(input: GuideJourneyElapsedInput): GuideData 
   const rows = new Map<string, GoldRow>()
   for (let i = 0; i + 1 < points.length; i++) {
     const ts = points[i]
-    const zone = zoneAt(snap, ts)
+    const stay = stayIndexAt(snap, ts)
+    const zone = stay < 0 ? '' : (snap.zoneName[stay] ?? '')
     const span = spans[lastAtOrBefore(starts, ts)]
-    if (zone === null || span === undefined || ts >= span.t1 || offlineAt(snap, ts)) continue
-    const mode = modeAt(snap, ts)
+    if (zone === '' || span === undefined || ts >= span.t1 || offlineAt(snap, ts)) continue
+    const mode = guideModeAt(snap, ts)
     const key = `${mode}|${String(span.level)}|${zone}`
     const hours = (points[i + 1] - ts) / 3_600_000
     rows.set(key, [zone, span.level, mode, (rows.get(key)?.[3] ?? 0) + hours, 0, 0])

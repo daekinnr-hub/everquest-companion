@@ -16,7 +16,8 @@ import {
   wishZoneIndex,
   zoneSuggestions
 } from '../src/shared/levelingGuideZones'
-import { buildGuide, routeBands, sanitizeGuidePrefs, type GuideData } from '../src/shared/levelingGuide'
+import { buildGuide, routeBands, type GuideData } from '../src/shared/levelingGuide'
+import { sanitizeGuidePrefs } from '../src/shared/levelingGuidePrefs'
 import type { RaidTarget } from '../src/shared/types'
 import bossesJson from '../src/renderer/src/data/eqlegends/bosses.json'
 

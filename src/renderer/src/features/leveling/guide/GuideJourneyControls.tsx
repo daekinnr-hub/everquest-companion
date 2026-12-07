@@ -4,24 +4,21 @@ import type { GuideJourneyState } from './useGuideJourney'
 import { useJourneyRestart } from './useJourneyRestart'
 import { formatDateTime } from '../../../lib/formatDate'
 
-export default function GuideJourneyControls({ journey, onEnable, onStart }: {
-  journey: GuideJourneyState
-  onEnable: (enabled: boolean) => void
-  onStart: () => void
-}): JSX.Element {
+/** "Current trio & journey": one checkbox, one Start run, and the time the cells show. */
+export default function GuideJourneyControls({ journey }: { journey: GuideJourneyState }): JSX.Element {
   const { run } = journey
-  const restart = useJourneyRestart(journey.identity, run?.startTs ?? null, onStart)
+  const restart = useJourneyRestart(journey.identity, run?.startTs ?? null, journey.start)
   return (
     <Stack spacing={0.5} data-testid="guide-journey">
       <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         <FormControlLabel label="Current trio & journey" control={<Checkbox
           checked={journey.enabled}
-          onChange={(_event, checked) => { onEnable(checked) }}
+          onChange={(_event, checked) => { journey.setEnabled(checked) }}
           slotProps={{ input: { 'aria-label': 'Current trio & journey' } }}
         />} />
         <Button size="small" variant="outlined" disabled={run === null} onClick={restart.request} data-testid="guide-start-run">Start run</Button>
       </Stack>
-      {run === null ? (
+      {!journey.enabled ? null : run === null ? (
         <Typography variant="body2" color="text.secondary">The current trio is not fully known. Confirm your three classes in Profiles to find or start a run.</Typography>
       ) : (
         <Typography variant="body2" color="text.secondary" data-testid="guide-run-start">

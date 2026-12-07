@@ -7556,6 +7556,22 @@ test that failed before the fix.
   (MEASURED.md) but never ships: no cross-player reference in the app and no second baked route (a
   "Dev 2's Route" from it was generated, 83,490 bytes, and dropped). The button stays "Developer's route".
 
+- **CURRENT TRIO & JOURNEY (fork PR #25, alathon, adopted 2026-12-06).** One checkbox, one Start run, groups of 10.
+  `shared/guideJourney.ts` finds the run (the current trio's latest unbroken use, from its first recorded ding;
+  `currentTrioKey` is the cheap key, `journeyKey` the per character/server/trio key of a hand start).
+  `shared/guideJourneyTime.ts` walks the run's rows ONCE (`journeyBands`, solo and group apart); the cell times,
+  the heads' totals and the range table all read that map. `guideJourneyElapsed.ts` is Real time (zone presence
+  at a known level, offline left out, ending at the last log line). LAWS: the switches live in `GuidePrefs`
+  (`journey`, `timeMode`, `runStarts`; `levelingGuidePrefs.ts` now holds `sanitizeGuidePrefs`), never raw keys;
+  ticking the box writes no other setting; with the box off the Guide is the same as before (cards stay, empty
+  line keeps its words). ONE COUNTING RULE: a window (Since, or a run) trims gaps at its edges and gives each gap's
+  time to the level at its end, exactly as with no window; it never re-splits at dings. A level whose start is
+  unknown never counts inside a window (its time could predate the window). The note's active hours are the
+  run's total over EVERY band, the heads' totals are per band, so they differ when more than one band has time
+  (measured on e2e-leveling.log: 6.22 h = 2.88 h in 40-50 + 3.34 h at the cap; Real is above Active in all 6 cells).
+  `shared/progressionAt.ts` (`stayIndexAt`, `guideModeAt`, `offlineAt`) is the one copy of the snapshot's
+  instant lookups the guide log, the crawl timing and Real time share.
+
 ## Collections tab (2026-12-02, branch `collections-tab`; plans/2026-12-02-collections.md)
 
 - **Where:** Research > Collections (`features/collections/`: `CollectionsTab` view check, `CollectionsView`
