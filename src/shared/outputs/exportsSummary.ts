@@ -15,6 +15,23 @@ export function readExportKinds<T extends { supported: boolean }>(statuses: read
   return statuses.filter((s) => s.supported)
 }
 
+/**
+ * localStorage key of one character's switch for the button's dot: '1' on, '0' off, absent on (`useBoolPref`).
+ *
+ * ON OR OFF, PER CHARACTER (owner, 2026-12-06: "Sure for now with an ignore option somehow like that one guy that doesn't
+ * like the exclamation mark"): the same kind of switch as the Alt. Adv. "Warn at 45+" (aaPointsWarn.ts), one per
+ * character, on by default. Off, the button shows no dot and no amber until the player turns it back on; the menu still
+ * says what arrived since the export. Nothing turns it on again by itself.
+ */
+export function exportsDotKey(character: string): string {
+  return `eq.exports.staleDot.${character}`
+}
+
+/** The dot the button draws: stale and the player's switch on. */
+export function exportsDotShown(stale: boolean, on: boolean): boolean {
+  return stale && on
+}
+
 /** An inventory export older than this is stale even with nothing new since (the game defines no age; this only nudges). */
 export const INVENTORY_EXPORT_OLD_MS = 12 * 60 * 60_000
 

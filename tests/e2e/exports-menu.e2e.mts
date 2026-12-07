@@ -6,7 +6,7 @@
  * With no export: the button carries a dot and its menu lists every /outputfile command the app reads, each with a copy
  * button, the inventory one "not yet run". Then an export is written and a quest item looted after it: the dot comes
  * back with a hover naming the item, and the Plane of Sky tab counts the item (from the log, until the next export).
- * The words are tests/exportsSummary.test.mts; the count, tests/heldExportOnly.test.mts.
+ * The menu's switch turns the dot off and on again (the per-character ignore). The words are tests/exportsSummary.test.mts; the count, tests/heldExportOnly.test.mts.
  *
  * Run: `npm run test:e2e -- exports-menu`.
  */
@@ -54,6 +54,16 @@ async function main(): Promise<void> {
     const after = await settle(() => page!.evaluate((sel) => document.querySelector(sel)?.getAttribute('title') ?? '', BUTTON), (t) => t.includes(SKIN), { timeoutMs: 45_000 })
     check('a quest item looted after the export brings the dot back, named in the hover', after.startsWith('1 item since your inventory export') && after.includes(SKIN), after)
     check('…and the dot shows', await dotShown(page))
+    // the per-character off switch (owner: "with an ignore option somehow like that one guy that doesn't like the exclamation mark")
+    await page.click(BUTTON)
+    await page.waitForSelector('[data-testid="exports-dot-switch"] input', { timeout: 15_000 })
+    await page.click('[data-testid="exports-dot-switch"] input')
+    await page.keyboard.press('Escape')
+    check('the switch in the menu turns the dot off', await settle(() => dotShown(page as Page), (v) => !v, { timeoutMs: 15_000 }).then((v) => !v))
+    await page.click(BUTTON)
+    await page.click('[data-testid="exports-dot-switch"] input')
+    await page.keyboard.press('Escape')
+    check('…and back on', await settle(() => dotShown(page as Page), (v) => v, { timeoutMs: 15_000 }))
     if (failures.length) await dumpArtifacts(page, 'exports-menu-FAIL')
   } finally {
     await launched.close()
