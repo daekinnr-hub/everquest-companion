@@ -1,15 +1,15 @@
 // pets/PetsFacts.tsx: the Pet Den's Pet facts section: each pet type at the tier your level casts
-// (the Pet Guide, rev 201842), and the rules the tab leans on with their evidence. The Exaltations
+// (the Pet Guide, rev 201842), and a closed "How this tab works" fold of the rules it leans on. The Exaltations
 // section is PetExaltations.tsx.
 
 import { useMemo, useState, type JSX } from 'react'
-import { Box, Chip, Link, Paper, Slider, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { Box, Link, Paper, Slider, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import { levelCapNow } from '@shared/eraScope'
 import { romanRank } from '@shared/spellLines'
 import { SPELL_MAX_RANK } from '@shared/spellScale'
 import { Tooltip } from '../../lib/Tooltip'
 import { SpellName } from '../../lib/SpellName'
-import { petFactRows, PET_RULES, type PetFactRow, type PetRule, type RuleStatus } from '@shared/pets/petRules'
+import { petFactRows, PET_RULE_LINES, type PetFactRow } from '@shared/pets/petRules'
 import { wikiPageUrl } from '@shared/wiki'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
@@ -117,35 +117,21 @@ function FactsTable({ d }: { d: PetsData }): JSX.Element {
   )
 }
 
-type RuleCol = 'rule' | 'status' | 'evidence'
-const RULE_SORT: ColumnSortSpec<RuleCol> = { keys: ['rule', 'status', 'evidence'], initial: null, natural: namesUpNumbersDown<RuleCol>(['rule', 'status', 'evidence']) }
-const ruleValue = (r: PetRule, k: RuleCol): SortValue => (k === 'rule' ? r.rule : k === 'status' ? r.status : r.evidence)
-const STATUS_COLOR: Record<RuleStatus, 'success' | 'info' | 'warning' | 'error' | 'default'> = { Verified: 'success', Seen: 'success', Wiki: 'info', 'Game news': 'info', Unknown: 'error' }
-
-function RulesTable(): JSX.Element {
-  const sort = useColumnSort(TABLE_SORT_KEYS.petsRules, RULE_SORT)
-  const rows = useMemo(() => sortByColumn(PET_RULES, sort.sort, ruleValue, (r) => r.rule), [sort.sort])
+/** "How this tab works": each rule the tab leans on as one plain sentence, closed by default. How sure we
+ *  are and the evidence are developer notes (owner 2026-12-06: "These feel like developer messages that no one
+ *  cares about"): they live in docs/community/agent/MEASURED.md and shared/pets/petRules.ts, not on screen. */
+function HowItWorks(): JSX.Element {
   return (
-    <Box sx={{ overflowX: 'auto' }}>
-      <Table size="small" data-testid="pets-rules">
-        <TableHead>
-          <TableRow>
-            <SortHeadCell col="rule" state={sort}>Rule</SortHeadCell>
-            <SortHeadCell col="status" state={sort}>How sure</SortHeadCell>
-            <SortHeadCell col="evidence" state={sort}>Evidence</SortHeadCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.rule}>
-              <TableCell sx={{ maxWidth: 360 }}>{r.rule}</TableCell>
-              <TableCell><Chip size="small" variant="outlined" color={STATUS_COLOR[r.status]} label={r.status} /></TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>{r.evidence}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Box>
+    <details data-testid="pets-how-it-works">
+      <summary style={{ cursor: 'pointer' }}>
+        <Typography component="span" variant="subtitle2" sx={{ fontWeight: 700 }}>How this tab works</Typography>
+      </summary>
+      <Box component="ul" sx={{ m: 0, mt: 1, pl: 3 }}>
+        {PET_RULE_LINES.map((rule) => (
+          <Typography component="li" variant="body2" key={rule} sx={{ mb: 0.5 }}>{rule}</Typography>
+        ))}
+      </Box>
+    </details>
   )
 }
 
@@ -163,8 +149,7 @@ export function PetsFacts({ d }: { d: PetsData }): JSX.Element {
         <FactsTable d={d} />
       </Paper>
       <Paper variant="outlined" sx={{ p: 2 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Rules the tab leans on</Typography>
-        <RulesTable />
+        <HowItWorks />
       </Paper>
     </Box>
   )

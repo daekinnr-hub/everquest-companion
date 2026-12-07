@@ -95,7 +95,7 @@ test('each table keeps its sort under its own fixed key (a rename forgets every 
     petsStorage: 'eq.pets.storage.sort',
     petsWish: 'eq.pets.wish.sort',
     petsFacts: 'eq.pets.facts.sort',
-    petsRules: 'eq.pets.rules.sort',
+    chat: 'eq.chat.sort',
     petsExalt: 'eq.pets.exalt.sort',
     petsExaltWorn: 'eq.pets.exaltWorn.sort',
     petsExaltWish: 'eq.pets.exaltWish.sort',
