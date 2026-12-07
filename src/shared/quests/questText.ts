@@ -3,6 +3,7 @@
 // its real name, our record's, owner 2026-12-05); its key, and so the node's, never changes.
 
 import { questItemShownName } from './questItemCard'
+import { itemStepZone } from './questItemFallback'
 import { questItemSourceCount, questItemSourceLine } from './questItemTags'
 import { questSourcesMore } from './questKillSources'
 import { zoneDisplay } from './questZone'
@@ -62,22 +63,46 @@ function itemSourceMore(n: QuestGraphNode, items: QuestItemIndex): number {
   return info && n.from ? questItemSourceCount(info, n.how === 'Buy' ? 'purchased' : 'dropped') - 1 : 0
 }
 
-/** The hover's words for that source: "Dropped by A desecrated clerk and 123 other mobs"; undefined with no others. */
-export function itemSourceWords(n: QuestGraphNode, items: QuestItemIndex): string | undefined {
+/** The longest place line an item node prints: past it the source's name is cut, never the zone. */
+export const ITEM_PLACE_MAX = 34
+
+/** An item node's place line in full and as printed: the source ("A desecrated clerk · 123 more") and the step's zone
+ *  (the quest page's, else the item data's: questItemFallback.ts). */
+function itemPlace(n: QuestGraphNode, items: QuestItemIndex, npcs: QuestNpcIndex): { full: string; shown: string } {
+  const parts = itemSourceLine(n, items).split(' · ')
+  // the step's zone when one is known (the quest page's, else the one zone the item's answering rows agree on): a
+  // first-of-124 dropper's zone is no step's zone
+  const zone = itemStepZone(n, items, npcs) ?? ''
+  const source = parts.slice(1).join(' · ')
+  // owner, 2026-12-06, on "Get / Giant Sized Monocle / A mountain giant patriarch": "why does this not say the zone?"
+  // The zone is always on the line when the step has one; a ground spawn with no source name says only its zone.
+  if (source === '' || zone === '' || source.includes(zone)) {
+    const full = source || zone
+    return { full, shown: full }
+  }
+  const full = `${source} · ${zone}`
+  if (full.length <= ITEM_PLACE_MAX) return { full, shown: full }
+  const rest = parts.slice(2)
+  const budget = ITEM_PLACE_MAX - [...rest, zone].reduce((sum, s) => sum + s.length + 3, 0)
+  return { full, shown: [shortTitle(parts[1], Math.max(budget, 10)), ...rest, zone].join(' · ') }
+}
+
+/** The hover's words for that source: "Dropped by A desecrated clerk and 123 other mobs · Permafrost", or the full
+ *  place line when the node had to cut it; undefined when the node's own line already says it all. */
+export function itemSourceWords(n: QuestGraphNode, items: QuestItemIndex, npcs: QuestNpcIndex = {}): string | undefined {
   const more = itemSourceMore(n, items)
-  if (more <= 0 || !n.from) return undefined
+  const { full, shown } = itemPlace(n, items, npcs)
+  if (more <= 0 || !n.from) return full === shown ? undefined : full
   const buy = n.how === 'Buy'
   const noun = buy ? (more === 1 ? 'merchant' : 'merchants') : more === 1 ? 'mob' : 'mobs'
-  return `${buy ? 'Sold' : 'Dropped'} by ${n.from} and ${String(more)} other ${noun}`
+  const zone = itemStepZone(n, items, npcs)
+  return `${buy ? 'Sold' : 'Dropped'} by ${n.from} and ${String(more)} other ${noun}` + (zone ? ` · ${zone}` : '')
 }
 
 function itemLines(n: QuestGraphNode, ctx: TextCtx): Lines {
   const parts = itemSourceLine(n, ctx.items).split(' · ')
   const recipe = n.expandable ? (n.open ? '  ▾ recipe' : '  ▸ recipe') : ''
-  // a source with no name of its own (a ground spawn: "Retrieve ... from the chessboard in Timorous Deep") says
-  // the step's zone, as every other node does (owner, 2026-12-06: "this requirement isn't showing")
-  const where = parts.slice(1).join(' · ') || place(n, ctx, false)
-  return [parts[0] + recipe, shownIn(ctx.items, n.item ?? '') + times(n.need), where]
+  return [parts[0] + recipe, shownIn(ctx.items, n.item ?? '') + times(n.need), itemPlace(n, ctx.items, ctx.npcs).shown]
 }
 
 /** A quest root's name: its reward, "+N more" when the quest gives several. */

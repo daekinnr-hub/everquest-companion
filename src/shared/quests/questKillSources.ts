@@ -11,7 +11,7 @@
 
 import type { QuestGraphNode } from './questGraphTypes'
 import { zoneDisplay } from './questZone'
-import type { QuestItemIndex, QuestItemSourceRow, QuestNpcIndex } from './types'
+import type { QuestItemIndex, QuestItemInfo, QuestItemSourceRow, QuestLoc, QuestNpcIndex } from './types'
 
 /** Most droppers a side panel or a hover lists. */
 export const QUEST_SOURCES_MAX = 5
@@ -20,6 +20,8 @@ export interface QuestDropSource {
   name: string
   zone?: string
   level?: string
+  /** where the source stands, as the item's data states it (a merchant's `|soldby` row) */
+  loc?: QuestLoc
   /** the step's NPC, or a mob its line names */
   named: boolean
 }
@@ -59,7 +61,13 @@ function rowSources(n: KillNode, rows: readonly QuestItemSourceRow[]): QuestDrop
   return rows.map((r) => {
     const name = r.from ?? ''
     const zone = zoneDisplay(r.zone)
-    return { name, ...(zone === undefined ? {} : { zone }), ...(r.level === undefined ? {} : { level: r.level }), named: lower(name) === npc || said.includes(lower(name)) }
+    return {
+      name,
+      ...(zone === undefined ? {} : { zone }),
+      ...(r.level === undefined ? {} : { level: r.level }),
+      ...(r.loc === undefined ? {} : { loc: r.loc }),
+      named: lower(name) === npc || said.includes(lower(name))
+    }
   })
 }
 
@@ -115,4 +123,37 @@ export function questSourcesLine(s: QuestKillSources | undefined): string | unde
   if (s === undefined) return undefined
   const rest = questSourcesRest(s)
   return 'Drops from: ' + s.shown.map(questSourceWords).join('; ') + (rest > 0 ? ` and ${String(rest)} more` : '')
+}
+
+type GetNode = Pick<QuestGraphNode, 'kind' | 'item' | 'how' | 'from' | 'zone' | 'text' | 'npc'>
+
+/** A get step's kind of source: the step's own `how`, else the item's first row's; only a buy or a drop has a list. */
+function getKind(n: GetNode, info: QuestItemInfo): 'purchased' | 'dropped' | undefined {
+  const kind = n.how === 'Buy' ? 'purchased' : n.how === 'Loot' ? 'dropped' : info.sources[0]?.kind
+  return kind === 'purchased' || kind === 'dropped' ? kind : undefined
+}
+
+/**
+ * A get step's sources for the side panel (owner, 2026-12-06, on "BUY / Keg of Vox Tail Ale": "why do we not list
+ * anywhere to get it, not even one place?"): who sells it ("Sold by") or drops it ("Dropped by"), the step's own source
+ * first, then the nearest of the item's rows, each with its zone and loc, capped as the Kill section is. From the quest
+ * page's own source and else the item's data (questItems.json). Undefined for a step that is not a buy or a drop, or
+ * when the data names no one.
+ */
+export function questGetSources(n: GetNode, items: QuestItemIndex): { title: 'Sold by' | 'Dropped by'; sources: QuestKillSources } | undefined {
+  const info = n.kind === 'item' && n.item !== undefined ? items[n.item] : undefined
+  const kind = info === undefined ? undefined : getKind(n, info)
+  if (info === undefined || kind === undefined) return undefined
+  const rows = info.sources.filter((s) => s.kind === kind && s.from !== undefined && !s.outOfEra)
+  if (rows.length === 0) return undefined
+  const shown = ownFirst(n, rowSources({ kind: 'kill', ...(n.from === undefined ? {} : { npc: n.from }) }, rows)).slice(0, QUEST_SOURCES_MAX)
+  return { title: kind === 'purchased' ? 'Sold by' : 'Dropped by', sources: { shown, total: Math.max(info.counts?.[kind] ?? 0, rows.length) } }
+}
+
+/** The step's own source first, then the nearest of the rest (its zone, then the closest level). */
+function ownFirst(n: GetNode, all: readonly QuestDropSource[]): QuestDropSource[] {
+  const from = lower(n.from ?? '')
+  const first = all.find((s) => lower(s.name) === from)
+  const rest = all.filter((s) => s !== first).sort(nearest(zoneDisplay(n.zone) ?? first?.zone, levelMid(first?.level)))
+  return first === undefined ? rest : [first, ...rest]
 }

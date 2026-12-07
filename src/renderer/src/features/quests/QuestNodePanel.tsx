@@ -13,6 +13,7 @@
 import { type JSX, type ReactNode } from 'react'
 import { Box, Button, FormControlLabel, Switch, Typography } from '@mui/material'
 import type { QuestGraph, QuestGraphNode } from '@shared/quests/questGraphTypes'
+import { questGetSources } from '@shared/quests/questKillSources'
 import { nodeMoreText, planDots, questGateNameWords, questNodeYields, questYieldHave } from '@shared/quests/questGraphView'
 import { questFocusBefore } from '@shared/quests/questFocus'
 import { questNodeHave } from '@shared/quests/questHeld'
@@ -127,9 +128,18 @@ function Gate({ n, ctx }: BodyProps): JSX.Element | null {
   )
 }
 
-/** A kill yielding one item: the mobs that drop it, the page's own first, capped (questKillSources.ts); else the NPC. */
+/** A kill yielding one item: the mobs that drop it, the page's own first, capped (questKillSources.ts); else the NPC.
+ *  A get step: who sells or drops its item, from the page's own source or else the item's data (questGetSources). */
 function NpcOrSources(b: BodyProps): JSX.Element | null {
   const { n, data, links } = b
+  const get = n.sources === undefined ? questGetSources(n, data.items) : undefined
+  if (get !== undefined) {
+    return (
+      <Section title={get.title}>
+        <QuestDropSources n={n} sources={get.sources} data={data} links={links} />
+      </Section>
+    )
+  }
   if (n.sources === undefined) return <Npc {...b} />
   return (
     <Section title="Kill">

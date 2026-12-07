@@ -29,6 +29,7 @@
 import type { QuestGraphNode } from './questGraphTypes'
 import { questBringSplit, questYieldHave, type QuestBringRow } from './questGraphView'
 import { questItemShownName } from './questItemCard'
+import { itemStepSource } from './questItemFallback'
 import { questNodeFinished } from './questLegend'
 import { factionWords, gateNeedState, graphNeeds, needState, questNodeMarks } from './questMarks'
 import { QUEST_FACTION_NOTE, questConLine, questConWord, questGateNpcs, questGateSure, questGateYou, questOldConLine, questPointsWords } from './questFactionCon'
@@ -242,7 +243,10 @@ function itemShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
   const verb = n.how ?? 'Get'
   const name = n.item === undefined ? shortTitle(n.text ?? '', 60) : shownItem(ctx.items, n.item)
   const input: QuestFocusInput = { name, done: questNodeFinished(n.state), ...(n.item === undefined ? {} : { item: n.item, tally: tallyOf(n) }) }
-  return { inVerb: verb, inputs: [input], ...(n.from === undefined ? {} : { tail: 'from ' + n.from }), outVerb: '', outputs: [], ...toOf('At', n.from, n.zone) }
+  // the card's "At:" names the step's own source, else the item data's first of the step's kind, and the zone
+  // (owner, 2026-12-06, on "BUY / Keg of Vox Tail Ale": "why do we not list anywhere to get it, not even one place?")
+  const at = ctx.items === undefined ? { ...(n.from === undefined ? {} : { who: n.from }), ...(n.zone === undefined ? {} : { zone: n.zone }) } : itemStepSource(n, ctx.items, ctx.npcs ?? {})
+  return { inVerb: verb, inputs: [input], ...(n.from === undefined ? {} : { tail: 'from ' + n.from }), outVerb: '', outputs: [], ...toOf('At', at.who, at.zone) }
 }
 
 function talkShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {

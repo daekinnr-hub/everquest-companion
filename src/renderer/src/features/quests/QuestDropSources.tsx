@@ -9,6 +9,7 @@ import type { QuestGraphNode } from '@shared/quests/questGraphTypes'
 import { questSourcesRest, type QuestKillSources } from '@shared/quests/questKillSources'
 import { formatQuestLoc, questLocNumbers } from '@shared/quests/questPageView'
 import { questNpcPage } from '@shared/quests/questWikiPage'
+import type { QuestLoc } from '@shared/quests/types'
 import { CopyLoc } from '../../components/CopyLoc'
 import type { QuestTabData } from './questData'
 import { QuestItemCardOn } from './QuestItemText'
@@ -26,6 +27,20 @@ function NpcLoc({ npc, zone, data }: { npc: string; zone: string | undefined; da
     <Box component="span" sx={dim}>
       {' · loc '}
       <CopyLoc loc={questLocNumbers(at)} mob={npc} {...(zone === undefined ? {} : { zone })} testId="quest-node-npc-loc">
+        {loc}
+      </CopyLoc>
+    </Box>
+  )
+}
+
+/** A source's spot as the item's data states it (a merchant's `|soldby` row): a click copies its /waypoint. */
+function RowLoc({ name, zone, at }: { name: string; zone: string | undefined; at: QuestLoc }): JSX.Element | null {
+  const loc = formatQuestLoc(at)
+  if (loc === undefined) return null
+  return (
+    <Box component="span" sx={dim}>
+      {' · loc '}
+      <CopyLoc loc={questLocNumbers(at)} mob={name} {...(zone === undefined ? {} : { zone })} testId="quest-node-source-loc">
         {loc}
       </CopyLoc>
     </Box>
@@ -50,7 +65,7 @@ export function QuestDropSources({ n, sources, data, links }: { n: QuestGraphNod
               </>
             )}
             {s.level !== undefined && <Box component="span" sx={dim}>{` · L${s.level}`}</Box>}
-            {s.name === n.npc && <NpcLoc npc={s.name} zone={zone} data={data} />}
+            {s.name === n.npc ? <NpcLoc npc={s.name} zone={zone} data={data} /> : s.loc !== undefined && <RowLoc name={s.name} zone={zone} at={s.loc} />}
           </Box>
         )
       })}
