@@ -11,6 +11,7 @@ import {
   oldStepLabel,
   planDots,
   questNodeName,
+  questNodeTitle,
   questOldSteps,
   questPlanEntries,
   questStepCount,
@@ -274,4 +275,9 @@ test('a tick on a recipe ingredient made while the recipe was open is no Old ste
   assert.deepEqual(questOldSteps(progress, folded, [ZIMEL]), [])
   // a tick on an item no recipe names is still old
   assert.deepEqual(questOldSteps({ ...progress, ticks: { [ZIMEL + '|i:not an ingredient']: true } }, folded, [ZIMEL]), [ZIMEL + '|i:not an ingredient'])
+})
+
+test("a get step's hover says its other sources in words (owner 2026-12-06 read '+123' as 123 looted)", () => {
+  const n = { lines: ['Dropped', 'Black Sapphire', 'A desecrated clerk · 123 more'], sourceWords: 'Dropped by A desecrated clerk and 123 other mobs' } as Pick<QuestGraphNode, 'lines' | 'text' | 'sourceWords'>
+  assert.equal(questNodeTitle(n), ['Dropped', 'Black Sapphire', 'Dropped by A desecrated clerk and 123 other mobs'].join(String.fromCharCode(10)))
 })

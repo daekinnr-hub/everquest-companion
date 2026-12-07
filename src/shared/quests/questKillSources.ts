@@ -96,7 +96,7 @@ function stepNpc(npc: string, zone: string | undefined, npcs: QuestNpcIndex): Qu
 
 /** "+7 more": the droppers past the step's NPC, for the node's kind line. */
 export function questSourcesMore(s: QuestKillSources | undefined): string {
-  return s === undefined || s.total <= 1 ? '' : ` +${String(s.total - 1)} more`
+  return s === undefined || s.total <= 1 ? '' : ` · ${String(s.total - 1)} more`
 }
 
 /** "+3 more sources": past the panel's and the hover's list (the item's card lists them all). */
@@ -110,9 +110,9 @@ export function questSourceWords(s: QuestDropSource): string {
   return where.length === 0 ? s.name : `${s.name} (${where.join(', ')})`
 }
 
-/** The hover's line: "Drops from: A Magician (Najena, L17), ... +3 more". */
+/** The hover's line: "Drops from: A Magician (Najena, L17), ... and 3 more". */
 export function questSourcesLine(s: QuestKillSources | undefined): string | undefined {
   if (s === undefined) return undefined
   const rest = questSourcesRest(s)
-  return 'Drops from: ' + s.shown.map(questSourceWords).join('; ') + (rest > 0 ? ` +${String(rest)} more` : '')
+  return 'Drops from: ' + s.shown.map(questSourceWords).join('; ') + (rest > 0 ? ` and ${String(rest)} more` : '')
 }

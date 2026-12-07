@@ -50,11 +50,25 @@ const HOW_LABEL = { Buy: 'Purchased', Loot: 'Dropped' }
  * away in the item panel.
  */
 export function itemSourceLine(n: QuestGraphNode, items: QuestItemIndex): string {
+  if (!n.from) return questItemSourceLine(n.item ? items[n.item] : undefined)
+  const more = itemSourceMore(n, items)
+  // "· 123 more", never "+123": the owner read "+123" as 123 looted (2026-12-06)
+  return (n.how ? HOW_LABEL[n.how] : 'Get') + ' · ' + n.from + (more > 0 ? ` · ${String(more)} more` : '')
+}
+
+/** How many OTHER mobs (or merchants, for a buy) the item's data names besides the step's own source. */
+function itemSourceMore(n: QuestGraphNode, items: QuestItemIndex): number {
   const info = n.item ? items[n.item] : undefined
-  if (!n.from) return questItemSourceLine(info)
-  const kind = n.how === 'Buy' ? 'purchased' : 'dropped'
-  const more = info ? questItemSourceCount(info, kind) - 1 : 0
-  return (n.how ? HOW_LABEL[n.how] : 'Get') + ' · ' + n.from + (more > 0 ? ` +${String(more)}` : '')
+  return info && n.from ? questItemSourceCount(info, n.how === 'Buy' ? 'purchased' : 'dropped') - 1 : 0
+}
+
+/** The hover's words for that source: "Dropped by A desecrated clerk and 123 other mobs"; undefined with no others. */
+export function itemSourceWords(n: QuestGraphNode, items: QuestItemIndex): string | undefined {
+  const more = itemSourceMore(n, items)
+  if (more <= 0 || !n.from) return undefined
+  const buy = n.how === 'Buy'
+  const noun = buy ? (more === 1 ? 'merchant' : 'merchants') : more === 1 ? 'mob' : 'mobs'
+  return `${buy ? 'Sold' : 'Dropped'} by ${n.from} and ${String(more)} other ${noun}`
 }
 
 function itemLines(n: QuestGraphNode, ctx: TextCtx): Lines {
@@ -105,7 +119,7 @@ const killName = (n: QuestGraphNode, items: QuestItemIndex): string =>
 
 const nameOf = (n: QuestGraphNode, items: QuestItemIndex): string => shortTitle(shownOr(items, n.item) ?? n.text ?? '') + times(n.need)
 
-/** A kill's kind line: its NPC (else the first mob the item's data names), and "+N more" when others drop its item
+/** A kill's kind line: its NPC (else the first mob the item's data names), and "· N more" when others drop its item
  *  (questKillSources.ts: never the whole list on the node). */
 function killHead(n: QuestGraphNode): string {
   const who = n.npc ?? n.sources?.shown[0]?.name

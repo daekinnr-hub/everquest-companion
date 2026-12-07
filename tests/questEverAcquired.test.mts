@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { everAcquiredLine, otherAcquiredFrom } from '../src/shared/quests/questEverAcquired'
+import { NEVER_ACQUIRED_LINE, everAcquiredLine, otherAcquiredFrom } from '../src/shared/quests/questEverAcquired'
 import { lootedFrom, questCountKey } from '../src/shared/quests/questEvidence'
 import type { CraftingSnap } from '../src/shared/crafting'
 import type { LootEvent } from '../src/shared/types'
@@ -65,4 +65,8 @@ test('no snapshots, no rows; a made count of 0 (only failed combines) is not an 
   assert.deepEqual(otherAcquiredFrom(null, null, questCountKey), {})
   const failedOnly = { items: [{ item: 'Rebreather', made: 0, failed: 4, lastTs: NOV12 }], bought: [] } as unknown as CraftingSnap
   assert.deepEqual(otherAcquiredFrom(failedOnly, undefined, questCountKey), {})
+})
+
+test('never acquired: the panel says so in words, not a blank (owner 2026-12-06, Heart of Frost)', () => {
+  assert.equal(everAcquiredLine(undefined, undefined) ?? NEVER_ACQUIRED_LINE, 'Never looted (your log, all time)')
 })

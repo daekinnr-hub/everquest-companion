@@ -3,7 +3,7 @@
 // npc/source"): on the committed data The Fiery Avenger's Miragul kill draws a node per item (Robe, Head); the
 // "One step per source" chip beside Hide complete draws them as one node and back; the choice outlives a relaunch
 // (`stepYieldSplitKept`). The Magician Epic's Torn Page of Mastery Earth panel lists at most five droppers, the page's
-// own first, then "+N more sources" (owner: "we don't want to see 500 ways to get an item"). WIRING ONLY: which steps
+// own first, then "N more sources" (owner: "we don't want to see 500 ways to get an item"). WIRING ONLY: which steps
 // split, the ticks across the switch and the source order are tests/questsYieldSplit.test.mts.
 
 import type { Page } from 'playwright-core'
@@ -52,7 +52,7 @@ async function magicianShots(page: Page): Promise<void> {
   const rows = await page.evaluate(() => document.querySelectorAll('[data-testid="quest-node-source"]').length)
   const more = await textOf(page, '[data-testid="quest-node-sources-more"]')
   const first = await textOf(page, '[data-testid="quest-node-source"]')
-  check('the panel lists at most five droppers, the page\'s NPC first, then "+N more sources"', rows > 0 && rows <= 5 && first.startsWith('A Magician') && /^\+\d+ more sources$/.test(more), `${String(rows)} rows, "${first}", "${more}"`)
+  check('the panel lists at most five droppers, the page\'s NPC first, then "N more sources"', rows > 0 && rows <= 5 && first.startsWith('A Magician') && /^\d+ more sources$/.test(more), `${String(rows)} rows, "${first}", "${more}"`)
   await shoot(page, 'yield-split-sources-panel', '[data-testid="quests-view"]')
   await page.keyboard.press('Escape')
   if (await flip(page, nodeSel(FIRE), false)) await shoot(page, 'yield-combined-magician', '[data-testid="quest-steps"]')
