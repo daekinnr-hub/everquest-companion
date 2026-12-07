@@ -48,17 +48,6 @@ export interface SpellSetsSnap {
   sets: Record<string, SpellSetDef>
 }
 
-/**
- * THE DELTA IS THE WHOLE STATE, and that is a measurement rather than laziness.
- *
- * A character has at most a dozen gems and the owner's four-week log names 21 distinct spell sets
- * across its whole life, of which a handful are live at once. The entire snapshot is a few hundred
- * bytes; a per-key diff would be more code than the payload it saves, and every one of the module's
- * mutations touches the whole memorized list anyway (a set load rewrites the bar). So the delta
- * carries the state and the renderer replaces rather than merges.
- */
-export type SpellSetsDelta = SpellSetsSnap
-
 export const EMPTY_SPELL_SETS: SpellSetsSnap = { v: SPELL_SETS_SHAPE_VERSION, memorized: [], sets: {} }
 
 /** Case- and whitespace-stable key for "the same spell", matching spellLineLookup.ts's fold. */

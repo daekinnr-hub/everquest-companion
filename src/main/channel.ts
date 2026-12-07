@@ -44,14 +44,6 @@ import { type SeedOptions, seedFromLegacy, topUpSeed } from './userDataSeed'
 
 export type AppChannel = 'prod' | 'dev' | 'e2e'
 
-/**
- * TEST BUILD (local_all_changes_testing only — never merges to a PR branch). One flag, read
- * by updater.ts to keep a PACKAGED test build from touching the official update feed. The
- * identity changes ride in electron-builder.yml; the userData split rides in PROD_DIR_NAME
- * below; this constant is the one thing runtime code needs to know.
- */
-export const TEST_BUILD = true
-
 /** userData dir names, relative to `app.getPath('appData')` (%APPDATA% on Windows). */
 // `-test`, NOT the official 'everquest-companion': a distinct dir is what gives the test
 // install its own store, caches and — because Chromium keys the single-instance lock off
