@@ -2377,13 +2377,25 @@ Laws
   export plus `progression.voidTs` given after the export, at most `MOTE_RULES.perWeek`, `estimate`; "This week: N of
   3" counts `voidTs` since `lockoutWindow(now).start`. Screen reads: `loot/currencyReads.ts` (merge: only rows seen,
   older never over newer), `useCurrencyReads.ts` (localStorage `eq.loot.currencyReads.<name>_<server>`,
-  `recordCurrencyRead(seen, at)` callable outside a render).
+  `recordCurrencyRead(seen, at)` callable outside a render). WORDS (owner 2026-12-06, "what the heck does looted less
+  handed in mean"): `currencySourceText` (Screen read, From your log, Inventory export, Estimate; '' for unknown) and
+  `currencyHint` (the hover: how to fill a row in or correct it); an unknown count cell says "Unknown". No paragraph,
+  no jargon. A row is an item: `ItemIcon`, `KnownItemTooltip clickThrough`, a click opens `ItemDrillDown` (mobs/
+  MobDropRow.tsx; its Open in Loot goes through `LootTabs`'s own focus nonce). Its own SECTION, not a ledger chip: the
+  ledger is windowed loot events and none of its columns fit a count (LootTabs.tsx header). PASTE: while mounted the
+  section carries `data-paste-owner`, which `usePictures.ts` `zoneOpen` treats like a row's paste box, so its button
+  (`shotClipboard`), Ctrl+V and drops are read by `loot/useCurrencyPaste.ts` straight as the currency window (no
+  classify); the inbox and the camera still go app-wide. VOID TRAP: `voidTs` reaches archived history only after that
+  segment is refolded, and the automatic refold runs once per app version; a dev build keeps the released version, so
+  test on a refreshed history (Preferences > Log archive > Refresh).
 - THE CURRENCY WINDOW READ (owner 2026-12-06). `main/shot/currencyShot.ts` `readCurrencyShot(img, font)`: OCR finds the
   rows (`<icon> <Name> EverQuest <n>`) and names; the quantity comes ONLY from the game font (`readFont`) on a crop
   of the Expansion and Quantity columns (from the `EverQuest` word, 240 px at 1x): on the whole picture the icons and
-  art leave the font no scale, and OCR alone read Meda's 11 as 1. A row with no exact digit cell on its line is left
-  out (a bottom row on the frame, 2 of the 6 pictures); OCR's number stands only when the font has no scale at all
-  (`exact: false`). Names: `shared/currencyWindow.ts` `matchCurrencyName` (prefix of the window's own spelling, l read
+  art leave the font no scale, and OCR alone read Meda's 11 as 1. A row with no exact digit cell on its line takes a
+  looser font cell (fit up to `AGREED_FIT` 0.15) only when OCR's number agrees: the bottom row sits on the frame and
+  its shading lifts the fit to about 0.06 (Tokens of Reclamation, currency-window-6.png); otherwise it is left out. OCR's
+  number stands alone only when the font has no scale at all (`exact: false`). One row is enough when its name is a
+  window row (a crop of one row). Names: `shared/currencyWindow.ts` `matchCurrencyName` (prefix of the window's own spelling, l read
   as i, icon junk dropped, a unique best within 12%). Ways in: `IPC.shotReadCurrency` from `pictureIntake.ts`
   (`looksLikeCurrencyWindow` on the popup read's lines, before `pictureKind`), and the capture (`captureRead.ts`
   `isCurrenciesWord` on a yellow label; the list is cropped in label heights, 52 by 42, since `windowAround` gives

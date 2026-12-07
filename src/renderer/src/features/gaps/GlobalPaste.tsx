@@ -84,7 +84,7 @@ export default function GlobalPaste(): JSX.Element {
     () =>
       window.eq.onShotCurrency((read) => {
         const n = recordCurrencyShot(read, read.at)
-        if (n > 0) show({ kind: 'currency', text: `Currency window read: ${String(n)} rows kept (Loot > Currencies).` })
+        if (n > 0) show({ kind: 'currency', text: `Currencies updated: ${String(n)} rows (Loot > Currencies)` })
       }),
     [show]
   )
