@@ -34,6 +34,7 @@
 // skill or fails, so the route cannot say whether the materials reach the step's trivial, and
 // its lines say so.
 
+import { FAIL_CHANCE_UNKNOWN } from './tradeskillChance'
 import type { BookRecipe } from './tradeskillBook'
 import { recipeMaterials, type HaveLookup, type RecipeMaterial } from './tradeskillMaterials'
 import { firstBy, levelRange, recipeStep, type RouteCtx, type RouteStep } from './tradeskillRouteStep'
@@ -275,7 +276,7 @@ export const HELD_SHARED =
   'A step counts the combines your held materials cover, what a step uses is not counted again for a later one, and what a step makes can be used by a later one.'
 
 export const HELD_NOT_MEASURED =
-  'Nobody has measured how often a combine fails or raises the skill in this game, so no chance and no total is shown, and the route cannot say whether the combines you hold materials for reach a step\'s trivial.'
+  `${FAIL_CHANCE_UNKNOWN}, so no combine count or total is shown.`
 
 /** Why the held-only route has no step, in one line. */
 export function heldEmptyText(ctx: RouteCtx): string {

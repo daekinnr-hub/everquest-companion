@@ -37,7 +37,7 @@ export const GOALS: Readonly<Record<ZoneGoal, GoalSpec>> = {
     hint: 'Zones that con even or a little above you first, then the easy ones. Con drives experience and mote drops alike.',
     column: {
       head: 'Motes / 100',
-      title: 'Motes per 100 kills at this con, measured from this app`s own logged fights. A rate, not a total: it says nothing about how fast you clear a zone.',
+      title: 'Motes per 100 kills at this con, from logged fights. A rate, not a total: it says nothing about how fast you clear a zone.',
       value: (row) => row.motesPer100
     }
   },

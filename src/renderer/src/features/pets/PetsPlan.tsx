@@ -41,7 +41,7 @@ function Big({ label, value, color, testid }: { label: string; value: string; co
 }
 
 /** Owner, 2026-12-06: the guide by default, so an updated guide is followed; the logs' measure on request. */
-const MEASURED_DW_TIP = "Off hand: the Pet Guide's Dual Wield % by default. Ticked, the score reads how often pets were seen swinging the off hand in logs, where a log measured that pet spell and rank (air pets at Greater Conjuration X: 89% against the guide's 69%). Pet facts shows both."
+const MEASURED_DW_TIP = "Off hand: the Pet Guide's Dual Wield % by default. Ticked, it uses how often pets really swung the off hand in logs instead. Pet facts shows both."
 
 const signed = (n: number): string => `${n >= 0 ? '+' : ''}${String(Math.round(n))}`
 /** Gains and losses in the good / bad colours (blue / orange with Colorblind-friendly colours on). */

@@ -205,7 +205,7 @@ export function aaTabGroups(board: readonly AaBoardRow[], section: AaSection, cl
   if (section === 'class') return classGroups(rows, classes, view.scope).filter((g) => g.rows.length > 0)
   const groups: AaListGroup[] = [
     { title: null, kind: 'mine', rows: rows.filter((b) => b.usable) },
-    { title: 'May apply · measured only beside Warrior and Monk', kind: 'may', rows: rows.filter((b) => b.fit === 'mayApply') },
+    { title: 'May apply · not confirmed for your classes', kind: 'may', rows: rows.filter((b) => b.fit === 'mayApply') },
     { title: `${aaNotFor(classes)} · shown to read, not counted`, kind: 'other', rows: view.scope === 'all' ? rows.filter((b) => b.fit === 'other') : [] }
   ]
   return groups.filter((g) => g.rows.length > 0)

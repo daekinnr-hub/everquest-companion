@@ -60,7 +60,7 @@ const WHO = { mine: { runs: 'Your runs', who: 'You', whose: 'your' }, dev: { run
 
 /** What the player's runs rest on, and which counted toward a token. */
 function crawlNote(c: PlayerCrawls): string {
-  if (!c.exact) return 'A run is read from its Reward Chest loot, timed from entering the zone (this part of your log was read before the engine kept completions).'
+  if (!c.exact) return 'A run is read from its Reward Chest loot, timed from entering the zone (older log: crawl completions not recorded).'
   const counted = `${String(c.counted)} of your ${String(c.runs)} runs counted toward a token${c.held > 0 ? `, ${String(c.held)} while you already held one` : ''}${c.tokens > 0 ? `; ${String(c.tokens)} token${c.tokens === 1 ? '' : 's'} handed over` : ''}.`
   return `Each run is a completion line, timed from entering the zone. ${counted}`
 }

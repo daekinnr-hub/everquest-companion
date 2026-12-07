@@ -1663,3 +1663,13 @@ Full tables, method and the rule: [../audits/2026-12-06-mote-drop-rates.md](../a
   - Pet gear stays through death, logout and class changes (Seen). Pet Guide "Pet Equipment". Slots past your count turn red. A magician's log, 2026-08 to 12: at every summon and zone-in the game puts the stored items on the new pet and names each one it will not wear ("Neither you nor your pet has an eligible class to equip ...", "Your pet prefers what it already has equipped and declined ..."); a charmed pet gets them too.
   - From Kunark one pet inventory is copied to every pet (Game news). Artes page, 2026-11-24 (plans/2026-11-28-kunark/sources.md).
   - Deity items on pets (Unknown). The wiki asks the same question; such items carry a deity note.
+
+- **Text moved off screen by the dev-text scan (2026-12-06, docs/community/audits/2026-12-06-dev-text-scan.md).** Kept
+  here so nothing is lost: (1) the Spells upgrade confidence chip: "measured" means fitted to the owner's own combat
+  log, "reported" a community model's tooltip captures, "inferred" that model's extrapolation; the upgrade system is
+  server-side, so none of it comes from client data. (2) The Pets off-hand switch: a log measured air pets at Greater
+  Conjuration X swinging the off hand 89% of rounds against the Pet Guide's 69%. (3) The Tradeskills disclaimers: no
+  one has measured how often a combine fails or raises the skill in this game, so no chance, combine count or total is
+  shown, and a held-materials route cannot say whether the combines held reach a step's trivial; the faction route
+  forecasts nothing because the data holds no faction thresholds.
+
