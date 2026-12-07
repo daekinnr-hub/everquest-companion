@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { Box, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText } from '@mui/material'
 import SettingsIcon from '@mui/icons-material/Settings'
+import ForumIcon from '@mui/icons-material/Forum'
 import ShieldMoonIcon from '@mui/icons-material/ShieldMoon'
 import AssignmentIcon from '@mui/icons-material/Assignment'
 import BarChartIcon from '@mui/icons-material/BarChart'
@@ -78,6 +79,8 @@ const GROUPS: NavGroup[] = [
       { view: 'loot', icon: <ReceiptLongIcon /> },
       // BAZAAR sits under Loot: what you got, then what it is worth to other players.
       { view: 'bazaar', icon: <StorefrontIcon /> },
+      // CHAT sits under Bazaar, which reads trade chat: every channel, searchable.
+      { view: 'chat', icon: <ForumIcon /> },
       // GAPS sits under Loot: what the log named that the app's data does not know.
       { view: 'gaps', icon: <FindInPageIcon /> },
       { view: 'buffs', icon: <AutoFixHighIcon /> },

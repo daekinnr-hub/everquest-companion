@@ -34,6 +34,7 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | buff-conflicts.md | Buffs tab: conflicting buffs | `buffs` |
 | buff-durations.md | Buffs tab: durations table | `buffs` |
 | buff-tracking.md | Buffs tab and timer windows: which landings are drawn (whose casts, unknown sources) | `buffs` |
+| chat-tab.md | Chat tab: every chat message, searchable, the docked conversation panel, the noise and profanity filters | `chat` |
 | catch_all.md | Early mixed asks (installer prompt, scraper fixes, lag sweeps) | - |
 | class-detection.md | The character's classes (loadout) the app works out from the log: /who rows, casts, stances, skill-ups; what is not evidence | - (engine `combo` module) |
 | coin-and-deaths.md | Leveling range stats: coin and deaths | `leveling` |

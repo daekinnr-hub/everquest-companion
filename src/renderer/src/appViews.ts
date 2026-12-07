@@ -44,6 +44,8 @@ export type View =
   | 'loot'
   // BAZAAR (2026-10-06): what trade chat asked and offered per item, per day.
   | 'bazaar'
+  // CHAT (owner, 2026-12-06, after upstream PR #42's idea): every chat message the log holds, searchable.
+  | 'chat'
   // GAPS (2026-10-11): names the log mentions that the wiki data has no record of.
   | 'gaps'
   | 'planner'
@@ -143,6 +145,7 @@ export const VIEW_LABELS: Record<View, string> = {
   overlays: 'Overlays',
   loot: 'Loot',
   bazaar: 'Bazaar',
+  chat: 'Chat',
   // "Wiki Gaps" (owner, 2026-10-19): what the tab lists is what the WIKI lacks. Label only; the view id stays `gaps`.
   gaps: 'Wiki Gaps',
   // THE TAB IS CALLED EXALTATIONS (owner, 2026-08-06, JOS-42). "Planner" described what the
@@ -190,7 +193,7 @@ export const SPELL_AREA_LABEL = 'Spells'
  * is one word here. Kept out of `VIEW_LABELS` on purpose: a drill's Back button says "Back to
  * Quests", and the Overlays menu, Preferences and What's new keep the plain name too.
  */
-export const BETA_VIEWS: readonly View[] = ['quests', 'collections', 'pets']
+export const BETA_VIEWS: readonly View[] = ['quests', 'collections', 'pets', 'chat']
 
 /** Is this tab marked beta in the nav? */
 export function isBetaView(view: View): boolean {
@@ -220,6 +223,7 @@ const KNOWN_VIEWS: View[] = [
   'overlays',
   'loot',
   'bazaar',
+  'chat',
   'gaps',
   'planner',
   'gear',
