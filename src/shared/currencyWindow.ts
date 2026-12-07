@@ -69,8 +69,10 @@ export interface CurrencyRow extends CurrencyItem {
   source: CurrencySource
   /** when the witness spoke (the read, the export, the ledger's newest move), epoch ms */
   at?: number
-  /** one plain line under the count, when it needs one */
+  /** one short line under the name, when it needs one (the void mote's week) */
   note?: string
+  /** the hover on the source, when the source needs one (an estimate's sum) */
+  hint?: string
 }
 
 /** A read of one window row: the game's number at `at`. */
@@ -112,8 +114,7 @@ function windowRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   const rune = c.group === 'rune' ? x.runes[k] : undefined
   if (read !== undefined) {
     const later = rune === undefined ? 0 : sinceRead(rune, read.at)
-    const note = c.group === 'rune' ? undefined : 'Spells and gear upgrades spend these without a log line, so the read stands until the next one.'
-    return { ...c, count: Math.max(0, read.count + later), source: 'screen', at: read.at, ...(note === undefined ? {} : { note }) }
+    return { ...c, count: Math.max(0, read.count + later), source: 'screen', at: read.at }
   }
   if (c.group === 'rune') {
     const at = rune === undefined ? undefined : newest(rune)
@@ -131,19 +132,58 @@ function tokenRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
 /** The void mote: the export, plus what the log saw given since it, at most three; and the week's count. */
 function voidMoteRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   const week = x.voidGiven.filter((t) => t >= x.weekStart).length
-  const weekLine = `This week: ${String(week)} of ${String(VOID_MOTES_PER_WEEK)} from the weekly raids.`
+  const weekLine = `This week: ${String(week)} of ${String(VOID_MOTES_PER_WEEK)}`
   if (x.exported === null) return { ...c, count: null, source: 'unknown', note: weekLine }
   const held = x.exported[key(c.item)] ?? 0
   const since = x.exportAt === undefined ? 0 : x.voidGiven.filter((t) => t > (x.exportAt ?? 0)).length
   if (since === 0) return { ...c, count: held, source: 'export', note: weekLine, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
   const count = Math.min(VOID_MOTES_PER_WEEK, held + since)
-  const note = `${weekLine} Export ${String(held)}, plus ${String(since)} given since. Spending one prints nothing, so this is an estimate.`
-  return { ...c, count, source: 'estimate', note, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
+  const hint = `Your export had ${String(held)}, plus ${String(since)} given since. Spending one prints nothing.`
+  return { ...c, count, source: 'estimate', note: weekLine, hint, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
 }
 
 /** The table, window order first, then the tokens. */
 export function currencyRows(x: CurrencyInputs, key: Key): CurrencyRow[] {
   return [...CURRENCY_WINDOW.map((c) => windowRow(c, x, key)), ...EXPORT_TOKENS.map((c) => tokenRow(c, x, key))]
+}
+
+/** What a row is for, in a few words (the table's "Used for" column); '' when nothing is known. */
+export function currencyUse(c: CurrencyItem): string {
+  if (c.group === 'rune') return 'Plane of Sky tests'
+  if (c.group === 'mote' || c.group === 'fragment') return 'Spell and gear upgrades'
+  if (c.item === VOID_MOTE) return 'Lifts an item a full tier'
+  if (/reincarnation token|token of reincarnation/i.test(c.item)) return 'Reincarnation'
+  const unlock = /^(primary class|race|deity) unlock token$/i.exec(c.item)
+  if (unlock !== null) return `Unlocks a ${unlock[1].toLowerCase() === 'primary class' ? 'class' : unlock[1].toLowerCase()}`
+  return ''
+}
+
+/** The rows a search keeps: `match` tests the lower-cased window name, item name and use (shared/searchTerms
+ *  `matchWords`); null keeps every row. */
+export function searchCurrencyRows(rows: readonly CurrencyRow[], match: ((lowerText: string) => boolean) | null): CurrencyRow[] {
+  return match === null ? [...rows] : rows.filter((r) => match(`${r.shown} ${r.item} ${currencyUse(r)}`.toLowerCase()))
+}
+
+const SOURCE_TEXT: Record<CurrencySource, string> = {
+  screen: 'Screen read',
+  ledger: 'From your log',
+  export: 'Inventory export',
+  estimate: 'Estimate',
+  unknown: ''
+}
+
+/** Where a row's count came from, in plain words ('' for an unknown row: its count cell says so). */
+export function currencySourceText(r: CurrencyRow): string {
+  return SOURCE_TEXT[r.source]
+}
+
+/** The hover that tells the player how to fill in or correct a row, or undefined when it needs none. */
+export function currencyHint(r: CurrencyRow): string | undefined {
+  if (r.source === 'unknown') {
+    return r.group === 'token' ? 'Run /outputfile inventory in game to fill this in' : 'Paste a screenshot of your Currencies window to fill this in'
+  }
+  if (r.source === 'ledger') return 'Counted from loot and hand-ins. Paste a screenshot to correct it.'
+  return r.hint
 }
 
 /** Lower-case letters only, `l` read as `i`: OCR reads the window's capital I as l (`lzah`), and no two names differ by it. */

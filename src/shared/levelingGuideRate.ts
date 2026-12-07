@@ -21,6 +21,14 @@
 // "Potential looted" picks, nothing stricter (owner, 2026-11-29: "why would best have a 20 min rule
 // that contradicts the drop down selection"). A cell where no visit passes falls back to every visit
 // pooled, so it never vanishes where Every visit shows it.
+// TYPICAL GOLD AND POTENTIAL COUNT EVERY VISIT OF ACTIVE PLAY (owner, 2026-12-06: "If we are actively
+// killing mobs, that should be the timeframe counted toward the motes timeframe ... If we were in a
+// zone, and we had 20 mins active time tracked on the exp tab, that same 20 mins should apply towards
+// the other gold and potentials tabs"): a visit's hours are its active time (the XP view's own gaps,
+// levelingGuideLog.ts `activeGaps`), and a visit that looted nothing in them is a rate of 0, not
+// left out. Typical used to drop visits with no drops (and, in Potential, under the "Potential
+// looted" pick), which made "4.5 h of nothing, then 6 motes in 0.5 h" read 12 an hour, not 1.2. The
+// drops pick still holds for the cell (levelingGuide.ts `passes`) and for Best's single visit.
 
 import type { GuideMode, GuidePick, GuideSide, GuideView, LevelRow } from './levelingGuide'
 
@@ -87,11 +95,14 @@ export interface VisitFloor {
 /**
  * A visit counts for Best and Typical when it passes the player's own "Time in zone" and, in Major
  * Potential, "Potential looted" picks, nothing stricter (owner, 2026-11-29: "why would best have a 20
- * min rule that contradicts the drop down selection").
+ * min rule that contradicts the drop down selection"). Typical Gold and Potential take every visit of
+ * active play, one that looted nothing as a rate of 0 (owner, 2026-12-06, the header).
  */
-export function visitQualifies(s: Pick<VisitSide, 'amount' | 'hours'>, f: VisitFloor): boolean {
+export function visitQualifies(s: Pick<VisitSide, 'amount' | 'hours'>, f: VisitFloor, mode: 'best' | 'typical' = 'best'): boolean {
   // "any" still means a minute of play: a rate over seconds is not a rate
-  if (s.hours < Math.max(VISIT_MIN_HOURS, f.minHours ?? 0) || s.amount <= 0) return false
+  if (s.hours < Math.max(VISIT_MIN_HOURS, f.minHours ?? 0)) return false
+  if (mode === 'typical' && f.view !== 'levels') return true
+  if (s.amount <= 0) return false
   return f.view !== 'potential' || s.amount >= (f.minDrops ?? 0)
 }
 
@@ -105,19 +116,22 @@ export function quantile(sorted: readonly number[], q: number): number {
   return a + (b - a) * (at - lo)
 }
 
-/** Per rate, whether Typical keeps it: all of them under 4, else those inside the 1.5 x IQR fences. */
+/** Per rate, whether Typical keeps it: all of them under 4 or when Q1 = Q3, else those inside the 1.5 x IQR fences. */
 export function iqrKeep(rates: readonly number[]): boolean[] {
   if (rates.length < TYPICAL_MIN_VISITS) return rates.map(() => true)
   const s = [...rates].sort((a, b) => a - b)
   const q1 = quantile(s, 0.25)
   const q3 = quantile(s, 0.75)
+  // a fence of no width is no outlier rule: most visits share one rate (26 of 30 Lake Nerius visits
+  // looted no Major Potential, 2026-12-06), and it would drop every visit that differs, so all stay
+  if (q3 === q1) return rates.map(() => true)
   const fence = IQR_K * (q3 - q1)
   return rates.map((r) => r >= q1 - fence && r <= q3 + fence)
 }
 
 /** One side of a cell under Best or Typical, from its visits; null when none qualifies. */
 export function chooseVisits(visits: readonly VisitSide[], mode: 'best' | 'typical', f: VisitFloor): GuideSide | null {
-  const ok = visits.filter((v) => visitQualifies(v, f))
+  const ok = visits.filter((v) => visitQualifies(v, f, mode))
   if (ok.length === 0) {
     // No single visit reaches the floor (a fast low level cut by "Group levels by 1" is minutes
     // long): the cell falls back to every visit pooled, so it never vanishes where Every visit

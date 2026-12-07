@@ -177,7 +177,7 @@ async function currencyWindow(png: Uint8Array): Promise<Outcome> {
   const read = await window.eq.shotReadCurrency(png)
   if (read.error !== undefined) return { kind: 'error', text: read.error }
   const n = recordCurrencyShot(read, Date.now())
-  return n === 0 ? { kind: 'error', text: 'Could not read the currency window.' } : { kind: 'currency', text: `Currency window read: ${String(n)} rows kept (Loot > Currencies).` }
+  return n === 0 ? { kind: 'error', text: "Couldn't read a Currencies window in that image" } : { kind: 'currency', text: `Currencies updated: ${String(n)} rows (Loot > Currencies)` }
 }
 
 /** One picture, read and sent: what became of it. Logged with its source either way. */

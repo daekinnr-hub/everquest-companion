@@ -11,7 +11,7 @@
 //
 // ELECTRON-FREE: the caller hands in the pixels and the font reader.
 
-import type { CurrencyShotReply, CurrencyShotRow } from '../../shared/currencyWindow'
+import { matchCurrencyName, type CurrencyShotReply, type CurrencyShotRow } from '../../shared/currencyWindow'
 import { editDistance } from '../../shared/itemVocab'
 import { EXACT_FIT } from './fontMerge'
 import type { FontRead } from './fontReader'
@@ -47,20 +47,32 @@ function rowOf(l: OcrLine): Row | null {
   return { name, ocrCount: after === undefined ? undefined : Number(after.text), ev: words[at].box, line: l.box }
 }
 
-/** The exact digits on `row`'s line in the crop, right of its `EverQuest`; undefined when the font read none there. */
+/** A font fit OCR must agree with: the last row sits on the window's bottom frame, whose shading lifts the font's fit
+ *  to about 0.06 ("Tokens of Reclamation ... 0" in currency-window-6.png, owner 2026-12-06). */
+const AGREED_FIT = 0.15
+
+/** The digits on `row`'s line in the crop, right of its `EverQuest`: the font's exact read, else a looser font read
+ *  that OCR's own number agrees with (two readers, one answer); undefined when neither holds. */
 function exactCount(row: Row, read: FontRead, crop: Box): number | undefined {
   const mid = row.ev.y + row.ev.h / 2 - crop.y
   const right = row.ev.x + row.ev.w - crop.x
-  const cells = read.cells.filter((c) => c.fit <= EXACT_FIT && /^\d+$/.test(c.text) && c.box.x >= right && Math.abs(c.box.y + c.box.h / 2 - mid) <= Math.max(4, row.ev.h / 2))
-  return cells.length === 1 ? Number(cells[0].text) : undefined
+  const onLine = (fit: number) => read.cells.filter((c) => c.fit <= fit && /^\d+$/.test(c.text) && c.box.x >= right && Math.abs(c.box.y + c.box.h / 2 - mid) <= Math.max(4, row.ev.h / 2))
+  const exact = onLine(EXACT_FIT)
+  if (exact.length === 1) return Number(exact[0].text)
+  const loose = onLine(AGREED_FIT)
+  return loose.length === 1 && row.ocrCount !== undefined && Number(loose[0].text) === row.ocrCount ? row.ocrCount : undefined
 }
 
-/** The rows of a currency window picture; none when it is not one (fewer than two `Name EverQuest` lines). */
+/** Enough rows to call it the window: two, or one whose name is a window row (a crop of a single row). */
+const isWindow = (rows: readonly Row[]): boolean => rows.length >= 2 || (rows.length === 1 && matchCurrencyName(rows[0].name) !== undefined)
+
+/** The rows of a currency window picture; none when it is not one (no `Name EverQuest` line, or a single one that names
+ *  no window row). */
 export async function readCurrencyShot(img: Rgba, font: ((img: Rgba) => Promise<FontRead | null>) | undefined): Promise<CurrencyShot> {
   const t0 = performance.now()
   const ms = (): number => Math.round(performance.now() - t0)
   const rows = (await readLines(img)).flatMap((l) => rowOf(l) ?? [])
-  if (rows.length < 2) return { rows: [], ms: ms() }
+  if (!isWindow(rows)) return { rows: [], ms: ms() }
   const x0 = Math.min(...rows.map((r) => r.ev.x)) - 4
   const y0 = Math.min(...rows.map((r) => r.line.y)) - 4
   const y1 = Math.max(...rows.map((r) => r.line.y + r.line.h)) + 4

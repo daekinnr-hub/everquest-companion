@@ -747,26 +747,12 @@ export interface RespawnLearned {
   wikiPage?: string
 }
 
-/**
- * The delta is a WHOLE snapshot. Rows are bounded (RESPAWN_MAX_ROWS) and change on nearly every
- * death anyway, so a per-row merge would buy nothing and cost a second definition of the state.
- */
-export type RespawnDelta = RespawnSnap
-
 export const EMPTY_RESPAWN_SNAP: RespawnSnap = {
   v: RESPAWN_SHAPE_VERSION,
   zone: '',
   rows: [],
   recent: [],
   prefs: DEFAULT_RESPAWN_PREFS
-}
-
-export function respawnBaselineStale(state: RespawnSnap, delta: RespawnDelta): boolean {
-  return state.v !== delta.v
-}
-
-export function mergeRespawnDelta(_state: RespawnSnap, delta: RespawnDelta): RespawnSnap {
-  return delta
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

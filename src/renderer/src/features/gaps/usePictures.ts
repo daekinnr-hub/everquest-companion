@@ -18,8 +18,9 @@ export interface Job {
   done?: (ok: boolean, why: string) => void
 }
 
-/** A row's own paste box is open: that row takes the paste (PasteZone.tsx). */
-const zoneOpen = (): boolean => document.querySelector('[data-testid="gaps-shot-zone"]') !== null
+/** A row's own paste box is open, or a section that reads its own pictures is on screen (the Loot tab's Currencies,
+ *  `data-paste-owner`): that one takes the paste and the drop (PasteZone.tsx, loot/useCurrencyPaste.ts). */
+const zoneOpen = (): boolean => document.querySelector('[data-testid="gaps-shot-zone"], [data-paste-owner]') !== null
 
 /** A text box: a paste there is typing unless the clipboard holds only a picture. */
 const typingIn = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA'].includes(t.tagName))

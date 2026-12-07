@@ -33,9 +33,10 @@ const TRUTH: Record<string, number> = {
   'Tokens of Reclamation': 0, 'Expedient Delivery Vouchers': 0
 }
 
-/** How many rows each picture's read keeps: 19 shown in each; in 4 and 6 the bottom row (Ozah, Tokens of Reclamation)
- *  sits on the frame and the font reads none of it exactly, so it is left out and its older read stands. */
-const ROWS: Record<number, number> = { 1: 19, 2: 19, 3: 19, 4: 18, 5: 19, 6: 18 }
+/** How many rows each picture's read keeps: all 19 shown. In 4 and 6 the bottom row (Ozah, Tokens of Reclamation) sits
+ *  on the window's frame, whose shading lifts the font's fit past exact; a looser font read that OCR agrees with counts
+ *  (owner, 2026-12-06: "Tokens of Reclamation" was never read). */
+const ROWS: Record<number, number> = { 1: 19, 2: 19, 3: 19, 4: 19, 5: 19, 6: 19 }
 
 after(() => stopOcr())
 
@@ -61,6 +62,16 @@ for (const i of [1, 2, 3, 4, 5, 6]) {
     assert.equal(new Set(got.map((r) => r.shown)).size, ROWS[i], `rows read: ${got.map((r) => r.shown).join(', ')}`)
   })
 }
+
+test('the bottom row on the frame is read: Tokens of Reclamation 0 (currency-window-6.png)', { skip: NO_GDI }, async () => {
+  const shot = await readCurrencyShot(readPng(join(SHOTS, 'currency-window-6.png')), (img) => Promise.resolve(atlas === null ? null : readFont(img, atlas)))
+  assert.equal(currencyReadCounts(shot.rows, itemCountKey)['token of reclamation'], 0)
+})
+
+test("the owner's crop of one row is still the window: Tokens of Reclamation 0", { skip: NO_GDI }, async () => {
+  const shot = await readCurrencyShot(readPng(join(SHOTS, 'currency-row-reclamation.png')), (img) => Promise.resolve(atlas === null ? null : readFont(img, atlas)))
+  assert.deepEqual(currencyReadCounts(shot.rows, itemCountKey), { 'token of reclamation': 0 })
+})
 
 test('a picture that is not the currency window reads no rows', async () => {
   const shot = await readCurrencyShot(readPng(join(SHOTS, 'quest-journal-something-fishy.png')), undefined)

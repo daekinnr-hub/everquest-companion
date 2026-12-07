@@ -26,7 +26,7 @@
 
 import type { JSX } from 'react'
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material'
-import type { ConsiderDelta, ConsiderRow, ConsiderSnap } from '@shared/types'
+import type { ConsiderRow, ConsiderSnap } from '@shared/types'
 import { CONSIDER_FACTION_LABEL } from '@shared/logEvents'
 import { mobDropNames, splitMobDrops } from '@shared/mobDrops'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
@@ -37,14 +37,6 @@ import { Tooltip } from '../../lib/Tooltip'
 /** How many rows fit before the strip scrolls, and how many drops one row names. */
 const CONSIDER_STRIP_HEIGHT = 148
 const CONSIDER_DROPS_SHOWN = 3
-
-/** Merge a consider delta: upsert by row id, then re-order newest-first. */
-export function applyConsiderDelta(state: ConsiderSnap, delta: ConsiderDelta): ConsiderSnap {
-  const byId = new Map(state.map((r) => [r.id, r]))
-  for (const row of delta.upserted) byId.set(row.id, row)
-  // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives ConsiderRow. Becomes a view descriptor when the source lands.
-  return [...byId.values()].sort((a, b) => a.ts - b.ts)
-}
 
 /**
  * The MobTarget a considered row opens — everything the log line and the enrichment knew.
