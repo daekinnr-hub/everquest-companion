@@ -7,6 +7,8 @@
 // running, SoW, SoC, Mount level 1, 2, 3, 4, bard speed, and SHD/PAL mount) or something I dunno, or
 // maybe just WALK / RUN / SoW / Mount level 1 / Mount level 4", and "no button though".
 //
+// Then he read each buff's Velocity in game (zoneSize RUN_UPS below): those readings are the tiers.
+//
 // The size is the zone map's drawn extent (MapData.bounds, the game's own maps\*.txt, legend layer
 // excluded); the zone line can sit a little past the last drawn line, so a crossing is "about". The
 // times are for FIXED SPEED TIERS (SPEED_TIERS below, each with its source; MEASURED.md "Movement
@@ -36,28 +38,34 @@ export interface SpeedTier {
 }
 
 /**
- * THE RUN ANCHOR. The game files state movement as a percentage over the base run, never the run itself, so it is
- * measured: the owner's steady /loc pairs on foot read 38.1, 39.9 and 43.3 units a second (Aug 25) and his best mount
- * pair 64.2 (Dec 6, South Karana), and 64.2 / 1.55 = 41.4 is the run the +55% tier implies. MEASURED.md.
+ * THE SPEEDS ARE THE GAME'S OWN "VELOCITY" (owner, 2026-12-06, read off the Stats window with each buff on: "run 39 /
+ * SoW (Jboots) 36% 41 / SoW (Shaman/dru) 55% 46 / SoW (Level 1) 56% 46 / Spirit of Bih'Li 55% (level 5 is 59%) 47
+ * velocity / SoC (Cheetah) 115% velocity 64 / Mounts get from the mount page there are 4 levels"). Velocity is units a
+ * second: run 39 sits in his on-foot /loc pairs (38 to 45) and SoC's 64 is his fastest timed pair (64.2, a chain bridle
+ * across South Karana). It does NOT grow linearly with the buff's percentage (+115% gives 64, not 39 x 2.15 = 84), so
+ * a tier is never derived from a percentage: only a Velocity read in game, or "-". MEASURED.md "Movement speed tiers".
  */
-export const RUN_UPS = 41.4
+export const RUN_UPS = 39
 
-/** A tier `pct` per cent over the run anchor. */
-const over = (pct: number): number => RUN_UPS * (1 + pct / 100)
+const READ = 'Velocity read in game (Stats window), Dec 6, 2026.'
 
 /**
- * The tiers, from the client's spells_us.txt movement effect (SPA 3, base, calc and cap read 2026-12-06) at caster
- * level 50, and the owner's measured mount. A calc of 101 is base + level / 2 and 102 is base + level, each up to the
- * cap. MEASURED.md "Movement speed tiers".
+ * The tiers. Mounts: the eqlwiki Mounts page (2026-12-06) names four speeds by material (horses: rope, leather, silken,
+ * chain; Drogmor drums: small, plain, large, giant) and gives a Velocity only for the fastest (64); the three slower
+ * ones read "Velocity: Unknown" on their item pages, so they show "-" until one is read in game.
  */
 export const SPEED_TIERS: readonly SpeedTier[] = [
-  { key: 'walk', label: 'Walk', ups: null, basis: 'No game file states the walking speed and the log cannot tell a walk from a stop-start run, so it is not shown.' },
-  { key: 'run', label: 'Run', ups: RUN_UPS, basis: `About ${RUN_UPS.toFixed(1)} units a second: measured on foot from /loc lines (38 to 43 a second).` },
-  { key: 'sow', label: 'SoW', ups: over(55), basis: 'Spirit of Wolf: +55% movement (spell file: 30% + level / 2, capped at 55%, so full from level 50).' },
-  { key: 'mount1', label: 'Mount L1', ups: null, basis: "Not known yet: no game file states a mount's speed (a mount spell only summons the horse). Time one with /loc and it can be added." },
-  { key: 'mount4', label: 'Mount L4', ups: 64.2, basis: 'About 64 units a second: the fastest purchasable mount, timed with /loc across South Karana (Dec 6, 2026).' },
-  { key: 'selo', label: "Selo's", ups: over(65), basis: "Selo's Accelerando: +65% movement (spell file: 15% + level, capped at 65%, so full from level 50).", more: true },
-  { key: 'soc', label: 'SoC', ups: over(115), basis: 'Spirit of Cheetah: +115% movement (spell file: 75% + level, capped at 115%). Short duration.', more: true }
+  { key: 'walk', label: 'Walk', ups: null, basis: 'Not known yet: no Velocity has been read while walking. Read the Stats window while walking and it can be added.' },
+  { key: 'run', label: 'Run', ups: RUN_UPS, basis: `Velocity 39 on foot, no buffs. ${READ}` },
+  { key: 'jboots', label: 'JBoots', ups: 41, basis: `Journeyman Boots (+36% movement): Velocity 41. ${READ}`, more: true },
+  { key: 'sow', label: 'SoW', ups: 46, basis: `Spirit of Wolf (+55%, 56% at rank 1): Velocity 46. ${READ}` },
+  { key: 'bihli', label: "Bih'Li", ups: 47, basis: `Spirit of Bih'Li (+55%, 59% at rank 5): Velocity 47. ${READ}`, more: true },
+  { key: 'mount1', label: 'Mount L1', ups: null, basis: 'Very slow mount (rope bridle or small drum): the wiki gives no Velocity for it yet. Read the Stats window while riding one and it can be added.' },
+  { key: 'mount2', label: 'Mount L2', ups: null, basis: 'Slow mount (leather bridle or plain drum): the wiki gives no Velocity for it yet.', more: true },
+  { key: 'mount3', label: 'Mount L3', ups: null, basis: 'Moderate mount (silken bridle, large drum or the Bristly Boar): the wiki gives no Velocity for it yet.', more: true },
+  { key: 'mount4', label: 'Mount L4', ups: 64, basis: 'Fast mount (chain bridle or giant drum): Velocity 64 (eqlwiki Mounts page), and 64.2 a second timed with /loc across South Karana, Dec 6, 2026.' },
+  { key: 'soc', label: 'SoC', ups: 64, basis: `Spirit of Cheetah (+115%, short duration): Velocity 64. ${READ}` },
+  { key: 'selo', label: "Selo's", ups: null, basis: "Selo's: no Velocity has been read with it yet. Read the Stats window with it on and it can be added.", more: true }
 ]
 
 export interface ZoneExtent {
@@ -84,7 +92,7 @@ export function crossingTime(units: number, ups: number | undefined): string | n
   return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** The card's two rows: the five tiers the owner named, and the "more" fold. */
+/** The card's two rows: the tiers the owner named first, and the "more" fold. */
 export const SHORT_TIERS: readonly SpeedTier[] = SPEED_TIERS.filter((t) => t.more === undefined)
 export const MORE_TIERS: readonly SpeedTier[] = SPEED_TIERS.filter((t) => t.more === true)
 

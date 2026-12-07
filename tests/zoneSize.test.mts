@@ -24,22 +24,28 @@ test("a crossing time: 11,506 units at the owner's 63 a second is about 3:03; no
   assert.equal(crossingTime(11506, 0), null)
 })
 
-test('the short row is the five tiers the owner named, in his order; the rest sit in "more"', () => {
-  assert.deepEqual(SHORT_TIERS.map((t) => t.label), ['Walk', 'Run', 'SoW', 'Mount L1', 'Mount L4'])
-  assert.deepEqual(MORE_TIERS.map((t) => t.label), ["Selo's", 'SoC'])
+test('the short row is the tiers the owner named, in order; the rarer ones sit in "more"', () => {
+  assert.deepEqual(SHORT_TIERS.map((t) => t.label), ['Walk', 'Run', 'SoW', 'Mount L1', 'Mount L4', 'SoC'])
+  assert.deepEqual(MORE_TIERS.map((t) => t.label), ['JBoots', "Bih'Li", 'Mount L2', 'Mount L3', "Selo's"])
 })
 
-test('tiers from the spell file agree with the measured anchors: SoW at +55% is the 64.2 mount pair', () => {
-  assert.ok(Math.abs(tier('sow').ups! - 64.17) < 0.05, String(tier('sow').ups))
-  assert.ok(Math.abs(tier('sow').ups! - tier('mount4').ups!) < 0.5, 'the +55% tier and the timed top mount agree')
-  assert.ok(RUN_UPS > 38 && RUN_UPS < 45, 'the run anchor sits inside the measured on-foot pairs (38 to 43)')
-  assert.ok(Math.abs(tier('selo').ups! - RUN_UPS * 1.65) < 0.01)
-  assert.ok(Math.abs(tier('soc').ups! - RUN_UPS * 2.15) < 0.01)
-  assert.equal(crossingTime(11506, tier('run').ups!), '4:38')
+test("the tiers are the owner's Velocity readings (units a second), never a percentage over the run", () => {
+  // owner 2026-12-06: run 39, JBoots +36% 41, SoW +55% 46, Bih'Li 47, SoC +115% 64; the wiki: fast mount Velocity 64
+  assert.equal(RUN_UPS, 39)
+  assert.deepEqual(
+    Object.fromEntries(SPEED_TIERS.filter((t) => t.ups !== null).map((t) => [t.key, t.ups])),
+    { run: 39, jboots: 41, sow: 46, bihli: 47, mount4: 64, soc: 64 }
+  )
+  assert.notEqual(tier('soc').ups, RUN_UPS * 2.15, 'velocity does not grow linearly with the buff (39 x 2.15 = 84)')
+  assert.ok(Math.abs(tier('mount4').ups! - 64.2) < 0.5, 'the fast mount agrees with the 64.2 timed across South Karana')
+  assert.equal(crossingTime(11506, tier('run').ups!), '4:55')
+  assert.equal(crossingTime(11506, tier('sow').ups!), '4:10')
+  assert.equal(crossingTime(11506, tier('mount4').ups!), '3:00')
+  for (const key of ['run', 'jboots', 'sow', 'bihli', 'soc']) assert.match(tier(key).basis, /Velocity \d+/, key)
 })
 
 test('a tier no data answers has no speed, and says why; every tier has a basis', () => {
-  for (const key of ['walk', 'mount1']) {
+  for (const key of ['walk', 'mount1', 'mount2', 'mount3', 'selo']) {
     assert.equal(tier(key).ups, null, key)
     assert.ok(tier(key).basis.length > 20, key)
   }

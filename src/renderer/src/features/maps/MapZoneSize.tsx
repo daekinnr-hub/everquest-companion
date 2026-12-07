@@ -1,7 +1,8 @@
 // maps/MapZoneSize.tsx — the zone's size and how long it takes to cross it (shared/zoneSize.ts), a small card over
 // the map's bottom-left corner. Owner, 2026-12-06: "wow do we know how big each zone is?", AC1: "Sure (mount
 // speed, walk speed, run speed)", then fixed tiers: "maybe just WALK / RUN / SoW / Mount level 1 / Mount level 4",
-// "no button though". No controls: the tiers, a "more" fold, and the player's own fastest /loc pair.
+// "no button though". No controls: the tiers (the game's own Velocity, read in game), a "more" fold, and the player's
+// own fastest /loc pair.
 
 import { useState, type JSX } from 'react'
 import { Box, Typography } from '@mui/material'
@@ -15,7 +16,7 @@ const fmt = (n: number): string => Math.round(n).toLocaleString('en-US')
 function Tier({ tier, long }: { tier: SpeedTier; long: number }): JSX.Element {
   const t = tier.ups === null ? null : crossingTime(long, tier.ups)
   return (
-    <Tooltip title={tier.ups === null ? tier.basis : `Estimate. ${tier.basis}`}>
+    <Tooltip title={tier.basis}>
       <span data-testid={`maps-zone-size-${tier.key}`}>
         {tier.label} {t ?? '-'}
       </span>
