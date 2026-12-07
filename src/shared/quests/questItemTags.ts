@@ -62,5 +62,6 @@ export function questItemSourceLine(info: QuestItemInfo | undefined): string {
   const row = info.sources.find((s) => s.kind === kind)
   const from = row?.from ?? (kind === 'crafted' ? info.recipe?.tradeskill : undefined)
   const more = questItemSourceCount(info, kind) - 1
-  return QUEST_ITEM_TAG_LABEL[kind] + (from ? ' · ' + from : '') + (from && more > 0 ? ` +${more}` : '')
+  // "· 123 more", never "+123": the owner read "+123" as 123 looted (2026-12-06)
+  return QUEST_ITEM_TAG_LABEL[kind] + (from ? ' · ' + from : '') + (from && more > 0 ? ` · ${String(more)} more` : '')
 }
