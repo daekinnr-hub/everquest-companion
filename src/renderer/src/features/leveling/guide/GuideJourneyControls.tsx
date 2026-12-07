@@ -2,7 +2,17 @@ import type { JSX } from 'react'
 import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import type { GuideJourneyState } from './useGuideJourney'
 import { useJourneyRestart } from './useJourneyRestart'
-import { formatDateTime } from '../../../lib/formatDate'
+import { formatDate, formatDateTime } from '../../../lib/formatDate'
+import { GameCommand } from '../../../lib/GameCommand'
+import type { GuideJourney } from '@shared/guideJourney'
+
+/** The run's trio, and when it is carried from the last stretch that named all three, when that was
+ *  and how to confirm it (owner, 2026-12-06: "ask them to do /who or use the last indication"). */
+function RunTrio({ run }: { run: GuideJourney }): JSX.Element {
+  const trio = run.classes.join(' / ')
+  if (run.lastSeen === undefined) return <>{trio}</>
+  return <span data-testid="guide-run-last-seen">{trio} (last seen {formatDate(run.lastSeen)}; type <GameCommand cmd="/who" /> to confirm)</span>
+}
 
 /** "Current trio & journey": one checkbox, one Start run, and the time the cells show. */
 export default function GuideJourneyControls({ journey }: { journey: GuideJourneyState }): JSX.Element {
@@ -19,10 +29,13 @@ export default function GuideJourneyControls({ journey }: { journey: GuideJourne
         <Button size="small" variant="outlined" disabled={run === null} onClick={restart.request} data-testid="guide-start-run">Start run</Button>
       </Stack>
       {!journey.enabled ? null : run === null ? (
-        <Typography variant="body2" color="text.secondary">The current trio is not fully known. Confirm your three classes in Profiles to find or start a run.</Typography>
+        // the app's standard ask (NewAtLevelPanel's words): a /who on yourself, or a Profile correction
+        <Typography variant="body2" color="text.secondary" data-testid="guide-run-unknown">
+          Your class loadout isn&apos;t known yet - a <GameCommand cmd="/who" /> on yourself, or a correction on the Profile tab, and Start run turns on.
+        </Typography>
       ) : (
         <Typography variant="body2" color="text.secondary" data-testid="guide-run-start">
-          {run.classes.join(' / ')}: {run.startTs === null ? 'No recorded level-up found for this run. Start run to track from now.' :
+          <RunTrio run={run} />: {run.startTs === null ? 'No recorded level-up found for this run. Start run to track from now.' :
             `${run.source === 'manual' ? 'Started' : 'Recorded'} from ${formatDateTime(run.startTs)}${run.startLevel === null ? '' : ` at level ${String(run.startLevel)}`}.`}
         </Typography>
       )}
