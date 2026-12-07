@@ -12,11 +12,13 @@
 import { useDeferredValue, useMemo, useState, type JSX } from 'react'
 import { Box, Button, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 import ForumIcon from '@mui/icons-material/Forum'
-import { CHAT_MODULE, chatKeyCounts, chatSearchText, filterChat, type ChatRow, type ChatSnap } from '@shared/chat'
+import { CHAT_MODULE, chatKeyCounts, chatSearchText, filterChat, isMine, type ChatRow, type ChatSnap } from '@shared/chat'
+import { filterMentions, isNameKind, mentionCounts, readMentionKinds, youPattern, type MentionKind } from '@shared/chatMentions'
+import type { CharacterSnap } from '@shared/types'
 import { withoutNoise } from '@shared/chatNoise'
 import { dockRoom } from '@shared/dockPanel'
 import { sortByColumn, TABLE_SORT_KEYS } from '@shared/tableSort'
-import { useHeldModule } from '../../lib/useModule'
+import { useHeldModule, useModule } from '../../lib/useModule'
 import { SearchField } from '../../lib/SearchField'
 import { normalizeQuery } from '../../lib/search'
 import { ClearFilters } from '../../lib/ClearFilters'
@@ -33,8 +35,14 @@ import { useChatNoise, useChatPanel, useChatProfanity } from './chatPrefs'
 import { useChatSource } from './useChatSource'
 import { ChatColorsContext, useChatColorsFromGame } from './useChatColors'
 import { ChatSourcePicker } from './ChatSourcePicker'
+import { ChatMentionContext } from './chatMentionContext'
+import { QuickFilterChips } from './QuickFilterChips'
+import { useChatNameBits } from './useChatMentions'
 
 const NO_HIDDEN: string[] = []
+const NO_KINDS: MentionKind[] = []
+
+const ROW_LABEL_SX = { color: 'text.secondary', minWidth: 92, flexShrink: 0, pt: 0.25 } as const
 const NO_ROWS: ChatRow[] = []
 
 function ChannelChips({ counts, hidden, onHidden }: { counts: readonly { key: string; label: string; count: number }[]; hidden: readonly string[]; onHidden: (next: string[]) => void }): JSX.Element {
@@ -75,6 +83,10 @@ export default function ChatView(): JSX.Element {
   const [who, setWho] = useFilterState('chat', 'who', '')
   const [source, setSource] = useFilterState('chat', 'source', 'live')
   const [hideMine, setHideMine] = useFilterState('chat', 'mine', false)
+  const [quickRaw, setQuick] = useFilterState<MentionKind[]>('chat', 'quick', NO_KINDS)
+  const quick = useMemo(() => readMentionKinds(quickRaw), [quickRaw])
+  const character = useModule<CharacterSnap>('character')?.character
+  const you = useMemo(() => youPattern(character?.name), [character?.name])
   const colors = useChatColorsFromGame()
   const sort = useColumnSort(TABLE_SORT_KEYS.chat, CHAT_SORT)
   const deferredQ = normalizeQuery(useDeferredValue(query))
@@ -84,16 +96,28 @@ export default function ChatView(): JSX.Element {
   const quiet = useMemo(() => withoutNoise(all, rules), [all, rules])
   const texts = useMemo(() => quiet.rows.map(chatSearchText), [quiet])
   const counts = useMemo(() => chatKeyCounts(quiet.rows), [quiet])
+  // the selection before the quick filters: what their counts are counted over
+  const base = useMemo(() => filterChat(quiet.rows, texts, { hidden, q: deferredQ, who, hideMine }), [quiet, texts, hidden, deferredQ, who, hideMine])
+  const baseRows = useMemo(() => base.map((r) => ({ row: r, m: r.m, mine: isMine(r) })), [base])
+  const baseTexts = useMemo(() => base.map((r) => r.m), [base])
+  // the name chips ask main only once one of them is on (useChatMentions.ts)
+  const nameAsked = quick.some(isNameKind)
+  const names = useChatNameBits(baseTexts, nameAsked)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `names.version` is the signal that main's answers landed
+  const mention = useMemo(() => mentionCounts(baseRows, names.bitsOf, you), [baseRows, you, names.version])
   const shown = useMemo(() => {
-    const kept = filterChat(quiet.rows, texts, { hidden, q: deferredQ, who, hideMine })
+    const kept = filterMentions(baseRows, quick, names.bitsOf, you).map((x) => x.row)
     return sortByColumn(kept, sort.sort, chatValue, chatTie)
-  }, [quiet, texts, hidden, deferredQ, who, hideMine, sort.sort])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names.version` is the signal that main's answers landed
+  }, [baseRows, quick, you, names.version, sort.sort])
+  const marks = useMemo(() => ({ active: new Set(quick), you }), [quick, you])
 
   const wide = useDockWide()
   const room = panel.open ? dockRoom(panel.layout, wide, window.innerWidth) : 0
 
   return (
     <ChatColorsContext.Provider value={colors}>
+    <ChatMentionContext.Provider value={marks}>
     <ChatItemOpen.Provider value={setItem}>
       <Box sx={{ pr: `${String(room)}px` }} data-testid="chat-view">
         {/* the picker, the search, the filters and the chips stay at the top while the page scrolls (owner,
@@ -128,9 +152,16 @@ export default function ChatView(): JSX.Element {
             {snap === null ? 'Reading your log…' : `${shown.length.toLocaleString()} of ${quiet.rows.length.toLocaleString()} messages`}
           </Typography>
         </Stack>
-        <Box sx={{ mb: 1 }}>
+        {/* labelled rows (owner, 2026-12-06: "Channels: (Tells: 0) (Group 0) etc.... Quick Filters: (Mentions Item)
+            (Mentions NPC) (Mentions Zone) etc?") */}
+        <Stack direction="row" useFlexGap spacing={1} sx={{ mb: 0.75, alignItems: 'flex-start' }}>
+          <Typography variant="caption" sx={ROW_LABEL_SX}>Channels:</Typography>
           <ChannelChips counts={counts} hidden={hidden} onHidden={setHidden} />
-        </Box>
+        </Stack>
+        <Stack direction="row" useFlexGap spacing={1} sx={{ mb: 1, alignItems: 'flex-start' }}>
+          <Typography variant="caption" sx={ROW_LABEL_SX}>Quick filters:</Typography>
+          <QuickFilterChips on={quick} onChange={(k) => setQuick(readMentionKinds(k))} counts={mention.counts} unanswered={nameAsked ? mention.unanswered : null} />
+        </Stack>
         </Box>
         <ChatTable rows={shown} sort={sort} q={deferredQ} clean={clean} onWho={setWho} />
         {panel.open && <ChatTellsPanel rows={quiet.rows} keys={counts} prefs={panel} onPrefs={setPanel} clean={clean} />}
@@ -138,6 +169,7 @@ export default function ChatView(): JSX.Element {
         {item !== null && <ItemDrillDown item={item} onClose={() => setItem(null)} />}
       </Box>
     </ChatItemOpen.Provider>
+    </ChatMentionContext.Provider>
     </ChatColorsContext.Provider>
   )
 }

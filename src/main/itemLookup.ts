@@ -138,6 +138,12 @@ export function itemDb(): Map<string, ItemDbEntry> {
 
 let itemTextIdx: ItemTextIndex | null = null
 
+/** The item-name index the Chat tab's links and its "Mentions item" filter share (main/chatMentions.ts): built once. */
+export function itemTextIndex(): ItemTextIndex {
+  itemTextIdx ??= buildItemTextIndex(Object.values(itemDbRecords()).map((e) => e.page))
+  return itemTextIdx
+}
+
 /** At most this many texts per ask, and this many characters of each: a window's visible rows, never a history. */
 const TEXT_ASK_MAX = 200
 const TEXT_MAX_CHARS = 2000
@@ -149,8 +155,7 @@ const TEXT_MAX_CHARS = 2000
  */
 export function itemSpansInTexts(texts: unknown): ItemSpan[][] {
   if (!Array.isArray(texts)) return []
-  itemTextIdx ??= buildItemTextIndex(Object.values(itemDbRecords()).map((e) => e.page))
-  const idx = itemTextIdx
+  const idx = itemTextIndex()
   return texts.slice(0, TEXT_ASK_MAX).map((t) => (typeof t === 'string' ? findItemSpans(t.slice(0, TEXT_MAX_CHARS), idx) : []))
 }
 

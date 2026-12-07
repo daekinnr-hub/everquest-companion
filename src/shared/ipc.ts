@@ -631,6 +631,12 @@ export const IPC = {
   // renderer -> main: the item names inside each of the given texts (the Chat tab's links, only for the rows it is
   // drawing; at most 200 texts of 2,000 characters). Returns ItemSpan[][] (shared/itemTextMatch.ts), one list per text.
   itemsInText: 'items:inText',
+  // renderer -> main: the Chat tab's quick filters (main/chatMentions.ts). `chatMentionBits`: the name bits
+  // (shared/chatMentions.ts NAME_BIT: item, NPC, zone) of each text, at most 2,000 texts a call (the renderer walks a
+  // history in chunks, only while a name chip needs it). `chatMentionSpans`: the NPC and zone names in each of the
+  // texts on screen (at most 200), for the highlight.
+  chatMentionBits: 'chat:mentionBits',
+  chatMentionSpans: 'chat:mentionSpans',
   // renderer -> main: the Tradeskills section's recipe book: every wiki recipe (tradeskill,
   // trivial, container, yield, materials) and where each material drops or is foraged, off the
   // committed item database. Returns TradeskillBookPayload (shared/tradeskillBook.ts). Built on
