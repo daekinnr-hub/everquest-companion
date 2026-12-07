@@ -9,13 +9,8 @@
 // predicate is the shape-version guard `useModule` documents (shared/kills.ts's precedent): a
 // window still running against a restarted main re-hydrates instead of merging across shapes.
 
-import { EMPTY_SPELL_SETS, type SpellSetsDelta, type SpellSetsSnap } from '@shared/spellSets'
+import { EMPTY_SPELL_SETS, type SpellSetsSnap } from '@shared/spellSets'
 import { useModule } from '../../lib/useModule'
-
-/** The delta IS the state. Kept as a named function so the hook's contract reads at the seam. */
-export function applySpellSetsDelta(_state: SpellSetsSnap, delta: SpellSetsDelta): SpellSetsSnap {
-  return delta
-}
 
 /** Never null — an un-hydrated panel makes no claim about any gem, which is the honest state. */
 export function useSpellSets(): SpellSetsSnap {

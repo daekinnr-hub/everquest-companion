@@ -130,7 +130,10 @@ async function signedInPlayer(): Promise<void> {
     })
     check('…on a bar ending in sent / total, idle between Send runs', (bar.state === 'idle' || bar.state === 'done') && /^3 \/ [\d,]+ \(\d+%\)$/.test(bar.count), JSON.stringify(bar))
     await page.click('[data-testid="drop-obs-kept-toggle"]')
-    await page.waitForTimeout(1500)
+    // the list opens on the click's re-render: wait for its line rather than a fixed 1.5 s (code-health review, 2026-12-06)
+    await page
+      .waitForFunction(() => (document.querySelector('[data-testid="drop-obs-status"]')?.textContent ?? '').includes('Bone Chips from a skeleton'), undefined, { timeout: 10_000 })
+      .catch(() => undefined)
     const after = await readCard(page)
     check('the reports the wiki did not take open as a list, with a reason in words', after.status.includes('Bone Chips from a skeleton') && after.status.includes('already reported with different details'), after.status)
     await page.click('text=Change')

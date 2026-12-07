@@ -796,9 +796,6 @@ export interface ConsiderRow {
 
 /** consider module. Delta = the rows that changed (new cons + landed enrichment). */
 export type ConsiderSnap = ConsiderRow[]
-export interface ConsiderDelta {
-  upserted: ConsiderRow[]
-}
 
 // ----- Raid targets (bosses) -----
 
@@ -825,13 +822,6 @@ export interface BossData {
 // Each built-in module has a Snap (full hydration state) and a Delta (the
 // increment applied by useModule). Kept here because preload + renderer both
 // need them and shared/types.ts is the one place all three layers import from.
-
-/** Payload of the generic `module:delta` push. */
-export interface ModuleDelta<Delta = unknown> {
-  moduleId: string
-  seq: number
-  delta: Delta
-}
 
 /** Payload of the generic `module:getSnapshot` reply. */
 export interface ModuleSnapshot<Snap = unknown> {
@@ -884,15 +874,9 @@ export const MODULE_WORLD_CHANGED = '*'
 
 /** loot module. Delta = loot rows appended since the last flush. */
 export type LootSnap = LootEvent[]
-export interface LootDelta {
-  appended: LootEvent[]
-}
 
 /** turnins module. Delta = turn-ins appended since the last flush. */
 export type TurnInSnap = TurnInEvent[]
-export interface TurnInDelta {
-  appended: TurnInEvent[]
-}
 
 // classUnlocks module (JOS-148). Defined in ./classUnlocks beside the record itself and the
 // argument for its shape, on the `kills.ts` precedent — this file is at its line budget.
@@ -900,7 +884,7 @@ export type { ClassUnlockDelta, ClassUnlockRecord, ClassUnlockSnap } from './cla
 
 // kills module. Snapshot = the map + its shape version; delta = the per-mob entries that
 // changed, each REPLACING its mob wholesale. Defined in ./kills beside the record itself.
-export type { KillsSnap, KillsDelta } from './kills'
+export type { KillsSnap } from './kills'
 
 /** leveling module: levels + AA gains + AA spends. */
 export interface LevelingSnap {
@@ -914,14 +898,6 @@ export interface LevelingSnap {
    *  archived segment older than the field. */
   aaList?: AaListRun | null
   /** Every name seen in `You activate X.`, AA or not; absent as `aaList` is. */
-  aaActivations?: AaActivation[]
-}
-export interface LevelingDelta {
-  levels: LevelEvent[]
-  aaGains: AAEvent[]
-  aaSpends: AASpendEvent[]
-  aaPotions: AAPotionEvent[]
-  aaList?: AaListRun | null
   aaActivations?: AaActivation[]
 }
 
@@ -950,9 +926,6 @@ export interface ItemTierRow {
 }
 /** kills-style map transport: full map to hydrate, changed rows as the delta. */
 export type ItemTiersSnap = Record<string, ItemTierRow>
-export interface ItemTiersDelta {
-  changed: ItemTiersSnap
-}
 
 // ----- Event feed / event-log overlay (Task #59) -----
 //
@@ -1028,9 +1001,6 @@ export interface FeedEvent {
 
 /** eventFeed module. Delta = feed entries appended since the last flush. */
 export type FeedSnap = FeedEvent[]
-export interface FeedDelta {
-  appended: FeedEvent[]
-}
 
 /**
  * What the RENDERER may report into the feed over `feed:report` (main owns ids + the ring).

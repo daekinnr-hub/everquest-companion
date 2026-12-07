@@ -193,16 +193,6 @@ export interface KillsSnap {
   mobs: KillMap
 }
 
-/**
- * kills module delta: the per-mob entries that changed, stamped with the shape version.
- * A changed entry REPLACES its mob wholesale — entries are never merged field-by-field, so a
- * mob's tiers map can only ever be the one main just wrote.
- */
-export interface KillsDelta {
-  v: number
-  changed: KillMap
-}
-
 /** The five derived scalars of a KillInfo, folded from its per-tier runs. */
 export function killTotals(tiers: Record<number, KillTierRun>): {
   count: number
@@ -271,15 +261,6 @@ export function addTierRun(into: Record<number, KillTierRun>, tier: number, run:
   prev.lastCreditedTs = Math.max(prev.lastCreditedTs, run.lastCreditedTs)
 }
 
-/**
- * True when a delta was written by a main process using a DIFFERENT kill-record shape than
- * the baseline the renderer is holding. Merging across that boundary is what leaves stale
- * narrow entries alive, so the caller re-hydrates instead (see KILLS_SHAPE_VERSION).
- */
-export function killsBaselineStale(state: KillsSnap, delta: KillsDelta): boolean {
-  return state.v !== delta.v
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // THE JOIN — reading a mob's kills BY NAME (JOS-350)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -346,15 +327,4 @@ export function withKillZones(a: KillInfo, b: KillInfo): { zones?: Record<string
  */
 export function killsFor(index: KillMap, name: string): KillInfo | undefined {
   return index[mobKey(name)]
-}
-
-/**
- * Apply a kills delta to a baseline. Per-mob WHOLESALE replacement: a changed mob's entry is
- * the one main just wrote, never a field-wise merge of old and new. On a shape mismatch the
- * stale baseline is dropped rather than merged forward (the caller should also re-hydrate;
- * `killsBaselineStale` is the predicate for that).
- */
-export function mergeKillsDelta(state: KillsSnap, delta: KillsDelta): KillsSnap {
-  if (killsBaselineStale(state, delta)) return { v: delta.v, mobs: { ...delta.changed } }
-  return { v: state.v, mobs: { ...state.mobs, ...delta.changed } }
 }
