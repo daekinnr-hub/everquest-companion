@@ -21,7 +21,7 @@
 // one derived projection of it.
 
 import { findOutputFile, inventoryHeldCounts, loadInventoryDump } from '../outputs'
-import { heldCountsFromDump } from '../../shared/outputs/inventory'
+import { flattenStorageSnapshots, mergeStorageSnapshots, type StorageSnapshots } from '../../shared/outputs/storageSnapshots'
 import { resolveInventoryBaseline, storagesCoveredBy } from '../../shared/outputs/baseline'
 import type { InventorySource } from '../../shared/outputs/baseline'
 import type { HeldCounts } from '../../shared/types'
@@ -40,7 +40,11 @@ export function parseInventoryText(text: string): HeldCounts {
 
 export interface InventoryLoadResult {
   path: string
+  /** every storage's counts summed: this dump's storages, plus the ones it left out from the newest dump that saw
+   *  them (field exports, owner 2026-12-06; shared/outputs/storageSnapshots.ts) */
   counts: HeldCounts
+  /** the per-storage counts behind `counts`, persisted as `ProgressState.inventoryStorages` */
+  storages: StorageSnapshots
   loadedAt: string
   /** Exactly what gets persisted as `ProgressState.inventorySource` — path, mtime, baseline. */
   source: InventorySource
@@ -81,8 +85,10 @@ export function loadInventory(
   characterName?: string,
   server?: string,
   writtenAt: (file: string) => number | null = () => null,
-  now: () => number = Date.now
+  opts: { now?: () => number; prev?: StorageSnapshots } = {}
 ): InventoryLoadResult | null {
+  const now = opts.now ?? Date.now
+  const prev = opts.prev
   const loaded = loadInventoryDump(characterName, server)
   if (!loaded) return null
   const baseline = resolveInventoryBaseline(loaded.path, loaded.loadedAt, writtenAt)
@@ -100,9 +106,14 @@ export function loadInventory(
     // that later sank the reset, JOS-141).
     storagesCovered: storagesCoveredBy(loaded.dump)
   }
+  // FIELD EXPORTS (owner, 2026-12-06: "if someone does outputfile inventory without their bank open, we should not
+  // penalize them and REMOVE items from their possession that are in their bank"): the storages this dump has rows for
+  // replace the stored ones, every other storage keeps the newest dump that saw it.
+  const storages = mergeStorageSnapshots(prev, loaded.dump, source.generatedAt ?? source.readAt ?? now())
   return {
     path: loaded.path,
-    counts: heldCountsFromDump(loaded.dump),
+    counts: flattenStorageSnapshots(storages),
+    storages,
     loadedAt: loaded.loadedAt,
     source
   }

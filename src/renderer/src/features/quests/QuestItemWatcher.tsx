@@ -75,6 +75,8 @@ interface Needs {
   epic: EpicKeepIndex
   held: Readonly<Record<string, number>>
   aliases: ReadonlyMap<string, readonly string[]>
+  /** the count source reads the export and tracks forward from it: a looted count is the log's until the next export */
+  sinceExport: boolean
 }
 
 /** The character the lines belong to (`name|server`), read when a line is written. */
@@ -82,7 +84,7 @@ let who: string | undefined
 let seq = 0
 
 function warn(ev: QuestItemEvent, needs: Needs): void {
-  const w = questItemWarning(ev, itemNeedOf(ev.item, needs.plan, needs.epic, needs))
+  const w = questItemWarning(ev, itemNeedOf(ev.item, needs.plan, needs.epic, needs), { sinceExport: needs.sinceExport })
   if (w === null) return
   // The Alerts tab's switch is the warning's off switch: with no enabled alert, no line either.
   const alert = questItemAlertFor(currentDefs(), w.signal)
@@ -135,7 +137,7 @@ function needsFor(events: readonly QuestItemEvent[], data: QuestTabData, x: Need
   const evidence = questEvidenceOf({ loot: x.loot ?? NO_LOOT, progress: x.progress, countSource: x.countSource, turnIns: x.turnIns, sales: x.sales, factionRows: factionRowsNow() })
   const rg = keys.some(inPlan) ? planRouteGraph(data, progress, evidence) : null
   const plan = rg === null ? NO_NEEDS : questPlanItemNeeds(rg.graph, rg.plan ?? [], data.items, questCountKey)
-  return { plan, epic, held: evidence.held, aliases }
+  return { plan, epic, held: evidence.held, aliases, sinceExport: x.countSource === 'inventory' }
 }
 
 /** New rows of a list, each handed on once, read from where the last look stopped. */

@@ -80,13 +80,22 @@ function DispositionChip({ disposition }: { disposition?: LootDisposition }): JS
  * export named it, rendering a dash where that count goes, would be the app declining to repeat
  * its own evidence.
  */
-const InventoryEstimate = memo(function InventoryEstimate({ n }: { n: number }): JSX.Element {
+/** The held cell's count, and how much of it arrived after the export (an export-only row: none). */
+function estimateOf(g: { invOnly?: boolean; owned?: number }, inv: InventoryRow | undefined): { n: number; since: number } {
+  if (g.invOnly === true) return { n: g.owned ?? 0, since: 0 }
+  return { n: inv?.net ?? 0, since: inv?.sinceExport ?? 0 }
+}
+
+const InventoryEstimate = memo(function InventoryEstimate({ n, since = 0 }: { n: number; since?: number }): JSX.Element {
   if (n <= 0) return <Box component="span" sx={{ color: 'text.disabled' }}>-</Box>
+  // part of it arrived after the inventory export: counted from the log until the next one (owner, 2026-12-06)
+  const title = since > 0 ? `${String(since)} of these since your inventory export: counted from your log until you type /outputfile inventory` : undefined
   return (
     <TagChip
       variant="outlined"
-      label={`~${n}`}
-      sx={{ color: 'text.secondary' }}
+      label={since > 0 ? `~${n} · since export` : `~${n}`}
+      title={title}
+      sx={{ color: since > 0 ? 'warning.main' : 'text.secondary' }}
     />
   )
 })
@@ -151,7 +160,7 @@ export const GroupedRow = memo(function GroupedRow({
         {g.invOnly ? '-' : g.count}
       </TableCell>
       <TableCell align="right">
-        <InventoryEstimate n={g.invOnly ? (g.owned ?? 0) : (inv?.net ?? 0)} />
+        <InventoryEstimate {...estimateOf(g, inv)} />
       </TableCell>
       <TableCell sx={{ color: 'text.secondary' }}>{g.topSource ?? '-'}</TableCell>
       <TableCell align="right" sx={{ color: 'text.secondary' }}>

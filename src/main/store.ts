@@ -19,6 +19,7 @@ import type {
 } from '../shared/types'
 import { clampBgAlpha, clampTextScale } from '../shared/types'
 import type { InventorySource } from '../shared/outputs/baseline'
+import type { StorageSnapshots } from '../shared/outputs/storageSnapshots'
 // The turn-in ledger's write rule (JOS-131). Shared with the renderer so "what a stored turn-in
 // list may contain" has ONE definition on both sides of the IPC.
 import { applyTurnIns } from '../shared/questTurnIns'
@@ -232,12 +233,8 @@ export function batchStore<R>(fn: () => R): R {
   return store.batch(fn)
 }
 
-export function setInventory(
-  charId: string,
-  counts: HeldCounts,
-  source: InventorySource
-): ProgressState {
-  return setProgress(charId, { ...getProgress(charId), inventory: counts, inventorySource: source })
+export function setInventory(charId: string, counts: HeldCounts, source: InventorySource, storages?: StorageSnapshots): ProgressState {
+  return setProgress(charId, { ...getProgress(charId), inventory: counts, inventorySource: source, ...(storages ? { inventoryStorages: storages } : {}) })
 }
 
 // The achievements dump's write pair (JOS-429) is `./storeAchievements.ts` — a split-out accessor,

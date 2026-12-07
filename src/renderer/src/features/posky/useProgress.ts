@@ -5,6 +5,7 @@ import type {
   LootEvent,
   LootSnap,
   PoskyQuest,
+  ProgressionSnap,
   ProgressState,
   TurnInEvent,
   TurnInSnap
@@ -39,6 +40,7 @@ import { useTurnInActions, type TurnInActions } from './turnInActions'
 // turns a stored list into the counting path's inputs is shared with main's store, so the two
 // cannot disagree about what a statement is.
 import { itemOverridesByKey } from '../../../../shared/itemOverrides'
+import { CRAFTING_MODULE, type CraftingSnap } from '../../../../shared/crafting'
 
 const EMPTY_LOOT: LootEvent[] = []
 
@@ -451,6 +453,9 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
   // One pick per window (useCountSource.ts), so every instance of this hook follows the tab's.
   const countSource = useCountSource()
   const loot = useModule<LootSnap>('loot')
+  // what reached the bags with no loot line, counted after the export (tracking between exports, 2026-12-06)
+  const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
+  const progression = useModule<ProgressionSnap>('progression')
   const lootHistory = loot ?? EMPTY_LOOT
   const ledger = useTurnInLedger(progress, setProgress, { onQuestComplete: opts?.onQuestComplete, persist: false })
 
@@ -484,7 +489,8 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
     turnIns: ledger.turnIns,
     detectedTurnIns: ledger.detected,
     trades: ledger.trades,
-    overrides: itemOverrides
+    overrides: itemOverrides,
+    acquired: { crafting, arrivals: progression }
   })
 
   return {

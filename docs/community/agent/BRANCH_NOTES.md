@@ -2341,6 +2341,30 @@ Laws
   `killedBy` + `wants` ("Killed by you (seen in your log), but Blazing Wand is not in your inventory export: ...");
   nothing seen -> evidence `wants` ("Done once Blazing Wand is in your inventory export, ..."). `questNodeLog` reads
   `killedBy` before a `kids` why (a todo node may turn ready). A kill that is the point and a trigger kill: unchanged.
+- TRACKING BETWEEN EXPORTS (owner 2026-12-06, later the same day, SUPERSEDES "loot after it counts once the player
+  exports again" below: "i feel like it should attempt to track from inventory export to next one, what if someone forgets
+  to run it, are we reminding them?"). Under `inventory` a non-currency row is the export PLUS what the log shows arriving
+  after it (loot; and with no loot line: progression's given/placed/parcel/currency-bought arrivals, the crafting
+  module's newest purchase and newest combine, a floor), less the hand-ins, destroys and sales after it; the next export
+  resets the base. `reconcile.ts invSinceFor` gives `inventory` the `lootSinceDump` window; `heldItemsOf` adds
+  `acquiredCountsAfter` (shared/outputs/heldExport.ts) to it under `inventory` only. The row carries `sinceExport` (the
+  arriving part), so the Loot ledger chip reads "~1 · since export", the Quests caption "plus 1 since (counted from your
+  log until you type /outputfile inventory)", and the Keep line "Keep: Heart of Frost, 1 of 1 (since export)" (its full
+  line says to export). `heldFromRows` under `'only'` files a `sinceExport` row under the export witness, so it owes only
+  the hand-ins AFTER the export, never older ones. No export at all: no base, nothing tracked (a loot alone still waits).
+- FIELD EXPORTS (owner 2026-12-06: "if someone does outputfile inventory without their bank open, we should not penalize
+  them and REMOVE items from their possession that are in their bank. That way they can do 'field' exports whenever, and
+  a full bank one later."). `ProgressState.inventoryStorages` holds counts per storage (carried = worn, bags, keyrings;
+  bank; shared bank; tradeskill depot; Dragon's Hoard, read by its `Hoard N` row name), each from the newest export that
+  had rows for it (an `Empty` row counts: an empty bank is real), with that export's time; `inventory` is their sum
+  (shared/outputs/storageSnapshots.ts, merged in `loadInventory`). Cost, accepted: an item moved from a carried-over
+  storage into the bags between two exports counts twice until a full export (reads high, never low).
+- THE EXPORTS BUTTON (owner 2026-12-06: "Not on EVERY tab, but i mean, maybe a button to some sort of 'extraction
+  commands' up top?"). components/ExportsMenu.tsx, beside Overlay in the title bar: each `/outputfile` kind the app reads
+  (`supported`), its file's age and a copy button; the inventory row adds the windows to open, what arrived since, and
+  each storage a field export left out ("Bank last seen 2 days ago"). A warning dot when quest items (`isQuestItem`, the
+  Sky notice's filter) arrived after the export, none is loaded, or it is over 12 h old (`INVENTORY_EXPORT_OLD_MS`).
+  Words: shared/outputs/exportsSummary.ts. The in-page notices stay, now "counted from your log for now".
 - HELD COUNTS COME FROM THE EXPORT (owner 2026-12-06: "only show what's in the outputfile inventory"). The default
   count source is `inventory` (countSource.ts; a stored `both` moves once, `eq.countSource.exportDefault`), so the Sky
   and Quests tabs' one number is the export less what the log shows handed in, destroyed or sold after it. A

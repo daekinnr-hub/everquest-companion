@@ -5,7 +5,8 @@
 // an item leaves: traded, dropped, sold by hand), "we just need to make sure it's obvious they need to
 // run that command (with the bank open, and with the dragon hoard and tradeskill depot open)". So a
 // screen whose numbers read the export says, in a warning, when there is none and when the log shows
-// items looted after it (they count once the player exports again). There is still no age threshold
+// items looted after it (counted from the log until the next export, owner 2026-12-06: "it should attempt to track
+// from inventory export to next one"). There is still no age threshold
 // (lib/outputFreshness.ts: the game defines none); loot after the export is the fact that makes it old.
 
 import type { LootEvent } from '../types'
@@ -54,6 +55,40 @@ export function acquiredFromCrafting(snap: CraftingSnap | null | undefined, arri
     const item = arrivals?.gotItem?.[i]
     if (item !== undefined) out.push({ item, ts })
   })
+  return out
+}
+
+/**
+ * HOW MANY OF EACH ITEM REACHED YOUR BAGS AFTER THE EXPORT WITHOUT A LOOT LINE (owner, 2026-12-06: "it should attempt to
+ * track from inventory export to next one"), by counting key: progression's arrival lines after `at`, each with its
+ * count (given, placed in your inventory, a parcel, bought with a currency), and the crafting module's newest purchase
+ * (its quantity) and newest combine (one) when they fall after `at`. The crafting module keeps only the newest of each
+ * per item, so those two are a floor, never more than the log shows. A currency item is left to its own rules.
+ */
+export function acquiredCountsAfter(x: {
+  snap: CraftingSnap | null | undefined
+  arrivals: ArrivalColumns | null | undefined
+  at: number | null
+  key: (item: string) => string
+  skip?: (item: string) => boolean
+}): Record<string, number> {
+  const { snap, arrivals, at, key } = x
+  const skip = x.skip ?? ((): boolean => false)
+  const out: Record<string, number> = {}
+  if (at === null) return out
+  const add = (item: string | undefined, n: number): void => {
+    if (item === undefined || item === '' || n <= 0 || skip(item)) return
+    const k = key(item)
+    out[k] = (out[k] ?? 0) + n
+  }
+  const got = arrivals?.gotTs ?? []
+  got.forEach((ts, i) => {
+    if (ts > at) add(arrivals?.gotItem?.[i], arrivals?.gotCount?.[i] ?? 1)
+  })
+  if (snap != null) {
+    for (const b of snap.bought) if (b.ts > at) add(b.item, b.lastQty > 0 ? b.lastQty : 1)
+    for (const r of snap.items) if (r.made > 0 && r.lastTs > at) add(r.item, 1)
+  }
   return out
 }
 
@@ -116,8 +151,8 @@ export function heldExportWords(state: HeldExportState, lootedSince: readonly st
   if (state === 'looted-since') {
     const n = lootedSince.length
     return {
-      title: `New since your inventory export${age === '' ? '' : ` (${age})`}: not counted yet`,
-      body: `${namesLine(lootedSince)} ${n === 1 ? 'counts' : 'count'} once you type ${INVENTORY_EXPORT_COMMAND} again, with ${INVENTORY_EXPORT_WINDOWS} open.`
+      title: `New since your inventory export${age === '' ? '' : ` (${age})`}: counted from your log for now`,
+      body: `${namesLine(lootedSince)} ${n === 1 ? 'is' : 'are'} counted from your log until you type ${INVENTORY_EXPORT_COMMAND} again, with ${INVENTORY_EXPORT_WINDOWS} open.`
     }
   }
   return null

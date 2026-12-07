@@ -24,7 +24,10 @@ import { countTurnIns, settleRefusals } from './turnInCelebration'
 // Relative value imports, per the repo's node-tested-module rule (useProgress.ts says why).
 import { rejectedTurnIns, resolveTurnIns, withoutRejected, type QuestTurnIns, type TurnInInstants } from '../../../../shared/questTurnIns'
 import { itemOverrideInstants, itemOverridesByKey, sanitizeItemOverrides } from '../../../../shared/itemOverrides'
-import { currencyHeld, currencyLedger, withoutSilentCurrency, type CurrencyLedgerEntry } from '../../../../shared/currencyLedger'
+import { currencyHeld, currencyLedger, isCurrencyWindowItem, withoutSilentCurrency, type CurrencyLedgerEntry } from '../../../../shared/currencyLedger'
+import { acquiredCountsAfter } from '../../../../shared/outputs/heldExport'
+import type { CraftingSnap } from '../../../../shared/crafting'
+import type { ArrivalColumns } from '../../../../shared/currencyWindow'
 
 const EMPTY_TRADES: TurnInEvent[] = []
 
@@ -66,12 +69,25 @@ export interface HeldItems {
 // module-scope slots now (lib/kept.ts), keyed on exactly the old dependency lists: the inputs are
 // the window's shared snapshots (the loot module, the held progress, the one count source), so the
 // first reader of a push computes and every other reader takes the same objects.
+const NO_COUNTS: Record<string, number> = {}
+
+/** Two count maps summed; the first as it is when the second is empty (so a kept slot downstream still hits). */
+function addCounts(a: Record<string, number>, b: Record<string, number>): Record<string, number> {
+  const keys = Object.keys(b)
+  if (keys.length === 0) return a
+  const out = { ...a }
+  for (const k of keys) out[k] = (out[k] ?? 0) + (b[k] ?? 0)
+  return out
+}
+
 const HELD = {
   logCounts: { last: null } as Kept<Record<string, number>>,
   logOnly: { last: null } as Kept<LogOnlyCounts | undefined>,
   lootNames: { last: null } as Kept<Record<string, string>>,
   lastLootedAt: { last: null } as Kept<Record<string, number>>,
   sinceRebaseline: { last: null } as Kept<Record<string, number>>,
+  acquiredSince: { last: null } as Kept<Record<string, number>>,
+  sinceAll: { last: null } as Kept<Record<string, number>>,
   sinceOverride: { last: null } as Kept<Record<string, number>>,
   destroyedSinceDump: { last: null } as Kept<Record<string, number>>,
   destroyedSinceOverride: { last: null } as Kept<Record<string, number>>,
@@ -127,6 +143,9 @@ export function heldItemsOf(x: {
   overrides: ItemCountOverride[]
   /** every completed trade the log shows, for the `handins` count (fork issue #2) */
   trades: readonly TurnInEvent[]
+  /** the crafting module and progression's arrival columns: what reached the bags with no loot line, counted after
+   *  the export under `inventory` (tracking between exports, owner 2026-12-06). Absent: loot alone. */
+  acquired?: { crafting: CraftingSnap | null | undefined; arrivals: ArrivalColumns | null | undefined }
 }): HeldItems {
   const { progress, countSource, turnIns, detectedTurnIns, overrides, trades } = x
   // NO HELD COUNT READS A SILENTLY SPENT CURRENCY'S LOOT (owner, 2026-12-06): motes and fragments go into spell and
@@ -157,9 +176,18 @@ export function heldItemsOf(x: {
   const rebaselineAt = rebaselineInstant(progress?.inventorySource)
   // `inventory` too, for its currency-tab rows only (reconcile.ts `witnessesFor`, 2026-12-06)
   const readsDumpForward = countSource === 'rebaseline' || countSource === 'both' || countSource === 'inventory'
-  const lootSinceRebaseline = kept(HELD.sinceRebaseline, [lootHistory, readsDumpForward, rebaselineAt], () =>
+  const lootSince = kept(HELD.sinceRebaseline, [lootHistory, readsDumpForward, rebaselineAt], () =>
     readsDumpForward && rebaselineAt !== null ? computeHeldCountsAfter(lootHistory, rebaselineAt) : {}
   )
+  // TRACKING BETWEEN EXPORTS (owner, 2026-12-06: "it should attempt to track from inventory export to next one"): under
+  // `inventory` what arrived with no loot line after the export (given, placed, parcel, bought, made) adds too.
+  const crafting = x.acquired?.crafting
+  const arrivals = x.acquired?.arrivals
+  // kept on the arrival COLUMNS, not the snapshot: a clock tick copies the snapshot but not its columns
+  const acquiredSince = kept(HELD.acquiredSince, [countSource, crafting, arrivals?.gotTs, arrivals?.gotItem, arrivals?.gotCount, rebaselineAt], () =>
+    countSource === 'inventory' ? acquiredCountsAfter({ snap: crafting, arrivals, at: rebaselineAt, key: itemCountKey, skip: isCurrencyWindowItem }) : NO_COUNTS
+  )
+  const lootSinceRebaseline = kept(HELD.sinceAll, [lootSince, acquiredSince], () => addCounts(lootSince, acquiredSince))
   const lootSinceOverride = kept(HELD.sinceOverride, [lootHistory, overrides], () =>
     computeHeldCountsAfterPerKey(lootHistory, itemOverrideInstants(overrides))
   )

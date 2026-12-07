@@ -31,6 +31,7 @@ import { QUEST_READS_MODULE, type QuestReadsSnap } from '@shared/questReads'
 import { NPC_TALK_MODULE, type NpcTalkSnap } from '@shared/npcTalk'
 import type { QuestEvidence } from '../../../../shared/quests/types'
 import { useHeldModule, useModule } from '../../lib/useModule'
+import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
 import { useFactionData } from '../factions/useFactionRows'
 import { useHeldProgress } from '../posky/progressStore'
 import { useCountSource } from '../posky/useCountSource'
@@ -54,7 +55,8 @@ export function useQuestEvidence(): QuestEvidence {
   const progression = useHeldModule<ProgressionSnap>('progression', KILLS_HOLD_MS)
   const reads = useModule<QuestReadsSnap>(QUEST_READS_MODULE)
   const talks = useModule<NpcTalkSnap>(NPC_TALK_MODULE)
-  return questEvidenceOf({ loot, progress, countSource, turnIns, sales, factionRows: factions.rows, cons, progression, reads, talks })
+  const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
+  return questEvidenceOf({ loot, progress, countSource, turnIns, sales, factionRows: factions.rows, cons, progression, reads, talks, crafting })
 }
 
 /**

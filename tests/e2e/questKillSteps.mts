@@ -4,8 +4,9 @@
 // kill step. The owner's own lines (tests/fixtures/quest-kill-credit.log, scrubbed): loot from Lord
 // Grimrot's corpse, and a bound pet's killing blow on Inte Akera once the progression read comes round
 // (useQuestEvidence.ts, at most 15 s). Both kills are for an item (owner, 2026-12-06: "you can't use an
-// item you auto sold or auto destroyed"), so with the items not in the export the steps stay to do and
-// their From your log line says the kill. The rules are tests/questsKillEvidence.test.mts; the engine rows
+// item you auto sold or auto destroyed"). Grimrot's soul, looted after the export, counts from the log until the next
+// export (owner, 2026-12-06: "it should attempt to track from inventory export to next one"), so its step is done; Inte
+// Akera's pet kill gave no soul, so that step stays to do and its From your log line says the kill. The rules are tests/questsKillEvidence.test.mts; the engine rows
 // engine/crates/fold/tests/quest_kill_credit.rs.
 
 import type { Page } from 'playwright-core'
@@ -42,14 +43,15 @@ export async function stepKillEvidence(page: Page, log: FixtureLog): Promise<voi
   const grimrot = await settle(() => killKey(page, 'Lord Grimrot'), (k) => k !== null, { timeoutMs: 15_000 })
   if (!check('the quest draws its Kill Lord Grimrot step', grimrot !== null)) return
   log.append(...CORPSE_LOOT)
-  const said = await logLine(page, grimrot, "from Lord Grimrot's corpse", 30_000)
+  const said = await logLine(page, grimrot, 'Lord Grimrot', 30_000)
   // the drops were looted after the export: the page's prompt names them (owner, 2026-12-06)
   const since = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-held-export"]')?.textContent ?? ''), (t) => t.includes('Pestilence Scythe'), { timeoutMs: 15_000 })
-  check('the quest page warns that the drops looted since the export are not counted yet', since.startsWith('New since your inventory export'), since)
+  check('the quest page says the drops looted since the export are counted from the log for now', since.startsWith('New since your inventory export') && since.includes('counted from your log'), since)
   await page.mouse.move(0, 0)
   await shoot(page, 'held-export-looted-since', '[data-testid="quest-held-export"]')
-  check("loot from Lord Grimrot's corpse reaches the kill step's From your log", said.includes("from Lord Grimrot's corpse"), said)
-  check('…which, its drops not in the export, stays to do and says so', (await stateOf(page, grimrot)) !== 'done' && said.includes('not in your inventory export'), said)
+  check("loot from Lord Grimrot's corpse reaches the kill step's From your log", said.includes('Lord Grimrot'), said)
+  const grimrotState = await settle(() => stateOf(page, grimrot), (s) => s === 'done', { timeoutMs: 30_000 })
+  check('…and the drops looted after the export count until the next export: the step is done', grimrotState === 'done', String(grimrotState))
   log.append(...PET_KILL)
   const pet = await logLine(page, INTE_KEY, 'Killed by your pet', 45_000)
   check("a bound pet's killing blow reaches Inte Akera's kill step", pet.includes('Killed by your pet'), pet)
