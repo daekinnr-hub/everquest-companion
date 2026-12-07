@@ -330,7 +330,7 @@ test('NOTHING GUESSED: no step of any goal states a chance, an expected count or
     // The route's own lines name the unmeasured rate only to say it is not shown.
     for (const line of [r.basis, ...r.caveats]) assert.doesNotMatch(line, /%|\d+ (?:combines|raises) (?:to|per)|[–—]/, line)
   }
-  assert.ok(route('cheapest').caveats.some((c) => c.includes('no chance, no number of combines and no total is shown')))
+  assert.ok(route('cheapest').caveats.some((c) => c.includes('Fail chance unknown, so no combine count or total is shown')))
 })
 
 test('a route starts from 0 for a skill the log never showed, stops at the top, and is capped with a count', () => {

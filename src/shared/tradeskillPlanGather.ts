@@ -12,6 +12,7 @@
 // - A price is the newest purchase line's, per unit (`tradeskillMoney.lastPaid`). The total is
 //   stated only when every line still to get has one; otherwise the lines without are named.
 
+import { FAIL_CHANCE_UNKNOWN } from './tradeskillChance'
 import type { OwnershipIndex } from './planner/ownership'
 import { heldCount, type BookRecipe } from './tradeskillBook'
 import { haveNow, type CraftBook } from './tradeskillHistory'
@@ -198,7 +199,7 @@ export function gatherHeading(count: number, item: string): string {
 }
 
 export const GATHER_NOTE =
-  'Counts assume every combine succeeds. Failure rates have not been measured for this game, so nothing is added for failures.'
+  `Counts assume every combine succeeds. ${FAIL_CHANCE_UNKNOWN}.`
 
 export const GATHER_EMPTY_TEXT = 'No material is listed for this recipe, so there is nothing to add up.'
 

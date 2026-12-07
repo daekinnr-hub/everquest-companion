@@ -206,7 +206,7 @@ function CatalogueEmpty({ state }: { state: SpellCatalogueState }): JSX.Element 
   if (offline) {
     return (
       <CatalogueNote
-        text="searching by type needs the engine - it is not answering yet"
+        text="Still reading your log; try again in a moment."
         testid="best-spells-catalogue-offline"
       />
     )
