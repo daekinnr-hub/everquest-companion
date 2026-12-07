@@ -19,6 +19,8 @@ import {
   type GuideTable,
   type GuideView
 } from '@shared/levelingGuide'
+import type { guideJourneyTime } from '@shared/guideJourneyTime'
+import { fmtDuration } from '@shared/durationText'
 import { GROUP_COLOR, PLACE_COLOR, SOLO_COLOR } from './guideColors'
 import { noteWords } from './GuideHeatmap'
 
@@ -56,10 +58,11 @@ function PlaceMark({ place }: { place: number | null }): JSX.Element | null {
   )
 }
 
-function amountOf(view: GuideView, s: GuideSide): string {
+function amountOf(view: GuideView, s: GuideSide, activeHours?: number, timeLabel = 'active'): string {
   const amount = view === 'levels' ? `${s.amount.toFixed(1)} lv` : view === 'potential' ? String(s.amount) : `${Math.round(s.amount).toLocaleString('en-US')} pp`
   // Best visit or Typical: which visit, or how many were averaged (the Rate pick)
-  return `${amount} in ${formatGuideHours(s.hours)}${s.note ? `, ${noteWords(s.note)}` : ''}`
+  const active = activeHours === undefined ? '' : `${fmtDuration(activeHours * 3_600_000)} ${timeLabel} this run · `
+  return `${active}${amount} in ${formatGuideHours(s.hours)}${s.note ? `, ${noteWords(s.note)}` : ''}`
 }
 
 /** The cell's one All bar: Major Potential with no solo/group split. */
@@ -69,13 +72,17 @@ function GuideRangeDetail({
   table,
   view,
   col,
-  marks
+  marks,
+  runTime,
+  timeLabel = 'active'
 }: {
   table: GuideTable
   view: GuideView
   col: string
   /** "Show 2nd and 3rd best" is on: each zone on the podium says its place */
   marks: boolean
+  timeLabel?: 'active' | 'real'
+  runTime?: ReturnType<typeof guideJourneyTime>
 }): JSX.Element {
   const list = useMemo(() => rankColumn(table, col, view), [table, col, view])
   const top = Math.max(1e-9, ...list.map((c) => (allBar(view, c) ? c.rate : Math.max(c.soloRate ?? 0, c.groupRate ?? 0))))
@@ -104,10 +111,10 @@ function GuideRangeDetail({
                 ) : (
                   <>
                     {c.soloRate !== null && (
-                      <Bar rate={c.soloRate} top={top} color={SOLO_COLOR} text={`${formatGuideRate(view, c.soloRate)} ${unit} solo`} amount={amountOf(view, c.solo)} />
+                      <Bar rate={c.soloRate} top={top} color={SOLO_COLOR} text={`${formatGuideRate(view, c.soloRate)} ${unit} solo`} amount={amountOf(view, c.solo, runTime?.rows.find((row) => row.zone === c.zone)?.soloHours, timeLabel)} />
                     )}
                     {c.groupRate !== null && (
-                      <Bar rate={c.groupRate} top={top} color={GROUP_COLOR} text={`${formatGuideRate(view, c.groupRate)} ${unit} group`} amount={amountOf(view, c.group)} />
+                      <Bar rate={c.groupRate} top={top} color={GROUP_COLOR} text={`${formatGuideRate(view, c.groupRate)} ${unit} group`} amount={amountOf(view, c.group, runTime?.rows.find((row) => row.zone === c.zone)?.groupHours, timeLabel)} />
                     )}
                   </>
                 )}

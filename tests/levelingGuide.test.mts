@@ -446,3 +446,12 @@ test('the cap follows the date (owner, 2026-11-29: "sure we can follow the date"
     setEraClock(null)
   }
 })
+
+test('ten-level grouping is selectable and partitions ding milestones without overlap', () => {
+  assert.equal(sanitizeGuidePrefs({ by: 10 }).by, 10)
+  assert.equal(rangeOf(2, 10), '1-10')
+  assert.equal(rangeOf(10, 10), '1-10')
+  assert.equal(rangeOf(11, 10), '10-20')
+  assert.equal(rangeOf(20, 10), '10-20')
+  assert.equal(farmRange(10, 10), '10-20')
+})

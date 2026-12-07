@@ -101,7 +101,7 @@ export function climbAt(reinc: readonly number[], t: number): string {
 
 export interface GuideLog {
   data: GuideData
-  /** the first instant the snapshot's XP column holds; null with no XP at all */
+  /** the XP column's coverage start, clipped to the window; null with no XP in scope */
   since: number | null
   /** dings measured into level rows */
   levelsMeasured: number
@@ -369,7 +369,7 @@ function levelRows(
   let measured = 0
   const win = input.window
   const inWindow = (t0: number, t1: number): boolean =>
-    win === undefined || (t1 >= win.from && t1 <= win.to && (t0 >= win.from || t0 === -Infinity))
+    win === undefined || (t1 >= win.from && t1 <= win.to && t0 >= win.from)
   for (const { t0, ding } of measuredDings(input.dings, reinc)) {
     if (!inWindow(t0, ding.ts)) continue
     const split = splitLevel(gatherShares({ snap: input.snap, w, timed, t0, t1: ding.ts }))
@@ -461,6 +461,22 @@ function addKept(book: GoldBook, prices: KeptPrices, ev: LootEvent): void {
   for (const row of rows) row[5] += value / 1000
 }
 
+/** Windowed journeys count elapsed time at each known level, not the level at a gap's end.
+ * Half-open overlaps leave a gap ending exactly on a ding entirely at the preceding level. */
+function addWindowHours(book: GoldBook, gaps: readonly Gap[], spans: readonly LevelSpan[]): void {
+  const starts = spans.map((s) => s.t0)
+  for (const g of gaps) {
+    const from = g.ts - g.ms
+    for (let i = Math.max(0, lastAtOrBefore(starts, from)); i < spans.length && spans[i].t0 < g.ts; i++) {
+      const s = spans[i]
+      const ms = Math.min(g.ts, s.t1) - Math.max(from, s.t0)
+      if (ms <= 0) continue
+      book.cell(g.zone, s.level, g.mode)[3] += ms / HOUR
+      book.visit(g.zone, s.level, g.mode, g.visit)[3] += ms / HOUR
+    }
+  }
+}
+
 function farmRows(
   input: GuideLogInput,
   w: Where,
@@ -473,11 +489,14 @@ function farmRows(
   // "Since": loot outside the window is left out; prices still come from every instant sale
   const loot = input.loot.filter((ev) => inWin(ev.ts))
   const book = new GoldBook(w, levelLookup(spans))
-  for (const g of gaps) {
-    const level = book.levelAt(g.ts)
-    if (level === null || w.zone(g.ts) === null) continue
-    book.cell(g.zone, level, g.mode)[3] += g.ms / HOUR
-    book.visit(g.zone, level, g.mode, g.visit)[3] += g.ms / HOUR
+  if (win !== undefined) addWindowHours(book, gaps, spans)
+  else {
+    for (const g of gaps) {
+      const level = book.levelAt(g.ts)
+      if (level === null || w.zone(g.ts) === null) continue
+      book.cell(g.zone, level, g.mode)[3] += g.ms / HOUR
+      book.visit(g.zone, level, g.mode, g.visit)[3] += g.ms / HOUR
+    }
   }
   for (const [ts, copper] of coinBySecond(snap)) {
     const rows = inWin(ts) ? book.at(ts) : null
@@ -504,19 +523,31 @@ export function guideFromLog(input: GuideLogInput): GuideLog {
   const own = ownXp(snap)
   const win = input.window
   // "Since": active time outside the window is left out (a log piece's window holds all of its own)
-  const gaps = activeGaps(snap, own).filter((g) => win === undefined || (g.ts >= win.from && g.ts <= win.to))
+  const gaps = activeGaps(snap, own).flatMap((g) => {
+    if (win === undefined) return [g]
+    const ts = Math.min(g.ts, win.to)
+    const ms = ts - Math.max(g.ts - g.ms, win.from)
+    return ms > 0 ? [{ ...g, ts, ms, mode: w.mode(ts) }] : []
+  })
   const boost = xpBoosts(snap)
   const lv = levelRows(input, w, { gaps, gapTs: gaps.map((g) => g.ts), boost, own }, { reinc, book: penaltyBook(found) })
   const { gold, motes, visits } = farmRows(input, w, gaps, levelSpans(input.dings, reinc, snap))
-  const first = snap.expTs[0]
+  const from = Math.max(floorOf(snap, 'exp'), win?.from ?? -Infinity)
+  const start = lastAtOrBefore(snap.expTs, from - 1) + 1
+  const end = lastAtOrBefore(snap.expTs, win?.to ?? Infinity) + 1
+  const first = start < end ? snap.expTs[start] : undefined
+  // Keep the full snapshot's event-marker evidence for rate normalization, but scope warnings.
+  const scopedBoost = win === undefined ? boost : xpBoosts({
+    expTs: snap.expTs.slice(start, end), expFlag: snap.expFlag.slice(start, end)
+  })
   const { rows: levels, measured, unstated } = lv
   return {
     data: { levels, gold, motes, dc: [], visits: { levels: lv.visits, farm: visits } },
-    since: first === undefined ? null : Math.max(first, floorOf(snap, 'exp'), win?.from ?? -Infinity),
+    since: (win === undefined || first !== undefined) && snap.expTs[0] !== undefined ? Math.max(snap.expTs[0], from) : null,
     levelsMeasured: measured,
     levelsUnstated: unstated,
     activeHours: gaps.reduce((a, g) => a + g.ms, 0) / HOUR,
-    unknownBonus: { lines: boost.unknown, first: boost.unknownFirst }
+    unknownBonus: { lines: scopedBoost.unknown, first: scopedBoost.unknownFirst }
   }
 }
 
