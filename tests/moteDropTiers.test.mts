@@ -26,8 +26,13 @@ test('mote and fragment tiers key by family and tier, ordinary items have none',
   assert.equal(potentialTierKey('Fragment of Potential'), 'Fragment:plain')
   assert.equal(potentialTierKey('Bone Chips'), undefined)
   assert.equal(potentialDropKinds('Bone Chips'), undefined)
-  // Major: D3 and D4 and the crawls, never D0 (the owner's ask, and the measurement)
-  assert.deepEqual(potentialDropKinds('Mote of Major Potential'), ['D3', 'D4', 'DC-D2', 'DC-D3', 'DC-D4'])
+  // the owner's rule: each tier at its own difficulty only, "MAJOR = D4, infinitesimal = D0, etc"
+  assert.deepEqual(potentialDropKinds('Mote of Major Potential'), ['D4', 'DC-D4'])
+  assert.deepEqual(potentialDropKinds('Mote of Infinitesimal Potential'), ['D0', 'DC-D0'])
+  assert.deepEqual(potentialDropKinds('Mote of Minor Potential'), ['D1', 'DC-D1'])
+  assert.deepEqual(potentialDropKinds('Mote of Lesser Potential'), ['D2', 'DC-D2'])
+  assert.deepEqual(potentialDropKinds('Mote of Potential'), ['D3', 'DC-D3'])
+  assert.deepEqual(potentialDropKinds('Fragment of Major Potential'), ['D4', 'DC-D4'])
   // a tier never seen (Infinite) drops where Superior does
   assert.deepEqual(potentialDropKinds('Mote of Infinite Potential'), ['D4', 'DC-D4'])
 })
@@ -48,16 +53,23 @@ test('a Major mote leaves the D0 kills out', () => {
   assert.equal(dropChanceText(c!), '10 of 100 kills (10%)')
 })
 
-test("a mob's own drop adds its difficulty, so a drop is never divided by kills that leave it out", () => {
-  // the one D0 Major in the logs (an undine spirit, The Plane of Sky)
-  const c = dropChance('Mote of Major Potential', [{ zone: 'The Plane of Sky' }], { count: 40, zones: { 'The Plane of Sky': 40 } })
-  assert.deepEqual(c, { n: 1, k: 40, p: 1 / 40 })
+test("a stray drop outside the tier's difficulty is left out with its kills", () => {
+  // the one D0 Major in the logs (an undine spirit, The Plane of Sky): no D4 kills, so no chance at all
+  assert.equal(dropChance('Mote of Major Potential', [{ zone: 'The Plane of Sky' }], { count: 40, zones: { 'The Plane of Sky': 40 } }), undefined)
 })
 
-test('D3 kills count for Major (it drops there at a tenth of D4)', () => {
-  const c = dropChance('Mote of Major Potential', [{ zone: 'Lake Nerius 4 (Refined)' }], {
+test('D3 kills and drops do not count for Major (owner: "leave D2 out, and focus in same level")', () => {
+  const c = dropChance('Mote of Major Potential', [{ zone: 'Lake Nerius 4 (Refined)' }, { zone: 'Lake Nerius 3 (Fused)' }], {
     count: 30,
     zones: { 'Lake Nerius 4 (Refined)': 20, 'Lake Nerius 3 (Fused)': 10 }
+  })
+  assert.deepEqual(c, { n: 1, k: 20, p: 0.05 })
+})
+
+test('a crawl at the same difficulty counts with the open world', () => {
+  const c = dropChance('Mote of Major Potential', [{ zone: 'The Plane of Hate - Group 4 (Refined)' }], {
+    count: 30,
+    zones: { 'The Plane of Hate 4 (Refined)': 20, 'The Plane of Hate - Group 4 (Refined)': 10 }
   })
   assert.equal(c?.k, 30)
 })
