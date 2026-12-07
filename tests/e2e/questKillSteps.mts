@@ -44,9 +44,10 @@ export async function stepKillEvidence(page: Page, log: FixtureLog): Promise<voi
   if (!check('the quest draws its Kill Lord Grimrot step', grimrot !== null)) return
   log.append(...CORPSE_LOOT)
   const said = await logLine(page, grimrot, 'Lord Grimrot', 30_000)
-  // the drops were looted after the export: the page's prompt names them (owner, 2026-12-06)
+  // the drops were looted after the export: one quiet line under the items names them (owner, 2026-12-06: "maybe we
+  // don't be so annoying about this message?")
   const since = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-held-export"]')?.textContent ?? ''), (t) => t.includes('Pestilence Scythe'), { timeoutMs: 15_000 })
-  check('the quest page says the drops looted since the export are counted from the log for now', since.startsWith('New since your inventory export') && since.includes('counted from your log'), since)
+  check('the quiet line under the quest items says the drops looted since the export are counted from the log', since.includes('counted from your log since your export') && since.includes('/outputfile inventory'), since)
   await page.mouse.move(0, 0)
   await shoot(page, 'held-export-looted-since', '[data-testid="quest-held-export"]')
   check("loot from Lord Grimrot's corpse reaches the kill step's From your log", said.includes('Lord Grimrot'), said)

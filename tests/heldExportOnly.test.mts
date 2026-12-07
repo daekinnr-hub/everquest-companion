@@ -14,7 +14,7 @@ import { computeHeldCounts, computeHeldCountsAfter } from '../src/renderer/src/f
 import { questKey } from '../src/renderer/src/features/posky/keys'
 import { heldFromRows } from '../src/shared/quests/questEvidence'
 import { questExportLine, questHeldCaption, questHeldSource, questLootedSince } from '../src/shared/quests/questHeld'
-import { heldExportState, heldExportWords, lootedSinceExport, namesLine } from '../src/shared/outputs/heldExport'
+import { heldExportSinceLine, heldExportState, heldExportWords, lootedSinceExport, namesLine } from '../src/shared/outputs/heldExport'
 import type { CountSource, LootEvent, PoskyQuest } from '../src/shared/types'
 
 const T = 1_700_000_000_000
@@ -143,16 +143,20 @@ test('the prompt: none loaded, looted since, or nothing to warn about', () => {
   assert.equal(heldExportState(false, 3), 'none')
   assert.equal(heldExportState(true, 2), 'looted-since')
   assert.equal(heldExportState(true, 0), 'fresh')
-  const none = heldExportWords('none', [], '')
+  const none = heldExportWords('none')
   assert.ok(none)
   assert.match(none.title, /\/outputfile inventory/)
   assert.match(none.body, /Bank, Dragon’s Hoard and Tradeskill Depot/)
-  const since = heldExportWords('looted-since', ['Bat Wing'], '3 hours ago')
-  assert.deepEqual(since, {
-    title: 'New since your inventory export (3 hours ago): counted from your log for now',
-    body: 'Bat Wing is counted from your log until you type /outputfile inventory again, with your Bank, Dragon’s Hoard and Tradeskill Depot open.'
+  // owner 2026-12-06 ("maybe we don't be so annoying about this message?"): items after the export are counted, so
+  // no box for them, one muted line with the words in its hover
+  assert.equal(heldExportWords('looted-since'), null)
+  assert.equal(heldExportWords('fresh'), null)
+  assert.deepEqual(heldExportSinceLine(['Minotaur Horn +1', 'Minotaur Horn'], '24 minutes ago'), {
+    text: '2 items counted from your log since your export (Minotaur Horn +1 and Minotaur Horn) · /outputfile inventory to confirm',
+    hover: 'Your inventory export is from 24 minutes ago. Minotaur Horn +1 and Minotaur Horn arrived after it, so they are counted from your log until you type /outputfile inventory again, with your Bank, Dragon’s Hoard and Tradeskill Depot open.'
   })
-  assert.equal(heldExportWords('fresh', [], ''), null)
+  assert.equal(heldExportSinceLine(['Bat Wing'], '')?.text, '1 item counted from your log since your export (Bat Wing) · /outputfile inventory to confirm')
+  assert.equal(heldExportSinceLine([], '3 hours ago'), null)
   assert.equal(namesLine(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C, D and 2 more')
   assert.equal(namesLine(['A', 'B']), 'A and B')
 })

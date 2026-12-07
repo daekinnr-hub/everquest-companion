@@ -140,20 +140,32 @@ export interface HeldExportWords {
   body: string
 }
 
-/** The warning's words, or null when there is nothing to warn about. `age` is "3 hours ago" style. */
-export function heldExportWords(state: HeldExportState, lootedSince: readonly string[], age: string): HeldExportWords | null {
-  if (state === 'none') {
-    return {
-      title: `Type ${INVENTORY_EXPORT_COMMAND} in game to count the items you hold`,
-      body: `Held items count only from your inventory export, and none is loaded yet. Open ${INVENTORY_EXPORT_WINDOWS} first, so their items are in it.`
-    }
+/**
+ * The box's words, only when no export is loaded: counting truly cannot work then. Otherwise null (owner,
+ * 2026-12-06, on the amber "New since your inventory export" box: "maybe we don't be so annoying about this
+ * message?"; the items after the export are counted, and the title bar's Exports button is the reminder).
+ */
+export function heldExportWords(state: HeldExportState): HeldExportWords | null {
+  if (state !== 'none') return null
+  return {
+    title: `Type ${INVENTORY_EXPORT_COMMAND} in game to count the items you hold`,
+    body: `No inventory export is loaded yet. Open ${INVENTORY_EXPORT_WINDOWS} first, so their items are in it.`
   }
-  if (state === 'looted-since') {
-    const n = lootedSince.length
-    return {
-      title: `New since your inventory export${age === '' ? '' : ` (${age})`}: counted from your log for now`,
-      body: `${namesLine(lootedSince)} ${n === 1 ? 'is' : 'are'} counted from your log until you type ${INVENTORY_EXPORT_COMMAND} again, with ${INVENTORY_EXPORT_WINDOWS} open.`
-    }
+}
+
+export interface HeldExportSinceLine {
+  /** the one muted line under the item list */
+  text: string
+  /** the full explanation, in its hover */
+  hover: string
+}
+
+/** The quiet line for items the log shows arriving after the export (they are counted), or null when there are none. */
+export function heldExportSinceLine(lootedSince: readonly string[], age: string): HeldExportSinceLine | null {
+  const n = lootedSince.length
+  if (n === 0) return null
+  return {
+    text: `${String(n)} ${n === 1 ? 'item' : 'items'} counted from your log since your export (${namesLine(lootedSince, 3)}) · ${INVENTORY_EXPORT_COMMAND} to confirm`,
+    hover: `Your inventory export${age === '' ? '' : ` is from ${age}`}. ${namesLine(lootedSince)} arrived after it, so ${n === 1 ? 'it is' : 'they are'} counted from your log until you type ${INVENTORY_EXPORT_COMMAND} again, with ${INVENTORY_EXPORT_WINDOWS} open.`
   }
-  return null
 }

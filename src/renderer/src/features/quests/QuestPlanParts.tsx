@@ -207,12 +207,13 @@ export function QuestStillToGet({ rows, plan, data, colors, onOpenItem, title = 
 const NO_LOOT: LootSnap = []
 
 /**
- * The prompt to run `/outputfile inventory` above a quest's steps (owner, 2026-12-06: held items count
- * from the export only). Under the export-only count source, and only where the quest needs items: no
- * export loaded, or items it still needs that the log shows looted, bought or made after the export (they count once
- * the player exports again); else the quiet line with the export's age.
+ * The inventory export's note under a quest's item list (components/HeldExportNotice.tsx). Under the export-only
+ * count source, and only where the quest needs items: a short box when no export is loaded; one muted line for
+ * items it needs that the log shows arriving after the export (counted until the next export); else the quiet
+ * line with the export's age. Nothing at all once the page has nothing left to do (owner, 2026-12-06: "maybe we
+ * don't be so annoying about this message?").
  */
-export function QuestHeldExportNotice({ rows }: { rows: readonly QuestStillToGetRow[] }): JSX.Element | null {
+export function QuestHeldExportNotice({ rows, nothingLeft = false }: { rows: readonly QuestStillToGetRow[]; nothingLeft?: boolean }): JSX.Element | null {
   const ev = useQuestStepView().evidence
   const countSource = useCountSource()
   const loot = useModule<LootSnap>('loot') ?? NO_LOOT
@@ -224,7 +225,7 @@ export function QuestHeldExportNotice({ rows }: { rows: readonly QuestStillToGet
   const lootedSince = useMemo(() => questLootedSince(rows, { loot, at, acquired }, questCountKey), [rows, loot, at, acquired])
   if (countSource !== 'inventory' || rows.length === 0) return null
   const loadedAt = ev.inventory === undefined ? null : (progress?.inventorySource?.readAt ?? ev.inventory.at ?? null)
-  return <HeldExportNotice loadedAt={loadedAt} lootedSince={lootedSince} testId="quest-held-export" />
+  return <HeldExportNotice loadedAt={loadedAt} lootedSince={lootedSince} nothingLeft={nothingLeft} testId="quest-held-export" />
 }
 
 /** "Also mentioned": items the page names but no step asks for. */
