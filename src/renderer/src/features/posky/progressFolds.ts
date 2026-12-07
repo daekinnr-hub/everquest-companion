@@ -175,8 +175,10 @@ export function heldItemsOf(x: {
   )
   // THE CURRENCY LEDGER (owner, 2026-12-06: "LEDGER counted (INCOMING vs OUTGOING)"): loot in, completed trades and
   // destroys out (Wind Runes; never motes or fragments, shared/currencyLedger.ts). Read by the reconcile under `inventory` for the items no
-  // export holds, so the Sky tab, the Quests tab and the Loot ledger show its one number.
-  const currency = kept(HELD.currency, [lootHistory, trades], () => currencyLedger(lootHistory, trades, itemCountKey))
+  // export holds, so the Sky tab, the Quests tab and the Loot ledger show its one number. It reads EVERY loot row: a
+  // mote's or fragment's comes back as a `silent` entry with what came in only (the Currencies table's "Total acquired"),
+  // which `currencyHeld` and every held count skip.
+  const currency = kept(HELD.currency, [x.lootHistory, trades], () => currencyLedger(x.lootHistory, trades, itemCountKey))
   const currencyHeldNow = kept(HELD.currencyHeld, [currency], () => currencyHeld(currency))
   // Reconcile held items (log + inventory), subtracting anything consumed by quests that have
   // been turned in, and letting a hand statement answer for the items it speaks about.

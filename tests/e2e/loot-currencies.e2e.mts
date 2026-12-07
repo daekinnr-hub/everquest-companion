@@ -6,7 +6,7 @@
  * less handed in mean"): an unknown row says "Unknown", a rune "From your log". A picture dropped on the section is read
  * there ("Image received, processing…", then "Currencies updated: N rows"); the Paste screenshot button with no picture
  * on the clipboard says so; the picture inbox still reads app-wide; the search box narrows; a row opens the item's
- * page. The rules are tests/currencyWindow.test.mts and tests/currencyShot.test.mts.
+ * page. "Total acquired" counts what the log saw come in, a dash where no line tells. The rules are tests/currencyWindow.test.mts and tests/currencyShot.test.mts.
  *
  * Run: `npm run test:e2e -- loot-currencies`.
  */
@@ -22,12 +22,17 @@ const NAV_OVERVIEW = '[data-testid="nav-overview"]'
 const TAB = '[data-testid="loot-tab-currencies"]'
 const VIEW = '[data-testid="currencies-view"]'
 
-/** The row's count cell and its whole text. */
-function rowOf(page: Page, item: string): Promise<{ count: string; text: string } | null> {
+/** The row's count cell, its "Total acquired" cell and its whole text. */
+function rowOf(page: Page, item: string): Promise<{ count: string; acquired: string; text: string } | null> {
   return page.evaluate((name) => {
     const tr = document.querySelector(`[data-testid="currency-row"][data-item="${name}"]`)
     if (!tr) return null
-    return { count: (tr.querySelector('[data-testid="currency-count"]')?.textContent ?? '').trim(), text: tr.textContent ?? '' }
+    // no named helper in here: the bundler wraps one in `__name`, which the page does not have
+    return {
+      count: (tr.querySelector('[data-testid="currency-count"]')?.textContent ?? '').trim(),
+      acquired: (tr.querySelector('[data-testid="currency-acquired"]')?.textContent ?? '').trim(),
+      text: tr.textContent ?? ''
+    }
   }, item)
 }
 
@@ -96,6 +101,21 @@ async function searchAndOpen(page: Page): Promise<void> {
   await page.fill('[data-testid="currency-search"]', '')
 }
 
+/**
+ * TOTAL ACQUIRED (owner, 2026-12-06: "Add total looted or acquired if we can calculate from log, if not leave it with a
+ * dash"): every one the log shows coming in, a mote's stack included, even while its count is Unknown.
+ */
+async function totalAcquired(page: Page): Promise<void> {
+  const mote = await rowOf(page, 'Mote of Major Potential')
+  check("Total acquired counts a mote's looted stack while its count stays Unknown", mote !== null && mote.count === 'Unknown' && Number(mote.acquired) >= 12, JSON.stringify(mote))
+  const rune = await rowOf(page, 'Wind Rune Heda')
+  check("…a rune's loot", rune !== null && Number(rune.acquired) >= 1, JSON.stringify(rune))
+  const vm = await rowOf(page, 'Void-Touched Potential')
+  check("…the void mote's given lines", vm !== null && Number(vm.acquired) >= 1, JSON.stringify(vm))
+  const recl = await rowOf(page, 'Token of Reclamation')
+  check('…and a dash where no line tells how it is earned', recl?.acquired === '—', JSON.stringify(recl))
+}
+
 async function main(): Promise<void> {
   buildIfStale()
   const launched = await launchOnFixture('e2e-copy.log')
@@ -122,6 +142,7 @@ async function main(): Promise<void> {
     check('every window row and token is listed (37 + 7)', shown === 44, String(shown))
     const vm = await settle(() => rowOf(page as Page, 'Void-Touched Potential'), (r) => r !== null && /This week: [1-3] of 3/.test(r.text), { timeoutMs: 45_000 })
     check('a void mote given today counts toward this week', vm !== null && /This week: [1-3] of 3/.test(vm.text), JSON.stringify(vm))
+    await totalAcquired(page)
     await dropTheWindow(page)
     await inboxTheWindow(page, launched.app)
     await pasteWithNoPicture(page, launched.app)

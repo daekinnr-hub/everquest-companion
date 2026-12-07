@@ -27,14 +27,14 @@ test('a mote no read has seen is unknown, never a log guess (0.1.65 said 1,057, 
 })
 
 test('a rune with no read is the ledger: looted less handed in', () => {
-  const r = row({ runes: { 'wind rune caza': { held: 9, moves: [{ ts: T, n: 10 }, { ts: T + H, n: -1 }] } } }, 'Wind Rune Caza')
+  const r = row({ runes: { 'wind rune caza': { held: 9, in: 10, moves: [{ ts: T, n: 10 }, { ts: T + H, n: -1 }] } } }, 'Wind Rune Caza')
   assert.deepEqual([r?.count, r?.source, r?.at], [9, 'ledger', T + H])
 })
 
 test('a read is the game number: a rune adds the ledger moves after it, a mote adds nothing', () => {
   const x = {
     screen: { 'wind rune caza': { count: 10, at: T + 2 * H }, 'mote of lesser potential': { count: 3, at: T + 2 * H } },
-    runes: { 'wind rune caza': { held: 9, moves: [{ ts: T, n: 10 }, { ts: T + H, n: -1 }, { ts: T + 3 * H, n: 1 }] } }
+    runes: { 'wind rune caza': { held: 9, in: 10, moves: [{ ts: T, n: 10 }, { ts: T + H, n: -1 }, { ts: T + 3 * H, n: 1 }] } }
   }
   assert.deepEqual([row(x, 'Wind Rune Caza')?.count, row(x, 'Wind Rune Caza')?.source], [11, 'screen'])
   assert.deepEqual([row(x, 'Mote of Lesser Potential')?.count, row(x, 'Mote of Lesser Potential')?.source], [3, 'screen'])
@@ -81,7 +81,7 @@ test('the words are plain (owner, 2026-12-06: "what the heck does looted less ha
   const token = row({}, 'Token of Reincarnation')
   assert.ok(token)
   assert.match(currencyHint(token) ?? '', /outputfile inventory/)
-  const rune = row({ runes: { 'wind rune caza': { held: 9, moves: [{ ts: T, n: 9 }] } } }, 'Wind Rune Caza')
+  const rune = row({ runes: { 'wind rune caza': { held: 9, in: 10, moves: [{ ts: T, n: 9 }] } } }, 'Wind Rune Caza')
   assert.ok(rune)
   assert.equal(currencySourceText(rune), 'From your log')
   assert.equal(currencyHint(rune), 'Counted from loot and hand-ins. Paste a screenshot to correct it.')
@@ -133,4 +133,25 @@ test("the owner's three void motes of Tue Dec 1 (Alaska time) are this week's: 3
   assert.equal(new Date(weekStart).toISOString(), '2026-12-01T16:00:00.000Z', 'the week began Tue Dec 1, 08:00 Pacific')
   const r = row({ exported: { 'void-touched potential': 3 }, exportAt: Date.parse('2026-12-06T01:06:00-09:00'), voidGiven: given, weekStart }, VOID_MOTE)
   assert.deepEqual([r?.note, r?.count, r?.source], ['This week: 3 of 3', 3, 'export'])
+})
+
+test('total acquired (owner, 2026-12-06: "Add total looted or acquired if we can calculate from log, if not leave it with a dash")', () => {
+  const x: Partial<CurrencyInputs> = {
+    runes: {
+      'wind rune azia': { held: 7, in: 15, moves: [{ ts: T, n: 15 }] },
+      'mote of major potential': { held: 0, in: 1149, moves: [] }
+    },
+    screen: { 'mote of major potential': { count: 0, at: T } },
+    exported: { 'void-touched potential': 3 },
+    exportAt: T,
+    voidGiven: Array.from({ length: 48 }, (_, i) => T - (48 - i) * H)
+  }
+  const acquired = (item: string): number | null | undefined => row(x, item)?.acquired
+  assert.equal(acquired('Wind Rune Azia'), 15, 'a rune: the ledger in')
+  assert.equal(acquired('Mote of Major Potential'), 1149, 'a mote: every one looted, whatever the window holds now')
+  assert.equal(acquired('Fragment of Grand Potential'), 0, 'a tier the log loots but never saw: 0')
+  assert.equal(acquired(VOID_MOTE), 48, 'the void mote: its given lines')
+  assert.equal(acquired('Token of Reclamation'), null, 'no line tells how it is earned: a dash')
+  assert.equal(acquired('Expedient Delivery Voucher'), null)
+  assert.equal(acquired('Token of Reincarnation'), null)
 })
