@@ -35,6 +35,7 @@ use super::gaps_locs::MobLocs;
 use super::gaps_names::{no_mob, no_spell};
 use super::gaps_offers::{offer_of, Offer, Standings};
 use super::gaps_players::{caught_of, hail_of, player_level_cap, speaker_of, Players};
+use super::gaps_speaker::emote_speaker_of;
 use super::gaps_specials::MobSpecials;
 use super::gaps_suggest::{spell_candidates, suggest, Candidate, Suggest};
 use super::gaps_trade::{merchant_of, KillFactions};

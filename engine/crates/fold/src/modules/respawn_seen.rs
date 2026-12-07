@@ -11,6 +11,7 @@
 
 use crate::event::{Event, Kind};
 use crate::message_overlay::message_text_of;
+use crate::modules::gaps_speaker::is_speaker_name;
 
 /// At most two names per line, padded with `None`, which `mark_seen` ignores — so a line's names
 /// cost no allocation (the module reads every line of the log).
@@ -69,7 +70,9 @@ fn speech_names(text: &str) -> Option<Names<'_>> {
         Some(said) => (None, said),
         None => {
             let i = text.find(" says, '")?;
-            (Some(&text[..i]), &text[i + " says, '".len()..])
+            // a name only (`gaps_speaker::is_speaker_name`): an emote run into a say names no one
+            let speaker = Some(&text[..i]).filter(|s| is_speaker_name(s));
+            (speaker, &text[i + " says, '".len()..])
         }
     };
     let said = said.strip_suffix('\'').unwrap_or(said);
