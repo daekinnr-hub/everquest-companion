@@ -14,24 +14,41 @@
 import type { JSX } from 'react'
 import { hasWish } from '@shared/planner/wishlist'
 import type { BookRecipe } from '@shared/tradeskillBook'
+import WishStar from '../wishlist/WishStar'
 import WishToggle from '../wishlist/WishToggle'
 import { useWishlist } from '../wishlist/useWishlist'
 import { wishFromGear } from '../wishlist/wishSearch'
 
-/** Adds the recipe's item to the wish list, or takes it off. `testId` names the surface it sits on. */
-export function RecipeWish({ recipe, testId }: { recipe: Pick<BookRecipe, 'key' | 'item'>; testId: string }): JSX.Element | null {
+type WishedItem = Pick<BookRecipe, 'key' | 'item'>
+
+/** The wish list's state for one item and the one door that flips it; null until the list has loaded. */
+function useRecipeWish(recipe: WishedItem): { wished: boolean; toggle: () => void } | null {
   const wishlist = useWishlist()
   if (!wishlist.ready) return null
   const wished = hasWish(wishlist.list, recipe.key)
-  return (
-    <WishToggle
-      name={recipe.item}
-      wished={wished}
-      testId={testId}
-      onToggle={() => {
-        if (wished) wishlist.remove(recipe.key)
-        else wishlist.add(wishFromGear({ key: recipe.key, name: recipe.item }, Date.now()))
-      }}
-    />
-  )
+  return {
+    wished,
+    toggle: () => {
+      if (wished) wishlist.remove(recipe.key)
+      else wishlist.add(wishFromGear({ key: recipe.key, name: recipe.item }, Date.now()))
+    }
+  }
+}
+
+/** Adds the recipe's item to the wish list, or takes it off. `testId` names the surface it sits on. */
+export function RecipeWish({ recipe, testId }: { recipe: WishedItem; testId: string }): JSX.Element | null {
+  const wish = useRecipeWish(recipe)
+  if (wish === null) return null
+  return <WishToggle name={recipe.item} wished={wish.wished} testId={testId} onToggle={wish.toggle} />
+}
+
+/**
+ * The same wish as a star, for the dense places (owner, 2026-12-06: "maybe show favorites
+ * somewhere?" / "or wishlists or something"): a workbench row, a search result, a tile's "Next:"
+ * line, a Working towards row. A starred item is on the wish list, so it is on Working towards.
+ */
+export function RecipeWishStar({ recipe, testId }: { recipe: WishedItem; testId: string }): JSX.Element | null {
+  const wish = useRecipeWish(recipe)
+  if (wish === null) return null
+  return <WishStar name={recipe.item} wished={wish.wished} testId={testId} onToggle={wish.toggle} />
 }

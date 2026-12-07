@@ -35,6 +35,7 @@ import { useWindowedRows } from '../../lib/useWindowedRows'
 import { EraChip } from '../planner/PlannerChips'
 import { NoticeMark } from './RecipeYou'
 import { ItemLabel, ItemLink } from './tradeskillLinks'
+import { RecipeWishStar } from './RecipeWish'
 import { WikiPageLink } from './WikiGap'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type ColumnSort, type SortValue } from '@shared/tableSort'
 import { useColumnSort, type ColumnSortSpec, type ColumnSortState } from '../../lib/useTableSort'
@@ -206,6 +207,8 @@ const RecipeRow = memo(function RecipeRow({ recipe, state, picked, onPick, log, 
       <TrivialCell recipe={recipe} craft={log.craft} />
       <TableCell sx={{ fontWeight: picked ? 700 : 400 }}>
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'nowrap', minWidth: 0 }}>
+          {/* The star wishes the item and stops its click there; the row's own click picks the recipe. */}
+          <RecipeWishStar recipe={recipe} testId="tradeskill-row-wish" />
           {/* The row's own click picks the recipe; the name joins it (the panel's head links the item's page). */}
           <ItemLabel name={recipe.item} bold={state === 'next'} act={PICKS_WITH_ROW} />
           <StateChip state={state} />

@@ -110,7 +110,7 @@ async function stepGather(page: Page, item: string): Promise<void> {
   await page.fill(sel('tradeskill-plan-count-input'), '3')
   const restated = await settle(() => textOf(page, sel('tradeskill-plan-gather-heading')), (t) => t.includes('for 3 '), { timeoutMs: 15_000 })
   check('the count restates What to gather', restated === `What to gather for 3 ${item}`, restated)
-  check('…and a failed combine is said not to be counted', (await textOf(page, sel('tradeskill-plan-gather-note'))).includes('not been measured'))
+  check('…and a failed combine is said not to be counted', (await textOf(page, sel('tradeskill-plan-gather-note'))).includes('Fail chance unknown'))
 }
 
 async function stepRemembered(page: Page, item: string): Promise<void> {

@@ -42,6 +42,7 @@ import { HomeWished, type OpenPlan } from './HomeWished'
 import { BarOf, CapNote, SkillBar } from './SkillBar'
 import { useBookScrapedAt, useCrafting, useGuides, useHeld, useSkillLevels } from './tradeskillData'
 import { ItemLink } from './tradeskillLinks'
+import { RecipeWishStar } from './RecipeWish'
 import { useHiddenTiles } from './tradeskillMemory'
 
 /** The level with "of 300" beside it. `Tile` is drawn only for a tradeskill the log has shown, so there is one. */
@@ -84,6 +85,7 @@ function TileNext({ tile, onOpenRecipe }: { tile: TradeskillTile; onOpenRecipe: 
       <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
         trivial {next.trivial}
       </Typography>
+      <RecipeWishStar recipe={next} testId="tradeskill-tile-next-wish" />
     </Stack>
   )
 }

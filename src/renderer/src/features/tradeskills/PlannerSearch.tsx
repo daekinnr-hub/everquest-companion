@@ -26,6 +26,7 @@ import { SearchField } from '../../lib/SearchField'
 import { EraChip } from '../planner/PlannerChips'
 import { eraHides } from '../planner/plannerData'
 import { ItemLabel } from './tradeskillLinks'
+import { RecipeWishStar } from './RecipeWish'
 
 export interface PlanSearchState {
   choices: PlanChoices
@@ -87,6 +88,7 @@ function ResultRow({ choice, onPlan }: { choice: PlanChoice; onPlan: (choice: Pl
       >
         Plan
       </Button>
+      <RecipeWishStar recipe={{ key: choice.key, item: choice.item }} testId="tradeskill-plan-result-wish" />
       <ItemLabel name={choice.item} recipe={false} />
       <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap data-testid="tradeskill-plan-result-facts">
         {choiceFacts(choice)}
