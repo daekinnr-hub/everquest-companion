@@ -40,6 +40,7 @@ import { lacksLearned, refreshSegment, sweepRefreshLeftovers } from './refresh'
 import { ARCHIVE_REREAD_EPOCH, needsReread, triedAt } from '../../shared/logArchive/rereadEpoch'
 import { putBackLeftovers, readJournal, recoverRotation, recoveredNote, restoreLog, rotateLog, unfinishedReason, type RotateDeps } from './rotate'
 import { listSegments, resolveArchivePath, writeSegment } from './segmentStore'
+import { keepExportsBeside } from './exportKeepNow'
 
 let busy: string | null = null
 /** Why this run could not finish an interrupted archive, for the card (`interruptedReason`). */
@@ -402,6 +403,8 @@ export function rotateNow(): Promise<LogArchiveReply> {
     if (!r.ok && r.logTouched) notFinished = r.reason
     if (!r.ok) return reply(false, r.logTouched ? `Interrupted: ${r.reason}` : `Not archived: ${r.reason}`)
     liveHistory.noteSealedThisAttach(r.segment.id)
+    // the owner's 2026-12-06 ask: the archive keeps the last exports and the hoard and depot counts (exportKeep.ts)
+    keepExportsBeside(dir, r.segment.id, getActiveCharacter(), a.character)
     autoStopped = null
     const gap = r.segment.gapLines ?? 0
     const extra = gap > 0 ? ` ${gap} line(s) written during the move are in the archive but not in the totals.` : ''

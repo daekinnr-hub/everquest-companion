@@ -771,6 +771,11 @@ Sources beside `plans/2026-11-25-aa-window/`: seven AA-window screenshots and th
   named `Empty` with ID 0; a bag is its own row (`General 5	Spacious Rucksack`) and its contents are `General 5-SlotN`
   rows; an item's exaltations and ornament are `-SlotN` children of the worn slot. Never in it: currency, coin, the
   pet's gear.
+- **No earlier inventory export survives (2026-12-06, the owner's install and both app data folders searched at 22:20).**
+  The owner said he had exported with the Dragon's Hoard open before; no `Hoard N` row for Drywrought exists in any file
+  on disk (only `Malkil_oggok-Inventory.txt` has them), and no older copy of `Drywrought_oggok-Inventory.txt` exists:
+  the game overwrote it, and the app stored only the newest read's counts. Since 2026-12-06 an archive keeps a copy of
+  the export and the per-storage counts beside the segment (BRANCH_NOTES "AN ARCHIVE KEEPS THE EXPORTS").
 - **Currency in the log (2026-12-06; the owner's archives Aug 12 to Dec 6 and live log, Malkil's Aug 7 to Dec 5;
   counted lines, owner / Malkil).** In: `You looted a Mote of Major Potential from a gnoll's corpse and stored it in
   your currency` 2,347 / 3,082; from a Reward Chest (often a stack, `You looted 4 Fragment of ...`) 163 / 303; the older

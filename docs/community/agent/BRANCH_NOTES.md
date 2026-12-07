@@ -2385,6 +2385,18 @@ Laws
   bank visit), so a field export never drops the bank; only `Hoard N` and `Personal-DepotN` rows need their window open.
   The carry-over still matters for those two. The bank's own age is the last bank visit, not the export time
   (MEASURED.md "A field export keeps the bank").
+- AN ARCHIVE KEEPS THE EXPORTS (owner 2026-12-06, after his earlier hoard-open export was lost: "when we archive a log, it
+  needs to save off the last inventory export, and, the last hoard/tradeskill depot info"). `rotateNow` (the manual and
+  the automatic archive) calls `logArchive/exportKeepNow.ts keepExportsBeside`: beside the segment it writes
+  `<id>.inventory.txt` (a byte copy of the character's inventory export, the export's mtime kept on the copy), the same
+  for `spellbook`, `faction` and `achievements` when they exist, and `<id>.storages.json` (`ArchivedStorages`,
+  shared/outputs/archivedStorages.ts: the live `inventoryStorages`, each storage with its export's time). A failure is
+  logged and never stops the archive. Every inventory read (`loadInventoryNow`, the manual reload) passes
+  `storagesBeforeRead(charId)` as `prev`: a storage the live snapshots never held is filled from the newest archived
+  snapshot that has it, keeping that export's time, so the Exports menu says "Dragon's Hoard last seen 16 days ago". A
+  storage the live state holds, even empty, is never replaced (a newer export always wins). The files are named
+  `<segment id>.<what>`, so whatever removes an archive by id takes them along; the app has no archive delete today.
+  Tests: archiveExports (unit), chat-archive e2e (an export with a `Hoard 1` row staged, both files checked).
 - THE EXPORTS BUTTON (owner 2026-12-06: "Not on EVERY tab, but i mean, maybe a button to some sort of 'extraction
   commands' up top?"). components/ExportsMenu.tsx, beside Overlay in the title bar: each `/outputfile` kind the app reads
   (`supported`), its file's age and a copy button; the inventory row adds the windows to open, what arrived since, and
