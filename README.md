@@ -2,7 +2,7 @@
 
 A Windows companion for EverQuest Legends with live melee accuracy for players and pets. Read the counts in the combat dashboard or keep a small floating meter on a second monitor while you play.
 
-**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.1/Krieg-EQ-Companion-v0.1.65-krieg.1-win-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.65-krieg.1)
+**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/PCPA/Krieg-EQ-Companion-v0.1.65-krieg.1-win-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/tag/PCPA)
 
 ## First run
 
