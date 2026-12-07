@@ -37,6 +37,7 @@ import WishToggle from '../wishlist/WishToggle'
 import { wishFromGear } from '../wishlist/wishSearch'
 import { ItemDbSources } from './ItemDbSources'
 import { DroppedByColumn, type LootTally } from './ItemDroppedBy'
+import { useItemDropChance, type DropChanceOf } from './useItemDropChance'
 import { ItemZoneTable } from './ItemZoneTable'
 import { isWearable, itemWindowBlock, upgradeSeed, windowUpgrade } from './itemUpgradeSim'
 import { KnowledgeSection, type KnowledgeLinks } from './KnowledgeSection'
@@ -247,6 +248,7 @@ function ItemWindowColumn({
 function ObservedColumn({
   events,
   agg,
+  chanceOf,
   knowledge,
   item,
   zoneRates,
@@ -257,6 +259,8 @@ function ObservedColumn({
 }: {
   events: LootEvent[]
   agg: LootBreakdown
+  /** each Dropped by mob's chance: its drops over its kills (useItemDropChance) */
+  chanceOf: DropChanceOf
   knowledge: ItemKnowledgeState
   item: string
   zoneRates: ItemZoneRates
@@ -299,7 +303,13 @@ function ObservedColumn({
       {/* WHO drops it beside WHERE — and the where half is a RATE now (JOS-78), because a zone's
           count alone cannot tell eleven-in-an-evening from eleven-over-a-fortnight. */}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
-        <DroppedByColumn sources={agg.sources} max={agg.sources[0]?.count ?? 1} onOpenMob={onOpenMob} empty={chestOnlyNote(agg.chest)} />
+        <DroppedByColumn
+          sources={agg.sources}
+          max={agg.sources[0]?.count ?? 1}
+          onOpenMob={onOpenMob}
+          empty={chestOnlyNote(agg.chest)}
+          chanceOf={chanceOf}
+        />
         <ItemZoneTable
           rows={zoneRates.rows}
           clipped={zoneRates.clipped}
@@ -389,12 +399,14 @@ export function ItemDetailContent({
   // snapshot, for the active-time denominators — and that join is the one thing on this surface
   // that is not simply a fold of `events`.
   const zoneRates = useItemZoneRates(looted, slice)
+  const chanceOf = useItemDropChance(item, looted)
   return (
     <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ alignItems: 'flex-start' }}>
       <ItemWindowColumn key={item} item={item} stats={stats} knowledge={knowledge} />
       <ObservedColumn
         events={looted}
         agg={agg}
+        chanceOf={chanceOf}
         knowledge={knowledge}
         item={item}
         zoneRates={zoneRates}

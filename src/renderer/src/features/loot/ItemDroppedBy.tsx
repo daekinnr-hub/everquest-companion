@@ -10,8 +10,10 @@
 import type { JSX, ReactNode } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
 import { CellLink } from '../../lib/CellLink'
+import { dropChanceText } from '@shared/moteDropTiers'
 import type { MobTarget } from '../mobs/mobTarget'
 import { ObservedChip } from './ItemDbSources'
+import type { DropChanceOf } from './useItemDropChance'
 
 /** One name's tally — the dialog's `aggregateLoot` builds these for mobs and zones alike. */
 export interface LootTally {
@@ -66,21 +68,30 @@ function Bar({
   )
 }
 
+/** "10× seen · 10 of 120 kills (8.3%)", or just the seen count when the kills can't say. */
+function rightText(s: LootTally, chanceOf: DropChanceOf | undefined): string {
+  const c = chanceOf?.(s.name)
+  return c === undefined ? `${String(s.count)}× seen` : `${String(s.count)}× seen · ${dropChanceText(c)}`
+}
+
 export function DroppedByColumn({
   sources,
   max,
   onOpenMob,
-  empty
+  empty,
+  chanceOf
 }: {
   sources: LootTally[]
   max: number
   onOpenMob?: (t: MobTarget) => void
   /** What the column says with no mob to list; absent ⇒ "You have not looted this yet." */
   empty?: string
+  /** each mob's drop chance, kills against drops (owner 2026-12-06; shared/moteDropTiers.ts); absent, counts only */
+  chanceOf?: DropChanceOf
 }): JSX.Element {
   return (
     <Box sx={{ flex: 1, minWidth: 0 }}>
-      <ObservedHead title="Dropped by" hint="(times seen)" />
+      <ObservedHead title="Dropped by" hint={chanceOf === undefined ? '(times seen)' : '(times seen, and of your kills)'} />
       {sources.length === 0 && (
         <Typography variant="caption">{empty ?? 'You have not looted this yet.'}</Typography>
       )}
@@ -94,7 +105,7 @@ export function DroppedByColumn({
           )}
           value={s.count}
           max={max}
-          right={`${s.count}× seen`}
+          right={rightText(s, chanceOf)}
         />
       ))}
     </Box>
