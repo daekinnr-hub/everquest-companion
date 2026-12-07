@@ -18,7 +18,7 @@
 
 import { useCallback, useDeferredValue, useMemo, type JSX } from 'react'
 import { Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
-import { atCapColumn, buildGuide, pickColumn, type GuideData, type GuidePrefs } from '@shared/levelingGuide'
+import { atCapColumn, buildGuide, pickColumn, type GuideData, type GuidePrefs, type GuideTable } from '@shared/levelingGuide'
 import { guideLogHasData, type GuideLog } from '@shared/levelingGuideLog'
 import { filterGuideData, guideRaidZones, guideZoneNames, wishesFor, type WishIndex } from '@shared/levelingGuideZones'
 import type { Reincarnated } from '@shared/levelingGuideClimbs'
@@ -71,6 +71,13 @@ interface TablesProps {
   reincarnated: Reincarnated
 }
 
+/** The table with the at-cap column added when the run has time there and the view has none. */
+function withRunCap(table: GuideTable, runHours: ReadonlyMap<string, ReadonlyMap<string, number>> | undefined): GuideTable {
+  const cap = atCapColumn()
+  if (runHours === undefined || table.columns.includes(cap)) return table
+  return [...runHours.values()].some((cols) => cols.has(cap)) ? { ...table, columns: [...table.columns, cap] } : table
+}
+
 function GuideTables({ source, timeSource, timeLabel, prefs, shown, set, mine, wishes, reincarnated, journey }: TablesProps): JSX.Element {
   const { view, pick, by, kept, minMinutes, minLevels, minDrops, hidden, wishOnly, merge, excludeRaid, bestOnly, alternates } = shown
   // Best visit / Typical / Every visit over My log; the developer's route has final rates only
@@ -93,8 +100,11 @@ function GuideTables({ source, timeSource, timeLabel, prefs, shown, set, mine, w
   // the run's time, one walk of its rows per data change; the cell times, the heads' totals and the
   // range's table are all read from it
   const bands = useMemo(() => (journey ? journeyBands(timeData, by) : undefined), [journey, timeData, by])
-  const col = bands !== undefined ? guideJourneyTimeColumn(bands, table.columns, shown.col) : pickColumn(table, shown.col)
   const runHours = useMemo(() => (bands !== undefined ? guideJourneyHours(bands, pick) : undefined), [bands, pick])
+  // Levels has no at-cap column, but a run's time at the cap is time all the same: under a run the
+  // grid gets that column, so the heads' totals add up to the note's active hours
+  const grid = useMemo(() => withRunCap(table, runHours), [table, runHours])
+  const col = bands !== undefined ? guideJourneyTimeColumn(bands, grid.columns, shown.col) : pickColumn(table, shown.col)
   const runTime = useMemo(() => (bands !== undefined && col !== null ? guideJourneyTime(bands, col, pick) : undefined), [bands, col, pick])
   const onSelect = useCallback(
     (next: string) => {
@@ -137,7 +147,7 @@ function GuideTables({ source, timeSource, timeLabel, prefs, shown, set, mine, w
       <GuideZoneBar names={names} prefs={prefs} set={set} />
       {view === 'levels' && <GuideRoute data={data} pick={pick} alternates={alternates} rateMode={rateMode} minHours={minMinutes / 60} />}
       <GuideHeatmap
-        table={table}
+        table={grid}
         runHours={runHours}
         timeLabel={timeLabel}
         view={view}

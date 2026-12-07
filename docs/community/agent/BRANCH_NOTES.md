@@ -7569,6 +7569,8 @@ test that failed before the fix.
   unknown never counts inside a window (its time could predate the window). The note's active hours are the
   run's total over EVERY band, the heads' totals are per band, so they differ when more than one band has time
   (measured on e2e-leveling.log: 6.22 h = 2.88 h in 40-50 + 3.34 h at the cap; Real is above Active in all 6 cells).
+  Levels has no at-cap column, so under a run the grid adds it (`withRunCap`) when the run has time there: the
+  heads' totals then add up to the note (2h 52m + 3h 21m = 6.2 h on the fixture).
   `shared/progressionAt.ts` (`stayIndexAt`, `guideModeAt`, `offlineAt`) is the one copy of the snapshot's
   instant lookups the guide log, the crawl timing and Real time share.
 
