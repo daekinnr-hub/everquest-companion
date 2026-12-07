@@ -4,7 +4,8 @@
  * "told you" never do. The default noise rules hide trade spam and a repeat (and the button says how many); switched
  * off in the Noise filter, the trade line comes back. The search narrows and marks its hits as text; a name filters
  * to that player; a channel chip hides its channel; the profanity switch masks a word. The docked panel shows tells,
- * group and guild, not General, until General is picked; it closes and opens again. A message holding markup is
+ * group and guild, not General, until General is picked; it closes and opens again. An item name in a message is a
+ * link (T1). A message holding markup is
  * drawn as its text. The rules are tests/chatNoise.test.mts; the parser is the engine's chat_parse_tests.
  *
  * Run: `npm run test:e2e -- chat-tab`.
@@ -135,6 +136,15 @@ async function arrival(page: Page): Promise<void> {
   check('an NPC’s speech and a merchant’s "told you" are not chat', !has(rows ?? [], 'test of tranquility') && !has(rows ?? [], '4 platinum'), JSON.stringify(rows))
   const bold = await page.evaluate(() => document.querySelectorAll('[data-testid="chat-message"] b').length)
   check('a message holding markup is drawn as its text', has(rows ?? [], '<b>bold</b>') && bold === 0, String(bold))
+  // T1 (owner, 2026-12-06: "attempt to link all, but only do it for actively shown text"): an item name in a drawn
+  // message is a link, matched by main for the rows on screen only
+  const links = await settle(
+    () => page.evaluate(() => [...document.querySelectorAll('[data-testid="chat-item-link"]')].map((a) => a.textContent ?? '')),
+    (l) => l.includes('quiver'),
+    { timeoutMs: 10_000 }
+  )
+  // "free quiver giveaway!": the item Quiver, linked as the message spells it (the WTS line is hidden as noise)
+  check('an item name in a message is a link', (links ?? []).includes('quiver'), JSON.stringify(links))
 }
 
 async function sortByTime(page: Page): Promise<void> {

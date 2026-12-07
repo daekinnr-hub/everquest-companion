@@ -4,9 +4,10 @@
 // its whole text is the cell's hover). A name is a button: it filters the table to that player.
 //
 // THE TEXT IS OTHER PLAYERS' WORDS. It is drawn as React text nodes only (the search highlight is pieces of
-// text, `highlightParts`), never as markup, and the hover is the browser's own plain-text title.
+// text, `highlightParts`; an item link a span around the message's own characters), never as markup, and the hover
+// is the browser's own plain-text title.
 
-import { memo, useRef, type JSX } from 'react'
+import { createContext, memo, useContext, useRef, type JSX } from 'react'
 import { Box, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import { chatKey, chatKeyLabel, highlightParts, type ChatRow } from '@shared/chat'
 import { maskProfanity } from '@shared/chatNoise'
@@ -14,6 +15,8 @@ import { SortHeadCell } from '../../lib/SortHeadCell'
 import type { ColumnSortState } from '../../lib/useTableSort'
 import { useWindowedRows } from '../../lib/useWindowedRows'
 import { formatDateTime } from '../../lib/formatDate'
+import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
+import { useChatItemSpans } from './useChatItemSpans'
 import type { ChatCol } from './chatSort'
 
 const ROW_HEIGHT = 30
@@ -45,12 +48,11 @@ export function channelColor(key: string): string {
   return CHANNEL_COLOR[key] ?? '#7fd1a8'
 }
 
-/** The text, its search hits marked (as text), its profanity masked when the switch is on. */
-export function ChatText({ text, q, clean }: { text: string; q: string; clean: boolean }): JSX.Element {
-  const shown = clean ? maskProfanity(text) : text
+/** The search hits of one piece of text, as text pieces (a hit is a <mark>). */
+function Highlighted({ text, q }: { text: string; q: string }): JSX.Element {
   return (
     <>
-      {highlightParts(shown, q).map((p, i) =>
+      {highlightParts(text, q).map((p, i) =>
         p.hit ? (
           <Box
             key={i}
@@ -71,6 +73,48 @@ export function ChatText({ text, q, clean }: { text: string; q: string; clean: b
     </>
   )
 }
+
+const LINK_SX = {
+  textDecoration: 'underline dotted',
+  textUnderlineOffset: 2,
+  '&:hover': { textDecoration: 'underline' }
+} as const
+
+/**
+ * The text, its search hits marked (as text), its profanity masked when the switch is on, and every item name in
+ * it a link: the usual item hover card, and a click opens the item's window (owner, 2026-12-06, T1: "attempt to
+ * link all, but only do it for actively shown text"). The names come from main for this message only, while it is
+ * drawn (useChatItemSpans.ts). Still text nodes only: a link is a span around the message's own characters.
+ */
+export function ChatText({ text, q, clean }: { text: string; q: string; clean: boolean }): JSX.Element {
+  const shown = clean ? maskProfanity(text) : text
+  const spans = useChatItemSpans(text)
+  const openItem = useContext(ChatItemOpen)
+  if (spans.length === 0) return <Highlighted text={shown} q={q} />
+  const out: JSX.Element[] = []
+  let at = 0
+  for (const s of spans) {
+    if (s.start > at) out.push(<Highlighted key={`t${String(at)}`} text={shown.slice(at, s.start)} q={q} />)
+    out.push(
+      <KnownItemTooltip key={`i${String(s.start)}`} name={s.name} clickThrough>
+        <Box
+          component="span"
+          data-testid="chat-item-link"
+          onClick={openItem === null ? undefined : () => openItem(s.name)}
+          sx={{ ...LINK_SX, cursor: openItem === null ? 'default' : 'pointer' }}
+        >
+          <Highlighted text={shown.slice(s.start, s.end)} q={q} />
+        </Box>
+      </KnownItemTooltip>
+    )
+    at = s.end
+  }
+  if (at < shown.length) out.push(<Highlighted key={`t${String(at)}`} text={shown.slice(at)} q={q} />)
+  return <>{out}</>
+}
+
+/** What a click on an item name in a message does: the Chat tab opens the item's window; absent, hover only. */
+export const ChatItemOpen = createContext<((item: string) => void) | null>(null)
 
 function PadRow({ height }: { height: number }): JSX.Element | null {
   if (height <= 0) return null
