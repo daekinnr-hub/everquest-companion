@@ -8,11 +8,11 @@ import { Box } from '@mui/material'
 import type { ProgressionSnap } from '@shared/types'
 import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
 import { questCountKey } from '@shared/quests/questEvidence'
-import { everAcquiredLine, otherAcquiredFrom } from '@shared/quests/questEverAcquired'
+import { NEVER_ACQUIRED_LINE, everAcquiredLine, otherAcquiredFrom } from '@shared/quests/questEverAcquired'
 import type { QuestEvidence } from '@shared/quests/types'
 import { useModule } from '../../lib/useModule'
 
-/** One line per item the step names (a step yielding several items names each); nothing when the log never shows one. */
+/** One line per item the step names (a step yielding several items names each); "Never looted" when the log never shows one. */
 export function QuestEverAcquired({ items, evidence }: { items: readonly string[]; evidence: QuestEvidence }): JSX.Element | null {
   const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
   const progression = useModule<ProgressionSnap>('progression')
@@ -20,8 +20,7 @@ export function QuestEverAcquired({ items, evidence }: { items: readonly string[
   const other = useMemo(() => otherAcquiredFrom(crafting, progression, questCountKey), [crafting, progression])
   const lines = items.flatMap((item) => {
     const k = questCountKey(item)
-    const line = everAcquiredLine(evidence.looted[k], other[k])
-    return line === null ? [] : [{ item, line }]
+    return [{ item, line: everAcquiredLine(evidence.looted[k], other[k]) ?? NEVER_ACQUIRED_LINE }]
   })
   if (lines.length === 0) return null
   return (

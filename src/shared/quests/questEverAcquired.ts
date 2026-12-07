@@ -103,3 +103,7 @@ export function everAcquiredLine(loot: QuestLootEvidence | undefined, other: Oth
   const where = last.zone === undefined ? '' : ` (${last.zone})`
   return `${head.charAt(0).toUpperCase()}${head.slice(1)} · last ${day(last.ts)}${where}`
 }
+
+/** The line when the log never shows the item arriving (owner, 2026-12-06, on Heart of Frost: a blank read as a
+ *  missing feature, "did we ever add in how many i've looted for these?"). */
+export const NEVER_ACQUIRED_LINE = 'Never looted (your log, all time)'

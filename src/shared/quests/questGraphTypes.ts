@@ -171,6 +171,9 @@ export interface QuestGraphNode {
   sparse?: boolean
   /** the three display lines: kind line, the name line, the place line */
   lines: [string, string, string]
+  /** the hover's words for a get step's source when other mobs or merchants have it too: "Dropped by X and 123 other
+   *  mobs" (the node's own line says "X · 123 more"; owner 2026-12-06 read "+123" as 123 looted) */
+  sourceWords?: string
   /** the list view's verb line ("Give Note + Testimony to Brother Hayle") */
   verb: string
   /** a step taking two or more things: each of them, from the FULL graph (questTakes.ts); Hide complete

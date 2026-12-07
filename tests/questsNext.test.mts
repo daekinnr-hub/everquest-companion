@@ -27,7 +27,7 @@ test('ready hand-ins come first, then leaf gets ranked by how close their parent
   assert.deepEqual([hk.label, hk.text, hk.where, hk.rank], ['Hand in', 'Give Bog Juice + Edible Goo + Bunker Cell #1 to a prisoner', 'West Freeport', 0])
   // Cloth Shirt's parent misses only it (rank 1.1 - depth); the root's kids are mostly todo
   const shirt = tiles.find((t) => t.key === 'i:cloth shirt')!
-  assert.deepEqual([shirt.label, shirt.text, shirt.where], ['Get', 'Cloth Shirt', 'Purchased · Tailor A +1'])
+  assert.deepEqual([shirt.label, shirt.text, shirt.where], ['Get', 'Cloth Shirt', 'Purchased · Tailor A · 1 more'])
   const hilt = tiles.find((t) => t.key === 'i:glowing sword hilt')!
   assert.equal(hilt.text, 'Glowing Sword Hilt: kill Xicotl')
   assert.ok(shirt.rank < hilt.rank)

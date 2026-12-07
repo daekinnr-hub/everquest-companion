@@ -15,10 +15,11 @@ import { questGateYouLine } from './questFactionCon'
 import { questKillSources } from './questKillSources'
 import { questTemplate } from './questStepTree'
 import { gateMerged, itemKey, leafNode, type TEdge, type TemplateCtx, type TNode } from './questTemplate'
-import { nodeLines, nodeVerb } from './questText'
+import { itemSourceWords, nodeLines, nodeVerb } from './questText'
 import { questTakes } from './questTakes'
 import { assignZones } from './questZone'
 import { EMPTY_QUEST_EVIDENCE, EMPTY_QUEST_PROGRESS } from './types'
+import type { QuestItemIndex } from './types'
 
 export const DEFAULT_DEPTH_LIMIT = 3
 export const DEFAULT_FAN_OUT = 16
@@ -353,6 +354,12 @@ function recipeTickKeys(nodes: readonly QuestGraphNode[], w: Walker): Set<string
   return out
 }
 
+/** A get step's hover words for its other sources ("Dropped by X and 123 other mobs", questText.ts). */
+function setSourceWords(n: QuestGraphNode, items: QuestItemIndex): void {
+  const words = n.kind === 'item' ? itemSourceWords(n, items) : undefined
+  if (words !== undefined) n.sourceWords = words
+}
+
 /** Build the graph for the quests in view. */
 export function buildQuestGraph(input: QuestGraphInput): QuestGraph {
   const w = new Walker(input)
@@ -394,6 +401,7 @@ export function buildQuestGraph(input: QuestGraphInput): QuestGraph {
     n.col = maxDepth - n.depth
     const kids = n.kids.map((k) => must(byKey, k))
     n.lines = nodeLines(n, textCtx, kids)
+    setSourceWords(n, input.items)
     n.verb = nodeVerb(n, kids, n.parents.map((k) => must(byKey, k)), input.items)
     const takes = questTakes(n, byKey)
     if (takes.length > 1) n.takes = takes

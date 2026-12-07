@@ -283,8 +283,12 @@ export function questNodeName(n: Pick<QuestGraphNode, 'lines' | 'state' | 'more'
 
 /** A node's hover text: its three lines in full, the page's own line when the name was cut, and who drops a kill's
  *  item (capped as the side panel lists them: questKillSources.ts). */
-export function questNodeTitle(n: Pick<QuestGraphNode, 'lines' | 'text'> & Partial<GateNameNode> & Partial<Pick<QuestGraphNode, 'sources'>>): string {
-  const lines = n.lines.filter((s) => s !== '')
+export function questNodeTitle(
+  n: Pick<QuestGraphNode, 'lines' | 'text'> & Partial<GateNameNode> & Partial<Pick<QuestGraphNode, 'sources' | 'sourceWords'>>
+): string {
+  // a get step's source line says it in words on the hover: "Dropped by X and 123 other mobs", not "X · 123 more"
+  const shown = n.sourceWords === undefined ? n.lines : [n.lines[0], n.lines[1], n.sourceWords]
+  const lines = shown.filter((s) => s !== '')
   const full = n.text !== undefined && !lines.some((l) => l.startsWith(n.text ?? '')) ? [n.text] : []
   const from = questGateNameWords(n)
   const drops = questSourcesLine(n.sources)
