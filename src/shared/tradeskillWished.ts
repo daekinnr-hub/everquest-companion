@@ -96,6 +96,9 @@ export const WISHED_HEADING = 'Working towards'
 
 export const WISHED_SUBTITLE = 'Items on your wish list that a recipe makes. Click one to open its plan.'
 
+/** The panel with nothing wished yet (owner, 2026-12-06: favorites are the wish list's star). */
+export const WISHED_EMPTY = 'Star a recipe to add it to your wish list.'
+
 /** "Tailoring, trivial 222. Your level: 205." The level is left out for a combine that names no tradeskill. */
 export function wishedSkillText(wished: Pick<WishedCraft, 'recipe' | 'level'>): string {
   const { recipe, level } = wished
