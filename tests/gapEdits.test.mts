@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyEditText, shownName, shownRow, tidyEdit, withGapEdits } from '../src/shared/gapEdits'
+import { applyEditText, editFieldGroups, fieldText, handFields, shownName, shownRow, tidyEdit, withGapEdits, withoutHandStated } from '../src/shared/gapEdits'
 import type { GapRow } from '../src/shared/gaps'
 
 const row = (domain: GapRow['domain'], name: string, extra: Partial<GapRow> = {}): GapRow =>
@@ -86,4 +86,77 @@ test('a spell row takes a name edit: its spellname (owner, 2026-10-24)', async (
 test('an edit holds when the engine renames the row from the /con spelling to the loot spelling, an edit stored under the old case included', () => {
   const [out] = withGapEdits([row('mob', 'a gorgon')], { 'mob:A gorgon': { fields: { level: '45' } } })
   assert.deepEqual(out?.edit, { fields: { level: '45' } })
+})
+
+// Owner, 2026-12-06: "let me add things like class and race etc that we can't get from con/tag/loc/kill".
+const FULL_MOB_PAGE = [
+  '{{Namedmobpage',
+  '',
+  '| imagefilename     = npc_Verogone_Wayfinder.png',
+  '',
+  '| name              = Verogone Wayfinder',
+  '| race              = ',
+  '| class             = ',
+  '| level             = 12',
+  '| agro_radius       = ',
+  '| run_speed         = ',
+  '',
+  '| AC                = ',
+  '| HP                = ~297 (estimate from 5 kills)',
+  '| HP_regen          = ',
+  '| mana_regen        = ',
+  '',
+  '| attacks_per_round = ',
+  '| attack_speed      = ',
+  '| damage_per_hit    = ',
+  '| special           = ',
+  '}}'
+].join('\n')
+
+test('the hand-stated NPC fields reach the page in the wiki layout: class and a playable race linked, the rest as typed', () => {
+  const fields = { race: 'Dark Elf', class: 'Shadow Knight', agro_radius: '55', run_speed: '1.25', AC: '214', HP_regen: '1', mana_regen: '0', attack_speed: '100%', special: 'See Invis, Summon' }
+  const out = applyEditText(FULL_MOB_PAGE, { ...row('mob', 'Verogone Wayfinder'), edit: { fields } })
+  for (const line of [
+    '| race              = [[Dark Elf]]',
+    '| class             = [[Shadow Knight]]',
+    '| agro_radius       = 55',
+    '| run_speed         = 1.25',
+    '| AC                = 214',
+    '| HP_regen          = 1',
+    '| mana_regen        = 0',
+    '| attack_speed      = 100%',
+    '| special           = See Invis, Summon',
+    '| HP                = ~297 (estimate from 5 kills)',
+    '| level             = 12'
+  ]) {
+    assert.ok(out.includes(line), `${line}\n${out}`)
+  }
+  assert.equal(out.split('\n').length, FULL_MOB_PAGE.split('\n').length, 'the layout keeps its lines')
+})
+
+test('fieldText: a guildmaster class, a race the wiki writes plain, a value already linked', () => {
+  assert.equal(fieldText('class', 'GM Cleric'), 'GM [[Cleric]]')
+  assert.equal(fieldText('class', 'Cleric GM'), 'GM [[Cleric]]')
+  assert.equal(fieldText('class', 'Merchant'), '[[Merchant]]')
+  assert.equal(fieldText('race', 'Qeynos Citizen'), 'Qeynos Citizen')
+  assert.equal(fieldText('race', 'human'), '[[human]]')
+  assert.equal(fieldText('race', "[[Dark Elf|Teir'Dal]]"), "[[Dark Elf|Teir'Dal]]")
+  assert.equal(fieldText('special', 'Summon'), 'Summon')
+})
+
+test('the Edit form asks the fields the log cannot give first, the log-filled ones after', () => {
+  const { own, fromLog } = editFieldGroups('mob')
+  assert.deepEqual(own.map((f) => f.key).slice(0, 2), ['race', 'class'])
+  assert.deepEqual(fromLog.map((f) => f.key), ['level', 'zone', 'location'])
+  assert.ok(!own.some((f) => ['HP', 'damage_per_hit', 'attacks_per_round', 'known_loot', 'factions'].includes(f.key)), 'what the kills give stays theirs')
+})
+
+test('the details list what the player typed, and Still needed drops a field typed by hand', () => {
+  const r = { ...row('mob', 'Verogone Wayfinder'), edit: { fields: { class: 'Warrior', race: 'Human', location: '(10, 20)' } } }
+  assert.deepEqual(
+    handFields(r).map((f) => `${f.label} ${f.value}`),
+    ['Race Human', 'Class Warrior', 'Location (10, 20)']
+  )
+  assert.deepEqual(withoutHandStated(r, ['location (/loc beside a hail or /con)', 'factions (a kill of your own)']), ['factions (a kill of your own)'])
+  assert.deepEqual(withoutHandStated(row('mob', 'x'), ['level (/con)']), ['level (/con)'])
 })

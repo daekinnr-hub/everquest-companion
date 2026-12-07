@@ -38,15 +38,102 @@ export type GapEditMap = Readonly<Record<string, GapEdit>>
 export interface EditField {
   key: string
   label: string
+  /** A list to pick from (typing anything else still works): the wiki's own spellings. */
+  pick?: 'race' | 'class' | 'special'
+  /** A hint under the field: what the wiki writes there. */
+  hint?: string
+  /** The log fills this field (con, /loc, kills): asked only after the fields the log cannot give. */
+  fromLog?: true
 }
 
+/**
+ * The NPC page fields a player can state by hand (owner, 2026-12-06: "let me add things like class and race etc that we
+ * can't get from con/tag/loc/kill"): every `{{Namedmobpage}}` field the log never shows, in the template's order, then the
+ * three the log fills (level, zone, location) for a correction. HP, damage per hit and attacks per round stay the fights'
+ * estimates (gapFight.ts), the drops and factions the kills' (wikiPage.ts), the description a block field of its own.
+ */
 const NPC_FIELDS: EditField[] = [
-  { key: 'level', label: 'Level' },
-  { key: 'race', label: 'Race' },
-  { key: 'class', label: 'Class' },
-  { key: 'zone', label: 'Zone' },
-  { key: 'location', label: 'Location' }
+  { key: 'race', label: 'Race', pick: 'race' },
+  { key: 'class', label: 'Class', pick: 'class' },
+  { key: 'agro_radius', label: 'Aggro radius', hint: 'e.g. 55, 70' },
+  { key: 'run_speed', label: 'Run speed', hint: 'e.g. 1.25, 1.6' },
+  { key: 'AC', label: 'AC' },
+  { key: 'HP_regen', label: 'HP regen' },
+  { key: 'mana_regen', label: 'Mana regen' },
+  { key: 'attack_speed', label: 'Attack speed', hint: 'e.g. 100%' },
+  { key: 'special', label: 'Special', pick: 'special', hint: 'comma separated, e.g. See Invis, Summon' },
+  { key: 'level', label: 'Level', fromLog: true },
+  { key: 'zone', label: 'Zone', fromLog: true },
+  { key: 'location', label: 'Location', fromLog: true }
 ]
+
+/** The classes and NPC roles as the wiki's `|class` writes them (`[[Warrior]]` 3,593 pages, `[[Merchant]]` 1,333, `GM [[Cleric]]`). */
+export const NPC_CLASSES: readonly string[] = [
+  'Warrior',
+  'Cleric',
+  'Paladin',
+  'Ranger',
+  'Shadow Knight',
+  'Druid',
+  'Monk',
+  'Bard',
+  'Rogue',
+  'Shaman',
+  'Necromancer',
+  'Wizard',
+  'Magician',
+  'Enchanter',
+  'Beastlord',
+  'Berserker',
+  'Merchant',
+  'Banker',
+  'Guard',
+  'Quest NPC'
+]
+
+/** The `|special` words the wiki's NPC pages use most (measured on the page cache 2026-12-06), first spelling kept. */
+export const NPC_SPECIALS: readonly string[] = [
+  'None',
+  'See Invis',
+  'See Hide',
+  'Immune to Flee',
+  'Immune to Magic',
+  'Unstunable',
+  'Unfearable',
+  'Uncharmable',
+  'Unmezzable',
+  'Unsnareable',
+  'Unslowable',
+  'Unrootable',
+  'Summon',
+  'Enrage',
+  'Rampage',
+  'Flurry',
+  'Gate',
+  'Harm Touch',
+  'High MR',
+  'High Regen',
+  'Requires Magic Weapons',
+  'Belly Caster'
+]
+
+/** The races the wiki links (`[[Human]]` 486 pages, `[[Dark Elf]]` 248): the playable ones; any other race is plain text. */
+const LINKED_RACES = new Set(['human', 'barbarian', 'erudite', 'wood elf', 'high elf', 'dark elf', 'half-elf', 'dwarf', 'troll', 'ogre', 'halfling', 'gnome', 'iksar', 'vah shir'])
+
+const linked = (v: string): boolean => v.includes('[[')
+
+/** A hand value as the page writes it: a class linked (`GM [[Cleric]]` for a guildmaster), a playable race linked, the rest as typed. */
+export function fieldText(key: string, value: string): string {
+  const v = value.trim()
+  if (v === '' || linked(v)) return v
+  if (key === 'class') {
+    const gm = /^GM\s+(.+)$/i.exec(v) ?? /^(.+)\s+GM$/i.exec(v)
+    return gm === null ? `[[${v}]]` : `GM [[${gm[1].trim()}]]`
+  }
+  if (key === 'race' && LINKED_RACES.has(v.toLowerCase())) return `[[${v}]]`
+  return v
+}
+
 
 /** The fields an edit can set, per domain: what Copy writes for that page kind. */
 export const EDIT_FIELDS: Readonly<Partial<Record<GapDomain, readonly EditField[]>>> = {
@@ -64,6 +151,26 @@ export const EDIT_FIELDS: Readonly<Partial<Record<GapDomain, readonly EditField[
 
 /** Whether a row's domain takes edits at all (a name is always editable there). */
 export const editable = (row: GapRow): boolean => EDIT_FIELDS[row.domain] !== undefined
+
+/** The Edit form's two groups: the fields only the player can give, then the ones the log fills (a correction). */
+export function editFieldGroups(domain: GapDomain): { own: EditField[]; fromLog: EditField[] } {
+  const all = EDIT_FIELDS[domain] ?? []
+  return { own: all.filter((f) => f.fromLog !== true), fromLog: all.filter((f) => f.fromLog === true) }
+}
+
+/** "Still needed" without what the player stated by hand: a level, a location or a zone typed in the Edit form is on the page. */
+export function withoutHandStated(row: GapRow, needs: readonly string[]): string[] {
+  const fields = row.edit?.fields
+  if (fields === undefined) return [...needs]
+  return needs.filter((n) => !Object.keys(fields).some((k) => n.toLowerCase().startsWith(k.toLowerCase())))
+}
+
+/** The hand-stated NPC values the details pane lists, in the form's order: label and value, blanks left out. */
+export function handFields(row: GapRow): { key: string; label: string; value: string }[] {
+  const fields = row.edit?.fields
+  if (fields === undefined) return []
+  return (EDIT_FIELDS[row.domain] ?? []).flatMap((f) => (fields[f.key] === undefined ? [] : [{ key: f.key, label: f.label, value: fields[f.key] }]))
+}
 
 const clean = (v: string | undefined): string => (v ?? '').trim()
 
@@ -160,8 +267,9 @@ export function applyEditText(text: string, row: GapRow): string {
   if (edit === undefined) return text
   let out = edit.name === undefined ? text : setName(text, row, edit.name)
   for (const [key, value] of Object.entries(edit.fields ?? {})) {
-    out = row.domain === 'quest' ? setTopRow(out, key, value) : setTemplateField(out, key, value)
+    out = row.domain === 'quest' ? setTopRow(out, key, value) : setTemplateField(out, key, fieldText(key, value))
   }
   // A merchant page that exists gets only lines to add: an edited field it had no line for is added.
-  return row.domain === 'quest' ? out : withEditedFields(out, edit.fields ?? {})
+  const written = Object.fromEntries(Object.entries(edit.fields ?? {}).map(([k, v]) => [k, fieldText(k, v)]))
+  return row.domain === 'quest' ? out : withEditedFields(out, written)
 }
