@@ -7,9 +7,14 @@
  * and shows only the old one, and keeps it beside the segment as `<id>.chat.json`; All shows both. The rules are
  * tests/chatArchive.test.mts.
  *
+ * The archive also keeps the inventory export and the per-storage counts beside the segment (owner, 2026-12-06: "when
+ * we archive a log, it needs to save off the last inventory export, and, the last hoard/tradeskill depot info"): an
+ * export with a Dragon's Hoard row is staged first, and `<id>.inventory.txt` and `<id>.storages.json` (holding the
+ * hoard) must be there after the archive. The rules are tests/archiveExports.test.mts.
+ *
  * Run: `npm run test:e2e -- chat-archive`.
  */
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 import { buildIfStale, check, dumpArtifacts, failures, reportRun, settle } from './appHarness.mjs'
@@ -54,6 +59,10 @@ async function main(): Promise<void> {
   const log = stageFixture('e2e-copy.log')
   const userData = makeUserData()
   log.append(`Malkil tells the guild, '${OLD}'`)
+  // an inventory export with the Dragon's Hoard open (its rows come only with the window open)
+  const tab = (...cells: string[]): string => cells.join('\t')
+  const dump = [tab('Location', 'Name', 'ID', 'Count', 'Slots'), tab('General 1', 'Bat Wing', '1', '1', '0'), tab('Hoard 1', 'Small Mammoth Tusks', '1', '2', '0')]
+  writeFileSync(join(log.installDir, 'Primitive_freeport-Inventory.txt'), dump.join('\n'))
   let page: Page | null = null
   try {
     const first = await launchOnFixture(log, { userData })
@@ -73,6 +82,12 @@ async function main(): Promise<void> {
       const dir = join(log.installDir, 'Logs', 'companion-archive')
       const caches = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.chat.json')) : []
       check('the archive’s chat is kept beside its segment', caches.length === 1, caches.join(', '))
+      const files = existsSync(dir) ? readdirSync(dir) : []
+      const inv = files.filter((f) => f.endsWith('.inventory.txt'))
+      const kept = files.filter((f) => f.endsWith('.storages.json'))
+      check('the archive keeps a copy of the inventory export', inv.length === 1, files.join(', '))
+      const hoard = kept.length === 1 ? readFileSync(join(dir, kept[0]), 'utf8') : ''
+      check('the archive keeps the Dragon’s Hoard counts', hoard.includes('"hoard"') && hoard.includes('small mammoth tusks'), hoard.slice(0, 300))
       await page.screenshot({ path: 'test-results/chat-archive.png' })
       if (failures.length) await dumpArtifacts(page, 'chat-archive-FAIL')
     } finally {

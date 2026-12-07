@@ -46,7 +46,6 @@ import {
   getEqInstallDir,
   batchStore,
   getProgress,
-  readProgress,
   setActiveLogPath,
   setInventory
 } from './store'
@@ -64,6 +63,7 @@ import { stopWatchingForQuietSwitch, watchForQuietSwitch } from './switchNudge'
 // The achievements dump's Slayer counters: their own read and their own store write.
 import { loadSlayer } from './outputs/slayer'
 import { setSlayer } from './storeSlayer'
+import { storagesBeforeRead } from './logArchive/exportKeepNow'
 // WHO OWNS THE WORLD RIGHT NOW (JOS-457). Every switch takes a turn and re-asks `owns()` after
 // every point it could have been suspended; a turn that has lost touches nothing shared and
 // returns. The whole argument — why a generation and not a queue or a mutex — is in that file.
@@ -567,7 +567,8 @@ function loadInventoryNow(ref: CharacterRef, why: 'startup' | 'watch'): void {
   const who = character
   if (who?.logPath !== ref.logPath) return
   // field exports: the storages this dump leaves out keep the newest dump that saw them (owner, 2026-12-06)
-  const res = loadInventory(who.name, who.server, inventoryWrittenAt, { prev: readProgress(activeCharId()).inventoryStorages })
+  // …and a storage no export has shown since is filled from the archived exports (owner 2026-12-06; exportKeep.ts)
+  const res = loadInventory(who.name, who.server, inventoryWrittenAt, { prev: storagesBeforeRead(activeCharId()) })
   if (!res) return
   setInventory(activeCharId(), res.counts, res.source, res.storages)
   // A dump is the ONLY evidence that a cast-less firing was a click you made (JOS-438). The set
