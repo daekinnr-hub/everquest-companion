@@ -86,14 +86,19 @@ export function handInsFrom(turnIns: readonly TurnInEvent[], itemCountKey: ItemK
   return out
 }
 
-/** The newest loot of each item, by counting key. Sold and destroyed lines still prove it was looted. */
+/** The newest loot of each item, by counting key, and how many the log ever shows looted (stacks counted: the side
+ *  panel's "Looted 3 times", questEverAcquired.ts, owner 2026-12-06). Sold and destroyed lines still prove it was looted. */
 export function lootedFrom(loot: readonly LootEvent[], itemCountKey: ItemKey): Record<string, QuestLootEvidence> {
   const out: Record<string, QuestLootEvidence> = {}
   for (const e of loot) {
     const k = itemCountKey(e.item)
     const prev = out[k]
-    if (prev !== undefined && prev.ts >= e.ts) continue
-    out[k] = { ts: e.ts, ...(e.source ? { source: e.source } : {}), ...(e.zone ? { zone: e.zone } : {}) }
+    const count = (prev?.count ?? 0) + Math.max(1, e.count ?? 1)
+    if (prev !== undefined && prev.ts >= e.ts) {
+      prev.count = count
+      continue
+    }
+    out[k] = { ts: e.ts, count, ...(e.source ? { source: e.source } : {}), ...(e.zone ? { zone: e.zone } : {}) }
   }
   return out
 }

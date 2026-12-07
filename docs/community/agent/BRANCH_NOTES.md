@@ -3039,6 +3039,14 @@ Traps
   the con until the player cons again. Trap: `questNpcFaction` ignores `from: 'log'` hits (pinned after the
   states settle), or the line and the state would read different NPCs.
 
+- EVER ACQUIRED IS INFORMATION ONLY (owner 2026-12-06: "someway to say like total looted? ... if i ever acquired the
+  item", "in the side panel"). `shared/quests/questEverAcquired.ts` `everAcquiredLine` is the side panel's "Looted 3
+  times · last <date> (<zone>)" under From your log (`QuestEverAcquired.tsx`), never a plan-node tag. The loot count
+  rides the evidence's own `lootedFrom` fold (`QuestLootEvidence.count`, stacks and sold or destroyed lines counted:
+  they still prove it was looted); bought, crafted, given and received come from the crafting module and progression's
+  `got*` columns (`otherAcquiredFrom`, folded once per snapshot). It never feeds held, done or ready, which read the
+  inventory export alone.
+
 ## Quests tab data (plan D19; DATA_REFRESH.md "The quest pack")
 
 Three files beyond `quests.json`: `questDetails.json`, `questItems.json`, `questNpcs.json` under
