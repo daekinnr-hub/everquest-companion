@@ -1379,6 +1379,16 @@ Traps
 
 ## Gaps tab (was gaps-tab, gaps-item-facts, gaps-all-characters, gaps-overlay)
 
+- 2026-12-06 AN NPC'S HAND-STATED PAGE FIELDS (owner: "let me add things like class and race etc that we can't get
+  from con/tag/loc/kill"). Branch `gaps-mob-fields-1206`. The Edit form (GapRowEdit.tsx) is the one place: its NPC list
+  (`gapEdits.ts NPC_FIELDS`) is every `{{Namedmobpage}}` field the log never shows, the log-filled three (`fromLog`)
+  after a divider. LAWS: a field the log or the fights estimate (HP, damage_per_hit, attacks_per_round, drops,
+  factions) is not offered (the estimate is the page's source, gapFight.ts); a block field (`description`) is not a
+  one-line edit; every value goes through `fieldText` on its way into the page (class linked, `GM [[X]]`, a playable
+  race linked, `LINKED_RACES` from the page cache's majority: Froglok stays plain, 45 plain to 26 linked); a hand value
+  drops its item from Still needed (`withoutHandStated`, applied by useGapReady, not inside wikiPage.ts, which sits at
+  the 440-line cap). The race list is the scrape's `mobRaces.json` keys, most used first; typing any other value works.
+
 - 2026-12-05 The Event log's item mark IS the Gaps tab's Items row (owner: "event log tells me spell
   is missing but it doesn't show anywhere in the wiki gaps"; `Spell: Reclaim Energy destroyed — missing
   · screenshot it`). Branch `gaps-eventlog-1205`; not seen on screen.

@@ -58,6 +58,7 @@ import GapRowButtons from './GapRowButtons'
 import MobHeadingButtons from './MobHeadingButtons'
 import { GapNameCell, SuggestCaption } from './GapNameCell'
 import GapRecipePanel from './GapRecipePanel'
+import { HandFieldsLine } from './GapRowEdit'
 import { needsRecipe } from '@shared/gapRecipe'
 import { ZoneMapButton } from './ZoneMapLinks'
 import { FIGURE_WIDTHS, SpellFigureCell, ZONE_LABEL_FIGURES } from './SpellFigureCell'
@@ -227,6 +228,7 @@ function DetailsPane({ row, actions }: { row: GapRow; actions: PaneActions }): J
             The page&apos;s imagefilename says {row.pageImage}, not {row.image}: the page may need fixing.
           </PageFixNote>
         )}
+        <HandFieldsLine row={row} />
         {needed.length > 0 && (
           <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="gaps-needed">
             Still needed for the page: {needed.join(', ')}.

@@ -3,13 +3,14 @@
 // "edited" chip. What an edit does to the row and to Copy is shared/gapEdits.ts.
 
 import { type JSX, type ReactNode, useState } from 'react'
-import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, TextField } from '@mui/material'
+import { Autocomplete, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, Stack, TextField, Typography } from '@mui/material'
 import { TagChip } from '../../lib/TagChip'
 import EditIcon from '@mui/icons-material/Edit'
-import { EDIT_FIELDS, editable, handEdited, resetEdit, type GapEdit } from '@shared/gapEdits'
+import { editFieldGroups, editable, handEdited, handFields, resetEdit, type EditField, type GapEdit } from '@shared/gapEdits'
 import type { GapRow } from '@shared/gaps'
 import { Tooltip } from '../../lib/Tooltip'
 import { saveGapEdit } from './gapEditsStore'
+import { pickOptions } from './npcPickLists'
 
 interface ActionProps {
   compact: boolean
@@ -20,22 +21,82 @@ interface ActionProps {
   testId: string
 }
 
+/** The comma list a Special value is, and back. */
+const specialList = (v: string): string[] =>
+  v
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+
+/** One page field: free text, or a list of the wiki's spellings to pick from (anything typed still counts). */
+function EditFieldInput({ field, value, onChange }: { field: EditField; value: string; onChange: (v: string) => void }): JSX.Element {
+  const testId = `gaps-edit-field-${field.key}`
+  const helperText = field.hint
+  if (field.pick === 'special') {
+    return (
+      <Autocomplete
+        multiple
+        freeSolo
+        size="small"
+        options={pickOptions(field.pick)}
+        value={specialList(value)}
+        onChange={(_e, next) => onChange(next.join(', '))}
+        renderInput={(p) => <TextField {...p} label={field.label} helperText={helperText} slotProps={{ ...p.slotProps, htmlInput: { ...p.slotProps.htmlInput, 'data-testid': testId } }} />}
+      />
+    )
+  }
+  if (field.pick !== undefined) {
+    return (
+      <Autocomplete
+        freeSolo
+        size="small"
+        options={pickOptions(field.pick)}
+        inputValue={value}
+        onInputChange={(_e, v) => onChange(v)}
+        renderInput={(p) => <TextField {...p} label={field.label} helperText={helperText} slotProps={{ ...p.slotProps, htmlInput: { ...p.slotProps.htmlInput, 'data-testid': testId } }} />}
+      />
+    )
+  }
+  return (
+    <TextField
+      size="small"
+      label={field.label}
+      helperText={helperText}
+      placeholder={field.fromLog === true ? 'as the log has it' : undefined}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      slotProps={{ htmlInput: { 'data-testid': testId } }}
+    />
+  )
+}
+
 function EditForm({ row, onClose }: { row: GapRow; onClose: () => void }): JSX.Element {
   const [draft, setDraft] = useState<GapEdit>(row.edit ?? {})
-  const fields = EDIT_FIELDS[row.domain] ?? []
+  const { own, fromLog } = editFieldGroups(row.domain)
   const setField = (key: string, value: string): void => setDraft((d) => ({ ...d, fields: { ...d.fields, [key]: value } }))
   const save = (edit: GapEdit | null): void => {
     saveGapEdit(row, edit)
     onClose()
   }
   return (
-    <Dialog open onClose={onClose} maxWidth="xs" fullWidth data-testid="gaps-edit-dialog" onClick={(e) => e.stopPropagation()}>
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth data-testid="gaps-edit-dialog" onClick={(e) => e.stopPropagation()}>
       <DialogTitle>Edit {row.name}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 1 }}>
           <TextField size="small" label="Name" placeholder={row.name} value={draft.name ?? ''} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} data-testid="gaps-edit-name" />
-          {fields.map((f) => (
-            <TextField key={f.key} size="small" label={f.label} placeholder="as the log has it" value={draft.fields?.[f.key] ?? ''} onChange={(e) => setField(f.key, e.target.value)} />
+          {own.map((f) => (
+            <EditFieldInput key={f.key} field={f} value={draft.fields?.[f.key] ?? ''} onChange={(v) => setField(f.key, v)} />
+          ))}
+          {fromLog.length > 0 && (
+            <>
+              <Divider />
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                The log fills these; type only to correct it.
+              </Typography>
+            </>
+          )}
+          {fromLog.map((f) => (
+            <EditFieldInput key={f.key} field={f} value={draft.fields?.[f.key] ?? ''} onChange={(v) => setField(f.key, v)} />
           ))}
           {(row.domain === 'mob' || row.domain === 'merchant') && (
             <FormControlLabel
@@ -85,5 +146,16 @@ export function EditedChip({ row }: { row: GapRow }): JSX.Element | null {
     <Tooltip title={`You edited this row; the log has it as ${row.name}.`}>
       <TagChip size="clickable" label="edited" variant="outlined" color="info" sx={{ ml: 1, height: 20 }} data-testid="gaps-edited" />
     </Tooltip>
+  )
+}
+
+/** In the details pane: the page values the player typed in the Edit form, so they read as theirs, not the log's. */
+export function HandFieldsLine({ row }: { row: GapRow }): JSX.Element | null {
+  const fields = handFields(row)
+  if (fields.length === 0) return null
+  return (
+    <Typography variant="caption" sx={{ color: 'info.main' }} component="div" data-testid="gaps-hand-fields">
+      Entered by you: {fields.map((f) => `${f.label} ${f.value}`).join(' · ')}.
+    </Typography>
   )
 }
