@@ -1,19 +1,23 @@
 # Krieg’s EQ Companion
 
-A Windows companion for EverQuest Legends with live melee accuracy for players and pets. Read the counts in the combat dashboard or keep a small floating meter on a second monitor while you play.
+A Windows companion for EverQuest Legends with live melee accuracy for players and pets. The floating meter also tracks your Spell Blade, Puma and other logged spell and weapon procs per active melee minute.
 
-**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/PCPA/Krieg-EQ-Companion-v0.1.65-krieg.1-win-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/tag/PCPA)
+**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.2/Krieg-EQ-Companion-v0.1.65-krieg.2-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.65-krieg.2) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.2/Krieg-EQ-Companion-v0.1.65-krieg.2-win-x64.zip.sha256)
 
 ## First run
 
-1. Extract the entire ZIP to a folder you want to keep. Open `EQ Companion - Krieg.exe` inside the extracted folder.
+1. Close any running copy of Krieg’s Companion. Extract the entire ZIP, open the `Krieg-EQ-Companion` folder and run `EQ Companion - Krieg.exe`. Keep that folder together.
 2. In EverQuest Legends, enable logging with `/log on`. Select your character from the dropdown in Companion’s title bar.
 3. Go to **Combat → Dashboard → Outgoing → Swings**. **Fight** shows the selected encounter. **Overall** shows the selected zone visit, including misses before the first damage. The **You** scope includes your character and pets the log identifies as yours. Use **Everyone** for other visible attackers.
 4. For a floating meter, open **Overlay → Melee accuracy** in the title bar. Drag the unlocked panel onto your preferred display, including a XENEON EDGE. Companion remembers its position. The panel starts on **Fight · Everyone** and has its own scope controls.
 
-The Windows build is unsigned. You can compare `Get-FileHash .\Krieg-EQ-Companion-v0.1.65-krieg.1-win-x64.zip -Algorithm SHA256` with the value in the release’s `SHA256SUMS.txt`. This edition uses a separate settings folder and updates manually. To update, close this edition and extract the next release to a fresh folder.
+5. **Swings** shows your Spell Blade rate. Unlock the panel and select **Procs → Overall** for each effect’s count and rate during the zone visit. Select **Fight** for one encounter. The Spell Blade spell defaults to **Spirit Tap**. To track another spell, such as **Siphon Life**, enter its name and press Enter. The panel remembers it for your character.
+
+The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.65-krieg.2-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates.
 
 ## Reading the meter
+
+Spell Blade PPM divides your estimated triggers by your active melee minutes with the invocation on. The other proc rows use all your active melee minutes in the selected fight or zone visit. The panel excludes logged manual casts and counts a lifetap’s damage and healing once. A matching manual cast and proc can share a timestamp, so the estimate may run low.
 
 **Swings = hits + plain misses + defended attempts.** Hit percentage is hits divided by swings. A parry, for example, adds one swing and one defended attempt. The detail beneath the actor shows which defenses occurred. The meter also recognizes dodge, riposte, block, absorption, and invulnerability.
 
@@ -25,7 +29,7 @@ This release builds on Josh Moyers’ EQ Legends Companion and the Community Edi
 
 The original code and contributing changes retain their applicable FSL-1.1-MIT and MIT terms. Bundled content carries the notices supplied by its authors. [FSL terms](LICENSE) · [MIT terms](licenses/LICENSE-MIT) · [License guide](licenses/LICENSING.md)
 
-For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion/win-unpacked/`.
+For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion-v0.1.65-krieg.2/win-unpacked/`.
 
 ```powershell
 npm ci

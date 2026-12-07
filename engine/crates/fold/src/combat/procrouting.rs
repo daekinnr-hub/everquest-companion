@@ -377,13 +377,30 @@ pub fn route_dispel_landing(st: &mut EngineState, ts: i64, target: &str, candida
 /// stance's start to a moment nothing happened at.
 pub fn apply_stance(st: &mut EngineState, group: &'static str, name: &str, ts: i64) {
     let is_stance = group == "stance";
+    let kind = if is_stance {
+        StateKind::Stance
+    } else {
+        StateKind::Invocation
+    };
+    let key = id_key(name);
     let cur = if is_stance {
         &st.stance
     } else {
         &st.invocation
     };
-    if cur.as_ref().is_some_and(|m| m.name == name) {
+    if cur.as_ref().is_some_and(|m| m.name == name)
+        && st
+            .state_timeline
+            .active
+            .contains(&crate::combat::statetimeline::state_key_of(kind, &key))
+    {
         return;
+    }
+    if !is_stance {
+        st.zone_agg.procs.melee_exposure.end_blade_interval();
+        if let Some(enc) = &mut st.current {
+            enc.agg.procs.melee_exposure.end_blade_interval();
+        }
     }
     let m = crate::combat::state::Modifier {
         name: name.to_string(),
@@ -396,12 +413,6 @@ pub fn apply_stance(st: &mut EngineState, group: &'static str, name: &str, ts: i
     }
     // The session span sits alongside, never instead of, the encounter's own span list below, which
     // feeds the shipped timeline view. Two lists, one writer.
-    let kind = if is_stance {
-        StateKind::Stance
-    } else {
-        StateKind::Invocation
-    };
-    let key = id_key(name);
     commit_state(st, kind, &key, name, ts, Some(group.to_string()));
     // `current`, not `fresh_encounter`: a standing choice belongs to whatever fight is open, stale
     // or not.

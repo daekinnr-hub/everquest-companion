@@ -160,6 +160,8 @@ export interface ProcLaneView {
   name: string
   count: number
   origin: ProcOrigin
+  /** Castless firings of this spell observed while Spell Blade was active. */
+  spellBladeCount?: number
   /** True when the LABEL is uncertain (a shared emote, a shared dispel tier) — the shipped
    *  `~` treatment. The COUNT is always exact; only the name is in doubt. */
   ambiguous?: boolean

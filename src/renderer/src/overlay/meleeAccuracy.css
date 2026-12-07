@@ -10,7 +10,7 @@
   color: #f2f2f2;
 }
 .accuracy-controls, .accuracy-choice { display: flex; gap: 3px; }
-.accuracy-controls { justify-content: space-between; padding: 3px 7px; }
+.accuracy-controls { justify-content: space-between; flex-wrap: wrap; padding: 3px 7px; }
 .accuracy-choice button {
   font: inherit;
   font-size: 12px;
@@ -38,3 +38,20 @@
 .accuracy-table small { display: block; }
 .accuracy-table .accuracy-detail { text-align: left; padding-top: 0; }
 .accuracy-empty { padding: 6px; font-size: 12px; color: #c3cbd0; }
+.accuracy-procs { padding: 3px; }
+.accuracy-proc-strip {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
+  padding: 2px 3px 5px; color: #a4e5e6; font-size: 12px; line-height: 1.3;
+}
+.accuracy-proc-strip strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.accuracy-spell-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; color: #c3d0d3; }
+.accuracy-spell-picker input {
+  width: 12em; max-width: 100%; box-sizing: border-box; padding: 2px 5px;
+  background: #151e21; color: #e5fdff; border: 1px solid #668185; border-radius: 3px; font: inherit;
+}
+.accuracy-proc-summary { display: flex; justify-content: space-between; gap: 5px; margin: 5px 0; }
+.accuracy-proc-summary strong { font-size: 15px; color: #a4e5e6; overflow-wrap: anywhere; }
+.accuracy-proc-summary div:last-child { text-align: right; flex-shrink: 0; }
+.accuracy-proc-summary small, .accuracy-proc-note { display: block; font-size: 11px; color: #c3cbd0; }
+.accuracy-proc-table { margin-top: 4px; }
+.accuracy-proc-note { padding-top: 6px; }

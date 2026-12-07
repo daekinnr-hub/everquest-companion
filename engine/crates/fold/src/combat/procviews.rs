@@ -23,8 +23,8 @@ use crate::combat::collate::compare_names;
 use crate::combat::encounter::{CoatSlot, Encounter};
 use crate::combat::poisons::{is_slow_capable, POISONS};
 use crate::combat::procbuffs::PROC_BUFF_CATALOG;
-use crate::combat::procdetect::{is_castless_lane_name, lane_count};
-use crate::combat::procledger::strike_keys;
+use crate::combat::procdetect::{is_castless_lane_name, lane_count, sides_count};
+use crate::combat::procledger::{strike_keys, SPELL_BLADE_STATE};
 use crate::combat::procwindows::{
     build_attribution_report, links_for, proc_rate, AttributionReport, LaneForDirect, ProcLink,
     ProcRateView, ProcSourceWindow, RateInput,
@@ -66,6 +66,10 @@ pub struct CoatMarkView {
 pub struct ProcLaneView {
     pub name: String,
     pub count: i64,
+    /// Inferred firings of this spell while Spell Blade was observed active. The log does not
+    /// identify which weapon, buff or invocation caused a castless firing of the same spell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spell_blade_count: Option<i64>,
     pub origin: &'static str,
     pub rate: ProcRateView,
     pub direct_damage: i64,
@@ -96,6 +100,10 @@ pub struct ProcSkillTag {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProcsView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub own_melee_sec: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spell_blade_melee_sec: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coat_at_engage: Option<CoatSlot>,
     pub combat_at_engage: Vec<CoatSlot>,
@@ -367,6 +375,7 @@ fn lane(s: LaneSpec, b: &RateBase) -> ProcLaneView {
     ProcLaneView {
         name: s.name.to_string(),
         count: s.count,
+        spell_blade_count: None,
         origin: s.origin,
         rate: lane_rate(s.count, b, s.origin, s.name),
         direct_damage: s.damage,
@@ -434,7 +443,7 @@ fn spell_lanes(
         if covered.contains(key) {
             continue;
         }
-        out.push(lane(
+        let mut result = lane(
             LaneSpec {
                 // A held clicky is its own origin: same counts, same denominators, same links. Only
                 // the word changes, because "proc" claims a mechanism this firing does not have.
@@ -447,7 +456,11 @@ fn spell_lanes(
                 linked: links_for(l, states, &spec.agg.procs.swings_by_state, swings),
             },
             b,
-        ));
+        );
+        if !l.click {
+            result.spell_blade_count = Some(sides_count(l.by_state.get(SPELL_BLADE_STATE)));
+        }
+        out.push(result);
     }
     out.sort_by(|x, y| {
         y.count
@@ -726,7 +739,10 @@ pub fn build_procs_view(spec: &ProcsViewSpec) -> ProcsView {
             .collect();
         build_attribution_report(spec.id, &spec.agg.windows.list(), &states, &for_direct)
     });
+    let exposure = p.melee_exposure.seconds();
     ProcsView {
+        own_melee_sec: exposure.map(|(all, _)| all),
+        spell_blade_melee_sec: exposure.map(|(_, blade)| blade),
         slow_expected: coat_at_engage
             .as_ref()
             .is_some_and(|c| is_slow_capable(&c.poison)),

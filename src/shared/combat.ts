@@ -594,6 +594,10 @@ export interface ProcsView {
   /** Every proc lane — poison Strikes, cast-less spell effects, Slay Undead — with the three
    *  rate denominators and Tier-A (measured) attribution. */
   lanes?: ProcLaneView[]
+  /** Player melee time, joining logged attempts across gaps up to ten seconds. */
+  ownMeleeSec?: number
+  /** Player melee time observed with the Spell Blade invocation active. */
+  spellBladeMeleeSec?: number
   /** All lanes together: the "procs per minute" headline. */
   overall?: ProcRateView
   /** Active-state spans overlapping this segment, for the ledger and the link joins. Each

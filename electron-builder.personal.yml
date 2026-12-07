@@ -4,7 +4,8 @@ productName: EQ Companion - Krieg
 executableName: EQ Companion - Krieg
 extraMetadata:
   name: everquest-companion-krieg
+  version: 0.1.65-krieg.2
 directories:
-  output: ../outputs/Krieg-Companion
+  output: ../outputs/Krieg-Companion-v0.1.65-krieg.2
 win:
   target: dir

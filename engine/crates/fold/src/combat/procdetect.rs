@@ -91,6 +91,9 @@ struct CastRecord {
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct RecentCasts {
     casts: HashMap<String, CastRecord>,
+    /// Spell-range failures name no spell. Casting is serial, so only the latest start can fail.
+    #[serde(default)]
+    latest: Option<String>,
     /// The record `forget()` most recently dropped, held for a `resume()`.
     suspended: Option<(String, CastRecord)>,
 }
@@ -105,8 +108,9 @@ impl RecentCasts {
         // Casting is serial: a new cast line means whatever was interrupted is over, so a pending
         // suspension cannot belong to the recovery that follows this one.
         self.suspended = None;
-        self.casts
-            .insert(spell_canon_key(spell), CastRecord { ts, claim_ts: None });
+        let key = spell_canon_key(spell);
+        self.latest = Some(key.clone());
+        self.casts.insert(key, CastRecord { ts, claim_ts: None });
         if self.casts.len() > RECENT_CAST_CAP {
             self.prune(ts);
         }
@@ -137,6 +141,17 @@ impl RecentCasts {
         self.casts.entry(key).or_insert(rec);
     }
 
+    /// A terminal spell-range error should not consume the next proc as a successful manual cast.
+    pub fn out_of_range(&mut self, ts: i64) {
+        if let Some(key) = &self.latest {
+            if self.casts.get(key).is_some_and(|c| {
+                c.claim_ts.is_none() && (0..=PROC_CAST_WINDOW_MS).contains(&(ts - c.ts))
+            }) {
+                self.casts.remove(key);
+            }
+        }
+    }
+
     /// The join, and it consumes: ask once per landed effect line, in log order. `Cast` when an
     /// in-window cast line explains this firing (claiming it, or matching the instant it already
     /// claimed), `Proc` otherwise.
@@ -162,6 +177,7 @@ impl RecentCasts {
 
     pub fn clear(&mut self) {
         self.casts.clear();
+        self.latest = None;
         self.suspended = None;
     }
 

@@ -646,6 +646,12 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
                         active,
                     );
                     agg.procs.add_swing(active);
+                    if ev.str(Key::Verb) != Some("shoot") {
+                        agg.procs.melee_exposure.note(
+                            ev.ts(),
+                            active.contains(super::procledger::SPELL_BLADE_STATE),
+                        );
+                    }
                 });
             }
             true
@@ -829,6 +835,11 @@ fn fold_damage_analytics(
         agg.procs.add_active_ms(active_delta_ms, active);
         if swing {
             agg.procs.add_swing(active);
+            if ev.verb != Some("shoot") {
+                agg.procs
+                    .melee_exposure
+                    .note(ev.ts, active.contains(super::procledger::SPELL_BLADE_STATE));
+            }
         }
         if proc {
             agg.procs.add_spell_proc(&SpellProcFold {
@@ -939,6 +950,15 @@ fn to_damage_event<'a>(
 /// model, whose only honest owner signal is the exclusivity of `You begin casting <Spell>.`
 fn ingest_cast(st: &mut EngineState, ev: &Event) -> bool {
     match ev.kind_of() {
+        Kind::Unknown
+            if ev
+                .raw()
+                .split_once("] ")
+                .is_some_and(|(_, line)| line == "Your target is out of range, get closer!") =>
+        {
+            st.recent_casts.out_of_range(ev.ts());
+            true
+        }
         Kind::CastBegin => {
             if let Some(spell) = ev.str(Key::Spell) {
                 st.recent_casts.note(spell, ev.ts());

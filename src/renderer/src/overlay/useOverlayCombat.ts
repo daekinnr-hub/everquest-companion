@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CombatSnapshot } from '@shared/combat'
 import { createFeed, keptSnapshot } from '../features/combat/combatFeed'
 import { OVERLAY_PING_GAP_MS, pollCombat } from '../features/combat/combatPoll'
@@ -30,9 +30,14 @@ import { OVERLAY_PING_GAP_MS, pollCombat } from '../features/combat/combatPoll'
  */
 export function useOverlayCombat(selectedId: string | undefined, enabled = true): CombatSnapshot | null {
   const [world, setWorld] = useState(0)
+  const currentWorld = useRef(world)
   const [snap, setSnap] = useState<CombatSnapshot | null>(() => keptSnapshot(`overlay#${String(world)}`))
 
-  useEffect(() => window.eqOverlay.onCharacter(() => setWorld((w) => w + 1)), [])
+  useEffect(() => window.eqOverlay.onCharacter(() => {
+    currentWorld.current += 1
+    setSnap(null)
+    setWorld(currentWorld.current)
+  }), [])
 
   useEffect(() => {
     if (!enabled) {
@@ -41,7 +46,7 @@ export function useOverlayCombat(selectedId: string | undefined, enabled = true)
     }
     let alive = true
     const accept = createFeed(`overlay#${String(world)}`, (v) => {
-      if (alive) setSnap(v.snap)
+      if (alive && world === currentWorld.current) setSnap(v.snap)
     })
     // maxSegments modest: the overlay's selector lists recent fights, but the payload stays small.
     // Hidden or idle, it asks less (combatPoll.ts); in a fight, up to four times a second (owner,

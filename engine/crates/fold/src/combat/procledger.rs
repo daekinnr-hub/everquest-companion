@@ -5,6 +5,60 @@ use crate::combat::procdetect::{add_spell_proc, SpellProcFold, SpellProcLane};
 use crate::jsmap::JsMap;
 use std::collections::HashSet;
 
+pub const SPELL_BLADE_STATE: &str = "invocation:spellblade";
+
+/// A whole-second log records evidence of one second of melee per isolated attack round.
+/// Swings up to ten seconds apart bridge one continuous stretch. Simultaneous swings share it.
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct MeleeClock {
+    last: Option<i64>,
+    ms: i64,
+}
+
+impl MeleeClock {
+    fn note(&mut self, ts: i64) {
+        let delta = self.last.map_or(1_000, |last| match ts - last {
+            gap if gap <= 0 => 0,
+            gap @ 1..=10_000 => gap,
+            _ => 1_000,
+        });
+        self.ms += delta;
+        self.last = Some(self.last.map_or(ts, |last| ts.max(last)));
+    }
+}
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct MeleeExposure {
+    all: MeleeClock,
+    blade: MeleeClock,
+    /// Old checkpoints contain counts but no clock. Never divide those counts by partial time.
+    unmeasured: bool,
+}
+
+impl MeleeExposure {
+    fn legacy() -> Self {
+        Self {
+            unmeasured: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn note(&mut self, ts: i64, blade_active: bool) {
+        self.all.note(ts);
+        if blade_active {
+            self.blade.note(ts);
+        }
+    }
+
+    pub fn end_blade_interval(&mut self) {
+        self.blade.last = None;
+    }
+
+    pub fn seconds(&self) -> Option<(f64, f64)> {
+        (!self.unmeasured).then_some((self.all.ms as f64 / 1000., self.blade.ms as f64 / 1000.))
+    }
+}
+
 /// A rogue-poison Strike lane. Keyed by the display name, ambiguity included — an emote shared by
 /// two Strikes keeps both in one ` / `-joined label. The count is exact, the name may not be.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -69,6 +123,8 @@ pub struct ProcAccum {
     /// denominator for a chance-on-hit proc rate. The log does not distinguish main-hand from
     /// off-hand or double/triple attack, so this is swings as logged.
     pub swings: i64,
+    #[serde(default = "MeleeExposure::legacy")]
+    pub melee_exposure: MeleeExposure,
     /// `<kind>:<key>` → how many of those swings were logged while that state was open. The other
     /// half of a link: "it never fired without it" is evidence only in proportion to the swings
     /// there were without it.
