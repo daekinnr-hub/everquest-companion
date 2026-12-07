@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { guideJourney } from '../src/shared/guideJourney.ts'
+import { currentTrioKey, guideJourney, guideShowsOwnLog } from '../src/shared/guideJourney.ts'
 import type { ClassAbbr, ComboInterval, ComboSnap } from '../src/shared/classCombo.ts'
 
 const A: ClassAbbr[] = ['WAR', 'CLR', 'WIZ']
@@ -123,4 +123,55 @@ test('no ding exposes identity and a Start run state; a cap ding remains valid',
   assert.equal(manual?.source, 'manual')
   assert.equal(manual?.startTs, 1000)
   assert.equal(manual?.startLevel, null)
+})
+
+// THE RUN IS MY LOG'S ONLY (owner, 2026-12-06: "remove current trio from developers that makes no sense").
+test("the developer's route never shows My log or the run, even with the run's checkbox ticked", () => {
+  assert.equal(guideShowsOwnLog('dev', true, true), false)
+  assert.equal(guideShowsOwnLog('dev', false, false), false)
+})
+
+test('My log shows when picked, whether or not it has rows or a run', () => {
+  assert.equal(guideShowsOwnLog('log', false, false), true)
+  assert.equal(guideShowsOwnLog('log', true, true), true)
+})
+
+test("auto shows My log when it has rows, or a run is on (a run's empty scope keeps its checkbox)", () => {
+  assert.equal(guideShowsOwnLog('auto', true, false), true)
+  assert.equal(guideShowsOwnLog('auto', false, true), true)
+  assert.equal(guideShowsOwnLog('auto', false, false), false)
+})
+
+// THE LAST INDICATION (owner, 2026-12-06: "use the standard way we do it, ask them to do /who or use
+// the last indication of their classes/race?").
+const ALL: ClassAbbr[] = ['WAR', 'CLR', 'WIZ', 'ENC', 'MNK', 'DRU', 'SHM', 'PAL', 'SHD', 'RNG', 'ROG', 'BRD', 'NEC', 'MAG', 'BST', 'BER']
+function partial(start: number, known: ClassAbbr[], patch: Partial<ComboInterval> = {}): ComboInterval {
+  const open = interval(start, A, { startReason: 'evidenceShift', ...patch })
+  open.slots = [
+    ...known.map((abbr) => ({ candidates: [abbr], confidence: 1, provenance: 'who' as const, because: [] })),
+    ...Array.from({ length: 3 - known.length }, () => ({ candidates: [...ALL], confidence: 0, provenance: 'inferred' as const, because: [] }))
+  ]
+  return open
+}
+
+test('a current stretch that names only part of the trio carries the last trio the log resolved, saying when', () => {
+  const combo = snap(interval(100, A, { endTs: 500 }), partial(500, ['WAR']))
+  assert.equal(currentTrioKey(combo), 'CLR/WAR/WIZ')
+  const result = guideJourney({ ...input, combo, levels: [ding(200, 2), ding(600, 3)] })
+  assert.equal(result?.trioKey, 'CLR/WAR/WIZ')
+  assert.equal(result?.lastSeen, 500)
+  assert.equal(result?.startTs, 200, 'the run counts back from the stretch that named all three')
+})
+
+test('a class outside the last trio, or a level drop, since then names no trio: the Guide asks for a /who', () => {
+  const changed = snap(interval(100, A, { endTs: 500 }), partial(500, ['ENC']))
+  assert.equal(currentTrioKey(changed), null)
+  assert.equal(guideJourney({ ...input, combo: changed, levels: [] }), null)
+  const reset = snap(interval(100, A, { endTs: 500 }), partial(500, ['WAR'], { startReason: 'levelDrop' }))
+  assert.equal(currentTrioKey(reset), null)
+})
+
+test('a resolved current stretch never says "last seen"', () => {
+  const result = guideJourney({ ...input, combo: snap(interval(100, A)), levels: [ding(200, 2)] })
+  assert.equal(result?.lastSeen, undefined)
 })

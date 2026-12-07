@@ -41,6 +41,7 @@ import { formatDate } from '../../../lib/formatDate'
 import { getBossData } from '../../../data'
 import { useGuideJourney } from './useGuideJourney'
 import GuideJourneyControls from './GuideJourneyControls'
+import { guideShowsOwnLog } from '@shared/guideJourney'
 import GuideJourneyTime from './GuideJourneyTime'
 import { guideJourneyHours, guideJourneyTime, guideJourneyTimeColumn, journeyBands, toggleGuideColumn } from '@shared/guideJourneyTime'
 
@@ -200,8 +201,20 @@ function SourceNote({ mine, log, days, scoped }: { mine: boolean; log: GuideLog;
   )
 }
 
-function showOwnLog(source: GuidePrefs['source'], hasLog: boolean, journey: boolean): boolean {
-  return journey || source === 'log' || (source === 'auto' && hasLog)
+/**
+ * Which source the Guide shows, and whether the run applies. THE RUN IS MY LOG'S ONLY (owner,
+ * 2026-12-06: "remove current trio from developers that makes no sense"): the developer's route has no
+ * run of yours, so the switch, its scope and its columns all stay with My log. The checkbox keeps its
+ * state, so going back to My log brings the run back.
+ */
+function useGuideSource(prefs: GuidePrefs, shown: GuidePrefs, journey: ReturnType<typeof useGuideJourney>): {
+  own: ReturnType<typeof useLogGuide>; hasLog: boolean; mine: boolean; mineNow: boolean; journeyOn: boolean
+} {
+  const scope = journey.enabled && shown.source !== 'dev' ? journey.run?.startTs ?? null : undefined
+  const own = useLogGuide(shown, scope, journey.timeMode)
+  const hasLog = guideLogHasData(own.log)
+  const mine = guideShowsOwnLog(shown.source, hasLog, shown.journey)
+  return { own, hasLog, mine, mineNow: guideShowsOwnLog(prefs.source, hasLog, prefs.journey), journeyOn: journey.enabled && mine }
 }
 
 export default function LevelingGuide(): JSX.Element {
@@ -209,11 +222,8 @@ export default function LevelingGuide(): JSX.Element {
   const journey = useGuideJourney(prefs, set)
   // the tables, the log's rows and the cards below follow this one: see SPEED in the header
   const shown = useDeferredValue(prefs)
-  const own = useLogGuide(shown, journey.enabled ? journey.run?.startTs ?? null : undefined, journey.timeMode)
+  const { own, hasLog, mine, mineNow, journeyOn } = useGuideSource(prefs, shown, journey)
   const wishes = useGuideWishes()
-  const hasLog = guideLogHasData(own.log)
-  const mine = showOwnLog(shown.source, hasLog, journey.enabled)
-  const mineNow = showOwnLog(prefs.source, hasLog, journey.enabled)
   return (
     <Stack spacing={2} sx={{ minWidth: 0 }} data-testid="leveling-guide">
       <GuideTips />
@@ -224,8 +234,8 @@ export default function LevelingGuide(): JSX.Element {
           color="primary"
           value={mineNow ? 'log' : 'dev'}
           onChange={(_e, next: 'log' | 'dev' | null) => {
-            // one write: the developer's route has no run of yours, so it turns the run off with it
-            if (next !== null) set(next === 'dev' ? { source: next, journey: false } : { source: next })
+            // the run's checkbox is left as it is: hidden under the developer's route, back with My log
+            if (next !== null) set({ source: next })
           }}
           sx={{ justifySelf: 'start' }}
         >
@@ -237,8 +247,8 @@ export default function LevelingGuide(): JSX.Element {
           </ToggleButton>
         </ToggleButtonGroup>
         {/* the run never rewrites the other settings: grouping, rate and range stay the player's */}
-        <GuideJourneyControls journey={journey} />
-        <SourceNote mine={mine} log={own.log} days={shown.since} scoped={journey.enabled || shown.since !== 0} />
+        {mineNow && <GuideJourneyControls journey={journey} />}
+        <SourceNote mine={mine} log={own.log} days={shown.since} scoped={journeyOn || shown.since !== 0} />
         {mine && !hasLog && (
           <Typography variant="body2" sx={{ color: 'text.disabled' }}>
             Nothing to rank yet: play a while with the log on, or look at the developer&apos;s route.
@@ -246,7 +256,7 @@ export default function LevelingGuide(): JSX.Element {
         )}
       </Paper>
       <GuideTables
-        journey={journey.enabled}
+        journey={journeyOn}
         timeLabel={journey.timeMode}
         timeSource={own.elapsed}
         source={mine ? own.log.data : DEV_ROUTE}
