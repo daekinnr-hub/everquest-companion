@@ -70,6 +70,15 @@ impl GapsModule {
                 return true;
             }
         }
+        // An NPC emote run into its speech (`... on Norrath. The Bartender says, '...'`): the name
+        // after the last sentence break, only when the wiki knows it (owner, 2026-12-06).
+        if let Some(name) = emote_speaker_of(text) {
+            let known =
+                (self.installed.knowledge.as_deref()).is_some_and(|k| self.filed_as(k, name).0);
+            if known && self.npc_met(Some(name), "spoke", ev) {
+                return true;
+            }
+        }
         match self.who.line(text, ev.ts()) {
             Some(player) => self.rows.remove(&(Domain::Mob, mob_key(&player))).is_some(),
             None => false,

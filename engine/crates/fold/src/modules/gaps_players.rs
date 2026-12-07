@@ -81,10 +81,15 @@ fn joined_or_listed(text: &str) -> Option<&str> {
 /// corpse's last words (`Basher Dreg's corpse says, 'Curse you!...'`) are the mob's own, so they name
 /// `Basher Dreg` (owner, 2026-10-20: "corpses are now mobs?"); any other `X's ...` speaker (a pet, a
 /// warder) is not a mob met.
+///
+/// The speaker must look like a name (`gaps_speaker::is_speaker_name`): an NPC emote that runs into its speech
+/// (`Taralani Rahnta removes a satchel ... The Bartender says, '...'`, Paineel 2026-12-04) is no name
+/// (owner, 2026-12-06: "what in the world is this MOB name?"); `gaps_speaker::emote_speaker_of` reads that one.
 pub fn speaker_of(text: &str) -> Option<&str> {
     let (name, _) = text.split_once(" says, '")?;
     let name = name.strip_suffix("'s corpse").unwrap_or(name);
-    (name != "You" && !name.is_empty() && !name.contains("'s ")).then_some(name)
+    (name != "You" && crate::modules::gaps_speaker::is_speaker_name(name) && !name.contains("'s "))
+        .then_some(name)
 }
 
 /// A faction's stock replies, said by any NPC to a player it dislikes: the player's standing, never the
