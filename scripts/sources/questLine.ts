@@ -40,7 +40,8 @@ export function normalizeLine(raw: string): string {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<nowiki>\s*\[\[([^\]|]*)\]\]\s*<\/nowiki>/gi, '$1')
     .replace(/\{\{\s*:\s*([^{}|]+?)\s*\}\}/g, '[[$1]]')
-    .replace(/\(?\{\{\s*loc\s*\|[^{}|]*\|\s*([^{}|]*?)\s*\}\}\)?/gi, '($1)')
+    // `{{Loc|Zone|y, x}}` and `{{Loc|Zone|y, x|(+y, +x)}}` (a shown label): the numbers either way
+    .replace(/\(?\{\{\s*loc\s*\|[^{}|]*\|\s*([^{}|]*?)\s*(?:\|[^{}]*)?\}\}\)?/gi, '($1)')
     .replace(/\{\{[^{}]*\}\}/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\[https?:\/\/\S+\s+([^\]]*)\]/g, '$1')
