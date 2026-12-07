@@ -13,7 +13,7 @@ import type { QuestConflict, QuestPlanStats, QuestStillToGetRow } from '@shared/
 import type { QuestEvidence } from '@shared/quests/types'
 import { questExportLine, questLootedSince } from '@shared/quests/questHeld'
 import { questCountKey } from '@shared/quests/questEvidence'
-import type { LootSnap } from '@shared/types'
+import type { LootSnap, ProgressionSnap } from '@shared/types'
 import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
 import { acquiredFromCrafting } from '@shared/outputs/heldExport'
 import HeldExportNotice from '../../components/HeldExportNotice'
@@ -217,9 +217,10 @@ export function QuestHeldExportNotice({ rows }: { rows: readonly QuestStillToGet
   const countSource = useCountSource()
   const loot = useModule<LootSnap>('loot') ?? NO_LOOT
   const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
+  const progression = useModule<ProgressionSnap>('progression')
   const [progress] = useHeldProgress()
   const at = ev.inventory?.at
-  const acquired = useMemo(() => acquiredFromCrafting(crafting), [crafting])
+  const acquired = useMemo(() => acquiredFromCrafting(crafting, progression), [crafting, progression])
   const lootedSince = useMemo(() => questLootedSince(rows, { loot, at, acquired }, questCountKey), [rows, loot, at, acquired])
   if (countSource !== 'inventory' || rows.length === 0) return null
   const loadedAt = ev.inventory === undefined ? null : (progress?.inventorySource?.readAt ?? ev.inventory.at ?? null)

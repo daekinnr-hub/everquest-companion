@@ -112,16 +112,61 @@ export interface CurrencyInputs {
   voidGiven: readonly number[]
   /** the current lockout week's start (bosses/lockout.ts `lockoutWindow`), epoch ms */
   weekStart: number
+  /** by item key, every arrival the log shows without a corpse (given, placed in your inventory, a parcel, bought
+   *  with a currency: `arrivalMoves`), and every currency a buy spent (negative), time order */
+  arrivals?: Readonly<Record<string, readonly Move[]>>
+}
+
+/** One move of an item's count: +n in, −n out, at `ts` epoch ms. */
+export interface Move {
+  ts: number
+  n: number
+}
+
+/** The columns `arrivalMoves` reads: progression's `got*` and `spend*` (engine since 2026-12-06). */
+export interface ArrivalColumns {
+  gotTs?: readonly number[]
+  gotItem?: readonly string[]
+  gotCount?: readonly number[]
+  spendTs?: readonly number[]
+  spendCurrency?: readonly string[]
+  spendAmount?: readonly number[]
+}
+
+/** By item key, each arrival (+count) and each currency a buy spent (−amount), time order (owner, 2026-12-06: "Are you
+ *  sure you looked in archive for these missing currencies in log messages?": `Token of Reclamation has been placed in
+ *  your inventory!`, `You receive Bixie Stinger from Klok Lagnoz for the 1 Token of Reclamation.`). */
+export function arrivalMoves(c: ArrivalColumns | null | undefined, key: Key): Record<string, Move[]> {
+  const out: Record<string, Move[]> = {}
+  if (c == null) return out
+  const add = (item: string | undefined, ts: number | undefined, n: number): void => {
+    if (item === undefined || ts === undefined || n === 0) return
+    ;(out[key(item)] ??= []).push({ ts, n })
+  }
+  ;(c.gotTs ?? []).forEach((ts, i) => add(c.gotItem?.[i], ts, Math.max(1, c.gotCount?.[i] ?? 1)))
+  ;(c.spendTs ?? []).forEach((ts, i) => add(c.spendCurrency?.[i], ts, -Math.max(0, c.spendAmount?.[i] ?? 0)))
+  for (const moves of Object.values(out)) moves.sort((a, b) => a.ts - b.ts)
+  return out
 }
 
 type Key = (name: string) => string
 
+const NO_MOVES: readonly Move[] = []
+const movesOf = (x: CurrencyInputs, k: string): readonly Move[] => x.arrivals?.[k] ?? NO_MOVES
+/** What came in by arrival lines, all time. */
+const arrivedIn = (moves: readonly Move[]): number => moves.reduce((s, m) => (m.n > 0 ? s + m.n : s), 0)
+/** The net of the moves after `at`. */
+const netAfter = (moves: readonly Move[], at: number): number => moves.reduce((s, m) => (m.ts > at ? s + m.n : s), 0)
+
 const sinceRead = (r: RuneMoves, at: number): number => r.moves.reduce((s, m) => (m.ts > at ? s + m.n : s), 0)
 const newest = (r: RuneMoves): number | undefined => (r.moves.length === 0 ? undefined : r.moves[r.moves.length - 1].ts)
 
-/** A window item's total in: the ledger's, for the kinds the log loots (runes, motes, fragments); null for the rest. */
+/** A window item's total in: the ledger's loot for the kinds the log loots (runes, motes, fragments), plus every
+ *  arrival line; for the rest, the arrival lines, or null when the log never shows one arrive. */
 function windowAcquired(c: CurrencyItem, x: CurrencyInputs, k: string): number | null {
-  return c.group === 'other' ? null : (x.runes[k]?.in ?? 0)
+  const arrived = arrivedIn(movesOf(x, k))
+  if (c.group !== 'other') return (x.runes[k]?.in ?? 0) + arrived
+  return arrived > 0 ? arrived : null
 }
 
 function windowRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
@@ -129,21 +174,24 @@ function windowRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   const read = x.screen[k]
   const rune = c.group === 'rune' ? x.runes[k] : undefined
   const acquired = windowAcquired(c, x, k)
+  const moves = movesOf(x, k)
   if (read !== undefined) {
-    const later = rune === undefined ? 0 : sinceRead(rune, read.at)
+    const later = (rune === undefined ? 0 : sinceRead(rune, read.at)) + netAfter(moves, read.at)
     return { ...c, count: Math.max(0, read.count + later), source: 'screen', at: read.at, acquired }
   }
   if (c.group === 'rune') {
     const at = rune === undefined ? undefined : newest(rune)
-    return { ...c, count: rune?.held ?? 0, source: 'ledger', acquired, ...(at === undefined ? {} : { at }) }
+    return { ...c, count: Math.max(0, (rune?.held ?? 0) + netAfter(moves, -Infinity)), source: 'ledger', acquired, ...(at === undefined ? {} : { at }) }
   }
   return { ...c, count: null, source: 'unknown', acquired }
 }
 
 function tokenRow(c: CurrencyItem, x: CurrencyInputs, key: Key): CurrencyRow {
   if (c.item === VOID_MOTE) return voidMoteRow(c, x, key)
-  if (x.exported === null) return { ...c, count: null, source: 'unknown', acquired: null }
-  return { ...c, count: x.exported[key(c.item)] ?? 0, source: 'export', acquired: null, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
+  const arrived = arrivedIn(movesOf(x, key(c.item)))
+  const acquired = arrived > 0 ? arrived : null
+  if (x.exported === null) return { ...c, count: null, source: 'unknown', acquired }
+  return { ...c, count: x.exported[key(c.item)] ?? 0, source: 'export', acquired, ...(x.exportAt === undefined ? {} : { at: x.exportAt }) }
 }
 
 /** The void mote: the export, plus what the log saw given since it, at most three; and the week's count. */

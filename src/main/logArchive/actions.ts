@@ -37,6 +37,7 @@ import { pushAppKnowledge } from '../dataServer/definePush'
 import { pushWorldChanged } from '../dataServer/serveDeltas'
 import type { RespawnRow } from '../../shared/respawn'
 import { lacksLearned, refreshSegment, sweepRefreshLeftovers } from './refresh'
+import { ARCHIVE_REREAD_EPOCH, needsReread, triedAt } from '../../shared/logArchive/rereadEpoch'
 import { putBackLeftovers, readJournal, recoverRotation, recoveredNote, restoreLog, rotateLog, unfinishedReason, type RotateDeps } from './rotate'
 import { listSegments, resolveArchivePath, writeSegment } from './segmentStore'
 
@@ -86,7 +87,7 @@ const captureDeps: CaptureDeps = {
   ...engineCaptureReads(engineRequest),
   respawnHistory: liveRespawnHistory,
   readPrefix: readLogPrefix,
-  producedBy: () => ({ app: app.getVersion(), engine: app.getVersion() })
+  producedBy: () => ({ app: app.getVersion(), engine: app.getVersion(), rereadEpoch: ARCHIVE_REREAD_EPOCH })
 }
 
 /** The archive's capture also takes every faction line the engine read, so its ledger is not a
@@ -141,7 +142,7 @@ function row(s: Segment): SegmentRow {
     archivePath: s.archivePath,
     gapLines: s.gapLines ?? 0,
     app: s.producedBy.app,
-    olderEngine: s.producedBy.engine !== app.getVersion() || lacksModules(s)
+    olderEngine: needsReread(s) || lacksModules(s)
   }
 }
 
@@ -150,18 +151,18 @@ function row(s: Segment): SegmentRow {
 function lacksModules(s: Segment): boolean {
   if (engineModules === null) return false
   if (lacksExtras(s)) return true
-  if (engineLearnsRespawn && lacksLearned(s, app.getVersion())) return true
+  if (engineLearnsRespawn && lacksLearned(s, ARCHIVE_REREAD_EPOCH)) return true
   return [...engineModules].some((m) => !Object.prototype.hasOwnProperty.call(s.modules, m))
 }
 
 /**
- * An extra is missing AND no refresh by this version has tried yet. A refresh whose read of an
- * extra failed keeps it missing and stamps `extrasTriedBy`, so a failing read costs one refold per
- * version, not one per launch; an archive made by this version that dropped its respawn history
- * (capture.ts) is still refreshed once.
+ * An extra is missing AND no refresh at this re-read epoch has tried yet (rereadEpoch.ts). A refresh
+ * whose read of an extra failed keeps it missing and stamps `extrasTriedEpoch`, so a failing read costs
+ * one refold per epoch, not one per launch; an archive made at this epoch that dropped its respawn
+ * history (capture.ts) is still refreshed once.
  */
 function lacksExtras(s: Segment): boolean {
-  if (s.extrasTriedBy === app.getVersion()) return false
+  if (triedAt(s.extrasTriedEpoch)) return false
   const ledger = existsSync(join(logArchiveDir(), ledgerFileName(s.id)))
   return s.fights === undefined || s.respawnHistory === undefined || !ledger
 }
@@ -177,17 +178,17 @@ export async function learnEngineModules(): Promise<void> {
 }
 
 /**
- * Refresh every kept history that lacks a module this engine serves, or was recorded by an older
- * version, oldest first, so a new tab's data and every later fix reach logs archived before them
+ * Refresh every kept history that lacks a module this engine serves, or was folded at an older
+ * archive re-read epoch (rereadEpoch.ts, owner 2026-12-06: a raise, not every version), oldest first, so a new tab's data and every later fix reach logs archived before them
  * without the player coming back to the card (owner, 2026-10-06; 2026-10-18 for older versions: an
  * archive read by test.19 still listed pets and AA casts as unknown on the Gaps tab under test.26).
- * A refresh stamps the archive with this version, so it runs once per update, not once per launch.
+ * A refresh stamps the archive with this epoch, so it runs once per raise, not once per launch.
  */
 export async function refreshLackingHistories(note: (line: string) => void): Promise<void> {
   const a = attached()
   if (!logArchiveOn() || a === null || engineModules === null) return
   const lacking = listSegments(logArchiveDir(), a.character).segments.filter(
-    (s) => s.state === 'sealed' && s.archivePath !== null && (s.producedBy.engine !== app.getVersion() || lacksModules(s))
+    (s) => s.state === 'sealed' && s.archivePath !== null && (needsReread(s) || lacksModules(s))
   )
   for (const s of lacking.sort((x, y) => x.log.lastStamp.localeCompare(y.log.lastStamp))) {
     const r = await refreshHistory(s.id)

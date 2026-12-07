@@ -496,6 +496,22 @@ disagree, RULES.md wins; fix this file.
 - Retired branches are never pushed again; the pull requests opened from them on the original
   repo are left as they are (RULES.md rule 9).
 
+## Archive re-read epoch
+
+Kept archives (`log-archive/*.segment.json`) are folded again at launch only when they were folded at an older
+**archive re-read epoch** than the build's (`src/shared/logArchive/rereadEpoch.ts`, owner 2026-12-06: "we need a way
+to flag version changes that require re-reading the log ... if they go from 60 to 63, we need to know they passed
+through a version that requires a reread"). A version change alone no longer re-reads anything.
+
+- **Raise `ARCHIVE_REREAD_EPOCH` by one** in the commit whose engine output an archive must carry to be right: a new
+  column or module field a screen reads from archived history (as `voidTs` and `got*` were), a line kind read
+  differently, a fix that changes archived totals. Add a line to the file's list of raises (date, what, why).
+- **Don't raise it** for a renderer-only change, a change to live-only state, or a new module the archive lacks
+  entirely (`lacksModules` already re-reads for that).
+- The number only goes up, so a player skipping versions still crosses every raise. A dev build that raises it
+  re-reads the owner's archives at its next launch, with no version change (a minute or two in the background).
+- The extras' and learned-respawn retries are throttled per epoch too (`extrasTriedEpoch`, `learnedTriedEpoch`).
+
 ## Owner rulings that shape work
 
 - **Reuse, one look** (owner, 2026-12-05, standing: "we need to always be thinking in reusable

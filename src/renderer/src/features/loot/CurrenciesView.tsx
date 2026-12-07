@@ -14,7 +14,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import ContentPasteIcon from '@mui/icons-material/ContentPaste'
 import type { ProgressionSnap } from '@shared/types'
-import { ACQUIRED_HEAD_HINT, ACQUIRED_UNKNOWN_HINT, currencyHint, currencyRows, currencySourceText, currencyUse, searchCurrencyRows, type CurrencyRow } from '@shared/currencyWindow'
+import { ACQUIRED_HEAD_HINT, ACQUIRED_UNKNOWN_HINT, arrivalMoves, currencyHint, currencyRows, currencySourceText, currencyUse, searchCurrencyRows, type CurrencyRow } from '@shared/currencyWindow'
 import { EMPTY_TERM_SEARCH, matchWords, searchWords, type TermSearch } from '@shared/searchTerms'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { ChipTermSearch } from '../../components/ChipTermSearch'
@@ -55,6 +55,9 @@ function useRows(): CurrencyRow[] {
   const reads = useCurrencyReads()
   const prog = useModule<ProgressionSnap>('progression')
   const voidGiven = prog?.voidTs
+  // every arrival line (given, placed in your inventory, a parcel, bought with a currency) and every currency a buy
+  // spent, per item key (a few hundred rows over months)
+  const arrivals = useMemo(() => arrivalMoves(prog, itemCountKey), [prog])
   // the week ticks (once a minute), so a window left open over the Tuesday reset rolls to the new week
   const weekStart = useLockoutWeek(true).week.start
   // the token rows' notes: "Held, so none given this week", "Held: 8 crawls this week wasted" (layout C, 2026-12-06)
@@ -69,11 +72,12 @@ function useRows(): CurrencyRow[] {
         exported: src ? (progress?.inventory ?? {}) : null,
         ...(exportAt === undefined ? {} : { exportAt }),
         voidGiven: voidGiven ?? [],
-        weekStart
+        weekStart,
+        arrivals
       },
       itemCountKey
     )
-  }, [runes, progress, reads, voidGiven, weekStart])
+  }, [runes, progress, reads, voidGiven, weekStart, arrivals])
   return useMemo(() => withTokenNotes(rows, tokens), [rows, tokens])
 }
 

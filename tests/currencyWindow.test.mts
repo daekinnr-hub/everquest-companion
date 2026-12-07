@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CURRENCY_WINDOW, currencyHint, currencyRows, currencySourceText, currencyUse, VOID_MOTE, type CurrencyInputs } from '../src/shared/currencyWindow'
+import { arrivalMoves, CURRENCY_WINDOW, currencyHint, currencyRows, currencySourceText, currencyUse, VOID_MOTE, type CurrencyInputs } from '../src/shared/currencyWindow'
 import { itemCountKey } from '../src/renderer/src/lib/itemName'
 
 const T = 1_765_000_000_000
@@ -154,4 +154,39 @@ test('total acquired (owner, 2026-12-06: "Add total looted or acquired if we can
   assert.equal(acquired('Token of Reclamation'), null, 'no line tells how it is earned: a dash')
   assert.equal(acquired('Expedient Delivery Voucher'), null)
   assert.equal(acquired('Token of Reincarnation'), null)
+})
+
+test('arrival lines count too (owner, 2026-12-06: "Are you sure you looked in archive for these missing currencies in log messages?")', () => {
+  // The owner's log: `Token of Reclamation has been placed in your inventory!` (1), the Recover tab's
+  // `You receive Bixie Stinger from Klok Lagnoz for the 1 Token of Reclamation.` (1 out), `Primary Class Unlock Token
+  // has been placed in your inventory!`, `You have been given: Dungeon Crawlers Reincarnation Token`.
+  const arrivals = arrivalMoves(
+    {
+      gotTs: [T, T + H, T + 2 * H, T + 3 * H],
+      gotItem: ['Token of Reclamation', 'Primary Class Unlock Token', 'Dungeon Crawlers Reincarnation Token', 'Bixie Stinger'],
+      gotCount: [1, 1, 1, 1],
+      spendTs: [T + 3 * H],
+      spendCurrency: ['Token of Reclamation'],
+      spendAmount: [1]
+    },
+    itemCountKey
+  )
+  assert.deepEqual(arrivals['token of reclamation'], [{ ts: T, n: 1 }, { ts: T + 3 * H, n: -1 }])
+  const x: Partial<CurrencyInputs> = { arrivals, exported: { 'primary class unlock token': 0, 'dungeon crawlers reincarnation token': 1 }, exportAt: T + 4 * H }
+  const acquired = (item: string): number | null | undefined => row(x, item)?.acquired
+  assert.equal(acquired('Token of Reclamation'), 1, 'placed in your inventory: acquired, the spend is not')
+  assert.equal(acquired('Primary Class Unlock Token'), 1)
+  assert.equal(acquired('Dungeon Crawlers Reincarnation Token'), 1, 'given')
+  assert.equal(acquired('Expedient Delivery Voucher'), null, 'still no line: a dash')
+  assert.equal(acquired('Token of Reincarnation'), null)
+  // a read before the buy: the spend after it comes off
+  const read = row({ ...x, screen: { 'token of reclamation': { count: 2, at: T + 2 * H } } }, 'Token of Reclamation')
+  assert.deepEqual([read?.count, read?.source], [1, 'screen'])
+})
+
+test('a parcel counts its stack; no columns, no arrivals', () => {
+  const a = arrivalMoves({ gotTs: [T], gotItem: ['Bone Chips'], gotCount: [4] }, itemCountKey)
+  assert.deepEqual(a['bone chips'], [{ ts: T, n: 4 }])
+  assert.deepEqual(arrivalMoves(null, itemCountKey), {})
+  assert.deepEqual(arrivalMoves({}, itemCountKey), {})
 })

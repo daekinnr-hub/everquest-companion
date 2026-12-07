@@ -60,7 +60,9 @@ const OPTIONAL_GROUPS: readonly { cols: readonly string[]; cap: number }[] = [
   { cols: ['deathTs', 'deathKiller'], cap: 4_000 },
   { cols: ['crawlTs'], cap: 4_000 },
   { cols: ['tokenTs', 'tokenStep'], cap: 4_000 },
-  { cols: ['voidTs'], cap: 4_000 }
+  { cols: ['voidTs'], cap: 4_000 },
+  { cols: ['gotTs', 'gotItem', 'gotVia', 'gotCount'], cap: 4_000 },
+  { cols: ['spendTs', 'spendCurrency', 'spendAmount'], cap: 4_000 }
 ]
 
 /**
