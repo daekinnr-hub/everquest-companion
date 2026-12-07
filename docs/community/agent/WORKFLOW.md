@@ -690,6 +690,14 @@ through a version that requires a reread"). A version change alone no longer re-
 
 ## Agent tooling traps (Claude Code on Windows)
 
+- WIKI FACTS COME FROM THE CACHE, NEVER A WEB FETCH (owner 2026-12-06: "You shouldn't have to fetch the website!!!!!
+  We have a cache for a reason!", then "catalog your wiki calls, I'm trying to keep a tally of how many calls we make").
+  Grep the committed cache first: `scripts/sources/cache/` (items/, pages/, mobs/, quest-pack/, guides/) and
+  `src/main/data/*.json` (items.json, wikiPages.json). Never send a WebFetch or web-fetch agent to eqlwiki.com, and never
+  brief a helper to; say "read the cache" in every brief that needs wiki data. A read the cache truly cannot answer goes
+  through `npx tsx scripts/wiki-call.mts --reason "<why>" ...`, which writes the ledger line
+  (`docs/community/wiki-usage/`). Any wiki request made some other way is back-filled into that ledger the same day.
+
 - **Never commit in a worktree of a retired branch.** `git branch --show-current` before the first
   commit in any worktree; a retired branch carries `RETIRED.md` at its root.
 
