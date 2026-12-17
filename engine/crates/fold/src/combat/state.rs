@@ -29,6 +29,7 @@ use crate::combat::roster::{RosterSnap, RosterSource};
 use crate::combat::statetimeline::StateTimeline;
 use crate::combat::swing::SwingTrack;
 use crate::combat::world::{Resolved, WorldModel};
+use crate::jsmap::JsMap;
 use eqlog::names::{id_key, id_key_ref, warder_owner};
 use std::collections::{HashSet, VecDeque};
 
@@ -52,6 +53,9 @@ pub struct Modifier {
 pub struct RosterFacts {
     /// Keys currently in the roster — the "never a hostile" test.
     pub members: HashSet<String>,
+    /// Other meters keep stale players visible. Proc Rates requires a current group signal.
+    #[serde(default)]
+    pub stale: HashSet<String>,
     /// Keys admitted since the last epoch or self-leave — the attribution test.
     pub admitted: HashSet<String>,
     /// The roster's own spelling for an admitted key, for the meter row's label.
@@ -66,6 +70,12 @@ impl RosterFacts {
         let snap = r.snap();
         RosterFacts {
             members: r.members().into_iter().collect(),
+            stale: snap
+                .members
+                .iter()
+                .filter(|m| m.stale)
+                .map(|m| m.key.clone())
+                .collect(),
             admitted: r.admitted().into_iter().collect(),
             names: snap.members.into_iter().map(|m| (m.key, m.name)).collect(),
         }
@@ -182,6 +192,9 @@ pub struct EngineState {
     /// Rank-normalized own-casts, for the cast-less proc detector. Only the player prints `You begin
     /// casting`, which is exactly the gate the detector needs.
     pub recent_casts: RecentCasts,
+    /// Visible casts by current group members. Each caster claims only their own effects.
+    #[serde(default)]
+    pub(super) member_casts: JsMap<RecentCasts>,
     /// Which spells this character owns an instant clicky for — canonical spell keys from the
     /// `/outputfile inventory` dump. Empty without that dump, and then `castless_kind` is the
     /// identity function so no lane name moves.
@@ -248,6 +261,7 @@ impl EngineState {
             coat_class_checked_ts: 0,
             state_timeline: StateTimeline::new(),
             recent_casts: RecentCasts::new(),
+            member_casts: JsMap::new(),
             held_clickies: HashSet::new(),
             pet_nudge: PetNudgeState::new(),
             quick_buff_ts: 0,
@@ -328,7 +342,26 @@ impl EngineState {
         if revision.is_some() && revision == self.roster_revision {
             return;
         }
-        self.roster = RosterFacts::pull(roster);
+        let next = RosterFacts::pull(roster);
+        for key in self
+            .roster
+            .members
+            .iter()
+            .filter(|k| !next.members.contains(*k) || next.stale.contains(*k))
+        {
+            self.member_casts.remove(key);
+            if let Some(m) = self.zone_agg.procs.group.get_mut(key) {
+                m.end_interval();
+            }
+            if let Some(m) = self
+                .current
+                .as_mut()
+                .and_then(|e| e.agg.procs.group.get_mut(key))
+            {
+                m.end_interval();
+            }
+        }
+        self.roster = next;
         self.roster_revision = revision;
     }
 
@@ -387,6 +420,16 @@ impl EngineState {
     /// is not protected by having once been a member.
     pub fn is_member(&self, name_key: &str) -> bool {
         self.roster.members.contains(name_key)
+    }
+
+    /// The proc denominator requires current membership. Outgoing meter rows alone would
+    /// also allow former members, bystanders later invited and pets credited to their owner.
+    pub(super) fn proc_member(&self, key: &str) -> bool {
+        self.is_member(key)
+            && !self.roster.stale.contains(key)
+            && self.ally_caster_allowed(key)
+            && self.ally.bind_of(key).is_none()
+            && warder_owner(key).is_none()
     }
 
     /// True when `name_key` is someone the engine may book outgoing damage for as a group member.

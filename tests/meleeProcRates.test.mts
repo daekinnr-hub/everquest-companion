@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { meleeProcRates, spellBladeRate } from '../src/shared/meleeProcRates.ts'
+import { groupProcRates, meleeProcRates, spellBladeRate } from '../src/shared/meleeProcRates.ts'
+import { EMPTY_ROSTER, type RosterMember } from '../src/shared/roster.ts'
 
 test('Spell Blade uses only eligible firings and melee time, while Puma and all spells use total melee time', () => {
   const result = meleeProcRates({
@@ -58,4 +59,39 @@ test('before a spell is selected the estimate is unknown and observed procs are 
   assert.equal(sample.bladePpm, null)
   assert.deepEqual(sample.spellChoices, ['Blaze'])
   assert.equal(sample.rows[0].ppm, 5)
+})
+
+test('the character picker and rates use only attributed counts, including personal poison hits', () => {
+  const data = {
+    ownMeleeSec: 60, spellBladeMeleeSec: 30,
+    lanes: [
+      { name: 'Concussive Strike', origin: 'poison' as const, count: 9 },
+      { name: 'Cobra Venom Strike III', origin: 'spell' as const, count: 6, spellBladeCount: 5 }
+    ],
+    personalLanes: [{ name: 'Cobra Venom Strike III', origin: 'spell' as const, count: 1, spellBladeCount: 1 }]
+  }
+  const own = meleeProcRates(data, 'Cobra Venom Strike')
+  assert.deepEqual(own.spellChoices, ['Cobra Venom Strike III'])
+  assert.deepEqual(own.rows.map((r) => [r.count, r.ppm]), [[1, 1]])
+  assert.equal(own.bladePpm, 2)
+  assert.deepEqual(meleeProcRates({ ...data, personalLanes: [] }, '').rows, [])
+  assert.deepEqual(meleeProcRates({ lanes: [data.lanes[0]] }, '').rows, [])
+})
+
+test('Group requires current members even on a past fight and gives each player their own clock', () => {
+  const member = (name: string, stale = false): RosterMember => ({
+    key: name.toLowerCase(), name, source: 'joined', sinceTs: 1, lastConfirmedTs: 1, stale
+  })
+  const roster = { members: [member('Malkil'), member('Former', true), member('Ayla')], seen: true, lastSignalTs: 1 }
+  const lanes = [{ name: 'Earthquake', count: 2, origin: 'spell' as const }]
+  const data = { groupProcs: [
+    { key: 'malkil', meleeSec: 30, lanes },
+    { key: 'ayla', meleeSec: 120, lanes },
+    { key: 'former', meleeSec: 10, lanes },
+    { key: 'nearby', meleeSec: 60, lanes }
+  ] }
+  assert.deepEqual(groupProcRates(data, roster).map((m) => [m.name, m.rows[0].ppm]), [['Ayla', 1], ['Malkil', 4]])
+  assert.deepEqual(groupProcRates(data, EMPTY_ROSTER), [])
+  assert.deepEqual(groupProcRates(data, { ...roster, members: [] }), [])
+  assert.deepEqual(groupProcRates(data, undefined), [])
 })

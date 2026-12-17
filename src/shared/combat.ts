@@ -541,6 +541,15 @@ export interface PoisonState {
   slow: SlowRollup
 }
 
+/** A named player's effects for the melee overlay. Target-only emotes have no player. */
+export type PlayerProcLane = Pick<ProcLaneView, 'name' | 'origin' | 'count' | 'spellBladeCount'>
+
+export interface MemberProcView {
+  key: string
+  meleeSec: number
+  lanes: PlayerProcLane[]
+}
+
 /**
  * The per-segment proc ledger (Task #64). Everything here is folded on ingest from the
  * authoritative event stream — nothing reads the timeline ring — so a downsampled or
@@ -596,6 +605,10 @@ export interface ProcsView {
   /** Every proc lane — poison Strikes, cast-less spell effects, Slay Undead — with the three
    *  rate denominators and Tier-A (measured) attribution. */
   lanes?: ProcLaneView[]
+  /** Personal proc rates exclude unattributed encounter effects even when solo. */
+  personalLanes?: PlayerProcLane[]
+  /** Separate melee clocks and named procs observed while each player was grouped with you. */
+  groupProcs?: MemberProcView[]
   /** Player melee time, joining logged attempts across gaps up to ten seconds. */
   ownMeleeSec?: number
   /** Player melee time observed with the Spell Blade invocation active. */

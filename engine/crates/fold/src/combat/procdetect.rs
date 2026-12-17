@@ -502,6 +502,16 @@ pub struct SpellProcLane {
     grouping: ProcGrouping,
 }
 
+impl SpellProcLane {
+    pub(super) fn end_interval(&mut self) {
+        match &mut self.grouping {
+            ProcGrouping::PerLine => {}
+            ProcGrouping::Area(sides) => *sides = Default::default(),
+            ProcGrouping::Earthquake(start) => *start = None,
+        }
+    }
+}
+
 /// One lane's firings, the number every rate and every link is built from.
 pub fn lane_count(l: &SpellProcLane) -> i64 {
     sides_count(Some(&l.hits))

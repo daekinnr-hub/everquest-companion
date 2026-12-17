@@ -2,25 +2,37 @@
 
 A Windows companion for EverQuest Legends with live melee accuracy for players and pets. The floating meter also tracks your Spell Blade, Puma and other logged spell and weapon procs per active melee minute.
 
-**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.5/Krieg-EQ-Companion-v0.1.65-krieg.5-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.65-krieg.5) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.5/Krieg-EQ-Companion-v0.1.65-krieg.5-win-x64.zip.sha256)
+**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.6/Krieg-EQ-Companion-v0.1.65-krieg.6-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.65-krieg.6) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.6/Krieg-EQ-Companion-v0.1.65-krieg.6-win-x64.zip.sha256)
+
+## Why Krieg.6 changes Proc Rates
+
+A nearby rogue’s poison could appear in **You** and inflate your procs per minute (PPM). The combat log can say an enemy was poisoned without naming the attacker. Earlier builds treated that message as your proc. Krieg.6 skips those messages in Proc Rates and counts the hit for the player named in the log.
+
+In **Overlay → Melee accuracy → Procs**, choose whose rates to see.
+
+- **You** is the default and shows only your character’s procs.
+- **Group** adds a separate table for each current group member with observed procs. Each table uses that player’s active melee time. Nearby players outside the group are excluded.
+
+For example, if a group member triggers Cobra Venom Strike, the named hit appears once in their table. The poison message on the enemy adds nothing to your count. When a message is the only evidence and names no attacker, neither view counts it. Group rates are estimates because your log may miss other players’ casts or swings.
+
+The panel remembers your filter for **Fight** and **Overall** independently of the **Swings** filter. **Spell Blade** stays personal in both views. [Read the Krieg.6 release notes](docs/releases/v0.1.65-krieg.6.md).
 
 ## First run
 
 1. Close any running copy of Krieg’s Companion. Extract the entire ZIP, open the `Krieg-EQ-Companion` folder and run `EQ Companion - Krieg.exe`. Keep that folder together.
 2. In EverQuest Legends, enable logging with `/log on`. Select your character from the dropdown in Companion’s title bar.
 3. Go to **Combat → Dashboard → Outgoing → Swings**. **Fight** shows the selected encounter. **Overall** shows the selected zone visit, including misses before the first damage. The **You** scope includes your character and pets the log identifies as yours. Use **Everyone** for other visible attackers.
-4. For a floating meter, open **Overlay → Melee accuracy** in the title bar. Drag the unlocked panel onto your preferred display, including a XENEON EDGE. Companion remembers its position. The panel starts on **Fight · Everyone** and has its own scope controls.
-
+4. For a floating meter, open **Overlay → Melee accuracy** in the title bar. Drag the unlocked panel onto your preferred display, including a XENEON EDGE. Companion remembers its position. The **Swings** view starts on **Fight · Everyone** and has its own scope controls.
 5. Unlock **Melee accuracy** and select **Procs**. Choose **Overall** for the zone visit or **Fight** for a single encounter. Click **Spell Blade spell** to pick an observed spell or **Enter spell name** to type a name and press Enter. Select **Choose a spell** to clear the selection. Each character keeps its own setting.
 6. Enable **Motes** in the XP overlay. Each tier shows its total and latest pickup. For example, **8 gained (+4)** includes the last four fragments in the total of eight. Select **Zone + Session** for the current zone’s rewards this session. Open **Dungeon Crawl** to see the reward on completion, or click the crawl count in **Overview** to compare fragment totals and time in the zone across runs.
 
-The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.65-krieg.5-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates.
+The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.65-krieg.6-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates. The first launch after updating may take longer while Companion rebuilds combat history from your log.
 
 ## Reading the meter
 
 **Earthquake** counts one proc per volley, including when several enemies have the same name. Every target still contributes its damage. A new swing or miss separates two volleys even within one second. The log lacks cast IDs, so two activations in the same or adjacent seconds with no swing between them can still look like one.
 
-Spell Blade PPM divides your estimated triggers by your active melee minutes with the invocation on. The other proc rows use all your active melee minutes in the selected fight or zone visit. The panel excludes logged manual casts and counts a lifetap’s damage and healing once. A matching manual cast and proc can share a timestamp, so the estimate may run low.
+Spell Blade PPM divides your estimated triggers by your active melee minutes with the invocation on. Other proc rows use each player’s active melee minutes in the selected fight or zone visit. The panel excludes logged manual casts and counts a lifetap’s damage and healing once. A matching manual cast and proc can share a timestamp, so the estimate may run low.
 
 **Swings = hits + plain misses + defended attempts.** Hit percentage is hits divided by swings. A parry, for example, adds one swing and one defended attempt. The detail beneath the actor shows which defenses occurred. The meter also recognizes dodge, riposte, block, absorption, and invulnerability.
 
@@ -34,7 +46,7 @@ This release builds on Josh Moyers’ EQ Legends Companion and the Community Edi
 
 The original code and contributing changes retain their applicable FSL-1.1-MIT and MIT terms. Bundled content carries the notices supplied by its authors. [FSL terms](LICENSE) · [MIT terms](licenses/LICENSE-MIT) · [License guide](licenses/LICENSING.md)
 
-For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion-v0.1.65-krieg.5/win-unpacked/`.
+For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion-v0.1.65-krieg.6/win-unpacked/`.
 
 ```powershell
 npm ci

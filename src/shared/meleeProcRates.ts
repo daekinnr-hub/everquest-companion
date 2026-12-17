@@ -1,10 +1,11 @@
-import type { ProcsView } from './combat'
-import type { ProcLaneView } from './procAnalytics'
+import type { PlayerProcLane, ProcsView } from './combat'
+import type { RosterSnap } from './roster'
 import { spellCanonKey } from './spellKey'
 
 /** One active-melee clock for the player's proc list; the Spell Blade estimate uses its own exposure. */
 type ProcData = Pick<ProcsView, 'ownMeleeSec' | 'spellBladeMeleeSec'> & {
-  lanes?: readonly Pick<ProcLaneView, 'name' | 'origin' | 'count' | 'spellBladeCount'>[]
+  lanes?: readonly PlayerProcLane[]
+  personalLanes?: readonly PlayerProcLane[]
 }
 
 function ppm(count: number | undefined, seconds: number | undefined): number | null {
@@ -14,18 +15,36 @@ function ppm(count: number | undefined, seconds: number | undefined): number | n
 export function spellBladeRate(procs: ProcData | undefined, spell: string) {
   const selected = spellCanonKey(spell)
   if (!selected) return { bladeCount: undefined, bladePpm: null }
-  const bladeLane = procs?.lanes?.find((lane) => lane.origin === 'spell' && spellCanonKey(lane.name) === selected)
+  const bladeLane = (procs?.personalLanes ?? procs?.lanes)?.find((lane) =>
+    lane.origin === 'spell' && spellCanonKey(lane.name) === selected)
   // A new engine with exposure and no matching spell observed a real zero. An old engine
   // didn't measure the split, so its segment-wide count cannot stand in for Spell Blade.
   const bladeCount = bladeLane ? bladeLane.spellBladeCount : (procs?.spellBladeMeleeSec !== undefined ? 0 : undefined)
   return { bladeCount, bladePpm: ppm(bladeCount, procs?.spellBladeMeleeSec) }
 }
 
-export function meleeProcRates(procs: ProcData | undefined, spell: string) {
-  const lanes = procs?.lanes ?? []
-  const rows = lanes.filter((lane) => lane.origin !== 'click' && lane.count > 0)
-    .map((lane) => ({ name: lane.name, origin: lane.origin, count: lane.count, ppm: ppm(lane.count, procs?.ownMeleeSec) }))
+function rateRows(lanes: readonly PlayerProcLane[], seconds?: number) {
+  // On older snapshots the "poison" rows are shared target emotes without a named caster.
+  return lanes.filter((lane) => lane.origin !== 'click' && lane.origin !== 'poison' && lane.count > 0)
+    .map((lane) => ({ name: lane.name, origin: lane.origin, count: lane.count, ppm: ppm(lane.count, seconds) }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+}
+
+/** A missing roster must never expand Group to nearby players. Recheck live membership even
+ *  for a completed fight, since the roster can change while the same fight stays selected. */
+export function groupProcRates(procs?: Pick<ProcsView, 'groupProcs'>, roster?: RosterSnap) {
+  if (!roster || !procs?.groupProcs?.length) return []
+  const members = new Map(roster.members.filter((m) => !m.stale).map((m) => [m.key, m.name]))
+  return procs.groupProcs.flatMap(({ key, meleeSec, lanes }) => {
+    const name = members.get(key)
+    if (!name) return []
+    const rows = rateRows(lanes, meleeSec)
+    return rows.length ? [{ key, name, meleeSec, rows }] : []
+  }).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function meleeProcRates(procs: ProcData | undefined, spell: string) {
+  const rows = rateRows(procs?.personalLanes ?? procs?.lanes ?? [], procs?.ownMeleeSec)
   const spellChoices = [...new Set(rows.filter((row) => row.origin === 'spell').map((row) => row.name))]
   return { ...spellBladeRate(procs, spell), rows, spellChoices }
 }

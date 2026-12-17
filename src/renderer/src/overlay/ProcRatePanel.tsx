@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { ProcsView } from '@shared/combat'
 import type { CharacterSnap } from '@shared/types'
-import { meleeProcRates, spellBladeRate } from '@shared/meleeProcRates'
+import type { RosterSnap } from '@shared/roster'
+import { groupProcRates, meleeProcRates, spellBladeRate } from '@shared/meleeProcRates'
 import { fmtDur } from '../features/combat/copyTable'
 import { useOverlayModule } from './useOverlayModule'
 
@@ -47,14 +48,41 @@ function SpellPicker({ spell, choices, onPick }: { spell: string; choices: strin
   </div>
 }
 
-interface PanelProps { data?: ProcsView; invocation?: string; locked: boolean; compact: boolean }
+interface PanelProps { data?: ProcsView; invocation?: string; locked: boolean; compact: boolean; group?: RosterSnap }
+
+function PlayerRates({ name, seconds, rows }: {
+  name: string
+  seconds?: number
+  rows: ReturnType<typeof meleeProcRates>['rows']
+}) {
+  return <table className="accuracy-table accuracy-proc-table" aria-label={`Proc rates for ${name}`}>
+    <thead><tr>
+      <th scope="col">{name} <span>· {fmtDur(seconds ?? 0)} melee</span></th>
+      <th scope="col">Procs</th><th scope="col">PPM</th>
+    </tr></thead>
+    <tbody>{rows.map((r) => <tr key={r.origin + '/' + r.name} className="accuracy-actor" data-testid="proc-rate-row">
+      <th scope="row">{r.name}</th><td>{countFormat.format(r.count)}</td><td>{fmtPpm(r.ppm)}</td>
+    </tr>)}</tbody>
+  </table>
+}
 
 function invocationStatus(invocation?: string): string {
   if (!invocation) return 'unknown'
   return invocation.replace(/\s/g, '').toLowerCase() === 'spellblade' ? 'on' : 'off'
 }
 
-function RatesForCharacter({ data, invocation, locked, compact, storageKey }: PanelProps & { storageKey: string | null }) {
+function GroupRates({ data, group }: { data?: ProcsView; group: RosterSnap }) {
+  const members = groupProcRates(data, group)
+  if (!members.length) return <div className="accuracy-empty">
+    {group.members.some((m) => !m.stale) ? 'No procs attributed to other group members.' : 'No group members detected.'}
+  </div>
+  return <>
+    {members.map((m) => <PlayerRates key={m.key} name={m.name} seconds={m.meleeSec} rows={m.rows} />)}
+    <div className="accuracy-proc-note">Member rates are estimates. Some casts may be missing from your log.</div>
+  </>
+}
+
+function RatesForCharacter({ data, invocation, locked, compact, storageKey, group }: PanelProps & { storageKey: string | null }) {
   const [spell, setSpell] = useState(() => readSpell(storageKey))
   const state = invocationStatus(invocation)
   if (compact) {
@@ -76,17 +104,13 @@ function RatesForCharacter({ data, invocation, locked, compact, storageKey }: Pa
   return <div className="accuracy-procs">
     {!locked && storageKey && <SpellPicker spell={spell} choices={spellChoices} onPick={pick} />}
     <div className="accuracy-proc-summary" data-testid="spellblade-summary">
-      <div><strong>{spell || 'Spell Blade'}</strong><small>Spell Blade estimate · invocation {state} now</small></div>
+      <div><strong>{spell || 'Spell Blade'}</strong><small>Your Spell Blade estimate · invocation {state} now</small></div>
       <div><strong>{fmtPpm(bladePpm)} PPM</strong><small>{bladeCount ?? '—'} {bladeCount === 1 ? 'proc' : 'procs'} · {fmtDur(data?.spellBladeMeleeSec ?? 0)} melee</small></div>
     </div>
-    <table className="accuracy-table accuracy-proc-table" aria-label="Your proc rates per active melee minute">
-      <thead><tr><th>All player procs</th><th>Procs</th><th>PPM</th></tr></thead>
-      <tbody>{rows.map((r) => <tr key={r.origin + '/' + r.name} className="accuracy-actor" data-testid="proc-rate-row">
-        <th scope="row">{r.name}</th><td>{countFormat.format(r.count)}</td><td>{fmtPpm(r.ppm)}</td>
-      </tr>)}</tbody>
-    </table>
-    {rows.length === 0 && <div className="accuracy-empty">No player procs recorded in this selection.</div>}
-    <div className="accuracy-proc-note">{fmtDur(data?.ownMeleeSec ?? 0)} active melee · Manual casts excluded</div>
+    <PlayerRates name="You" seconds={data?.ownMeleeSec} rows={rows} />
+    {!rows.length && <div className="accuracy-empty">No procs attributed to you.</div>}
+    {group ? <GroupRates data={data} group={group} />
+      : <div className="accuracy-proc-note">Excludes logged manual casts and effects without a named source.</div>}
   </div>
 }
 

@@ -16,8 +16,15 @@ try {
     'You hit a gorgon for 200 points of magic damage by Puma Maw V.',
     'You have slain a gorgon!')
   log.appendAt(second,
+    'Malkil has joined the group.',
     'You slash a scareling for 70 points of damage.',
     'You hit a scareling for 350 points of magic damage by Spirit Tap VII.',
+    'Malkil slashes a scareling for 55 points of damage.',
+    'Malkil hit a scareling for 84 points of poison damage by Cobra Venom Strike III.',
+    'A scareling screams as poison burns their veins!',
+    'Zobn slashes a scareling for 48 points of damage.',
+    'Zobn hit a scareling for 55 points of poison damage by Cobra Venom Strike III.',
+    'A scareling screams as poison burns their veins!',
     'You have slain a scareling!')
   const { app, close } = await launchOnFixture(log)
   try {
@@ -60,6 +67,28 @@ try {
     assert.ok((await picker.locator('option').allTextContents()).includes('Puma Maw V'))
 
     await overlay.getByRole('button', { name: 'Fight', exact: true }).click()
+    await overlay.getByRole('rowheader', { name: 'Puma Maw V', exact: true }).waitFor({ state: 'detached' })
+    await overlay.getByRole('rowheader', { name: 'Spirit Tap VII', exact: true }).waitFor()
+    const chooseScope = (name: string) => overlay.getByRole('button', { name, exact: true })
+    const rates = overlay.getByTestId('proc-rate-row')
+    assert.equal(await chooseScope('You').getAttribute('aria-pressed'), 'true')
+    assert.equal(await rates.count(), 1)
+    await chooseScope('Group').click()
+    const ally = overlay.getByRole('table', { name: 'Proc rates for Malkil' })
+    await ally.waitFor()
+    assert.match(await ally.innerText(), /Cobra Venom Strike III\s+1\s+60\.0/)
+    assert.equal(await rates.count(), 2)
+    assert.equal(await overlay.getByText('Zobn', { exact: false }).count(), 0)
+    assert.ok(!(await picker.locator('option').allTextContents()).includes('Cobra Venom Strike III'))
+    await overlay.reload()
+    await ally.waitFor()
+    await chooseScope('Overall').click()
+    await overlay.getByRole('rowheader', { name: 'Puma Maw V', exact: true }).waitFor()
+    assert.equal(await rates.count(), 3)
+    await chooseScope('You').click()
+    await ally.waitFor({ state: 'detached' })
+    assert.equal(await rates.count(), 2)
+    await chooseScope('Fight').click()
     await overlay.getByRole('rowheader', { name: 'Puma Maw V', exact: true }).waitFor({ state: 'detached' })
     await overlay.getByRole('rowheader', { name: 'Spirit Tap VII', exact: true }).waitFor()
     assert.ok(!(await picker.locator('option').allTextContents()).includes('Puma Maw V'))

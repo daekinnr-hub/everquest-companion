@@ -510,7 +510,7 @@ fn miss_fold<'a>(st: &EngineState, ev: &'a MissLine<'a>, is_you: bool) -> MissFo
 /// Consume a miss (avoided swing) with the same attribution rules as damage. A zero-amount damage
 /// probe is synthesized so `classify` is asked exactly the question it was asked for the landed
 /// twin; a melee skill name is not in the miss line, so avoided swings bucket under `Melee`.
-pub fn route_miss(st: &mut EngineState, ev: &MissLine<'_>) {
+pub fn route_miss(st: &mut EngineState, ev: &MissLine<'_>) -> Attribution {
     let at = classify(st, ev.attacker, ev.target);
     if !st.charm.idle() {
         let fold = miss_fold(st, ev, false);
@@ -530,7 +530,7 @@ pub fn route_miss(st: &mut EngineState, ev: &MissLine<'_>) {
         if !route_other_miss(st, ev, &fold) {
             route_ally_pet_miss(st, ev, &fold);
         }
-        return;
+        return at;
     }
     let fold = miss_fold(st, ev, at == Attribution::OutYou);
     // Presence: a swing exchanged with an already-engaged mob proves it is still in the fight even
@@ -559,9 +559,10 @@ pub fn route_miss(st: &mut EngineState, ev: &MissLine<'_>) {
         st.log_lazy(ev.ts, "miss", "enemy", || {
             format!("{name} ✕ You ({})", ev.mtype.as_str())
         });
-        return;
+    } else {
+        route_outgoing_miss(st, ev, &fold, at.out_kind());
     }
-    route_outgoing_miss(st, ev, &fold, at.out_kind());
+    at
 }
 
 /// A miss YOU, your pet or a group member swung.

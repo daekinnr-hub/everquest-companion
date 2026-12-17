@@ -17,6 +17,9 @@ pub struct RosterMember {
     pub name: String,
     pub source: String,
     pub since_ts: i64,
+    /// An offline gap makes membership uncertain until the next roster signal.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stale: bool,
 }
 
 /// The serializable roster the snapshot carries to both renderer bundles.

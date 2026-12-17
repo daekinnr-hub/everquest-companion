@@ -47,14 +47,16 @@ interface MeterBodyProps {
   snap: CombatSnapshot | null
   seg: SegmentView | null
   procs: boolean
+  groupProcs: boolean
   ownOnly: boolean
   locked: boolean
 }
 
-function MeterBody({ snap, seg, procs, ownOnly, locked }: MeterBodyProps): React.JSX.Element {
+function MeterBody({ snap, seg, procs, groupProcs, ownOnly, locked }: MeterBodyProps): React.JSX.Element {
   if (!snap || snap.hydrating) return <div className="accuracy-empty">Reading combat log…</div>
   return <>
-    <ProcRatePanel compact={!procs} data={seg?.procs} invocation={snap.stance.invocation} locked={locked} />
+    <ProcRatePanel compact={!procs} data={seg?.procs} invocation={snap.stance.invocation} locked={locked}
+      group={procs && groupProcs ? snap.roster ?? EMPTY_ROSTER : undefined} />
     {!procs && <SwingResults snap={snap} seg={seg} ownOnly={ownOnly} />}
   </>
 }
@@ -74,10 +76,12 @@ export default function MeleeAccuracyOverlay(): React.JSX.Element {
   const [overall, setOverall] = useBoolPref('eq.overlay.meleeAccuracy.overall', false)
   const [ownOnly, setOwnOnly] = useBoolPref('eq.overlay.meleeAccuracy.ownOnly', false)
   const [procs, setProcs] = useBoolPref('eq.overlay.meleeAccuracy.procs', false)
+  const [groupProcs, setGroupProcs] = useBoolPref('eq.overlay.meleeAccuracy.groupProcs', false)
   const snap = useOverlayCombat(overall ? 'zone' : undefined)
   const seg = selection(snap, overall)
   const { locked, bgAlpha, textScale, hovering, patch, toggleLock, capture, dragRegion, noDrag } = useOverlayChrome()
-  const scopeLabel = `${overall ? 'Overall' : 'Fight'} · ${procs || ownOnly ? 'You' : 'Everyone'}`
+  const scope = procs ? (groupProcs ? 'Group' : 'You') : (ownOnly ? 'You' : 'Everyone')
+  const scopeLabel = `${overall ? 'Overall' : 'Fight'} · ${scope}`
   return (
     <div className="accuracy-window" data-testid="melee-accuracy-overlay"
       style={{ fontFamily: OVERLAY_FONT, background: `rgba(14,17,21,${bgAlpha})` }}>
@@ -87,10 +91,12 @@ export default function MeleeAccuracyOverlay(): React.JSX.Element {
       {!locked && <div className="accuracy-controls" style={noDrag}>
         <Choice value={procs} labels={['Swings', 'Procs']} onChange={setProcs} />
         <Choice value={overall} labels={['Fight', 'Overall']} onChange={setOverall} />
-        {!procs && <Choice value={ownOnly} labels={['Everyone', 'You']} onChange={setOwnOnly} />}
+        {procs
+          ? <Choice value={groupProcs} labels={['You', 'Group']} onChange={setGroupProcs} />
+          : <Choice value={ownOnly} labels={['Everyone', 'You']} onChange={setOwnOnly} />}
       </div>}
       <OverlayContent textScale={textScale} testId="melee-accuracy-body" locked={locked} capture={capture}>
-        <MeterBody snap={snap} seg={seg} procs={procs} ownOnly={ownOnly} locked={locked} />
+        <MeterBody snap={snap} seg={seg} procs={procs} groupProcs={groupProcs} ownOnly={ownOnly} locked={locked} />
       </OverlayContent>
       {!locked && <BgFooter accent={ACCENT} bgAlpha={bgAlpha} textScale={textScale} patch={patch} noDrag={noDrag} />}
     </div>

@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 use crate::Fold;
 
 /// The checkpoint body's format. A different number is a refusal, never a migration.
-// Earlier aggregates counted repeated Earthquake targets as procs. Rebuild from the raw log.
-pub const FORMAT: u32 = 4;
+// Earlier aggregates lack per-member proc counts and melee clocks. Rebuild from the raw log.
+pub const FORMAT: u32 = 5;
 
 /// The only codec this build writes and reads.
 pub const CODEC: &str = "json";

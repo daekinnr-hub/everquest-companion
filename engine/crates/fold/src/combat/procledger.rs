@@ -104,6 +104,38 @@ pub struct CoatMark {
     pub ts: i64,
 }
 
+/// Only the observations attributable to a named group member. Their invocation, inventory
+/// and unattributed poison emotes cannot be read from the local player's log.
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct MemberProcs {
+    pub swings: i64,
+    pub melee_exposure: MeleeExposure,
+    pub spell_procs: JsMap<SpellProcLane>,
+    pub slay: i64,
+    pub finishing_blow: i64,
+}
+
+impl MemberProcs {
+    pub(super) fn add_swing(&mut self, ts: i64, verb: Option<&str>) {
+        self.swings += 1;
+        if verb != Some("shoot") {
+            self.melee_exposure.note(ts, false);
+        }
+    }
+
+    pub(super) fn add_spell_proc(&mut self, f: &SpellProcFold) {
+        add_spell_proc(&mut self.spell_procs, f, self.swings);
+    }
+
+    /// Keep the accumulated observations but never bridge a departure and a later rejoin.
+    pub(super) fn end_interval(&mut self) {
+        self.melee_exposure.all.last = None;
+        for lane in self.spell_procs.values_mut() {
+            lane.end_interval();
+        }
+    }
+}
+
 /// The per-segment proc accumulator. Pure counters, incremented on ingest from lines the game
 /// printed, so a downsampled or truncated timeline can never move a number here.
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -136,6 +168,9 @@ pub struct ProcAccum {
     /// Cast-less spell lanes, keyed by `spell_canon_key`. Their damage is already inside this
     /// segment's outgoing total — an index, never a second accumulation.
     pub spell_procs: JsMap<SpellProcLane>,
+    /// Separate from the local player's totals. Only observations made during membership count.
+    #[serde(default)]
+    pub group: JsMap<MemberProcs>,
 }
 
 impl ProcAccum {

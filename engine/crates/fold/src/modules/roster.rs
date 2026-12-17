@@ -607,7 +607,7 @@ impl crate::Defines for RosterModule {
 /// are two answers.
 ///
 /// `combat::RosterMember` is a NARROWER shape than the one this module publishes, because it rides
-/// the combat snapshot and the meter does not draw `lastConfirmedTs` or `stale`. Both are built from
+/// the combat snapshot and the meter does not draw `lastConfirmedTs`. Both are built from
 /// the same map in the same order, so the two readings can disagree about nothing.
 impl crate::combat::RosterSource for RosterModule {
     fn revision(&self) -> Option<u64> {
@@ -624,6 +624,7 @@ impl crate::combat::RosterSource for RosterModule {
                     name: m.name.clone(),
                     source: m.source.to_string(),
                     since_ts: m.since_ts,
+                    stale: m.stale,
                 })
                 .collect(),
             seen: self.seen,

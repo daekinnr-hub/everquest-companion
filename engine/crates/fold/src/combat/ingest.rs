@@ -24,8 +24,8 @@ use crate::combat::encounter::ZoneSessionClose;
 use crate::combat::lifecycle::{ensure_encounter, eval_closure, finalize_current};
 use crate::combat::petcap::{self, KUNARK_SUMMONED_PET_CAP};
 use crate::combat::procdetect::{
-    castless_kind, is_castless_heal, lane_name_for, proc_eligible_damage, HealProcInput, ProcSide,
-    SpellOrigin, SpellProcFold, QUICK_BUFF_AA,
+    castless_kind, lane_name_for, proc_eligible_damage, ProcSide, SpellOrigin, SpellProcFold,
+    QUICK_BUFF_AA,
 };
 use crate::combat::procrouting::{
     apply_stance, clear_coats, route_coat, route_dispel_landing, route_dry, route_proc,
@@ -40,6 +40,8 @@ use crate::combat::swing;
 use crate::event::{Event, Key, Kind};
 use eqlog::names::{id_key, id_key_ref, is_summoned_pet_name, warder_owner};
 use std::borrow::Cow;
+
+mod member_procs;
 
 /// Fold one canonical event into the state machine.
 pub fn ingest_event(st: &mut EngineState, ev: &Event) {
@@ -576,7 +578,7 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
             }
             routing::route_heal(st, &line);
             deathrecap::note_heal(st, &line);
-            fold_heal_analytics(st, &line, ev.bool(Key::OverTime));
+            member_procs::heal(st, &line, ev.bool(Key::OverTime));
             st.log_lazy(line.ts, "heal", "info", || {
                 let spell = match line.spell {
                     Some(s) => format!(" ({s})"),
@@ -628,7 +630,7 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
             bind_named_warder(st, attacker, ev.ts());
             // Built once here: the routing record and the swing timer both borrow it.
             let modifiers = ev.arr_str(Key::Modifiers);
-            routing::route_miss(
+            let at = routing::route_miss(
                 st,
                 &MissLine {
                     ts: ev.ts(),
@@ -645,7 +647,9 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
             );
             // Your avoided swing is still an ATTEMPT, and the mechanical proc denominator is
             // attempts — a proc that cannot fire on a miss still had the chance to.
-            if id_key_ref(attacker) == "you" {
+            if at == Attribution::OutMember {
+                member_procs::miss(st, attacker, ev.ts(), ev.str(Key::Verb));
+            } else if id_key_ref(attacker) == "you" {
                 swing::note(st, ev, &modifiers);
                 fold_both(st, ev.ts(), |agg, active| {
                     agg.windows.fold(
@@ -678,6 +682,8 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
                 st.recent_casts
                     .resisted(spell, ev.ts(), st.zone_agg.procs.swings);
                 st.charm.note_cast_failed(spell, ev.ts());
+            } else if !incoming {
+                member_procs::resisted(st, caster, spell, ev.ts());
             }
             routing::route_resist(
                 st,
@@ -813,8 +819,7 @@ fn fold_both(
 /// an index over damage the meter already counted.
 ///
 /// The three judgements, each with its gate:
-///   * Outgoing-YOURS only. Proc analytics stay strictly first-person, because the cast-less
-///     inference reads `You begin casting`, which only you print.
+///   * Group members have independent ledgers. Only your own effects enter the state windows.
 ///   * A SWING is a melee or slay hit (misses are added by the miss path). Slay counts because a
 ///     Slay Undead proc rides an ordinary swing.
 ///   * A PROC is a cast-less spell effect. A click is a cast-less firing too, so it folds a lane;
@@ -828,6 +833,9 @@ fn fold_damage_analytics(
 ) {
     if ev.amount <= 0 || *at == Attribution::Ignore {
         return;
+    }
+    if *at == Attribution::OutMember {
+        member_procs::damage(st, ev);
     }
     let mine = *at == Attribution::OutYou;
     let swing = mine && (ev.category == "melee" || ev.category == "slay");
@@ -865,48 +873,6 @@ fn fold_damage_analytics(
                 click,
             });
         }
-    });
-}
-
-/// A heal with no own cast behind it — the healing half of the same inference. Gated to your own
-/// heals (another player's cast-less heal is their proc) and to the two refusals `is_castless_heal`
-/// owns: a HoT tick and a Quick Buff burst landing.
-fn fold_heal_analytics(st: &mut EngineState, ev: &HealLine<'_>, over_time: bool) {
-    let Some(spell) = ev.spell else {
-        return;
-    };
-    if id_key_ref(ev.healer.unwrap_or("")) != "you" {
-        return;
-    }
-    let quick_buff_ts = st.quick_buff_ts;
-    if !is_castless_heal(
-        &mut st.recent_casts,
-        &HealProcInput {
-            spell,
-            ts: ev.ts,
-            over_time,
-            quick_buff_ts,
-        },
-    ) {
-        return;
-    }
-    // The gate above has already reached `proc`; the held set is what would promote it to a click.
-    let click = castless_kind(
-        crate::combat::procdetect::CastVerdict::Proc,
-        spell,
-        &st.held_clickies,
-    ) == SpellOrigin::Click;
-    let amount = ev.amount;
-    fold_both(st, ev.ts, |agg, active| {
-        agg.procs.add_spell_proc(&SpellProcFold {
-            spell,
-            ts: ev.ts,
-            target: ev.target,
-            side: ProcSide::Heal,
-            amount: Some(amount),
-            active,
-            click,
-        });
     });
 }
 
@@ -1024,6 +990,11 @@ fn ingest_cast(st: &mut EngineState, ev: &Event) -> bool {
             let caster_key = id_key(caster);
             let allowed = st.ally_caster_allowed(&caster_key);
             let member = st.is_member(&caster_key);
+            if st.proc_member(&caster_key) {
+                st.member_casts
+                    .get_or_insert_with(&caster_key, Default::default)
+                    .note(spell, ev.ts());
+            }
             st.ally.note_cast(&AllyCastLine {
                 caster,
                 caster_key: &caster_key,

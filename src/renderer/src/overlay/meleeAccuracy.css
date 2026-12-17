@@ -55,5 +55,9 @@
 .accuracy-proc-summary strong { font-size: 15px; color: #a4e5e6; overflow-wrap: anywhere; }
 .accuracy-proc-summary div:last-child { text-align: right; flex-shrink: 0; }
 .accuracy-proc-summary small, .accuracy-proc-note { display: block; font-size: 11px; color: #c3cbd0; }
-.accuracy-proc-table { margin-top: 4px; }
+.accuracy-proc-table { margin-top: 5px; table-layout: fixed; }
+.accuracy-proc-table :is(th, td):not(:first-child) { width: 4.5em; }
+.accuracy-proc-table thead th:first-child { color: #a4e5e6; white-space: normal; }
+.accuracy-proc-table thead span { color: #c3cbd0; font-weight: normal; white-space: nowrap; }
+.accuracy-proc-table + .accuracy-proc-table { margin-top: 9px; }
 .accuracy-proc-note { padding-top: 6px; }
