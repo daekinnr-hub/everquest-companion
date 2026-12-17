@@ -120,6 +120,7 @@ fn ingest_world(st: &mut EngineState, ev: &Event) -> bool {
         // parser's generic names.
         Kind::Epoch => {
             finalize_current(st);
+            st.member_casts.clear();
             st.pet_names.clear();
             st.world.reset();
             st.charm.reset();
@@ -136,6 +137,7 @@ fn ingest_world(st: &mut EngineState, ev: &Event) -> bool {
         }
         Kind::Zone => {
             finalize_current(st);
+            st.member_casts.clear();
             // Freeze the just-left stay's aggregate into the capped history before resetting, so its
             // overall meter stays selectable. An empty stay is dropped.
             st.finalize_zone_session(ZoneSessionClose::Zone);
@@ -200,6 +202,7 @@ fn ingest_world(st: &mut EngineState, ev: &Event) -> bool {
                 if st.charm.matches_wearoff(&key, ev.str(Key::Spell).unwrap_or_default()) {
                     bind_pet_claim(st, &mob, ev.ts(), "wearoff");
                 }
+                member_procs::end_pet(st, &mob);
                 st.world.uncharm(&mob, ev.ts());
                 st.drain_retirements();
                 st.pet_names.remove(&key);
@@ -507,6 +510,7 @@ fn ingest_death(st: &mut EngineState, ev: &Event) {
         return;
     };
     let key = id_key(&name);
+    member_procs::end_pet(st, &name);
     // A dead pet is not a pet. Unconditional and BY NAME, unlike the world model's pet-vs-twin
     // disambiguation below, because an ally bind is name-keyed to begin with. Ending it is the safe
     // direction: it risks losing a few seconds of a survivor's damage rather than crediting a
@@ -630,26 +634,23 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
             bind_named_warder(st, attacker, ev.ts());
             // Built once here: the routing record and the swing timer both borrow it.
             let modifiers = ev.arr_str(Key::Modifiers);
-            let at = routing::route_miss(
-                st,
-                &MissLine {
-                    ts: ev.ts(),
-                    attacker,
-                    target: ev.str(Key::Target).unwrap_or_default(),
-                    mtype,
-                    verb: ev.str(Key::Verb),
-                    // A miss line names no skill, so the round lane's floor is the parser's own
-                    // `melee_skill(verb)` answer, asked through the parser's port so the two ends
-                    // cannot answer differently.
-                    verb_skill: ev.str(Key::Verb).map(eqlog::parse::combat::melee_skill),
-                    modifiers: &modifiers,
-                },
-            );
+            let line = MissLine {
+                ts: ev.ts(),
+                attacker,
+                target: ev.str(Key::Target).unwrap_or_default(),
+                mtype,
+                verb: ev.str(Key::Verb),
+                // A miss line names no skill, so the round lane's floor is the parser's own
+                // `melee_skill(verb)` answer, asked through the parser's port so the two ends
+                // cannot answer differently.
+                verb_skill: ev.str(Key::Verb).map(eqlog::parse::combat::melee_skill),
+                modifiers: &modifiers,
+            };
+            let at = routing::route_miss(st, &line);
+            member_procs::miss(st, &line, &at);
             // Your avoided swing is still an ATTEMPT, and the mechanical proc denominator is
             // attempts — a proc that cannot fire on a miss still had the chance to.
-            if at == Attribution::OutMember {
-                member_procs::miss(st, attacker, ev.ts(), ev.str(Key::Verb));
-            } else if id_key_ref(attacker) == "you" {
+            if id_key_ref(attacker) == "you" {
                 swing::note(st, ev, &modifiers);
                 fold_both(st, ev.ts(), |agg, active| {
                     agg.windows.fold(
@@ -831,11 +832,12 @@ fn fold_damage_analytics(
     at: &Attribution,
     origin: Option<SpellOrigin>,
 ) {
-    if ev.amount <= 0 || *at == Attribution::Ignore {
+    if ev.amount <= 0 {
         return;
     }
-    if *at == Attribution::OutMember {
-        member_procs::damage(st, ev);
+    member_procs::damage(st, ev, at);
+    if *at == Attribution::Ignore {
+        return;
     }
     let mine = *at == Attribution::OutYou;
     let swing = mine && (ev.category == "melee" || ev.category == "slay");
@@ -990,11 +992,7 @@ fn ingest_cast(st: &mut EngineState, ev: &Event) -> bool {
             let caster_key = id_key(caster);
             let allowed = st.ally_caster_allowed(&caster_key);
             let member = st.is_member(&caster_key);
-            if st.proc_member(&caster_key) {
-                st.member_casts
-                    .get_or_insert_with(&caster_key, Default::default)
-                    .note(spell, ev.ts());
-            }
+            member_procs::cast(st, caster, spell, ev.ts());
             st.ally.note_cast(&AllyCastLine {
                 caster,
                 caster_key: &caster_key,

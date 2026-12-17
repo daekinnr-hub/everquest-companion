@@ -2,6 +2,8 @@ import type { PlayerProcLane, ProcsView } from './combat'
 import type { RosterSnap } from './roster'
 import { spellCanonKey } from './spellKey'
 
+export type ProcScope = 'you' | 'group' | 'pets'
+
 /** One active-melee clock for the player's proc list; the Spell Blade estimate uses its own exposure. */
 type ProcData = Pick<ProcsView, 'ownMeleeSec' | 'spellBladeMeleeSec'> & {
   lanes?: readonly PlayerProcLane[]
@@ -30,17 +32,33 @@ function rateRows(lanes: readonly PlayerProcLane[], seconds?: number) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 }
 
+function currentMembers(roster?: RosterSnap) {
+  return new Map(roster?.members.filter((m) => !m.stale).map((m) => [m.key, m.name]))
+}
+
 /** A missing roster must never expand Group to nearby players. Recheck live membership even
  *  for a completed fight, since the roster can change while the same fight stays selected. */
 export function groupProcRates(procs?: Pick<ProcsView, 'groupProcs'>, roster?: RosterSnap) {
   if (!roster || !procs?.groupProcs?.length) return []
-  const members = new Map(roster.members.filter((m) => !m.stale).map((m) => [m.key, m.name]))
+  const members = currentMembers(roster)
   return procs.groupProcs.flatMap(({ key, meleeSec, lanes }) => {
     const name = members.get(key)
     if (!name) return []
     const rows = rateRows(lanes, meleeSec)
     return rows.length ? [{ key, name, meleeSec, rows }] : []
   }).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Ownership is recorded by the engine. Keep your own pets even when the roster is unknown. */
+export function petProcRates(procs?: Pick<ProcsView, 'petProcs'>, roster?: RosterSnap) {
+  if (!procs?.petProcs?.length) return []
+  const members = currentMembers(roster)
+  return procs.petProcs.flatMap(({ key, name, ownerKey, meleeSec, lanes }) => {
+    const mine = ownerKey === 'you'
+    const owner = mine ? 'You' : members.get(ownerKey)
+    if (!owner) return []
+    return [{ key, name, owner, mine, meleeSec, rows: rateRows(lanes, meleeSec) }]
+  }).sort((a, b) => Number(b.mine) - Number(a.mine) || a.owner.localeCompare(b.owner) || a.name.localeCompare(b.name))
 }
 
 export function meleeProcRates(procs: ProcData | undefined, spell: string) {

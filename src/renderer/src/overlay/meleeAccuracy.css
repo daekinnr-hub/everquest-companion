@@ -61,3 +61,9 @@
 .accuracy-proc-table thead span { color: #c3cbd0; font-weight: normal; white-space: nowrap; }
 .accuracy-proc-table + .accuracy-proc-table { margin-top: 9px; }
 .accuracy-proc-note { padding-top: 6px; }
+@media (max-width: 205px) {
+  .accuracy-choice { flex-wrap: wrap; }
+  .accuracy-choice button { padding-inline: 3px; }
+  .accuracy-proc-table :is(th, td):not(:first-child) { width: 3em; padding-inline: 1px; }
+  .accuracy-proc-table thead span { white-space: normal; }
+}

@@ -550,6 +550,12 @@ export interface MemberProcView {
   lanes: PlayerProcLane[]
 }
 
+export interface PetProcView extends MemberProcView {
+  name: string
+  /** 'you' for your pet, otherwise the owner's roster key. The inherited key identifies the pet. */
+  ownerKey: string
+}
+
 /**
  * The per-segment proc ledger (Task #64). Everything here is folded on ingest from the
  * authoritative event stream — nothing reads the timeline ring — so a downsampled or
@@ -609,6 +615,8 @@ export interface ProcsView {
   personalLanes?: PlayerProcLane[]
   /** Separate melee clocks and named procs observed while each player was grouped with you. */
   groupProcs?: MemberProcView[]
+  /** Named pets with their own melee clocks, including those with no observed procs. */
+  petProcs?: PetProcView[]
   /** Player melee time, joining logged attempts across gaps up to ten seconds. */
   ownMeleeSec?: number
   /** Player melee time observed with the Spell Blade invocation active. */

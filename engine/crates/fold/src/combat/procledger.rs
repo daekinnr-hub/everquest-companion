@@ -104,7 +104,7 @@ pub struct CoatMark {
     pub ts: i64,
 }
 
-/// Only the observations attributable to a named group member. Their invocation, inventory
+/// Only the observations attributable to a group member or pet. Their invocation, inventory
 /// and unattributed poison emotes cannot be read from the local player's log.
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct MemberProcs {
@@ -134,6 +134,14 @@ impl MemberProcs {
             lane.end_interval();
         }
     }
+}
+
+/// Distinguish pets by owner and canonical name, even when one player has multiple summons.
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub struct PetProcs {
+    pub owner_key: String,
+    pub name: String,
+    pub actor: MemberProcs,
 }
 
 /// The per-segment proc accumulator. Pure counters, incremented on ingest from lines the game
@@ -171,9 +179,20 @@ pub struct ProcAccum {
     /// Separate from the local player's totals. Only observations made during membership count.
     #[serde(default)]
     pub group: JsMap<MemberProcs>,
+    #[serde(default)]
+    pub pets: JsMap<PetProcs>,
 }
 
 impl ProcAccum {
+    pub(super) fn end_member_interval(&mut self, key: &str) {
+        if let Some(m) = self.group.get_mut(key) {
+            m.end_interval();
+        }
+        for pet in self.pets.values_mut().filter(|pet| pet.owner_key == key) {
+            pet.actor.end_interval();
+        }
+    }
+
     /// Count one of your logged swing attempts against the states open when you made it. The total
     /// and the per-state split move together so no call site can update one without the other.
     pub fn add_swing(&mut self, active: &HashSet<String>) {

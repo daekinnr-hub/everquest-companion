@@ -18,12 +18,14 @@
 //! a slay lane's `direct_damage` is not damage the proc added. Both keep an empty list rather than a
 //! zero-filled one.
 
+mod actors;
+
 use crate::combat::aggregate::{Agg, SourceStat};
 use crate::combat::collate::compare_names;
 use crate::combat::encounter::{CoatSlot, Encounter};
 use crate::combat::poisons::{is_slow_capable, POISONS};
 use crate::combat::procbuffs::PROC_BUFF_CATALOG;
-use crate::combat::procdetect::{is_castless_lane_name, lane_count, sides_count, SpellProcLane};
+use crate::combat::procdetect::{is_castless_lane_name, lane_count, sides_count};
 use crate::combat::procledger::{strike_keys, SPELL_BLADE_STATE};
 use crate::combat::procwindows::{
     build_attribution_report, links_for, proc_rate, AttributionReport, LaneForDirect, ProcLink,
@@ -117,11 +119,22 @@ pub struct MemberProcView {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PetProcView {
+    pub name: String,
+    pub owner_key: String,
+    #[serde(flatten)]
+    pub actor: MemberProcView,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProcsView {
     /// Proc Rates uses only explicitly attributed effects, separate from encounter-wide emotes.
     pub personal_lanes: Vec<PlayerProcLane>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub group_procs: Vec<MemberProcView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pet_procs: Vec<PetProcView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own_melee_sec: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -685,61 +698,6 @@ fn overall_rate(lanes: &[ProcLaneView], b: &RateBase) -> ProcRateView {
     })
 }
 
-/// The poison dashboard uses target emotes, which have no actor. Read each player's actual
-/// hits and heals before that dashboard suppresses matching spell names. A landing message
-/// alone cannot identify a caster. Spell Blade activity is observable only for the log owner.
-fn attributed_spells(spells: &JsMap<SpellProcLane>, own: bool) -> Vec<PlayerProcLane> {
-    spells
-        .iter()
-        .filter_map(|(key, l)| {
-            // Blood poisons print an unmarked heal on each tick. Only the initial hit is a proc.
-            let count_hits = |hits: &super::procdetect::LaneSides| match key {
-                "blood draw strike" | "blood siphon strike" => hits.damage(),
-                _ => hits.damage().max(hits.heal()),
-            };
-            let count = count_hits(&l.hits);
-            if l.click || count == 0 {
-                return None;
-            }
-            Some(PlayerProcLane {
-                name: l.name.clone(),
-                origin: "spell",
-                count,
-                spell_blade_count: own
-                    .then(|| l.by_state.get(SPELL_BLADE_STATE).map_or(0, count_hits)),
-            })
-        })
-        .collect()
-}
-
-fn member_proc_views(agg: &Agg) -> Vec<MemberProcView> {
-    agg.procs
-        .group
-        .iter()
-        .filter_map(|(key, actor)| {
-            let mut lanes = attributed_spells(&actor.spell_procs, false);
-            for (name, origin, count) in [
-                ("Slay Undead", "slay", actor.slay),
-                (FINISHING_BLOW, "aa", actor.finishing_blow),
-            ] {
-                if count > 0 {
-                    lanes.push(PlayerProcLane {
-                        name: name.to_owned(),
-                        origin,
-                        count,
-                        spell_blade_count: None,
-                    });
-                }
-            }
-            (!lanes.is_empty()).then(|| MemberProcView {
-                key: key.to_owned(),
-                melee_sec: actor.melee_exposure.seconds().map_or(0., |(all, _)| all),
-                lanes,
-            })
-        })
-        .collect()
-}
-
 /// The per-segment proc ledger plus the proc-analytics superset, built entirely from the frozen
 /// aggregate and the session state timeline.
 ///
@@ -817,21 +775,10 @@ pub fn build_procs_view(spec: &ProcsViewSpec) -> ProcsView {
         build_attribution_report(spec.id, &spec.agg.windows.list(), &states, &for_direct)
     });
     let exposure = p.melee_exposure.seconds();
-    let mut personal_lanes = attributed_spells(&p.spell_procs, true);
-    personal_lanes.extend(
-        lanes
-            .iter()
-            .filter(|l| matches!(l.origin, "slay" | "aa"))
-            .map(|l| PlayerProcLane {
-                name: l.name.clone(),
-                origin: l.origin,
-                count: l.count,
-                spell_blade_count: None,
-            }),
-    );
     ProcsView {
-        personal_lanes,
-        group_procs: member_proc_views(spec.agg),
+        personal_lanes: actors::personal(p, &lanes),
+        group_procs: actors::group(p),
+        pet_procs: actors::pets(p),
         own_melee_sec: exposure.map(|(all, _)| all),
         spell_blade_melee_sec: exposure.map(|(_, blade)| blade),
         slow_expected: coat_at_engage

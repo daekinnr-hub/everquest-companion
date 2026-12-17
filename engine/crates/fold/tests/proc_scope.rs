@@ -12,6 +12,9 @@ const SWING: &str = "You slash a gorgon for 70 points of damage.";
 const ALLY_SWING: &str = "Malkil slashes a gorgon for 61 points of damage.";
 const EMOTE: &str = "A gorgon screams as poison burns their veins!";
 const VENOM: &str = "cobra venom strike";
+const PET_CLAIM: &str = "Kasobtik says, 'My leader is Primitive.'";
+const PET_SWING: &str = "Kasobtik crushes a gorgon for 242 points of damage.";
+const PET_DRAIN: &str = "Kasobtik hit a gorgon for 105 points of magic damage by Lifedraw.";
 
 fn replay(lines: &[(u8, &str)]) -> EngineState {
     let parser = Parser::new(
@@ -203,4 +206,108 @@ fn member_melee_clock_excludes_archery_and_idle_time() {
         assert_eq!(ally.melee_exposure.seconds(), Some((4., 0.)));
         assert_eq!(ledger.melee_exposure.seconds(), Some((1., 0.)));
     }
+}
+
+#[test]
+fn pets_own_their_casts_melee_time_and_lifetaps_in_both_views() {
+    let st = replay(&[
+        (0, SWING),
+        (0, PET_CLAIM),
+        (1, PET_SWING),
+        (1, PET_DRAIN),
+        (
+            1,
+            "Kasobtik healed itself for 0 (105) hit points by Lifedraw.",
+        ),
+        (
+            1,
+            "Kasobtik healed itself for 6 hit points by Blessing of the Lord Commander.",
+        ),
+        (2, "Kasobtik begins casting Water Elemental Attack."),
+        (
+            2,
+            "Kasobtik hit a gorgon for 39 points of cold damage by Water Elemental Attack.",
+        ),
+        (3, "Kasobtik tries to bash a gorgon, but misses!"),
+        (4, "Malkil begins casting Lifedraw."),
+        (4, PET_DRAIN),
+        (4, "Kasobtik healed itself for 105 hit points by Lifedraw."),
+        (
+            4,
+            "Malkil hit a gorgon for 105 points of magic damage by Lifedraw.",
+        ),
+        (17, PET_SWING),
+    ]);
+    for ledger in scopes(&st) {
+        assert!(ledger.spell_procs.is_empty() && ledger.group.is_empty());
+        let pet = ledger.pets.get("you:kasobtik").unwrap();
+        assert_eq!((&*pet.name, &*pet.owner_key), ("Kasobtik", "you"));
+        assert_eq!(pet.actor.swings, 3);
+        assert_eq!(pet.actor.melee_exposure.seconds(), Some((4., 0.)));
+        let spells = &pet.actor.spell_procs;
+        assert_eq!(spells.len(), 2);
+        let drain = spells.get("lifedraw").unwrap();
+        assert_eq!((lane_count(drain), drain.damage), (2, 210));
+        assert_eq!(
+            lane_count(spells.get("blessing of the lord commander").unwrap()),
+            1
+        );
+    }
+}
+
+#[test]
+fn only_owned_pets_and_current_group_pets_and_no_bystanders() {
+    let st = replay(&[
+        (0, SWING),
+        (0, "Malkil`s warder begins casting Inner Fire."),
+        (
+            1,
+            "Malkil`s warder healed itself for 12 hit points by Inner Fire.",
+        ),
+        (1, "Malkil`s warder bites a gorgon for 45 points of damage."),
+        (2, "Varober says, 'My leader is Malkil.'"),
+        (2, "Varober crushes a gorgon for 46 points of damage."),
+        (
+            2,
+            "Varober hit a gorgon for 100 points of magic damage by Puma Maw V.",
+        ),
+        (3, "Malkil`s warder tries to bite a gorgon, but misses!"),
+        (3, "Xasann says, 'My leader is Dranix.'"),
+        (
+            3,
+            "Xasann hit a gorgon for 200 points of magic damage by Puma Maw V.",
+        ),
+        (4, "Orlen`s warder bites a gorgon for 45 points of damage."),
+        (4, "Zobn`s warder bites a gorgon for 45 points of damage."),
+        (4, PET_SWING),
+        (4, PET_DRAIN),
+    ]);
+    for ledger in scopes(&st) {
+        assert_eq!(ledger.pets.len(), 2);
+        let warder = &ledger.pets.get("malkil:malkil`s warder").unwrap().actor;
+        assert_eq!(warder.melee_exposure.seconds(), Some((3., 0.)));
+        assert!(warder.spell_procs.is_empty());
+        let mage_pet = &ledger.pets.get("malkil:varober").unwrap().actor;
+        assert_eq!(mage_pet.melee_exposure.seconds(), Some((1., 0.)));
+        assert_eq!(lane_count(mage_pet.spell_procs.get("puma maw").unwrap()), 1);
+        assert!(ledger.spell_procs.is_empty() && ledger.group.is_empty());
+    }
+}
+
+#[test]
+fn a_new_pet_with_the_same_name_cannot_inherit_a_cast_or_bridge_a_death() {
+    let st = replay(&[
+        (0, SWING),
+        (0, PET_CLAIM),
+        (0, PET_SWING),
+        (1, "Kasobtik begins casting Lifedraw."),
+        (2, "Kasobtik has been slain by a gorgon!"),
+        (3, PET_DRAIN),
+        (4, PET_CLAIM),
+        (4, PET_SWING),
+        (4, PET_DRAIN),
+    ]);
+    let pet = &st.zone_agg.procs.pets.get("you:kasobtik").unwrap().actor;
+    assert_eq!(pet.melee_exposure.seconds(), Some((2., 0.)));
+    assert_eq!(lane_count(pet.spell_procs.get("lifedraw").unwrap()), 1);
 }

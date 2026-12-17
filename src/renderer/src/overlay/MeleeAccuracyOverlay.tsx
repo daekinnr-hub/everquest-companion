@@ -1,10 +1,11 @@
 import { Fragment } from 'react'
 import type { CombatSnapshot, SegmentView } from '@shared/combat'
 import { SWING_COLUMNS, swingRows, type SwingRow } from '@shared/combatSwingRows'
+import type { ProcScope } from '@shared/meleeProcRates'
 import { OVERLAY_FONT } from '@shared/overlayFont'
 import { EMPTY_ROSTER } from '@shared/roster'
 import { scopeSources } from '../features/combat/meterScope'
-import { useBoolPref } from '../features/combat/useCombatPrefs'
+import { useBoolPref, useRawPref } from '../features/combat/useCombatPrefs'
 import { BgFooter } from './BgFooter'
 import { OverlayHeader } from './OverlayHeader'
 import { OverlayContent } from './overlayScale'
@@ -15,6 +16,15 @@ import './meleeAccuracy.css'
 
 const ACCENT = '#91d6db'
 const integer = new Intl.NumberFormat()
+const PROC_SCOPES: [ProcScope, string][] = [['you', 'You'], ['group', 'Group'], ['pets', 'Pets']]
+
+function useProcScope() {
+  const [legacyGroup] = useBoolPref('eq.overlay.meleeAccuracy.groupProcs', false)
+  const [saved, setProcScope] = useRawPref('eq.overlay.meleeAccuracy.procScope')
+  const [procScope, procLabel] = PROC_SCOPES.find(([key]) => key === saved)
+    ?? PROC_SCOPES[saved === null && legacyGroup ? 1 : 0]
+  return { procScope, procLabel, setProcScope }
+}
 
 function AccuracyTable({ rows }: { rows: SwingRow[] }): React.JSX.Element {
   return (
@@ -35,11 +45,11 @@ function AccuracyTable({ rows }: { rows: SwingRow[] }): React.JSX.Element {
   )
 }
 
-function Choice({ value, labels, onChange }: {
-  value: boolean; labels: readonly [string, string]; onChange: (value: boolean) => void
+function Choice<T extends boolean | string>({ value, options, onChange }: {
+  value: T; options: [T, string][]; onChange: (value: T) => void
 }): React.JSX.Element {
-  return <div className="accuracy-choice">{labels.map((label, i) => (
-    <button key={label} type="button" aria-pressed={value === (i === 1)} onClick={() => onChange(i === 1)}>{label}</button>
+  return <div className="accuracy-choice">{options.map(([option, label]) => (
+    <button key={label} type="button" aria-pressed={value === option} onClick={() => onChange(option)}>{label}</button>
   ))}</div>
 }
 
@@ -47,16 +57,16 @@ interface MeterBodyProps {
   snap: CombatSnapshot | null
   seg: SegmentView | null
   procs: boolean
-  groupProcs: boolean
+  procScope: ProcScope
   ownOnly: boolean
   locked: boolean
 }
 
-function MeterBody({ snap, seg, procs, groupProcs, ownOnly, locked }: MeterBodyProps): React.JSX.Element {
+function MeterBody({ snap, seg, procs, procScope, ownOnly, locked }: MeterBodyProps): React.JSX.Element {
   if (!snap || snap.hydrating) return <div className="accuracy-empty">Reading combat log…</div>
   return <>
     <ProcRatePanel compact={!procs} data={seg?.procs} invocation={snap.stance.invocation} locked={locked}
-      group={procs && groupProcs ? snap.roster ?? EMPTY_ROSTER : undefined} />
+      scope={procScope} roster={snap.roster ?? EMPTY_ROSTER} />
     {!procs && <SwingResults snap={snap} seg={seg} ownOnly={ownOnly} />}
   </>
 }
@@ -76,11 +86,11 @@ export default function MeleeAccuracyOverlay(): React.JSX.Element {
   const [overall, setOverall] = useBoolPref('eq.overlay.meleeAccuracy.overall', false)
   const [ownOnly, setOwnOnly] = useBoolPref('eq.overlay.meleeAccuracy.ownOnly', false)
   const [procs, setProcs] = useBoolPref('eq.overlay.meleeAccuracy.procs', false)
-  const [groupProcs, setGroupProcs] = useBoolPref('eq.overlay.meleeAccuracy.groupProcs', false)
+  const { procScope, procLabel, setProcScope } = useProcScope()
   const snap = useOverlayCombat(overall ? 'zone' : undefined)
   const seg = selection(snap, overall)
   const { locked, bgAlpha, textScale, hovering, patch, toggleLock, capture, dragRegion, noDrag } = useOverlayChrome()
-  const scope = procs ? (groupProcs ? 'Group' : 'You') : (ownOnly ? 'You' : 'Everyone')
+  const scope = procs ? procLabel : (ownOnly ? 'You' : 'Everyone')
   const scopeLabel = `${overall ? 'Overall' : 'Fight'} · ${scope}`
   return (
     <div className="accuracy-window" data-testid="melee-accuracy-overlay"
@@ -89,14 +99,14 @@ export default function MeleeAccuracyOverlay(): React.JSX.Element {
         tailTitle={seg?.name ?? scopeLabel} iconAccentBg="rgba(145,214,219,0.20)"
         chrome={{ locked, hovering, dragRegion, noDrag, toggleLock, capture }} />
       {!locked && <div className="accuracy-controls" style={noDrag}>
-        <Choice value={procs} labels={['Swings', 'Procs']} onChange={setProcs} />
-        <Choice value={overall} labels={['Fight', 'Overall']} onChange={setOverall} />
+        <Choice value={procs} options={[[false, 'Swings'], [true, 'Procs']]} onChange={setProcs} />
+        <Choice value={overall} options={[[false, 'Fight'], [true, 'Overall']]} onChange={setOverall} />
         {procs
-          ? <Choice value={groupProcs} labels={['You', 'Group']} onChange={setGroupProcs} />
-          : <Choice value={ownOnly} labels={['Everyone', 'You']} onChange={setOwnOnly} />}
+          ? <Choice value={procScope} options={PROC_SCOPES} onChange={setProcScope} />
+          : <Choice value={ownOnly} options={[[false, 'Everyone'], [true, 'You']]} onChange={setOwnOnly} />}
       </div>}
       <OverlayContent textScale={textScale} testId="melee-accuracy-body" locked={locked} capture={capture}>
-        <MeterBody snap={snap} seg={seg} procs={procs} groupProcs={groupProcs} ownOnly={ownOnly} locked={locked} />
+        <MeterBody snap={snap} seg={seg} procs={procs} procScope={procScope} ownOnly={ownOnly} locked={locked} />
       </OverlayContent>
       {!locked && <BgFooter accent={ACCENT} bgAlpha={bgAlpha} textScale={textScale} patch={patch} noDrag={noDrag} />}
     </div>

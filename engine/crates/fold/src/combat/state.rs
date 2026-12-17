@@ -192,7 +192,7 @@ pub struct EngineState {
     /// Rank-normalized own-casts, for the cast-less proc detector. Only the player prints `You begin
     /// casting`, which is exactly the gate the detector needs.
     pub recent_casts: RecentCasts,
-    /// Visible casts by current group members. Each caster claims only their own effects.
+    /// Visible casts by current group members and pets. Pet keys include their owner.
     #[serde(default)]
     pub(super) member_casts: JsMap<RecentCasts>,
     /// Which spells this character owns an instant clicky for — canonical spell keys from the
@@ -349,16 +349,10 @@ impl EngineState {
             .iter()
             .filter(|k| !next.members.contains(*k) || next.stale.contains(*k))
         {
-            self.member_casts.remove(key);
-            if let Some(m) = self.zone_agg.procs.group.get_mut(key) {
-                m.end_interval();
-            }
-            if let Some(m) = self
-                .current
-                .as_mut()
-                .and_then(|e| e.agg.procs.group.get_mut(key))
-            {
-                m.end_interval();
+            self.member_casts.retain(|actor, _| actor.split(':').next() != Some(key));
+            self.zone_agg.procs.end_member_interval(key);
+            if let Some(enc) = self.current.as_mut() {
+                enc.agg.procs.end_member_interval(key);
             }
         }
         self.roster = next;

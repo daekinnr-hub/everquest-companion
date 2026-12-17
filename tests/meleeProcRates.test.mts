@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groupProcRates, meleeProcRates, spellBladeRate } from '../src/shared/meleeProcRates.ts'
+import { groupProcRates, meleeProcRates, petProcRates, spellBladeRate } from '../src/shared/meleeProcRates.ts'
 import { EMPTY_ROSTER, type RosterMember } from '../src/shared/roster.ts'
 
 test('Spell Blade uses only eligible firings and melee time, while Puma and all spells use total melee time', () => {
@@ -78,10 +78,11 @@ test('the character picker and rates use only attributed counts, including perso
   assert.deepEqual(meleeProcRates({ lanes: [data.lanes[0]] }, '').rows, [])
 })
 
+const member = (name: string, stale = false): RosterMember => ({
+  key: name.toLowerCase(), name, source: 'joined', sinceTs: 1, lastConfirmedTs: 1, stale
+})
+
 test('Group requires current members even on a past fight and gives each player their own clock', () => {
-  const member = (name: string, stale = false): RosterMember => ({
-    key: name.toLowerCase(), name, source: 'joined', sinceTs: 1, lastConfirmedTs: 1, stale
-  })
   const roster = { members: [member('Malkil'), member('Former', true), member('Ayla')], seen: true, lastSignalTs: 1 }
   const lanes = [{ name: 'Earthquake', count: 2, origin: 'spell' as const }]
   const data = { groupProcs: [
@@ -94,4 +95,42 @@ test('Group requires current members even on a past fight and gives each player 
   assert.deepEqual(groupProcRates(data, EMPTY_ROSTER), [])
   assert.deepEqual(groupProcRates(data, { ...roster, members: [] }), [])
   assert.deepEqual(groupProcRates(data, undefined), [])
+})
+
+test('Pets keeps each pet’s clock and owner separate, even for identical names and spells', () => {
+  const roster = { ...EMPTY_ROSTER, members: [member('Ayla'), member('Former', true)], seen: true }
+  const lanes = [{ name: 'Lifedraw', count: 2, origin: 'spell' as const }]
+  const data = {
+    ownMeleeSec: 120, personalLanes: [],
+    groupProcs: [{ key: 'ayla', meleeSec: 90, lanes: [] }],
+    petProcs: [
+      { key: 'ally-1', name: 'Kasobtik', ownerKey: 'ayla', meleeSec: 30, lanes },
+      { key: 'own-1', name: 'Kasobtik', ownerKey: 'you', meleeSec: 60, lanes },
+      { key: 'ally-2', name: 'Zarartik', ownerKey: 'former', meleeSec: 10, lanes },
+      { key: 'ally-3', name: 'Vebarn', ownerKey: 'nearby', meleeSec: 30, lanes }
+    ]
+  }
+  assert.deepEqual(petProcRates(data, roster).map((p) => [p.key, p.owner, p.name, p.rows[0].ppm]), [
+    ['own-1', 'You', 'Kasobtik', 2], ['ally-1', 'Ayla', 'Kasobtik', 4]
+  ])
+  assert.deepEqual(petProcRates(data).map((p) => p.key), ['own-1'])
+  assert.deepEqual(petProcRates(data, EMPTY_ROSTER).map((p) => p.key), ['own-1'])
+  assert.deepEqual(groupProcRates(data, roster), [])
+  assert.deepEqual(meleeProcRates(data, '').spellChoices, [])
+})
+
+test('Pets distinguishes no pet activity, melee without procs, and procs without measurable melee time', () => {
+  assert.deepEqual(petProcRates(), [])
+  assert.deepEqual(petProcRates({}), [])
+  const pets = petProcRates({ petProcs: [
+    { key: 'a', name: 'Jeber', ownerKey: 'you', meleeSec: 60, lanes: [] },
+    { key: 'b', name: 'Zarartik', ownerKey: 'you', meleeSec: 0, lanes: [
+      { name: 'Puma Maw V', count: 3, origin: 'spell' },
+      { name: 'Cobra Venom Strike III', count: 4, origin: 'poison' },
+      { name: 'Fire Bolt', count: 2, origin: 'click' }
+    ] }
+  ] })
+  assert.deepEqual(pets.map((p) => [p.key, p.meleeSec, p.rows.map((r) => [r.name, r.count, r.ppm])]), [
+    ['a', 60, []], ['b', 0, [['Puma Maw V', 3, null]]]
+  ])
 })

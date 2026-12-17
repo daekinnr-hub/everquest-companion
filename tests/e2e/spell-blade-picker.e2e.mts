@@ -13,6 +13,9 @@ try {
     'You have entered The Plane of Fear.',
     'You begin reciting the spellblade invocation.',
     'You slash a gorgon for 70 points of damage.',
+    "Kasobtik says, 'My leader is Primitive.'",
+    'Kasobtik crushes a gorgon for 220 points of damage.',
+    'Kasobtik hit a gorgon for 105 points of magic damage by Lifedraw.',
     'You hit a gorgon for 200 points of magic damage by Puma Maw V.',
     'You have slain a gorgon!')
   log.appendAt(second,
@@ -20,6 +23,15 @@ try {
     'You slash a scareling for 70 points of damage.',
     'You hit a scareling for 350 points of magic damage by Spirit Tap VII.',
     'Malkil slashes a scareling for 55 points of damage.',
+    'Kasobtik crushes a scareling for 242 points of damage.',
+    'Kasobtik hit a scareling for 105 points of magic damage by Lifedraw.',
+    'Kasobtik healed itself for 105 hit points by Lifedraw.',
+    'Kasobtik begins casting Water Elemental Attack.',
+    'Kasobtik hit a scareling for 39 points of cold damage by Water Elemental Attack.',
+    "Varober says, 'My leader is Malkil.'",
+    'Varober crushes a scareling for 50 points of damage.',
+    'Varober hit a scareling for 200 points of prismatic damage by Puma Maw V.',
+    'Zobn`s warder bites a scareling for 40 points of damage.',
     'Malkil hit a scareling for 84 points of poison damage by Cobra Venom Strike III.',
     'A scareling screams as poison burns their veins!',
     'Zobn slashes a scareling for 48 points of damage.',
@@ -82,7 +94,22 @@ try {
     assert.ok(!(await picker.locator('option').allTextContents()).includes('Cobra Venom Strike III'))
     await overlay.reload()
     await ally.waitFor()
+    await chooseScope('Pets').click()
+    const pet = overlay.getByRole('table', { name: 'Proc rates for Kasobtik (You)' })
+    const groupPet = overlay.getByRole('table', { name: 'Proc rates for Varober (Malkil)' })
+    await pet.waitFor()
+    assert.match(await pet.innerText(), /Lifedraw\s+1\s+60\.0/)
+    assert.match(await groupPet.innerText(), /Puma Maw V/)
+    assert.equal(await rates.count(), 2)
+    assert.equal(await overlay.getByRole('table').count(), 2)
+    assert.equal(await picker.count(), 0)
+    await overlay.reload()
+    await pet.waitFor()
+    assert.equal(await chooseScope('Pets').getAttribute('aria-pressed'), 'true')
     await chooseScope('Overall').click()
+    await pet.getByRole('cell', { name: '2', exact: true }).waitFor()
+    await chooseScope('Group').click()
+    await pet.waitFor({ state: 'detached' })
     await overlay.getByRole('rowheader', { name: 'Puma Maw V', exact: true }).waitFor()
     assert.equal(await rates.count(), 3)
     await chooseScope('You').click()
@@ -102,7 +129,7 @@ try {
     await overlay.reload()
     await summary.getByText('Blaze', { exact: true }).waitFor()
     assert.equal(await selected(), 'Blaze')
-    console.log('Spell Blade picker passed for a new character, a saved Spirit Tap, reset, two combat views, and a custom spell.')
+    console.log('Proc Rates passed for You, Group, Pets, Fight, Overall, reload and Spell Blade selection.')
   } finally {
     await close()
   }

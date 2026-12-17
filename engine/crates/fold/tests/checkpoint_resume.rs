@@ -227,6 +227,19 @@ fn restoring_between_earthquake_targets_keeps_the_volley_open() {
 }
 
 #[test]
+fn pet_casts_and_paired_proc_lines_survive_a_restore() {
+    let log = b"[Thu Dec 17 03:20:39 2026] Kasobtik says, 'My leader is Primitive.'
+[Thu Dec 17 03:20:40 2026] Kasobtik crushes a gorgon for 242 points of damage.
+[Thu Dec 17 03:20:41 2026] Kasobtik begins casting Water Elemental Attack.
+[Thu Dec 17 03:20:41 2026] Kasobtik hit a gorgon for 39 points of cold damage by Water Elemental Attack.
+[Thu Dec 17 03:20:42 2026] Kasobtik tries to bash a gorgon, but misses!
+[Thu Dec 17 03:20:42 2026] Kasobtik hit a gorgon for 105 points of magic damage by Lifedraw.
+[Thu Dec 17 03:20:42 2026] Kasobtik healed itself for 105 hit points by Lifedraw.
+";
+    assert_eq!(resumes_equal_the_full_read(log), 8);
+}
+
+#[test]
 fn group_proc_clocks_and_casts_survive_a_restore() {
     let log = b"[Wed Dec 16 18:20:00 2026] Malkil has joined the group.
 [Wed Dec 16 18:20:00 2026] You slash a gorgon for 70 points of damage.
@@ -282,7 +295,7 @@ fn a_damaged_body_is_refused() {
     fold.save_checkpoint(&mut body).expect("a checkpoint");
     let text = String::from_utf8(body).expect("utf-8");
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[0], r#"header {"format":5,"codec":"json"}"#);
+    assert_eq!(lines[0], r#"header {"format":6,"codec":"json"}"#);
     let refused = |body: &str| world(&parser).restore_checkpoint(body.as_bytes()).is_err();
     // The header dropped, and the first module part.
     assert!(refused(&(lines[1..].join("\n") + "\n")));
@@ -292,7 +305,7 @@ fn a_damaged_body_is_refused() {
     // A stray part after the last.
     assert!(refused(&(text.clone() + "extra {}\n")));
     // Another format, another codec.
-    assert!(refused(&text.replacen("\"format\":5", "\"format\":4", 1)));
+    assert!(refused(&text.replacen("\"format\":6", "\"format\":5", 1)));
     assert!(refused(&text.replacen(
         "\"codec\":\"json\"",
         "\"codec\":\"postcard\"",
