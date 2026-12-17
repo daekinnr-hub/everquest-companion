@@ -116,7 +116,7 @@ export interface XpOverlayRow {
   value: string
   /** small suffix on the value's baseline; '' when the value stands alone. */
   unit: string
-  /** dim trailing context — 'to 44', '12×'. '' when there is none. */
+  /** Trailing context, such as 'to 44' or '8 gained (+4)'. Empty when there is none. */
   detail: string
   /** true ⇒ the row wears `AA_EST`. Only ever the AA wait — see the header. */
   inferred: boolean
@@ -354,16 +354,14 @@ function moteRows(
   }
   const line = (m: MoteRateRow, fragment: boolean): XpOverlayRow => {
     const r = split(rate(pickRate(read, m.perHourActive, m.perHourWall), formatDropRate))
-    // THE COUNT IS NEVER GATED, only the rate. "3 looted in Befallen this session" is a fact about
-    // the log that a short stretch does not make less true; "3.00 drops/hr" over ninety seconds is
-    // the extrapolation. So the detail and the hover keep stating what was observed.
+    // Both observed counts stay visible even when the slice is too short to quote a rate.
     return {
       id: `${fragment ? 'fragment' : 'mote'}-${m.key}`,
       row: 'motes',
       label: fragment ? `${m.tier} frag` : m.tier,
       value: r.value,
       unit: r.unit || 'drops/hr',
-      detail: `${m.drops.toLocaleString()}×`,
+      detail: `${m.drops.toLocaleString()} gained (+${m.lastCount.toLocaleString()})`,
       inferred: false
     }
   }

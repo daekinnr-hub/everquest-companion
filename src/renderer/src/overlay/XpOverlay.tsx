@@ -79,6 +79,7 @@ import {
   type Timeslice
 } from '@shared/timeslice'
 import { attributeSales } from '@shared/coinAttribution'
+import { CRAWL_KILLS_MODULE, EMPTY_CRAWL_KILLS, lastCrawlReward } from '@shared/crawlKills'
 import { LOG_CLOCK_MODULE, NO_LOG_CLOCK, sameButLastTs, withLogClock, type LogClockSnap } from '@shared/progressionSettle'
 import { toggleXpRow, XP_ROW_IDS, xpRowVisible, type XpRowId } from '@shared/xpOverlay'
 import { toggleRateBasis, type RateBasis } from '@shared/rateBasis'
@@ -102,6 +103,7 @@ import { useOverlayModule } from './useOverlayModule'
 import { type OverlayChrome, useOverlayChrome } from './useOverlayChrome'
 import { xpOverlayView, type XpOverlayRow } from './xpRows'
 import { OVERLAY_FONT } from '../../../shared/overlayFont'
+import './xpOverlay.css'
 
 /** This window's accent — a cool blue, deliberately none of the three already in use (damage
  *  gold, healing green, debuff red). Two windows that look alike at a glance would be worse. */
@@ -158,43 +160,26 @@ export function useSlowClock(): number {
   return now
 }
 
-/** One printed row: label · number · unit, with the dim detail pushed to the right edge.
- *  NO HOVER (JOS-358) — see the file header: what a row can say, it says in the open. */
+/** Allow the detail to wrap below its rate when the overlay is narrow or zoomed in. */
 function XpRowLine({ row }: { row: XpOverlayRow }): JSX.Element {
+  const gain = row.row === 'motes' && row.id !== 'motes-none'
   return (
     <div
       data-testid={`xp-row-${row.id}`}
       data-row={row.row}
-      style={{ display: 'flex', alignItems: 'baseline', gap: 5, padding: '2px 2px' }}
+      className={gain ? 'xp-line xp-gain' : 'xp-line'}
     >
-      <span
-        style={{
-          fontSize: 9,
-          letterSpacing: 0.4,
-          textTransform: 'uppercase',
-          color: 'rgba(255,255,255,0.45)',
-          flexShrink: 0,
-          minWidth: 54
-        }}
-      >
-        {row.label}
-      </span>
+      <span className="xp-label">{row.label}</span>
       {/* NUMBERS FIRST (the ticket's word): the value is the biggest thing on the row and the unit
           rides its baseline, so a glance lands on the figure rather than on the vocabulary. */}
       {/* `xp-value`, NOT `xp-row-value`: a reader selecting `[data-testid^="xp-row-"]` wants the
           ROWS, and a child sharing that prefix turns every count into a double count. JOS-119's
           `kind=buffs` inside `kind=debuffs` is the same lesson, one nesting level down. */}
-      <span
-        data-testid="xp-value"
-        style={{ fontSize: 15, fontWeight: 700, color: ACCENT, fontVariantNumeric: 'tabular-nums' }}
-      >
-        {row.value}
+      <span className="xp-rate">
+        <span data-testid="xp-value" style={{ fontSize: 15, fontWeight: 700, color: ACCENT }}>{row.value}</span>
+        {row.unit !== '' && <span className="xp-unit">{row.unit}</span>}
       </span>
-      {row.unit !== '' && <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>{row.unit}</span>}
-      <span style={{ flexGrow: 1 }} />
-      {row.detail !== '' && (
-        <span style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.42)', whiteSpace: 'nowrap' }}>{row.detail}</span>
-      )}
+      {row.detail !== '' && <span className="xp-detail" data-testid="xp-detail">{row.detail}</span>}
     </div>
   )
 }
@@ -511,6 +496,17 @@ function useXpNewSession(id: SliceId, patch: (p: Partial<OverlayConfig>) => void
   }
 }
 
+function LastCrawl({ slice }: { slice: Timeslice }): JSX.Element | null {
+  const { runs } = useOverlayModule(CRAWL_KILLS_MODULE, EMPTY_CRAWL_KILLS)
+  const detail = useMemo(() => lastCrawlReward(runs, slice), [runs, slice])
+  if (!detail) return null
+  return (
+    <div className="xp-last-crawl" data-testid="xp-last-crawl" style={{ color: ACCENT }}>
+      {detail}
+    </div>
+  )
+}
+
 export default function XpOverlay(): JSX.Element {
   const { locked, bgAlpha, textScale, hovering, config, patch, toggleLock, capture, dragRegion, noDrag } =
     useOverlayChrome()
@@ -598,6 +594,7 @@ export default function XpOverlay(): JSX.Element {
         ) : (
           view.rows.map((r) => <XpRowLine key={r.id} row={r} />)
         )}
+        {view.rows.some((r) => r.id.startsWith('fragment-')) && <LastCrawl slice={slice} />}
         {/* ONE SPAN FOR THE WHOLE WINDOW, stated once rather than repeated on every row — a rate
             that never stated its span lets one drop in five minutes read as a confident 12/hr. It
             is also owner ruling 2 (JOS-288): the time spent in the current scope so far, which is

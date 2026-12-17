@@ -213,6 +213,19 @@ law!(
     "p4-pet-buff-kill-credit.log"
 );
 law!(a_proc_log_resumes_exactly, "w38-proc-ppm.log");
+
+#[test]
+fn restoring_between_earthquake_targets_keeps_the_volley_open() {
+    let log = b"[Wed Dec 16 18:20:00 2026] You begin reciting the spellblade invocation.
+[Wed Dec 16 18:20:00 2026] You slash a gorgon for 70 points of damage.
+[Wed Dec 16 18:20:00 2026] You hit a gorgon for 246 points of magic damage by Earthquake.
+[Wed Dec 16 18:20:01 2026] You hit a gorgon for 234 points of magic damage by Earthquake.
+[Wed Dec 16 18:20:01 2026] You slash a gorgon for 70 points of damage.
+[Wed Dec 16 18:20:01 2026] You hit a gorgon for 230 points of magic damage by Earthquake.
+";
+    assert_eq!(resumes_equal_the_full_read(log), 7);
+}
+
 law!(
     a_death_bound_log_resumes_exactly,
     "w70-dracoliche-death-bound.log"
@@ -255,7 +268,7 @@ fn a_damaged_body_is_refused() {
     fold.save_checkpoint(&mut body).expect("a checkpoint");
     let text = String::from_utf8(body).expect("utf-8");
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[0], r#"header {"format":3,"codec":"json"}"#);
+    assert_eq!(lines[0], r#"header {"format":4,"codec":"json"}"#);
     let refused = |body: &str| world(&parser).restore_checkpoint(body.as_bytes()).is_err();
     // The header dropped, and the first module part.
     assert!(refused(&(lines[1..].join("\n") + "\n")));
@@ -265,7 +278,7 @@ fn a_damaged_body_is_refused() {
     // A stray part after the last.
     assert!(refused(&(text.clone() + "extra {}\n")));
     // Another format, another codec.
-    assert!(refused(&text.replacen("\"format\":3", "\"format\":2", 1)));
+    assert!(refused(&text.replacen("\"format\":4", "\"format\":3", 1)));
     assert!(refused(&text.replacen(
         "\"codec\":\"json\"",
         "\"codec\":\"postcard\"",

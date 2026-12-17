@@ -258,6 +258,23 @@ test('windowItemRows: membership is half-open [t0, t1) — the low edge is in, t
   assert.equal(rows[0].lastTs, T0 + 30 * MIN)
 })
 
+test('windowItemRows: last pickup uses the last matching stack in log order within a timestamp', () => {
+  const item = 'Fragment of Major Potential'
+  const events: LootEvent[] = [
+    loot(T0, item, 'Befallen', 4),
+    loot(T0 + MIN, item, 'Befallen', 3),
+    loot(T0 + MIN, item, 'Befallen', 2),
+    { ...loot(T0 + 2 * MIN, item, 'Befallen'), disposition: 'destroyed' },
+    loot(T0 + 3 * MIN, item, 'Befallen 2 (Adaptive)', 6),
+    loot(T0 + HOUR, item, 'Befallen', 5)
+  ]
+  const [row] = windowItemRows({
+    events, t0: T0, t1: T0 + HOUR, spans: FULL_HOUR, zoneKey: 'befallen', zoneExactKey: 'befallen'
+  })
+  assert.equal(row.drops, 9)
+  assert.equal(row.lastCount, 2)
+})
+
 /**
  * ORDER IS THE OBSERVATION — drops descending, no invented weighting. Motes float up because
  * there are more of them, and a stack counts its size (Task #47's rule, shared with the ledger).

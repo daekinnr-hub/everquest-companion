@@ -161,7 +161,7 @@ impl ProcAccum {
     }
 
     pub fn add_spell_proc(&mut self, f: &SpellProcFold) {
-        add_spell_proc(&mut self.spell_procs, f);
+        add_spell_proc(&mut self.spell_procs, f, self.swings);
     }
 
     pub fn add_strike(&mut self, name: &str, ambiguous: bool, ts: i64, is_slow: bool) {

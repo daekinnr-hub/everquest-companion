@@ -144,6 +144,35 @@ fn leaving_and_coming_back_resumes_the_run() {
     assert_eq!(f.live()["inside"], true);
     assert_eq!(f.live()["count"], 2, "the hub's rat is not the run's");
     assert_eq!(f.live()["instance"], 9);
+    f.done(70_000);
+    assert_eq!(f.state()["runs"][0]["awayMs"], 10_000);
+}
+
+#[test]
+fn stacks_stay_with_their_crawl_even_when_the_chest_follows_completion() {
+    let mut f = Feed::new();
+    let item = "Fragment of Major Potential";
+    let chest = |ts| json!({ "kind": "loot", "ts": ts, "source": "Reward Chest", "item": item, "count": 4, "disposition": "currency" });
+    f.zone(10_000, SEB); // the completion is the first evidence of an instance
+    f.ev(json!({ "kind": "loot", "ts": 15_000, "source": "a spiderling", "item": item }));
+    f.ev(json!({ "kind": "loot", "ts": 16_000, "item": item, "disposition": "destroyed" }));
+    f.ev(json!({ "kind": "loot", "ts": 17_000, "item": "Mote of Major Potential" }));
+    f.ev(json!({ "kind": "loot", "ts": 18_000, "item": "Pearlescent Fragment" }));
+    f.done(20_000);
+    f.ev(chest(21_000));
+    f.ev(json!({ "kind": "loot", "ts": 22_000, "source": "a spiderling", "item": item }));
+    let expected = json!({ "Fragment of Major Potential": { "total": 5, "chest": 4 } });
+    assert_eq!(f.live()["fragments"], expected);
+    assert_eq!(f.state()["runs"][0]["fragments"], expected);
+    f.zone(30_000, "Kedge Keep");
+    f.ev(chest(31_000));
+    f.create(32_000, "New Sebilis Expedition", 99);
+    f.zone(33_000, SEB);
+    f.done(40_000);
+    f.ev(chest(40_000));
+    let runs = &f.state()["runs"];
+    assert_eq!(runs[0]["fragments"], expected);
+    assert_eq!(runs[1]["fragments"][item], json!({ "total": 4, "chest": 4 }));
 }
 
 /// Away longer than RESUME_MS, the same zone line is no longer that run (the open world prints

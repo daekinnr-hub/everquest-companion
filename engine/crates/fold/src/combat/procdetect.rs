@@ -5,12 +5,11 @@
 //! effect inside the measured 12 s window is a proc — an inference that may name a co-occurrence,
 //! never a source, and is labeled as one everywhere it surfaces.
 //!
-//! A cast record is consumed, and a firing is identified by its instant: every landing at the same
-//! second joins it, a landing at any later second needs a cast line of its own. The instant is the
-//! unit because one firing legitimately prints several lines (an AoE nuke, a lifetap's damage plus
-//! heal); a plain membership test would score every proc of a spammed spell as a cast. Honest limit:
-//! EQ stamps to the second, so a proc in the same second as its own spell's cast landing is
-//! invisible.
+//! A cast record is consumed. Most spells group landings in the same second. Earthquake uses the
+//! player's swing count as well, since a single volley can span adjacent seconds. One firing can
+//! print several lines (an AoE nuke, a lifetap's damage plus heal). A plain membership test would
+//! score every proc of a spammed spell as a cast. Honest limit:
+//! EQ stamps to the second, so firings with no distinguishing action can be indistinguishable.
 //!
 //! Four refusals. DoT ticks and rain waves are cast-detached by construction — nothing in this game
 //! procs a rain, so a cast-less wave is a wave whose cast line we did not see. HoT ticks run a
@@ -32,6 +31,23 @@ use eqlog::names::{id_key_ref, spell_canon_key};
 /// The cast-attribution window, fixed at 12 s by a partition sweep over the real log. Do not change
 /// it without re-running that sweep.
 pub const PROC_CAST_WINDOW_MS: i64 = 12_000;
+
+const EARTHQUAKE: &str = "earthquake";
+
+/// EQ has no cast IDs. An Earthquake volley can hit several enemies with the same printed name.
+/// The next player swing (including a miss) separates volleys even within one logged second.
+/// Resists, kill messages and other players' attacks can appear *inside* one volley.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+struct FiringStart {
+    ts: i64,
+    swings: i64,
+}
+
+impl FiringStart {
+    fn same_earthquake(self, ts: i64, swings: i64) -> bool {
+        self.swings == swings && (0..=AREA_FIRING_MS).contains(&(ts - self.ts))
+    }
+}
 
 /// Memory bound on the recent-cast map. Entries older than the window are pruned on write; this is
 /// the belt-and-braces cap for a pathological burst of distinct spell names.
@@ -79,8 +95,8 @@ pub enum SpellOrigin {
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct CastRecord {
     ts: i64,
-    /// ts of the firing this cast explained; `None` until it explains one.
-    claim_ts: Option<i64>,
+    /// First landing this cast explained, if any.
+    claim: Option<FiringStart>,
 }
 
 /// The own-cast ledger. Rank-normalized because cast lines print the numeral (`Swift Like the Wind
@@ -110,7 +126,7 @@ impl RecentCasts {
         self.suspended = None;
         let key = spell_canon_key(spell);
         self.latest = Some(key.clone());
-        self.casts.insert(key, CastRecord { ts, claim_ts: None });
+        self.casts.insert(key, CastRecord { ts, claim: None });
         if self.casts.len() > RECENT_CAST_CAP {
             self.prune(ts);
         }
@@ -124,11 +140,21 @@ impl RecentCasts {
         let Some(rec) = self.casts.get(&key).copied() else {
             return;
         };
-        if rec.claim_ts.is_some() {
+        if rec.claim.is_some() {
             return;
         }
         self.casts.remove(&key);
         self.suspended = Some((key, rec));
+    }
+
+    /// A resisted target can be the first line of a manual Earthquake. Claim its volley so the
+    /// successful hits that follow stay manual, even when the clock ticks between targets.
+    pub(super) fn resisted(&mut self, spell: &str, ts: i64, swings: i64) {
+        if self.casts.contains_key(EARTHQUAKE) && spell_canon_key(spell) == EARTHQUAKE {
+            self.origin_at_swing(spell, ts, swings);
+        } else {
+            self.forget(spell);
+        }
     }
 
     /// `You regain your concentration and continue your casting.` — the record comes back with its
@@ -145,7 +171,7 @@ impl RecentCasts {
     pub fn out_of_range(&mut self, ts: i64) {
         if let Some(key) = &self.latest {
             if self.casts.get(key).is_some_and(|c| {
-                c.claim_ts.is_none() && (0..=PROC_CAST_WINDOW_MS).contains(&(ts - c.ts))
+                c.claim.is_none() && (0..=PROC_CAST_WINDOW_MS).contains(&(ts - c.ts))
             }) {
                 self.casts.remove(key);
             }
@@ -156,23 +182,34 @@ impl RecentCasts {
     /// in-window cast line explains this firing (claiming it, or matching the instant it already
     /// claimed), `Proc` otherwise.
     pub fn origin(&mut self, spell: &str, ts: i64) -> CastVerdict {
+        self.origin_at_swing(spell, ts, 0)
+    }
+
+    /// Apply the same volley boundary to manual Earthquakes and cast-less ones.
+    pub(super) fn origin_at_swing(&mut self, spell: &str, ts: i64, swings: i64) -> CastVerdict {
         let key = spell_canon_key(spell);
         let Some(rec) = self.casts.get_mut(&key) else {
             return CastVerdict::Proc;
         };
+        if let Some(start) = rec.claim {
+            let same_firing = if key == EARTHQUAKE {
+                start.same_earthquake(ts, swings)
+            } else {
+                start.ts == ts
+            };
+            return if same_firing {
+                CastVerdict::Cast
+            } else {
+                CastVerdict::Proc
+            };
+        }
         // The window is closed at both ends, so a cast in the future relative to this line (an
         // out-of-order replay) is no cast at all.
         if !(0..=PROC_CAST_WINDOW_MS).contains(&(ts - rec.ts)) {
             return CastVerdict::Proc;
         }
-        match rec.claim_ts {
-            None => {
-                rec.claim_ts = Some(ts);
-                CastVerdict::Cast
-            }
-            Some(claimed) if claimed == ts => CastVerdict::Cast,
-            Some(_) => CastVerdict::Proc,
-        }
+        rec.claim = Some(FiringStart { ts, swings });
+        CastVerdict::Cast
     }
 
     pub fn clear(&mut self) {
@@ -420,6 +457,30 @@ impl AreaFirings {
     }
 }
 
+/// How a spell's effects are grouped. Only Earthquake ignores repeated target names.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+enum ProcGrouping {
+    PerLine,
+    Area([AreaFirings; 3]),
+    Earthquake(Option<FiringStart>),
+}
+
+impl ProcGrouping {
+    fn new_firing(&mut self, f: &SpellProcFold, swings: i64) -> bool {
+        match self {
+            Self::PerLine => true,
+            Self::Area(sides) => sides[f.side.slot()].observe(f.ts, f.target),
+            Self::Earthquake(start) => {
+                if start.is_some_and(|s| s.same_earthquake(f.ts, swings)) {
+                    return false;
+                }
+                *start = Some(FiringStart { ts: f.ts, swings });
+                true
+            }
+        }
+    }
+}
+
 /// One accumulated proc lane: inferred firings and the damage/healing those lines carried. Keyed by
 /// `spell_canon_key`, displayed by the raw name first seen.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -438,9 +499,7 @@ pub struct SpellProcLane {
     /// States overlap, so these never sum to the lane count: each entry answers only "how many of
     /// this lane's firings happened with X on".
     pub by_state: JsMap<LaneSides>,
-    /// Open firings per side for a catalog area spell; `None` for any other, whose every line is a
-    /// firing of its own.
-    area: Option<[AreaFirings; 3]>,
+    grouping: ProcGrouping,
 }
 
 /// One lane's firings, the number every rate and every link is built from.
@@ -466,17 +525,24 @@ pub struct SpellProcFold<'a> {
 }
 
 /// Fold one detected proc line into a lane map. Every measured line moves an amount; only a new
-/// firing bumps its side (an area spell's hits group into firings, `AreaFirings`). No fold moves a
+/// firing bumps its side. `swings` is this segment's own swing count at the hit. No fold moves a
 /// damage total the meter already owns.
-pub fn add_spell_proc(lanes: &mut JsMap<SpellProcLane>, f: &SpellProcFold) {
-    let lane = lanes.get_or_insert_with(&spell_canon_key(f.spell), || SpellProcLane {
+pub fn add_spell_proc(lanes: &mut JsMap<SpellProcLane>, f: &SpellProcFold, swings: i64) {
+    let key = spell_canon_key(f.spell);
+    let lane = lanes.get_or_insert_with(&key, || SpellProcLane {
         name: f.spell.to_string(),
         hits: LaneSides::default(),
         damage: 0,
         heal: 0,
         click: false,
         by_state: JsMap::new(),
-        area: is_area_spell(f.spell).then(Default::default),
+        grouping: if key == EARTHQUAKE {
+            ProcGrouping::Earthquake(None)
+        } else if is_area_spell(f.spell) {
+            ProcGrouping::Area(Default::default())
+        } else {
+            ProcGrouping::PerLine
+        },
     });
     lane.click |= f.click;
     match f.side {
@@ -484,10 +550,8 @@ pub fn add_spell_proc(lanes: &mut JsMap<SpellProcLane>, f: &SpellProcFold) {
         ProcSide::Heal => lane.heal += f.amount.unwrap_or(0),
         ProcSide::Landing => {}
     }
-    if let Some(sides) = lane.area.as_mut() {
-        if !sides[f.side.slot()].observe(f.ts, f.target) {
-            return;
-        }
+    if !lane.grouping.new_firing(f, swings) {
+        return;
     }
     lane.hits.bump(f.side);
     for state_key in f.active {
@@ -601,6 +665,7 @@ mod tests {
                     active: &active,
                     click: false,
                 },
+                0,
             );
             add_spell_proc(
                 &mut lanes,
@@ -613,6 +678,7 @@ mod tests {
                     active: &active,
                     click: false,
                 },
+                0,
             );
         }
         let lane = lanes.values().next().expect("one lane");
@@ -638,6 +704,7 @@ mod tests {
                 active: &active,
                 click: false,
             },
+            0,
         );
         let lane = lanes.values().next().expect("one lane");
         assert_eq!(lane_count(lane), 1);

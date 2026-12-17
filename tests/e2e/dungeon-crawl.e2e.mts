@@ -29,6 +29,8 @@ async function stepRuns(page: Page): Promise<void> {
   await page.click('[data-testid="crawl-strip-runs"]')
   const rows = await settle(() => countOf(page, '[data-testid="crawl-runs-row"]'), (n) => n === 1, { timeoutMs: 10_000 })
   check('the runs dialog lists the fixture run', rows === 1)
+  const cells = await page.getByTestId('crawl-runs-row').getByRole('cell').allInnerTexts()
+  check('the reward is one stack of four Major fragments in 7:14', cells.slice(4, 8).join('|') === '4 Major|4|7:14|7:14', cells.join(' / '))
   check('its columns sort', (await countOf(page, '[data-testid="crawl-runs-sort-kills"]')) === 1)
   await page.keyboard.press('Escape')
   await settle(() => countOf(page, '[data-testid="crawl-runs-table"]'), (n) => n === 0, { timeoutMs: 10_000 })
@@ -41,7 +43,23 @@ async function stepOverlay(page: Page, app: Parameters<typeof overlayWindow>[0])
   if (!overlay) return null
   const done = await settle(() => textOf(overlay, '[data-testid="crawl-overlay-count"]'), (t) => t.startsWith('37 / 37'), { timeoutMs: 30_000 })
   check('engine data reaches the overlay: the finished run reads 37 / 37', done.startsWith('37 / 37'), done)
+  const reward = await textOf(overlay, '[data-testid="crawl-overlay-reward"]')
+  check('the overlay credits the chest once', reward === '4 Major fragments from chest', reward)
+  check('the completed run retains its zone time', (await textOf(overlay, '[data-testid="crawl-overlay-time"]')).includes('7:14 in zone'))
   return overlay
+}
+
+async function stepXp(page: Page, app: Parameters<typeof overlayWindow>[0]): Promise<void> {
+  await page.evaluate(() => (window as unknown as { eq: Bridge }).eq.toggleOverlay('xp'))
+  const xp = await overlayWindow(app, 'xp')
+  check('the XP overlay opens', xp !== null)
+  if (!xp) return
+  // The fixture is back in the hub. Include the finished Refined instance in the XP window.
+  await xp.evaluate(() => window.eqOverlay.setConfig({ xpSlice: 'all' }))
+  const detail = xp.getByTestId('xp-row-fragment-fragment of major potential').getByTestId('xp-detail')
+  check('XP shows total and latest fragment stack', await detail.innerText() === '4 gained (+4)')
+  const last = await xp.getByTestId('xp-last-crawl').innerText()
+  check('XP shows fragments beside the last run’s zone time', last.includes('4 Major fragments') && last.includes('7:14 in zone'), last)
 }
 
 async function stepLive(page: Page, overlay: Page | null, log: ReturnType<typeof stageFixture>): Promise<void> {
@@ -56,9 +74,17 @@ async function stepLive(page: Page, overlay: Page | null, log: ReturnType<typeof
   if (overlay) {
     const live = await settle(() => textOf(overlay, '[data-testid="crawl-overlay-count"]'), (t) => t.startsWith('2 / 37'), { timeoutMs: 30_000 })
     check('a crawl started live moves the overlay', live.startsWith('2 / 37'), live)
+    check('the next run starts without the old reward', (await countOf(overlay, '[data-testid="crawl-overlay-reward"]')) === 0)
   }
   const strip = await settle(() => textOf(page, '[data-testid="crawl-strip"]'), (t) => t.includes('2 / 37'), { timeoutMs: 30_000 })
   check('inside the crawl, the zone strip says the count', strip.startsWith('Dungeon Crawl: 2 / 37 kills'), strip)
+  log.append('You have completed the Dungeon Crawl and earned reward loot!')
+  if (overlay) {
+    await overlay.getByTestId('crawl-overlay-reward').filter({ hasText: '0 fragments' }).waitFor()
+    log.append('You looted 4 Fragment of Major Potential from Reward Chest and stored it in your currency')
+    const reward = await settle(() => textOf(overlay, '[data-testid="crawl-overlay-reward"]'), (t) => t.includes('from chest'))
+    check('a later chest updates the finished run live', reward === '4 Major fragments from chest', reward)
+  }
 }
 
 async function main(): Promise<void> {
@@ -72,6 +98,7 @@ async function main(): Promise<void> {
   })
   try {
     await stepRuns(page)
+    await stepXp(page, app)
     const overlay = await stepOverlay(page, app)
     overlay?.on('console', (m) => {
       if (m.type() === 'error') consoleErrors.push(`crawl overlay: ${m.text()}`)

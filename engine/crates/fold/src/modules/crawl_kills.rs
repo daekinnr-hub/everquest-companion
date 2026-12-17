@@ -19,6 +19,7 @@
 //! - `runs` keeps the newest `RUNS_CAP` completed runs, oldest first. A rebirth clears it all.
 
 use super::crawl_kills_rules::{classify, Credit, Ctx, Pets, Verdict};
+use super::gaps_names::is_reward_chest;
 use super::gaps_players::Players;
 use crate::event::{Event, Kind};
 use crate::jsfn::zone_tier;
@@ -27,6 +28,7 @@ use crate::EqModule;
 use eqlog::names::id_key;
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 /// Completed runs kept. A crawl takes 7 to 260 minutes; this is years of them.
 pub const RUNS_CAP: usize = 500;
@@ -61,6 +63,13 @@ enum Step {
     Leave,
 }
 
+/// Chest stacks are included in the total. Keep the item name to distinguish Potential tiers.
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+struct FragmentCount {
+    total: i64,
+    chest: i64,
+}
+
 /// One instance's count. `inside` is published on the live run only.
 #[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,6 +94,11 @@ pub struct Run {
     guards: i64,
     other: i64,
     pets_excluded: i64,
+    #[serde(default)]
+    fragments: BTreeMap<String, FragmentCount>,
+    /// Time spent in another zone between leaving and resuming this instance.
+    #[serde(default)]
+    away_ms: i64,
     #[serde(skip_serializing_if = "crate::persist::output_only", default)]
     away_since: Option<i64>,
 }
@@ -178,7 +192,9 @@ impl CrawlKillsModule {
             }
             Step::Resume => {
                 if let Some(run) = self.run.as_mut() {
-                    run.away_since = None;
+                    if let Some(left) = run.away_since.take() {
+                        run.away_ms += (ts - left).max(0);
+                    }
                 }
                 self.inside = true;
                 !was_inside
@@ -235,6 +251,36 @@ impl CrawlKillsModule {
             self.runs.remove(0);
         }
         true
+    }
+
+    /// The chest can print a second after completion. Until the next zone line it still
+    /// belongs to this run, but ordinary drops after the finishing kill do not.
+    fn on_loot(&mut self, ev: &Event) -> bool {
+        let item = ev.str("item").unwrap_or_default();
+        if !item.starts_with("Fragment of ")
+            || !item.ends_with(" Potential")
+            || ev.str("disposition") == Some("destroyed")
+        {
+            return false;
+        }
+        let target = if self.inside { &mut self.run } else { &mut self.stay };
+        let Some(run) = target else { return false };
+        let chest = ev.str("source").is_some_and(is_reward_chest);
+        let count = ev.int("count").unwrap_or(1);
+        if count <= 0 || (!chest && run.closed_at(ev.ts())) {
+            return false;
+        }
+        let gained = run.fragments.entry(item.to_owned()).or_default();
+        gained.total += count;
+        if chest {
+            gained.chest += count;
+        }
+        if run.done_ts.is_some() {
+            if let Some(last) = self.runs.last_mut() {
+                last.fragments.clone_from(&run.fragments);
+            }
+        }
+        self.inside
     }
 
     fn on_death(&mut self, ev: &Event) -> bool {
@@ -336,6 +382,7 @@ impl EqModule for CrawlKillsModule {
                 false
             }
             Kind::CrawlDone => self.on_done(ev.ts()),
+            Kind::Loot => self.on_loot(ev),
             Kind::Death => self.on_death(ev),
             Kind::PetClaim => {
                 self.pets.claim(ev.str("name").unwrap_or_default());

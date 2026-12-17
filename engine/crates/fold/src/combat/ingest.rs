@@ -674,10 +674,9 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
             // `<mob> resisted your <Charm>!` is the third way an armed cast fails to land. Only our
             // own outgoing resist counts; an incoming one says nothing about what we were casting.
             if !incoming && id_key_ref(caster) == "you" {
-                // A fully-resisted cast landed nothing, so like a fizzle it must not stay in the
-                // window to claim the next proc of the same name. `forget` drops only an UNCLAIMED
-                // record, which keeps a partially-resisted AoE honest.
-                st.recent_casts.forget(spell);
+                // Keep a partial Earthquake volley together even if the first target resisted.
+                st.recent_casts
+                    .resisted(spell, ev.ts(), st.zone_agg.procs.swings);
                 st.charm.note_cast_failed(spell, ev.ts());
             }
             routing::route_resist(
@@ -777,7 +776,9 @@ fn damage_origin(st: &mut EngineState, ev: &DamageEvent) -> Option<SpellOrigin> 
     }
     // The cast ledger answers cast-or-not; the held-clicky set is what turns a `proc` verdict into a
     // `click` one. Empty set ⇒ identity, so this line changes nothing without a dump.
-    let verdict = st.recent_casts.origin(&ev.skill, ev.ts);
+    let verdict = st
+        .recent_casts
+        .origin_at_swing(&ev.skill, ev.ts, st.zone_agg.procs.swings);
     Some(castless_kind(verdict, &ev.skill, &st.held_clickies))
 }
 

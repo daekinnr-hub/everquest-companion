@@ -16,6 +16,7 @@ import {
   crawlRunRows,
   crawlStatus,
   crawlTitle,
+  lastCrawlReward,
   sortCrawlRunRows,
   type CrawlRun
 } from '../src/shared/crawlKills'
@@ -113,6 +114,39 @@ test('past runs: completed only, newest first, each with its zone need; sorted b
   assert.deepEqual(sortCrawlRunRows(rows, { key: 'zone', dir: 'desc' }).map((r) => r.zone), ['New Sebilis Expedition', 'Kedge Keep'])
   assert.deepEqual(sortCrawlRunRows(rows, { key: 'durationMs', dir: 'asc' }).map((r) => r.doneTs), [20_000, 10_000], 'a tie goes newest first')
   assert.deepEqual(sortCrawlRunRows(rows, null).map((r) => r.doneTs), [20_000, 10_000])
+})
+
+test('two runs of one tier keep separate fragment rewards and exclude time spent away', () => {
+  const zone = 'The Plane of Fear 4 (Refined)'
+  const fragments = { 'Fragment of Major Potential': { total: 4, chest: 4 } }
+  const first = run(zone, 75, LATER, { startTs: LATER - 1120_000, awayMs: 0, fragments })
+  const second = run(zone, 75, LATER + 1300_000, { startTs: LATER + 300_000, awayMs: 35_000, fragments })
+  const other = run('The Plane of Fear', 77, LATER + 2400_000, {
+    awayMs: 0,
+    fragments: { 'Fragment of Minor Potential': { total: 1, chest: 0 }, ...fragments }
+  })
+  const runs = [first, second, other]
+  const slice = { range: { t0: LATER - 1200_000, t1: LATER + 3000_000 }, zoneKey: null, zoneExactKey: zone.toLowerCase() }
+  const rows = crawlRunRows(runs)
+  assert.deepEqual(rows.map((r) => [r.fragments, r.chest, r.tiers]), [
+    [5, 4, '1 Minor + 4 Major'], [4, 4, '4 Major'], [4, 4, '4 Major']
+  ])
+  assert.deepEqual(rows.map((r) => r.zoneMs), [434_000, 965_000, 1120_000])
+  assert.equal(rows[1].durationMs, 1000_000)
+  assert.equal(lastCrawlReward(runs, slice), 'Last crawl · 16:05 in zone\n4 Major fragments from chest')
+  assert.match(lastCrawlReward(runs, { ...slice, range: { ...slice.range, t1: LATER + 1300_000 } }) ?? '', /18:40 in zone/)
+  assert.equal(lastCrawlReward(runs, { ...slice, range: { ...slice.range, t0: second.startTs + 1 } }), null)
+  assert.equal(sortCrawlRunRows(rows, { key: 'fragments', dir: 'desc' })[0].fragments, 5)
+  assert.equal(sortCrawlRunRows(rows, { key: 'zoneMs', dir: 'desc' })[0].zoneMs, 1120_000)
+})
+
+test('a recorded empty reward differs from an older archive with no fragment tracking', () => {
+  const archived = run(SEB, 37, LATER)
+  const empty = run(SEB, 37, LATER + 500_000, { fragments: {}, awayMs: 0 })
+  const rows = crawlRunRows([archived, empty])
+  assert.deepEqual(rows.map((r) => [r.fragments, r.zoneMs]), [[0, 434_000], [null, null]])
+  assert.equal(crawlStatus({ runs: [], live: { ...empty, inside: true } })?.reward, '0 fragments')
+  assert.equal(crawlStatus({ runs: [], live: { ...archived, inside: false } })?.reward, null)
 })
 
 test('the archive merge keeps the older runs before the newer, once each, and the newer live run', () => {

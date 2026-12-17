@@ -441,7 +441,7 @@ test('a stretch shorter than the idle threshold refuses every rate, with its rea
   // above, and the flag the window renders as `· too short to rate` beside the span — is the one
   // statement that now covers all four blanks.
   // THE COUNT IS NEVER GATED — what dropped, dropped.
-  assert.equal(v.rows.find((r) => r.row === 'motes')?.detail, '1×')
+  assert.equal(v.rows.find((r) => r.row === 'motes')?.detail, '1 gained (+1)')
   // …and the projection goes with the pace it is built on, rather than asserting what the row above
   // it just refused.
   assert.equal(valueOf(v, 'eta'), NONE)

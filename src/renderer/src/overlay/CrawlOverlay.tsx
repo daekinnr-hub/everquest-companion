@@ -27,6 +27,7 @@ const DONE = goodBadVar('good', '#7fd18b')
 const DIM = 'rgba(255,255,255,0.55)'
 
 function where(s: CrawlStatus): string {
+  if (s.zoneTime) return s.zoneTime === s.took ? `Done · ${s.zoneTime} in zone` : `Done in ${s.took} · ${s.zoneTime} in zone`
   if (s.took !== null) return `Done in ${s.took}`
   return s.inside ? 'In progress' : 'Away from the instance'
 }
@@ -35,7 +36,11 @@ function CrawlBody({ s }: { s: CrawlStatus }): JSX.Element {
   const need = s.need.required
   const pct = need ? Math.min(1, s.count / need) : 0
   return (
-    <div data-testid="crawl-overlay-run" style={{ padding: '4px 2px' }}>
+    <div data-testid="crawl-overlay-run" style={{ padding: '2px', lineHeight: 1.2 }}>
+      {s.reward && (
+        <div data-testid="crawl-overlay-reward" style={{ fontSize: 11, fontWeight: 600, color: ACCENT }}>{s.reward}</div>
+      )}
+      <div data-testid="crawl-overlay-time" style={{ fontSize: 10.5, color: s.done ? '#f2f2f2' : DIM }}>{where(s)}</div>
       <div data-testid="crawl-overlay-count" style={{ fontSize: 18, fontWeight: 600, color: s.done ? DONE : '#f2f2f2' }}>
         {`${String(s.count)} / ${need === null ? '?' : String(need)}`}
         <span style={{ fontSize: 11, fontWeight: 400, color: DIM }}>{need === null ? ' kills (learning)' : ' kills'}</span>
@@ -46,7 +51,6 @@ function CrawlBody({ s }: { s: CrawlStatus }): JSX.Element {
       <div data-testid="crawl-overlay-zone" style={{ fontSize: 11, color: '#f2f2f2' }}>
         {s.title}
       </div>
-      <div style={{ fontSize: 10.5, color: DIM }}>{where(s)}</div>
       {s.lines.map((line) => (
         <div key={line} data-testid="crawl-overlay-breakdown" style={{ fontSize: 10, color: DIM }}>
           {line}

@@ -155,6 +155,8 @@ export interface MoteRateRow {
   tier: string
   /** Σ stack sizes inside the slice — the same quantity the loot ledger's group count states. */
   drops: number
+  /** Stack size of the last pickup of this item in the same slice. */
+  lastCount: number
   /** Per hour of the slice's ACTIVE time. Null when it has none (lootRates rule 3). */
   perHourActive: number | null
   /**
@@ -215,6 +217,7 @@ export function potentialRates(args: MoteRatesArgs): { motes: MoteRateRow[]; fra
       item: r.item,
       tier: mote ? moteTier(r.item) : fragmentTier(r.item),
       drops: r.drops,
+      lastCount: r.lastCount,
       perHourActive: r.dropsPerHourActive,
       perHourWall: r.dropsPerHourWall
     }

@@ -51,7 +51,10 @@ const HEADS: readonly (readonly [CrawlRunSortKey, string, boolean])[] = [
   ['tier', 'Tier', false],
   ['instance', 'Instance', true],
   ['kills', 'Kills', true],
-  ['durationMs', 'Time', true],
+  ['fragments', 'Fragments', true],
+  ['chest', 'From chest', true],
+  ['zoneMs', 'Zone time', true],
+  ['durationMs', 'Elapsed', true],
   ['doneTs', 'Finished', true]
 ]
 
@@ -62,7 +65,7 @@ function RunsTable({ rows }: { rows: readonly CrawlRunRow[] }): JSX.Element {
   const sort = useColumnSort(TABLE_SORT_KEYS.crawlRuns, SORT)
   const sorted = useMemo(() => sortCrawlRunRows(rows, sort.sort), [rows, sort.sort])
   return (
-    <Table size="small" data-testid="crawl-runs-table">
+    <Table size="small" data-testid="crawl-runs-table" sx={{ '& th, & td': { px: 1.25, fontVariantNumeric: 'tabular-nums' } }}>
       <TableHead>
         <TableRow>
           {HEADS.map(([col, label, right]) => (
@@ -79,6 +82,11 @@ function RunsTable({ rows }: { rows: readonly CrawlRunRow[] }): JSX.Element {
             <TableCell>{r.tier}</TableCell>
             <TableCell align="right">{r.instance ?? '-'}</TableCell>
             <TableCell align="right">{r.needed === null ? String(r.kills) : `${String(r.kills)} / ${String(r.needed)}`}</TableCell>
+            <TableCell align="right" sx={{ color: r.fragments ? 'primary.light' : 'text.secondary', fontWeight: 600 }}>
+              {r.tiers || (r.fragments ?? '-')}
+            </TableCell>
+            <TableCell align="right">{r.chest ?? '-'}</TableCell>
+            <TableCell align="right">{r.zoneMs === null ? '-' : crawlDuration(r.zoneMs)}</TableCell>
             <TableCell align="right">{crawlDuration(r.durationMs)}</TableCell>
             <TableCell align="right">{finished(r.doneTs)}</TableCell>
           </TableRow>
@@ -94,6 +102,8 @@ function Hover({ s }: { s: CrawlStatus }): JSX.Element {
       <Typography variant="caption" component="div" sx={{ fontWeight: 600 }}>
         {s.title}
       </Typography>
+      {s.reward && <Typography variant="caption" component="div">{s.reward}</Typography>}
+      {s.zoneTime && <Typography variant="caption" component="div">{s.zoneTime} in zone</Typography>}
       {s.breakdown.map((r) => (
         <Typography key={r.label} variant="caption" component="div">
           {`${r.label}: ${String(r.n)}`}
@@ -138,7 +148,7 @@ export function CrawlStrip(): JSX.Element | null {
           Crawl runs
         </Button>
       )}
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="md" fullWidth>
+      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="lg" fullWidth>
         <DialogTitle>Dungeon Crawl runs</DialogTitle>
         <DialogContent dividers>
           {rows.length === 0 ? (
@@ -146,7 +156,12 @@ export function CrawlStrip(): JSX.Element | null {
               No finished crawl yet.
             </Typography>
           ) : (
-            <RunsTable rows={rows} />
+            <>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+                Fragments include chest rewards. Zone time excludes time away from the instance. Both clocks stop at completion.
+              </Typography>
+              <RunsTable rows={rows} />
+            </>
           )}
         </DialogContent>
       </Dialog>

@@ -1,4 +1,4 @@
-//! Real Nullywully log, Dec 5: cast AoEs followed by a three-target proc and two procs in one second.
+//! Area procs in combat logs, including repeated mob names and multiple firings per second.
 use eqlog::event::Ev;
 use eqlog::{Clock, Parser, Tz};
 use fold::combat::ingest::ingest_event;
@@ -10,8 +10,7 @@ use fold::event::Event;
 use fold::jsmap::JsMap;
 use std::collections::HashSet;
 
-#[test]
-fn lightning_fixture_counts_firings_in_both_scopes_and_keeps_all_damage() {
+fn replay<T: AsRef<str>>(lines: impl IntoIterator<Item = T>) -> EngineState {
     let mut st = EngineState::new();
     st.set_player_name("Nullywully");
     let parser = Parser::new(
@@ -19,15 +18,18 @@ fn lightning_fixture_counts_firings_in_both_scopes_and_keeps_all_damage() {
         None,
         None,
     );
-    for (seq, raw) in include_str!("../../../../tests/fixtures/aoe-proc-lightning.log")
-        .lines()
-        .enumerate()
-    {
+    for (seq, raw) in lines.into_iter().enumerate() {
         let mut ev = Ev::new();
-        if parser.parse_event(raw, seq as i64, &mut ev) {
+        if parser.parse_event(raw.as_ref(), seq as i64, &mut ev) {
             ingest_event(&mut st, &Event::from_json(ev.finish()).unwrap());
         }
     }
+    st
+}
+
+#[test]
+fn lightning_fixture_counts_firings_in_both_scopes_and_keeps_all_damage() {
+    let st = replay(include_str!("../../../../tests/fixtures/aoe-proc-lightning.log").lines());
     for agg in [&st.zone_agg, &st.current.as_ref().expect("fight").agg] {
         let lane = agg
             .procs
@@ -51,6 +53,103 @@ fn lightning_fixture_counts_firings_in_both_scopes_and_keeps_all_damage() {
     }
 }
 
+fn check_earthquake(lines: &[(u8, &str)], count: i64, damage: i64) {
+    let st = replay(
+        lines
+            .iter()
+            .map(|(sec, msg)| format!("[Wed Dec 16 18:20:{sec:02} 2026] {msg}")),
+    );
+    for agg in [&st.zone_agg, &st.current.as_ref().expect("fight").agg] {
+        let lane = agg.procs.spell_procs.get("earthquake").expect("proc lane");
+        assert_eq!(lane_count(lane), count);
+        assert_eq!(
+            sides_count(lane.by_state.get("invocation:spellblade")),
+            count
+        );
+        assert_eq!(lane.damage, damage);
+    }
+}
+
+const BLADE: &str = "You begin reciting the spellblade invocation.";
+const SWING: &str = "You slash a gorgon for 70 points of damage.";
+const GORGON: &str = "You hit a gorgon for 246 points of magic damage by Earthquake.";
+const SMASHED: &str = "A gorgon is smashed by the heaving ground.";
+
+#[test]
+fn earthquake_counts_one_firing_for_eight_hits_including_five_gorgons() {
+    // Hit amounts from Dec 16 at 18:20:00, with an interleaved resist and incoming hit.
+    check_earthquake(
+        &[
+            (0, BLADE),
+            (0, SWING),
+            (0, GORGON),
+            (0, SMASHED),
+            (0, "A gorgon resisted your Earthquake!"),
+            (0, "A gorgon hits YOU for 45 points of damage."),
+            (0, GORGON),
+            (0, SMASHED),
+            (
+                0,
+                "You hit a nightmare for 246 points of magic damage by Earthquake.",
+            ),
+            (
+                0,
+                "You hit a worry wraith for 18 points of magic damage by Earthquake.",
+            ),
+            (0, GORGON),
+            (
+                0,
+                "You hit Amygdalan knight for 165 points of magic damage by Earthquake.",
+            ),
+            (0, GORGON),
+            (
+                0,
+                "You hit a gorgon for 234 points of magic damage by Earthquake.",
+            ),
+        ],
+        1,
+        1647,
+    );
+}
+
+#[test]
+fn earthquake_counts_two_volleys_separated_by_a_swing_in_the_same_second() {
+    for attempt in [SWING, "You try to slash a gorgon, but miss!"] {
+        check_earthquake(
+            &[
+                (0, BLADE),
+                (0, SWING),
+                (0, GORGON),
+                (0, GORGON),
+                (0, attempt),
+                (0, GORGON),
+                (0, GORGON),
+            ],
+            2,
+            984,
+        );
+    }
+}
+
+#[test]
+fn ranked_earthquake_excludes_the_manual_volley() {
+    let hit = "You hit a gorgon for 296 points of magic damage by Earthquake VI.";
+    check_earthquake(
+        &[
+            (0, BLADE),
+            (0, "You begin casting Earthquake VI."),
+            (4, "A gorgon resisted your Earthquake!"),
+            (4, hit),
+            (5, hit),
+            (5, SWING),
+            (5, hit),
+            (5, hit),
+        ],
+        1,
+        592,
+    );
+}
+
 fn fold_hits(spell: &str, sides: &[ProcSide], hits: &[(i64, &str)]) -> SpellProcLane {
     let mut lanes = JsMap::new();
     let active: HashSet<_> = ["invocation:spellblade".to_string()].into_iter().collect();
@@ -67,10 +166,23 @@ fn fold_hits(spell: &str, sides: &[ProcSide], hits: &[(i64, &str)]) -> SpellProc
                     active: &active,
                     click: false,
                 },
+                0,
             );
         }
     }
     lanes.into_values().pop().expect("one lane")
+}
+
+#[test]
+fn earthquake_can_cross_a_second_boundary_but_the_window_does_not_slide() {
+    let lane = fold_hits(
+        "Earthquake",
+        &[ProcSide::Damage],
+        &[(1000, "a gorgon"), (2000, "a gorgon"), (3000, "a gorgon")],
+    );
+    assert_eq!(lane_count(&lane), 2);
+    assert_eq!(sides_count(lane.by_state.get("invocation:spellblade")), 2);
+    assert_eq!(lane.damage, 30);
 }
 
 /// Two firings in one second (`a` and `c` hit twice, `A` is `a`), then a third two seconds on.

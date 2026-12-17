@@ -384,8 +384,8 @@ function questsBounds(workArea: Bounds): Bounds {
   }
 }
 
-/** The Dungeon Crawl kill tracker (owner, 2026-12-04): a count, a bar and two lines. */
-const CRAWL_SIZE: Size = { width: 250, height: 156 }
+/** Leave room for the reward and zone time above the kill breakdown. */
+const CRAWL_SIZE: Size = { width: 310, height: 220 }
 
 /** Its first-open placement: LEFT edge, a third of the way down, below the stat line's corner and
  *  above the swing timer's. */

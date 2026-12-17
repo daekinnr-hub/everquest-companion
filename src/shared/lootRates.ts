@@ -229,6 +229,8 @@ export interface WindowItemRow {
   item: string
   /** Σ stack sizes inside the window (rule 4). */
   drops: number
+  /** Quantity on the most recent matching loot line, already included in drops. */
+  lastCount: number
   /** Loot LINES inside the window. */
   events: number
   /** Drops per hour of the window's ACTIVE time. Null when the window has none (rule 3). */
@@ -302,12 +304,14 @@ export function windowItemRows(args: WindowItemArgs): WindowItemRow[] {
     const e = events[i]
     if (!inWindow(e, t0, t1, args)) continue
     const key = e.item.toLowerCase()
+    const count = dropsOf(e)
     let row = rows.get(key)
     if (!row) {
       row = {
         key,
         item: e.item,
         drops: 0,
+        lastCount: count,
         events: 0,
         dropsPerHourActive: null,
         dropsPerHourWall: null,
@@ -316,10 +320,14 @@ export function windowItemRows(args: WindowItemArgs): WindowItemRow[] {
       }
       rows.set(key, row)
     }
-    row.drops += dropsOf(e)
+    row.drops += count
     row.events += 1
     row.firstTs = Math.min(row.firstTs, e.ts)
-    row.lastTs = Math.max(row.lastTs, e.ts)
+    // The log only stamps seconds. For a tie, the later line is the latest pickup.
+    if (e.ts >= row.lastTs) {
+      row.lastTs = e.ts
+      row.lastCount = count
+    }
   }
   const out = [...rows.values()]
   for (const row of out) {

@@ -12,6 +12,9 @@
 // Pure, relative imports; tests/crawlKills.test.mts.
 
 import { sortByColumn, type ColumnSort } from './tableSort'
+import type { Timeslice } from './timeslice'
+import { fragmentTier } from './xpOverlay'
+import { zoneAdmits } from './zoneScope'
 import { zoneBaseName } from './zones'
 
 export const CRAWL_KILLS_MODULE = 'crawlKills'
@@ -28,6 +31,9 @@ export interface CrawlRun {
   evidence: CrawlEvidence
   startTs: number
   doneTs?: number
+  /** Older archives lack both fields. Chest stacks are part of the total. */
+  fragments?: Record<string, { total: number; chest: number }>
+  awayMs?: number
   lastKillTs?: number
   count: number
   you: number
@@ -191,6 +197,51 @@ export function crawlNeedNote(need: CrawlNeed): string {
   return `Needs ${String(need.required)}: most often, over ${runs} (${String(need.min)} to ${String(need.max)} seen).`
 }
 
+interface CrawlGains {
+  zoneMs: number | null
+  fragments: number | null
+  chest: number | null
+  tiers: string
+}
+
+/** Stop the zone clock at completion and leave out visits to other zones during a run. */
+function crawlGains(run: CrawlRun): CrawlGains {
+  const zoneMs = run.doneTs === undefined || run.awayMs === undefined
+    ? null
+    : Math.max(0, run.doneTs - run.startTs - run.awayMs)
+  if (!run.fragments) return { zoneMs, fragments: null, chest: null, tiers: '' }
+  const tiers: string[] = []
+  let fragments = 0
+  let chest = 0
+  for (const [item, counts] of Object.entries(run.fragments)) {
+    fragments += counts.total
+    chest += counts.chest
+    tiers.push(`${String(counts.total)} ${fragmentTier(item)}`)
+  }
+  return { zoneMs, fragments, chest, tiers: tiers.join(' + ') }
+}
+
+function fragmentSummary(gains: CrawlGains): string | null {
+  if (gains.fragments === null) return null
+  const amount = gains.tiers || '0'
+  const total = `${amount} fragment${gains.fragments === 1 ? '' : 's'}`
+  if (!gains.chest) return total
+  return gains.chest === gains.fragments ? `${total} from chest` : `${total} (${String(gains.chest)} from chest)`
+}
+
+/** The XP window's last complete run in this slice, separate from the session totals. */
+export function lastCrawlReward(runs: readonly CrawlRun[], slice: Pick<Timeslice, 'range' | 'zoneKey' | 'zoneExactKey'>): string | null {
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const run = runs[i]
+    if (run.doneTs === undefined || run.startTs < slice.range.t0 || run.doneTs >= slice.range.t1) continue
+    if (!zoneAdmits(run.zone, slice.zoneKey, slice.zoneExactKey)) continue
+    const gains = crawlGains(run)
+    if (gains.zoneMs === null || !gains.fragments) return null
+    return `Last crawl · ${crawlDuration(gains.zoneMs)} in zone\n${fragmentSummary(gains)}`
+  }
+  return null
+}
+
 /** What the overlay and the Overview line say about the newest run. */
 export interface CrawlStatus {
   title: string
@@ -201,6 +252,8 @@ export interface CrawlStatus {
   done: boolean
   /** The finished run's time, zone line to completion (`7:14`); null while it runs. */
   took: string | null
+  zoneTime: string | null
+  reward: string | null
   inside: boolean
   breakdown: CrawlBreakdownRow[]
   /** The breakdown as the overlay's two lines (`crawlBreakdownLines`). */
@@ -216,6 +269,7 @@ export function crawlStatus(snap: CrawlKillsSnap): CrawlStatus | null {
   const done = live.doneTs !== undefined
   const fraction = crawlFraction(live.count, need)
   const took = live.doneTs === undefined ? null : crawlDuration(live.doneTs - live.startTs)
+  const gains = crawlGains(live)
   const text = took !== null ? `Dungeon Crawl done: ${fraction} kills in ${took}` : `Dungeon Crawl: ${fraction} kills`
   return {
     title: crawlTitle(live.zone),
@@ -224,6 +278,8 @@ export function crawlStatus(snap: CrawlKillsSnap): CrawlStatus | null {
     need,
     done,
     took,
+    zoneTime: gains.zoneMs === null ? null : crawlDuration(gains.zoneMs),
+    reward: done || gains.fragments ? fragmentSummary(gains) : null,
     inside: live.inside,
     breakdown: crawlBreakdown(live),
     lines: crawlBreakdownLines(live),
@@ -232,7 +288,7 @@ export function crawlStatus(snap: CrawlKillsSnap): CrawlStatus | null {
 }
 
 /** One completed run as the past-runs table shows it. */
-export interface CrawlRunRow {
+export interface CrawlRunRow extends CrawlGains {
   key: string
   zone: string
   tier: string
@@ -259,20 +315,20 @@ export function crawlRunRows(runs: readonly CrawlRun[]): CrawlRunRow[] {
       kills: r.count,
       needed: needs.get(r.zone) ?? null,
       durationMs: r.doneTs - r.startTs,
+      ...crawlGains(r),
       doneTs: r.doneTs
     })
   }
   return rows.reverse()
 }
 
-export type CrawlRunSortKey = 'zone' | 'tier' | 'instance' | 'kills' | 'durationMs' | 'doneTs'
-
-export const CRAWL_RUN_SORT_KEYS: readonly CrawlRunSortKey[] = ['zone', 'tier', 'instance', 'kills', 'durationMs', 'doneTs']
+export const CRAWL_RUN_SORT_KEYS = ['zone', 'tier', 'instance', 'kills', 'fragments', 'chest', 'zoneMs', 'durationMs', 'doneTs'] as const
+export type CrawlRunSortKey = (typeof CRAWL_RUN_SORT_KEYS)[number]
 
 /** The past-runs table's sort (`tableSort.ts` rule): one column, either way; ties newest first;
  *  no sort keeps the rows newest first. */
 export function sortCrawlRunRows(rows: readonly CrawlRunRow[], sort: ColumnSort<CrawlRunSortKey> | null): CrawlRunRow[] {
-  return sortByColumn(rows, sort, (r, key) => (key === 'instance' ? r.instance : r[key]), (r) => -r.doneTs)
+  return sortByColumn(rows, sort, (r, key) => r[key], (r) => -r.doneTs)
 }
 
 /** A snapshot this module can read, or the empty one. */

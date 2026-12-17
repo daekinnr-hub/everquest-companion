@@ -211,17 +211,36 @@ test('fragments of potential get their own rows after the motes, never added to 
   const zone = 'Nagafen’s Lair - Solo 4 (Refined)'
   const snap = farming({ pct: 1, zone })
   const events = [
-    loot('Fragment of Major Potential', 50 * MIN, zone),
-    loot('Fragment of Major Potential', 40 * MIN, zone),
+    loot('Fragment of Major Potential', 50 * MIN, zone, 4),
+    loot('Fragment of Major Potential', 40 * MIN, zone, 4),
     loot('Mote of Major Potential', 30 * MIN, zone)
   ]
   const rows = view(snap, events).rows.filter((r) => r.row === 'motes')
   assert.deepEqual(rows.map((r) => r.label), ['Major', 'Major frag'], 'motes first, though fewer')
-  assert.deepEqual(rows.map((r) => r.detail), ['1×', '2×'])
+  assert.deepEqual(rows.map((r) => r.detail), ['1 gained (+1)', '8 gained (+4)'])
   assert.deepEqual(rows.map((r) => r.id), ['mote-mote of major potential', 'fragment-fragment of major potential'])
   // Fragments alone are something to show, so the 'none here' line stays away.
   const only = view(snap, events.slice(0, 2)).rows.filter((r) => r.row === 'motes')
   assert.deepEqual(only.map((r) => r.label), ['Major frag'])
+  assert.equal(only[0].detail, '8 gained (+4)')
+})
+
+test('the latest pickup stays with its own tier and family as new loot arrives', () => {
+  const zone = 'The Plane of Fear 4 (Refined)'
+  const snap = farming({ pct: 1, zone })
+  const events = [
+    loot('Mote of Major Potential', 25 * MIN, zone, 3),
+    loot('Fragment of Major Potential', 20 * MIN, zone, 4),
+    loot('Fragment of Major Potential', 15 * MIN, zone, 3),
+    loot('Fragment of Lesser Potential', 10 * MIN, zone, 4),
+    loot('Mote of Major Potential', 5 * MIN, zone)
+  ]
+  const rows = view(snap, events, 'zoneSession', ['motes']).rows
+  assert.deepEqual(rows.map((r) => [r.label, r.detail]), [
+    ['Major', '4 gained (+1)'],
+    ['Major frag', '7 gained (+3)'],
+    ['Lesser frag', '4 gained (+4)']
+  ])
 })
 
 test('a slice with no mote says so, once, instead of leaving a blank section', () => {
@@ -240,13 +259,13 @@ test('the ZONE half of a slice reaches the motes too — instance noise and all'
   const events = [
     // Same camp, a different instance ordinal: the MEMBERSHIP fold strips it, so this counts.
     loot('Mote of Minor Potential', 50 * MIN, 'Nagafen’s Lair - Solo 7 (Refined)'),
-    loot('Mote of Minor Potential', 40 * MIN, 'Plane of Sky')
+    loot('Mote of Minor Potential', 40 * MIN, 'Plane of Sky', 3)
   ]
   const zoned = view(snap, events, 'zone').rows.filter((r) => r.row === 'motes')
   assert.equal(zoned.length, 1)
-  assert.equal(zoned[0].detail, '1×', 'the drop in the other zone is not in this slice')
+  assert.equal(zoned[0].detail, '1 gained (+1)', 'the drop in the other zone is not in this slice')
   const all = view(snap, events, 'all').rows.filter((r) => r.row === 'motes')
-  assert.equal(all[0].detail, '2×')
+  assert.equal(all[0].detail, '4 gained (+3)')
 })
 
 // ---------------------------------------------------------------------------------------
@@ -444,8 +463,8 @@ test('SESSION is a narrower stretch than ALL, and every number follows it', () =
   assert.equal(session.span, 'over 20m elapsed')
   assert.notEqual(all.span, session.span)
   // The drop from before the logout is outside this session, so the mote row counts one.
-  assert.equal(session.rows.find((r) => r.row === 'motes')?.detail, '1×')
-  assert.equal(all.rows.find((r) => r.row === 'motes')?.detail, '2×')
+  assert.equal(session.rows.find((r) => r.row === 'motes')?.detail, '1 gained (+1)')
+  assert.equal(all.rows.find((r) => r.row === 'motes')?.detail, '2 gained (+1)')
 })
 
 /**
@@ -482,8 +501,8 @@ test('Zone + Session measures the CAMP this session, not everything since the lo
     loot('Mote of Minor Potential', 15 * MIN, 'Plane of Sky'),
     loot('Mote of Minor Potential', 5 * MIN, 'Befallen')
   ]
-  assert.equal(view(snap, events, 'session').rows.find((r) => r.row === 'motes')?.detail, '2×')
-  assert.equal(view(snap, events, 'zoneSession').rows.find((r) => r.row === 'motes')?.detail, '1×')
+  assert.equal(view(snap, events, 'session').rows.find((r) => r.row === 'motes')?.detail, '2 gained (+1)')
+  assert.equal(view(snap, events, 'zoneSession').rows.find((r) => r.row === 'motes')?.detail, '1 gained (+1)')
 })
 
 

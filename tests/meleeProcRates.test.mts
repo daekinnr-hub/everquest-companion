@@ -34,3 +34,28 @@ test('the Swings strip and Procs summary use the same selection and estimate', (
   assert.equal(bladePpm, 6)
   assert.equal(spellBladeRate(data, 'Siphon Life').bladePpm, 0)
 })
+
+test('the picker lists only spell procs recorded in this view, even with a different saved choice', () => {
+  const sample = meleeProcRates({
+    lanes: [
+      { name: 'Blaze', origin: 'spell', count: 10 },
+      { name: 'Lifedraw', origin: 'spell', count: 4 },
+      { name: 'Finishing Blow', origin: 'aa', count: 8 },
+      { name: 'Fire Bolt', origin: 'click', count: 5 },
+      { name: 'Lifebite', origin: 'spell', count: 0 }
+    ]
+  }, 'Spirit Tap')
+  assert.deepEqual(sample.spellChoices, ['Blaze', 'Lifedraw'])
+  assert.deepEqual(meleeProcRates(undefined, 'Blaze').spellChoices, [])
+})
+
+test('before a spell is selected the estimate is unknown and observed procs are available', () => {
+  const sample = meleeProcRates({
+    spellBladeMeleeSec: 60, ownMeleeSec: 120,
+    lanes: [{ name: 'Blaze', origin: 'spell', count: 10, spellBladeCount: 5 }]
+  }, '')
+  assert.equal(sample.bladeCount, undefined)
+  assert.equal(sample.bladePpm, null)
+  assert.deepEqual(sample.spellChoices, ['Blaze'])
+  assert.equal(sample.rows[0].ppm, 5)
+})

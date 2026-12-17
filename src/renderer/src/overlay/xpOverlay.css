@@ -1,0 +1,28 @@
+.xp-line, .xp-rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.xp-line { padding: 2px; line-height: 1.18; overflow-wrap: anywhere; }
+.xp-label {
+  min-width: min(54px, 100%);
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+}
+.xp-unit { font-size: 9px; color: rgba(255,255,255,0.5); }
+.xp-detail { margin-left: auto; text-align: right; font-size: 9.5px; color: rgba(255,255,255,0.52); }
+.xp-gain .xp-label { color: rgba(255,255,255,0.75); }
+.xp-gain .xp-detail { color: rgba(255,255,255,0.9); font-weight: 600; }
+.xp-last-crawl {
+  margin: 3px 2px 0;
+  padding: 4px 0;
+  border-top: 1px solid rgba(255,255,255,0.12);
+  white-space: pre-line;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.xp-last-crawl::first-line { color: #f2f2f2; font-weight: 600; }
