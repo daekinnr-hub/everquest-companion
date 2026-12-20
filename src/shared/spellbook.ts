@@ -42,15 +42,19 @@
 // spells (shared/spellLevels.ts measured them), and a browser for spells nobody can cast is not
 // what was asked for.
 
+import { admitsSpellOwnership, type SpellbookOwnership } from './spellbookOwnership'
 import { CLASS_ABBRS, type ClassAbbr } from './classCombo'
-import type { UnlockSpell } from './levelUnlocks'
+import type { SpellClassLevel, UnlockSpell } from './levelUnlocks'
 // The Leveling tab's own reader, so a magnitude at a tier here is the number that tab prints for
 // the same spell at the same rank - see `tierMagnitudes`.
 import { spellMetricsForLevel } from './bestSpells'
 import { supersededKeys } from './spellRungs'
+import { baseLevelOf } from './spellRankLevel'
 import { levelCapNow } from './eraScope'
-import { SPELL_MAX_RANK, clampSpellRank } from './spellScale'
+import { clampSpellRank } from './spellScale'
 import { compareStatKeys, spellStatText, type SpellStatGrant } from './spellStats'
+import { spellNameKey, spellSourceOfSpell, spellSourceText, type SpellSource } from './spellSource'
+import type { SpellVendorRow } from './spellVendors'
 import {
   UPGRADE_CATEGORY_LABEL,
   UPGRADE_RATES,
@@ -94,7 +98,7 @@ export interface SpellbookRow {
   /** What this row supersedes, by name, deduped - the other half of that answer. */
   replaces?: string[]
   /** Every class that gains it, with the level, in the order main sorted them. */
-  at: readonly { cls: ClassAbbr; level: number }[]
+  at: readonly SpellClassLevel[]
   /**
    * THE CLASSES THE READER ASKED ABOUT - `at` narrowed to the query's class filter.
    *
@@ -106,7 +110,7 @@ export interface SpellbookRow {
    * unfiltered corpus still reports every class that gains the spell - which is what makes the
    * Spellbook a corpus browser rather than a loadout.
    */
-  shownAt: readonly { cls: ClassAbbr; level: number }[]
+  shownAt: readonly SpellClassLevel[]
   /** The lowest level any class gains it at - what the row sorts and filters by. */
   level: number
   category: UpgradeCategory
@@ -142,6 +146,8 @@ export interface SpellbookRow {
   heal?: number
   /** The wiki's era verdict, `true` or absent - never false (law 1, the sidecar's own rule). */
   outOfEra?: boolean
+  /** Where it is sold or drops: the wiki's vendor rows and the log's merchants (`shared/spellSource.ts`). */
+  source: SpellSource
   /** The tier every figure above was read at, so a row can never be read at the wrong one. */
   tier: number
 }
@@ -160,9 +166,12 @@ export type SpellbookSort =
   | 'line'
   | 'grants'
   | 'upgrade'
+  | 'source'
 
 /** What the view asks for. Every field is AND-ed; an absent one filters nothing. */
 export interface SpellbookQuery {
+  /** Only the spells in the player's book, or only the ones not in it (spellbookOwnership.ts). */
+  ownership?: SpellbookOwnership
   /** Free text over the name. Folded and trimmed by the caller's own search vocabulary. */
   text?: string
   /** Only spells at least one of these classes gains. Empty means every class. */
@@ -201,6 +210,8 @@ export interface SpellbookQuery {
    * would make the list lie about what to use (`supersededNames`).
    */
   newestOnly?: boolean
+  /** Only spells a vendor sells (`sold`) or that only drop (`drop`), by `SpellbookRow.source` (owner, 2026-12-08). */
+  source?: 'sold' | 'drop'
   sort?: SpellbookSort
   /** Descending, when the column reads better that way. Name always reads ascending. */
   desc?: boolean
@@ -247,9 +258,15 @@ function tierBase(s: UnlockSpell): SpellTierBase {
   }
 }
 
-/** The lowest level any class gains this spell at - the row's own level. */
+/** The lowest level any class gains this spell at - the row's own level, the one it sorts and filters
+ *  by (lowered by the player's rank from Rulers of Kunark, `spellRankLevel.ts`). */
 function gainLevel(s: UnlockSpell): number {
   return s.at.length === 0 ? 0 : Math.min(...s.at.map((p) => p.level))
+}
+
+/** The lowest STATED level: the level main read `metrics` at, so a figure re-read here matches it. */
+function statedGainLevel(s: UnlockSpell): number {
+  return s.at.length === 0 ? 0 : Math.min(...s.at.map((p) => baseLevelOf(p)))
 }
 
 /**
@@ -287,7 +304,7 @@ function tierMagnitudes(
   const rate = magnitudeRates(base)
   const scaled =
     reading.tier > 0 && (rate.damage !== null || rate.heal !== null)
-      ? spellMetricsForLevel(s, gainLevel(s), { tier: reading.tier })
+      ? spellMetricsForLevel(s, statedGainLevel(s), { tier: reading.tier })
       : undefined
   const damage = rate.damage === null ? base.damage : (scaled?.damage ?? reading.damage)
   const heal = rate.heal === null ? base.heal : (scaled?.heal ?? reading.heal)
@@ -321,7 +338,7 @@ function lineFields(s: UnlockSpell): Pick<SpellbookRow, 'iconId' | 'line' | 'rep
   }
 }
 
-export function spellbookRow(s: UnlockSpell, tier: number): SpellbookRow {
+export function spellbookRow(s: UnlockSpell, tier: number, seen?: readonly SpellVendorRow[]): SpellbookRow {
   // THE TIER IS CLAMPED, NOT FOLDED. `normalizeSpellRank` reads an OBSERVED 1 as base, because the
   // log cannot tell `Clarity I` from `Clarity` - an evidence rule, and the right one for a rank the
   // log reported. The slider's rung I is not evidence of anything: it is one mote spent, and
@@ -342,6 +359,7 @@ export function spellbookRow(s: UnlockSpell, tier: number): SpellbookRow {
     // the same way. Copied before sorting - `s.grants` belongs to the shared dataset.
     grants: [...(s.grants ?? [])].sort((a, b) => compareStatKeys(a.key, b.key)),
     payoff: upgradePayoff(base),
+    source: spellSourceOfSpell(s, seen),
     tier: t
   }
   Object.assign(row, lineFields(s))
@@ -473,7 +491,8 @@ const SORT_VALUE: Readonly<Record<SpellbookSort, (row: SpellbookRow) => number |
   kind: (r) => UPGRADE_CATEGORY_LABEL[r.category].toLowerCase(),
   line: (r) => r.line?.toLowerCase() ?? null,
   grants: (r) => (r.grants.length === 0 ? null : r.grants.map(spellStatText).join(', ').toLowerCase()),
-  upgrade: (r) => PAYOFF_MARKS.filter((m) => r.payoff[m.key] === true).length
+  upgrade: (r) => PAYOFF_MARKS.filter((m) => r.payoff[m.key] === true).length,
+  source: (r) => (r.source.kind === 'unknown' ? null : spellSourceText(r.source).toLowerCase())
 }
 
 function sortValue(row: SpellbookRow, by: SpellbookSort): number | string | null {
@@ -507,11 +526,12 @@ export interface SpellAtTier {
 export function spellbookCorpus(
   spells: readonly UnlockSpell[],
   tier: number,
-  classes?: readonly ClassAbbr[]
+  classes?: readonly ClassAbbr[],
+  seen?: ReadonlyMap<string, SpellVendorRow[]>
 ): SpellAtTier[] {
   const picked = classes !== undefined && classes.length > 0 ? new Set(classes) : null
   return spells.map((spell) => {
-    const row = spellbookRow(spell, tier)
+    const row = spellbookRow(spell, tier, seen?.get(spellNameKey(spell.name)))
     narrowClasses(row, picked)
     return { spell, row }
   })
@@ -534,17 +554,18 @@ export function spellbookCorpus(
 export function spellbookRows(
   spells: readonly UnlockSpell[],
   q: SpellbookQuery,
-  tier: number
+  tier: number,
+  owned: ReadonlySet<string> | null = null
 ): SpellbookRow[] {
-  return spellbookRowsOf(spellbookCorpus(spells, tier, q.classes), q)
+  return spellbookRowsOf(spellbookCorpus(spells, tier, q.classes), q, owned)
 }
 
 /** The filter and the order over a corpus already read at its tier - what a keystroke pays. */
-export function spellbookRowsOf(corpus: readonly SpellAtTier[], q: SpellbookQuery): SpellbookRow[] {
+export function spellbookRowsOf(corpus: readonly SpellAtTier[], q: SpellbookQuery, owned: ReadonlySet<string> | null = null): SpellbookRow[] {
   const text = (q.text ?? '').trim().toLowerCase()
   // TWO PASSES WHEN THE CHIP IS ON: everything that survives the ordinary filters, then the rungs
   // a SURVIVOR replaces. See `supersededNames` for why the replacement has to survive too.
-  const admitted = corpus.filter((e) => admits(e.spell, q, text))
+  const admitted = corpus.filter((e) => admits(e.spell, q, text) && admitsSpellOwnership(e.spell.name, q.ownership, owned))
   const superseded =
     q.newestOnly === true ? supersededNames(admitted.map((e) => e.spell), q.classes, q.maxLevel) : null
   const kept: SpellbookRow[] = []
@@ -553,6 +574,7 @@ export function spellbookRowsOf(corpus: readonly SpellAtTier[], q: SpellbookQuer
     if (q.payoffMagnitudeOnly !== undefined && row.payoff.magnitude !== q.payoffMagnitudeOnly) {
       continue
     }
+    if (q.source !== undefined && row.source.kind !== q.source) continue
     kept.push(row)
   }
   const out = uniqueKeys(kept)
@@ -588,11 +610,6 @@ export const PAYOFF_MARKS: readonly { key: keyof UpgradePayoff; glyph: string; t
   { key: 'resist', glyph: 'R', title: 'it is harder to resist' }
 ]
 
-/** Is there anything at all worth saying about upgrading this row? */
-export function anyPayoff(p: UpgradePayoff): boolean {
-  return !p.nothing
-}
-
 /**
  * The rate this category's magnitudes move at, as a whole percent, or null where they do not move.
  *
@@ -619,4 +636,3 @@ export function spellbookLadder(s: UnlockSpell): SpellTierReading[] {
   })
 }
 
-export { SPELL_MAX_RANK }

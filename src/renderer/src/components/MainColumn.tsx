@@ -69,7 +69,11 @@ export default function MainColumn({
       {isSpellAreaView(view) && (
         <AreaTabs views={SPELL_AREA_VIEWS} view={view} onSelect={onSelect} testId="spell-area-tabs" />
       )}
-      <Box data-testid="app-content" sx={{ flexGrow: 1, overflow: 'auto', p: 2 }}>
+      {/* A STABLE GUTTER, OPTED INTO (the visual review, 2026-12-12): a page whose sub-tabs differ in height marks its
+          root `data-stable-gutter`, so switching them (Pet Den's Gear and Pet facts) no longer slides its right-aligned
+          header links sideways. Not for every page: on Gear the always-reserved gutter slowed the table's re-render
+          after a search enough to turn gear.e2e red (measured 2026-12-12: 100 s and red with it, 65 s and green without). */}
+      <Box data-testid="app-content" sx={{ flexGrow: 1, overflow: 'auto', p: 2, '&:has([data-stable-gutter])': { scrollbarGutter: 'stable' } }}>
         {/* THE VIEWCONTENT SEAM (JOS-513). `children` IS `App`'s `ViewContent`, so this is that
             seam measured from one component up — which is what lets the render meter mount without
             touching App.tsx at all. The id is the mounted view, so the panel's per-surface row is

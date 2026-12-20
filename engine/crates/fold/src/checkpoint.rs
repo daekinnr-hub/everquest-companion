@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 use crate::Fold;
 
 /// The checkpoint body's format. A different number is a refusal, never a migration.
-// Earlier aggregates lack per-pet proc counts and melee clocks. Rebuild from the raw log.
-pub const FORMAT: u32 = 6;
+// Pre-0.1.80 Krieg snapshots lack the new crawl and combat state. Rebuild from the raw log.
+pub const FORMAT: u32 = 7;
 
 /// The only codec this build writes and reads.
 pub const CODEC: &str = "json";
@@ -54,7 +54,13 @@ impl Fold {
     /// # Errors
     /// The writer's, or a value serde cannot write (named with its part).
     pub fn save_checkpoint(&self, out: &mut dyn Write) -> std::io::Result<()> {
-        debug_assert!(self.derived.is_empty(), "a checkpoint between deliveries");
+        // Between two primary events the derived queue is empty; anywhere else a save would drop
+        // what is queued, so it is refused in every build, not only in debug (plan P2, E5).
+        if !self.derived.is_empty() {
+            return Err(std::io::Error::other(
+                "a checkpoint is taken between two deliveries, never inside one",
+            ));
+        }
         let header = Header {
             format: FORMAT,
             codec: CODEC.to_owned(),
@@ -111,6 +117,61 @@ impl Fold {
         self.epoch.set_fired(part.epoch_fired);
         self.sessions = part.sessions;
         self.derived.clear();
+        Ok(())
+    }
+}
+
+impl Fold {
+    /// [`Fold::save_checkpoint`] for the engine, whose fold was seeded with the app's persisted
+    /// buckets: the resist ledger and the message overlay write only `own`'s bucket (the attached
+    /// source's) and a hole for every other. The others are the app's files' and a restore takes
+    /// them from the files as they are then ([`Fold::restore_checkpoint_over_seeds`]).
+    ///
+    /// # Errors
+    /// As [`Fold::save_checkpoint`].
+    pub fn save_checkpoint_for(&self, out: &mut dyn Write, own: &str) -> std::io::Result<()> {
+        let _only = crate::persist::OnlySource::begin(own);
+        self.save_checkpoint(out)
+    }
+
+    /// [`Fold::restore_checkpoint`] into a fold the engine built and SEEDED as a full read builds
+    /// it (`Registry::seed_persisted(own, ..)`): the seeded resist ledger and overlay buckets are
+    /// held aside, the checkpoint restored, then the seeds put back with `own`'s bucket the
+    /// checkpoint's. Every other source (another character, an archive, the shipped baseline) is
+    /// the files' as they are now, which is the ledger a full read builds: a fold files counts only
+    /// in its own bucket and reads the others only when serving (plan P0).
+    ///
+    /// # Errors
+    /// As [`Fold::restore_checkpoint`]; the fold must then be discarded.
+    pub fn restore_checkpoint_over_seeds(&mut self, body: &[u8], own: &str) -> Result<(), String> {
+        let ledger = self
+            .registry
+            .mods
+            .iter_mut()
+            .find_map(|m| m.as_resist_mut())
+            .map(crate::modules::resist::ResistModule::take_seeded_ledger);
+        let overlay = self
+            .registry
+            .mods
+            .iter_mut()
+            .find_map(|m| m.as_buffs_mut())
+            .map(|b| b.take_overlay_seeds());
+        self.restore_checkpoint(body)?;
+        if let Some(ledger) = ledger {
+            if let Some(resist) = self
+                .registry
+                .mods
+                .iter_mut()
+                .find_map(|m| m.as_resist_mut())
+            {
+                resist.adopt_seeded_ledger(ledger, own);
+            }
+        }
+        if let Some(seeds) = overlay {
+            if let Some(buffs) = self.registry.mods.iter_mut().find_map(|m| m.as_buffs_mut()) {
+                buffs.adopt_overlay_seeds(seeds, own);
+            }
+        }
         Ok(())
     }
 }
@@ -216,6 +277,54 @@ pub fn go_live(fold: &mut Fold) {
         c.set_live();
     }
     fold.tick(at);
+}
+
+/// A checkpoint body, part by part, each part canonical: arrays sorted by their text, since sets
+/// and hash maps write in their own order. Two equal states read equal. The engine's dev verifier
+/// and its checkpoint tests compare whole states this way.
+///
+/// # Panics
+/// On a body that is not one [`Fold::save_checkpoint`] wrote.
+#[must_use]
+pub fn canonical_parts(body: &[u8]) -> Vec<(String, serde_json::Value)> {
+    body.split(|&b| b == b'\n')
+        .filter(|l| !l.is_empty())
+        .map(|l| {
+            let sp = l.iter().position(|&b| b == b' ').expect("an id");
+            let v: serde_json::Value = serde_json::from_slice(&l[sp + 1..]).expect("a part's JSON");
+            (String::from_utf8_lossy(&l[..sp]).into_owned(), canon(&v))
+        })
+        .collect()
+}
+
+fn canon(v: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match v {
+        Value::Array(a) => {
+            let mut items: Vec<Value> = a.iter().map(canon).collect();
+            items.sort_by_cached_key(std::string::ToString::to_string);
+            Value::Array(items)
+        }
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), canon(v))).collect()),
+        _ => v.clone(),
+    }
+}
+
+/// The first difference between two [`canonical_parts`] lists, `None` when equal.
+#[must_use]
+pub fn parts_difference(
+    a: &[(String, serde_json::Value)],
+    b: &[(String, serde_json::Value)],
+) -> Option<String> {
+    for ((ia, va), (ib, vb)) in a.iter().zip(b) {
+        if ia != ib {
+            return Some(format!("part order {ia} vs {ib}"));
+        }
+        if let Some(d) = first_difference(va, vb) {
+            return Some(format!("part {ia}: {d}"));
+        }
+    }
+    (a.len() != b.len()).then(|| "part count".to_owned())
 }
 
 /// The first path at which two published values differ, with both values cut short: the checkpoint

@@ -13,7 +13,7 @@
 // to the tab the link was on.
 
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
-import { Box, Chip, CircularProgress, Stack, Typography } from '@mui/material'
+import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import type { BookIndex } from '@shared/tradeskillBook'
 import { HOME_SUBTITLE } from '@shared/tradeskillHome'
 import { linkedRecipe } from '@shared/tradeskillItemDoor'
@@ -23,9 +23,8 @@ import type { AppRouting, NavBack } from '../../appRouting'
 import type { View } from '../../appViews'
 import { OriginBack } from '../../lib/OriginBack'
 import { useRestored, useViewPart } from '../../lib/useViewHistory'
-import { Tooltip } from '../../lib/Tooltip'
 import type { TradeskillFocus } from '../../lib/tradeskillLink'
-import { currentEraLabel, useEraOnly } from '../planner/plannerData'
+import { useEraOnly } from '../planner/plannerData'
 import { Planner, PlannerHomePanel, isPlanReturn, type PlanReturn } from './Planner'
 import { clearPlanTrail, restorePlanner, usePlanMemory, usePlannerOpen } from './plannerMemory'
 import { TradeskillsHome } from './TradeskillsHome'
@@ -33,33 +32,20 @@ import { Workbench, type BenchReturn } from './Workbench'
 import { useBookIndex } from './tradeskillData'
 import { DoorsProvider, type TradeskillDoors } from './tradeskillLinks'
 import { benchMemoryNow, rememberLinkedPick, restoreBench, useOpenTradeskill, type BenchMemory } from './tradeskillMemory'
-import { EraWarning } from '../../components/EraWarning'
+import { EraFilterChip } from '../../components/EraFilterChip'
+import { HiddenByFiltersNote } from '../../components/HiddenByFiltersNote'
+import { useEraView } from '../../lib/useEraFilter'
+import type { EraAsk } from '@shared/eraView'
 
 /** The doors the app's router hands the section; the section adds its own (the planner's, and which items it can plan). */
 export type RouterDoors = Omit<TradeskillDoors, 'onPlanRecipe' | 'canPlan'>
 
-/** The shared Current era toggle (`eq.planner.era`), drawn the Wish list's way, and what it hides here. */
+/** The tab's Era chip (its last row the shared Current era switch, `eq.planner.era`), and what it hides here. */
 function EraBar({ eraOnly, setEraOnly, hidden }: { eraOnly: boolean; setEraOnly: (v: boolean) => void; hidden: number }): JSX.Element {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
-      {hidden > 0 && (
-        <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="tradeskills-era-hidden">
-          {hidden} out of era, hidden
-        </Typography>
-      )}
-      <Tooltip title={`Hide recipes the wiki places outside ${currentEraLabel()}.`}>
-        <Chip
-          size="small"
-          label="Current era"
-          data-testid="tradeskills-era-toggle"
-          color={eraOnly ? 'primary' : 'default'}
-          variant={eraOnly ? 'filled' : 'outlined'}
-          onClick={() => {
-            setEraOnly(!eraOnly)
-          }}
-        />
-      </Tooltip>
-      <EraWarning />
+      <HiddenByFiltersNote count={hidden} one="recipe" many="recipes" title="Recipes the Era chip leaves out. Tick their expansion there to list them." testId="tradeskills-era-hidden" />
+      <EraFilterChip tab="tradeskills" later={!eraOnly} onLater={(later) => setEraOnly(!later)} />
     </Stack>
   )
 }
@@ -178,7 +164,7 @@ function useScreens(): Screens {
 }
 
 /** The screen that is up: the planner over everything, else the open workbench, else Home. */
-function Screen({ screens, index, eraOnly }: { screens: Screens; index: BookIndex; eraOnly: boolean }): JSX.Element {
+function Screen({ screens, index, eraOnly }: { screens: Screens; index: BookIndex; eraOnly: EraAsk }): JSX.Element {
   const { open, planOpen, plan, setPlan, returned, show, openPlan, closePlan } = screens
   if (planOpen) {
     const back = { label: open === null ? 'All tradeskills' : `Back to ${open}`, go: closePlan }
@@ -209,7 +195,8 @@ function Screen({ screens, index, eraOnly }: { screens: Screens; index: BookInde
 
 function TradeskillsView({ doors, nav, arrival }: { doors: RouterDoors; nav: NavBack; arrival: TradeskillArrival }): JSX.Element {
   const [eraOnly, setEraOnly] = useEraOnly()
-  const index = useBookIndex(eraOnly)
+  const era = useEraView('tradeskills', !eraOnly)
+  const index = useBookIndex(era)
   const screens = useScreens()
   const { open, planOpen, openPlan } = screens
   useArrival(arrival, index, screens)
@@ -244,7 +231,7 @@ function TradeskillsView({ doors, nav, arrival }: { doors: RouterDoors; nav: Nav
           <EraBar eraOnly={eraOnly} setEraOnly={setEraOnly} hidden={hiddenCount(index, planOpen ? null : open)} />
         </Stack>
         {!ready && <CircularProgress size={20} data-testid="tradeskills-loading" />}
-        {ready && <Screen screens={screens} index={index} eraOnly={eraOnly} />}
+        {ready && <Screen screens={screens} index={index} eraOnly={era} />}
       </Box>
     </DoorsProvider>
   )

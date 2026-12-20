@@ -158,8 +158,8 @@
     "wikiFix": "Name the zone for the bixie hunt and put the six-honeycomb count in the hunt line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "55ee45e2aa1a",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f9bf854274df",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

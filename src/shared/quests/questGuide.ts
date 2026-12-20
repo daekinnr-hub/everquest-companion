@@ -9,12 +9,28 @@
 // loaded until a guide is opened, then only that page's chunk. The screen turns the text into blocks with
 // `wikiTextBlocks` and the same options.
 
-import type { WikiTextOptions } from '../wikiText/wikiTextTypes'
+import type { WikiBlock, WikiTextOptions } from '../wikiText/wikiTextTypes'
 import { wikiTextSource } from '../wikiText/wikiTextPrepass'
 import { WIKI_TEXT_CHANGED } from '../wikiText/wikiTextCredit'
+import { wikiTextBlocks } from '../wikiText/wikiTextBlocks'
+import { wikiTextHinted } from '../wikiText/wikiTextHints'
+import { wikiTextGroupLabels } from '../wikiText/wikiTextGroups'
+import { withQuestGuideSteps } from './questGuideSteps'
 
 /** The page's `questTopTable` header is left out: the quest page shows those facts as Start here. */
 export const QUEST_GUIDE_OPTIONS: WikiTextOptions = { skipTable: /questTopTable/i }
+
+/** A section that is the page's checklist, by its heading: "Checklist", and the names pages give it beside
+ *  that ("Short Walkthrough/Checklist" on the Monk epic, "High-level Checklist", "Post-Revamp Checklist"). */
+export const isQuestChecklistTitle = (title: string): boolean => /\bchecklists?\b/i.test(title)
+
+/** A guide's text as the screen draws it: blocks, the page's hints, the step list of a page with no checklist
+ *  read from its shape (questGuideSteps.ts; owner 2026-12-08, "it should be ALL guides"), and the checklist's
+ *  group labels as headings (wikiTextGroups.ts; the same day, "conform to the formats of the mage one"). */
+export function questGuideBlocks(text: string): readonly WikiBlock[] {
+  const blocks = withQuestGuideSteps(wikiTextHinted(wikiTextBlocks(text, QUEST_GUIDE_OPTIONS)), isQuestChecklistTitle)
+  return wikiTextGroupLabels(blocks, isQuestChecklistTitle)
+}
 
 /** The credit line's note of what changed, for a quest page. */
 export const QUEST_GUIDE_CHANGED = `${WIKI_TEXT_CHANGED} The quest box at the top of the page is shown above as Start here.`
@@ -55,6 +71,34 @@ export interface QuestGuideInput {
   pageId: number
   rev: number
   wikitext: string
+}
+
+/** What the guide shows where an owner override leaves a passage out (`QuestDetail.guideCuts`). */
+export const QUEST_GUIDE_CUT_LINE = "''The app leaves out a passage of the page here: the quest does not need it. The wiki page still has it.''"
+
+const lf = (s: string): string => s.replace(/\r\n/g, '\n')
+
+/** The cuts that are not one whole passage of the page: empty, not on it, or on it more than once. */
+export function questGuideCutFaults(wikitext: string, cuts: readonly string[] | undefined): string[] {
+  const text = lf(wikitext)
+  return (cuts ?? []).flatMap((raw) => {
+    const c = lf(raw)
+    const at = c.trim() === '' ? -1 : text.indexOf(c)
+    if (at < 0) return [`guide cut not on the page: "${raw.slice(0, 60)}"`]
+    return text.includes(c, at + 1) ? [`guide cut on the page more than once: "${raw.slice(0, 60)}"`] : []
+  })
+}
+
+/** The page's text with each cut (a whole passage, verbatim) replaced by QUEST_GUIDE_CUT_LINE; a cut the text no longer
+ *  holds changes nothing. Run on the raw wikitext, before the first pass. */
+export function questGuideCut(wikitext: string, cuts: readonly string[] | undefined): string {
+  let out = lf(wikitext)
+  for (const raw of cuts ?? []) {
+    const c = lf(raw)
+    const at = c.trim() === '' ? -1 : out.indexOf(c)
+    if (at >= 0) out = out.slice(0, at) + QUEST_GUIDE_CUT_LINE + out.slice(at + c.length)
+  }
+  return out
 }
 
 /** The chunks the build ships: every page with text left after the first pass, in its bucket. */

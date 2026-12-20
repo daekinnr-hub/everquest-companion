@@ -58,6 +58,9 @@ test('the window is told nothing at a base seed and the normalized state once mo
   const three = upgradeSeed('Warhammer of the Wind +3')
   assert.deepEqual(windowUpgrade({ full: 0, fraction: 0 }, three), { upgrade: { full: 0, fraction: 0 }, simulated: true }, 'dragging a +3 down to base IS one')
   assert.equal(sameUpgradeState({ full: 0, fraction: 5 }, { full: 0, fraction: 0 }), true, 'tier 0 has no fraction to differ on')
+  // The Amplified box at +11 is a different state (a +11 name opens empty); below +11 the flag means nothing.
+  assert.equal(sameUpgradeState({ full: 11, fraction: 0, amplified: true }, { full: 11, fraction: 0 }), false)
+  assert.equal(sameUpgradeState({ full: 5, fraction: 0, amplified: true }, { full: 5, fraction: 0 }), true)
 })
 
 test('a +3 name at its seed draws the base block at tier 3, untagged: +3 never reads below +2', () => {

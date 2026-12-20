@@ -32,7 +32,8 @@
 import { ipcMain } from 'electron'
 import { IPC } from '../../shared/ipc'
 import { applyBuffAllowPatch, type BuffAllowPrefs } from '../../shared/buffAllow'
-import { getBuffAllowPrefs, setBuffAllowPrefs } from '../storeBuffAllow'
+import { getBuffAllowPrefs, getBuffCastOn, noteBuffCastOn, setBuffAllowPrefs } from '../storeBuffAllow'
+import { activeCharId } from '../session'
 import { getMainWindow, getOverlayWindow } from '../windows'
 
 /** Tell the windows that draw the filter, and the one that sets it. */
@@ -49,5 +50,14 @@ export function registerBuffAllowIpc(): void {
     const next = setBuffAllowPrefs(applyBuffAllowPatch(getBuffAllowPrefs(), patch))
     broadcastBuffAllow(next)
     return next
+  })
+  // WHERE EACH CHECKED BUFF WAS LAST CAST (shared/buffCastOn.ts): the buffs overlay reads and notes
+  // it; main files it under the character it is tailing, so the overlay never names one.
+  ipcMain.handle(IPC.buffCastOnGet, () => getBuffCastOn(activeCharId()))
+  ipcMain.handle(IPC.buffCastOnNote, (_e, notes: unknown) => {
+    const { map, moved } = noteBuffCastOn(activeCharId(), notes)
+    const w = getOverlayWindow('buffs')
+    if (moved && w && !w.isDestroyed()) w.webContents.send(IPC.onBuffCastOn, map)
+    return map
   })
 }

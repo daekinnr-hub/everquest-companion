@@ -6,7 +6,8 @@
 import { editDistance } from './itemVocab'
 import { gapJob } from './gapJob'
 import type { GapRow } from './gaps'
-import { isTabRow, tabRowAt, withoutTier, type ItemShotReply } from './itemWindow'
+import { isTabRow, tabRowAt, withoutTier, type ItemShotReply, type ItemWindowRead } from './itemWindow'
+import { combineTiers, type TierWindow } from './itemTiers'
 import type { ItemPageShot } from './wikiPage'
 
 /** What one paste was: the item window, its Lore tab, the icon alone; null when nothing usable was read. */
@@ -137,7 +138,38 @@ export function keptAfter(kept: ItemPageShot | undefined, r: ItemShotReply, kind
   const iconChoices = r.icons.slice(0, ICON_CHOICES).map((h) => h.id)
   if (kind === 'icon') return { ...kept, iconId: r.icons[0]?.id, ...(iconChoices.length === 0 ? {} : { iconChoices }) }
   const checks = [...(r.read.checks ?? []), ...(r.iconNote === undefined ? [] : [r.iconNote])]
-  return defined({ lore: kept?.lore, ...(checks.length === 0 ? {} : { checks }), ...(iconChoices.length === 0 ? {} : { iconChoices }), statsblock: r.read.statsblock, iconId: r.icons[0]?.id, valueCopper: r.read.valueCopper, focusEffect: r.read.focusEffect, loreTab: r.read.loreTab, tier: r.read.tier, baseStatsblock: r.read.baseStatsblock })
+  const tiers = tiersAfter(kept, r.read)
+  const base = baseAfter(tiers, r.read)
+  return defined({ lore: kept?.lore, ...(checks.length === 0 ? {} : { checks }), ...(iconChoices.length === 0 ? {} : { iconChoices }), statsblock: r.read.statsblock, iconId: r.icons[0]?.id, valueCopper: r.read.valueCopper, focusEffect: r.read.focusEffect, loreTab: r.read.loreTab, tier: r.read.tier, baseStatsblock: base, tiers })
+}
+
+/** A +N window's +0 numbers are every kept window's together; the window's own when it stands alone (itemTiers.ts). */
+function baseAfter(tiers: readonly TierWindow[] | undefined, read: ItemWindowRead): string | undefined {
+  return (read.tier ?? 0) > 0 && tiers !== undefined && tiers.length > 1 ? combineTiers(tiers).block : read.baseStatsblock
+}
+
+/**
+ * The windows kept after this one: one per tier, a paste of a tier replacing that tier's. A reading kept before
+ * tiers were (a `+N` box with no list) counts as its tier's window, so the next paste combines with it.
+ */
+function tiersAfter(kept: ItemPageShot | undefined, read: ItemWindowRead): TierWindow[] | undefined {
+  if (read.statsblock === '') return kept?.tiers
+  const tier = read.tier ?? 0
+  const before = kept?.tiers ?? (kept?.tier !== undefined && kept.statsblock !== undefined ? [{ tier: kept.tier, statsblock: kept.statsblock, ...(kept.baseStatsblock === undefined ? {} : { base: kept.baseStatsblock }) }] : [])
+  const now: TierWindow = { tier, statsblock: read.statsblock, ...(read.fraction === undefined ? {} : { fraction: read.fraction }), ...(read.baseStatsblock === undefined ? {} : { base: read.baseStatsblock }) }
+  return [...before.filter((w) => w.tier !== tier), now].sort((a, b) => a.tier - b.tier)
+}
+
+/**
+ * One kept window taken away (its chip's x): the rest are worked together again; none left clears the window.
+ * While the box still holds `+N` numbers it follows the lowest window left; one the player took to +0 stays.
+ */
+export function droppedTier(kept: ItemPageShot, tier: number): ItemPageShot | null {
+  const tiers = (kept.tiers ?? []).filter((w) => w.tier !== tier)
+  if (tiers.length === 0) return cleared(kept, 'window')
+  const low = tiers[0]
+  if ((kept.tier ?? 0) === 0) return { ...kept, tiers }
+  return defined({ ...kept, tiers, statsblock: low.statsblock, tier: low.tier === 0 ? undefined : low.tier, baseStatsblock: low.tier === 0 ? undefined : tiers.length > 1 ? combineTiers(tiers).block : low.base })
 }
 
 /** A kept picture to read again: the part it is filed as, and its file. */

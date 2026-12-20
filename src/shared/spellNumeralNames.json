@@ -5,6 +5,7 @@
     "affliction efficiency ii",
     "affliction haste i",
     "affliction haste ii",
+    "affliction haste iii",
     "area taunt i",
     "benefit awareness i",
     "benefit awareness ii",
@@ -53,6 +54,7 @@
     "dizzy ii",
     "dizzy iii",
     "dizzy iv",
+    "egress i",
     "elemental form i",
     "elixir of clarity i",
     "elixir of clarity ii",
@@ -86,6 +88,7 @@
     "elixir of spiritualism vi",
     "enhancement haste i",
     "enhancement haste ii",
+    "enhancement haste iii",
     "extended enhancement i",
     "extended enhancement ii",
     "extended enhancement iii",
@@ -172,6 +175,7 @@
     "poison summoned ii",
     "poison summoned iii",
     "purification i",
+    "rabid bear i",
     "reagent conservation i",
     "reagent conservation ii",
     "reagent conservation iii",
@@ -207,6 +211,7 @@
     "weakening poison iv",
     "yaulp ii",
     "yaulp iii",
-    "yaulp iv"
+    "yaulp iv",
+    "yaulp v"
   ]
 }

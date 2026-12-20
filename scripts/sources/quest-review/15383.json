@@ -11,16 +11,15 @@
     },
     "steps": [
       {
-        "id": "54e36576",
+        "id": "0c32e3b1",
         "kind": "talk",
         "npc": "Drill Master Dal",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Partisan Pack"
         ],
         "say": "I am ready for my task.",
-        "text": "Talk to Drill Master Dal as a new recruit and accept the task to receive the Partisan Pack",
+        "text": "Say \"I am ready for my task.\" to Drill Master Dal",
         "zone": "Fortress Talishan"
       },
       {
@@ -153,8 +152,8 @@
     "wikiFix": "Add a Checklist section: Partisan Pack from Drill Master Dal; Goblin Scout Beads, Sabertooth Kitten Canine, Giant Blood Sac, 3 Bone Chips; combine into Full Partisan Pack; give it to Drill Master Dal for the Curscale Buckler."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "38cb149d1ba9",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "6a835e4d4fd9",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

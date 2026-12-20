@@ -38,7 +38,8 @@ import { dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { isMain } from './sources/isMain'
 import { createCache } from './sources/diskCache'
-import { isEmptyParse, parseQuestPage, titleKey, type ParsedQuestPage } from './sources/questPage'
+import { EPIC_PAGE_RE, isEmptyParse, parseQuestPage, titleKey, type ParsedQuestPage } from './sources/questPage'
+import { questItemTitles } from './sources/questItemTitles'
 import { repeatFields } from './sources/questRepeat'
 import type { QuestData, QuestEntry } from '../src/shared/types'
 import { WikiError, wikiGet } from './sources/wikiApi'
@@ -353,7 +354,8 @@ export function nonQuestReason(parsed: ParsedQuestPage): string | null {
     !parsed.hasTopTable && !parsed.giver && !parsed.startZone && parsed.requiredItems.length > 40
   if (parsed.disambiguation && isEmptyParse(parsed)) return 'disambiguation hub'
   if (indexPage) return `index/list page (${parsed.requiredItems.length} item links, no quest header)`
-  if (isEmptyParse(parsed)) return 'no quest fields parsed'
+  // A class's epic is a quest whatever its page lacks: the Beastlord's has no header table (2026-12-16).
+  if (isEmptyParse(parsed) && !EPIC_PAGE_RE.test(parsed.page)) return 'no quest fields parsed'
   return null
 }
 
@@ -406,6 +408,11 @@ function printSummary(quests: QuestEntry[], skipped: { page: string; reason: str
   }
 }
 
+/** A mob's page filed under a quest category ("A rogue marauder" in Necromancer Quests, 2026-12-17) is no quest, unless it
+ *  writes a talk down: "The Bread Shipment" is a quest on its giver's mob page. */
+const MOB_PAGE_RE = /\{\{\s*Namedmobpage\b/i
+const TALK_RE = /\byou say\b/i
+
 interface CatalogRun {
   quests: QuestEntry[]
   skipped: { page: string; reason: string }[]
@@ -427,7 +434,7 @@ export function buildCatalog(
       continue
     }
     const parsed = parseQuestPage(p.title, wt, isItem)
-    const reason = nonQuestReason(parsed)
+    const reason = MOB_PAGE_RE.test(wt) && !TALK_RE.test(wt) ? 'a mob page in a quest category' : nonQuestReason(parsed)
     if (reason) run.skipped.push({ page: p.title, reason })
     else run.quests.push({ ...toQuestEntry(parsed), ...repeatFields(parsed, wt, isItem) })
   }
@@ -469,7 +476,7 @@ async function syncedPages(pages: Member[]): Promise<Set<string>> {
 
 async function main(): Promise<void> {
   if (offline && refresh) throw new Error('--offline and --refresh contradict: --refresh re-fetches everything')
-  const itemTitles = await collectItemTitles()
+  const itemTitles = questItemTitles(await collectItemTitles())
   const isItem = (title: string): boolean => itemTitles.has(titleKey(title))
 
   const pages = await collectQuestPages()

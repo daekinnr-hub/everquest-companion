@@ -29,20 +29,20 @@ test('with no rate to read it from, the clock is the fight’s length', () => {
 })
 
 test('the card’s line prints the headline’s own clock, not the fight’s length', () => {
-  // Scope You: 518 dps over 14 s. The fight's active rate (16 s of it) is 453, below the headline.
+  // Scope You: 518 dps over 14 s. The fight's busy rate (16 s of it) is 453, below the headline.
   const line = supportLine({ total: TOTAL, dps: TOTAL / OWN_SEC, activeDps: TOTAL / 16 }, FIGHT_SEC)
   assert.equal(line, '7.2k total · 0:14')
 })
 
-test('an active rate above the headline is still printed', () => {
+test('a busy rate above the headline is still printed', () => {
   const line = supportLine({ total: TOTAL, dps: TOTAL / FIGHT_SEC, activeDps: TOTAL / 15 }, FIGHT_SEC)
-  assert.equal(line, '7.2k total · 0:17 · 483 dps active')
+  assert.equal(line, '7.2k total · 0:17 · 483 dps busy')
 })
 
 test('a fight with no idle gaps keeps its line as it was', () => {
   const dps = TOTAL / FIGHT_SEC
-  assert.equal(supportLine({ total: TOTAL, dps, activeDps: dps }, FIGHT_SEC), '7.2k total · 0:17 · 426 dps active')
-  assert.equal(supportLine({ total: 0, dps: 0, activeDps: 0 }, 0), '0 total · 0:00 · 0 dps active')
+  assert.equal(supportLine({ total: TOTAL, dps, activeDps: dps }, FIGHT_SEC), '7.2k total · 0:17 · 426 dps busy')
+  assert.equal(supportLine({ total: 0, dps: 0, activeDps: 0 }, 0), '0 total · 0:00 · 0 dps busy')
 })
 
 test('the Overview card and the Combat tab header both read the clock here', () => {

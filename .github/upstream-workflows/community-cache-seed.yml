@@ -1,0 +1,88 @@
+# Seed the caches community-release.yml restores, on the default branch (main_community).
+#
+# WHY IT EXISTS. A run on a `community-*` tag can restore a cache saved on its own ref or on the
+# default branch, never one saved under another tag. community-release.yml only ever ran on tags,
+# so each run saved its npm and cargo caches under its own tag, and the next tag could not read
+# them: every run up to 0.1.76 (run 49520345325) logged "npm cache is not found" in all three jobs
+# and "Cache not found" for cargo. This workflow runs on main_community and saves the same keys
+# there, where every tag run can read them.
+#
+# THE KEYS MUST MATCH community-release.yml EXACTLY: the same setup-node commit, node-version and
+# the npm cache step's path, key and restore-keys (npm-release-<os>-<lockfile hash>, restored by prefix,
+# since each release bump changes the lockfile), and the same
+# cargo paths, key and restore-keys (a cache's version is computed from its paths, so a different
+# path list is a miss even under the same key). Change one file, change both.
+#
+# WHEN IT RUNS: twice a week, and by hand
+# (`gh workflow run community-cache-seed.yml --repo kaltinril/everquest-companion --ref main_community`).
+# No push trigger. A cache is evicted after 7 days unread; two runs a week keep it alive between
+# releases. A run whose keys already exist saves nothing (a cache entry is never overwritten). After
+# a change to package-lock.json, engine/Cargo.lock or engine/rust-toolchain.toml the old keys no
+# longer match: run it by hand before the next release, or that release's npm ci starts cold (cargo
+# still falls back to the newest cargo-release-<os>- cache through restore-keys).
+#
+# It publishes nothing and holds no secret: a read-only token, actions pinned to the same commit SHAs
+# community-release.yml uses.
+
+name: community-cache-seed
+
+on:
+  schedule:
+    - cron: '17 6 * * 1,4' # Mondays and Thursdays 06:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: community-cache-seed
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Seed the npm and cargo caches
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
+        with:
+          node-version: 24
+      # npm's cache by a PREFIX: every release bump changes package-lock.json (its version lines), so
+      # a tag run's exact key never matches what this seed saved on main_community; restore-keys
+      # takes the newest seeded one and npm ci fetches only what changed. Same path and keys in both files.
+      - name: npm's cache folder (C:\npm\cache on the runner; asked, not assumed)
+        id: npmcache
+        shell: bash
+        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+      - name: Cache npm
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          path: ${{ steps.npmcache.outputs.dir }}
+          key: npm-release-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-release-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Identical to community-release.yml's "Cache cargo (restore)"; this one also saves.
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            engine/target
+          key: cargo-release-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: cargo-release-${{ runner.os }}-
+
+      # The same build the release job runs, so engine/target holds what it would compile.
+      - name: Build the engine (release)
+        run: |
+          rustup show active-toolchain
+          npm run build:engine

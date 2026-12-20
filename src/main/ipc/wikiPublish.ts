@@ -4,7 +4,7 @@
 import { ipcMain } from 'electron'
 import { IPC } from '../../shared/ipc'
 import type { PublishMode } from '../../shared/wikiPublish'
-import { wikiPublishReview, wikiPublishSend, wikiPublishSignIn, wikiPublishSignOut, wikiPublishStatus } from '../wikiEdit/service'
+import { wikiPublishReview, wikiPublishSend, wikiPublishSignIn, wikiPublishStatus } from '../wikiEdit/service'
 
 /** A page's text on the wiki is capped at 2 MB; a title at 255 bytes. */
 const MAX_TEXT = 2 * 1024 * 1024
@@ -20,5 +20,4 @@ export function registerWikiPublishIpc(): void {
     return wikiPublishReview(t, text(draft, MAX_TEXT), mode === 'mob' ? 'mob' : ('create' satisfies PublishMode))
   })
   ipcMain.handle(IPC.wikiPublishSend, (_e, ticket: unknown, body: unknown) => wikiPublishSend(text(ticket, 64), text(body, MAX_TEXT)))
-  ipcMain.handle(IPC.wikiPublishSignOut, () => wikiPublishSignOut())
 }

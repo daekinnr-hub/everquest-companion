@@ -1,0 +1,91 @@
+__NOTOC__
+'''Eye of Zomm (EoZ)''' is a free companion app for EverQuest Legends on Windows and Linux. Keep a map beside your game, look up what drops in your zone, review a fight or share your character on the wiki. ''Looking for the spell? See [[Eye of Zomm]].''
+
+<div id="Guide" style="border:1px solid rgba(186,152,75,.5); border-radius:6px; padding:0.7em 1em; background:rgba(186,152,75,.06); line-height:1.9;">
+[https://github.com/Maergoth/EQL-EOZ/releases/latest '''Download Eye of Zomm'''] &nbsp;·&nbsp; [[Media:Eye of Zomm 1.0 showcase.gif|Watch the feature tour]] &nbsp;·&nbsp; [https://discord.com/channels/1435786469968183456/1521564179587268649 Ask on Discord]
+<br />[[#Quick start|Quick start]] &nbsp;·&nbsp; [[#Maps and loot|Maps and loot]] &nbsp;·&nbsp; [[#Overlays|Overlays]] &nbsp;·&nbsp; [[#Combat and timers|Combat and timers]] &nbsp;·&nbsp; [[#Share a character|Characters]] &nbsp;·&nbsp; [[#Report drops|Report drops]] &nbsp;·&nbsp; [[#Edit the wiki|Wiki edits]] &nbsp;·&nbsp; [[#FAQ|FAQ]]
+</div>
+
+== Quick start ==
+# '''Install Eye of Zomm.''' On the [https://github.com/Maergoth/EQL-EOZ/releases/latest download page], look under '''Assets'''. On Windows, run the '''Setup''' file ending in <code>.exe</code>. On Linux, make the <code>.AppImage</code> executable and open it, or install the <code>.deb</code> on Debian or Ubuntu.
+# '''Choose EverQuest folder.''' Select the game folder that contains your '''Logs''' folder. If you play through Wine or Proton, choose the folder where the game is installed.
+# '''In game,''' type these [[Commands|commands]] one at a time. Use <code>/log on</code> to start logging, <code>/who</code> to identify your character and zone, then <code>/loc</code> to mark your position.
+# '''Check Overview.''' Look for your current zone, then open '''Live Map''' and choose '''Center on last /loc'''. Type <code>/loc</code> again after moving to update the marker.
+
+You can use maps, lookups, combat reports and alerts without signing in or turning on screen reading.
+
+== Maps and loot ==
+* '''Find your way.''' In '''Live Map''', choose a named enemy or map label under '''Navigate to''', then select '''Find path'''. Switch between '''Map''', '''Top down''' and '''First person''' to get a better look. Try '''Auto Z''' if you're on the wrong floor.
+* '''Plan a camp.''' Open '''NPCs''' to check the enemies in your zone. Clear '''Current zone only''' to search other [[Zones|zones]]. In the zone and loot overlay, clear '''My Class''' to see drops for other classes. Use '''Copy /waypoint''' on a target and paste the command into the game.
+* '''Track a dungeon run.''' Turn on '''Crawl''' to dim targets as you defeat them. Turn it off to see their loot again, or return on your next visit.
+* '''Compare gear.''' Find an item in '''Items''' and move the tier slider to preview [[Item Upgrade System|upgrades]]. Your saved stats stay the same. Browse [[Equipment By Class]] or [[:Category:Armor Sets|armor sets]] for more ideas.
+
+== Overlays ==
+Use '''Overlays''' at the top of the app to cycle through '''Unlocked''', '''Locked''' and '''Hidden'''. Unlock the panels to move, resize and dock them around your game window. Lock the layout when you're happy with it. You can still switch tabs.
+
+'''Ignore mouse''' lets clicks pass through to the game. To get control back, go to '''Settings → Appearance and windows → Native overlays → Restore mouse input'''. Use '''Reset positions''' there if a panel is off screen.
+
+== Combat and timers ==
+* '''Review a fight.''' In the '''Parse''' overlay, pick a fight or '''Whole session'''. Switch between '''Damage''', '''Healing''' and '''Taken''' to see what your log recorded. Check '''Session''' for alternate advancement points gained.
+* '''Time a respawn.''' In '''Triggers''', find '''Reminder from last logged kill''', set the duration and choose '''Start respawn reminder'''. For a timer starting now, use '''Running countdowns → Start now'''.
+* '''Set an alert.''' In '''Triggers''', enter the words to watch for and choose a sound or spoken reminder. Use '''Test match''' with a sample log line, then '''Save trigger'''. New matching messages will fire the alert.
+
+[[#Guide|↑ Back to guide]]
+
+== Share a character ==
+# In '''Character → Character Select''', choose '''New character…''', pick your [[Character Classes|classes]] and select '''Continue to game exports'''.
+# Equip the gear you want to show. In game, type <code>/outputfile inventory</code> and <code>/outputfile achievements</code> separately. Return to EoZ and choose '''Import files'''.
+# With gear on and buffs off, choose '''Read character stats''' and follow the prompts, or enter your stats by hand. Check your gear, [[:Category:Achievements|achievements]] and numbers. Select '''Use these stats and review''', then '''Preview and save snapshot'''.
+# For a picture, use '''Copy PNG''' or '''Save PNG'''. For a public profile, [[#Report drops|sign in to the wiki through EoZ]], preview the sheet and choose '''Share on my User page'''. Your character appears on [[Special:MyPage|your user page]] and the [[Player List]]. Your bags and bank stay private.
+
+Changed your gear? Export and import it again, review your stats and share again to update the profile.
+
+== Report drops ==
+'''To help while you play''', open '''Settings → Updates and wiki → Drop observations → Log in to wiki'''. Use a wiki account with a confirmed email. Signing in through your browser alone won't sign you in to EoZ.
+
+* '''Automatic.''' Leave '''Collect and sync drop observations''' on and keep EoZ open. It records kills and loot as you play. While signed out, it saves reports on your computer. Once you sign in, it sends eligible reports in the background, including saved ones. A loot message naming the corpse ties the drop to that enemy. Sharing your character name is optional and off by default.
+* '''Check your drops.''' Open '''Drops''' for this session's loot. To see what other players have found, search the [[Special:DropDatabase|Drop Database]] by zone, enemy or item. Try part of a name, such as <code>flask</code>.
+* '''Choose what to share.''' To send drop reports only, leave '''Drop observations''' on and turn off '''Wiki contributions''' in '''Settings → Features'''. To pause collection and uploads, turn off '''Collect and sync drop observations'''. Saved reports stay queued.
+
+== Edit the wiki ==
+For [[Help:Contents#Item Page Blueprint|item contributions]], use tier 0 values. Preserve <code>|Neg=yes</code> on [[Template:Itempage]] when editing other fields. Add it only if you confirmed that motes make penalties stronger. An empty or omitted field means <code>Neg=no</code>. At +11, check the '''Amplification Exaltation''' slot before comparing stats. The word “Augmented” can refer to other slots.
+
+'''What can happen automatically?''' While you're signed in with '''Wiki contributions''' on, EoZ can add missing loot to a mob page when the source is clear. Optional item reading can also publish a new item page with a screenshot.
+
+'''To read a missing item''', go to '''Settings → Screen reading'''. Turn on '''Enable screen reading''' and use '''Choose source''' to select your game window. Select the missing item in '''Contribute to Wiki''', open its full examine window in game and choose '''Start item reading'''. Use '''Pause reading''' when you're done.
+
+'''To add or correct a source yourself'''
+# Open '''Contribute to Wiki → Discoveries → Check live wiki'''. Choose '''Review drop source''' for loot that needs a closer look, including raid drops. For a missing entry, use '''Add a page manually → Add for review'''.
+# Check the enemy, zone and item against what you saw. For a spawn location, stand at the spawn before typing <code>/loc</code>.
+# Choose '''Preview wiki changes'''. If the changes look right, tick '''I reviewed these page changes''' and select '''Publish wiki changes'''. Check '''Contribution History''' afterward.
+
+See the [[Help:Contents|wiki contribution guidelines]] for help with a page. &nbsp; [[#Guide|↑ Back to guide]]
+
+== FAQ ==
+'''Why is EoZ showing the wrong character or zone?'''
+
+EoZ normally follows the newest log. Under '''Settings → Game setup''', check '''Active log''' and use '''Choose log''' to select your character's file. Type <code>/log on</code>, <code>/who</code> and <code>/loc</code> again. Choose '''Use newest log''' to switch back to automatic selection.
+
+'''Why does my map marker stay put?'''
+
+It shows your last reported position. Type <code>/loc</code> in game whenever you want to refresh it.
+
+'''Why do the percentages in Drops and on the wiki differ?'''
+
+'''Drops''' compares your loot with your recorded kills. If you loot a ring and a +3 copy in four kills of the same enemy in one zone, that's two drops in four kills (50%). You can still see each rank in your loot list. The [[Special:DropDatabase|Drop Database]] shows the item's share of reported loot. Each stack counts once toward the rate.
+
+'''Where did my +2 item go on the mob page?'''
+
+Look under the base name. When several items belong to one set, '''Known Loot''' groups them under a single link. For example, [[A kobold king]] lists [[Bronze Armor Set]], [[Fine Steel Weapons]] and [[Classic Mid-Tier Treasures]]. Follow a set link to see the pieces. [[Mote Guide|Motes]] can drop anywhere, so they're left off individual mob lists.
+
+'''How do I start fresh?'''
+
+'''Combat → New session''' clears your combat and loot totals. Your saved characters and triggers stay in place.
+
+'''Where do I find a missing feature or update?'''
+
+Check '''Settings → Features''' for hidden tools. Under '''Settings → Updates and wiki''', use '''Application updates → Check for updates''' for the app or '''Wiki data → Sync with Wiki''' to refresh items, enemies and zones.
+
+'''Still stuck?''' [https://discord.com/channels/1435786469968183456/1521564179587268649 Ask on Discord] or [https://github.com/Maergoth/EQL-EOZ/issues report a problem]. &nbsp; [[#Guide|↑ Back to guide]]
+
+[[Category:Guides]]

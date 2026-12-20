@@ -53,8 +53,8 @@ const VERBS = new Set(
   ).split(' ')
 )
 
-/** A word that opens a caution or tip ("Note: ...", "Beware ..."). */
-const ADVICE_WORD = /^(?:(?:notes?|n\.?b\.?|tips?|hints?|important|fyi|reminder)\s*[:!.-]|(?:warning|caution|beware)\b)/i
+/** A word that opens a caution or tip ("Note: ...", "Beware ...", "SUPER DUPER IMPORTANT: ..."). */
+const ADVICE_WORD = /^(?:(?:notes?|n\.?b\.?|tips?|hints?|(?:(?:super|duper|very)\s+)*important|fyi|reminder)\s*[:!.-]|(?:warning|caution|beware)\b)/i
 /** A check before acting: it looks ahead to the next step. */
 const CHECK = /^(?:make sure|be sure|ensure|remember|keep in mind|double[- ]check)\b/i
 /** "Do not", "never", "be quick", "be a Rogue", "MUST BE THE LIVING VERSION", "Only to whoever turned in": a caution
@@ -222,11 +222,6 @@ export function questLineRole(text: string): QuestLineSplit {
   return action === '' || advice === '' ? { role: 'action', action: line } : { role: 'action', action, advice }
 }
 
-/** A step's stated role. `story` is prepared for the reader (QUEST_REVIEW.md "Story lines"): the review's schema
- *  shares `QuestStep.role` and takes only action / advice until READER.md states it, so it is accepted here, at
- *  the app's read, and nowhere in the data's type yet. */
-export type QuestStatedRole = NonNullable<QuestStep['role']>
-
 /** The role a step's line takes: its own stated `role` first (an AI reading), else the rules above. */
 export function questStepLineRole(s: Pick<QuestStep, 'text' | 'role'>): QuestLineSplit {
   if (s.role === 'story') return { role: 'advice', advice: adviceWords(s.text), story: true }
@@ -292,10 +287,28 @@ function carriesNote(s: QuestStep): boolean {
   return kind !== null && kind !== 'gate'
 }
 
+/** A sentence's words for a containment test: lower case, no end punctuation. */
+const sentenceKey = (s: string): string => s.toLowerCase().replace(/[.!?…:;,\s]+$/u, '').trim()
+
+/** `text` less each sentence `other` already holds whole (a sentence of 3 words or more). */
+function withoutSentencesIn(text: string, other: string): string {
+  if (text === '' || other === '') return text
+  const held = other.toLowerCase()
+  const sentences = text.split(/(?<=[.!?…])\s+/u)
+  const kept = sentences.filter((s) => {
+    const k = sentenceKey(s)
+    return k.split(/\s+/u).length < 3 || !held.includes(k)
+  })
+  return kept.length === sentences.length ? text : kept.join(' ').trim()
+}
+
 /** Two notes as one: a sentence end between them, and a fact one already says (its words, or `restates`) not said twice. */
 export function joinNotes(a: string | undefined, b: string): string {
-  const first = (a ?? '').trim()
   const second = b.trim()
+  // a sentence the other note already holds whole is not said twice (2026-12-10: the Enchanter Epic's "It is
+  // strongly recommended not to kill this" beside the page's "It is strongly recommended not to kill this, see
+  // page for details" made a 252-character note, over NOTE_MAX)
+  const first = withoutSentencesIn((a ?? '').trim(), second)
   if (first === '') return second
   if (second === '' || first.includes(second)) return first
   if (second.includes(first)) return second
@@ -305,6 +318,19 @@ export function joinNotes(a: string | undefined, b: string): string {
   return first + (/[.!?…:;]$/.test(first) ? ' ' : '. ') + second
 }
 
+/** A step's own words for the player: its quiet note and its danger (`QuestStep.note`, `warn`). */
+export type QuestWordMarks = Pick<QuestStep, 'note' | 'warn'>
+
+/** `b`'s note and danger said after `a`'s, each fact once (`joinNotes`); a field neither states stays unset. */
+export function joinWordMarks(a: QuestWordMarks, b: QuestWordMarks): QuestWordMarks {
+  const note = joinNotes(a.note, b.note ?? '')
+  const warn = joinNotes(a.warn, b.warn ?? '')
+  return { ...(note === '' ? {} : { note }), ...(warn === '' ? {} : { warn }) }
+}
+
+/** Whether a step states a note or a danger of its own. */
+export const hasWordMarks = (s: QuestWordMarks): boolean => (s.note ?? '') !== '' || (s.warn ?? '') !== ''
+
 interface Held {
   at: number
   part: string | undefined
@@ -313,6 +339,8 @@ interface Held {
   /** the page's words the note leaves out, kept on the home step's page lines */
   dropped?: string
   ahead: boolean
+  /** the line's own note and danger (`QuestStep.note`, `warn`): said on the home step after its words */
+  marks: QuestWordMarks
 }
 
 const lastOf = <T,>(xs: readonly T[]): T | undefined => xs[xs.length - 1]
@@ -443,7 +471,7 @@ export function foldAdvice(steps: readonly QuestStep[], notes: ReadonlyMap<strin
     }
     // a line that only reads an item is advice unless the page makes the read required (questReadFold)
     const r = questReadFold(s, steps) ?? questStepLineRole(s)
-    if (r.role === 'advice') held.push({ at, part: s.part, ...heldWords(s, r, cover), ahead: r.ahead === true })
+    if (r.role === 'advice') held.push({ at, part: s.part, ...heldWords(s, r, cover), ahead: r.ahead === true, marks: { note: s.note, warn: s.warn } })
     else if (r.advice !== undefined && r.action !== undefined) {
       // the act is the step's words; a story tail leaves the note and stays on its page lines
       const split = withoutStory(r.advice, cover())
@@ -460,7 +488,9 @@ export function foldAdvice(steps: readonly QuestStep[], notes: ReadonlyMap<strin
       continue
     }
     const now = out.get(home) ?? home
-    if (h.words !== '') out.set(home, { ...now, note: joinNotes(now.note, h.words) })
+    // the line's words, then its own note and danger (2026-12-15: Beguile Plants' "Sarnak Fort is a heavily camped
+    // location" went with its advice line, on no node)
+    if (h.words !== '' || hasWordMarks(h.marks)) out.set(home, { ...now, ...joinWordMarks(joinWordMarks(now, { note: h.words }), h.marks) })
     const lines = outNotes.get(s.id)
     if (lines) {
       addLines(outNotes, home.id, lines)
@@ -469,5 +499,21 @@ export function foldAdvice(steps: readonly QuestStep[], notes: ReadonlyMap<strin
     if (h.dropped !== undefined) addLines(outNotes, home.id, [h.dropped])
   }
   const sorted = [...out.keys()].sort((a, b) => a.order - b.order).map((s) => out.get(s) ?? s)
-  return { steps: withProseAdvice(sorted, outNotes), notes: outNotes }
+  return { steps: withGateMarks(withProseAdvice(sorted, outNotes)), notes: outNotes }
+}
+
+/** A faction gate step's own note and danger onto the step a note rides on after it (`proseHome`): its node is the
+ *  shared gate, which says neither (2026-12-15: Shadow Knight Epic's "DO NOT HAND IN ITEMS W/O indifferent status or
+ *  better" was on no node). Said on that ONE step, so the gate step keeps neither. */
+function withGateMarks(steps: QuestStep[]): QuestStep[] {
+  const out = [...steps]
+  out.forEach((s, at) => {
+    if (stepNodeKind(s) !== 'gate' || !hasWordMarks(s)) return
+    const home = proseHome(out, at)
+    if (home < 0) return
+    const { note: _note, warn: _warn, ...gate } = s
+    out[at] = gate
+    out[home] = { ...out[home], ...joinWordMarks(s, out[home]) }
+  })
+  return out
 }

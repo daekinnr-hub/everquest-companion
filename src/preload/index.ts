@@ -4,6 +4,7 @@ import { windowsApi } from './windows'
 import { plannerApi } from './planner'
 import { achievementsApi } from './achievements'
 import { spellTableReportApi } from './spellTableReport'
+import { classPoolsApi } from './classPools'
 import { rosterApi } from './roster'
 import { soundsBridge } from './sounds'
 // "What IS this" — the spell/item/mob lookups, split out at the 400-line ceiling (preload/knowledge.ts).
@@ -23,7 +24,6 @@ import type {
   FeedReport,
   FiredAlert,
   ItemKnowledge,
-  LogLine,
   LogSwitchNudge,
   LootEvent,
   MobKnowledge,
@@ -80,12 +80,14 @@ import { dropObsBridge } from './dropObs'
 import { wikiPublishBridge } from './wikiPublish'
 import { wikiDropsBridge } from './wikiDrops'
 import { lootFrameBridge } from './lootFrame'
+import { moteScreenBridge } from './moteScreen'
 import { listenModuleChanged } from './moduleCursors'
 import { questProgressBridge } from './questProgress'
 import { gapsCharactersBridge } from './gapsCharacters'
 import { macrosBridge } from './macros'
 import { presencePrefsBridge } from './presencePrefs'
 import { respawnBridge } from './respawn'
+import { zoneLootBridge } from './zoneLoot'
 import { alertFiresBridge } from './alertFires'
 import { updatesBridge } from './updates'
 // The main window's text size (JOS-123), split out for the same file-mass reason. Its shapes are
@@ -93,6 +95,10 @@ import { updatesBridge } from './updates'
 import { uiScaleBridge } from './uiScale'
 // …and the Overview's card layout (./overviewLayout.ts), likewise.
 import { overviewLayoutBridge } from './overviewLayout'
+// …and the Raid Targets notepad (./raidNotes.ts), likewise.
+import { raidNotesBridge } from './raidNotes'
+import { crawlMarksBridge } from './crawlMarks'
+import { loadoutGearBridge } from './loadoutGear'
 // …and the overlay-snapping preference (./overlaySnap.ts), likewise (JOS-217).
 import { overlaySnapBridge } from './overlaySnap'
 // The dev-only restart button's one method (JOS-61), split out for the same file-mass reason.
@@ -114,7 +120,7 @@ export interface ShareSaveResult {
   error?: string
 }
 
-export type { CharacterRef, EqConfig, EqConfigResult, LogLine, LogSwitchNudge, LootEvent, ProgressState }
+export type { CharacterRef, EqConfig, EqConfigResult, LogSwitchNudge, LootEvent, ProgressState }
 export type { ModuleChanged, ModuleSnapshot }
 export type { AlertDef, AlertPrefs, SoundData, SoundPack, SpellCatalog, ItemKnowledge, MobKnowledge }
 export type { UserSound, UserSoundImportResult, UserSoundRemoveResult }
@@ -207,15 +213,24 @@ const api = {
   ...wikiPublishBridge,
   ...wikiDropsBridge,
   ...lootFrameBridge,
+  ...moteScreenBridge,
   ...questProgressBridge,
   ...gapsCharactersBridge,
   ...macrosBridge,
   ...respawnBridge,
+  // One zone's Zone & loot pack, for the Overview's Dungeon Crawl rares (the overlay's own ask, ./zoneLoot.ts).
+  getZoneLoot: zoneLootBridge.getZoneLoot,
   ...alertFiresBridge,
   // …and the main window's text size (./uiScale.ts), likewise.
   ...uiScaleBridge,
   // …and the Overview's card layout (./overviewLayout.ts), likewise.
   ...overviewLayoutBridge,
+  // …and the Raid Targets notepad (./raidNotes.ts).
+  ...raidNotesBridge,
+  // …and the Dungeon Crawl 100% marks (./crawlMarks.ts).
+  ...crawlMarksBridge,
+  // …and what each class loadout has equipped (./loadoutGear.ts).
+  ...loadoutGearBridge,
   // …and the overlay-snapping switch (./overlaySnap.ts), likewise.
   ...overlaySnapBridge,
   // …and `restartApp` (./dev.ts), whose handler refuses in a packaged build.
@@ -369,6 +384,8 @@ const api = {
   ...achievementsApi,
   // Where the client's spell table stands, for the Spells tab's notice (preload/spellTableReport.ts).
   ...spellTableReportApi,
+  // A class's HP and mana at a level, from the install's basedata.txt (preload/classPools.ts).
+  ...classPoolsApi,
 
   // ---- character sheet (JOS-45) ----
   /** The armory grid, the gear sum and the carry-all ledger for the active character, from their

@@ -3,59 +3,6 @@
   "models": [
     "haiku"
   ],
-  "note": "Tacar's walkthrough line names no zone; Felwithe comes from the infobox link.",
-  "override": {
-    "steps": [
-      {
-        "id": "cc7df003",
-        "kind": "talk",
-        "npc": "Tacar Tissleplay",
-        "order": 0,
-        "part": "Walkthrough",
-        "receives": [
-          "A Bardic Letter (Kelethin)"
-        ],
-        "say": "I will deliver mail to Kelethin",
-        "text": "Ask Tacar Tissleplay to deliver mail to Kelethin; receive A Bardic Letter (Kelethin)",
-        "zone": "Felwithe"
-      },
-      {
-        "factions": [
-          {
-            "faction": "League of Antonican Bards",
-            "up": true
-          },
-          {
-            "faction": "Knights of Truth",
-            "up": true
-          },
-          {
-            "faction": "Guards of Qeynos",
-            "up": true
-          },
-          {
-            "faction": "Ring of Scale",
-            "up": false
-          },
-          {
-            "faction": "Mayong Mistmoore (Faction)",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "A Bardic Letter (Kelethin)"
-          }
-        ],
-        "id": "957a2657",
-        "kind": "give",
-        "npc": "Jakum Webdancer",
-        "order": 1,
-        "text": "Give A Bardic Letter (Kelethin) to Jakum Webdancer",
-        "zone": "Kelethin"
-      }
-    ]
-  },
   "page": "Going Postal (Felwithe to Kelethin)",
   "pageRev": 31789,
   "pageid": 15870,
@@ -125,14 +72,7 @@
     ],
     "wikiFix": "Add a Checklist section: talk to Tacar Tissleplay in Felwithe for A Bardic Letter (Kelethin); hand it to Jakum Webdancer in Kelethin; and name the zone in Tacar's location line."
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "8bafa0c990c6",
-  "validation": {
-    "ok": true,
-    "unmatched": [],
-    "unresolved": []
-  },
-  "verdict": "override",
-  "wikiFix": "Add a Checklist section: talk to Tacar Tissleplay in Felwithe for A Bardic Letter (Kelethin); hand it to Jakum Webdancer in Kelethin; and name the zone in Tacar's location line."
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f92f907e4255",
+  "verdict": "agrees"
 }

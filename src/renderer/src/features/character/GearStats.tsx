@@ -21,7 +21,7 @@
 
 import type { JSX } from 'react'
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material'
-import type { GearStat, GearTotals } from '@shared/characterSheet'
+import type { GearStat, GearTotals, WornEffectRow } from '@shared/characterSheet'
 
 const signed = (n: number): string => (n > 0 ? `+${String(n)}` : String(n))
 
@@ -49,6 +49,26 @@ function StatRows({ rows }: { rows: readonly GearStat[] }): JSX.Element | null {
   )
 }
 
+const WORN_STATE: Readonly<Record<WornEffectRow['state'], string>> = {
+  counted: '',
+  repeat: ' (another item gives the same effect: counted once)',
+  unknown: ' (effect not known, counts nothing)'
+}
+
+/** The worn effects whose stats are in the totals above (owner, 2026-12-14), one line per worn item. */
+function WornEffects({ rows }: { rows: readonly WornEffectRow[] }): JSX.Element | null {
+  if (rows.length === 0) return null
+  return (
+    <Box sx={{ mt: 0.75 }} data-testid="character-worn-effects">
+      {rows.map((r) => (
+        <Typography key={`${r.item}|${r.name}`} variant="caption" component="div" sx={{ color: r.state === 'counted' ? 'text.secondary' : 'text.disabled' }}>
+          {`Worn: ${r.name}${r.text === '' ? '' : ` ${r.text}`} · ${r.item}${r.exaltation === undefined ? '' : ` (${r.exaltation} exaltation)`}${WORN_STATE[r.state]}`}
+        </Typography>
+      ))}
+    </Box>
+  )
+}
+
 export default function GearStats({ totals }: { totals: GearTotals }): JSX.Element {
   return (
     <Paper variant="outlined" sx={{ p: 1.25 }} data-testid="character-gear-stats">
@@ -69,6 +89,8 @@ export default function GearStats({ totals }: { totals: GearTotals }): JSX.Eleme
           </Box>
         )}
       </Box>
+
+      <WornEffects rows={totals.worn ?? []} />
 
       {/* A count, not a caveat: it says how much of your gear these numbers actually cover. */}
       <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', mt: 0.75 }}>

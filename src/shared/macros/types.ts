@@ -2,6 +2,7 @@
 // GameMacro is one slot as the game's character file holds it.
 
 import type { FileBackups } from './backups'
+import type { HotbarEntry } from './hotbarEntries'
 import type { Unsavable } from './unsavable'
 
 /** One macro in the app's library. `lines` is positional (index 0 is Line1), trailing blanks cut. */
@@ -64,6 +65,8 @@ export type HotbarSlots = Record<string, number>
 export interface CharacterFileMacros extends CharacterFile {
   macros: GameMacro[]
   hotbars: HotbarSlots
+  /** Every hotbar button the file holds, decoded as far as measured (hotbarEntries.ts). Read only. */
+  hotbarButtons: HotbarEntry[]
   mtimeMs: number
   /** What the file's bytes were when read; a send passes it back so a changed file is refused. */
   stamp: string

@@ -71,8 +71,10 @@ const KIND_RANK: Readonly<Record<ProcKind, number>> = { damage: 0, boost: 0, deb
 const UNKNOWN: ProcWorth = { kind: 'unknown', value: 0, text: '' }
 
 /** The scale for these pets and their items: the pet level, and damage per main-hand round over the delay. */
-export function procScale(level: number | null, ctx: PetScoreContext, delays: readonly number[], placed: readonly Placed[]): ProcScale {
-  const tenths = delays.length ? delays.reduce((a, b) => a + b, 0) / delays.length : DEFAULT_DELAY
+export function procScale(level: number | null, ctx: PetScoreContext, delays: readonly (number | null)[], placed: readonly Placed[]): ProcScale {
+  // A pet whose delay no source states (the epic pet, null) is left out of the average.
+  const known = delays.filter((d): d is number => d !== null)
+  const tenths = known.length ? known.reduce((a, b) => a + b, 0) / known.length : DEFAULT_DELAY
   return { level: level ?? DEFAULT_LEVEL, hitPerSec: (bareRound(ctx) + damageValue(placed, ctx)) / (tenths / 10) }
 }
 

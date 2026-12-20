@@ -71,6 +71,11 @@ export interface ParsedQuestPage extends QuestTopTable {
 }
 
 const TOP_TABLE_RE = /\{\|[^\n]*questTopTable[^\n]*\n([\s\S]*?)\n\|\}/i
+/** Whether the page opens a quest's `{| class="questTopTable"` header block (deltaQuests.ts: a quest page the wiki files
+ *  in no quest category, such as Claw of the Spiritual Elder Quest on 2026-12-18). */
+export const hasQuestTopTable = (wikitext: string): boolean => TOP_TABLE_RE.test(wikitext)
+/** `Beastlord Epic Quest`: a class's epic, its class in the title. */
+export const EPIC_PAGE_RE = /^(.+) Epic Quest$/
 const NAMESPACED = /^(file|image|category|template|help|user|special|talk|media|mediawiki)\s*:/i
 /** `{{:UNKNOWN}}`-style boxes an editor left where the item is not yet known. */
 const PLACEHOLDER = /^(unknown|none|n\/?a|tbd)$/i
@@ -86,6 +91,36 @@ export function stripMarkup(v: string): string {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+const BOLD_LINE_RE = /^\s*'''([^']+(?:'{1,2}[^']+)*)'''\s*(?:\([^)]*\))?\s*(?:<br\s*\/?>)?\s*$/i
+const ITALIC_LINE_RE = /^\s*''(?!')((?:(?!'').)+)''\s*(?:\([^)]*\))?\s*(?:<br\s*\/?>)?\s*$/i
+
+/** A line set in bold whole, `'''Hand in three [[Fire Beetle Eye]]s.'''`: its text, else undefined. */
+export function boldLine(line: string): string | undefined {
+  return BOLD_LINE_RE.exec(line)?.[1]
+}
+
+/** A line set in italics whole, `''Hand [[Vira]] the [[Star Ruby]].''`: its text, else undefined. Not a bold line. */
+export function italicLine(line: string): string | undefined {
+  return ITALIC_LINE_RE.exec(line)?.[1]
+}
+
+/** A line an editor set apart whole, bold or italic (an instruction line, audit B4 2026-12-11): its text, else undefined. */
+export function setApartLine(line: string): string | undefined {
+  return boldLine(line) ?? italicLine(line)
+}
+
+/**
+ * A sentence of advice about a count or a cost, never an instruction, however whole its hand-in reads
+ * (`Although ...; handing [[Captain Rohand]] roughly 20 [[Brandy]] ...`: no step of 20 Brandy).
+ */
+export const ESTIMATE_RE = /\b(?:bear in mind|roughly)\b/i
+/**
+ * A sentence of advice, not an act to read: a condition or an estimate (audit B4). A whole hand-in by
+ * its links under an "if" stays one (`If you hand his [[Barbarian Head]] to Jras Solsier, ...`); only
+ * an estimate (`ESTIMATE_RE`) is dropped there.
+ */
+export const TIP_RE = new RegExp(String.raw`\bif\b|${ESTIMATE_RE.source}`, 'i')
 
 /** Every `[[Target]]` / `[[Target|Label]]` TARGET in `text` (namespaced links skipped). */
 export function linkTargets(text: string): string[] {
@@ -276,12 +311,15 @@ function isSectionHub(top: QuestTopTable | null, wikitext: string): boolean {
  * RUN_TOGETHER_RE for the ones left out); bold around the link or the verb; `the` before the
  * link. Groups: 1 `Your`, 2 link target, 3 link label, 4 plain name, 5 what stands between the
  * name and the verb, 6 better/worse, 7 the adjusted-by number, 8 capped better/worse.
+ *
+ * `as been adjusted` reads as `has been adjusted` (2026-12-09, Bone Chips Field of Bone: "Your faction standing with
+ * [[Legion of Cabilis]] as been adjusted by 5.", five lines): a one-word slip a paste of the game's line can carry too.
  */
 const FACTION_HIT_RE = new RegExp(
   String.raw`(\byour?\s+)?faction(?: standings?)? (?:with|for) ` +
     String.raw`(?:(?:the\s+)?'*\[\[\s*([^\]|]+?)\s*(?:\|([^\]]*))?\]\]|'*([A-Za-z][A-Za-z0-9 '\x60-]{1,39}?))` +
     String.raw`'*\s*(\([^)\n]*\)\s*|<span[^>]*>[^<]*<\/span>\s*)?'*` +
-    String.raw`(?:(?:has\s+)?(?:got(?:ten)?|gets)\s+'*(better|worse)|(?:has been|was)\s+adjusted\s+by\s*\(?\s*([+-]?\d+)\s*\)?|could not possibly get any (better|worse))`,
+    String.raw`(?:(?:has\s+)?(?:got(?:ten)?|gets)\s+'*(better|worse)|(?:h?as been|was)\s+adjusted\s+by\s*\(?\s*([+-]?\d+)\s*\)?|could not possibly get any (better|worse))`,
   'gi'
 )
 
@@ -459,6 +497,17 @@ export function parseFactionHits(wikitext: string): QuestFactionHit[] {
   return [...byName.values()]
 }
 
+/** The class an epic page's own title names, for a page with no header table to state it. */
+function epicClass(page: string): string[] {
+  const m = EPIC_PAGE_RE.exec(page)
+  return m === null ? [] : [m[1]]
+}
+
+/** "The Purple Headband is the highest headband you need to obtain for the [[Robe of the Lost Circle]].": the link is what
+ *  this quest's reward goes INTO, on another page, not something the quest takes in (2026-12-16: the robe's card said it
+ *  was used in Monk Headband Quests and Monk Sash Quests, "gives White Headband", and the Monk Epic offered both as Next). */
+const WHAT_IT_IS_FOR = /(\byou need to (?:obtain|get|have|earn) for (?:the )?)\[\[[^\]]*\]\]/gi
+
 /**
  * Parse one quest page. `isItem(title)` decides whether a prose link names an item page
  * (built from the wiki's item-title set); without it every link would be kept, dragging
@@ -492,9 +541,10 @@ export function parseQuestPage(
   // Required/turn-in items: item references anywhere OUTSIDE the Reward section. Unlike the
   // Reward section (which only ever holds item boxes), the body transcludes mob/zone boxes
   // too, so BOTH links and transclusions go through the item filter here.
+  const asked = bodyText.replace(WHAT_IT_IS_FOR, '$1')
   const requiredItems = dedupe([
-    ...transclusionTargets(bodyText).filter(isItem),
-    ...linkTargets(bodyText).filter(isItem)
+    ...transclusionTargets(asked).filter(isItem),
+    ...linkTargets(asked).filter(isItem)
   ]).filter((n) => !rewardKeys.has(titleKey(n)))
 
   return {
@@ -504,7 +554,7 @@ export function parseQuestPage(
     giver: top?.giver,
     minLevel: top?.minLevel,
     minLevelText: top?.minLevelText,
-    classes: top?.classes ?? [],
+    classes: top?.classes ?? epicClass(page),
     relatedZones: top?.relatedZones ?? [],
     relatedNpcs: top?.relatedNpcs ?? [],
     rewards,

@@ -37,6 +37,7 @@
 
 import type { ClassAbbr } from './classCombo'
 import type { UnlockRow, UnlockSpell } from './levelUnlocks'
+import { spellLevelWords } from './spellRankLevel'
 import {
   compileSpellQuery,
   matchedClassLevels,
@@ -93,13 +94,14 @@ export function unlockSearchSurface(spell: UnlockSpell): SearchableSpell {
  * `CLR 24 · PAL 30` chips off the same fold (JOS-450).
  */
 export function foldClassLevels(pairs: readonly SearchClassLevel[]): SearchClassLevel[] {
-  const lowest = new Map<ClassAbbr, number>()
+  const lowest = new Map<ClassAbbr, SearchClassLevel>()
   for (const p of pairs) {
     const seen = lowest.get(p.cls)
-    if (seen === undefined || p.level < seen) lowest.set(p.cls, p.level)
+    if (seen === undefined || p.level < seen.level) lowest.set(p.cls, p)
   }
-  return [...lowest]
-    .map(([cls, level]) => ({ cls, level }))
+  // The stated level rides along when a rank lowered the pair (`spellRankLevel.ts`), for the chips.
+  return [...lowest.values()]
+    .map((p): SearchClassLevel => (p.baseLevel === undefined ? { cls: p.cls, level: p.level } : { cls: p.cls, level: p.level, baseLevel: p.baseLevel }))
     .sort((a, b) => a.level - b.level || a.cls.localeCompare(b.cls))
 }
 
@@ -184,7 +186,8 @@ export function searchUnlockSpells(
   return { rows: rows.slice(0, cap), matched: rows.length, hidden: Math.max(0, rows.length - cap) }
 }
 
-/** The class-level chip label — `CLR 24`, the one spelling both the chips and the tests use. */
+/** The class-level chip label — `CLR 24`, the one spelling both the chips and the tests use; `CLR 24 (22)`
+ *  when the player's rank lowered it (Rulers of Kunark, `spellRankLevel.ts spellLevelWords`). */
 export function classLevelLabel(pair: SearchClassLevel): string {
-  return `${pair.cls} ${String(pair.level)}`
+  return `${pair.cls} ${spellLevelWords(pair)}`
 }

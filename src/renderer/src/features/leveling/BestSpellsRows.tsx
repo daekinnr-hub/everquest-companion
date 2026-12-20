@@ -24,6 +24,7 @@ import {
 import type { ObservedSpellRanksSnap } from '@shared/spellRanks'
 import { Tooltip } from '../../lib/Tooltip'
 import { SpellTooltip } from '../../lib/SpellCard'
+import { GainLevelText } from '../../lib/SpellLevelText'
 import { NONE } from './rangeStatsRows'
 import { RankChip } from './UnlockList'
 
@@ -172,7 +173,7 @@ export const SpellRow = memo(function SpellRow({
               </Typography>
             </SpellTooltip>
             <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: 9.5 }} noWrap>
-              L{row.gainedAt}
+              L<GainLevelText gain={row} />
             </Typography>
             {row.onlyHits !== undefined && (
               <Typography

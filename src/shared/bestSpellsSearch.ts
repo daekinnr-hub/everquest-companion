@@ -71,6 +71,7 @@ import {
   type SpellSearchToken
 } from './spellSearch'
 import { foldClassLevels, matchingSpells, type FoldedSpellMatch } from './unlockSearch'
+import { lowestGain, type GainLevels } from './spellRankLevel'
 
 /**
  * Most result rows the panel mounts at once.
@@ -137,7 +138,7 @@ export interface BestSpellSearchAsk {
   sort: BestSpellSort
   /** JOS-446's observed-rank map. Null before hydration, which is base. */
   observed?: ObservedSpellRanksSnap | null
-  /** the panel's simulate slider, 0..10. Every row reads at `max(observed, this)`. */
+  /** the panel's simulate slider, 0..10 (11 from Rulers of Kunark). Every row reads at `max(observed, this)`. */
   simulate?: number
   /**
    * THE FOCUS EFFECTS THE READER IS WEARING (JOS-452), threaded through for the same reason the
@@ -199,9 +200,9 @@ function readingOf(spell: UnlockSpell, ask: BestSpellSearchAsk, gainedAt: number
  * game gets it at — because that is the honest answer to "when does this exist", and the chips
  * beside it name which class that is.
  */
-function gainLevelOf(owned: { gainedAt: number } | null, levels: readonly SearchClassLevel[]): number {
-  if (owned) return owned.gainedAt
-  return levels.length > 0 ? Math.min(...levels.map((p) => p.level)) : 0
+function gainLevelOf(owned: GainLevels | null, levels: readonly SearchClassLevel[]): GainLevels {
+  if (owned) return owned.loweredAt === undefined ? { gainedAt: owned.gainedAt } : { gainedAt: owned.gainedAt, loweredAt: owned.loweredAt }
+  return lowestGain(levels)
 }
 
 /** One matched spell as a result row, or null when this tab cannot read it. */
@@ -210,12 +211,12 @@ function searchRow(found: FoldedSpellMatch, ask: BestSpellSearchAsk, want: Reado
   // focus's `Limit Max Level` is tested against, and those two must be one number.
   const levels = foldClassLevels(found.pairs)
   const owned = ownedBy(found.spell, want, ask.level)
-  const gainedAt = gainLevelOf(owned, levels)
-  const reading = readingOf(found.spell, ask, gainedAt)
+  const gain = gainLevelOf(owned, levels)
+  const reading = readingOf(found.spell, ask, gain.gainedAt)
   if (!reading) return null
   return {
     name: found.spell.name,
-    gainedAt,
+    ...gain,
     classes: owned?.classes ?? [],
     mana: catalogMana(found.spell),
     metrics: reading.metrics,

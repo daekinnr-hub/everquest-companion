@@ -21,6 +21,7 @@
 
 import { settingsStore } from './store'
 import { normalizeBuffAllowPrefs, type BuffAllowPrefs } from '../shared/buffAllow'
+import { mergeCastOn, normalizeCastOnStore, type CastOnMap } from '../shared/buffCastOn'
 
 /** The allow-list, defaulted. Never throws, never returns a partial. */
 export function getBuffAllowPrefs(): BuffAllowPrefs {
@@ -37,4 +38,24 @@ export function setBuffAllowPrefs(next: unknown): BuffAllowPrefs {
   const clean = normalizeBuffAllowPrefs(next)
   settingsStore.set('buffAllow', clean)
   return clean
+}
+
+/**
+ * WHERE EACH CHECKED BUFF WAS LAST CAST, for one character (owner 2026-12-17; shared/buffCastOn.ts).
+ * The same store as the overlay options above, its own key, filed by main's `characterId`.
+ */
+export function getBuffCastOn(charId: string): CastOnMap {
+  return normalizeCastOnStore(settingsStore.get('buffCastOn'))[charId] ?? {}
+}
+
+/** Merge newer casts into one character's memory; writes (and says `moved`) only when it moved. */
+export function noteBuffCastOn(charId: string, notes: unknown): { map: CastOnMap; moved: boolean } {
+  const all = normalizeCastOnStore(settingsStore.get('buffCastOn'))
+  const prev = all[charId] ?? {}
+  const next = mergeCastOn(prev, notes)
+  if (next === prev) return { map: prev, moved: false }
+  // Re-filed last, so the bound on characters drops the longest-unplayed one first.
+  const { [charId]: _old, ...rest } = all
+  settingsStore.set('buffCastOn', normalizeCastOnStore({ ...rest, [charId]: next }))
+  return { map: next, moved: true }
 }

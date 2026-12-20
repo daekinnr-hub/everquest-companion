@@ -2,8 +2,7 @@
   "by": "ai",
   "minor": [
     "the no-step fallback draws it: a step the rules lack: talk Groflah Steadirt (\"Find Groflah Steadirt at the Seafarers Roost (he spawns abou\")",
-    "the no-step fallback draws it: a step the rules lack: give Groflah Steadirt [Tumpy Tonic] (\"Give a Tumpy Tonic to Groflah Steadirt\")",
-    "the hand-ins the fallback draws: hand-in Tumpy Tonic the rules lack"
+    "the no-step fallback draws it: a step the rules lack: give Groflah Steadirt [Tumpy Tonic] (\"Give a Tumpy Tonic to Groflah Steadirt\")"
   ],
   "models": [
     "haiku"
@@ -76,8 +75,8 @@
     ],
     "wikiFix": "Add a Checklist line stating how to get a Tumpy Tonic (brewing recipe or vendor) and how many the quest takes."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "56df90aec6d6",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "9b1286a3a596",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

@@ -1,43 +1,40 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The zone of the pixie tricksters is not named; the page lists Greater Faydark and Lesser Faydark as related zones. The reward is 'long forgotten equipment' and no item is named.",
+  "note": "The pouch is filled with 6 Pixie Dust looted from a pixie trickster, combined, and returned to Ran Sunfire; the parser kept only the first step. The page's two says are separate: the pouch comes after 'I will exterminate the pixies'. The reward is only 'long forgotten equipment'.",
   "override": {
     "steps": [
       {
-        "id": "67f01206",
+        "id": "853abb0f",
         "kind": "talk",
-        "note": "in the Faydark's Champions (Ranger) Guild Hall",
         "npc": "Ran Sunfire",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Empty Pouch"
         ],
-        "say": "What pixie tricksters. I will exterminate the pixies",
-        "text": "Talk to Ran Sunfire and say you will exterminate the pixies",
+        "say": "I will exterminate the pixies",
+        "text": "Say \"I will exterminate the pixies\" to Ran Sunfire",
         "zone": "Kelethin"
       },
       {
-        "id": "fb601df9",
+        "id": "0e8719a4",
         "kind": "loot",
-        "needs": [
-          {
-            "count": 6,
-            "item": "Pixie Dust"
-          }
-        ],
         "note": "Search for the weak ones for now.",
         "npc": "a pixie trickster",
         "order": 1,
-        "part": "Walkthrough",
+        "receives": [
+          "Pixie Dust"
+        ],
         "text": "Loot 6 unstacked Pixie Dust from pixie tricksters",
         "warn": "Careful, small though they may be, many are quite strong."
       },
       {
-        "gives": [
+        "id": "f79f366d",
+        "kind": "craft",
+        "needs": [
           {
             "item": "Empty Pouch"
           },
@@ -46,11 +43,7 @@
             "item": "Pixie Dust"
           }
         ],
-        "id": "63695a90",
-        "kind": "craft",
-        "note": "a six slot, tiny capacity container",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Pouch of Pixie Dust"
         ],
@@ -84,12 +77,10 @@
             "item": "Pouch of Pixie Dust"
           }
         ],
-        "id": "9d418e31",
+        "id": "09471e24",
         "kind": "give",
-        "note": "You receive 6 copper pieces.",
         "npc": "Ran Sunfire",
         "order": 3,
-        "part": "Walkthrough",
         "text": "Return the Pouch of Pixie Dust to Ran Sunfire",
         "zone": "Kelethin"
       }
@@ -200,11 +191,11 @@
     "wikiFix": "Name the reward items in the reward line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "a48fd080e294",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "699ae91b6884",
   "signals": [
     "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -212,5 +203,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Name the reward items in the reward line."
+  "wikiFix": "Add a Checklist section: Say \"I will exterminate the pixies\" to [[Ran Sunfire]] (to receive [[Empty Pouch]]); Loot 6 [[Pixie Dust]] from [[a pixie trickster]]; Combine in [[Empty Pouch]] (to receive [[Pouch of Pixie Dust]]); Give [[Pouch of Pixie Dust]] to [[Ran Sunfire]]. Name the reward items."
 }

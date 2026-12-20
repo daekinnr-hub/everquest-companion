@@ -31,11 +31,11 @@
 //!   quantity, as is a count before "for" (`Bone Chips 1000 for 10k`).
 //! * a trade (WTT) is a barter: its numbers count the other thing, so it never carries a price.
 
+pub use super::bazaar_index::ItemIndex;
 use super::bazaar_words::{
-    bare_at, loose, mark_guesses, no_word, price_at, re, tokens, unglued, Tok, AFTER_BARE_PRICE,
+    bare_at, mark_guesses, no_word, price_at, re, tokens, unglued, Tok, AFTER_BARE_PRICE,
 };
 use regex::Regex;
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 #[derive(
@@ -93,54 +93,6 @@ impl Offer {
     }
 }
 
-/// Item names keyed by [`loose`] spelling.
-#[derive(Default)]
-pub struct ItemIndex {
-    names: HashMap<String, String>,
-    max_words: usize,
-}
-
-impl ItemIndex {
-    pub fn new(names: impl IntoIterator<Item = String>) -> Self {
-        let mut ix = ItemIndex::default();
-        for name in names {
-            // Also as the chat's tokens spell it once a glued link is split (`Mc Vaxius`).
-            for key in [loose(&name), loose(&unglued(&name))] {
-                if key.len() < 3 {
-                    continue;
-                }
-                ix.max_words = ix.max_words.max(key.split(' ').count());
-                // Two pages one hyphen apart are one item; the game writes the hyphen
-                // ("Slime Blood of Cazic-Thule"), and so do rows an archive already holds.
-                let kept = ix.names.entry(key).or_insert_with(|| name.clone());
-                if !kept.contains('-') && name.contains('-') {
-                    kept.clone_from(&name);
-                }
-            }
-        }
-        ix
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.names.is_empty()
-    }
-
-    /// The name a phrase spells, allowing a plural `s` and a leading article.
-    fn get(&self, phrase: &str) -> Option<&String> {
-        let unplural = phrase.strip_suffix('s').unwrap_or(phrase);
-        let plural = format!("{phrase}s");
-        let bare = ["a ", "an ", "the "]
-            .iter()
-            .find_map(|a| phrase.strip_prefix(a))
-            .unwrap_or(phrase);
-        self.names
-            .get(phrase)
-            .or_else(|| self.names.get(unplural))
-            .or_else(|| self.names.get(&plural).filter(|_| phrase.contains(' ')))
-            .or_else(|| self.names.get(bare))
-    }
-}
-
 const SEPARATORS: &[&str] = &["|", "/", ",", ";", ":", "!", "-", "(", ")"];
 const FILLERS: &[&str] = &[
     "a", "an", "the", "my", "some", "few", "any", "your", "of", "for", "and", "or", "&",
@@ -163,6 +115,8 @@ struct Parser<'a> {
     last: Option<usize>,
     /// May an item name start here.
     fresh: bool,
+    /// May one start anywhere: the message's words already say what it does ([`parse_spoken`]).
+    anywhere: bool,
     /// The price on `last` was stated after it, so a tier that follows starts the next tier's offer.
     priced_here: bool,
     /// The offer in `out` a price was last stated on, and the token just past that price.
@@ -217,7 +171,7 @@ impl<'a> Parser<'a> {
     }
 
     fn try_item(&mut self, i: usize, dir: Dir) -> Option<usize> {
-        if !self.fresh {
+        if !self.fresh && !self.anywhere && !self.at_scroll(i) {
             return None;
         }
         let (item, used) = self.item_at(i)?;
@@ -241,6 +195,12 @@ impl<'a> Parser<'a> {
         self.starts.push(i);
         self.last = Some(self.out.len() - 1);
         Some(i + used)
+    }
+
+    /// `Spell:` or `Song:` starts a name wherever it stands ("WTS a nice Spell: Torpor").
+    fn at_scroll(&self, i: usize) -> bool {
+        matches!(self.t[i].n.as_str(), "spell" | "song")
+            && self.t.get(i + 1).is_some_and(|x| x.raw == ":")
     }
 
     /// "Book of Scale for Fiery Avenger 5k", "jewelry kit for White Dragonscale Cloak": an item after
@@ -521,11 +481,22 @@ impl<'a> Parser<'a> {
 /// Every offer in one chat message. Empty when it does not open with a direction. `tier_cap` is the
 /// item tier cap on the line's own day (`bazaar_words::item_tier_cap`): +10, then +11 from Kunark.
 pub fn parse_trade(msg: &str, ix: &ItemIndex, tier_cap: u32) -> Vec<Offer> {
-    let whole = parse_tokens(tokens(msg, false, tier_cap), ix);
+    parse(msg, ix, tier_cap, None)
+}
+
+/// The same reading of a message whose words already said it offers what it names ("free", "anyone
+/// need"), so it needs no direction and a name may start anywhere. Every offer is a [`Dir::Sell`]
+/// unless the message turns to another direction.
+pub fn parse_spoken(msg: &str, ix: &ItemIndex, tier_cap: u32) -> Vec<Offer> {
+    parse(msg, ix, tier_cap, Some(Dir::Sell))
+}
+
+fn parse(msg: &str, ix: &ItemIndex, tier_cap: u32, dir: Option<Dir>) -> Vec<Offer> {
+    let whole = parse_tokens(tokens(msg, false, tier_cap), ix, dir);
     // Two item links pasted back to back ("Stonemelder's BandFleeting Quiver") read apart, kept
     // only when that finds more; "StoneMelders Band" is one item either way.
     if !unglued(msg).eq(msg) {
-        let apart = parse_tokens(tokens(msg, true, tier_cap), ix);
+        let apart = parse_tokens(tokens(msg, true, tier_cap), ix, dir);
         if apart.len() > whole.len() {
             return apart;
         }
@@ -533,19 +504,20 @@ pub fn parse_trade(msg: &str, ix: &ItemIndex, tier_cap: u32) -> Vec<Offer> {
     whole
 }
 
-fn parse_tokens(t: Vec<Tok>, ix: &ItemIndex) -> Vec<Offer> {
+fn parse_tokens(t: Vec<Tok>, ix: &ItemIndex, dir: Option<Dir>) -> Vec<Offer> {
     let mut p = Parser {
         t,
         ix,
         out: Vec::new(),
         starts: Vec::new(),
-        dir: None,
+        dir,
         lead_price: None,
         lead_once: false,
         lead_bare: false,
         pending_qty: None,
         last: None,
         fresh: true,
+        anywhere: dir.is_some(),
         priced_here: false,
         price_end: None,
     };

@@ -14,6 +14,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { PROTOCOL_VERSION } from '../src/shared/dataServer/protocol.generated'
 import {
   ENGINE_ANNOUNCE_TIMEOUT_MS,
   ENGINE_HEALTH_INTERVAL_MS,
@@ -231,7 +232,7 @@ test('READY HANDS THE CLIENT A PORT AND THE LAUNCH’S OWN TOKEN — after the r
   assert.equal(ready.port, 51413)
   assert.equal(ready.pid, child.pid)
   assert.equal(ready.token, h.tokens[0], 'the token handed out is THIS launch’s, not a second mint')
-  assert.equal(ready.protocolVersion, 1)
+  assert.equal(ready.protocolVersion, PROTOCOL_VERSION)
   assert.equal(ready.engineVersion, '0.0.0-scripted')
   assert.equal(ready.epoch, 1, 'the generation the engine reported, before any attach of ours')
   // The dev log must read cause-then-consequence: whatever the client does is caused by ready.

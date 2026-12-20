@@ -45,7 +45,7 @@ test('`tailCharacter` GOES THROUGH THE SEAM, and calls neither half beside it', 
     .replace(/\r\n/g, '\n')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/.*$/gm, '$1')
-  const start = source.indexOf('export async function tailCharacter(ref: CharacterRef): Promise<boolean> {')
+  const start = source.indexOf('export async function tailCharacter(picked: CharacterRef): Promise<boolean> {')
   assert.ok(start >= 0, 'tailCharacter is gone')
   const tail = source.slice(start, source.indexOf('\n}', start))
   assert.match(tail, /const store = \(\): void => \{\s*batchStore\(\(\) => \{\s*attachCharacter\(ref\)/)

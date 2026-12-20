@@ -33,7 +33,7 @@ import { dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { parseWikiRespawn, type WikiRespawn, type WikiRespawnData } from '../src/shared/respawnWiki'
 import type { MobData } from '../src/shared/types'
-import { templateField } from '../src/main/itemLookupParse'
+import { respawnField } from './sources/mobSpawnFacts'
 import { isMain } from './sources/isMain'
 import { wikiGet } from './sources/wikiApi'
 
@@ -43,16 +43,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const MOBS_PATH = resolve(HERE, '../src/renderer/src/data/eqlegends/mobs.json')
 const OUT_PATH = resolve(HERE, '../src/main/data/respawns.json')
 
-/**
- * The field, verbatim, off one page's wikitext: `|respawn_time` or `| Respawn Time`, read by the
- * same template reader `mobLookupParse.ts` uses (so a `[[variance|+/-1]]` link stays whole), first
- * line only.
- */
-export function respawnField(wikitext: string): string {
-  // `respawn_time` first: a page stating both spellings keeps the reading it always had.
-  const firstLine = (field: string): string => (templateField(wikitext, field) ?? '').split('\n')[0].trim()
-  return firstLine('respawn_time') || firstLine('respawn time')
-}
+// The field reader lives beside the other spawn facts (sources/mobSpawnFacts.ts); still exported here.
+export { respawnField }
 
 export interface RevPage {
   title: string

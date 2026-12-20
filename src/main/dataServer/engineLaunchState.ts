@@ -103,7 +103,8 @@ function sameFold(a: FoldSay | null, b: FoldSay | null): boolean {
 }
 
 function sameFault(a: EngineFaultSay | null, b: EngineFaultSay | null): boolean {
-  return a === null || b === null ? a === b : a.kind === b.kind && a.attempts === b.attempts
+  if (a === null || b === null) return a === b
+  return a.kind === b.kind && a.attempts === b.attempts && a.outdated === b.outdated
 }
 
 /**
@@ -193,7 +194,9 @@ export function noteEngineFault(cause: EngineFaultCause | null): void {
       // The paths are the actionable half of an absence and mean nothing for any other class, so
       // they are attached where they are true rather than carried on every fault.
       lookedIn: cause.kind === 'no-binary' ? lookedIn : [],
-      detail: cause.detail
+      detail: cause.detail,
+      // Only when true, so every other fault keeps its shape.
+      ...(cause.healthReasons?.includes('protocolMismatch') === true ? { outdated: true } : {})
     }
   })
 }

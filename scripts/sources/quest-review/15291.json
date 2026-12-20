@@ -29,16 +29,15 @@
         "zone": "Qeynos"
       },
       {
-        "id": "771309c7",
+        "id": "b9551a2c",
         "kind": "talk",
         "npc": "Wolten Grafe",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Tattered Note"
         ],
         "say": "What dangerous mission?",
-        "text": "Ask Wolten Grafe about the dangerous mission and receive a Tattered Note",
+        "text": "Say \"What dangerous mission?\" to Wolten Grafe",
         "zone": "Qeynos"
       },
       {
@@ -341,8 +340,8 @@
     "wikiFix": "Add a Checklist section for the seven steps, name the faction in the amiable gate, and name the item in the final 'You receive a .' line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "77c46e5e73c3",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "8cbba20fa162",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

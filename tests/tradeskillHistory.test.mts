@@ -79,10 +79,14 @@ test('a recipe shows what the log says of the item it makes, by name or by what 
 
 test('the words of a recipe line: made, failed, and the raises with the levels they spanned', () => {
   const rows = fixtureSnap().items
-  assert.equal(historyWords(rows[0]), 'made 4, failed 0')
-  assert.equal(historyWords(rows[1]), 'made 92, failed 29, 33 raises (114 to 146)')
-  assert.equal(historyWords(rows[3]), 'made 5, failed 1, 1 raise (to 12)')
-  assert.equal(historyWords(item('X', { made: 1, raises: 2 })), 'made 1, failed 0, 2 raises')
+  assert.equal(historyWords(rows[0]), 'made 4, failed 0 (100%)')
+  assert.equal(historyWords(rows[1]), 'made 92, failed 29 (76%), 33 raises (114 to 146)')
+  assert.equal(historyWords(rows[3]), 'made 5, failed 1 (83%), 1 raise (to 12)')
+  assert.equal(historyWords(item('X', { made: 1, raises: 2 })), 'made 1, failed 0 (100%), 2 raises')
+  // The newest five once the log holds five; fewer (a log archived before they were kept) says nothing of them.
+  assert.equal(historyWords(item('X', { made: 14, failed: 4, recent: 'MFMMM' })), 'made 14, failed 4 (78%, last 5: 80%)')
+  assert.equal(historyWords(item('X', { made: 14, failed: 4, recent: 'MFM' })), 'made 14, failed 4 (78%)')
+  assert.equal(historyWords(item('X', { raises: 1 })), 'made 0, failed 0, 1 raise')
   assert.equal(levelsText(rows[1]), '114 to 146')
   assert.equal(levelsText(rows[3]), '12')
   assert.equal(levelsText(rows[0]), '')
@@ -174,14 +178,14 @@ test('Have is the dump, unless the log stated a depot count after the dump was w
   const dumpAt = SEP_12 + 10 * MIN
   const newer = depot('Ruby', 50, dumpAt + MIN)
   const older = depot('Ruby', 50, dumpAt - MIN)
-  assert.deepEqual(haveNow({ count: 54, at: dumpAt }, newer), { count: 50, source: 'depot', ts: dumpAt + MIN })
-  assert.deepEqual(haveNow({ count: 54, at: dumpAt }, older), { count: 54, source: 'dump', ts: dumpAt })
-  assert.deepEqual(haveNow({ count: 54, at: dumpAt }, undefined), { count: 54, source: 'dump', ts: dumpAt })
+  assert.deepEqual(haveNow({ count: 54, depot: 54, at: dumpAt }, newer), { count: 50, source: 'depot', ts: dumpAt + MIN })
+  assert.deepEqual(haveNow({ count: 54, depot: 54, at: dumpAt }, older), { count: 54, source: 'dump', ts: dumpAt })
+  assert.deepEqual(haveNow({ count: 54, depot: 54, at: dumpAt }, undefined), { count: 54, source: 'dump', ts: dumpAt })
   // No dump: the log is the only word there is.
   assert.deepEqual(haveNow(null, older), { count: 50, source: 'depot', ts: dumpAt - MIN })
   assert.equal(haveNow(null, undefined), null)
   // A dump whose time could not be read is kept: nothing says the log is newer.
-  assert.deepEqual(haveNow({ count: 54, at: null }, newer), { count: 54, source: 'dump', ts: null })
+  assert.deepEqual(haveNow({ count: 54, depot: 54, at: null }, newer), { count: 54, source: 'dump', ts: null })
 })
 
 test('the line under the materials names the source of Have, and the log only when a count is from it', () => {
@@ -206,4 +210,15 @@ test('the small words: a percent, a rate', () => {
   assert.equal(rateText(3.666), '3.7')
   assert.equal(rateText(121.4), '121')
   assert.equal(rateText(null), '')
+})
+
+test('Have with a newer depot line: the dump minus its depot part, plus the log depot count', () => {
+  const dumpAt = SEP_12 + 10 * MIN
+  const newer = depot('Ruby', 50, dumpAt + MIN)
+  // 54 in the dump, 20 of them in the depot: 34 in bags and bank, plus the log's 50 in the depot.
+  assert.deepEqual(haveNow({ count: 54, depot: 20, at: dumpAt }, newer), { count: 84, source: 'depot', ts: dumpAt + MIN })
+  // A dump holding none in the depot: the log's count is added whole.
+  assert.equal(haveNow({ count: 54, depot: 0, at: dumpAt }, newer)?.count, 104)
+  // An older log line leaves the dump's own count.
+  assert.equal(haveNow({ count: 54, depot: 20, at: dumpAt }, depot('Ruby', 50, dumpAt - MIN))?.count, 54)
 })

@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_QUEST_VIEW_PREFS, readQuestViewPrefs, withPanelOpen, writeQuestViewPrefs } from '../src/shared/quests/questViewPrefs'
+import { DEFAULT_QUEST_VIEW_PREFS, questZoneChoice, questZoneChoiceWrite, readQuestViewPrefs, withPanelOpen, writeQuestViewPrefs } from '../src/shared/quests/questViewPrefs'
 import { questFactionsSummary, type QuestGateRow, type QuestReceiptRow } from '../src/shared/quests/questPageView'
 import { readQuestGraphState } from '../src/shared/quests/questGraphView'
 import { DOCK_DEFAULT } from '../src/shared/dockPanel'
@@ -25,6 +25,21 @@ test('One step per source: off by default (one node per item), kept across resta
   assert.equal(readQuestViewPrefs('{"hideComplete":true}').combineYields, false, 'an older store: split')
   const both = readQuestViewPrefs(writeQuestViewPrefs({ ...DEFAULT_QUEST_VIEW_PREFS, combineYields: true, hideComplete: true }))
   assert.deepEqual([both.combineYields, both.hideComplete], [true, true], 'the two switches are separate')
+})
+
+test('[Group by zone | This zone] is one choice: saved values carry over, both on reads as This zone, a choice never writes both', () => {
+  assert.equal(questZoneChoice(false, false), 'none')
+  assert.equal(questZoneChoice(true, false), 'group')
+  assert.equal(questZoneChoice(false, true), 'here')
+  assert.equal(questZoneChoice(true, true), 'here', 'saved before they were one choice: This zone wins')
+  assert.equal(readQuestViewPrefs(writeQuestViewPrefs({ ...DEFAULT_QUEST_VIEW_PREFS, thisZone: true })).thisZone, true)
+  assert.deepEqual(questZoneChoiceWrite('none'), { zones: false, thisZone: false })
+  assert.deepEqual(questZoneChoiceWrite('group'), { zones: true, thisZone: false })
+  assert.deepEqual(questZoneChoiceWrite('here'), { zones: false, thisZone: true })
+  for (const c of ['none', 'group', 'here'] as const) {
+    const w = questZoneChoiceWrite(c)
+    assert.equal(questZoneChoice(w.zones, w.thisZone), c, 'what a choice writes reads back as it')
+  }
 })
 
 test('a page\'s own state no longer carries it, so Back / Forward cannot switch it per page', () => {

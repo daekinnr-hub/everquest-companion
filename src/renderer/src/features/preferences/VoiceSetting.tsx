@@ -59,6 +59,8 @@ import {
   SPEECH_SETUP_NOTES
 } from '../../lib/speech'
 import { useSpeechEngineFault, useVoiceOptions } from '../../lib/useVoices'
+import InfoTip from '../../lib/InfoTip'
+import { sourceCreditText } from '@shared/sourceCredits'
 import { recordPref, usePrefsSeed } from './prefsHydration'
 
 /** What each tier is, in one line. The size lives on the download button, where it is actionable. */
@@ -292,6 +294,8 @@ function KokoroInstall({ install }: { install: KokoroInstallState }): JSX.Elemen
   )
 }
 
+const KOKORO_CREDIT = sourceCreditText('kokoro')
+
 /** Engine tier picker; the downloaded tier states its install state rather than hiding. */
 function EngineRow({
   prefs,
@@ -306,9 +310,13 @@ function EngineRow({
 }): JSX.Element {
   return (
     <Box sx={{ maxWidth: 360 }}>
-      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        Voice engine
-      </Typography>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          Voice engine
+        </Typography>
+        {/* The natural voice's model, credited where it is chosen (owner, 2026-12-14). */}
+        <InfoTip title={KOKORO_CREDIT} label={KOKORO_CREDIT} testId="pref-voice-credit" />
+      </Stack>
       <Select
         size="small"
         fullWidth

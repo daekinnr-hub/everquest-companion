@@ -1,23 +1,8 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku",
-    "sonnet"
-  ],
-  "note": "The checklist nests the stone chain as one-line gets; the walkthrough makes Cynthia and Tarn hand-ins (5 platinum each) and a final hand-in to Sultin, which the parser lacks. Dialogue says 50 golden coins, but checklist and walkthrough both say 5 pp.",
+  "by": "owner",
+  "note": "The Amiable Temple Of Sol Ro gate is Sultin's: the page puts it under \"[[Sultin]] ... requires:\" and says the turn-ins to Cynthia and Tarn Visilin worked at indifferent. The gate was a step of its own that the graph hung on the Tarn Visilin hand-in.",
   "override": {
     "steps": [
-      {
-        "gate": {
-          "faction": "Temple Of Sol Ro",
-          "standing": "Amiable",
-          "text": "Amiable Faction with Temple Of Sol Ro"
-        },
-        "id": "52e3996d",
-        "kind": "faction",
-        "order": 0,
-        "text": "Amiable Faction with Temple Of Sol Ro"
-      },
       {
         "id": "172fe9b2",
         "kind": "get",
@@ -27,7 +12,7 @@
           }
         ],
         "npc": "a froglok priest",
-        "order": 1,
+        "order": 0,
         "text": "Golden Rod from a froglok priest in Upper Guk",
         "zone": "Upper Guk"
       },
@@ -40,7 +25,7 @@
           }
         ],
         "npc": "a shadowed man",
-        "order": 2,
+        "order": 1,
         "part": "Glowing Glamour Stone by handing Tarn Visilin in High Keep 5 pp and a Glamour Stone",
         "text": "Shining Stone (NOT no-rent) from a shadowed man"
       },
@@ -54,7 +39,7 @@
         "id": "a344cd60",
         "kind": "give",
         "npc": "Cynthia",
-        "order": 3,
+        "order": 2,
         "part": "Glowing Glamour Stone by handing Tarn Visilin in High Keep 5 pp and a Glamour Stone",
         "receives": [
           "Glamour Stone"
@@ -72,7 +57,7 @@
         "id": "2997dbdc",
         "kind": "give",
         "npc": "Tarn Visilin",
-        "order": 4,
+        "order": 3,
         "receives": [
           "Glowing Glamour Stone"
         ],
@@ -91,6 +76,11 @@
             "up": false
           }
         ],
+        "gate": {
+          "faction": "Temple Of Sol Ro",
+          "standing": "Amiable",
+          "text": "Amiable Faction with Temple Of Sol Ro"
+        },
         "gives": [
           {
             "item": "Golden Rod"
@@ -102,7 +92,7 @@
         "id": "9b1181ed",
         "kind": "give",
         "npc": "Sultin",
-        "order": 5,
+        "order": 4,
         "receives": [
           "Rod of Insidious Glamour"
         ],
@@ -115,152 +105,13 @@
   "page": "Rod of Insidious Glamour Quest",
   "pageRev": 166834,
   "pageid": 15112,
-  "reading": {
-    "factionGates": [
-      {
-        "faction": "Temple Of Sol Ro",
-        "standing": "Amiable",
-        "text": "Amiable Faction with Temple Of Sol Ro"
-      }
-    ],
-    "handIns": [
-      {
-        "item": "Glamour Stone"
-      },
-      {
-        "item": "Shining Stone"
-      },
-      {
-        "item": "Golden Rod"
-      },
-      {
-        "item": "Glowing Glamour Stone"
-      }
-    ],
-    "page": "Rod of Insidious Glamour Quest",
-    "pageRev": 166834,
-    "prereqQuests": [],
-    "problems": [
-      "The coin for Cynthia is 5 platinum in the checklist and walkthrough, but Sultin's dialogue says 50 golden coins; Tarn is 5 platinum in the checklist, while Cynthia's dialogue says tip him 50 golden coins.",
-      "The final reward line reads 'You receive the .' with no item name; the reward is taken from the Rod of Insidious Glamour in the quest's reward list.",
-      "The page says Sultin may not give the rod dialog even when Amiable."
-    ],
-    "steps": [
-      {
-        "gate": {
-          "faction": "Temple Of Sol Ro",
-          "standing": "Amiable",
-          "text": "Amiable Faction with Temple Of Sol Ro"
-        },
-        "kind": "faction",
-        "part": "Checklist",
-        "text": "Amiable faction with Temple Of Sol Ro"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Golden Rod"
-          }
-        ],
-        "npc": "a froglok priest",
-        "part": "Checklist",
-        "text": "Golden Rod from a froglok priest in Upper Guk (same room as a froglok summoner)",
-        "zone": "Upper Guk"
-      },
-      {
-        "coin": "5 platinum",
-        "gives": [
-          {
-            "item": "Glamour Stone"
-          }
-        ],
-        "kind": "give",
-        "npc": "Tarn Visilin",
-        "part": "Checklist",
-        "receives": [
-          "Glowing Glamour Stone"
-        ],
-        "text": "Hand Tarn Visilin in High Keep 5 platinum and a Glamour Stone to receive a Glowing Glamour Stone",
-        "zone": "High Keep"
-      },
-      {
-        "coin": "5 platinum",
-        "gives": [
-          {
-            "item": "Shining Stone"
-          }
-        ],
-        "kind": "give",
-        "npc": "Cynthia",
-        "part": "Checklist",
-        "receives": [
-          "Glamour Stone"
-        ],
-        "text": "Hand Cynthia in Rathe Mountains 5 platinum and a Shining Stone to receive a Glamour Stone",
-        "zone": "Rathe Mountains"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Shining Stone"
-          }
-        ],
-        "npc": "a shadowed man",
-        "part": "Checklist",
-        "text": "Shining Stone (NOT no-rent) from a shadowed man"
-      },
-      {
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Temple Of Sol Ro",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Shadowed Men",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Golden Rod"
-          },
-          {
-            "item": "Glowing Glamour Stone"
-          }
-        ],
-        "kind": "give",
-        "npc": "Sultin",
-        "part": "Checklist",
-        "receives": [
-          "Rod of Insidious Glamour"
-        ],
-        "text": "Return to Sultin in The Temple of Solusek Ro with the Golden Rod and Glowing Glamour Stone to receive the Rod of Insidious Glamour",
-        "warn": "DO NOT TURN IN TO SULTIN WITHOUT AMIABLE FACTION OR YOU MAY LOSE BOTH ITEMS",
-        "zone": "The Temple of Solusek Ro"
-      }
-    ],
-    "wikiFix": "Give one coin cost per NPC (5 platinum or 50 gold) and name the rod in the reward line."
-  },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "steps: the steps both sides have stand in a different order"
-  ],
+  "reviewedAt": "2026-12-12",
   "rulesHash": "68eb961ef87f",
-  "signals": [
-    "getNeverHandedIn"
-  ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": [
-      "amount 1 of faction \"Shadowed Men\": its sign is not the direction, dropped"
-    ]
+    "unresolved": []
   },
-  "verdict": "override",
-  "wikiFix": "Rewrite the checklist as Give steps: Give [[Shining Stone]] and 5 pp to [[Cynthia]] (to receive [[Glamour Stone]]); Give [[Glamour Stone]] and 5 pp to [[Tarn Visilin]] (to receive [[Glowing Glamour Stone]]); Give [[Golden Rod]] and [[Glowing Glamour Stone]] to [[Sultin]] (to receive [[Rod of Insidious Glamour]]). Reconcile 50 golden coins in the dialogue with 5 pp and name the rod in 'You receive the .'"
+  "verdict": "override"
 }

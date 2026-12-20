@@ -171,7 +171,7 @@ pub fn parse_spell_rank(name: &str) -> SpellRank {
     let at = m.get(0).expect("whole match").start();
     SpellRank {
         base: js_trim(&trimmed[..at]).to_string(),
-        // `|| 1` in the app; unreachable, since the tail accepts only the ten numerals.
+        // `|| 1` in the app; unreachable, since the tail accepts only the table's numerals (I to XI).
         rank: match eqlog::names::rank_of_numeral(&m[1]) {
             0 => 1,
             r => r,

@@ -13,11 +13,15 @@ import { KnownItemTooltip } from '../../../lib/KnownItemTooltip'
 import type { WorldNet } from '@shared/worldMap/net'
 import { worldFurther, worldNeighbours, worldPlainRows, worldStopRows, worldTotals } from '@shared/worldMap/panel'
 import type { Route, RouteMode } from '@shared/worldMap/route'
+import type { RouteTrick } from '@shared/worldMap/routeTricks'
 import { bindLine, gateText, ritualSourceText, type MyPorts } from '@shared/worldMap/routePorts'
 import { formatDate } from '../../../lib/formatDate'
 import { worldLeftovers, worldZoneSteps, type WorldStep } from '@shared/worldMap/steps'
 import { Heading, LevelHereLine, PLAN_COLORS, StepRows, StopCards, WishList, ZoneHeader, ZoneLists } from './WorldPanel'
 import type { WorldBind } from './useWorldData'
+import { bindDay } from './bindDay'
+import { ZoneKeyLine } from '../ZoneKeyLine'
+import { ZoneSwapLine } from '../ZoneSwapLine'
 
 export interface SideProps {
   net: WorldNet
@@ -34,6 +38,8 @@ export interface SideProps {
   plan: readonly string[]
   questName: (page: string) => string
   route: Route | null
+  /** the route's one succor trick, or null ("Succor tricks" off, or none saves enough) */
+  trick: RouteTrick | null
   /** Use my ports is on: the ports the route may take and what they rest on */
   myPorts?: MyPorts
   mode: RouteMode
@@ -46,7 +52,7 @@ export interface SideProps {
   /** the clickables and consumables per zone (a port layer on) */
   items?: ReadonlyMap<string, ItemPortsHere>
   /** a filter is on: how many open steps there are in all, and the way to clear it */
-  filtered?: { of: number; onClear: () => void }
+  filtered?: { of: number; onClear?: () => void }
   /** zones the search or the zone filters set aside */
   dim: ReadonlySet<string>
   onSel: (zone: string | null) => void
@@ -66,7 +72,6 @@ const RULE: Readonly<Record<RouteMode, string>> = {
 const dim = { color: 'text.secondary', fontSize: 12 } as const
 
 /** "Nov 28": the day a bind was set. */
-const bindDay = (ts: number): string => formatDate(ts, { month: 'short', day: 'numeric' })
 
 function Totals({ p }: { p: SideProps }): JSX.Element {
   const t = worldTotals(p.steps)
@@ -92,9 +97,11 @@ function FilterNote({ p, zones }: { p: SideProps; zones?: number }): JSX.Element
   return (
     <Box data-testid="world-filter-note" data-shown={n} sx={{ mt: 1, display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: 'warning.main' }}>
       {n === 0 ? `No ${what} match the filters.` : `Filtered: ${String(n)} of ${String(zones === undefined ? p.filtered.of : p.net.zones.length)} ${what} shown.`}
-      <Button size="small" onClick={p.filtered.onClear} data-testid="world-filter-note-clear" sx={{ textTransform: 'none', py: 0 }}>
-        Clear filters
-      </Button>
+      {p.filtered.onClear !== undefined && (
+        <Button size="small" onClick={p.filtered.onClear} data-testid="world-filter-note-clear" sx={{ textTransform: 'none', py: 0 }}>
+          Clear filters
+        </Button>
+      )}
     </Box>
   )
 }
@@ -117,7 +124,7 @@ function Leftovers({ p, routed }: { p: SideProps; routed: ReadonlySet<string> })
 }
 
 function RouteSide({ p }: { p: SideProps }): JSX.Element {
-  const stops = useMemo(() => (p.route === null ? [] : worldStopRows(p.route, p.steps, p.net)), [p.route, p.steps, p.net])
+  const stops = useMemo(() => (p.route === null ? [] : worldStopRows(p.route, p.steps, p.net, p.trick)), [p.route, p.steps, p.net, p.trick])
   const routed = useMemo(() => new Set(p.route?.at.keys() ?? []), [p.route])
   const startName = p.start === null ? 'nowhere yet' : (p.net.byId.get(p.start)?.name ?? p.start)
   return (
@@ -249,6 +256,10 @@ function PlainSide({ p }: { p: SideProps }): JSX.Element {
       <Typography variant="h6" component="h2" sx={{ fontSize: 18 }}>
         World map
       </Typography>
+      {/* never a blank card (the visual review, 2026-12-12): say what fills it */}
+      <Typography sx={{ ...dim, fontSize: 13, mt: 0.5 }} data-testid="world-plain-hint">
+        Click a zone on the map to see it here.
+      </Typography>
       {p.here !== null && p.net.byId.has(p.here) && <HereLine p={p} zone={p.here} />}
       {p.bind !== null && <BindLine p={p} bind={p.bind} />}
       <FilterNote p={p} zones={rows.shown} />
@@ -296,7 +307,8 @@ function PortsHereLines({ ports, items, onOpenItem }: { ports?: PortsHere; items
   )
 }
 
-/** A zone panel's head: its name and map, then its plan count (Plan quests on) or where you are, and leveling. */
+/** A zone panel's head: its name and map, the key it needs, then its plan count (Plan quests on) or where you
+ *  are, and leveling. */
 function ZoneTop({ p, zone }: { p: SideProps; zone: string }): JSX.Element {
   const z = p.net.byId.get(zone)
   const sub = `${REGIONS[p.regions.get(zone) ?? 3].name}${z?.city === true ? ' · city' : ''}`
@@ -304,6 +316,10 @@ function ZoneTop({ p, zone }: { p: SideProps; zone: string }): JSX.Element {
   return (
     <>
       <ZoneHeader name={z?.name ?? zone} sub={sub} onJump={() => p.onJump(zone)} onBack={() => p.onSel(null)} back={p.planOn ? 'Route' : 'Close'} />
+      <Box sx={{ mt: 1 }}>
+        <ZoneKeyLine stem={zone} onOpenItem={p.onOpenItem} />
+        <ZoneSwapLine stem={zone} />
+      </Box>
       {p.planOn ? <ZoneCount p={p} zone={zone} /> : zone === p.here && <HereLine p={p} zone={zone} />}
       <BindHere bind={p.bind} zone={zone} />
       {p.planOn && <FilterNote p={p} />}

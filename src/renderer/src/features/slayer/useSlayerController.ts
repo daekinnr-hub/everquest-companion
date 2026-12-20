@@ -17,6 +17,7 @@
 // as new objects with the same content: each slot (lib/kept.ts) keys the counters by CONTENT (a
 // JSON string of a few dozen rows) and the options by their primitives.
 
+import { useEraShowAll, useEraView } from '../../lib/useEraFilter'
 import { useCallback, useMemo, useState } from 'react'
 import type { CharacterSnap } from '@shared/characterTypes'
 import { killIndex, type KillMap } from '@shared/kills'
@@ -32,10 +33,12 @@ import {
   type PlanZone,
   type ZoneOrder
 } from '@shared/slayer/slayerPlan'
+import type { SlayerHidden } from '@shared/slayer/slayerHidden'
 import { kept, type Kept } from '../../lib/kept'
 import { useModule } from '../../lib/useModule'
 import type { MobTarget } from '../mobs/mobTarget'
 import { slayerCatalog, useSlayerData } from './slayerData'
+import { useSlayerHidden } from './useSlayerHidden'
 import {
   MAX_LEVEL_KEY,
   NO_FACTION_HITS_KEY,
@@ -83,11 +86,15 @@ export interface ZoneListBundle {
   onMaxLevel: (level: number | null) => void
   onOutOfEra: (on: boolean) => void
   onNoFactionHits: (on: boolean) => void
+  /** ticks every release on the tab's Era chip: the Show of "N hidden: zones of releases unticked in Era" */
+  onShowReleases: () => void
   onOrder: (order: ZoneOrder) => void
   onOpenZone: (zone: ZoneShort) => void
   onOpenMob?: (t: MobTarget) => void
   /** every kill the log (and its archives) holds, by canonical mob name: how often each mob fell */
   kills: KillMap
+  /** how many zones each rule alone keeps off the list (`slayerHidden`) */
+  hidden: SlayerHidden
 }
 
 export interface SlayerController {
@@ -122,9 +129,10 @@ function usePlanOptions(): {
   // The log's evidence rides the options (`PlanOptions.met`), so every plan memo keyed by them
   // recomputes when it moves: a flagged mob the player met comes back in era.
   const met = eraVersion()
+  const era = useEraView('slayer', outOfEra)
   const opts = useMemo(
-    () => ({ maxLevel, outOfEra, noFactionHits, met }),
-    [maxLevel, outOfEra, noFactionHits, met]
+    () => ({ maxLevel, outOfEra, noFactionHits, met, era }),
+    [maxLevel, outOfEra, noFactionHits, met, era]
   )
   const onMaxLevel = useCallback((level: number | null) => {
     setStored(level)
@@ -156,7 +164,7 @@ const PICKED_PLAN: Kept<PlanZone[]> = { last: null }
 
 /** The options as a slot key: the memo's object is new per mount, its four values are not. */
 function optsKey(opts: PlanOptions): unknown[] {
-  return [opts.maxLevel, opts.outOfEra, opts.noFactionHits, opts.met]
+  return [opts.maxLevel, opts.outOfEra, opts.noFactionHits, opts.met, opts.era]
 }
 
 /** Every open counter with its reach, and the plan over all of them. */
@@ -212,6 +220,8 @@ export function useSlayerController(
   const picked = useMemo(() => every.filter((r) => picks.has(r.id)), [every, picks])
   const [order, setOrder] = useState(() => loadZoneOrder())
   const zones = useMemo(() => sortZones(pickedPlan(picked, all.zones, opts), order), [all.zones, picked, opts, order])
+  const hidden = useSlayerHidden(picked, all.rows, opts)
+  const onShowReleases = useEraShowAll('slayer')
   const onOrder = useCallback((next: ZoneOrder) => {
     setOrder(next)
     savePref(ZONE_ORDER_KEY, next)
@@ -260,9 +270,11 @@ export function useSlayerController(
       onMaxLevel,
       onOutOfEra,
       onNoFactionHits,
+      onShowReleases,
       onOrder,
       onOpenZone,
       kills,
+      hidden,
       ...(onOpenMob === undefined ? {} : { onOpenMob })
     },
     everyZone: all.zones

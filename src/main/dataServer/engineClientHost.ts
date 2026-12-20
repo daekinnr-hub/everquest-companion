@@ -84,7 +84,7 @@ import { DEFINE_OPS, setAppKnowledgePusher, setLogDirPusher, type DefineOp } fro
 // WHERE THE CHARACTER LOGS LIVE (JOS-498, decision sheet 1a). THE APP NAMES THE DIRECTORY, so this
 // file reads the app's own resolver and states it to the engine — the store stays persistence truth
 // and the engine never reads a settings file (boundary verdict 3).
-import { eqLogsDir } from '../log/config'
+import { attachGroupOf, eqLogsDir } from '../log/config'
 import { connectToEngine } from './socketChannel'
 // THE DELTA ARM (JOS-493). It owns the serve flag's second half and the fan-out; this file supplies
 // the only thing it cannot get for itself — the engine's own `moduleChanged` frames, and the two
@@ -395,17 +395,27 @@ async function afterConnect(mine: number): Promise<void> {
  * view: the user's click is answered by the app's own state, and an engine that refused the push is
  * a dev-log line rather than a failed save. Nothing in the product reads the answer.
  */
-async function pushDefine(mine: number, op: DefineOp): Promise<void> {
+async function pushDefine(mine: number, op: DefineOp, atAttach = false): Promise<void> {
   const l = live
   if (l === null || gen !== mine) return
   try {
-    const ack = await l.client.request(op, withOwnDefs(op, readDefine(op)))
+    const ack = await l.client.request(op, withOwnDefs(op, readDefine(op, atAttach)))
     if (gen !== mine) return
     const count = ack.count === undefined ? '' : ` (${String(ack.count)})`
     debug(`data-server define: ${op}${count}`)
   } catch (err) {
     debug(`data-server client: ${op} was refused (${describeErr(err)})`)
   }
+}
+
+/**
+ * A historical fold began (an accepted attach): the catch-up bar's half, and the late-loading data
+ * the attach-time set leaves out (`buffTrust`'s spell-table formulas, when the table is already
+ * here). The engine applies a define that arrives during the read at its landing.
+ */
+function foldingBegan(mine: number): void {
+  noteEngineFolding()
+  void pushDefine(mine, 'buffTrust.define')
 }
 
 /**
@@ -425,7 +435,9 @@ async function pushDefine(mine: number, op: DefineOp): Promise<void> {
  */
 async function pushAllDefines(mine: number): Promise<void> {
   for (const op of DEFINE_OPS) {
-    await pushDefine(mine, op)
+    // The attach-time set: no late-loading data in it (`readDefine`'s `atAttach`), so two launches
+    // with nothing changed key the engine's fold checkpoint the same.
+    await pushDefine(mine, op, true)
     if (gen !== mine) return
   }
 }
@@ -500,10 +512,15 @@ async function attachAndProbe(mine: number): Promise<void> {
     stateDir: () => attachStateDir({ serving: true, userData: () => app.getPath('userData'), note: debug }),
     // READ FRESH AT THE ATTACH (JOS-536): the offset is a function of the date.
     clock: () => hostClockHint(new Date(), resolvedTimeZone),
+    // The character's other names' logs, read fresh too (a new alias's log joins at its first attach).
+    group: () => {
+      const c = getActiveCharacter()
+      return c?.logPath === target ? attachGroupOf(c) : {}
+    },
     // An archive sealed before this attach is not in the fold it starts (eligible.ts rule 4).
     attaching: () => liveHistory.engineAttaching(),
     // A HISTORICAL FOLD HAS JUST STARTED (JOS-503): only for an attach the engine accepted.
-    folding: noteEngineFolding,
+    folding: () => foldingBegan(mine),
     rest: delay,
     note: debug,
     // The code goes with it: an attach nobody answered is not an attach that was refused.

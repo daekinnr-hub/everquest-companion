@@ -6,11 +6,13 @@ import { Paper, Stack, Typography } from '@mui/material'
 import { formatDate, formatTime } from '../../lib/formatDate'
 import { formatNum as fmt, formatRate } from '../../lib/formatRate'
 import { fmtDur } from './combatShared'
+import { headlineClockSec } from './headlineClock'
 import type { SegmentSummary } from '@shared/combat'
 
 export function ArchivedFightPane({ fight }: { fight: SegmentSummary }): React.JSX.Element {
   const when = fight.startTs ? `${formatDate(fight.startTs)} ${formatTime(fight.startTs)}` : ''
-  const activeNote = fight.activeSec > 0 && fight.activeSec < fight.durationSec ? ` (act ${formatRate(fight.activeDps)})` : ''
+  // The busy-time rate, worded as the Combat tab header words it (SegmentHeader `ActiveDpsNote`).
+  const activeNote = fight.activeSec > 0 && fight.activeSec < fight.durationSec ? ` (busy ${formatRate(fight.activeDps)})` : ''
   return (
     <Paper variant="outlined" data-testid="archived-fight" sx={{ p: 2, flexGrow: 1 }}>
       <Stack spacing={0.75}>
@@ -22,7 +24,9 @@ export function ArchivedFightPane({ fight }: { fight: SegmentSummary }): React.J
         </Typography>
         <Typography variant="body2">
           {formatRate(fight.dps)}
-          {activeNote} · {fmt(fight.total)} · {fmtDur(fight.durationSec)}
+          {/* The time the rate is over (its Fight clock, the attacks on the mobs), as the Combat
+              header prints it: rate x time is the total. */}
+          {activeNote} · {fmt(fight.total)} · {fmtDur(headlineClockSec(fight.total, fight.dps, fight.durationSec))}
           {fight.enemyHealTotal > 0 ? ` · +${fmt(fight.enemyHealTotal)} enemy heal` : ''}
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>

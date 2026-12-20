@@ -50,8 +50,8 @@ function listOf(classes: readonly ClassAbbr[]): string {
  * THE CLASS SENTENCE — the gate in the player's words. Empty means no trio picked, which the gate
  * reads as unknown (law 1) and the sentence says so rather than pretending a pick was made.
  */
-function classSentence(classes: readonly ClassAbbr[]): string {
-  if (classes.length === 0) return 'No class picked, so every stat an item states counts.'
+function classSentence(classes: readonly ClassAbbr[], higher: ManaStat | undefined): string {
+  if (classes.length === 0) return 'No class picked, so every stat an item states counts (of INT and WIS, the larger).'
   const mana = new Set<ManaStat>()
   let backstab = false
   for (const abbr of classes) {
@@ -60,10 +60,12 @@ function classSentence(classes: readonly ClassAbbr[]): string {
     backstab ||= facts.backstab
   }
   const who = listOf(classes)
+  // Cast from both: only the character's higher one gives mana (owner, 2026-12-16; `planner/manaStat.ts`).
+  const both = higher === undefined ? 'mana reads only the higher of INT and WIS' : `mana reads ${higher}, the higher one on your Best in slot sheet, so ${higher === 'INT' ? 'WIS' : 'INT'} scores nothing`
   const manaPart =
     mana.size === 0
       ? `${who}: no mana bar, so INT, WIS and mana score nothing`
-      : `${who}: mana reads ${[...mana].sort().join(' and ')}${mana.size === 1 ? `, so ${mana.has('INT') ? 'WIS' : 'INT'} scores nothing` : ''}`
+      : `${who}: ${mana.size > 1 ? both : mana.has('INT') ? 'mana reads INT, so WIS scores nothing' : 'mana reads WIS, so INT scores nothing'}`
   return `${manaPart}${backstab ? '; backstab counts' : ''}.`
 }
 
@@ -86,6 +88,6 @@ export const ROLE_LABEL: Record<GearRole, string> = {
 }
 
 /** The paragraph: the focus, then the class gate. */
-export function planBlurb(role: GearRole, classes: readonly ClassAbbr[]): string {
-  return `${FOCUS_BLURB[role]} ${classSentence(classes)}`
+export function planBlurb(role: GearRole, classes: readonly ClassAbbr[], manaStat?: ManaStat): string {
+  return `${FOCUS_BLURB[role]} ${classSentence(classes, manaStat)}`
 }

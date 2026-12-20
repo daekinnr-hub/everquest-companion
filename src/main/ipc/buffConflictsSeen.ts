@@ -73,6 +73,9 @@ async function refresh(): Promise<void> {
     if (out.report === true) logError('main:buffConflictsSeen', { message: `${SEEN_BLOCKS_FILE} write failed`, err: out.err })
     return
   }
+  // 'busy' (a write already running) and 'paused' (the backoff after a failure) wrote nothing:
+  // leave filedAt alone so the next tick tries again.
+  if (out.status !== 'written' && out.status !== 'unchanged') return
   filedAt = { logPath, moves }
 }
 

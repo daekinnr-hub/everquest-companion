@@ -15,7 +15,8 @@
 // Writes `mobs.json` (the NPC fields, last in each record) and `lootSets.json`.
 // wiki-delta.sh runs it before the delta, so the delta's newer edits land after it, and again after
 // the delta (the import is idempotent), so a page the delta read at the pack's own revision keeps
-// the pack's fields.
+// the pack's fields, and a page it read at a newer revision keeps those its newer cached text still
+// states (sources/eozImport.ts, STILL STATED).
 
 import { spawnSync } from 'child_process'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'fs'
@@ -24,7 +25,7 @@ import { fileURLToPath } from 'url'
 import { gunzipSync } from 'zlib'
 import type { LootSetFile, MobData, MobEntry } from '../src/shared/types'
 import { sameZone, wikiTitle } from './sources/eozCompare'
-import { changeLine, importLootSets, importMobs, lootSetChanges, packFieldChanges, type HeldRev, type ImportPack, type LootSetImport, type MobImport, type PageSkip, type RevLookup } from './sources/eozImport'
+import { changeLine, importLootSets, importMobs, lootSetChanges, packFieldChanges, type HeldRev, type ImportPack, type LootSetImport, type MobImport, type PageSkip, type RevLookup, type TextLookup } from './sources/eozImport'
 import { listedPages } from './sources/deltaSkip'
 import { readRevIndex } from './sources/revIndex'
 
@@ -67,6 +68,26 @@ function heldRevisions(cache: string): RevLookup {
   fam('items', 'item-pages.json', deltaAdded)
   fam('pages', 'pages.json')
   return (title) => held.get(wikiTitle(title))
+}
+
+/**
+ * The cached wikitext of every page the mob and page caches list, by title (`page-<id>.wikitext`, the
+ * revision their indexes record): what a page newer than the pack still states (eozImport.ts, STILL STATED).
+ */
+function heldTexts(cache: string): TextLookup {
+  const files = new Map<string, string>()
+  for (const [dir, list] of [['mobs', 'mob-pages.json'], ['pages', 'pages.json']] as const) {
+    const abs = join(cache, dir)
+    if (!existsSync(abs)) continue
+    for (const p of listedPages(abs, list)) {
+      const t = wikiTitle(p.title)
+      if (!files.has(t)) files.set(t, join(abs, `page-${String(p.pageid)}.wikitext`))
+    }
+  }
+  return (title) => {
+    const file = files.get(wikiTitle(title))
+    return file !== undefined && existsSync(file) ? readFileSync(file, 'utf8') : undefined
+  }
 }
 
 /** The loot-set file with one set per line: small, and a changed set is a one-line diff. */
@@ -113,6 +134,7 @@ function report(before: { mobs: MobEntry[]; sets: LootSetFile | null }, mobs: Mo
   const having = (f: 'class' | 'raidZones' | 'categoryZones'): string => String(mobs.mobs.filter((m) => m[f] !== undefined).length)
   console.log(`  now: class on ${having('class')} mobs, raidZones on ${having('raidZones')}, categoryZones on ${having('categoryZones')}; ${String(Object.keys(sets.file.sets).length)} loot sets`)
   console.log(skipLine('NPC pages', mobs.skipped))
+  if (mobs.restated.length > 0) console.log(`  of them, ${String(mobs.restated.length)} keep the pack fields their newer text still states${eg(mobs.restated.slice(0, 6), ', ')}`)
   console.log(skipLine('loot-set pages', sets.skipped))
   if (mobs.raidRowsSkipped > 0) console.log(`  raid-instance rows skipped (their zone page is newer in our cache): ${String(mobs.raidRowsSkipped)}`)
 }
@@ -143,7 +165,7 @@ function main(): void {
   const held = heldRevisions(cache)
 
   console.log(`Pack ${pack.meta.version ?? '?'} built ${pack.meta.generatedAt}; our data stamped ${ourStamp} (${packFirst ? 'before' : 'after'} the pack). 0 network requests.`)
-  const mobs = importMobs(mobFile.mobs, pack, held, { packFirst, sameZone })
+  const mobs = importMobs(mobFile.mobs, pack, held, { packFirst, sameZone, heldText: heldTexts(cache) })
   const sets = importLootSets(pack, held, packFirst, SOURCE)
   report({ mobs: mobFile.mobs, sets: existsSync(setsPath) ? (readJson(setsPath) as LootSetFile) : null }, mobs, sets)
 

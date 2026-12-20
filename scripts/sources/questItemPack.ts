@@ -5,8 +5,8 @@
  * combine in, and the ingredients of those items' recipes, one level down.
  *
  * The sources, in the contract's fixed order (QUEST_ITEM_SOURCE_ORDER), at most MAX_ROWS rows a
- * kind (REWARD_ROWS for an item that is only a reward); `counts` holds a kind's real total where
- * rows were left out:
+ * kind and era (REWARD_ROWS for an item that is only a reward; `capPerEra`); `counts` holds a kind's
+ * real total where rows were left out:
  *
  *   dropped      the mob catalog's loot lists and the item page's `|dropsfrom`, as one list
  *                (src/shared/itemSources.ts `mergeItemSources`); in-era mobs first
@@ -28,15 +28,20 @@
  */
 import type { ItemCraftRecipe, QuestEntry } from '../../src/shared/types'
 import type { MobEntry } from '../../src/shared/mobTypes'
-import { buildSourceIndex, mergeItemSources, sourceItemKey } from '../../src/shared/itemSources'
+import { buildSourceIndex, sourceItemKey, witnessedItemSources } from '../../src/shared/itemSources'
 import { QUEST_ITEM_SOURCE_ORDER } from '../../src/shared/quests/types'
+import { questRankRows } from '../../src/shared/quests/questSourceEra'
+import { pageNamedByIdOnly } from '../../src/shared/outputs/gameItemIds'
+import { questCountKey } from '../../src/shared/quests/questEvidence'
+import { zoneDisplayName, zoneEntryFromCatalog, zoneIsPlace } from '../../src/shared/zones'
 import type { QuestDetailIndex, QuestItemIndex, QuestItemInfo, QuestItemRecipe, QuestItemSourceKind, QuestItemSourceRow, QuestLoc, QuestStep } from '../../src/shared/quests/types'
 import { fromTuple } from './questItemWhere'
 import type { ItemWhereFile, SoldByRow } from './questItemWhere'
 import type { QuestNames } from './questNames'
 import type { ItemRecord } from './questPackInputs'
+import { mobHomeZones } from './questNpcPack'
 import { titleKey } from './questPage'
-import { NameIndex, spellingWords } from './questResolve'
+import { NameIndex, articleKey, spellingWords } from './questResolve'
 
 /** The most rows of one kind an item carries. */
 export const MAX_ROWS = 5
@@ -158,6 +163,8 @@ interface Lookups {
   src: ItemPackSources
   drops: ReturnType<typeof buildSourceIndex>
   mobByKey: Map<string, MobEntry>
+  /** by page title alone: which of several mobs of one name a drop row means */
+  mobByPage: Map<string, MobEntry>
   /** item key -> merchant pages that list it */
   sellers: Map<string, MobEntry[]>
   /** item key -> quests rewarding it */
@@ -166,10 +173,13 @@ interface Lookups {
   whereTitle: Map<string, string>
   /** the loose steps of questResolve.ts, for a name `findItem` does not know */
   byName: NameIndex<string>
+  /** an in-game name's held-count key -> the pages whose item the game names so (`gameNameIndex`) */
+  gameNamed: Map<string, string[]>
 }
 
 function lookups(src: ItemPackSources): Lookups {
   const mobByKey = new Map<string, MobEntry>()
+  const mobByPage = new Map(src.mobs.map((m) => [m.page, m]))
   const sellers = new Map<string, MobEntry[]>()
   for (const m of src.mobs) {
     for (const key of [m.page, m.name, ...(m.otherNames ?? [])].map(titleKey)) if (!mobByKey.has(key)) mobByKey.set(key, m)
@@ -180,7 +190,7 @@ function lookups(src: ItemPackSources): Lookups {
     for (const r of q.rewards ?? []) rewardOf.set(titleKey(r.name), [...(rewardOf.get(titleKey(r.name)) ?? []), q])
   }
   const whereTitle = new Map([...Object.keys(src.where.soldBy), ...Object.keys(src.where.ground)].map((t) => [titleKey(t), t]))
-  return { src, drops: buildSourceIndex(src.mobs), mobByKey, sellers, rewardOf, whereTitle, byName: itemNameIndex(src.items, src.names) }
+  return { src, drops: buildSourceIndex(src.mobs), mobByKey, mobByPage, sellers, rewardOf, whereTitle, byName: itemNameIndex(src.items, src.names), gameNamed: gameNameIndex(src.items) }
 }
 
 const locOfMob = (m: MobEntry | undefined): QuestLoc | undefined => {
@@ -196,12 +206,31 @@ function row(r: QuestItemSourceRow): QuestItemSourceRow {
   return out as unknown as QuestItemSourceRow
 }
 
-function droppedRows(l: Lookups, name: string, rec: ItemRecord | undefined): Rows {
-  const merged = mergeItemSources(l.drops.get(sourceItemKey(name)) ?? [], rec?.dropsFrom)
-  const rows = merged.map((s) => row({ kind: 'dropped', from: s.mobPage ?? s.mob, zone: s.zones[0], level: s.levelText, outOfEra: s.outOfEra }))
-  // In-era mobs first; the catalog's own order within each.
-  return [...rows.filter((r) => !r.outOfEra), ...rows.filter((r) => r.outOfEra)]
+/**
+ * A row's `zones`: every zone of the mob's own page, when the one the row states does not say it all (a mob of several
+ * zones; "Various", with the zones its page is filed under). Undefined when it does, or when the page names none.
+ */
+function rowZones(stated: string | undefined, mob: MobEntry | undefined): string[] | undefined {
+  const known = [...new Set([...(stated === undefined ? [] : [stated]), ...(mob === undefined ? [] : mobHomeZones(mob))].filter(zoneIsPlace).map((z) => zoneDisplayName(zoneEntryFromCatalog(z), z) ?? z))]
+  if (known.length === 0 || (known.length === 1 && zoneIsPlace(stated))) return undefined
+  return known
 }
+
+function droppedRows(l: Lookups, name: string, rec: ItemRecord | undefined): Rows {
+  // The catalog's rows under every name the record goes by (a mob page lists `Page of a Poem`, the quest `A Page of A
+  // Poem`), so a dropper both pages name is not read as one-sided.
+  const keys = [...new Set([name, rec?.page, rec?.name, ...(rec?.otherNames ?? [])].flatMap((n) => (n ? [sourceItemKey(n)] : [])))]
+  const catalog = keys.flatMap((k) => l.drops.get(k) ?? []).filter((s, i, all) => all.findIndex((o) => o.mob === s.mob && o.mobPage === s.mobPage) === i)
+  const merged = witnessedItemSources(catalog, rec?.dropsFrom)
+  const rows = merged.map((s) => row({ kind: 'dropped', from: s.mobPage ?? s.mob, zone: s.zones[0], zones: rowZones(s.zones[0], s.mobPage === undefined ? undefined : l.mobByPage.get(s.mobPage)), level: s.levelText, outOfEra: s.outOfEra, eraTag: s.eraTag, witness: s.witness }))
+  // In-era mobs first; within each, the droppers both witnesses name (owner, 2026-12-08: a Rhino Hoof "from a thorny
+  // succulent", which only the item page says), then the catalog's own order. The build era's flag: readers re-rank at
+  // today's era with the same function (questSourceEra.ts).
+  return questRankRows(rows, buildFlag)
+}
+
+/** The data build's own verdict, raw: the pack never reads the clock (the readers lift it, questSourceEra.ts). */
+const buildFlag = (r: QuestItemSourceRow): boolean => r.outOfEra === true
 
 function vendorRow(l: Lookups, v: SoldByRow): QuestItemSourceRow {
   const mob = l.mobByKey.get(titleKey(v.vendor))
@@ -209,9 +238,12 @@ function vendorRow(l: Lookups, v: SoldByRow): QuestItemSourceRow {
     kind: 'purchased',
     from: v.vendor,
     zone: v.zone ?? mob?.zones?.[0],
+    // the item page's own zone for the vendor stands; its page answers for a row that says none, or a vague one ("Felwithe")
+    zones: rowZones(v.zone ?? mob?.zones?.[0], zoneIsPlace(v.zone) ? undefined : mob),
     loc: v.loc ?? locOfMob(mob),
     detail: v.area,
-    outOfEra: mob?.outOfEra
+    outOfEra: mob?.outOfEra,
+    eraTag: mob?.outOfEra === true ? mob.eraTag : undefined
   })
 }
 
@@ -227,7 +259,7 @@ function purchasedRows(l: Lookups, name: string, rec: ItemRecord | undefined): R
     seen.add(key)
     rows.push(vendorRow(l, v))
   }
-  return [...rows.filter((r) => !r.outOfEra), ...rows.filter((r) => r.outOfEra)]
+  return questRankRows(rows, buildFlag)
 }
 
 function craftedRows(rec: ItemRecord | undefined): Rows {
@@ -329,13 +361,30 @@ function claimedRecord(l: Lookups, name: string): { rec?: ItemRecord; loose: str
   return { rec: fix, loose: fix?.page ?? fix?.name ?? claimed }
 }
 
-/** The rows, at most `cap` a kind in the fixed order, and a kind's real total where rows were left out. */
+/**
+ * At most `cap` rows OF EACH ERA, in the ranked order: the in-era rows, and each banner's flagged rows (`eraTag`), get a
+ * `cap` of their own. The build ranks a flagged row last because its era is the BUILD's (classic), so one flat cut
+ * dropped the droppers a later release lifts at runtime (2026-12-08, Kunark launch: a Kunark mob behind five classic
+ * ones was never in the pack). A flagged row with no banner can never lift and shares one quota.
+ */
+export function capPerEra<T extends Pick<QuestItemSourceRow, 'outOfEra' | 'eraTag'>>(rows: readonly T[], cap: number): T[] {
+  const taken = new Map<string, number>()
+  return rows.filter((r) => {
+    const era = r.outOfEra === true ? `out:${r.eraTag ?? ''}` : 'in'
+    const n = taken.get(era) ?? 0
+    taken.set(era, n + 1)
+    return n < cap
+  })
+}
+
+/** The rows, at most `cap` a kind and era in the fixed order (`capPerEra`), and a kind's real total where rows were left out. */
 function sourcesOf(byKind: Record<QuestItemSourceKind, Rows>, cap: number): QuestItemInfo {
   const info: QuestItemInfo = { sources: [] }
   const counts: Partial<Record<QuestItemSourceKind, number>> = {}
   for (const kind of QUEST_ITEM_SOURCE_ORDER) {
-    info.sources.push(...byKind[kind].slice(0, cap))
-    if (byKind[kind].length > cap) counts[kind] = byKind[kind].length
+    const kept = capPerEra(byKind[kind], cap)
+    info.sources.push(...kept)
+    if (byKind[kind].length > kept.length) counts[kind] = byKind[kind].length
   }
   if (Object.keys(counts).length > 0) info.counts = counts
   return info
@@ -350,7 +399,46 @@ function infoFor(l: Lookups, name: string, named: Named, cap: number): QuestItem
   if (!rec && !l.src.names.isItem(name) && !(loose !== undefined && l.src.names.isItem(loose))) info.noPage = true
   // a fuller redirect only names and links the record: its rows stay looked up as before
   notePage(info, name, info.noPage ? undefined : (loose ?? fuller ?? linkPage(l, name, rec)), loose !== undefined || fuller !== undefined)
-  return rec ? { ...info, ...pageFacts(rec) } : info
+  return rec ? { ...withGameName(info, l, name, rec), ...pageFacts(rec) } : info
+}
+
+/** The info with the record's in-game name noted when the game writes the item otherwise (`gameNameOf`). */
+function withGameName(info: QuestItemInfo, l: Lookups, name: string, rec: ItemRecord): QuestItemInfo {
+  const game = gameNameOf(rec, name, info.page, l.gameNamed)
+  return game === undefined ? info : { ...info, gameName: game }
+}
+
+/** The name the game writes for a record: its `|itemname`, else its page title. */
+const recordGameName = (key: string, rec: Pick<ItemRecord, 'name' | 'page'>): string => rec.name ?? rec.page ?? key
+
+/** Every record's in-game name, folded as the held counts fold it (`questCountKey`), to the pages that carry it. */
+export function gameNameIndex(items: Record<string, Pick<ItemRecord, 'name' | 'page'>>): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const [key, rec] of Object.entries(items)) {
+    const k = questCountKey(recordGameName(key, rec))
+    out.set(k, [...(out.get(k) ?? []), rec.page ?? key])
+  }
+  return out
+}
+
+/**
+ * The record's in-game name (`|itemname`, items.json `name`) when it is neither the quest's words nor the linked page:
+ * what the inventory export and the loot lines write (owner, 2026-12-17: the quest links page `A Sarnak War Braid`, whose
+ * itemname is `Sarnak War Braid`; his export's five braids read 0 of 4).
+ *
+ * None when the name could be another item's. Another record the game names the same is the same item only when the two
+ * page titles differ by a leading article (`A Sarnak War Braid` / `Sarnak War Braid`, one ID 12982 in the export); a
+ * disambiguated twin is a different item (`Celestial Fists (book)` is no `Celestial Fists` weapon, `Preserved Eye (Left)`
+ * no `(Right)`), and so is a page whose itemname is another item's (`Frostbitten Hide` states `Thurgadin Resonance
+ * Crystal`). Never for a page the export tells from a same-named item by ID alone (gameItemIds.ts: both Monk Epic pipes
+ * are `A Metal Pipe` in game): the ID keys those rows.
+ */
+export function gameNameOf(rec: Pick<ItemRecord, 'name' | 'page'>, name: string, page: string | undefined, gameNamed: ReadonlyMap<string, readonly string[]>): string | undefined {
+  const game = rec.name
+  const own = rec.page ?? name
+  if (game === undefined || game === name || game === page || pageNamedByIdOnly(own)) return undefined
+  const twins = (gameNamed.get(questCountKey(game)) ?? []).filter((p) => p !== own)
+  return twins.every((p) => articleKey(p) === articleKey(own) && !pageNamedByIdOnly(p)) ? game : undefined
 }
 
 /** The page to link when the name is no page title. One record found by `recordFor` (a misspelling, a

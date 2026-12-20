@@ -1,10 +1,9 @@
 {
   "by": "ai",
   "models": [
-    "haiku",
-    "sonnet"
+    "haiku"
   ],
-  "note": "The page is five sections, each a list of items to turn in with their source NPCs; the parser kept only the drop gets and none of the hand-ins to Phin Esrinap and Togahn Sorast. The Purple section has no reward line.",
+  "note": "Faction section: the faction the high amiable turn-ins need is not named. Faction section: the Deathfist Orcs and Note for Konem route is offered as an option ('You can'), so both steps are marked optional. Purple Headband: Togahn calls the item Coronet of Buried Blood; the turn-in list names it Zaharn's Coronet. Read as the same item. Gnoll Pup Scalps drop in three zones (outside Qeynos gates, Blackburrow, Everfrost); no single zone is named, so zone is left out. Yellow Headband: a second putrid skeleton spawns at (2088,-848) per the page; only the ruins at (4664, -968) are in the step.",
   "override": {
     "factionGates": [
       {
@@ -66,6 +65,30 @@
     ],
     "steps": [
       {
+        "id": "507a8746",
+        "kind": "talk",
+        "npc": "Phin Esrinap",
+        "order": 0,
+        "part": "White Headband",
+        "say": "Hail, Phin Esrinap",
+        "text": "Hail Phin Esrinap",
+        "zone": "Qeynos"
+      },
+      {
+        "id": "d7e5efdc",
+        "kind": "get",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Gnoll Pup Scalp"
+          }
+        ],
+        "note": "pups outside the Qeynos gates, in Blackburrow, or in Everfrost (easiest)",
+        "order": 1,
+        "part": "White Headband",
+        "text": "Obtain 4 Gnoll Pup Scalps"
+      },
+      {
         "factions": [
           {
             "faction": "Silent Fist Clan",
@@ -89,7 +112,7 @@
         "id": "2db9869b",
         "kind": "give",
         "npc": "Phin Esrinap",
-        "order": 0,
+        "order": 2,
         "part": "White Headband",
         "receives": [
           "White Headband"
@@ -98,15 +121,19 @@
         "zone": "Qeynos"
       },
       {
-        "id": "44406951",
-        "kind": "kill",
-        "npc": "a putrid skeleton",
-        "order": 1,
-        "part": "Yellow Headband",
-        "receives": [
-          "Putrid Rib Bone"
+        "id": "d120d143",
+        "kind": "get",
+        "needs": [
+          {
+            "count": 3,
+            "item": "Putrid Rib Bone"
+          }
         ],
-        "text": "Kill a putrid skeleton in the Qeynos Hills ruins for 3 Putrid Rib Bones",
+        "note": "haunted ruins (4664, -968); a dread corpse is a placeholder for a putrid skeleton",
+        "npc": "a putrid skeleton",
+        "order": 3,
+        "part": "Yellow Headband",
+        "text": "Obtain 3 Putrid Rib Bones",
         "zone": "Qeynos Hills"
       },
       {
@@ -136,13 +163,42 @@
         "id": "6d6155c6",
         "kind": "give",
         "npc": "Phin Esrinap",
-        "order": 2,
+        "order": 4,
         "part": "Yellow Headband",
         "receives": [
           "Yellow Headband"
         ],
         "text": "Turn in 3 Putrid Rib Bones and the White Headband to Phin Esrinap",
         "zone": "Qeynos"
+      },
+      {
+        "id": "86b32552",
+        "kind": "get",
+        "needs": [
+          {
+            "count": 2,
+            "item": "Blackburrow Gnoll Pelt"
+          }
+        ],
+        "note": "Make sure you don't keep any ruined pelts, as they are useless to this quest.",
+        "order": 5,
+        "part": "Orange Headband",
+        "text": "Obtain 2 Blackburrow Gnoll Pelts",
+        "zone": "Blackburrow"
+      },
+      {
+        "id": "50aef51b",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Blackburrow Gnoll Skin"
+          }
+        ],
+        "note": "Fairly rare drop from elite guards and commanders; the Gnoll Brewer also drops it",
+        "order": 6,
+        "part": "Orange Headband",
+        "text": "Obtain a Blackburrow Gnoll Skin",
+        "zone": "Blackburrow"
       },
       {
         "factions": [
@@ -171,23 +227,33 @@
             "item": "Yellow Headband"
           }
         ],
-        "id": "75644ac6",
+        "id": "348ecfa7",
         "kind": "give",
         "npc": "Phin Esrinap",
-        "order": 3,
+        "order": 7,
         "part": "Orange Headband",
         "receives": [
           "Orange Headband"
         ],
-        "text": "Turn in 2 Blackburrow Gnoll Pelts, a Blackburrow Gnoll Skin and the Yellow Headband to Phin Esrinap",
+        "text": "Turn in the Blackburrow Gnoll Pelts, the Blackburrow Gnoll Skin and the Yellow Headband to Phin Esrinap",
         "warn": "This is the LAST quest with Phin Esrinap, don't give him anything else!",
+        "zone": "Qeynos"
+      },
+      {
+        "id": "40409a17",
+        "kind": "talk",
+        "npc": "Togahn Sorast",
+        "order": 8,
+        "part": "Red Headband",
+        "say": "Hail, Togahn Sorast",
+        "text": "Hail Togahn Sorast",
         "zone": "Qeynos"
       },
       {
         "id": "4d3c967a",
         "kind": "kill",
         "npc": "High Shaman Phido",
-        "order": 4,
+        "order": 9,
         "receives": [
           "Dareb's Skull"
         ],
@@ -198,7 +264,7 @@
         "id": "0409074f",
         "kind": "kill",
         "npc": "High Shaman Grisok",
-        "order": 5,
+        "order": 10,
         "receives": [
           "Head of Shen"
         ],
@@ -208,8 +274,9 @@
       {
         "id": "787bd291",
         "kind": "kill",
+        "note": "at the undead camp",
         "npc": "Ghanex Drah",
-        "order": 6,
+        "order": 11,
         "receives": [
           "Head of Ghanex Drah"
         ],
@@ -248,7 +315,7 @@
         "id": "97f09e6e",
         "kind": "give",
         "npc": "Togahn Sorast",
-        "order": 7,
+        "order": 12,
         "part": "Red Headband",
         "receives": [
           "Red Headband"
@@ -260,7 +327,7 @@
         "id": "d9ced833",
         "kind": "kill",
         "npc": "a gnoll embalmer",
-        "order": 8,
+        "order": 13,
         "receives": [
           "Skull of Jhen`Tra"
         ],
@@ -270,8 +337,9 @@
       {
         "id": "345a00eb",
         "kind": "kill",
+        "note": "second level; not the Arisen Thaumaturgist on the third level",
         "npc": "the thaumaturgist",
-        "order": 9,
+        "order": 14,
         "receives": [
           "Dagger of Marnek"
         ],
@@ -281,8 +349,9 @@
       {
         "id": "f4560b40",
         "kind": "kill",
+        "note": "in the Permafrost throne room",
         "npc": "High Priest Zaharn",
-        "order": 10,
+        "order": 15,
         "receives": [
           "Zaharn's Coronet"
         ],
@@ -290,6 +359,20 @@
         "zone": "Permafrost"
       },
       {
+        "factions": [
+          {
+            "faction": "Silent Fist Clan",
+            "up": true
+          },
+          {
+            "faction": "Guards of Qeynos",
+            "up": true
+          },
+          {
+            "faction": "Ashen Order",
+            "up": true
+          }
+        ],
         "gives": [
           {
             "item": "Skull of Jhen`Tra"
@@ -307,15 +390,36 @@
         "id": "ca35468e",
         "kind": "give",
         "npc": "Togahn Sorast",
-        "order": 11,
+        "order": 16,
         "part": "Purple Headband",
+        "receives": [
+          "Purple Headband"
+        ],
         "text": "Turn in the Skull of Jhen`Tra, Dagger of Marnek, Zaharn's Coronet and the Red Headband to Togahn Sorast",
         "zone": "Qeynos"
+      },
+      {
+        "id": "0415d4ed",
+        "kind": "kill",
+        "npc": "Deathfist Orcs",
+        "optional": true,
+        "order": 17,
+        "part": "Faction",
+        "text": "Kill Deathfist Orcs to get to Dubious",
+        "zone": "Commonlands"
+      },
+      {
+        "id": "f7727cc6",
+        "kind": "other",
+        "optional": true,
+        "order": 18,
+        "part": "Faction",
+        "text": "Do Note for Konem repeatedly to get amiable faction"
       }
     ]
   },
   "page": "Monk Headband Quests",
-  "pageRev": 177034,
+  "pageRev": 215631,
   "pageid": 15109,
   "reading": {
     "factionGates": [
@@ -377,16 +481,36 @@
       }
     ],
     "page": "Monk Headband Quests",
-    "pageRev": 177034,
+    "pageRev": 215631,
     "prereqQuests": [],
     "problems": [
-      "The Purple Headband section has no reward line, so the headband it grants is not shown.",
-      "The Faction section says these turn ins require high amiable faction but does not say which turn-ins.",
-      "Two thaumaturgists are named; the page says the Dagger of Marnek comes from the one on Befallen's second level, not the Arisen Thaumaturgist on the third.",
-      "A dread corpse is named as a placeholder for a putrid skeleton; the page gives coordinates for both.",
-      "Gnoll Pup Scalp and Blackburrow Gnoll Skin and Pelt name no single NPC source, so no kill step is written for them."
+      "Faction section: the faction the high amiable turn-ins need is not named.",
+      "Faction section: the Deathfist Orcs and Note for Konem route is offered as an option ('You can'), so both steps are marked optional.",
+      "Purple Headband: Togahn calls the item Coronet of Buried Blood; the turn-in list names it Zaharn's Coronet. Read as the same item.",
+      "Gnoll Pup Scalps drop in three zones (outside Qeynos gates, Blackburrow, Everfrost); no single zone is named, so zone is left out.",
+      "Yellow Headband: a second putrid skeleton spawns at (2088,-848) per the page; only the ruins at (4664, -968) are in the step."
     ],
     "steps": [
+      {
+        "kind": "talk",
+        "npc": "Phin Esrinap",
+        "part": "White Headband",
+        "say": "Hail, Phin Esrinap",
+        "text": "Hail Phin Esrinap",
+        "zone": "Qeynos"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Gnoll Pup Scalp"
+          }
+        ],
+        "note": "pups outside the Qeynos gates, in Blackburrow, or in Everfrost (easiest)",
+        "part": "White Headband",
+        "text": "Obtain 4 Gnoll Pup Scalps"
+      },
       {
         "factions": [
           {
@@ -418,13 +542,17 @@
         "zone": "Qeynos"
       },
       {
-        "kind": "kill",
+        "kind": "get",
+        "needs": [
+          {
+            "count": 3,
+            "item": "Putrid Rib Bone"
+          }
+        ],
+        "note": "haunted ruins (4664, -968); a dread corpse is a placeholder for a putrid skeleton",
         "npc": "a putrid skeleton",
         "part": "Yellow Headband",
-        "receives": [
-          "Putrid Rib Bone"
-        ],
-        "text": "Kill a putrid skeleton in the Qeynos Hills ruins for 3 Putrid Rib Bones",
+        "text": "Obtain 3 Putrid Rib Bones",
         "zone": "Qeynos Hills"
       },
       {
@@ -461,6 +589,31 @@
         "zone": "Qeynos"
       },
       {
+        "kind": "get",
+        "needs": [
+          {
+            "count": 2,
+            "item": "Blackburrow Gnoll Pelt"
+          }
+        ],
+        "note": "Make sure you don't keep any ruined pelts, as they are useless to this quest.",
+        "part": "Orange Headband",
+        "text": "Obtain 2 Blackburrow Gnoll Pelts",
+        "zone": "Blackburrow"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Blackburrow Gnoll Skin"
+          }
+        ],
+        "note": "Fairly rare drop from elite guards and commanders; the Gnoll Brewer also drops it",
+        "part": "Orange Headband",
+        "text": "Obtain a Blackburrow Gnoll Skin",
+        "zone": "Blackburrow"
+      },
+      {
         "factions": [
           {
             "faction": "Silent Fist Clan",
@@ -493,8 +646,16 @@
         "receives": [
           "Orange Headband"
         ],
-        "text": "Turn in 2 Blackburrow Gnoll Pelts, a Blackburrow Gnoll Skin and the Yellow Headband to Phin Esrinap",
+        "text": "Turn in the Blackburrow Gnoll Pelts, the Blackburrow Gnoll Skin and the Yellow Headband to Phin Esrinap",
         "warn": "This is the LAST quest with Phin Esrinap, don't give him anything else!",
+        "zone": "Qeynos"
+      },
+      {
+        "kind": "talk",
+        "npc": "Togahn Sorast",
+        "part": "Red Headband",
+        "say": "Hail, Togahn Sorast",
+        "text": "Hail Togahn Sorast",
         "zone": "Qeynos"
       },
       {
@@ -504,7 +665,7 @@
         "receives": [
           "Dareb's Skull"
         ],
-        "text": "Kill High Shaman Phido for Dareb's Skull",
+        "text": "Kill High Shaman Phido",
         "zone": "Southern Karana"
       },
       {
@@ -514,17 +675,18 @@
         "receives": [
           "Head of Shen"
         ],
-        "text": "Kill High Shaman Grisok for the Head of Shen",
+        "text": "Kill High Shaman Grisok",
         "zone": "Southern Karana"
       },
       {
         "kind": "kill",
+        "note": "at the undead camp",
         "npc": "Ghanex Drah",
         "part": "Red Headband",
         "receives": [
           "Head of Ghanex Drah"
         ],
-        "text": "Kill Ghanex Drah for the Head of Ghanex Drah",
+        "text": "Kill Ghanex Drah",
         "zone": "Southern Karana"
       },
       {
@@ -572,30 +734,46 @@
         "receives": [
           "Skull of Jhen`Tra"
         ],
-        "text": "Kill a gnoll embalmer for the Skull of Jhen`Tra",
+        "text": "Kill a gnoll embalmer",
         "zone": "Lake Rathetear"
       },
       {
         "kind": "kill",
+        "note": "second level; not the Arisen Thaumaturgist on the third level",
         "npc": "the thaumaturgist",
         "part": "Purple Headband",
         "receives": [
           "Dagger of Marnek"
         ],
-        "text": "Kill the thaumaturgist on the second level of Befallen for the Dagger of Marnek",
+        "text": "Kill the thaumaturgist",
         "zone": "Befallen"
       },
       {
         "kind": "kill",
+        "note": "in the Permafrost throne room",
         "npc": "High Priest Zaharn",
         "part": "Purple Headband",
         "receives": [
           "Zaharn's Coronet"
         ],
-        "text": "Kill High Priest Zaharn for Zaharn's Coronet",
+        "text": "Kill High Priest Zaharn",
         "zone": "Permafrost"
       },
       {
+        "factions": [
+          {
+            "faction": "Silent Fist Clan",
+            "up": true
+          },
+          {
+            "faction": "Guards of Qeynos",
+            "up": true
+          },
+          {
+            "faction": "Ashen Order",
+            "up": true
+          }
+        ],
         "gives": [
           {
             "item": "Skull of Jhen`Tra"
@@ -613,24 +791,45 @@
         "kind": "give",
         "npc": "Togahn Sorast",
         "part": "Purple Headband",
+        "receives": [
+          "Purple Headband"
+        ],
         "text": "Turn in the Skull of Jhen`Tra, Dagger of Marnek, Zaharn's Coronet and the Red Headband to Togahn Sorast",
         "zone": "Qeynos"
+      },
+      {
+        "kind": "kill",
+        "npc": "Deathfist Orcs",
+        "optional": true,
+        "part": "Faction",
+        "text": "Kill Deathfist Orcs to get to Dubious",
+        "zone": "Commonlands"
+      },
+      {
+        "kind": "other",
+        "optional": true,
+        "part": "Faction",
+        "text": "Do Note for Konem repeatedly to get amiable faction"
       }
     ],
-    "wikiFix": "Add the Purple Headband reward line, and name the turn-ins the Faction section's Amiable rule covers."
+    "wikiFix": "Put each drop as a Kill line naming its zone (Kill NPC in Zone, to loot Item) and each turn-in as a Turn in line naming the NPC, so the parser can read the steps."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
+  "reviewedAt": "2026-12-19",
   "rulesHash": "a0930b274b8f",
   "signals": [
     "unaccountedItems",
-    "getNeverHandedIn"
+    "getNeverHandedIn",
+    "pageChanged"
   ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": []
+    "unresolved": [
+      "npc \"Deathfist Orcs\": not in our data",
+      "zone \"Commonlands\": not in our data"
+    ]
   },
   "verdict": "override",
-  "wikiFix": "Add a reward line to the Purple Headband section and name which turn-ins the Faction section's Amiable rule covers."
+  "wikiFix": "Put each drop as a Kill line naming its zone (Kill NPC in Zone, to loot Item) and each turn-in as a Turn in line naming the NPC, so the parser can read the steps."
 }

@@ -9,6 +9,7 @@ import type { LootSnap } from '@shared/types'
 import { lootSearchLabel, lootSearchView, type LootSavedSearch, type LootSearchRow } from '@shared/lootSavedSearch'
 import { useModule } from '../../lib/useModule'
 import { formatTime } from '../../lib/formatDate'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { DashCard, QuietNote } from '../combat/combatShared'
 import { OpenTabButton } from './OpenTabButton'
@@ -35,6 +36,7 @@ function Row({ row, onOpenLoot }: { row: LootSearchRow; onOpenLoot: (item?: stri
         }}
         sx={{ alignItems: 'baseline', minWidth: 0, py: 0.3, cursor: 'pointer', borderRadius: 0.5, '&:hover': { bgcolor: 'action.hover' } }}
       >
+        <ItemIcon name={row.item} sx={{ alignSelf: 'center' }} />
         <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
           <Typography variant="body2" noWrap sx={{ textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>
             {row.count > 1 && `${String(row.count)}× `}

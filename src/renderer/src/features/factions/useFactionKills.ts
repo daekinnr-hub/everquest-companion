@@ -21,12 +21,28 @@ import { useStatedLevel } from '../leveling/useStatedLevel'
 import { useModule } from '../../lib/useModule'
 import { loadMobCatalog, loadedMobCatalog, mobCatalogLoaded, subscribeMobCatalog } from '../mobs/mobCatalog'
 import type { FactionRowVm } from './useFactionRows'
+import type { WayItemBuy, WayRank } from '@shared/factionWays'
+import type { FactionWikiPick } from '@shared/factionWikiPicks'
+import wikiPicksJson from '../../data/eqlegends/factionWikiPicks.json'
+import { useTurnInBuy } from './useTurnInBuy'
+import { logKillsShown, wikiMobKeys, type LogKill } from '@shared/factionLogWays'
+import { useLogRaiseIndex } from './useLogRaiseIndex'
+
+/** The faction pages' best-way sentences (scripts/gen-faction-wiki-picks.mts, from the page cache). */
+const WIKI_PICKS: readonly FactionWikiPick[] = wikiPicksJson.picks
+
+/** What ranks the Ways list beyond repeats (shared/factionWays.ts `byBestWay`): the wiki's pick, buyable, loss. */
+export function wayRankOf(raise: Pick<RaiseContext, 'buyOf' | 'care'>): WayRank {
+  return { buyOf: raise.buyOf, care: raise.care, picks: WIKI_PICKS }
+}
 
 /** What an opened row's Kills section reads: one object for every row, so the memoized rows share it. */
 export interface RaiseContext {
   /** every faction's raising kills by `factionSquash`; null while the mob catalog loads */
   index: ReadonlyMap<string, RaiseKill[]> | null
   care: CareOf
+  /** can a turn-in item be bought, and from whom (useTurnInBuy.ts): the Ways ranking's buyable group */
+  buyOf: (item: string) => WayItemBuy | null
   raceOf: ReadonlyMap<string, string>
   filters: KillFilters
   /** the level the log last stated; null when none has (the level switch is then greyed) */
@@ -36,6 +52,8 @@ export interface RaiseContext {
   /** the All | Quests | Kills choice, one for the tab */
   view: RaiseView
   onView: (v: RaiseView) => void
+  /** every faction's raising kills in the player's own log, by `factionSquash` (shared/factionLogWays.ts) */
+  log: ReadonlyMap<string, LogKill[]>
 }
 
 let RACE_OF: Map<string, string> | null = null
@@ -65,7 +83,20 @@ export function killsOf(index: RaiseContext['index'], faction: string): readonly
   return index?.get(factionSquash(faction)) ?? NO_KILLS
 }
 
+const NO_LOG: readonly LogKill[] = []
+
+/** A faction's raising kills in the player's log (none when the log saw none). */
+export function logKillsOf(log: RaiseContext['log'], faction: string): readonly LogKill[] {
+  return log.get(factionSquash(faction)) ?? NO_LOG
+}
+
 const NO_COUNTS: ReadonlyMap<number, number> = new Map()
+
+/** A faction's Kills count: the wiki's kills the filters keep, and the log's own kills they keep. */
+export function killCountOf(ctx: Pick<RaiseContext, 'index' | 'log' | 'care' | 'filters'>, faction: string): number {
+  const wiki = killsOf(ctx.index, faction)
+  return factionKillCount(wiki, ctx.care, ctx.filters) + logKillsShown(logKillsOf(ctx.log, faction), wikiMobKeys(wiki), ctx.care, ctx.filters.clean).length
+}
 
 /** The Kills way's state and every row's kill count (null while the catalog loads). */
 export function useFactionKills(
@@ -91,14 +122,17 @@ export function useFactionKills(
     () => ({ clean, around: aroundOn && level !== null ? aroundLevel(level) : null }),
     [clean, aroundOn, level]
   )
+  const log = useLogRaiseIndex()
   const counts = useMemo(() => {
     if (index === null) return null
     if (all === null) return NO_COUNTS
-    return new Map(all.map((r) => [r.id, factionKillCount(killsOf(index, r.name), care, filters)]))
-  }, [index, all, care, filters])
+    // the wiki's kills the filters keep, plus the log's own the same filters keep: the Kills table's rows (factionLogWays.ts)
+    return new Map(all.map((r) => [r.id, killCountOf({ index, log, care, filters }, r.name)]))
+  }, [index, all, care, filters, log])
+  const buyOf = useTurnInBuy()
   const ctx = useMemo<RaiseContext>(
-    () => ({ index, care, raceOf: raceOfPage(), filters, level, aroundOn, onAround, view, onView }),
-    [index, care, filters, level, aroundOn, onAround, view, onView]
+    () => ({ index, care, buyOf, raceOf: raceOfPage(), filters, level, aroundOn, onAround, view, onView, log }),
+    [index, care, buyOf, filters, level, aroundOn, onAround, view, onView, log]
   )
   return { ctx, counts }
 }

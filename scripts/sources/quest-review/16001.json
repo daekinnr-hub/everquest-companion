@@ -1,8 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Bregna (\"Say to Bregna that you want more help for Innoruuk\")",
-    "the no-step fallback draws it: a step the rules lack: give Bregna [Deathfist Slashed Belt, Spirit Pouch] (\"Give Bregna a Deathfist Slashed Belt\")"
+    "a hail to a known NPC: a step the rules lack: talk Bregna (\"Say to Bregna that you want more help for Innoruuk\")",
+    "a reward on a step: step \"Give Deathfist Slashed Belt to Bregna\": receives Spirit Pouch the rules lack"
   ],
   "models": [
     "haiku"
@@ -81,8 +81,8 @@
     ]
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "b87c01b60e6b",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "6efbc70b77e8",
   "signals": [
     "uncoveredHandIn",
     "walkthroughNoSteps",

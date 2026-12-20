@@ -6,9 +6,9 @@
 //   KEEPER-FIRST (user catch 2026-09-10): one keeper per effect family; only the keeper is
 //   offered an upgrade, every other holder is a dead socket. The old order upgraded a socket it
 //   also called dead.
-//   R2, BOTH HALVES (user ruling 2026-09-10): a gem fits only a host whose cell SLOT its donor
+//   R2, BOTH HALVES (user ruling 2026-09-10): an exaltation fits only a host whose cell SLOT its donor
 //   states, and only a host whose CLASSES overlap the donor's — socketing re-restricts the host
-//   to the donor's classes, so a MNK-only gem needs a monk-capable item. AND THE COMBINED ITEM
+//   to the donor's classes, so a MNK-only exaltation needs a monk-capable item. AND THE COMBINED ITEM
 //   MUST STILL BE WEARABLE (validator catch 2026-09-25): the overlap the host narrows to has to
 //   include a class of the loadout, or the socket makes an item this character cannot wear.
 //   NO CROSS-FAMILY EXCHANGE RATE: swaps are same-family only; the one objective cross-family
@@ -17,7 +17,7 @@
 //   A PROC IS PER WEAPON (owner correction 2026-09-12): "in force" is judged per BODY for Focus,
 //   Click and Worn and per SEAT for Proc — one Lifebite in each hand is two procs. `forceKey`.
 //
-//   BENEFIT AND LOCKS (Malkil via the owner, 2026-10-26): a gem that helps no class of the loadout
+//   BENEFIT AND LOCKS (Malkil via the owner, 2026-10-26): an exaltation that helps no class of the loadout
 //   is never offered and, socketed, is a dead socket (`noBenefit`); a LOCKED seat is never swapped,
 //   replaced or flagged.
 //
@@ -31,7 +31,7 @@ import type { EquipLocationToken } from '../../../../shared/outputs/inventory'
 import type { EquipSlot } from '../../../../shared/planner/types'
 // R2's slot half, corrected 2026-09-10: `donor ∩ hostItem` first, the cell second. Its header
 // carries the report and the measurement behind it.
-import { narrowedClasses, procSeatSwings, slotFits } from '../../../../shared/planner/rules'
+import { narrowedClasses, procSeatSwings, slotFits, socketUsableBy } from '../../../../shared/planner/rules'
 import { bestEffectFor, helps, usable, type KindEffect, type Loadout } from './exaltationAudit'
 
 // ---- the recommender (the "best with what we have" ask) ----------------------------------------
@@ -41,14 +41,14 @@ import { bestEffectFor, helps, usable, type KindEffect, type Loadout } from './e
 // states no exchange rate), so this is deliberately two honest greedy passes rather than an
 // assignment solver over an invented value function:
 //
-//   SWAPS — a socketed gem is replaced only by a LOOSE copy of the SAME family at a strictly
+//   SWAPS — a socketed exaltation is replaced only by a LOOSE copy of the SAME family at a strictly
 //   higher tier, usable by the loadout. Same family is what makes "better" a fact instead of a
 //   taste; loose is what makes the swap free (a copy socketed elsewhere is already in force).
 //
-//   FILLS — an open empty socket takes the best remaining loose gem that grants an effect of its
+//   FILLS — an open empty socket takes the best remaining loose exaltation that grants an effect of its
 //   kind. Unranked effects fill at tier 0: an effect beats an empty socket, and claims no more.
 //
-// The pool decrements per physical copy, so one loose gem is never recommended twice.
+// The pool decrements per physical copy, so one loose exaltation is never recommended twice.
 
 /** One socket of one WORN item, as the sheet states it — the recommender's board. */
 export interface SocketHostCell {
@@ -68,12 +68,12 @@ export interface SocketHostCell {
    */
   slot: EquipSlot | null
   /** `ownershipKey(item)` — the host item's corpus row, for R2's CLASS half: socketing a
-   *  class-restricted gem narrows the host to the donor's classes, so the two must overlap
-   *  (user ruling 2026-09-10: a MNK-only gem needs a monk-capable item and makes it MNK-only). */
+   *  class-restricted exaltation narrows the host to the donor's classes, so the two must overlap
+   *  (user ruling 2026-09-10: a MNK-only exaltation needs a monk-capable item and makes it MNK-only). */
   itemKey: string
   currentKey: string | null
   currentName: string | null
-  /** the player LOCKED today's gem here (Malkil via the owner, 2026-10-26: "this exaltation is
+  /** the player LOCKED today's exaltation here (Malkil via the owner, 2026-10-26: "this exaltation is
    *  staying, so, figure out the best for the remainder and stop asking me to change it"): no
    *  engine moves, replaces or flags it, and the plan solves around it */
   locked?: boolean
@@ -97,14 +97,14 @@ export interface FillRec {
   cellLabel: string
   item: string
   type: string
-  gemName: string
+  exaltationName: string
   effect: string
   where: string
 }
 
-/** A socketed gem whose effect family is ALREADY IN FORCE at a higher (or equal, earlier) tier
+/** A socketed exaltation whose effect family is ALREADY IN FORCE at a higher (or equal, earlier) tier
  *  elsewhere on the body — same-name effects do not stack, so this socket grants NOTHING. A Proc
- *  gem is never one of these across hands: each weapon fires its own (`forceKey`). */
+ *  exaltation is never one of these across hands: each weapon fires its own (`forceKey`). */
 export interface RedundantRec {
   cellId: string
   cellLabel: string
@@ -116,9 +116,9 @@ export interface RedundantRec {
    *  naming the dead copy's own tier here read as a wrong claim, user report 2026-09-10) */
   keptIn: string
   keptEffect: string
-  /** the best loose gem of a family NOT already in force — anything beats a dead socket */
+  /** the best loose exaltation of a family NOT already in force — anything beats a dead socket */
   replaceWith?: { name: string; effect: string; where: string }
-  /** set when the gem helps no class of the loadout: what it needs (`FocusBenefit.needs`) */
+  /** set when the exaltation helps no class of the loadout: what it needs (`FocusBenefit.needs`) */
   noBenefit?: string
 }
 
@@ -199,7 +199,7 @@ function loosePool(owned: readonly OwnedExaltation[]): LoosePool {
  * A proc needs something to SWING. An `Any Slot` is a real equipment position, but nothing ever
  * attacks with it - his Bladestopper is a secondary-slot item that is not in his secondary hand
  * (Whitened Treant Fists is). The same argument covers the ear and the chest. So a proc seated
- * anywhere but the two weapon cells can never fire, and offering one spends a gem on nothing.
+ * anywhere but the two weapon cells can never fire, and offering one spends an exaltation on nothing.
  *
  * ── THIS IS A RULING, NOT A MEASUREMENT, AND IT SAYS SO ────────────────────────────────────────
  *
@@ -258,14 +258,14 @@ export function inForcePerSeat(type: string): boolean {
  *     side. There is nothing to check against, so it takes nothing rather than everything.
  *   WEARABLE — the class rule was only ever PAIRWISE (validator catch 2026-09-25): this checked
  *     donor ∩ host, `usable` checks donor ∩ loadout, and nothing checked all three. A [ROG,MNK]
- *     gem in a [WAR,ROG] bracer on a [WAR,MNK] character passed both pairs and produced a
+ *     exaltation in a [WAR,ROG] bracer on a [WAR,MNK] character passed both pairs and produced a
  *     ROG-only bracer nobody in the loadout can wear. `narrowedClasses` (rules.ts) is what R2
  *     says the host becomes; given a loadout, that COMBINED list must still meet it.
  *
  * The LOADOUT class gate on the DONOR (`usable`) is still not here: the two engines apply it at
  * different moments — per candidate here, once per claim in the optimizer — and folding it in
  * would make one of them ask it twice. The `loadout` this takes answers a different question:
- * not "can the character use the gem" but "can the character wear the item the gem makes".
+ * not "can the character use the exaltation" but "can the character wear the item the exaltation makes".
  * Without one, or with an empty one, the seat is judged on the two pairs alone.
  */
 export function seatFits(
@@ -279,16 +279,13 @@ export function seatFits(
   if (!slotFits(donor.slots, hostSlots, seat.slot)) return false
   if (hostRow === undefined || donor.classes.length === 0 || hostRow.classes.length === 0) return true
   // R2's side effect: the host becomes `combined`-only, and THIS character must still wear it.
-  const combined = narrowedClasses(hostRow.classes, donor.classes)
-  if (combined.length === 0) return false
-  if (loadout === undefined || loadout.classes.length === 0) return true
-  return combined.some((c) => loadout.classes.includes(c))
+  return socketUsableBy(hostRow.classes, donor.classes, loadout?.classes ?? [])
 }
 
 /**
  * THE HOST AS ITS OTHER SOCKETS LEAVE IT (validator catch 2026-10-01). `seatFits` narrows the
- * BASE host by one donor, but a gem already in - or planned for - another socket of the same item
- * has narrowed it first: a WAR-only gem in an ALL bracer's Focus and a MNK-only gem in its Worn
+ * BASE host by one donor, but an exaltation already in - or planned for - another socket of the same item
+ * has narrowed it first: a WAR-only exaltation in an ALL bracer's Focus and a MNK-only exaltation in its Worn
  * each pass alone for a WAR+MNK loadout, and together leave a bracer nobody can wear. So every
  * engine hands `seatFits` the host narrowed by its siblings' donors. NULL when the siblings
  * already share no class (an empty list would read as "unknown" and pass everything); an
@@ -349,7 +346,7 @@ function bestLoose(
     // The loadout gate is this engine's own; the seat gate is the one both engines share.
     if (row === undefined || !usable(row, ctx.loadout) || !seatFits(row, host, hostRow, ctx.loadout)) continue
     const eff = bestEffectFor(row, host.type)
-    // A gem that helps no class you play is never offered (owner, 2026-10-26).
+    // An exaltation that helps no class you play is never offered (owner, 2026-10-26).
     if (eff === null || !helps(eff, ctx.loadout) || !accept(eff)) continue
     if (best === null || eff.tier > best.eff.tier) best = { key, row, eff }
   }
@@ -362,7 +359,7 @@ function flag(map: Map<string, Set<string>>, cellId: string, key: string): void 
   else map.set(cellId, new Set([key]))
 }
 
-/** One filled host with the effect its gem currently grants — the keeper board. */
+/** One filled host with the effect its exaltation currently grants — the keeper board. */
 interface EffectiveHost {
   host: SocketHostCell
   eff: KindEffect
@@ -371,7 +368,7 @@ interface EffectiveHost {
 
 /**
  * KEEPER-FIRST (user catches, kaltinril 2026-09-10: the greedy order recommended upgrading a
- * socket it ALSO called dead, and offered a WAIST gem to a FINGER socket). For each effect
+ * socket it ALSO called dead, and offered a WAIST exaltation to a FINGER socket). For each effect
  * family in force, exactly ONE holder is the keeper: the highest current tier, sheet order on
  * ties. Only the keeper is offered a same-family upgrade; every other holder is a dead socket
  * offered a NOT-in-force family. And every suggestion passes R2 — the donor's stated slots
@@ -382,7 +379,7 @@ function filledHosts(ctx: RecContext, hosts: readonly SocketHostCell[]): Effecti
   const out: EffectiveHost[] = []
   for (const host of hosts) {
     if (host.currentKey === null) continue
-    // A current gem the corpus cannot rank is left alone: "better" would be a guess.
+    // A current exaltation the corpus cannot rank is left alone: "better" would be a guess.
     const cur = bestEffectFor(ctx.rowByKey.get(host.currentKey), host.type)
     if (cur === null) continue
     out.push({ host, eff: cur, name: host.currentName ?? host.currentKey })
@@ -393,7 +390,7 @@ function filledHosts(ctx: RecContext, hosts: readonly SocketHostCell[]): Effecti
 function keepersByFamily(effective: readonly EffectiveHost[], loadout: Loadout): Map<string, EffectiveHost> {
   const kept = new Map<string, EffectiveHost>()
   for (const e of effective) {
-    // A gem that helps nobody you play keeps nothing in force: it is a dead socket of its own kind.
+    // An exaltation that helps nobody you play keeps nothing in force: it is a dead socket of its own kind.
     if (!helps(e.eff, loadout)) continue
     const key = forceKey(e.eff.family, e.host)
     const held = kept.get(key)
@@ -438,7 +435,7 @@ function redundancyPass(
 ): void {
   for (const e of effective) {
     const keeper = keepers.get(forceKey(e.eff.family, e.host))
-    // A locked gem is the player's call, useful or not: never flagged, never replaced.
+    // A locked exaltation is the player's call, useful or not: never flagged, never replaced.
     if (keeper === e || e.host.locked === true) continue
     out.redundant.push(redundantRec(ctx, e, keeper, out.inForce))
     if (e.host.currentKey !== null) flag(out.flagged, e.host.cellId, e.host.currentKey)
@@ -474,12 +471,12 @@ function redundantRec(
 }
 
 /**
- * Pass 3 — the best remaining loose gems into open empty sockets, SKIPPING ANY FAMILY THE BOARD
+ * Pass 3 — the best remaining loose exaltations into open empty sockets, SKIPPING ANY FAMILY THE BOARD
  * ALREADY GRANTS.
  *
  * The in-force gate is the fix for a tester's report (Malkil via kaltinril, 2026-09-11): the panel
  * offered him `socket Adamantite Band (Summoning Haste I)` into an empty Fingers Focus while, four
- * lines down, calling that same gem outclassed by a Summoning Haste III he already holds. It was
+ * lines down, calling that same exaltation outclassed by a Summoning Haste III he already holds. It was
  * right about the III and wrong to offer the I - same-name effects DO NOT STACK, so that socket
  * would have granted him exactly nothing, which is the very condition the pass above reports as a
  * DEAD SOCKET. This pass was the only one of the three that took `() => true` and asked nothing.
@@ -506,7 +503,7 @@ function fillPass(
       cellLabel: host.cellLabel,
       item: host.item,
       type: host.type,
-      gemName: best.row.name,
+      exaltationName: best.row.name,
       effect: best.eff.effect,
       where
     })

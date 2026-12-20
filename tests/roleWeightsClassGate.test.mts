@@ -86,10 +86,15 @@ test('a TRIO is live-for-any, and an EMPTY trio is unknown — it gates nothing 
   assert.equal(roleValue(glove, 'dps', { classes: ['WAR'] }), 6)
   assert.equal(roleValue(glove, 'dps', { classes: ['WAR', 'SHD'] }), 7)
   assert.equal(roleValue(glove, 'dps', { classes: ['WAR', 'BER', 'MNK'] }), 6)
-  // NO CLASS STATED is not "nobody": both mana stats count, and so do CHA, BACKSTAB and END —
-  // exactly what the fold scored before the gate existed, so an unpinned trio loses nothing.
+  // NO CLASS STATED is not "nobody": either mana stat counts, and so do CHA, BACKSTAB and END. But only one of INT and
+  // WIS ever gives mana (owner, 2026-12-16; manaStat.ts): the item's larger while which is not known, the higher one once it is.
   assert.equal(roleValue(glove, 'dps'), 7)
-  assert.equal(roleValue({ INT: 10, WIS: 10 }, 'dd'), 34)
+  assert.equal(roleValue({ INT: 10, WIS: 10 }, 'dd'), 17)
+  assert.equal(roleValue({ INT: 10, WIS: 20 }, 'dd', { classes: ['WIZ', 'CLR'] }), 34)
+  assert.equal(roleValue({ INT: 10, WIS: 20 }, 'dd', { classes: ['WIZ', 'CLR'], manaStat: 'INT' }), 17)
+  assert.equal(roleValue({ INT: 10, WIS: 20 }, 'dd', { manaStat: 'WIS' }), 34)
+  // Classes that cast from one attribute never ask which is the higher.
+  assert.equal(roleValue({ INT: 10, WIS: 20 }, 'dd', { classes: ['WIZ'], manaStat: 'WIS' }), 17)
   assert.equal(roleValue({ CHA: 10, BACKSTAB: 5, END_REGEN: 3 }, 'balanced'), 2 + 2.5 + 3)
   assert.equal(roleValue(glove, 'dps', { classes: [] }), roleValue(glove, 'dps'))
 })

@@ -313,11 +313,15 @@ test('the melee builds share ONE weights profile except where the game differs â
   // (fork decision, kaltinril 2026-09-04, the Cursed Blade case): it rides the ratio at its
   // measured worth (`gearEffectiveRatio`), so a bonus with no weapon under it scores nothing in
   // every melee focus alike â€” and on a weapon it raises the ratio, never a flat line of its own.
+  // SINCE 2026-12-12 the bonus is the wiki's, computed for every weapon of a known hand; the page's
+  // own "Dmg Bon" (the viewer's bonus) is not read at all.
   assert.equal(roleValue({ DMG_BONUS: 10 }, 'dps2h'), 0)
   assert.equal(roleValue({ DMG_BONUS: 10 }, 'dps1h'), 0)
   assert.equal(roleValue({ DMG_BONUS: 10 }, 'dualwield'), 0)
+  assert.equal(roleValue({ DMG: 10, DELAY: 20, DMG_BONUS: 10 }, 'dps1h'), roleValue({ DMG: 10, DELAY: 20 }, 'dps1h'))
   assert.ok(
-    roleValue({ DMG: 10, DELAY: 20, DMG_BONUS: 10 }, 'dps1h') > roleValue({ DMG: 10, DELAY: 20 }, 'dps1h')
+    roleValue({ DMG: 10, DELAY: 20 }, 'dps1h', { skill: '1H Slashing' }) > roleValue({ DMG: 10, DELAY: 20 }, 'dps1h'),
+    'a one-hander carries the wiki bonus in the main hand'
   )
   assert.equal(roleValue({ BACKSTAB: 5 }, 'dps1h', { classes: ['ROG'] }), 10)
   assert.equal(roleValue({ BACKSTAB: 5 }, 'dps2h', { classes: ['ROG'] }), 0)

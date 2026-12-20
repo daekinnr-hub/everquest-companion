@@ -27,16 +27,22 @@
 // secondary text under the status, never a step of its own.
 
 import type { QuestGraphNode } from './questGraphTypes'
+import { questEnoughFor, questHeldNeed, questNeedLeft, questRuns } from './questHeld'
 import { questBringSplit, questYieldHave, type QuestBringRow } from './questGraphView'
 import { questItemShownName } from './questItemCard'
+import { itemStepSource } from './questItemFallback'
+import { questStepPlace } from './questZone'
+import { questZoneList, questZonesOf, questZonesShort, type QuestZoneNames } from './questZoneWords'
 import { questNodeFinished } from './questLegend'
-import { factionWords, gateNeedState, graphNeeds, needState, questNodeMarks } from './questMarks'
+import { factionWords, gateNeedState, graphNeeds, needState, QUEST_NO_FACTION_NAMED, questNodeMarks } from './questMarks'
 import { QUEST_FACTION_NOTE, questConLine, questConWord, questGateNpcs, questGateSure, questGateYou, questOldConLine, questPointsWords } from './questFactionCon'
 import { standingFor } from './questPageView'
 import { questKidLack, questSpawnFirstLine, questSpawnLacks } from './questReady'
 import { questSpawnsLine } from './questSpawn'
 import { questLineRole } from './questStepRole'
+import { questNpcQualifier } from './questNpcQualifier'
 import { questInHand, questInputDone, questStepGives } from './questTakes'
+import { questAwayTag, questAwayWords, questFetchWords, type QuestAway } from './questAway'
 import { shortTitle } from './questText'
 import type { QuestDetailIndex, QuestItemIndex, QuestNpcIndex, QuestStepKind } from './types'
 
@@ -54,9 +60,13 @@ export interface QuestFocusInput {
    *  Rysva To`Biath"), the mob or vendor of a plain item ("Lord Nagafen") */
   from?: string
   done: boolean
+  /** held, but not on you: where (questAway.ts; owner 2026-12-08, "It's not in my hand it's in my bank"), drawn in
+   *  yellow with its place ("In bank") instead of the green tick */
+  away?: QuestAway
 }
 
-export type QuestFocusTone = 'done' | 'ready' | 'blocked' | 'unknown'
+/** `fetch`: every input is held, but one is not on you ("Get from bank first"), in yellow; ahead of blocked */
+export type QuestFocusTone = 'done' | 'ready' | 'fetch' | 'blocked' | 'unknown'
 
 export interface QuestFocusStatus {
   tone: QuestFocusTone
@@ -81,7 +91,7 @@ export interface QuestFocus {
    *  (Kill Miragul: Loot Miragul's Robe 1 of 1 + Miragul's Head 0 of 1); absent otherwise */
   outTallies?: string[]
   /** where to go: "To: Inte Akera · The Plane of Sky" */
-  to?: { word: 'To' | 'At' | 'For'; who?: string; zone?: string }
+  to?: QuestZoneNames & { word: 'To' | 'At' | 'For'; who?: string; /** "mad Kaiaren": the page's word for which of two NPCs of one name (questNpcQualifier.ts) */ whoShown?: string }
   status: QuestFocusStatus
   /** "Spawn first: give … (spawns Miragul)" while a step spawning this step's NPC is open (questSpawn.ts) */
   spawnFirst?: string
@@ -155,31 +165,48 @@ function sourceOf(k: QuestGraphNode, ctx: QuestFocusCtx): string | undefined {
  *  before an export). */
 function tallyOf(k: QuestGraphNode, item: string | undefined = k.item): string {
   const have = questYieldHave(k, item)
-  return questNodeFinished(k.state) && have < k.need ? 'done' : `${String(Math.min(have, k.need))} of ${String(k.need)}`
+  const need = item === k.item ? questHeldNeed(k) : questNeedLeft(k)
+  return questNodeFinished(k.state) && have < need ? 'done' : `${String(Math.min(have, need))} of ${String(need)}`
 }
+
+/** "1 of 1" for a step with enough for itself of an item other steps want more of (never "1 of 8"). */
+const enoughTally = (k: QuestGraphNode, item: string | undefined, asks: number): string | undefined =>
+  !questInputDone(k, item) && questEnoughFor(k, asks) ? `${String(asks)} of ${String(asks)}` : undefined
+
+const isDone = (k: QuestGraphNode, item: string | undefined, enough: string | undefined): boolean => enough !== undefined || questInputDone(k, item)
 
 /** One input of a step: a coin (no count: the app cannot see coin), an item (have / need, from), else its
  *  line. `item` is the item the row stands for: one kill dropping Miragul's Robe and Head is two inputs. */
-function inputOf(k: QuestGraphNode, count: number, item: string | undefined, ctx: QuestFocusCtx): QuestFocusInput {
-  const done = questInputDone(k, item)
+function inputOf([k, count, item]: QuestBringRow, ctx: QuestFocusCtx, asks: number): QuestFocusInput {
+  const enough = enoughTally(k, item, asks)
+  const done = isDone(k, item, enough)
   if (k.kind === 'coin') return { name: k.coin ?? k.lines[1], done, ...(done ? { tally: 'ticked' } : {}) }
   const from = done ? undefined : sourceOf(k, ctx)
   if (item === undefined) return { name: k.quest === undefined ? k.lines[1] : questSourceName(k.quest, undefined, ctx.questName?.(k.quest)), done, ...(from === undefined ? {} : { from }) }
   const name = shownItem(ctx.items, item) + (count > 1 ? ` ×${String(count)}` : '')
-  return { name, item, ...(count > 1 ? { count } : {}), tally: tallyOf(k, item), done, ...(from === undefined ? {} : { from }) }
+  return { name, item, ...(count > 1 ? { count } : {}), tally: enough ?? tallyOf(k, item), done, ...(from === undefined ? {} : { from }), ...awayOf(k, done, item) }
+}
+
+/** The input's place when it is held but not on you (questAway.ts); nothing otherwise. */
+function awayOf(k: Pick<QuestGraphNode, 'away' | 'item'>, done: boolean, item: string | undefined = k.item): Pick<QuestFocusInput, 'away'> {
+  return done && k.away !== undefined && item?.toLowerCase() === k.item?.toLowerCase() ? { away: k.away } : {}
 }
 
 /** Rows naming ONE item by two of the page's names (shown by the same real name: `A Froglok Head` and `Froglok
  *  Head`) as one input: "Froglok Head ×2", their have / need summed, each "from" said once (owner, 2026-12-05). */
-function mergedInput(rows: readonly QuestBringRow[], ctx: QuestFocusCtx): QuestFocusInput {
-  const [k0, , item0] = rows[0]
-  if (rows.length === 1 || item0 === undefined) return inputOf(k0, rows[0][1], item0, ctx)
-  const count = rows.reduce((t, [, c]) => t + c, 0)
-  const need = rows.reduce((t, [k]) => t + k.need, 0)
-  const have = rows.reduce((t, [k, , item]) => t + Math.min(questYieldHave(k, item), k.need), 0)
-  const done = rows.every(([k, , item]) => questInputDone(k, item))
+function mergedInput(rows: readonly QuestBringRow[], ctx: QuestFocusCtx, runs: number): QuestFocusInput {
+  const [, , item0] = rows[0]
+  if (rows.length === 1 || item0 === undefined) return inputOf(rows[0], ctx, rows[0][1] * runs)
+  const count = Math.max(1, rows.reduce((t, [, c]) => t + c, 0))
+  // the steps a hand-in takes the SAME item from share one held count (`sameItemNeed`: the two Metal Pipes, "1 of 2")
+  const shared = rows.every(([k, , item]) => k.sameItemNeed !== undefined && item?.toLowerCase() === k.item?.toLowerCase())
+  const need = shared ? Math.max(...rows.map(([k]) => questHeldNeed(k))) : rows.reduce((t, [k]) => t + k.need, 0)
+  const have = shared ? Math.min(need, Math.max(...rows.map(([k, , item]) => questYieldHave(k, item)))) : rows.reduce((t, [k, , item]) => t + Math.min(questYieldHave(k, item), k.need), 0)
+  const covered = rows.reduce((t, [k, c, item]) => t + (questInputDone(k, item) ? Math.max(1, c) : 0), 0)
+  const done = shared ? covered >= count : rows.every(([k, , item]) => questInputDone(k, item))
   const from = [...new Set(done ? [] : rows.flatMap(([k, , item]) => (questInputDone(k, item) ? [] : (sourceOf(k, ctx) ?? []))))].join('; ')
-  return { name: shownItem(ctx.items, item0) + ` ×${String(count)}`, item: item0, count, tally: `${String(have)} of ${String(need)}`, done, ...(from === '' ? {} : { from }) }
+  const away = rows.find(([k, , item]) => awayOf(k, done, item).away !== undefined)
+  return { name: shownItem(ctx.items, item0) + (count > 1 ? ` ×${String(count)}` : ''), item: item0, count, tally: `${String(have)} of ${String(need)}`, done, ...(from === '' ? {} : { from }), ...(away === undefined ? {} : awayOf(away[0], done, away[2])) }
 }
 
 /** What a step hands over (or a combine uses): its coin and `gives`; a combine with no `gives`, its item kids. */
@@ -192,7 +219,7 @@ function handInputs(n: QuestGraphNode, ctx: QuestFocusCtx): QuestFocusInput[] {
     const key = item === undefined || k.kind === 'coin' ? `#${String(i)}` : shownItem(ctx.items, item).toLowerCase()
     groups.set(key, [...(groups.get(key) ?? []), row])
   })
-  return [...groups.values()].map((rows) => mergedInput(rows, ctx))
+  return [...groups.values()].map((rows) => mergedInput(rows, ctx, questRuns(n)))
 }
 
 /** Each output's "have of need" on an open step yielding several items (all of them its outputs). */
@@ -209,13 +236,31 @@ export function questFocusBefore(n: Pick<QuestGraphNode, 'kind' | 'kids' | 'kidC
   return bring.length === 0 && n.kind === 'combine' ? first.filter(([k]) => k.item === undefined) : first
 }
 
-/** The NPC's home zone when the step names none. */
-const zoneOf = (n: QuestGraphNode, ctx: QuestFocusCtx): string | undefined => n.zone ?? (n.npc === undefined ? undefined : ctx.npcs?.[n.npc]?.zones?.[0])
-
-function toOf(word: 'To' | 'At' | 'For', who: string | undefined, zone: string | undefined): Pick<QuestFocus, 'to'> {
-  if (who === undefined && zone === undefined) return {}
-  return { to: { word, ...(who === undefined ? {} : { who }), ...(zone === undefined ? {} : { zone }) } }
+/**
+ * A "Before that" row for a step with no item (an order: do it first), labelled with whose step it is (owner, 2026-12-08,
+ * on the Ooglyn hand-in showing Bondl Felligan's follow-up as a bare "You can buy booze."): a talk reads as the talk
+ * ("Talk to Bondl Felligan · North Freeport"), its say lines being its own step's; another step keeps its line, with its
+ * NPC when the line does not name it.
+ */
+export function questBeforeStepWords(k: Pick<QuestGraphNode, 'kind' | 'lines' | 'npc' | 'zone' | 'zones' | 'zonesMore'>): string {
+  const [head, line] = k.lines
+  const zone = questZonesShort(k)
+  if (k.kind === 'talk') return zone === '' ? head : `${head} · ${zone}`
+  if (k.npc === undefined || line.toLowerCase().includes(k.npc.toLowerCase())) return line
+  return `${line} (${k.npc})`
 }
+
+/** The step's zones, its NPC's home when it names none. */
+const zoneOf = (n: QuestGraphNode, ctx: QuestFocusCtx): QuestZoneNames => questStepPlace(n, ctx.npcs ?? {})
+
+function toOf(word: 'To' | 'At' | 'For', who: string | undefined, at: QuestZoneNames, qualifier?: string): Pick<QuestFocus, 'to'> {
+  if (who === undefined && questZoneList(at).length === 0) return {}
+  const shown = who === undefined || qualifier === undefined ? {} : { whoShown: `${qualifier} ${who}` }
+  return { to: { word, ...(who === undefined ? {} : { who }), ...shown, ...questZonesOf(at) } }
+}
+
+/** The word the page puts before the step's NPC to tell it from another of that name ("mad", "sane"), if any. */
+const qualifierOf = (n: QuestGraphNode, ctx: QuestFocusCtx): string | undefined => (n.step === undefined ? undefined : questNpcQualifier(ctx.details, n.step.page, n.step.id))
 
 /** A plain step's own kind in the quest data (a travel line draws a plain `other` node). */
 export function questNodeStepKind(n: Pick<QuestGraphNode, 'step'>, details: QuestDetailIndex | undefined): QuestStepKind | undefined {
@@ -230,7 +275,7 @@ const self = (n: QuestGraphNode, name: string): QuestFocusInput => ({ name, done
 
 function handShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
   const outputs = questStepGives(n)
-  return { inVerb: 'Turn in', inputs: handInputs(n, ctx), outVerb: outputs.length > 0 ? 'Reward' : '', outputs, ...toOf('To', n.npc, zoneOf(n, ctx)) }
+  return { inVerb: 'Turn in', inputs: handInputs(n, ctx), outVerb: outputs.length > 0 ? 'Reward' : '', outputs, ...toOf('To', n.npc, zoneOf(n, ctx), qualifierOf(n, ctx)) }
 }
 
 function killShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
@@ -241,13 +286,17 @@ function killShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
 function itemShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
   const verb = n.how ?? 'Get'
   const name = n.item === undefined ? shortTitle(n.text ?? '', 60) : shownItem(ctx.items, n.item)
-  const input: QuestFocusInput = { name, done: questNodeFinished(n.state), ...(n.item === undefined ? {} : { item: n.item, tally: tallyOf(n) }) }
-  return { inVerb: verb, inputs: [input], ...(n.from === undefined ? {} : { tail: 'from ' + n.from }), outVerb: '', outputs: [], ...toOf('At', n.from, n.zone) }
+  const done = questNodeFinished(n.state)
+  const input: QuestFocusInput = { name, done, ...(n.item === undefined ? {} : { item: n.item, tally: tallyOf(n) }), ...awayOf(n, done) }
+  // the card's "At:" names the step's own source, else the item data's first of the step's kind, and the zone
+  // (owner, 2026-12-06, on "BUY / Keg of Vox Tail Ale": "why do we not list anywhere to get it, not even one place?")
+  const at = ctx.items === undefined ? { ...(n.from === undefined ? {} : { who: n.from }), ...questZonesOf(n) } : itemStepSource(n, ctx.items, ctx.npcs ?? {})
+  return { inVerb: verb, inputs: [input], ...(n.from === undefined ? {} : { tail: 'from ' + n.from }), outVerb: '', outputs: [], ...toOf('At', at.who, at) }
 }
 
 function talkShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
   const outputs = questStepGives(n)
-  const out = { outVerb: outputs.length > 0 ? 'Reward' : '', outputs, ...toOf('To', n.npc, zoneOf(n, ctx)) }
+  const out = { outVerb: outputs.length > 0 ? 'Reward' : '', outputs, ...toOf('To', n.npc, zoneOf(n, ctx), qualifierOf(n, ctx)) }
   if (n.say !== undefined) return { inVerb: 'Say', inputs: [self(n, `'${n.say}'`)], ...(n.npc === undefined ? {} : { tail: 'to ' + n.npc }), ...out }
   return { inVerb: 'Talk to', inputs: [self(n, n.npc ?? shortTitle(n.text ?? 'the NPC', 60))], ...out }
 }
@@ -260,11 +309,11 @@ function gateShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
 
 function coinShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
   const parent = n.parents.map((k) => ctx.byKey.get(k)).find((p) => p?.npc !== undefined)
-  return { inVerb: 'Bring', inputs: [self(n, n.coin ?? n.lines[1])], outVerb: '', outputs: [], ...toOf('For', parent?.npc, parent === undefined ? undefined : zoneOf(parent, ctx)) }
+  return { inVerb: 'Bring', inputs: [self(n, n.coin ?? n.lines[1])], outVerb: '', outputs: [], ...toOf('For', parent?.npc, parent === undefined ? {} : zoneOf(parent, ctx)) }
 }
 
 function combineShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
-  return { inVerb: 'Combine', inputs: handInputs(n, ctx), ...(n.container === undefined ? {} : { tail: 'in ' + n.container }), outVerb: n.item === undefined ? '' : 'Makes', outputs: n.item === undefined ? [] : [n.item], ...toOf('At', undefined, n.zone) }
+  return { inVerb: 'Combine', inputs: handInputs(n, ctx), ...(n.container === undefined ? {} : { tail: 'in ' + n.container }), outVerb: n.item === undefined ? '' : 'Makes', outputs: n.item === undefined ? [] : [n.item], ...toOf('At', undefined, n) }
 }
 
 function questShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
@@ -274,7 +323,7 @@ function questShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
 
 function otherShape(n: QuestGraphNode, ctx: QuestFocusCtx): Shape {
   if (questNodeStepKind(n, ctx.details) === 'travel') return { inVerb: 'Go to', inputs: [self(n, n.zone ?? shortTitle(n.text ?? '', 90))], outVerb: '', outputs: [] }
-  return { inVerb: 'Do', inputs: [self(n, shortTitle(n.text ?? '', 90))], outVerb: '', outputs: [], ...toOf('At', undefined, n.zone) }
+  return { inVerb: 'Do', inputs: [self(n, shortTitle(n.text ?? '', 90))], outVerb: '', outputs: [], ...toOf('At', undefined, n) }
 }
 
 const SHAPES: Record<QuestGraphNode['kind'], (n: QuestGraphNode, ctx: QuestFocusCtx) => Shape> = {
@@ -300,11 +349,24 @@ function lackWords(kid: QuestGraphNode, ctx: QuestFocusCtx, label: string): stri
 }
 
 /** What the app cannot see, as a condition: "you bring 1000 platinum", "you have Deepwater Knights Warmly
- *  (no faction dump to check)". */
+ *  (no faction export to check)". */
 function unknownWords(kid: QuestGraphNode, label: string, ctx: QuestFocusCtx): string {
   if (kid.kind === 'coin') return `you bring ${kid.coin ?? label}`
   if (questGateSure(kid) === 'likely') return `your /con${conWho(kid, ctx)} shows ${kid.standing ?? 'the standing'} or better (${kid.faction ?? 'faction'}: ${questPointsWords(kid.evidence?.points, standingFor(ctx.standings, kid.faction))})`
-  return `you have ${kid.faction ?? 'the faction'} ${kid.standing ?? ''} (no faction dump to check)`
+  return `you have ${kid.faction ?? 'the faction'} ${kid.standing ?? ''} (${unknownWhy(kid, ctx)})`
+}
+
+/** Why a gate's standing cannot be read (owner 2026-12-07: "no faction dump" read wrong with an export
+ *  loaded): the page names no faction, the export lacks it, or no export is loaded. */
+function unknownWhy(kid: Pick<QuestGraphNode, 'faction'>, ctx: Pick<QuestFocusCtx, 'standings'>): string {
+  if (kid.faction === undefined) return QUEST_NO_FACTION_NAMED
+  return Object.keys(ctx.standings).length > 0 ? 'your faction export has no row for it' : 'no faction export to check'
+}
+
+/** A gate's own "Can't check" reason: the page names no faction, the export lacks it, or none is loaded. */
+function cantCheckWhy(n: Pick<QuestGraphNode, 'faction'>, ctx: Pick<QuestFocusCtx, 'standings'>): string {
+  if (n.faction === undefined) return `${QUEST_NO_FACTION_NAMED}: tick it when you have it`
+  return Object.keys(ctx.standings).length > 0 ? 'your faction export has no row for it (/outputfile faction)' : 'load a faction dump (/outputfile faction)'
 }
 
 const DONE_WORDS: Partial<Record<QuestGraphNode['state'], string>> = { done: 'Done', held: 'In hand', met: 'Met' }
@@ -331,8 +393,7 @@ function gateStatus(n: QuestGraphNode, ctx: QuestFocusCtx): QuestFocusStatus {
   const st = needState(n.standing ?? '', mine, n.faction !== undefined)
   if (st === 'met') return { tone: 'done', text: 'Met', all: [] }
   if (st === 'unknown') {
-    const why = n.faction === undefined ? 'the page names no faction: tick it when you have it' : 'load a faction dump (/outputfile faction)'
-    return { tone: 'unknown', text: `Can't check: ${why}`, all: [] }
+    return { tone: 'unknown', text: `Can't check: ${cantCheckWhy(n, ctx)}`, all: [] }
   }
   const text = `Can't yet: you are ${mine ?? '?'}, it needs ${n.standing ?? ''}`
   return { tone: 'blocked', text, all: [text] }
@@ -341,6 +402,11 @@ function gateStatus(n: QuestGraphNode, ctx: QuestFocusCtx): QuestFocusStatus {
 /** A gate's status (a met one says how sure), or a finished step's word; undefined for an open step. */
 function ownStatus(n: QuestGraphNode, ctx: QuestFocusCtx): QuestFocusStatus | undefined {
   if (n.kind === 'gate' && n.state === 'met') return gateStatus(n, ctx)
+  // held, but not on you: its place in yellow, never "In hand" (owner 2026-12-08)
+  if (n.state === 'held' && n.away !== undefined) {
+    const text = `${questAwayTag(n.away)}: ${questAwayWords(n.away).replace(/^[^:]*: /, '')}`
+    return { tone: 'fetch', text, all: [text] }
+  }
   const finished = DONE_WORDS[n.state]
   if (finished !== undefined) return { tone: 'done', text: finished, all: [] }
   return n.kind === 'gate' ? gateStatus(n, ctx) : undefined
@@ -364,7 +430,17 @@ export function questFocusStatus(n: QuestGraphNode, ctx: QuestFocusCtx): QuestFo
     else if (lack.kind === 'standing') known.unshift(words)
     else known.push(words)
   }
-  return statusOf(known, unknown, questSpawnLacks(n, ctx.byKey).map((l) => questSpawnFirstLine(l.label)))
+  return fetchStatus(n, ctx) ?? statusOf(known, unknown, questSpawnLacks(n, ctx.byKey).map((l) => questSpawnFirstLine(l.label)))
+}
+
+/** A ready step one of whose inputs is held but not on you: "Get from bank first: Block of Permafrost" (owner
+ *  2026-12-08: "It's not in my hand it's in my bank"). Only for a ready step: anything missing still says so. */
+function fetchStatus(n: QuestGraphNode, ctx: QuestFocusCtx): QuestFocusStatus | undefined {
+  if (n.state !== 'ready' || n.fetch === undefined) return undefined
+  const stored = n.kids.flatMap((k) => ctx.byKey.get(k) ?? []).filter((k) => k.away !== undefined && k.item !== undefined)
+  const all = stored.flatMap((k) => (k.away === undefined ? [] : [`${shownItem(ctx.items, k.item ?? '')}: ${questAwayWords(k.away)}`]))
+  const names = [...new Set(stored.filter((k) => k.away?.place === n.fetch).map((k) => shownItem(ctx.items, k.item ?? '')))]
+  return { tone: 'fetch', text: `${questFetchWords(n.fetch)}${names.length === 0 ? '' : ': ' + names.join(', ')}`, all }
 }
 
 /** The status from the lacks in words: the first known one (a spawn says "Spawn first: …" on its own), else
@@ -426,7 +502,7 @@ export function questFocusOutWords(f: Pick<QuestFocus, 'outputs' | 'outTallies'>
 
 /** "SoulFire (0 of 1; from: Zimel's Blades)", "1000 platinum (ticked)", "Deepwater Knights Warmly (you: Kindly)". */
 export function questFocusInputWords(i: QuestFocusInput): string {
-  const bits = [...(i.tally === undefined ? [] : [i.tally]), ...(i.from === undefined ? [] : [`from: ${i.from}`])]
+  const bits = [...(i.tally === undefined ? [] : [i.tally]), ...(i.away === undefined ? [] : [questAwayWords(i.away)]), ...(i.from === undefined ? [] : [`from: ${i.from}`])]
   return bits.length === 0 ? i.name : `${i.name} (${bits.join('; ')})`
 }
 
@@ -435,7 +511,7 @@ export function questFocusInputWords(i: QuestFocusInput): string {
  *  under "Turn in, 1 of 3 in hand:". */
 export function questFocusInWords(f: Pick<QuestFocus, 'inVerb' | 'inputs' | 'inHand' | 'tail'>): string {
   const several = f.inputs.length > 1
-  const list = f.inputs.map((i) => (several ? `${i.done ? '✓' : '○'} ` : '') + questFocusInputWords(i)).join(', ')
+  const list = f.inputs.map((i) => (several ? `${!i.done ? '○' : i.away === undefined ? '✓' : '▲'} ` : '') + questFocusInputWords(i)).join(', ')
   const head = f.inHand === '' ? f.inVerb : `${f.inVerb}, ${f.inHand}`
   return `${head}: ${list === '' ? 'nothing named' : list}` + (f.tail === undefined ? '' : ` ${f.tail}`)
 }
@@ -449,5 +525,5 @@ export function questFocusLine(f: Pick<QuestFocus, 'inVerb' | 'inputs' | 'inHand
 /** "To: Inte Akera · The Plane of Sky", or '' when the step names neither. */
 export function questFocusToWords(f: Pick<QuestFocus, 'to'>): string {
   if (f.to === undefined) return ''
-  return `${f.to.word}: ` + [f.to.who, f.to.zone].filter((x) => x !== undefined).join(' · ')
+  return `${f.to.word}: ` + [f.to.whoShown ?? f.to.who, questZonesShort(f.to)].filter((x) => x !== undefined && x !== '').join(' · ')
 }

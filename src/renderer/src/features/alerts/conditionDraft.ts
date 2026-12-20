@@ -25,6 +25,42 @@ export function hasFireHistory(t: AlertTrigger, fires: number): boolean {
   return t.type !== 'app' || fires > 0
 }
 
+/** What each app signal is called to a player (the condition editor's list and the alert row's line). */
+export const APP_SIGNAL_LABEL: Record<AppSignal, string> = {
+  bossDefeat: 'Raid target defeated',
+  questComplete: 'Quest completed',
+  bazaarWatch: 'Bazaar watchlist match',
+  respawnSoon: 'Respawn timer ending',
+  aaPointsUnspent: 'Unspent AA points',
+  questItemKeep: 'Quest item looted',
+  questItemOffer: 'Quest item offered to a merchant',
+  questItemLost: 'Quest item sold or destroyed',
+  spellOffer: 'Spell scroll offered in chat'
+}
+
+/** One condition as a player reads it: an app signal by its label, an event by its filter (the kind when it has none), a regex as written. */
+function playerPrimitive(t: AlertTriggerPrimitive): string {
+  if (t.type === 'app') return APP_SIGNAL_LABEL[t.signal] ?? t.signal
+  if (t.type === 'event') {
+    const full = primitiveBadge(t)
+    const at = full.indexOf(' {')
+    return at < 0 ? t.kind : full.slice(at + 1)
+  }
+  return primitiveBadge(t)
+}
+
+/**
+ * What a player reads under an alert's name: an app trigger by its label, a plain event nothing (its kind is an
+ * internal id, and the name says it), an event with a filter the filter alone, a regex its pattern, and a
+ * composite the same labels inside `any(...)` / `all(...)`. `triggerBadge` stays the search key and the
+ * tooltip's full text.
+ */
+export function playerTriggerLine(t: AlertTrigger): string | null {
+  if ('conditions' in t) return `${t.type}(${t.conditions.map(playerPrimitive).join(', ')})`
+  if (t.type === 'event' && !primitiveBadge(t).includes(' {')) return null
+  return playerPrimitive(t)
+}
+
 /** Compact trigger badge; a composite renders `any(…, …)` / `all(…, …)` (Task #47). */
 export function triggerBadge(t: AlertTrigger): string {
   if ('conditions' in t) {

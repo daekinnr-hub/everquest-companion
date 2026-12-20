@@ -453,9 +453,7 @@ export function idleRuleCaption(idleThresholdMs: number): string {
  * counted.
  */
 export const MEMBERSHIP_TITLE =
-  'These numbers cover only the visits this slice admits, so the elapsed span is shorter than the range it was ' +
-  'measured over. Time spent in another zone - or in another tier of this one, while "this tier" is in force - is ' +
-  'left out, even where the chart above still draws it.'
+  'Counts only time in this zone (and this tier, if picked), even where the chart above still draws more.'
 
 /**
  * The shortfall line, or null when there is none: `of 1h 51m selected · The Plane of Hate, this

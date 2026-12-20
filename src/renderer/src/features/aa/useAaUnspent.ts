@@ -6,7 +6,9 @@ import { useCallback, useMemo } from 'react'
 import { AA_POINTS_ALERT_AT_KEY, aaAlertAtOf, aaPointsWarnFor, aaPointsWarnKey, aaUnspentOf, type AaPointsWarnFor } from '@shared/aaPointsWarn'
 import type { CharacterSnap } from '@shared/characterTypes'
 import type { LevelingSnap } from '@shared/types'
+import { primaryName } from '@shared/characterAliases'
 import { useModule } from '../../lib/useModule'
+import { useAliasAware } from '../../lib/activeAliases'
 import { useBoolPref, useRawPref } from '../combat/useCombatPrefs'
 
 /** Unspent points, or null before the log states any; recomputed only when the AA arrays move. */
@@ -24,9 +26,13 @@ export function useAaAlertAt(): [number, (n: number) => void] {
   return [aaAlertAtOf(raw), set]
 }
 
-/** The character the log names, for callers with no AA board of their own (the nav row). */
+/**
+ * The name the warning's switch is kept under, for callers with no AA board of their own (the nav row):
+ * the alias group's primary, so the alias and the original name share one switch (the board's `keptAs`).
+ */
 export function useAaCharacter(): string | null {
-  return useModule<CharacterSnap>('character')?.character?.name ?? null
+  const c = useAliasAware(useModule<CharacterSnap>('character')?.character ?? null)
+  return c === null ? null : primaryName(c)
 }
 
 export interface AaPointsWarnState {

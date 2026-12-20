@@ -787,17 +787,15 @@
     "wikiFix": "Name where to get the Quill, the Legion Lager recipe and the Skipping Stone's zone in the walkthrough, and list the book rewards under Doval's final hand-in."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "502884a90665",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "704c7755b546",
   "signals": [
     "factionHitNoStep"
   ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": [
-      "zone \"Cabilis\": not in our data"
-    ]
+    "unresolved": []
   },
   "verdict": "override",
   "wikiFix": "Name where to get the Quill, the Legion Lager recipe and the Skipping Stone's zone in the walkthrough, and list the book rewards under Doval's final hand-in."

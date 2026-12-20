@@ -49,8 +49,6 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
-  FormControlLabel,
   Stack,
   Table,
   TableBody,
@@ -99,6 +97,7 @@ import {
   type CleanupTurnIn,
   type DumpLocations
 } from './cleanup'
+import { FilterChip } from '../../components/FilterChip'
 
 /** Nothing anywhere claims to know where an item is. Module-scope so it is identity-stable. */
 export const NO_DUMP_LOCATIONS: DumpLocations = {}
@@ -402,18 +401,7 @@ export default function CleanupList({
       <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: 'center', mb: 2 }}>
         {/* A row zeroed by hand is gone from the table; this is the trace it leaves on the tab. */}
         <OverrideSummaryChip overrides={itemOverrides} hint={CLEANUP_HAND_HINT} />
-        <FormControlLabel
-          title={CLEANUP_SHOW_KEEP_HINT}
-          disabled={keep.length === 0}
-          control={
-            <Checkbox
-              data-testid="posky-cleanup-show-keep"
-              checked={showKeep}
-              onChange={(e) => setShowKeep(e.target.checked)}
-            />
-          }
-          label={showKeepLabel(keep.length)}
-        />
+        <FilterChip label={showKeepLabel(keep.length)} on={showKeep} onChange={setShowKeep} title={CLEANUP_SHOW_KEEP_HINT} disabled={keep.length === 0} testId="posky-cleanup-show-keep" />
         <Box sx={{ flexGrow: 1 }} />
         <InventorySource
           countSource={countSource}

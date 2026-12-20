@@ -407,21 +407,22 @@ fn paying_after_several_items_prices_each_of_them() {
     );
 }
 
-/// A glued "+115k" follows the line's own date (owner, 2026-11-29): before Rulers of Kunark
-/// (2026-12-08) no item is +11, so it is +1 at 15k; from launch day it is +11 at 5k.
+/// A glued "+115k" follows the line's own time (owner, 2026-11-29): before Rulers of Kunark
+/// (2026-12-08 14:00 UTC, 06:00 PST) no item is +11, so it is +1 at 15k; from launch it is +11 at 5k.
 #[test]
 fn a_glued_plus_115k_reads_by_the_line_date() {
     let mut m = BazaarModule::new();
     let k: Arc<dyn Knowledge> = Arc::new(Names);
     m.install_knowledge(&k);
-    for (seq, raw) in [
-        "[Mon Dec 07 23:59:00 2026] Leric tells General:1, 'WTS Fleeting Quiver +115k'",
-        "[Tue Dec 08 00:01:00 2026] Leric tells General:1, 'WTS Fleeting Quiver +115k'",
-    ]
-    .iter()
-    .enumerate()
+    // Read through Los Angeles, as the parser stamps `ts`: 05:59 is before launch, 06:01 after.
+    let la = eqlog::Clock::new(eqlog::Tz::get("America/Los_Angeles").unwrap());
+    for (seq, stamp) in ["Tue Dec 08 05:59:00 2026", "Tue Dec 08 06:01:00 2026"]
+        .iter()
+        .enumerate()
     {
-        m.on_event(&line(seq as i64 + 1, raw), false);
+        let raw = format!("[{stamp}] Leric tells General:1, 'WTS Fleeting Quiver +115k'");
+        let ev = json!({ "kind": "unknown", "seq": seq as i64 + 1, "ts": la.parse_eq_timestamp(stamp), "raw": raw });
+        m.on_event(&Event::from_json(&ev.to_string()).expect("an event"), false);
     }
     let rows = m.snapshot()["state"]["rows"].clone();
     let read: Vec<(String, u64, f64)> = rows
@@ -439,7 +440,7 @@ fn a_glued_plus_115k_reads_by_the_line_date() {
     assert_eq!(
         read,
         [
-            ("2026-12-07".to_string(), 1, 15000.0),
+            ("2026-12-08".to_string(), 1, 15000.0),
             ("2026-12-08".to_string(), 11, 5000.0)
         ]
     );

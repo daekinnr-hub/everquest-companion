@@ -35,8 +35,10 @@
 // positions and a red-green colour-blind reader never has to tell poison from disease by hue.
 //
 // AN ANSWER IS NEVER WITHHELD (owner ruling, 2026-08-16). Every chip the card draws carries the
-// tag, the number, the interval and the count — at n = 1 exactly as at n = 600, with a quieter
-// `low samples` caveat under ten — because the wide interval IS the honest display of a thin cell.
+// tag, the number, the interval and the count — at n = 1 exactly as at n = 600 — because the wide
+// interval IS the honest display of a thin cell. Since 2026-12-13 (review queue section 2, options
+// A and B) the count is `5 of 6 resisted` beside the word, the word reads `likely resistant` under
+// eight casts, and casts with no level known still earn a `level unknown` chip.
 //
 // …BUT ONLY THE AXES IT RESISTS ARE DRAWN AT ALL (second owner ruling, same day — the argument is
 // at `notableChips` in conCardRows.ts). `weak`, `normal` and empty axes leave the card; the mob page
@@ -48,19 +50,16 @@ import type { ConCardPayload } from '@shared/conCard'
 import { RESIST_AXIS_WORDS } from '@shared/resistTypes'
 import { CON_COLOR_HEX, CON_COLOR_LABEL } from '@shared/conColor'
 import { CONSIDER_FACTION_COLOR, CONSIDER_FACTION_LABEL, considerDifficultyShort } from '@shared/considerFaction'
-import { lowSamples } from '@shared/resistModel'
 import { RESIST_AXIS_COLORS } from '../features/resists/resistColors'
 import {
   FROM_RESIST_RATE_NOTE,
-  LOW_SAMPLE_NOTE,
   NPC_ONLY_NOTE,
   benchmarkText,
   countText,
-  estimateText,
-  resistRateText
+  estimateText
 } from '../features/resists/resistRow'
 import { CARD_ENTER_MS, CARD_EXIT_MS } from './cardQueue'
-import { CON_CARD_OPEN_HINT, conCardTotalN, notableChips, type ConCardNotableChip } from './conCardRows'
+import { CON_CARD_OPEN_HINT, chipLabelParts, conCardTotalN, notableChips, type ConCardNotableChip } from './conCardRows'
 
 const MUTED = '#a8b0c6'
 const DIM = '#7c8397'
@@ -78,7 +77,10 @@ const BUTTON_PX = 20
  *   145.23 px  `may not land even with overchannel`   guidance line, 10 px   ← the widest
  *    94.98 px  `with overchannel 100%`                benchmark line, 10 px
  *    76.33 px  `R 106 (92-126) n=43`                  detail line, 9 px
- *   122.81 px  `very resistant · low samples`         tag line, 11 px
+ *   122.81 px  `very resistant · low samples`         tag line, 11 px (before 2026-12-13)
+ *
+ * The tag line since 2026-12-13 (`likely very resistant · 12 of 14 resisted`) is wider than the
+ * column and WRAPS AT ITS SPACES, which is what a label should do; it is not what sets the minimum.
  *
  * plus 14 px of chrome: `padding: '4px 6px'` on each side (12) and the 1 px border twice (2).
  * 145.23 + 14 = 159.23, rounded up to 160.
@@ -118,6 +120,7 @@ function Identity({ payload, linked }: { payload: ConCardPayload; linked: boolea
   const facts = [
     payload.level === undefined ? null : `Level ${String(payload.level)}`,
     payload.rare === true ? 'rare creature' : null,
+    payload.lootLocked === true ? 'loot locked' : null,
     payload.zone ?? null
   ].filter((f): f is string => f !== null)
   return (
@@ -146,6 +149,13 @@ function Identity({ payload, linked }: { payload: ConCardPayload; linked: boolea
       {facts.length > 0 && (
         <div data-testid="con-card-facts" style={{ color: MUTED, fontSize: 11, marginTop: 1 }}>
           {facts.join(' · ')}
+        </div>
+      )}
+      {/* A con never draws nothing (owner, 2026-12-17): a name the catalog lacks still gets the
+          line's own facts above, and this one quiet line says why there is no more. */}
+      {payload.unknown === true && (
+        <div data-testid="con-card-unknown" style={{ color: DIM, fontSize: 11, marginTop: 1 }}>
+          Unknown mob · not in the app&apos;s mob data
         </div>
       )}
     </div>
@@ -232,7 +242,7 @@ function KillHits({ payload }: { payload: ConCardPayload }): JSX.Element {
  *
  * Every chip that reaches here has an answer: `notableChips` is the only source of them and it
  * keeps nothing else, so there is no empty branch to draw. A chip with ONE observation still
- * reports in full — tag, R, interval, count — and wears the quieter `low samples` caveat.
+ * reports in full, as `likely resistant · 1 of 1 resisted` (owner, 2026-12-13, option B).
  */
 function Chip({ chip }: { chip: ConCardNotableChip }): JSX.Element {
   const color = RESIST_AXIS_COLORS[chip.axis]
@@ -252,15 +262,11 @@ function Chip({ chip }: { chip: ConCardNotableChip }): JSX.Element {
         <span aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: color, flex: '0 0 auto' }} />
         <span style={{ color, fontSize: 11, fontWeight: 700 }}>{RESIST_AXIS_WORDS[chip.axis]}</span>
       </div>
-      {/* THE BAND IS WORDS, ALWAYS. `overflowWrap` rather than an ellipsis: "may not land even
-          with overchannel" truncated to "may not land…" is the acronym problem wearing different
-          clothes, and it would invert the sentence's meaning rather than merely shorten it. */}
-      <div
-        data-testid={`con-chip-tag-${chip.axis}`}
-        style={{ color, fontSize: 11, marginTop: 2, overflowWrap: 'anywhere' }}
-      >
-        {chip.from === 'benchmark' ? chip.tag : resistRateText(chip.empirical)}
-        {lowSamples(chip.n) && <span style={{ color: DIM }}>{` · ${LOW_SAMPLE_NOTE}`}</span>}
+      {/* THE BAND IS WORDS, ALWAYS, and they wrap at their spaces: "may not land even with
+          overchannel" truncated to "may not land…" is the acronym problem wearing different
+          clothes. The count rides beside the word, dimmer (option B). */}
+      <div data-testid={`con-chip-tag-${chip.axis}`} style={{ color, fontSize: 11, marginTop: 2 }}>
+        <ChipLabel chip={chip} />
       </div>
       {/* THE GUIDANCE SENTENCE, under the word (owner ruling, 2026-08-16). The word is what the eye
           picks out of a card over a running game; this is what to do about it, and the two are one
@@ -279,19 +285,43 @@ function Chip({ chip }: { chip: ConCardNotableChip }): JSX.Element {
 
           WHEN THE FIT DID NOT FIT there is no benchmark to print and no number to print either; the
           chip says where its claim came from instead, which is the whole point of the pinned guard.
+          A `level unknown` chip has neither: its label line is the whole of what is known.
 
-          THE COUNT HERE IS THE INFORMATIVE ONE AND ONLY THAT (JOS-385). `chip.n` is the half of the
-          evidence that could have gone either way. The mob page prints the total beside it because
-          it has a column to print it in; a 9px chip does not. The total still crosses the wire
-          (`chip.nTotal`) — a layout decision, not a shorter truth. */}
-      <div data-testid={`con-chip-bench-${chip.axis}`} style={{ color: MUTED, fontSize: 10, marginTop: 1 }}>
-        {chip.benchmark ? benchmarkText(chip.benchmark) : FROM_RESIST_RATE_NOTE}
-      </div>
-      <div data-testid={`con-chip-detail-${chip.axis}`} style={{ color: DIM, fontSize: 9, marginTop: 1 }}>
-        {chip.fit ? `${estimateText(chip.fit)} ${countText(chip.n)}` : countText(chip.n)}
-        {chip.npcOnly && ` · ${NPC_ONLY_NOTE}`}
-      </div>
+          THE COUNT IS THE INFORMATIVE ONE AND ONLY THAT (JOS-385), and on a fitted chip it is the
+          `5 of 6 resisted` beside the word, so the detail line carries the number and its interval
+          alone. The total still crosses the wire (`chip.nTotal`). */}
+      {chip.from !== 'levelUnknown' && (
+        <>
+          <div data-testid={`con-chip-bench-${chip.axis}`} style={{ color: MUTED, fontSize: 10, marginTop: 1 }}>
+            {chip.benchmark ? benchmarkText(chip.benchmark) : FROM_RESIST_RATE_NOTE}
+          </div>
+          <div data-testid={`con-chip-detail-${chip.axis}`} style={{ color: DIM, fontSize: 9, marginTop: 1 }}>
+            {chip.fit ? estimateText(chip.fit) : countText(chip.n)}
+            {chip.npcOnly && ` · ${NPC_ONLY_NOTE}`}
+          </div>
+        </>
+      )}
     </div>
+  )
+}
+
+/**
+ * THE LABEL LINE, per route (owner, 2026-12-13, review queue section 2 options A and B):
+ *
+ *   benchmark      `likely resistant · 5 of 6 resisted` under eight casts, `resistant · 40 of 52
+ *                  resisted` from there on
+ *   resistRate     `resists 53% of casts` (the fit did not fit; the count is on the detail line)
+ *   levelUnknown   `level unknown · 19 of 19 resisted`
+ */
+function ChipLabel({ chip }: { chip: ConCardNotableChip }): JSX.Element {
+  // The words are conCardRows' `chipLabelParts`, shared with the Maps tab's mob card.
+  const { word, count } = chipLabelParts(chip)
+  if (count === undefined) return <>{word}</>
+  return (
+    <>
+      <span data-testid={`con-chip-word-${chip.axis}`}>{word}</span>
+      <span data-testid={`con-chip-count-${chip.axis}`} style={{ color: DIM }}>{` · ${count}`}</span>
+    </>
   )
 }
 

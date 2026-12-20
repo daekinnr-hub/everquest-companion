@@ -36,8 +36,7 @@
             "up": false
           }
         ],
-        "id": "1a355801",
-        "optional": true
+        "id": "1a355801"
       }
     ]
   },
@@ -116,8 +115,8 @@
     "wikiFix": "Finish the Summary's first bullet so it names the Ruby as the item given to Ostorm."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "0a049102bf28",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "330361fef5aa",
   "signals": [
     "factionHitNoStep"
   ],

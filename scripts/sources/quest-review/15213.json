@@ -15,16 +15,15 @@
     ],
     "steps": [
       {
-        "id": "76eaeb49",
+        "id": "4be8b41a",
         "kind": "talk",
         "npc": "Phin Esrinap",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Message to Konem"
         ],
         "say": "Where is Konem?.",
-        "text": "Ask Phin Esrinap where Konem is",
+        "text": "Say \"Where is Konem?\" to Phin Esrinap",
         "zone": "North Qeynos"
       },
       {
@@ -197,8 +196,8 @@
     "wikiFix": "Add a Checklist section: '* Ask [[Phin Esrinap]] where Konem is (to receive [[Message to Konem]])', '* Give [[Message to Konem]] to [[Konem Matse]] (to receive [[Grathin's Invoice]])', '* Give [[Grathin's Invoice]] to [[Phin Esrinap]] (to receive [[Water Flask]])'."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "bf21a9e8fbc5",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "df11326c858a",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

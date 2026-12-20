@@ -12,7 +12,7 @@
 
 import type { ElectronApplication, Page } from 'playwright-core'
 import { buildIfStale, check, dumpArtifacts, failures, note, reportRun, settle } from './appHarness.mjs'
-import { mainWindow } from './appWindow.mjs'
+import { mainWindow, resizeMainWindow } from './appWindow.mjs'
 import { launchOnFixture } from './logFixture.mjs'
 
 const LIST = '[data-testid="posky-quest-list"]'
@@ -75,19 +75,9 @@ async function setScale(page: Page, scale: number, baseDpr: number): Promise<voi
   )
 }
 
+/** The window to `width` x `height`, laid out at it (appWindow.mts `resizeMainWindow`), or a failed check saying not. */
 async function resizeTo(app: ElectronApplication, page: Page, width: number, height: number): Promise<void> {
-  const win = await app.browserWindow(page)
-  await win.evaluate(
-    (w, b) => {
-      w.setBounds({ ...w.getBounds(), width: b.width, height: b.height })
-    },
-    { width, height }
-  )
-  await settle(
-    () => page.evaluate(() => window.outerWidth),
-    (w) => Math.abs(w - width) <= 2,
-    { timeoutMs: 10_000 }
-  )
+  if (!(await resizeMainWindow(app, page, { width, height }))) check(`the window takes ${String(width)}x${String(height)} and the page lays out at it`, false)
 }
 
 async function run(): Promise<void> {

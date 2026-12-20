@@ -7,10 +7,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GearRow } from '../src/shared/planner/gear'
 import {
+  BOARD_STATS,
   CHIP_KEYS,
   activeChips,
   boardFromText,
   boardToText,
+  laneOf,
   tierWeight,
   uniformBoard,
   type TierChip,
@@ -39,7 +41,7 @@ function setup(lanes: Partial<Record<TierChip, TierSetup['board'][TierChip]>>, o
 /** Units of 1 for every chip, so a score reads as lane weight x value. */
 function flatModel(classes: GearRow['classes'] = [], level = 60): TierModel {
   const conv = conversionsFor(classes, level)
-  return { conv, units: Object.fromEntries(CHIP_KEYS.map((c) => [c, 1])) as Record<TierChip, number>, typicalBudget: new Map(), valuesOf: (it) => deriveChips(it, conv) }
+  return { conv, units: Object.fromEntries(BOARD_STATS.map((c) => [c, 1])) as TierModel['units'], typicalBudget: new Map(), valuesOf: (it) => deriveChips(it, conv) }
 }
 
 test('a lane weighs step times the next: C is 1, S is step cubed, Off is nothing', () => {
@@ -160,12 +162,13 @@ test('defaults come from class guides: a ranger leads with DEX and the bow, a wa
   assert.equal(rng.DEX, 'S')
   assert.equal(rng.RATIO_RANGED, 'S')
   assert.equal(rng.HASTE, 'S')
-  assert.equal(rng.MANA, 'B')
+  assert.deepEqual([rng.MANA_WIS, rng.MANA_INT], ['B', 'Off'], 'a ranger casts from WIS alone')
   const war = defaultBoard('classes', ['WAR'])
-  assert.equal(war.MANA, 'Off')
+  assert.equal(laneOf(war, 'MANA'), 'Off')
   assert.equal(war.BACKSTAB, 'Off')
   assert.equal(war.AC, 'S')
-  assert.equal(defaultBoard('classes', ['RNG', 'WIZ']).MANA, 'S', 'the best lane any picked class gives')
+  const both = defaultBoard('classes', ['RNG', 'WIZ'])
+  assert.deepEqual([both.MANA_INT, both.MANA_WIS], ['S', 'S'], 'the best lane any picked class gives, on both')
   const none = defaultBoard('classes', [])
   assert.equal(none.AC, 'B')
   assert.equal(none.STR, 'C')

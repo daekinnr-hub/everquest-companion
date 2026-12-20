@@ -32,14 +32,15 @@
 // `title`s now: same words, no DOM node, no hit area.
 
 import { type JSX, useState } from 'react'
-import { Box, Chip, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
+import { Chip, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { EQUIP_SLOTS, type EquipSlot, type SocketType } from '@shared/planner/types'
 import ItemFilterPicker from './ItemFilterPicker'
-import { currentEraLabel, type DonorFilters, type OwnedMode } from './plannerData'
+import { type DonorFilters, type OwnedMode } from './plannerData'
 import { AXIS_LABEL, SOCKET_LABEL, axesFor, type GroupAxis } from './plannerGroups'
 import type { ItemFocus } from './plannerPreset'
-import { EraWarning } from '../../components/EraWarning'
+import { EraFilterChip } from '../../components/EraFilterChip'
 import { ClearFilters } from '../../lib/ClearFilters'
+import { FilterChip } from '../../components/FilterChip'
 
 /** The socket tabs, in the order the planner leads with (proc first — see DEFAULT_FILTERS). */
 const SOCKETS: SocketType[] = ['proc', 'worn', 'focus', 'click']
@@ -65,27 +66,7 @@ function ToggleChip({
   /** the filter has nothing to read yet — the chip greys out and `hint` says why (see `OwnedChips`) */
   disabled?: boolean
 }): JSX.Element {
-  const chip = (
-    <Chip
-      size="small"
-      label={label}
-      data-testid={testId}
-      title={hint}
-      color={on ? 'primary' : 'default'}
-      variant={on ? 'filled' : 'outlined'}
-      disabled={disabled}
-      onClick={onToggle}
-      sx={{ flexShrink: 0 }}
-    />
-  )
-  // A disabled MUI chip takes NO pointer events, so its own `title` never opens - and the reason a
-  // control is dead is the one thing the reader most needs. The span above it catches the hover.
-  if (!disabled) return chip
-  return (
-    <Box component="span" title={hint} sx={{ display: 'inline-flex', flexShrink: 0 }}>
-      {chip}
-    </Box>
-  )
+  return <FilterChip label={label} title={hint} on={on} onChange={onToggle} testId={testId} disabled={disabled} />
 }
 
 /**
@@ -275,7 +256,7 @@ export default function EffectFilterBar({
 }: EffectFilterBarProps): JSX.Element {
   const [axis, setAxis] = groupBy
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'nowrap', mb: 1 }}>
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
       <ItemNarrowing focus={focus} setFocus={setFocus} />
       <ToggleButtonGroup
         exclusive
@@ -301,7 +282,7 @@ export default function EffectFilterBar({
         value={text}
         data-testid="planner-search"
         onChange={(e) => setText(e.target.value)}
-        sx={{ minWidth: 140, flexShrink: 1 }}
+        sx={{ minWidth: 0, flexShrink: 1 }}
       />
 
       <TextField
@@ -411,14 +392,7 @@ function ViewToggles({
   const [showNonEquip, setShowNonEquip] = nonEquip
   return (
     <>
-      <ToggleChip
-        label="Current era"
-        testId="planner-era-toggle"
-        on={eraOnly}
-        onToggle={() => setEraOnly(!eraOnly)}
-        hint={`Hide donors from outside ${currentEraLabel()}`}
-      />
-      <EraWarning />
+      <EraFilterChip tab="planner" later={!eraOnly} onLater={(later) => setEraOnly(!later)} />
       <ToggleChip
         label="Non-equippable"
         testId="planner-nonequip-toggle"

@@ -1,11 +1,5 @@
 {
   "by": "ai",
-  "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Wolten Grafe (\"Tell Wolten Grafe you will hunt the Rat King\")",
-    "the no-step fallback draws it: a step the rules lack: kill Beggar Wyllin [Human Head] (\"Kill Beggar Wyllin for his Human Head\")",
-    "the no-step fallback draws it: a step the rules lack: give Wolten Grafe [Human Head] (\"Give the Human Head to Wolten Grafe\")",
-    "the hand-ins the fallback draws: hand-in Human Head the rules lack"
-  ],
   "models": [
     "haiku"
   ],
@@ -15,6 +9,66 @@
       {
         "standing": "Dubious",
         "text": "Quest is able to be completed by dubious con."
+      }
+    ],
+    "handIns": [
+      {
+        "item": "Human Head"
+      }
+    ],
+    "steps": [
+      {
+        "id": "f82a928f",
+        "kind": "talk",
+        "npc": "Wolten Grafe",
+        "order": 0,
+        "part": "Walkthrough",
+        "say": "I will hunt the rat king",
+        "text": "Tell Wolten Grafe you will hunt the Rat King",
+        "zone": "South Qeynos"
+      },
+      {
+        "id": "9194c907",
+        "kind": "kill",
+        "npc": "Beggar Wyllin",
+        "order": 1,
+        "receives": [
+          "Human Head"
+        ],
+        "text": "Kill Beggar Wyllin and loot Human Head",
+        "zone": "Qeynos Aqueducts"
+      },
+      {
+        "factions": [
+          {
+            "faction": "Knights of Thunder",
+            "up": true
+          },
+          {
+            "faction": "Bloodsabers",
+            "up": false
+          },
+          {
+            "faction": "Priests of Life",
+            "up": true
+          },
+          {
+            "faction": "Guards of Qeynos",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Human Head"
+          }
+        ],
+        "id": "1ac4e7d7",
+        "kind": "give",
+        "npc": "Wolten Grafe",
+        "order": 2,
+        "part": "Walkthrough",
+        "text": "Give the Human Head to Wolten Grafe",
+        "zone": "South Qeynos"
       }
     ]
   },
@@ -95,8 +149,8 @@
     "wikiFix": "Add a step for destroying the Rat King, and name the faction for the 'completed by dubious con' line."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "1d389197a683",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "9907098c8ac5",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps",

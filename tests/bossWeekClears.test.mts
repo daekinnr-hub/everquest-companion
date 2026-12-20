@@ -188,3 +188,15 @@ test('raid resume (patch 10-13): a second kill of a boss already cleared this we
   assert.deepEqual(locks, [{ tier: 0, ts: thu }])
   assert.equal(tierLadder(locks).filter((r) => r.cleared).length, 1)
 })
+
+// The patch notes' reset: Tuesday 8 AM on the Pacific wall clock, daylight saving included (2026-12-12). DST ended
+// Sunday 2026-11-01, so the reset before it is 15:00 UTC (PDT) and the one after it 16:00 UTC (PST).
+test('the lockout week turns at Tuesday 8 AM Pacific, PDT before the change and PST after it', () => {
+  const across = lockoutWindow(Date.UTC(2026, 9, 30, 12)) // Friday Oct 30
+  assert.equal(across.start, Date.UTC(2026, 9, 27, 15))
+  assert.equal(across.next, Date.UTC(2026, 10, 3, 16))
+  assert.equal(across.next - across.start, 169 * 3600_000, 'the week holding the change is an hour longer')
+  const winter = lockoutWindow(Date.UTC(2026, 11, 8, 15, 59)) // Tue Dec 8, 07:59 PST: the old week still
+  assert.equal(winter.start, Date.UTC(2026, 11, 1, 16))
+  assert.equal(lockoutWindow(Date.UTC(2026, 11, 8, 16)).start, Date.UTC(2026, 11, 8, 16), '08:00 PST opens the new one')
+})

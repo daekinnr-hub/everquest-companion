@@ -22,7 +22,7 @@
 // (`PlannerChips.DonorName`). Both affordances at once: the popup answers "what is it", the link
 // answers "and everything else we know about it" — the drill now states the committed DBs' drop
 // sources beside the observed ones, which is what made it a fair destination for a never-looted
-// donor (see PlannerChips' header, and features/loot/ItemDbSources.tsx).
+// donor (see PlannerChips' header, and features/loot/itemPage/ItemDroppers.tsx).
 //
 // …AND SINCE JOS-210 THE OTHER DIRECTION IS A FILTER TOO: name an ITEM and the list becomes the
 // effects that can legally be socketed into it (`itemFits`, plannerPreset.ts — R2's slot and class
@@ -75,16 +75,16 @@ import type { SocketType } from '@shared/planner/types'
 import type { CharacterSnap } from '@shared/types'
 import type { UnusableReason } from '@shared/planner/usability'
 import { useModule } from '../../lib/useModule'
+import { donorHidden, donorShown, type DonorAsk, type DonorHidden } from './donorHidden'
+import { DonorHiddenNotes } from './DonorHiddenNotes'
 import { useWindowedRows } from '../../lib/useWindowedRows'
 import { useMetVersion } from '../../lib/useMetInLog'
 import EffectFilterBar from './EffectFilterBar'
 import { DonorLine, GroupLine, ROW_HEIGHT } from './EffectRows'
 import {
-  currentEraLabel,
   DEFAULT_FILTERS,
   donorEraOf,
   donorUnusable,
-  filterDonors,
   hiddenByView,
   useDonors,
   useEraOnly,
@@ -97,7 +97,7 @@ import {
   type OwnedMode
 } from './plannerData'
 import { browserRows, groupDonors, usableFirst, type BrowserRow, type GroupAxis } from './plannerGroups'
-import { itemFits, type ItemFocus } from './plannerPreset'
+import type { ItemFocus } from './plannerPreset'
 import { sourceIndex } from './sourceIndex'
 // JOS-329 — the gear area's one form-memory mechanism. It lives beside the Gear tab because the
 // four tabs are ONE area (appViews.GEAR_AREA_VIEWS) and the rule they share had to have one home;
@@ -116,6 +116,7 @@ import { ITEM_UPGRADE_BASE } from '@shared/itemUpgrade'
 import { useGearCompare, useGearIndex, useGearOwnership, type GearCompareData } from '../gear/gearData'
 // Owner, 2026-10-25 — the marks for what this character cannot use: the deity the Character tab's
 // socket advice already reads, and the generic per-viewer boolean pref for the show/hide choice.
+import { useEraView } from '../../lib/useEraFilter'
 import { useDeity } from '../character/useDeity'
 import { useBoolPref } from '../combat/useCombatPrefs'
 
@@ -160,22 +161,32 @@ function unusableMap(rows: readonly DonorRow[], planClasses: readonly ClassAbbr[
  * is about to redo; the row flattening keys off the groups and the expanded set. The fourth memo
  * only ever runs when there is nothing to draw, and `NOTHING_HIDDEN` keeps that case free.
  */
-function useVisibleRows(input: RowsInput): { rows: BrowserRow[]; hidden: HiddenByView; unusable: UnusableMap } {
+function useVisibleRows(input: RowsInput): {
+  rows: BrowserRow[]
+  hidden: HiddenByView
+  unusable: UnusableMap
+  ruleHidden: DonorHidden
+} {
   const { donors, filters, text, planClasses, view, focus, axis, open } = input
   // The era filter reads the player's own log too (lib/useMetInLog): refilter when it meets more.
   const met = useMetVersion()
+  const ask = useMemo<DonorAsk>(() => ({ filters: { ...filters, text }, planClasses, view, focus }), [filters, text, planClasses, view, focus])
+  // ONE pass, ONE rule — `donorShown` (donorHidden.ts): the bar's filter, then `itemFits` (plannerPreset.ts), which
+  // is R3's no on worn and click haste plus R2's two halves asked about the HOST rather than the set: an effect can
+  // only move into an item it shares a slot AND a class with — and, under the trio-only toggle, into an item the
+  // set can still wear once the socket has narrowed it. Nothing about it is restated here.
   const filtered = useMemo(() => {
     void met
-    const rows = filterDonors(donors, { ...filters, text }, planClasses, view)
-    // ONE pass, ONE rule — `itemFits` (plannerPreset.ts), which is R3's no on worn and click haste plus R2's
-    // two halves asked about the HOST rather than the set: an effect can only move into an item it
-    // shares a slot AND a class with — and, under the trio-only toggle, into an item the set can
-    // still wear once the socket has narrowed it. Nothing about it is restated here.
-    const wearer = filters.trioOnly ? planClasses : []
-    return focus === null ? rows : rows.filter((d) => itemFits(d, focus, wearer))
-  }, [donors, filters, text, planClasses, view, focus, met])
+    return donors.filter(donorShown(ask))
+  }, [donors, ask, met])
+  // NOTHING IS HIDDEN WITHOUT A WAY BACK (owner, 2026-12-15): what each chip's rule alone keeps off, said always.
+  // The class half is the owner's game fact of 2026-12-10: a socketed item is usable only by host ∩ donor classes.
+  const ruleHidden = useMemo(() => {
+    void met
+    return donorHidden(donors, ask)
+  }, [donors, ask, met])
   // What the character cannot use is marked and sinks below what it can (owner, 2026-10-25); the
-  // hide choice already ran inside `filterDonors`, so whatever is left here is shown marked.
+  // hide choice already ran inside `donorShown`, so whatever is left here is shown marked.
   const unusable = useMemo(() => unusableMap(filtered, planClasses, view), [filtered, planClasses, view])
   const groups = useMemo(
     () => usableFirst(groupDonors(filtered, axis, donorEraOf), (d) => unusable.has(d)),
@@ -186,7 +197,7 @@ function useVisibleRows(input: RowsInput): { rows: BrowserRow[]; hidden: HiddenB
     void met
     return rows.length > 0 ? NOTHING_HIDDEN : hiddenByView(donors, { ...filters, text }, planClasses, view)
   }, [rows.length, donors, filters, text, planClasses, view, met])
-  return { rows, hidden, unusable }
+  return { rows, hidden, unusable, ruleHidden }
 }
 
 // ---- the browser ---------------------------------------------------------------------
@@ -236,7 +247,7 @@ interface RowListProps {
 function emptyText(ready: boolean, hidden: HiddenByView, item: string | null): string {
   if (!ready) return 'Reading the item database…'
   const parts: string[] = []
-  if (hidden.era > 0) parts.push(`${String(hidden.era)} outside ${currentEraLabel()}`)
+  if (hidden.era > 0) parts.push(`${String(hidden.era)} outside the expansions picked under Era`)
   if (hidden.nonEquip > 0) parts.push(`${String(hidden.nonEquip)} with no equipment slot`)
   if (hidden.unusable > 0) parts.push(`${String(hidden.unusable)} you cannot use`)
   const head = item === null ? 'No effects match these filters' : `Nothing here can be socketed into ${item}`
@@ -402,6 +413,7 @@ export default function EffectBrowser({
 }: EffectBrowserProps): JSX.Element {
   const { donors, ready } = useDonors()
   const era = useEraOnly()
+  const eraTab = useEraView('planner', !era[0])
   const nonEquip = useNonEquip()
   // JOS-329. Four pieces of this browser's state used to be `useState` and were therefore destroyed
   // by every tab and module switch (the JOS-90/97/116 law, reported area-wide). Each is now on the
@@ -458,10 +470,10 @@ export default function EffectBrowser({
   // Read out of the tuples so the memo's dependency list names the VALUES: the setter half of
   // each tuple is a fresh identity nothing here depends on.
   const view = useMemo<DonorView>(
-    () => ({ eraOnly: era[0], nonEquip: nonEquip[0], owned: ownedMode, ownedKeys, hideCharged, wearer, hideUnusable }),
-    [era, nonEquip, ownedMode, ownedKeys, hideCharged, wearer, hideUnusable]
+    () => ({ eraOnly: eraTab, nonEquip: nonEquip[0], owned: ownedMode, ownedKeys, hideCharged, wearer, hideUnusable }),
+    [eraTab, nonEquip, ownedMode, ownedKeys, hideCharged, wearer, hideUnusable]
   )
-  const { rows, hidden, unusable } = useVisibleRows({
+  const { rows, hidden, unusable, ruleHidden } = useVisibleRows({
     donors,
     filters,
     text: deferredText,
@@ -516,6 +528,14 @@ export default function EffectBrowser({
         deityKnown={wearer.deity !== null}
         focus={focus}
         setFocus={pickItem}
+      />
+      <DonorHiddenNotes
+        hidden={ruleHidden}
+        era={era}
+        nonEquip={nonEquip}
+        usable={usableFilter.hide}
+        onShowClasses={() => change({ ...filters, trioOnly: false })}
+        focused={focus !== null}
       />
 
       <Box

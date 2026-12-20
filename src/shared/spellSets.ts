@@ -48,17 +48,6 @@ export interface SpellSetsSnap {
   sets: Record<string, SpellSetDef>
 }
 
-/**
- * THE DELTA IS THE WHOLE STATE, and that is a measurement rather than laziness.
- *
- * A character has at most a dozen gems and the owner's four-week log names 21 distinct spell sets
- * across its whole life, of which a handful are live at once. The entire snapshot is a few hundred
- * bytes; a per-key diff would be more code than the payload it saves, and every one of the module's
- * mutations touches the whole memorized list anyway (a set load rewrites the bar). So the delta
- * carries the state and the renderer replaces rather than merges.
- */
-export type SpellSetsDelta = SpellSetsSnap
-
 export const EMPTY_SPELL_SETS: SpellSetsSnap = { v: SPELL_SETS_SHAPE_VERSION, memorized: [], sets: {} }
 
 /** Case- and whitespace-stable key for "the same spell", matching spellLineLookup.ts's fold. */
@@ -85,18 +74,6 @@ export function setsHolding(snap: SpellSetsSnap, spell: string): string[] {
     .filter(([, def]) => def.spells.some((s) => memoKey(s) === key))
     .map(([name]) => name)
     .sort((a, b) => a.localeCompare(b))
-}
-
-/**
- * The one sentence a row prints about a spell it is about to replace, or null.
- *
- * `Minor Healing is memorized now` / `Minor Healing is memorized now, in set primary`. Nothing at
- * all when the log has never seen the spell memorized — never "not memorized", never "in no set".
- * No em dashes; the comma is the join, per the copy rule.
- */
-export function memorizedPhrase(snap: SpellSetsSnap, spell: string): string | null {
-  const rest = memorizedClause(snap, spell)
-  return rest === null ? null : `${spell}${rest}`
 }
 
 /**

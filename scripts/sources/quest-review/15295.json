@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The page does not say how many Gnoll Fang Captain Tillin takes per turn-in (the checklist says Fang(s)), nor how many Moonstones one turn-in gives. The Faction section notes that the turn-ins were done while Tillin conned Apprehensive and McNeal conned Dubious; the page does not state these as requirements. The Black Burrow Stout line after the Moonstone section is not under a step of its own; it is the reward of the optional McNeal turn-in.",
+  "note": "The Checklist gives the flow (loot fangs, Tillin gives Moonstone, optional McNeal turn-in); the parser kept only the fang loot.",
   "override": {
     "handIns": [
       {
@@ -15,24 +16,23 @@
     ],
     "steps": [
       {
-        "id": "c6d49fbf",
+        "id": "97330f22",
         "kind": "talk",
         "npc": "McNeal Jocub",
         "order": 0,
-        "part": "Walkthrough",
-        "text": "Hail McNeal Jocub and ask what he is running low on",
+        "say": "Running low on what?",
+        "text": "Ask McNeal Jocub what he is running low on",
         "zone": "South Qeynos"
       },
       {
-        "id": "b07e0aa3",
+        "id": "2ede5ce0",
         "kind": "kill",
         "npc": "gnolls",
         "order": 1,
-        "part": "Checklist",
         "receives": [
           "Gnoll Fang"
         ],
-        "text": "Loot Gnoll Fang from gnolls on the Sabertooths of Blackburrow faction",
+        "text": "Loot Gnoll Fang",
         "zone": "Blackburrow"
       },
       {
@@ -68,11 +68,10 @@
             "item": "Gnoll Fang"
           }
         ],
-        "id": "aea2eebf",
+        "id": "138a21ee",
         "kind": "give",
         "npc": "Captain Tillin",
         "order": 2,
-        "part": "Checklist",
         "receives": [
           "Moonstone"
         ],
@@ -106,16 +105,16 @@
             "item": "Moonstone"
           }
         ],
-        "id": "b810575c",
+        "id": "ecf11567",
         "kind": "give",
+        "note": "You can hand him up to FOUR Moonstones at a time",
         "npc": "McNeal Jocub",
         "optional": true,
         "order": 3,
-        "part": "Moonstones (optional)",
         "receives": [
           "Black Burrow Stout"
         ],
-        "text": "Turn in Moonstone to McNeal Jocub for Black Burrow Stout (up to four at a time)"
+        "text": "Turn in Moonstone to McNeal Jocub for Black Burrow Stout"
       }
     ]
   },
@@ -243,13 +242,16 @@
     ],
     "wikiFix": "State the counts in the Checklist: how many Gnoll Fang Captain Tillin takes and how many Moonstones each turn-in gives."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "1078b2c38d7b",
+  "reason": "format",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Gnoll Fang\": kind kill against the rules' loot"
+  ],
+  "rulesHash": "6e8cc0b24ad4",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -259,5 +261,5 @@
     ]
   },
   "verdict": "override",
-  "wikiFix": "State the counts in the Checklist: how many Gnoll Fang Captain Tillin takes and how many Moonstones each turn-in gives."
+  "wikiFix": "State how many Gnoll Fang Captain Tillin takes per turn-in and how many Moonstones he gives; link the zone Blackburrow in the loot line."
 }

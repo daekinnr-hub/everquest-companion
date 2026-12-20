@@ -46,17 +46,16 @@
             "item": "scrap metal"
           }
         ],
-        "id": "0424eed6",
+        "id": "b90faa88",
         "kind": "give",
         "npc": "Sanfyrd Featherhead",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Rusty Weapons",
           "Gnome Glow Rod",
           "Tinmizer's Fabulous Compactor"
         ],
-        "text": "Give scrap metal to Sanfyrd four at a time",
+        "text": "Give scrap metal to Sanfyrd Featherhead",
         "zone": "Ak'Anon"
       }
     ]
@@ -127,8 +126,8 @@
     ]
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "ea4d6dffc933",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "fa12686be905",
   "validation": {
     "ok": true,
     "unmatched": [],

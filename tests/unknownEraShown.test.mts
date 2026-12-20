@@ -22,11 +22,14 @@ const file = itemsJson as unknown as ItemDbFile
 const donors = buildPlannerIndex(file).donors
 const gear = buildGearIndex(file).rows
 
-test('the owner`s list: all 11 Mana Preservation donors show with the filter on', () => {
+test('the owner`s list: all Mana Preservation donors show with the filter on', () => {
+  // Intent kept: the filter holds back only a donor the wiki states out of era, and the owner's 11 still show.
+  // Floors, not counts: a delta adds donors (12 on 2026-12-14 with Obulus Death Shroud).
   const family = donors.filter((d) => d.family === 'Mana Preservation')
-  assert.equal(family.length, 11, family.map((d) => d.name).join(', '))
+  const held = family.filter((d) => eraHides(d, true) && donorEra(d).verdict !== 'out-of-era')
+  assert.deepEqual(held.map((d) => d.name), [], 'the Current era filter still holds a Mana Preservation donor back')
   const shown = family.filter((d) => !eraHides(d, true))
-  assert.equal(shown.length, 11, 'the Current era filter still holds a Mana Preservation donor back')
+  assert.ok(shown.length >= 11, `only ${String(shown.length)} shown: ${family.map((d) => d.name).join(', ')}`)
   // The two that were hidden are quest rewards with no dropper, and had no banner. Since the donor
   // index carries layer 3 (tests/eraEvidenceShared.test.mts) each is IN era by its quest's starting
   // zone, and Mane Attraction's page has stated Classic since the 2026-11-20 delta: neither wears a

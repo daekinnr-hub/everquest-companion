@@ -28,6 +28,7 @@ import type { AlertPrefs } from '@shared/types'
 import { SearchField } from '../../lib/SearchField'
 import { Tooltip } from '../../lib/Tooltip'
 import { ClearFilters } from '../../lib/ClearFilters'
+import { sourceCreditText } from '@shared/sourceCredits'
 
 /**
  * The global volume + mute pair. Split out of the toolbar body so the strip's own function
@@ -160,15 +161,18 @@ export default function AlertsToolbar({
         <Box sx={{ flexGrow: 1 }} />
         <AlertSearchField query={search.query} onQuery={search.setQuery} />
         <ClearFilters view="alerts" />
-        <Button
-          startIcon={<LibraryMusicIcon />}
-          variant="outlined"
-          size="small"
-          data-testid="alerts-sound-packs"
-          onClick={onOpenPacks}
-        >
-          Sound packs…
-        </Button>
+        {/* The default pack's credit on the button that opens the packs (owner, 2026-12-14: credit on the page). */}
+        <Tooltip title={sourceCreditText('rickman')}>
+          <Button
+            startIcon={<LibraryMusicIcon />}
+            variant="outlined"
+            size="small"
+            data-testid="alerts-sound-packs"
+            onClick={onOpenPacks}
+          >
+            Sound packs…
+          </Button>
+        </Tooltip>
         <Button
           startIcon={<AudioFileIcon />}
           variant="outlined"

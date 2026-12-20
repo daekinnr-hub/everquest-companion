@@ -45,3 +45,45 @@ test('a free-text step ranks below every item, kill and hand-in; a long line is 
   assert.equal(shortTitle('Short line'), 'Short line')
   assert.equal(shortTitle('one two three four five six', 15), 'one two three…')
 })
+
+// 2026-12-15: 86 step notes on 39 quests were on no node, so neither view said them (Odus Pearls, The Summoning of
+// Fright, Escort the Cargo Clockwork, Magic Elixir for the Warriors among them). A step's own note and danger reach a
+// drawn node whatever folds the step away.
+test("a folded or node-less step's own note and danger are said on a node", () => {
+  const marked = [
+    // a needs-only line draws no node: its note goes on the item's leaf
+    step({ id: 'pearl', part: 'W', kind: 'get', text: 'Obtain Pearl of Odus', needs: [{ item: 'Pearl of Odus' }], note: 'They are guarded by level 8 a sand shark.' }),
+    step({ id: 'bag', part: 'W', kind: 'give', text: 'Give the pearl', npc: 'Weligon Steelherder', gives: [{ item: 'Pearl of Odus' }], receives: ['Full Bag of Pearls'] }),
+    // a travel line naming its NPC folds into the next step: its note and danger ride along
+    step({ id: 'walk', part: 'W', kind: 'travel', text: 'Follow Snowflake to the North Tower', npc: 'Megan', zone: 'Everfrost Peaks', note: 'If Megan is not there, wait for her return.', warn: 'orcs attack her' }),
+    step({ id: 'megan', part: 'W', kind: 'give', text: 'Give Megan the bag', npc: 'Megan', gives: [{ item: 'Full Bag of Pearls' }], receives: ['Empty Bottle'] }),
+    // a faction gate's node is shared: its note goes on the next step of its part
+    step({ id: 'con', part: 'W', kind: 'faction', text: 'Con Teydar indifferent', gate: { faction: 'Dismal Rage', standing: 'Indifferent', text: 'indifferent' }, warn: 'DO NOT HAND IN ITEMS W/O indifferent status' }),
+    step({ id: 'end', part: 'W', kind: 'give', text: 'Give Teydar the bottle', npc: 'Teydar', gives: [{ item: 'Empty Bottle' }], receives: ['Robe'] })
+  ]
+  const f = foldProse(marked)
+  const megan = f.steps.find((s) => s.id === 'megan')
+  assert.equal(megan?.note, 'If Megan is not there, wait for her return.')
+  assert.equal(megan?.warn, 'orcs attack her')
+  const q = entry('Marked', { giver: 'Teydar', rewards: [{ name: 'Robe' }] })
+  const g = buildQuestGraph(input([q], { details: { Marked: detailWith(marked) } }))
+  assert.equal(must(g.byKey, 'i:pearl of odus').note, 'They are guarded by level 8 a sand shark.')
+  const handIn = g.nodes.find((n) => n.step?.id === 'megan')
+  assert.equal(handIn?.note, 'If Megan is not there, wait for her return.')
+  assert.equal(handIn?.warn, 'orcs attack her')
+  assert.equal(g.nodes.find((n) => n.step?.id === 'end')?.warn, 'DO NOT HAND IN ITEMS W/O indifferent status')
+  assert.equal(g.nodes.find((n) => n.kind === 'gate')?.warn, undefined)
+})
+
+test("an advice line's own note goes with its words onto the step it rides on", () => {
+  const lines = [
+    step({ id: 'kill', part: 'B', kind: 'kill', text: 'Kill A Sarnak revealer', npc: 'A Sarnak revealer', receives: ['Farsight Crystal'] }),
+    step({ id: 'camp', part: 'B', kind: 'other', role: 'advice', text: 'Do a camp check at the Sarnak Fort', note: 'Sarnak Fort is a heavily camped location' }),
+    step({ id: 'end', part: 'B', kind: 'give', text: 'Give the crystal', npc: 'Shrub', gives: [{ item: 'Farsight Crystal' }], receives: ['Scroll'] })
+  ]
+  const q = entry('Advised', { giver: 'Shrub', rewards: [{ name: 'Scroll' }] })
+  const g = buildQuestGraph(input([q], { details: { Advised: detailWith(lines) } }))
+  const note = g.nodes.find((n) => n.step?.id === 'kill')?.note ?? ''
+  assert.ok(note.includes('Do a camp check at the Sarnak Fort'), note)
+  assert.ok(note.includes('Sarnak Fort is a heavily camped location'), note)
+})

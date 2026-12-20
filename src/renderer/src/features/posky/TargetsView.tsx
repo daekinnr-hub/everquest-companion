@@ -45,15 +45,17 @@
 // reachable when it has.
 
 import type { JSX } from 'react'
-import { Box, Checkbox, Chip, FormControlLabel, Link, Stack, Typography } from '@mui/material'
+import { Box, Chip, Link, Stack, Typography } from '@mui/material'
 import type { CountSource } from '@shared/types'
 import { itemDisplayName } from '@shared/itemDisplayName'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { SkyItemCard } from './SkyItemCard'
 import { dropperFacts, islandLabel, islandNumber } from './poskyDroppers'
 import { DropperName } from './DropperCell'
 import { InventorySource } from './QuestFilterBar'
 import { groupTargetsByIsland, type NeededItem, type SkyTargetsModel, type TargetMob } from './skyTargets'
 import type { MobTarget } from '../mobs/mobTarget'
+import { FilterChip } from '../../components/FilterChip'
 
 /** Selector-safe row handle: `sky-target-row-the-spiroc-lord`. */
 function rowSlug(page: string): string {
@@ -76,6 +78,7 @@ function NeededItemLine({
   return (
     <Typography variant="body2" data-testid="sky-target-item">
       {item.shortfall}x{' '}
+      <ItemIcon name={item.name} size={16} inline hold={false} sx={{ mr: 0.5 }} />
       <SkyItemCard name={item.name}>
         <strong>{itemDisplayName(item.name, item.shortfall)}</strong>
       </SkyItemCard>
@@ -234,19 +237,7 @@ function TargetsFirstTimeToggle({
   onFirstTimeOnly: (v: boolean) => void
 }): JSX.Element {
   return (
-    <FormControlLabel
-      control={
-        <Checkbox
-          size="small"
-          checked={firstTimeOnly}
-          data-testid="posky-targets-first-time"
-          onChange={(e) => {
-            onFirstTimeOnly(e.target.checked)
-          }}
-        />
-      }
-      label="Only quests I have never turned in"
-    />
+    <FilterChip label="Only quests I have never turned in" on={firstTimeOnly} onChange={onFirstTimeOnly} testId="posky-targets-first-time" />
   )
 }
 
@@ -294,8 +285,8 @@ export function TargetsView({
       ? ` ${String(refarmCount)} quest${refarmCount === 1 ? '' : 's'} you have run before still want${refarmCount === 1 ? 's' : ''} items - untick the box to hunt for ${refarmCount === 1 ? 'it' : 'them'} too.`
       : ''
   return (
-    <Box data-testid="posky-targets" sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-      <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: 'center', mb: 2.5 }}>
+    <Box data-testid="posky-targets" sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto', pt: 1 }}>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 2.5 }}>
         <TargetsFirstTimeToggle firstTimeOnly={firstTimeOnly} onFirstTimeOnly={onFirstTimeOnly} />
         <Box sx={{ flexGrow: 1 }} />
         <InventorySource

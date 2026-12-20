@@ -63,6 +63,8 @@ function encodeInner(inner: string, page: string, pageToId: ReadonlyMap<string, 
     // the title must end where a key part ends: `:` for steps, coins and gates, `#` or the end for roots
     if (inner.startsWith(head) && (rest === '' || rest.startsWith(':') || rest.startsWith('#'))) return p + '~' + rest
   }
+  // a picked way (questOtherWays.ts): the step's own key behind its mark
+  if (inner.startsWith('w:')) return 'w:' + encodeInner(inner.slice(2), page, pageToId)
   if (inner.startsWith('q:')) return 'q:' + encodePage(inner.slice(2), pageToId)
   return inner
 }
@@ -72,6 +74,7 @@ function decodeInner(inner: string, page: string, idToTitle: ReadonlyMap<number,
     const rest = inner.slice(p.length + 1)
     if (inner.startsWith(p + '~') && (rest === '' || rest.startsWith(':') || rest.startsWith('#'))) return p + page + rest
   }
+  if (inner.startsWith('w:')) return 'w:' + decodeInner(inner.slice(2), page, idToTitle)
   if (inner.startsWith('q:#')) return 'q:' + decodePage(inner.slice(2), idToTitle)
   return inner
 }

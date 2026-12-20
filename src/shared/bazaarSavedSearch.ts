@@ -1,17 +1,23 @@
-// bazaarSavedSearch.ts — a Bazaar search with its settings, as a value that can be stored: the
-// Bazaar tab's own filter fields plus the list order, a name and how many rows to list. Pure.
+// bazaarSavedSearch.ts — an Auction House tab search with its settings, as a value that can be stored: the
+// tab's own filter fields plus the list order, a name and how many rows to list. Pure. (The tab was the
+// Bazaar tab until 2026-12-16; the stored type and its fields keep that name.)
 //
 // Owner ask, 2026-11-27 (plans/2026-11-27-overview-widgets.md, Phase 2): an Overview widget can
 // carry "a specific item or search with specific settings" from the Bazaar. The tab's controls
-// (BazaarControls.tsx) are this file's `BazaarSearchFields`, so pinning the tab's search is a copy
+// (AuctionToolbar.tsx) are this file's `BazaarSearchFields`, so pinning the tab's search is a copy
 // of its fields, and opening a saved search on the tab puts the same fields back.
 //
 // THE NORMALIZER IS THE ONLY DOOR from a stored value: every field is read on its own, and a field
-// that is missing or not what it should be takes the tab's own starting value. VALUE imports are
+// that is missing or not what it should be takes the tab's own starting value. The one exception is
+// `src`: a search stored before it existed read trade chat only, and still does. VALUE imports are
 // relative, so the node test runner reads this file as it is.
 
+import { LEDGER_DIRS, LEDGER_DIR_LABEL, type LedgerSource } from './auctionLedger'
+import { ITEM_KINDS, ITEM_KIND_LABEL, type ItemKind } from './bazaarFacts'
+import { CLASS_ABBRS, type ClassAbbr } from './classCombo'
+import { classDisplayName } from './spellLevels'
 import { TRADESKILLS } from './tradeskills'
-import type { BazaarDir, BazaarSort, BazaarSortKey } from './bazaar'
+import type { BazaarSort, BazaarSortKey, TradeDir } from './bazaar'
 
 export type BazaarShow = 'all' | 'wish' | 'watched'
 
@@ -31,24 +37,31 @@ export const MIN_PRICES: { pp: number; label: string }[] = [
   { pp: 100_000, label: '100K and up' }
 ]
 
-/** How far back prices count, in days counted back from the log's newest day; 0 is every day. */
-export const SINCE_DAYS: { days: number; label: string }[] = [
-  { days: 0, label: 'All days' },
-  { days: 10, label: 'Last 10 days' },
-  { days: 15, label: 'Last 15 days' },
-  { days: 30, label: 'Last 30 days' },
-  { days: 60, label: 'Last 60 days' }
+/** How far back to look, in days up to and with today; 0 is every day. `short` is the toolbar's button. */
+export const SINCE_DAYS: { days: number; label: string; short: string }[] = [
+  { days: 0, label: 'All days', short: 'All' },
+  { days: 60, label: 'Last 60 days', short: '60' },
+  { days: 30, label: 'Last 30 days', short: '30' },
+  { days: 15, label: 'Last 15 days', short: '15' },
+  { days: 10, label: 'Last 10 days', short: '10' },
+  { days: 3, label: 'Last 3 days', short: '3' },
+  { days: 1, label: 'Today', short: 'Today' }
 ]
+
+/** Which side the tab reads: the player's own Auction House trades, trade chat, or both. */
+export type TradeSource = LedgerSource | 'both'
+export const TRADE_SOURCE_LABEL: Record<TradeSource, string> = { both: 'Both', ah: 'Auction House', chat: 'Trade chat' }
 
 /** Most upgraded offers in the owner's log are +4 (the instances people run), so the slider starts there. */
 export const DEFAULT_PRICE_TIER = 4
 /** The Price at slider's top. */
 export const BAZAAR_MAX_PRICE_TIER = 10
 
-/** The Bazaar tab's filter fields: which items, and how their prices are read. */
+/** The tab's filter fields: which items, and how their prices are read. */
 export interface BazaarSearchFields {
   text: string
-  dir: BazaarDir | 'all'
+  src: TradeSource
+  dir: TradeDir | 'all'
   show: BazaarShow
   minPrice: number
   /** Leave out items the wiki marks No Drop or No Trade: chat sometimes offers what cannot trade. */
@@ -63,6 +76,10 @@ export interface BazaarSearchFields {
   tradeskill: string
   /** Only items a quest whose name contains this uses; '' is any. */
   quest: string
+  /** Only items this class can use (a class code); '' is any. */
+  cls: string
+  /** Only this sort of item; '' is any. */
+  kind: ItemKind | ''
   /** Leave out a price more than four times above or below the item's usual price (shared/bazaar.ts). */
   ignoreOutliers: boolean
 }
@@ -70,6 +87,7 @@ export interface BazaarSearchFields {
 /** The tab as it opens. */
 export const DEFAULT_BAZAAR_SEARCH: BazaarSearchFields = {
   text: '',
+  src: 'both',
   dir: 'all',
   show: 'all',
   minPrice: 0,
@@ -79,6 +97,8 @@ export const DEFAULT_BAZAAR_SEARCH: BazaarSearchFields = {
   sinceDays: 0,
   tradeskill: '',
   quest: '',
+  cls: '',
+  kind: '',
   ignoreOutliers: true
 }
 
@@ -98,9 +118,10 @@ const DEFAULT_ROWS = 5
 const MAX_TEXT = 80
 const MAX_TITLE = 40
 
-const DIRS: readonly (BazaarDir | 'all')[] = ['all', 'sell', 'buy', 'trade']
+const DIRS: readonly (TradeDir | 'all')[] = ['all', ...LEDGER_DIRS.map((d) => d.dir)]
+const SOURCES: readonly TradeSource[] = ['both', 'ah', 'chat']
 const SHOWS: readonly BazaarShow[] = ['all', 'wish', 'watched']
-const SORT_KEYS: readonly BazaarSortKey[] = ['item', 'trend', 'asking', 'askingAvg', 'askingPredicted', 'move', 'offered', 'offers', 'volume', 'lastDay']
+const SORT_KEYS: readonly BazaarSortKey[] = ['item', 'trend', 'asking', 'askingAvg', 'askingPredicted', 'move', 'offered', 'offers', 'volume', 'lastDay', 'src', 'sold', 'paid', 'merchant']
 
 export function defaultBazaarSavedSearch(): BazaarSavedSearch {
   return { ...DEFAULT_BAZAAR_SEARCH, title: '', sort: { ...DEFAULT_BAZAAR_SORT }, rows: DEFAULT_ROWS }
@@ -129,6 +150,12 @@ function sortOf(v: unknown): BazaarSort {
   return { key: oneOf(s.key, SORT_KEYS, DEFAULT_BAZAAR_SORT.key), desc: boolOf(s.desc, DEFAULT_BAZAAR_SORT.desc) }
 }
 
+/** A search stored before the tab read the Auction House read trade chat, and goes on listing what it listed. */
+function sourceOf(r: Record<string, unknown>, fallback: TradeSource): TradeSource {
+  if (r.src === undefined && Object.keys(r).length > 0) return 'chat'
+  return oneOf(r.src, SOURCES, fallback)
+}
+
 /** Any stored value to a saved search. Never throws. */
 export function normalizeBazaarSavedSearch(raw: unknown): BazaarSavedSearch {
   const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
@@ -137,6 +164,7 @@ export function normalizeBazaarSavedSearch(raw: unknown): BazaarSavedSearch {
   return {
     title: textOf(r.title, MAX_TITLE, ''),
     text: textOf(r.text, MAX_TEXT, d.text),
+    src: sourceOf(r, d.src),
     dir: oneOf(r.dir, DIRS, d.dir),
     show: oneOf(r.show, SHOWS, d.show),
     minPrice,
@@ -146,6 +174,8 @@ export function normalizeBazaarSavedSearch(raw: unknown): BazaarSavedSearch {
     sinceDays: intIn(r.sinceDays, 0, 3650, d.sinceDays),
     tradeskill: oneOf(r.tradeskill, ['', ...TRADESKILLS] as readonly string[], d.tradeskill),
     quest: textOf(r.quest, MAX_TEXT, d.quest),
+    cls: oneOf(r.cls, ['', ...CLASS_ABBRS] as readonly string[], d.cls),
+    kind: oneOf(r.kind, ['', ...ITEM_KINDS] as readonly (ItemKind | '')[], d.kind),
     ignoreOutliers: boolOf(r.ignoreOutliers, d.ignoreOutliers),
     sort: sortOf(r.sort),
     rows: intIn(r.rows, 1, BAZAAR_SEARCH_ROW_CHOICES[BAZAAR_SEARCH_ROW_CHOICES.length - 1], DEFAULT_ROWS)
@@ -161,6 +191,7 @@ export function bazaarSavedSearchOf(fields: BazaarSearchFields, sort: BazaarSort
 export function bazaarSearchFieldsOf(s: BazaarSavedSearch): BazaarSearchFields {
   return {
     text: s.text,
+    src: s.src,
     dir: s.dir,
     show: s.show,
     minPrice: s.minPrice,
@@ -170,11 +201,11 @@ export function bazaarSearchFieldsOf(s: BazaarSavedSearch): BazaarSearchFields {
     sinceDays: s.sinceDays,
     tradeskill: s.tradeskill,
     quest: s.quest,
+    cls: s.cls,
+    kind: s.kind,
     ignoreOutliers: s.ignoreOutliers
   }
 }
-
-const DIR_WORD: Record<BazaarDir, string> = { sell: 'selling', buy: 'buying', trade: 'trading' }
 
 function priceWord(pp: number): string | null {
   if (pp <= 0) return null
@@ -182,8 +213,8 @@ function priceWord(pp: number): string | null {
 }
 
 /**
- * The widget's name: the player's own, else a few words from the search ("Bazaar: rapier,
- * selling, 1K and up"). Only what narrows the list is named.
+ * The widget's name: the player's own, else a few words from the search ("Auction House: rapier,
+ * selling, 1K and up"; "Trade chat: ..." for one that reads only that). Only what narrows the list is named.
  */
 export function bazaarSearchLabel(s: BazaarSavedSearch): string {
   if (s.title.trim() !== '') return s.title.trim()
@@ -194,8 +225,11 @@ export function bazaarSearchLabel(s: BazaarSavedSearch): string {
   if (s.show === 'watched') parts.push('watchlist')
   if (s.tradeskill !== '') parts.push(s.tradeskill)
   if (s.quest.trim() !== '') parts.push(`quest ${s.quest.trim()}`)
-  if (s.dir !== 'all') parts.push(DIR_WORD[s.dir])
+  if (s.cls !== '') parts.push(classDisplayName(s.cls as ClassAbbr))
+  if (s.kind !== '') parts.push(ITEM_KIND_LABEL[s.kind].toLowerCase())
+  if (s.dir !== 'all') parts.push(LEDGER_DIR_LABEL[s.dir].toLowerCase())
   const price = priceWord(s.minPrice)
   if (price !== null) parts.push(price)
-  return parts.length === 0 ? 'Bazaar' : `Bazaar: ${parts.join(', ')}`
+  const name = TRADE_SOURCE_LABEL[s.src === 'chat' ? 'chat' : 'ah']
+  return parts.length === 0 ? name : `${name}: ${parts.join(', ')}`
 }

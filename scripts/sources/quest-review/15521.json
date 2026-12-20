@@ -1,9 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Leraena Shelyrak (\"Ask Leraena Shelyrak to slay the kobold shaman\")",
-    "the no-step fallback draws it: a step the rules lack: kill kobold shamans [Odd Kobold Paw] (\"Kill kobold shamans in Toxxulia Forest and cut off their paw\")",
-    "the no-step fallback draws it: a step the rules lack: give Leraena Shelyrak [Odd Kobold Paw] (\"Hand in three Odd Kobold Paws to Leraena Shelyrak\")",
+    "a hail to a known NPC: a step the rules lack: talk Leraena Shelyrak (\"Ask Leraena Shelyrak to slay the kobold shaman\")",
+    "where a handed item comes from: a step the rules lack: kill kobold shamans [Odd Kobold Paw] (\"Kill kobold shamans in Toxxulia Forest and cut off their paw\")",
     "the giver position: giver at -651, -84 the rules lack"
   ],
   "models": [
@@ -89,8 +88,8 @@
     ],
     "wikiFix": "Add a Checklist section: ask Leraena Shelyrak to slay the kobold shaman (Amiable required); kill kobold shamans in Toxxulia Forest for three Odd Kobold Paws; hand the paws to Leraena Shelyrak."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "c50e5e3b4a2a",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "7df386743614",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

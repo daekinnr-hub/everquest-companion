@@ -44,6 +44,12 @@
 //   • ZONE + SESSION (`zoneSession`) — both at once: this session's range, restricted to the
 //     current zone. Offered only when both of its halves are.
 //
+//   • INSTANCE (`instance`) — THE NEWEST INSTANCE, from its zone line to `<You> has been removed
+//     from <Zone>.` (or the live edge), restricted to that instance's EXACT zone line, so XP and
+//     time spent outside it (zoned out, the tracking paused) never count. Offered only by the XP
+//     overlay (`availableSlices`' `offer`); `shared/instanceSlice.ts` reads which instance and
+//     whether you are in it (a tester, relayed by the owner 2026-12-14).
+//
 //   • CUSTOM (`custom`) — the two instants the user picked, clamped to the record, no zone filter.
 //     Always offerable; a surface that has not been given a custom range yet falls back to `All`.
 //     AN END MAY BE OPEN (JOS-436): `+Infinity` clamps to the live edge on every read, so a range
@@ -98,6 +104,7 @@
 // that admitted plain `Befallen` is the exact defect this option was filed for.
 
 import type { ProgressionSnap } from './progressionTypes'
+import { instanceCaption, type InstanceRead } from './instanceSlice'
 import { zoneKey } from './zones'
 import {
   ZONE_SCOPE_PHRASE,
@@ -124,7 +131,17 @@ const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 
 /** Every slice this app can describe. The four duration rungs carry JOS-71's own ids. */
-export type SliceId = 'all' | 'session' | 'zone' | 'zoneSession' | 'd7' | 'h24' | 'h6' | 'h1' | 'custom'
+export type SliceId =
+  | 'all'
+  | 'session'
+  | 'zone'
+  | 'zoneSession'
+  | 'instance'
+  | 'd7'
+  | 'h24'
+  | 'h6'
+  | 'h1'
+  | 'custom'
 
 /** Fixed lengths for the duration rungs, in ms. 0 is not a member: `all` is not a length. */
 const DURATION_MS: Partial<Record<SliceId, number>> = {
@@ -199,6 +216,7 @@ const LABELS: Record<SliceId, string> = {
   session: 'Session',
   zone: 'Zone',
   zoneSession: 'Zone + Session',
+  instance: 'Instance',
   d7: '7d',
   h24: '24h',
   h6: '6h',
@@ -283,7 +301,12 @@ function sessionInRecord(session: number | null, bounds: RecordBounds | null, ma
  * duration rung longer than the record). `all` and `custom` are always in the list, so the
  * control can never come up empty and the default is available to every character.
  */
-export function availableSlices(snap: ProgressionSnap, bounds: RecordBounds | null, mark?: number | null): SliceId[] {
+export function availableSlices(
+  snap: ProgressionSnap,
+  bounds: RecordBounds | null,
+  mark?: number | null,
+  offer?: { instance?: boolean }
+): SliceId[] {
   const out: SliceId[] = ['all']
   const session = sessionStartOf(snap, mark)
   const zone = currentZoneOf(snap)
@@ -292,6 +315,8 @@ export function availableSlices(snap: ProgressionSnap, bounds: RecordBounds | nu
   if (hasSession) out.push('session')
   if (zone) out.push('zone')
   if (hasSession && zone) out.push('zoneSession')
+  // Always offered where asked for: with no instance in the log it reads `no instance`.
+  if (offer?.instance === true) out.push('instance')
   for (const id of ['d7', 'h24', 'h6', 'h1'] as const) {
     const ms = DURATION_MS[id]
     if (ms !== undefined && ms < spanMs) out.push(id)
@@ -336,6 +361,8 @@ export interface ResolveSliceArgs {
    * the session starts at the later of it and the last login (`sessionStartOf`). Absent: the login.
    */
   sessionMark?: number | null
+  /** The newest instance (`instanceRead`), read by `instance` only. Absent or null: `no instance`. */
+  instance?: InstanceRead | null
 }
 
 /** The whole-record range: the identity every other slice narrows. */
@@ -450,6 +477,7 @@ function rangeFor(args: ResolveSliceArgs): SliceRange {
  * with no subject, and it resolves to `allTiers` with a null key.
  */
 export function resolveSlice(args: ResolveSliceArgs): Timeslice {
+  if (args.id === 'instance') return resolveInstanceSlice(args.instance ?? null, args.bounds)
   const { snap, id } = args
   const zone = id === 'zone' || id === 'zoneSession' ? currentZoneOf(snap) : null
   const where = zoneHalfOf(zone, args.zoneScope)
@@ -462,9 +490,30 @@ export function resolveSlice(args: ResolveSliceArgs): Timeslice {
   }
 }
 
+/**
+ * THE INSTANCE SLICE: from its zone line to its removal (or the live edge), only its exact zone
+ * line. With no instance, an empty range at the live edge. The membership is always the exact tier
+ * (the instance IS one zone line), whatever the app-wide tier choice says.
+ */
+function resolveInstanceSlice(read: InstanceRead | null, bounds: RecordBounds | null): Timeslice {
+  const whole = wholeRange(bounds)
+  const range =
+    read === null
+      ? { t0: whole.t1, t1: whole.t1 }
+      : clamp({ t0: read.startTs, t1: read.endTs ?? Infinity }, bounds)
+  const zone = read === null ? null : { key: zoneKey(read.zone), name: read.zone }
+  return {
+    id: 'instance',
+    label: LABELS.instance,
+    caption: instanceCaption(read),
+    range,
+    ...zoneHalfOf(zone, 'exactTier')
+  }
+}
+
 /** The ZONE HALF of a resolved slice — its four fields, derived together so no caller can assemble
  *  three of them from one membership and the fourth from another. */
-function zoneHalfOf(
+export function zoneHalfOf(
   zone: { key: string; name: string } | null,
   picked: ZoneScope | null | undefined
 ): Pick<Timeslice, 'zoneKey' | 'zoneName' | 'zoneScope' | 'zoneExactKey' | 'zoneCaption'> {

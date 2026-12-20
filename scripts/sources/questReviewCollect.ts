@@ -47,6 +47,8 @@ interface Folded {
   written: QuestReview[]
   retired: string[]
   kept: string[]
+  /** owner or log overrides `prepare --recheck` read again, by page: what replaced them */
+  replaced: string[]
   byEra: Partial<Record<ReviewEra, Tally>>
 }
 
@@ -59,15 +61,33 @@ function count(t: Tally, r: QuestReview, retired: boolean): void {
   if (retired) t.retired++
 }
 
+/** What a new reading does to the owner or log override already stored for its page: there is
+ *  none (`free`), it stands (`kept`), or the page was read again under the override policy and the
+ *  reading replaces it (`again`). */
+function overrideFate(prior: QuestReview | null, r: QuestReview, run: RunState): 'free' | 'kept' | 'again' {
+  if (!prior || !isHandOrLog(prior)) return 'free'
+  // a flagged reading (a name not on the page, a lost output) never replaces an owner or log override: it stands and the page is read again
+  return r.verdict !== 'flagged' && (run.rechecked ?? []).includes(r.page) ? 'again' : 'kept'
+}
+
+/** The report line for an owner or log override a reading replaced (never silent). */
+function replacedLine(r: QuestReview, prior: QuestReview): string {
+  const what = r.verdict === 'override' ? `replaced by an AI override (${r.reason ?? 'no reason'}; ${r.note ?? 'no note'})` : 'retired: the parser reads the guide without a gross error'
+  return `${r.page}: the ${prior.by ?? 'owner'} override (read at ${String(prior.pageRev)}) is ${what}`
+}
+
 function fold(root: string, run: RunState, reviews: readonly QuestReview[]): Folded {
   const eraOf = new Map([...run.pages, ...run.stamps].map((p) => [p.pageid, p.era]))
-  const f: Folded = { written: [], retired: [], kept: [], byEra: {} }
+  const f: Folded = { written: [], retired: [], kept: [], replaced: [], byEra: {} }
   for (const r of reviews) {
     const prior = readReview(root, r.pageid)
-    if (prior && isHandOrLog(prior)) {
+    const fate = overrideFate(prior, r, run)
+    if (fate === 'kept') {
       f.kept.push(r.page)
       continue
     }
+    // read again under the override policy: the reading replaces the owner/log override, and the report says so
+    if (fate === 'again' && prior) f.replaced.push(replacedLine(r, prior))
     const retired = prior?.verdict === 'override' && (r.verdict === 'agrees' || r.verdict === 'rules')
     if (retired) f.retired.push(r.page)
     count((f.byEra[eraOf.get(r.pageid) ?? 'classic'] ??= zero()), r, retired)
@@ -137,12 +157,13 @@ export function collect(root: string, corpus?: Corpus): void {
   const live = all.filter((r) => isLive(c, r))
   const sum = Object.values(f.byEra).reduce<Tally>((a, t) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + t[k as keyof Tally]])) as Tally, zero())
   const models = [...new Set(decided.flatMap((r) => r.models ?? []))].sort()
-  appendLedger(work, { date: day, kind: 'quest-review', models, pages: sum.pages, agreed: sum.agreed, overrides: sum.overrides, direct: decided.filter((r) => r.verdict === 'override' && r.models?.length === 1).length, judged: run.judge.length, retired: sum.retired, flagged: sum.flagged + run.flagged.length, stamps: sum.stamps, byEra: f.byEra, signals: run.signalCounts, audit: { pages: run.pages.filter((p) => p.audit).length, wrong: run.auditDiffs.length, seed: run.seed }, budget: run.budget })
+  appendLedger(work, { date: day, kind: 'quest-review', started: run.createdAt, ended: new Date().toISOString(), models, pages: sum.pages, agreed: sum.agreed, overrides: sum.overrides, direct: decided.filter((r) => r.verdict === 'override' && r.models?.length === 1).length, judged: run.judge.length, retired: sum.retired, flagged: sum.flagged + run.flagged.length, stamps: sum.stamps, byEra: f.byEra, signals: run.signalCounts, audit: { pages: run.pages.filter((p) => p.audit).length, wrong: run.auditDiffs.length, seed: run.seed }, budget: run.budget })
   const lines = [
     `reviewed ${String(sum.pages)}: agreed ${String(sum.agreed)}, overrides ${String(sum.overrides)} (additive, no judge ${String(decided.filter((r) => r.verdict === 'override' && r.models?.length === 1).length)}; judged ${String(run.judge.length)}), retired ${String(sum.retired)}, flagged ${String(sum.flagged + run.flagged.length)}; rules stamps ${String(sum.stamps)}`,
     `need signals: ${Object.entries(run.signalCounts).map(([k, v]) => `${k} ${String(v)}`).join(', ') || 'none'}`,
     ...auditLines(run),
     ...f.kept.map((p) => `kept the owner/log override of ${p}`),
+    ...f.replaced.map((x) => `owner/log override read again, ${x}`),
     ...f.retired.map((p) => `retired: ${p} (the rules now agree; the override became a stamp)`),
     ...run.flagged.map((x) => `flagged: ${x.page}: ${x.why}`),
     '',
@@ -192,7 +213,9 @@ export function status(root: string, now: Date): void {
   console.log(`store: ${String(all.length)} review files; agrees ${String(by('agrees'))}, rules stamps ${String(by('rules'))}, overrides ${String(by('override'))}, flagged ${String(by('flagged'))}`)
   console.log(`live overrides ${String(live.length)} (ai ${String(live.filter((r) => !isHandOrLog(r)).length)}, owner ${String(live.filter((r) => r.by === 'owner').length)}, log ${String(live.filter((r) => r.by === 'log').length)}); stale AI overrides waiting on a review ${String(staleAi.length)}`)
   console.log(`the bar: live AI overrides with steps ${String(live.filter((r) => !isHandOrLog(r) && r.override?.steps).length)}, FACT patches only ${String(live.filter((r) => !isHandOrLog(r) && r.override && !r.override.steps).length)}; agrees with MINOR differences ${String(all.filter((r) => r.verdict === 'agrees' && r.minor?.length).length)}`)
-  for (const r of recheckList(c, all)) console.log(`owner override to re-check: ${r.page} (read at ${String(r.pageRev)}, page now ${String(revOf(c, r.pageid) ?? '?')})`)
+  // every override whose page revision moved (a delta's changed quest pages): AI ones go to a reader as pageChanged; owner and log ones wait for `prepare --recheck`
+  for (const r of all.filter((x) => x.verdict === 'override' && !isHandOrLog(x) && x.pageRev !== revOf(c, x.pageid))) console.log(`AI override whose page moved (prepare reads it): ${r.page} (read at ${String(r.pageRev)}, page now ${String(revOf(c, r.pageid) ?? '?')})`)
+  for (const r of recheckList(c, all)) console.log(`owner override to re-check (prepare --recheck reads it): ${r.page} (read at ${String(r.pageRev)}, page now ${String(revOf(c, r.pageid) ?? '?')})`)
   console.log(eraLine(c, 'current eras', erasAt(now), reviews))
   if (!erasAt(now).includes('kunark')) console.log(eraLine(c, 'Kunark pre-analysis', ['kunark'], reviews))
   if (readRun(root)) console.log('a run is open: scripts/sources/cache/quest-review/run.json')

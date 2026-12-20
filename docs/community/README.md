@@ -19,8 +19,14 @@ issue that was looked at, on this repo and on the original one, and what became 
 
 The same steps for people and agents:
 
-1. **Set up:** Node 24 (Node 22 gives hundreds of false test failures), Rust via rustup, then
-   `npm ci`.
+1. **Set up:** Node 24 exactly (Node 22 gives hundreds of false test failures; on Windows
+   `winget install --id OpenJS.NodeJS.24 -e`, since winget's LTS package is a newer Node), Rust via
+   rustup (`winget install --id Rustlang.Rustup -e`; it needs Visual Studio's C++ build tools), then
+   reopen your terminal or editor so it finds them, and run `npm ci`, then `npm run deps:electron`
+   (`npm ci` does not download Electron; `.npmrc` explains why). The first `npm run dev` builds the
+   data engine, which takes a few minutes. Run the tests from Git Bash, not PowerShell 7: started
+   from pwsh 7, `tests/devCaches.test.mts` fails with nothing wrong in the code
+   ([agent/WORKFLOW.md](agent/WORKFLOW.md), Environment, has this and the rest of a new PC).
 2. **Make a work branch and worktree off `main_community`:**
    `git worktree add -b <name> .claude/worktrees/<name> main_community`. Never commit to `main`,
    and never work in the main clone, where the dev app rebuilds on every file that changes.
@@ -130,4 +136,6 @@ brought in on a work branch (rules 4 to 7), with its row in ADOPTIONS.md.
 **`main` stays where it is.** It moves only if the owner asks for it to be brought up to the
 original's, and then by fast-forward (`git fetch upstream main:main`), never by a commit;
 `releaseNotes.ts` then follows rule 13. A push of `main` to `origin` starts `build.yml` (and
-`infra.yml` or `pages.yml` when their paths changed): those workflows trigger on that branch.
+`infra.yml` or `pages.yml` when their paths changed): those workflows trigger on that branch and
+live in `main`'s own tree. `main_community` has none of them (`build.yml` and `pages.yml` were
+removed there on 2026-12-15).

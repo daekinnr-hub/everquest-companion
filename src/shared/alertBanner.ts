@@ -57,8 +57,9 @@ export interface AlertBannerOverlayConfig {
   introduced: boolean
 }
 
-/** Four seconds: long enough to read a raid call, short enough to be gone before the next one. */
-export const DEFAULT_BANNER_HOLD_MS = 4000
+/** Two seconds (owner, 2026-12-10: "it should auto close faster"; was four). A banner line is one
+ *  short sentence read at a glance; the hold stays a Preferences choice (2 s to 15 s). */
+export const DEFAULT_BANNER_HOLD_MS = 2000
 export const BANNER_MIN_HOLD_MS = 1_000
 /** The cap the owner set. A banner that held longer than this would be a window, not an alert. */
 export const BANNER_MAX_HOLD_MS = 15_000
@@ -205,7 +206,9 @@ const CELEBRATED_SIGNAL: Record<AppSignal, boolean> = {
   // moment that comes BEFORE the loss. The row toggle still turns any of the three on or off.
   questItemKeep: true,
   questItemOffer: false,
-  questItemLost: true
+  questItemLost: true,
+  // A spell scroll offered in chat: the alert itself ships off, so one turned on is asked to be seen.
+  spellOffer: false
 }
 
 const isCelebrated = (t: AlertTriggerPrimitive): boolean => t.type === 'app' && CELEBRATED_SIGNAL[t.signal]

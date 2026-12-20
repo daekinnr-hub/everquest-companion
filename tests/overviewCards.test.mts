@@ -136,6 +136,32 @@ test('respawns: a clock gone stale is left to the tab, and the list stops at the
   assert.deepEqual(respawnsHere(respawnSnap([]), T0, fmt), { zone: 'Befallen', rows: [], tracked: 0 })
 })
 
+// Owner, 2026-12-14: "don't restrict by difficulty, show all +0 through +4". The card reads the
+// Timers tab's own filter and chip rule (shared/respawnTiers.ts), so the two cannot disagree.
+test('respawns: every tier of the zone you stand in, each with its tier; an open-world zone has none', () => {
+  const snap = respawnSnap(
+    [
+      row('a sebilite protector', 'The Ruins of Sebilis', { baseTs: T0 - 29 * MIN }),
+      row('a sebilite golem', 'The Ruins of Sebilis 1 (Awakened)', { baseTs: T0 - 28 * MIN }),
+      row('Crypt Caretaker', 'The Ruins of Sebilis 2 (Adaptive)', { baseTs: T0 - 27 * MIN }),
+      row('a froglok krup knight', 'The Ruins of Sebilis 4 (Refined) [instance 9]', { baseTs: T0 - 26 * MIN }),
+      row('a skeleton', 'Befallen', { baseTs: T0 - 25 * MIN })
+    ],
+    'The Ruins of Sebilis 2 (Adaptive)'
+  )
+  assert.deepEqual(
+    respawnsHere(snap, T0, fmt).rows.map((r) => [r.display, r.tier]),
+    [
+      ['a sebilite protector', 0],
+      ['a sebilite golem', 1],
+      ['Crypt Caretaker', 2],
+      ['a froglok krup knight', 4]
+    ]
+  )
+  const open = respawnsHere(respawnSnap([row('a skeleton', 'Befallen')]), T0, fmt)
+  assert.deepEqual(open.rows.map((r) => [r.display, r.tier]), [['a skeleton', null]])
+})
+
 // ─── Motes and coin ────────────────────────────────────────────────────────────────────────
 
 /**

@@ -1,0 +1,1348 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku",
+    "sonnet"
+  ],
+  "note": "The page's last step (line 1043-1045) has Vuzx say to hand the Sacred Figurine and Claw of the Mature Patriarch to Elder Patriarch Ixthal, who gives the reward; the parser kept the wrong NPC (Vuzx) and only four steps of the long chain.",
+  "override": {
+    "handIns": [
+      {
+        "item": "Sarnak Raider Brain"
+      },
+      {
+        "item": "Froglok Bounder Javelin"
+      },
+      {
+        "item": "Iksar Bandit Mask"
+      },
+      {
+        "item": "Mandible"
+      },
+      {
+        "item": "Claw of the Cub"
+      },
+      {
+        "item": "Cracked Femur"
+      },
+      {
+        "item": "Creeper Cabbage"
+      },
+      {
+        "item": "Lichenclover"
+      },
+      {
+        "item": "Noodles"
+      },
+      {
+        "item": "Legion Lager"
+      },
+      {
+        "item": "Welgaz's Note"
+      },
+      {
+        "item": "Claw of the Scout"
+      },
+      {
+        "item": "Spiritual Tome"
+      },
+      {
+        "item": "Claw of the Apprentice"
+      },
+      {
+        "count": 3,
+        "item": "Symbol of Lativ"
+      },
+      {
+        "item": "Claw of the Young Patriarch"
+      },
+      {
+        "item": "Lativ's Remains"
+      },
+      {
+        "item": "Sacred Figurine"
+      },
+      {
+        "item": "Claw of the Mature Patriarch"
+      }
+    ],
+    "steps": [
+      {
+        "id": "34bac71f",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 0,
+        "part": "Tier 1 - Claw of the Cub",
+        "say": "Hail, Prime Patriarch Vuzx",
+        "text": "Talk to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "90805f58",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 1,
+        "part": "Tier 1 - Claw of the Cub",
+        "say": "I will help aid in our cause",
+        "text": "Agree to help Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "ea261a4d",
+        "kind": "kill",
+        "npc": "sarnak crypt raider",
+        "order": 2,
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Sarnak Raider Brain"
+        ],
+        "text": "Kill a sarnak crypt raider",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "id": "66fa2543",
+        "kind": "kill",
+        "npc": "a froglok bounder",
+        "order": 3,
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Froglok Bounder Javelin"
+        ],
+        "text": "Kill a froglok bounder",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "id": "b7265930",
+        "kind": "kill",
+        "note": "found in and around the Pit",
+        "npc": "an iksar bandit",
+        "order": 4,
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Iksar Bandit Mask"
+        ],
+        "text": "Kill an iksar bandit",
+        "zone": "Field of Bone"
+      },
+      {
+        "id": "76aae7f0",
+        "kind": "kill",
+        "note": "near Kurn's Tower",
+        "npc": "a rogue shaman",
+        "order": 5,
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Mandible"
+        ],
+        "text": "Kill a rogue shaman",
+        "zone": "Field of Bone"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Sarnak Raider Brain"
+          },
+          {
+            "item": "Froglok Bounder Javelin"
+          },
+          {
+            "item": "Iksar Bandit Mask"
+          },
+          {
+            "item": "Mandible"
+          }
+        ],
+        "id": "061b5387",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 6,
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Claw of the Cub"
+        ],
+        "text": "Bring the four proofs to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "f40ce2d1",
+        "kind": "talk",
+        "note": "in the same room as Prime Patriarch Vuzx",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 7,
+        "part": "Tier 2 - Claw of the Scout",
+        "say": "I wish to become a Patriarch of Cabilis",
+        "text": "Talk to Elder Patriarch Ixthal",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "269d9abc",
+        "kind": "kill",
+        "note": "all over the newbie zones, including the undead in Swamp of No Hope",
+        "order": 8,
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Cracked Femur"
+        ],
+        "text": "Kill skeletons for a Cracked Femur"
+      },
+      {
+        "id": "a01d8b25",
+        "kind": "kill",
+        "npc": "man eating creeper",
+        "order": 9,
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Creeper Cabbage"
+        ],
+        "text": "Kill a man eating creeper for Creeper Cabbage",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "id": "a810eae3",
+        "kind": "kill",
+        "note": "also foraged in some Kunark zones like Field of Bone",
+        "npc": "froglok ton warrior",
+        "order": 10,
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Lichenclover"
+        ],
+        "text": "Kill a froglok ton warrior for Lichenclover",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Cracked Femur"
+          },
+          {
+            "item": "Creeper Cabbage"
+          },
+          {
+            "item": "Lichenclover"
+          },
+          {
+            "item": "Claw of the Cub"
+          }
+        ],
+        "id": "fbb3a2a0",
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 11,
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Claw of the Scout"
+        ],
+        "text": "Hand the femur, cabbage, lichenclover and Claw of the Cub to Elder Patriarch Ixthal",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "def99cb0",
+        "kind": "talk",
+        "note": "it seems you need to be level 20 before continuing with this quest",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 12,
+        "part": "Tier 3 - Claw of the Apprentice",
+        "say": "I wish to continue my training",
+        "text": "Talk to Elder Patriarch Ixthal"
+      },
+      {
+        "id": "c8a8fdf3",
+        "kind": "talk",
+        "note": "you can skip to the middle of the dialogue of the next quest with the following",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 13,
+        "part": "Tier 3 - Claw of the Apprentice",
+        "say": "What missing member?",
+        "text": "Ask Elder Patriarch Ixthal about the missing member"
+      },
+      {
+        "id": "be4864e8",
+        "kind": "travel",
+        "note": "head directly north from Cabilis",
+        "order": 14,
+        "part": "Find Welgaz",
+        "text": "Travel to Warsliks Woods",
+        "zone": "Warsliks Woods"
+      },
+      {
+        "id": "942e9f13",
+        "kind": "talk",
+        "note": "this is Welgaz",
+        "npc": "an injured traveller",
+        "order": 15,
+        "part": "Find Welgaz",
+        "say": "Elder Patriarch Ixthal sent me to find you.",
+        "text": "Talk to an injured traveller",
+        "zone": "Warsliks Woods"
+      },
+      {
+        "id": "ee93e418",
+        "kind": "talk",
+        "npc": "an injured traveller",
+        "order": 16,
+        "part": "Find Welgaz",
+        "say": "I can try to help you.",
+        "text": "Offer to help the injured traveller",
+        "zone": "Warsliks Woods"
+      },
+      {
+        "id": "807651a2",
+        "kind": "craft",
+        "note": "trivial at 31 Baking. Requires eggs of any kind.",
+        "order": 17,
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Noodles"
+        ],
+        "text": "Craft Noodles"
+      },
+      {
+        "id": "3b748c70",
+        "kind": "get",
+        "note": "Foraged in Field of Bone",
+        "order": 18,
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Deadbone Barley"
+        ],
+        "text": "Forage Deadbone Barley",
+        "zone": "Field of Bone"
+      },
+      {
+        "id": "0bad72f4",
+        "kind": "loot",
+        "order": 19,
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Giant Blood Sac"
+        ],
+        "text": "Loot Giant Blood Sac from leeches",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "id": "5db80384",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Deadbone Barley"
+          },
+          {
+            "item": "Giant Blood Sac"
+          }
+        ],
+        "note": "trivial at 36 Brewing",
+        "order": 20,
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Legion Lager"
+        ],
+        "text": "Craft Legion Lager"
+      },
+      {
+        "gives": [
+          {
+            "item": "Noodles"
+          },
+          {
+            "item": "Legion Lager"
+          }
+        ],
+        "id": "584ce0fb",
+        "kind": "give",
+        "npc": "Welgaz",
+        "order": 21,
+        "receives": [
+          "Welgaz's Note"
+        ],
+        "text": "Give Noodles to Welgaz"
+      },
+      {
+        "gives": [
+          {
+            "item": "Welgaz's Note"
+          },
+          {
+            "item": "Claw of the Scout"
+          }
+        ],
+        "id": "a870a369",
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 22,
+        "text": "Give Welgaz's Note, Claw of the Scout to Elder Patriarch Ixthal"
+      },
+      {
+        "id": "b0bc0ab2",
+        "kind": "talk",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 23,
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "receives": [
+          "Spiritual Tome"
+        ],
+        "say": "I wish to aid the cause.",
+        "text": "Talk to Elder Patriarch Ixthal"
+      },
+      {
+        "id": "38fb8a49",
+        "kind": "kill",
+        "npc": "a kly evoker",
+        "order": 24,
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "receives": [
+          "Battle Plans"
+        ],
+        "text": "Kill a kly evoker for Battle Plans",
+        "zone": "Crypt of Dalnir"
+      },
+      {
+        "id": "a58d73a4",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Spiritual Tome"
+          },
+          {
+            "count": 8,
+            "item": "Battle Plans"
+          }
+        ],
+        "note": "You need to check their Lore tab to determine which ones you have.",
+        "order": 25,
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "text": "Combine in the Spiritual Tome"
+      },
+      {
+        "gives": [
+          {
+            "item": "Spiritual Tome"
+          },
+          {
+            "item": "Claw of the Apprentice"
+          }
+        ],
+        "id": "384f400e",
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 26,
+        "receives": [
+          "Claw of the Young Patriarch"
+        ],
+        "text": "Give Spiritual Tome, Claw of the Apprentice to Elder Patriarch Ixthal"
+      },
+      {
+        "id": "2288d7f6",
+        "kind": "talk",
+        "note": "Downstairs from the guildmasters",
+        "npc": "Zreezas",
+        "order": 27,
+        "part": "Tier 5 - Claw of the Mature Patriarch",
+        "say": "Hail, Zreezas",
+        "text": "Talk to Zreezas"
+      },
+      {
+        "id": "14db1595",
+        "kind": "other",
+        "order": 28,
+        "part": "Tier 5 - Claw of the Mature Patriarch",
+        "role": "advice",
+        "text": "Search spiritual areas for the traitor's name"
+      },
+      {
+        "id": "5d345d1b",
+        "kind": "kill",
+        "note": "Currently (December 2026) the City of Mist spawn doesn't seem to drop the Hidden Plans.",
+        "npc": "a corrupt spiritualist",
+        "optional": true,
+        "order": 29,
+        "part": "Hidden Plans",
+        "receives": [
+          "Hidden Plans"
+        ],
+        "text": "Kill a corrupt spiritualist in Kaesora or City of Mist",
+        "zone": "Kaesora"
+      },
+      {
+        "gives": [
+          {
+            "item": "Hidden Plans"
+          }
+        ],
+        "id": "ff8e934c",
+        "kind": "give",
+        "note": "This portion of the story can't seem to be accessed now, unfortunately.",
+        "optional": true,
+        "order": 30,
+        "part": "Hidden Plans",
+        "text": "Turn in the Hidden Plans"
+      },
+      {
+        "id": "5e65ef0d",
+        "kind": "kill",
+        "npc": "a loyal follower",
+        "order": 31,
+        "part": "Hunt for the Traitor",
+        "receives": [
+          "Symbol of Lativ"
+        ],
+        "text": "Kill a loyal follower in the Dreadlands, Frontier Mountains or Burning Woods",
+        "zone": "Dreadlands"
+      },
+      {
+        "gives": [
+          {
+            "count": 3,
+            "item": "Symbol of Lativ"
+          },
+          {
+            "item": "Claw of the Young Patriarch"
+          }
+        ],
+        "id": "e71aa276",
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 32,
+        "part": "Return to Ixthal",
+        "receives": [
+          "Claw of the Mature Patriarch"
+        ],
+        "text": "Hand in the three symbols and your Claw of the Young Patriarch"
+      },
+      {
+        "id": "f41158a7",
+        "kind": "talk",
+        "npc": "Zreezas",
+        "order": 33,
+        "part": "Tier 6 - Claw of the Elder Patriarch",
+        "say": "Do you know the name Lativ?",
+        "text": "Ask Zreezas about Lativ"
+      },
+      {
+        "id": "5630e3bf",
+        "kind": "talk",
+        "note": "I have heard talk of him training in a jungle region",
+        "npc": "Zreezas",
+        "order": 34,
+        "part": "Tier 6 - Claw of the Elder Patriarch",
+        "say": "Where is Lativ?",
+        "text": "Ask Zreezas where Lativ is"
+      },
+      {
+        "id": "b2294da1",
+        "kind": "kill",
+        "npc": "Lativ",
+        "order": 35,
+        "part": "Lativ's Remains",
+        "receives": [
+          "Lativ's Remains"
+        ],
+        "text": "Kill Lativ",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "gives": [
+          {
+            "item": "Lativ's Remains"
+          }
+        ],
+        "id": "1681e18b",
+        "kind": "give",
+        "npc": "Zreezas",
+        "order": 36,
+        "part": "Lativ's Remains",
+        "text": "Take Lativ's remains to Zreezas"
+      },
+      {
+        "gives": [
+          {
+            "item": "Lativ's Remains"
+          }
+        ],
+        "id": "e773e7b0",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 37,
+        "part": "Lativ's Remains",
+        "text": "Give the remains to Prime Patriarch Vuzx"
+      },
+      {
+        "id": "42629815",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 38,
+        "part": "Lativ's Remains",
+        "receives": [
+          "Vuzx's Container"
+        ],
+        "say": "I am capable of finding the pieces of the seal.",
+        "text": "Tell Prime Patriarch Vuzx you can find the seal's pieces"
+      },
+      {
+        "id": "293d04f4",
+        "kind": "get",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Broken Seal"
+          }
+        ],
+        "note": "They can be acquired from any of the rare spawns in the zone",
+        "order": 39,
+        "part": "Seal of Choatl",
+        "text": "Obtain four Broken Seals",
+        "zone": "City of Mist"
+      },
+      {
+        "id": "c562c574",
+        "kind": "craft",
+        "note": "Brewing",
+        "order": 40,
+        "part": "Seal of Choatl",
+        "receives": [
+          "Heady Kiola"
+        ],
+        "text": "Make Heady Kiola"
+      },
+      {
+        "id": "538accd0",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Vuzx's Container"
+          },
+          {
+            "item": "Heady Kiola"
+          },
+          {
+            "item": "Lativ's Remains"
+          },
+          {
+            "count": 4,
+            "item": "Broken Seal"
+          }
+        ],
+        "order": 41,
+        "part": "Seal of Choatl",
+        "receives": [
+          "Seal of Choatl"
+        ],
+        "text": "Combine in Vuzx's Container"
+      },
+      {
+        "id": "3f2dd46c",
+        "kind": "talk",
+        "npc": "Lativ",
+        "order": 42,
+        "part": "Seal of Choatl",
+        "say": "Hail, Lativ",
+        "text": "Take the Seal of Choatl to Lativ's spirit",
+        "zone": "Emerald Jungle"
+      },
+      {
+        "id": "0d9b9b29",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 43,
+        "part": "Seal of Choatl",
+        "say": "I have completed the mission",
+        "text": "Tell Prime Patriarch Vuzx you have completed the mission"
+      },
+      {
+        "gives": [
+          {
+            "item": "Sacred Figurine"
+          },
+          {
+            "item": "Claw of the Mature Patriarch"
+          }
+        ],
+        "id": "9ca59179",
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "order": 44,
+        "receives": [
+          "Claw of the Spiritual Elder"
+        ],
+        "text": "Give Sacred Figurine, Claw of the Mature Patriarch to Prime Patriarch Vuzx"
+      }
+    ]
+  },
+  "page": "Claw of the Spiritual Elder Quest",
+  "pageRev": 205652,
+  "pageid": 73632,
+  "reading": {
+    "factionGates": [],
+    "handIns": [
+      {
+        "item": "Sarnak Raider Brain"
+      },
+      {
+        "item": "Froglok Bounder Javelin"
+      },
+      {
+        "item": "Iksar Bandit Mask"
+      },
+      {
+        "item": "Mandible"
+      },
+      {
+        "item": "Claw of the Cub"
+      },
+      {
+        "item": "Cracked Femur"
+      },
+      {
+        "item": "Creeper Cabbage"
+      },
+      {
+        "item": "Lichenclover"
+      },
+      {
+        "item": "Noodles"
+      },
+      {
+        "item": "Legion Lager"
+      },
+      {
+        "item": "Welgaz's Note"
+      },
+      {
+        "item": "Claw of the Scout"
+      },
+      {
+        "item": "Spiritual Tome"
+      },
+      {
+        "item": "Claw of the Apprentice"
+      },
+      {
+        "count": 3,
+        "item": "Symbol of Lativ"
+      },
+      {
+        "item": "Claw of the Young Patriarch"
+      },
+      {
+        "item": "Lativ's Remains"
+      },
+      {
+        "item": "Sacred Figurine"
+      },
+      {
+        "item": "Claw of the Mature Patriarch"
+      }
+    ],
+    "page": "Claw of the Spiritual Elder Quest",
+    "pageRev": 205652,
+    "prereqQuests": [],
+    "problems": [
+      "Tier 1 reward is not named in its reward list (empty); Claw of the Cub is taken from the Tier 2 text ('After earning your Claw of the Cub').",
+      "Tier 1 turn-in to Vuzx is not stated as a hand-in; inferred from 'bring back proof' and 'Take your reward'. Its faction lines are tied to that step.",
+      "Tier 2 and Tier 3 reward lists are empty. Claw of the Scout and Claw of the Young Patriarch are taken from the tier headings. Claw of the Scout is handed in again in Return to the Elder Patriarch, which the page does not explain.",
+      "Tier 4 reward is not named on the page (empty list); Claw of the Young Patriarch is taken from the tier heading and Ixthal's 'wear it proudly' line.",
+      "Eggs for Noodles ('Requires eggs of any kind') are not an item name; left out of needs.",
+      "Deadbone Barley and Giant Blood Sac are shown as sourced in the list, not as items the page names for a step; a 'Loot ... from leeches' step has no NPC name.",
+      "Pre-quest: 'If you need to get faction with the Beastlord Guild, first do Trooper Mozo's bone chips quest' is conditional, not a requirement of this quest; left out of prereqQuests.",
+      "Hidden Plans: 'You need both half of the Hidden Plans' with two zones (Kaesora, City of Mist); the step names Kaesora as zone and City of Mist in text. The page says the City of Mist spawn does not drop them.",
+      "Hidden Plans turn-in: no NPC is named and the page says this part of the story cannot be accessed now; the give step is optional and has no NPC.",
+      "Travel to the Klys (Tier 4) names no zone and no NPC; no step written for it.",
+      "Lativ's Remains are handed to Zreezas and Prime Patriarch Vuzx, but the Seal of Choatl combine later needs Lativ's Remains; the page does not say whether they are returned.",
+      "The Sacred Figurine has no source step on the page (Vuzx says Lativ has it); the step that takes it to Vuzx is written as a talk, not a hand-in.",
+      "Seal fragments: the page lists four Broken Seal variants (Chipped, Cracked, Damaged, Splintered) without item names for each; four Broken Seal entries are used.",
+      "Heady Kiola is given only as 'Brewing' with no recipe or skill level.",
+      "Zreezas talk steps and Lativ dialogue beyond the key lines are story and not written as steps."
+    ],
+    "steps": [
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Tier 1 - Claw of the Cub",
+        "say": "Hail, Prime Patriarch Vuzx",
+        "text": "Talk to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Tier 1 - Claw of the Cub",
+        "say": "I will help aid in our cause",
+        "text": "Agree to help Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "npc": "sarnak crypt raider",
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Sarnak Raider Brain"
+        ],
+        "text": "Kill a sarnak crypt raider",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "kind": "kill",
+        "npc": "a froglok bounder",
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Froglok Bounder Javelin"
+        ],
+        "text": "Kill a froglok bounder",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "kind": "kill",
+        "note": "found in and around the Pit",
+        "npc": "an iksar bandit",
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Iksar Bandit Mask"
+        ],
+        "text": "Kill an iksar bandit",
+        "zone": "Field of Bone"
+      },
+      {
+        "kind": "kill",
+        "note": "near Kurn's Tower",
+        "npc": "a rogue shaman",
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Mandible"
+        ],
+        "text": "Kill a rogue shaman",
+        "zone": "Field of Bone"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Sarnak Raider Brain"
+          },
+          {
+            "item": "Froglok Bounder Javelin"
+          },
+          {
+            "item": "Iksar Bandit Mask"
+          },
+          {
+            "item": "Mandible"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Tier 1 - Claw of the Cub",
+        "receives": [
+          "Claw of the Cub"
+        ],
+        "text": "Bring the four proofs to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "talk",
+        "note": "in the same room as Prime Patriarch Vuzx",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Tier 2 - Claw of the Scout",
+        "say": "I wish to become a Patriarch of Cabilis",
+        "text": "Talk to Elder Patriarch Ixthal",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "note": "all over the newbie zones, including the undead in Swamp of No Hope",
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Cracked Femur"
+        ],
+        "text": "Kill skeletons for a Cracked Femur"
+      },
+      {
+        "kind": "kill",
+        "npc": "man eating creeper",
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Creeper Cabbage"
+        ],
+        "text": "Kill a man eating creeper for Creeper Cabbage",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "kind": "kill",
+        "note": "also foraged in some Kunark zones like Field of Bone",
+        "npc": "froglok ton warrior",
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Lichenclover"
+        ],
+        "text": "Kill a froglok ton warrior for Lichenclover",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Cracked Femur"
+          },
+          {
+            "item": "Creeper Cabbage"
+          },
+          {
+            "item": "Lichenclover"
+          },
+          {
+            "item": "Claw of the Cub"
+          }
+        ],
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Tier 2 - Claw of the Scout",
+        "receives": [
+          "Claw of the Scout"
+        ],
+        "text": "Hand the femur, cabbage, lichenclover and Claw of the Cub to Elder Patriarch Ixthal",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "talk",
+        "note": "it seems you need to be level 20 before continuing with this quest",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Tier 3 - Claw of the Apprentice",
+        "say": "I wish to continue my training",
+        "text": "Talk to Elder Patriarch Ixthal"
+      },
+      {
+        "kind": "talk",
+        "note": "you can skip to the middle of the dialogue of the next quest with the following",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Tier 3 - Claw of the Apprentice",
+        "say": "What missing member?",
+        "text": "Ask Elder Patriarch Ixthal about the missing member"
+      },
+      {
+        "kind": "travel",
+        "note": "head directly north from Cabilis",
+        "part": "Find Welgaz",
+        "text": "Travel to Warsliks Woods",
+        "zone": "Warsliks Woods"
+      },
+      {
+        "kind": "talk",
+        "note": "this is Welgaz",
+        "npc": "an injured traveller",
+        "part": "Find Welgaz",
+        "say": "Elder Patriarch Ixthal sent me to find you.",
+        "text": "Talk to an injured traveller",
+        "zone": "Warsliks Woods"
+      },
+      {
+        "kind": "talk",
+        "npc": "an injured traveller",
+        "part": "Find Welgaz",
+        "say": "I can try to help you.",
+        "text": "Offer to help the injured traveller",
+        "zone": "Warsliks Woods"
+      },
+      {
+        "kind": "craft",
+        "note": "trivial at 31 Baking. Requires eggs of any kind.",
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Noodles"
+        ],
+        "text": "Craft Noodles"
+      },
+      {
+        "kind": "get",
+        "note": "Foraged in Field of Bone",
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Deadbone Barley"
+        ],
+        "text": "Forage Deadbone Barley",
+        "zone": "Field of Bone"
+      },
+      {
+        "kind": "loot",
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Giant Blood Sac"
+        ],
+        "text": "Loot Giant Blood Sac from leeches",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Deadbone Barley"
+          },
+          {
+            "item": "Giant Blood Sac"
+          }
+        ],
+        "note": "trivial at 36 Brewing",
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Legion Lager"
+        ],
+        "text": "Craft Legion Lager"
+      },
+      {
+        "gives": [
+          {
+            "item": "Noodles"
+          },
+          {
+            "item": "Legion Lager"
+          }
+        ],
+        "kind": "give",
+        "npc": "Welgaz",
+        "part": "Welgaz's Supplies",
+        "receives": [
+          "Welgaz's Note"
+        ],
+        "text": "Give Welgaz the Noodles and Lager"
+      },
+      {
+        "gives": [
+          {
+            "item": "Welgaz's Note"
+          },
+          {
+            "item": "Claw of the Scout"
+          }
+        ],
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Return to the Elder Patriarch",
+        "text": "Give Welgaz's Note and Claw of the Scout to Elder Patriarch Ixthal"
+      },
+      {
+        "kind": "talk",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "receives": [
+          "Spiritual Tome"
+        ],
+        "say": "I wish to aid the cause.",
+        "text": "Talk to Elder Patriarch Ixthal"
+      },
+      {
+        "kind": "kill",
+        "npc": "a kly evoker",
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "receives": [
+          "Battle Plans"
+        ],
+        "text": "Kill a kly evoker for Battle Plans",
+        "zone": "Crypt of Dalnir"
+      },
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Spiritual Tome"
+          },
+          {
+            "count": 8,
+            "item": "Battle Plans"
+          }
+        ],
+        "note": "You need to check their Lore tab to determine which ones you have.",
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "text": "Combine in the Spiritual Tome"
+      },
+      {
+        "gives": [
+          {
+            "item": "Spiritual Tome"
+          },
+          {
+            "item": "Claw of the Apprentice"
+          }
+        ],
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Tier 4 - Claw of the Young Patriarch",
+        "receives": [
+          "Claw of the Young Patriarch"
+        ],
+        "text": "Turn in the combined Spiritual Tome and Claw of the Apprentice to Elder Patriarch Ixthal"
+      },
+      {
+        "kind": "talk",
+        "note": "Downstairs from the guildmasters",
+        "npc": "Zreezas",
+        "part": "Tier 5 - Claw of the Mature Patriarch",
+        "say": "Hail, Zreezas",
+        "text": "Talk to Zreezas"
+      },
+      {
+        "kind": "other",
+        "part": "Tier 5 - Claw of the Mature Patriarch",
+        "role": "advice",
+        "text": "Search spiritual areas for the traitor's name"
+      },
+      {
+        "kind": "kill",
+        "note": "Currently (December 2026) the City of Mist spawn doesn't seem to drop the Hidden Plans.",
+        "npc": "a corrupt spiritualist",
+        "optional": true,
+        "part": "Hidden Plans",
+        "receives": [
+          "Hidden Plans"
+        ],
+        "text": "Kill a corrupt spiritualist in Kaesora or City of Mist",
+        "zone": "Kaesora"
+      },
+      {
+        "gives": [
+          {
+            "item": "Hidden Plans"
+          }
+        ],
+        "kind": "give",
+        "note": "This portion of the story can't seem to be accessed now, unfortunately.",
+        "optional": true,
+        "part": "Hidden Plans",
+        "text": "Turn in the Hidden Plans"
+      },
+      {
+        "kind": "kill",
+        "npc": "a loyal follower",
+        "part": "Hunt for the Traitor",
+        "receives": [
+          "Symbol of Lativ"
+        ],
+        "text": "Kill a loyal follower in the Dreadlands, Frontier Mountains or Burning Woods",
+        "zone": "Dreadlands"
+      },
+      {
+        "gives": [
+          {
+            "count": 3,
+            "item": "Symbol of Lativ"
+          },
+          {
+            "item": "Claw of the Young Patriarch"
+          }
+        ],
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Return to Ixthal",
+        "receives": [
+          "Claw of the Mature Patriarch"
+        ],
+        "text": "Hand in the three symbols and your Claw of the Young Patriarch"
+      },
+      {
+        "kind": "talk",
+        "npc": "Zreezas",
+        "part": "Tier 6 - Claw of the Elder Patriarch",
+        "say": "Do you know the name Lativ?",
+        "text": "Ask Zreezas about Lativ"
+      },
+      {
+        "kind": "talk",
+        "note": "I have heard talk of him training in a jungle region",
+        "npc": "Zreezas",
+        "part": "Tier 6 - Claw of the Elder Patriarch",
+        "say": "Where is Lativ?",
+        "text": "Ask Zreezas where Lativ is"
+      },
+      {
+        "kind": "kill",
+        "npc": "Lativ",
+        "part": "Lativ's Remains",
+        "receives": [
+          "Lativ's Remains"
+        ],
+        "text": "Kill Lativ",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "gives": [
+          {
+            "item": "Lativ's Remains"
+          }
+        ],
+        "kind": "give",
+        "npc": "Zreezas",
+        "part": "Lativ's Remains",
+        "text": "Take Lativ's remains to Zreezas"
+      },
+      {
+        "gives": [
+          {
+            "item": "Lativ's Remains"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Lativ's Remains",
+        "text": "Give the remains to Prime Patriarch Vuzx"
+      },
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Lativ's Remains",
+        "receives": [
+          "Vuzx's Container"
+        ],
+        "say": "I am capable of finding the pieces of the seal.",
+        "text": "Tell Prime Patriarch Vuzx you can find the seal's pieces"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Broken Seal"
+          }
+        ],
+        "note": "They can be acquired from any of the rare spawns in the zone",
+        "part": "Seal of Choatl",
+        "text": "Obtain four Broken Seals",
+        "zone": "City of Mist"
+      },
+      {
+        "kind": "craft",
+        "note": "Brewing",
+        "part": "Seal of Choatl",
+        "receives": [
+          "Heady Kiola"
+        ],
+        "text": "Make Heady Kiola"
+      },
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Vuzx's Container"
+          },
+          {
+            "item": "Heady Kiola"
+          },
+          {
+            "item": "Lativ's Remains"
+          },
+          {
+            "item": "Broken Seal"
+          },
+          {
+            "item": "Broken Seal"
+          },
+          {
+            "item": "Broken Seal"
+          },
+          {
+            "item": "Broken Seal"
+          }
+        ],
+        "part": "Seal of Choatl",
+        "receives": [
+          "Seal of Choatl"
+        ],
+        "text": "Combine in Vuzx's Container"
+      },
+      {
+        "kind": "talk",
+        "npc": "Lativ",
+        "part": "Seal of Choatl",
+        "say": "Hail, Lativ",
+        "text": "Take the Seal of Choatl to Lativ's spirit",
+        "zone": "Emerald Jungle"
+      },
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Seal of Choatl",
+        "say": "I have completed the mission",
+        "text": "Tell Prime Patriarch Vuzx you have completed the mission"
+      },
+      {
+        "gives": [
+          {
+            "item": "Sacred Figurine"
+          },
+          {
+            "item": "Claw of the Mature Patriarch"
+          }
+        ],
+        "kind": "give",
+        "npc": "Elder Patriarch Ixthal",
+        "part": "Seal of Choatl",
+        "receives": [
+          "Claw of the Spiritual Elder"
+        ],
+        "text": "Give the Sacred Figurine and Claw of the Mature Patriarch to Elder Patriarch Ixthal"
+      }
+    ],
+    "wikiFix": "Fill the empty Reward lists of Tiers 1-4 with the claw named for each tier, and add a Hand-in line naming the NPC and items for Tier 1, Tier 3 and Lativ's Remains."
+  },
+  "reason": "prose",
+  "reviewedAt": "2026-12-18",
+  "ruled": [
+    "steps: step \"Give Sacred Figurine, Claw of the Mature Patriarch\": npc Elder Patriarch Ixthal against the rules' Prime Patriarch Vuzx"
+  ],
+  "rulesHash": "19c76f192a07",
+  "signals": [
+    "unaccountedItems",
+    "stepsPartial",
+    "factionHitNoStep",
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override",
+  "wikiFix": "Add a Checklist section listing each tier's Hand-in line with NPC and items (Tier 1 to Vuzx, Tier 3 to Ixthal, Lativ's Remains), fill the empty Reward lists of Tiers 1-4 with the claw each tier gives, and state the NPC who receives the Sacred Figurine (Ixthal)."
+}

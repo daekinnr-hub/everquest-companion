@@ -9,15 +9,17 @@
 //   Your history  the tradeskill's combines, pace and the item rows behind them
 //   From the guides  the leveling guide's route with the player's level placed on it
 //
-// The recipes tab's switches: Hide trivial here, "Can make now" and "Missing on the wiki" in
+// The recipes tab's filter chips: Hide trivial here, "Can make now" and "Missing on the wiki" in
 // RecipeFilters.tsx.
 //
 // The ladder is shared/tradeskillBook.ts, the goal routes shared/tradeskillRoute.ts, the history
 // shared/tradeskillHistory.ts, the guide's route shared/tradeskillGuide.ts; this file holds the
 // controls and passes their values in.
 
+import { eraKey, type EraAsk } from '@shared/eraView'
 import { type JSX, useCallback, useDeferredValue, useMemo, useState } from 'react'
-import { Box, Button, FormControlLabel, Stack, Switch, Tab, Tabs, Typography } from '@mui/material'
+import { Box, Button, Stack, Tab, Typography } from '@mui/material'
+import { SectionTabs } from '../../components/SectionTabs'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { SKILLS_MODULE } from '@shared/skills'
 import {
@@ -53,6 +55,7 @@ import { BarOf, CapNote, SkillBar } from './SkillBar'
 import { SkillGearPanel } from './SkillGearPanel'
 import { useCrafting, useGuides, useHeld, useSkillLevels, type SkillLevels } from './tradeskillData'
 import { useBenchMemory, useHideTrivial, type BenchMemory, type BenchTab } from './tradeskillMemory'
+import { FilterChip } from '../../components/FilterChip'
 
 /** What Back restores (the history part `return`, lib/viewHistory.ts): the workbench that was open and where its table stood. */
 export interface BenchReturn {
@@ -122,18 +125,17 @@ function BenchHead({ tradeskill, levels, onHome, totals }: HeadProps): JSX.Eleme
 
 function BenchTabs({ tab, onTab }: { tab: BenchTab; onTab: (tab: BenchTab) => void }): JSX.Element {
   return (
-    <Tabs
+    <SectionTabs
       value={tab}
       onChange={(_e, next: BenchTab) => {
         onTab(next)
       }}
-      sx={{ minHeight: 32, flexShrink: 0, '& .MuiTab-root': { minHeight: 32, py: 0.5 } }}
     >
       <Tab value="recipes" label="Recipes" data-testid="tradeskill-tab-recipes" />
       <Tab value="route" label="Your route" data-testid="tradeskill-tab-route" />
       <Tab value="history" label="Your history" data-testid="tradeskill-tab-history" />
       <Tab value="guides" label="From the guides" data-testid="tradeskill-tab-guides" />
-    </Tabs>
+    </SectionTabs>
   )
 }
 
@@ -152,7 +154,7 @@ interface BarProps {
 function BenchBar({ query, onQuery, hideTrivial, onHideTrivial, ladder, made, filters }: BarProps): JSX.Element {
   const count = ladder.shown === ladder.total ? `${String(ladder.total)} wiki recipes` : `${String(ladder.shown)} of ${String(ladder.total)} wiki recipes`
   return (
-    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+    <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
       <SearchField
         query={query}
         onChange={onQuery}
@@ -163,19 +165,7 @@ function BenchBar({ query, onQuery, hideTrivial, onHideTrivial, ladder, made, fi
         clearLabel="Clear the search"
         sx={{ width: 280 }}
       />
-      <FormControlLabel
-        control={
-          <Switch
-            size="small"
-            checked={hideTrivial}
-            onChange={(_e, on) => {
-              onHideTrivial(on)
-            }}
-            data-testid="tradeskill-hide-trivial"
-          />
-        }
-        label="Hide trivial"
-      />
+      <FilterChip label="Hide trivial" on={hideTrivial} onChange={onHideTrivial} testId="tradeskill-hide-trivial" />
       <RecipeFilterSwitches state={filters} />
       <Box sx={{ flexGrow: 1 }} />
       <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="tradeskill-count">
@@ -254,7 +244,7 @@ function RecipesTab({ tradeskill, level, ready, facts, memory, setMemory, restor
           pickedId={picked?.id ?? null}
           onPick={onPick}
           anchorLine={pickedLine >= 0 ? pickedLine : ladder.openLine}
-          resetKey={`${query}|${String(hideTrivial)}|${String(eraOnly)}|${filters.key}`}
+          resetKey={`${query}|${String(hideTrivial)}|${eraKey(eraOnly)}|${filters.key}`}
           ready={ready}
           restoreTop={restoreTop}
           parkAs={parkAs}
@@ -269,7 +259,7 @@ function RecipesTab({ tradeskill, level, ready, facts, memory, setMemory, restor
 export interface WorkbenchProps {
   tradeskill: Tradeskill
   index: BookIndex
-  eraOnly: boolean
+  eraOnly: EraAsk
   onHome: () => void
   /** Where the table stood when a link left the tab, after Back; null on every other arrival. */
   restoreTop: number | null

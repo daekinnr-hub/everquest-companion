@@ -303,10 +303,10 @@ function handleHello(msg: EngineMessage, probe: ProbeState): void {
     probe.fail('unexpected', `the engine sent \`${msg.kind}\` before answering hello`)
     return
   }
-  if (!msg.ok) {
-    probe.fail('refused', 'the engine refused the token')
-    return
-  }
+  // VERSION BEFORE `ok`, as the client checks it (shared/dataServer/client.ts onHelloReply): an
+  // engine on another protocol answers `ok: false` with its own version, and read in the other
+  // order that reads as a refused token. A wrong token from an engine on our version still
+  // carries our version and is still `refused` below.
   if (msg.protocolVersion !== probe.ours) {
     // FATAL BY RULING, not a state to recover from: both sides generate from one schema artifact,
     // so a mismatch is a build that was assembled wrong. Retrying it forever would be a restart
@@ -316,6 +316,10 @@ function handleHello(msg: EngineMessage, probe: ProbeState): void {
       'protocolMismatch',
       `the engine speaks protocol ${String(msg.protocolVersion)}, this build speaks ${String(probe.ours)}`
     )
+    return
+  }
+  if (!msg.ok) {
+    probe.fail('refused', 'the engine refused the token')
     return
   }
   probe.hello = { engineVersion: msg.engineVersion, protocolVersion: msg.protocolVersion }

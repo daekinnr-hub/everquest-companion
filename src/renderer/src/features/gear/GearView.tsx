@@ -124,36 +124,31 @@
 
 import { type JSX, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Chip, Stack, Typography } from '@mui/material'
-import { ITEM_UPGRADE_BASE, type ItemUpgradeState } from '@shared/itemUpgrade'
+import { ITEM_UPGRADE_BASE, isAmplified, type ItemUpgradeState } from '@shared/itemUpgrade'
 import type { MobTarget } from '../mobs/mobTarget'
 import type { ZoneShort } from '@shared/maps'
 import OutputKindLine from '../../components/OutputKindLine'
+import { HiddenByFiltersNote } from '../../components/HiddenByFiltersNote'
 import { type Kept, kept } from '../../lib/kept'
 import { useWindowedRows } from '../../lib/useWindowedRows'
+import { useElementWidth } from '../../lib/useElementWidth'
 import { useHistoryScroll } from '../../lib/useViewHistory'
 import GearFilterBar from './GearFilterBar'
-import GearPicker from './GearPickers'
+import { ShapePickers } from './GearPickers'
 import GearTable, { ROW_HEIGHT } from './GearTable'
 import { useWishlist } from '../wishlist/useWishlist'
 import { wishFromGear } from '../wishlist/wishSearch'
 import { useGearPrefs, type GearPrefs } from './useGearPrefs'
 import { useTierScoring } from './useBisData'
+import { modelOffHand } from '@shared/planner/tierWeights'
 import { sanitizeGearForm, sanitizeGearSort, type GearFormMemory } from './areaMemory'
 import { useRemembered, useRememberedSearch } from './useAreaMemory'
 import { nextSort as nextColumnSort, namesUpNumbersDown } from '@shared/tableSort'
-import {
-  GEAR_CONTROLS,
-  GEAR_CONTROL_LABEL,
-  controlsVisible,
-  inertFilters,
-  keepHiddenFilters,
-  toggleColumn,
-  toggleControl,
-  type GearControl
-} from './gearPrefs'
-import { PICKABLE_COLUMNS, columnLabel, columnsFor, sortWithin, type GearColumn } from './gearColumns'
+import { controlsVisible, inertFilters, keepHiddenFilters, type GearControl } from './gearPrefs'
+import { columnsFor, sortWithin, type GearColumn } from './gearColumns'
 import {
   useEraHidden,
+  useLeftOut,
   type GearOwnershipState,
   type GearViewRow,
   useGearClasses,
@@ -165,11 +160,19 @@ import {
 } from './gearData'
 import { equippedHaste, ownedCellText, ownershipFor, uncountedNote, type GearOwnershipMap } from './gearOwnership'
 import type { OwnershipEntry } from '@shared/planner/ownership'
+import { EVERY_RELEASE } from '@shared/eraView'
+import { localDayOfIso, unbrokenDays } from '@shared/localDay'
+import { useEraView } from '../../lib/useEraFilter'
+import { useDeity } from '../character/useDeity'
 import type { GearRow } from '@shared/planner/gear'
+import { deityLabel } from '@shared/planner/deity'
 import {
   DEFAULT_GEAR_FILTERS,
   derivedOpts,
   filterGearRows,
+  gearSearchFix,
+  ownedHiddenByEra,
+  hiddenByDeity,
   queryOf,
   readsDerivedOpts,
   scaleAll,
@@ -183,12 +186,12 @@ import {
 
 /** The plus-state as one primitive, so `useDeferredValue` has something it can actually compare. */
 function stateKey(state: ItemUpgradeState): string {
-  return `${String(state.full)}:${String(state.fraction)}`
+  return `${String(state.full)}:${String(state.fraction)}${state.amplified === true ? ':a' : ''}`
 }
 
 function parseStateKey(key: string): ItemUpgradeState {
-  const [full, fraction] = key.split(':')
-  return { full: Number(full), fraction: Number(fraction) }
+  const [full, fraction, amp] = key.split(':')
+  return { full: Number(full), fraction: Number(fraction), ...(amp === 'a' ? { amplified: true as const } : {}) }
 }
 
 /** The shared header rule (`@shared/tableSort`): flip the direction when the same column is clicked
@@ -196,7 +199,7 @@ function parseStateKey(key: string): ItemUpgradeState {
  *  Names read A→Z — the item's, the zone's and the mob's alike; every number reads best-first,
  *  which for WEIGHT and DELAY is still "most" — this table states what an item HAS, and inverting
  *  two columns' defaults would be a preference the user can express in one click anyway. */
-const GEAR_NATURAL = namesUpNumbersDown<GearSortKey>(['name', 'zone', 'mob', 'slot', 'classes', 'owned'])
+const GEAR_NATURAL = namesUpNumbersDown<GearSortKey>(['name', 'zone', 'mob', 'source', 'slot', 'classes', 'owned'])
 function nextSort(sort: GearSort, key: GearSortKey): GearSort {
   return nextColumnSort<GearSortKey>(sort, key, GEAR_NATURAL)
 }
@@ -220,6 +223,12 @@ interface TableState {
   hiddenByOwned: number
   /** …and for the class picks, which since JOS-302 REMOVE rows instead of chipping them */
   hiddenByClasses: number
+  /** your own (owned or looted) rows the Era menu alone keeps off the list, table empty or not (`ownedHiddenByEra`) */
+  yoursHidden: number
+  /** rows the deity rule alone keeps off the list, table empty or not (`hiddenByDeity`) */
+  deityHidden: number
+  /** the typed text and the corrected one the rows match, when the typed text matched nothing (`gearSearchFix`) */
+  searchedInstead: { typed: string; text: string } | null
   /** how many rows the pipeline answered — `rows.length` once `settled`, the count line's number before */
   count: number
   /**
@@ -258,22 +267,34 @@ function useTableRows(
   rows: readonly GearViewRow[],
   state: ItemUpgradeState,
   filters: GearFilters,
-  opts: { sort: GearSort; deps: GearFilterDeps; chosen: GearSortKey[] | null; showDrops: boolean; marks: GearSortMarks }
+  opts: {
+    sort: GearSort
+    deps: GearFilterDeps
+    chosen: GearSortKey[] | null
+    /** the identity columns hidden from the Columns picker: a sort on one falls to a drawn column */
+    hidden: ReadonlySet<string>
+    marks: GearSortMarks
+  }
 ): TableState {
-  const { sort, deps, chosen, showDrops, marks } = opts
+  const { sort, deps, chosen, hidden: hiddenCols, marks } = opts
   // The index is one array per window, the plus-state is two numbers, and the two together are the
   // whole of what a scaled row is.
-  const scaled = kept(SCALED, [rows, state.full, state.fraction], () => scaleAll(rows, state))
+  // The Amplified box is part of it at +11 (`isAmplified`): without it a tick re-drew nothing.
+  const scaled = kept(SCALED, [rows, state.full, state.fraction, isAmplified(state)], () => scaleAll(rows, state))
   // The form is a fresh object per mount (read back from storage), so it keys by CONTENT; the two
   // injected verdicts key by identity, and only while the toggle that consults each one is on —
   // the owned join arrives after the first paint, and a filter that never asked it must not re-run.
   const filtered = kept(
     FILTERED,
-    [scaled, JSON.stringify(filters), filters.eraOnly ? deps.eraHidden : null, filters.ownedOnly ? deps.ownedOrLooted : null],
+    [scaled, JSON.stringify(filters), filters.eraOnly ? deps.eraHidden : null, deps.leftOut, filters.ownedOnly ? deps.ownedOrLooted : null, deps.deity],
     () => filterGearRows(scaled, filters, deps)
   )
+  // THE TYPO-FORGIVING SEARCH (owner, 2026-12-08): only when the typed text matched nothing, the
+  // same filters with its misspelt words corrected to item-name words (`gearSearchFix`).
+  const fix = useMemo(() => (filtered.length > 0 ? null : gearSearchFix(scaled, filters, deps)), [filtered, scaled, filters, deps])
+  const shown = fix?.rows ?? filtered
   const columns = useMemo(() => columnsFor(chosen, sort), [chosen, sort])
-  const inForce = useMemo(() => sortWithin(sort, columns, showDrops), [sort, columns, showDrops])
+  const inForce = useMemo(() => sortWithin(sort, columns, hiddenCols), [sort, columns, hiddenCols])
   // The worn haste rides in `deps` beside the two injected verdicts - the same seam, for the same
   // reason: it comes off the dump. The knobs are in the key only for a column that READS them
   // (`readsDerivedOpts`): an AC sort is the same order whatever the dump says about haste.
@@ -281,7 +302,7 @@ function useTableRows(
   const knobs = readsDerivedOpts(inForce.key) ? [derived.ignoreHaste, derived.ownedHaste, derived.classes?.join(' '), derived.tier] : []
   // The Wish list and Owned sorts read the host's answers, so those join the key only under them.
   const marked = inForce.key === 'wish' ? [marks.wished] : inForce.key === 'owned' ? [marks.ownedText] : []
-  const sorted = kept(SORTED, [filtered, inForce.key, inForce.dir, ...knobs, ...marked], () => sortGearRows(filtered, inForce, derived, marks))
+  const sorted = kept(SORTED, [shown, inForce.key, inForce.dir, ...knobs, ...marked], () => sortGearRows(shown, inForce, derived, marks))
   // WHY THE LIST IS EMPTY, when it is (the JOS-67 law: a filter that can hide everything must be
   // able to admit it). THREE filters can do it without the user having chosen them in the moment:
   // the era one, which is on by DEFAULT rather than by choice; the Owned one, which is one click
@@ -292,13 +313,18 @@ function useTableRows(
   // Each costs one extra pass, and only at the moment there is nothing else to draw.
   const hidden = useMemo(() => {
     if (sorted.length > 0) return { hiddenByEra: 0, hiddenByOwned: 0, hiddenByClasses: 0 }
-    const count = (over: Partial<GearFilters>): number => filterGearRows(scaled, { ...filters, ...over }, deps).length
+    const count = (over: Partial<GearFilters>, given = deps): number => filterGearRows(scaled, { ...filters, ...over }, given).length
     return {
-      hiddenByEra: filters.eraOnly ? count({ eraOnly: false }) : 0,
+      hiddenByEra: filters.eraOnly || deps.leftOut !== undefined ? count({ eraOnly: false }, { ...deps, leftOut: undefined }) : 0,
       hiddenByOwned: filters.ownedOnly ? count({ ownedOnly: false }) : 0,
       hiddenByClasses: filters.classes.length > 0 ? count({ classes: [] }) : 0
     }
   }, [sorted.length, scaled, filters, deps])
+  // YOUR OWN ITEMS ARE NEVER HIDDEN WITHOUT A WORD (owner, 2026-12-14: "just say N items hidden by filters or
+  // something"): an unticked release hides a held or looted copy too, so the count line says how many.
+  const yoursHidden = useMemo(() => ownedHiddenByEra(scaled, filters, deps), [scaled, filters, deps])
+  // NOTHING IS HIDDEN WITHOUT A WAY BACK (owner, 2026-12-15): the deity rule says how many it takes off, always.
+  const deityHidden = useMemo(() => hiddenByDeity(scaled, filters, deps), [scaled, filters, deps])
   // The screenful mounts after the shell has painted (`TableState.settled`): a transition, so React
   // slices the row render between tasks and the commit is the rows alone. Mount-only — after it,
   // a keystroke's rows pass straight through, deferred once already by the text.
@@ -306,7 +332,8 @@ function useTableRows(
   useEffect(() => {
     startTransition(() => setSettled(true))
   }, [])
-  return { rows: settled ? sorted : NO_ROWS, columns, sort: inForce, count: sorted.length, settled, ...hidden }
+  const searchedInstead = fix === null ? null : { typed: fix.typed, text: fix.text }
+  return { rows: settled ? sorted : NO_ROWS, columns, sort: inForce, count: sorted.length, settled, searchedInstead, yoursHidden, deityHidden, ...hidden }
 }
 
 /**
@@ -319,17 +346,20 @@ function useTableRows(
  * did not do while a toggle they DID flip sits unmentioned. Same voice as the other two: the count
  * that would come back, and the control that is holding it.
  */
-function emptyText(ready: boolean, refused: boolean, table: TableState): string {
+function emptyText(ready: boolean, refused: boolean, table: TableState, deity: string | null): string {
   if (refused) return 'This build cannot read the gear index it was served - it states a newer version.'
   if (!ready) return 'Reading the item database…'
   if (table.hiddenByOwned > 0) {
     return `Nothing here is owned or looted - ${String(table.hiddenByOwned)} items match the other filters. Ownership is read from your newest /outputfile inventory dump plus this character's loot history.`
   }
   if (table.hiddenByEra > 0) {
-    return `No gear matches these filters - but ${String(table.hiddenByEra)} items are hidden by the Current era toggle above.`
+    return `No gear matches these filters - but ${String(table.hiddenByEra)} items are hidden by the Era filter above.`
   }
   if (table.hiddenByClasses > 0) {
     return `No gear matches these filters - but ${String(table.hiddenByClasses)} items match once the Classes picker is cleared. An item whose page states no class list is never hidden by it.`
+  }
+  if (table.deityHidden > 0 && deity !== null) {
+    return `No gear matches these filters - but ${String(table.deityHidden)} items are hidden as not for your deity (${deityLabel(deity)}). Click the Deity chip above to show them.`
   }
   return 'No gear matches these filters.'
 }
@@ -356,60 +386,9 @@ function useOwnedHint(ownership: GearOwnershipState): string {
 }
 
 /**
- * THE TWO PICKERS (JOS-297), on the count line — GearPickers.tsx states why they live here rather
- * than in the toolbar they configure.
- *
- * The columns picker's FALLBACK is the derived seed as it stands right now, so opening it while
- * nothing is chosen shows exactly the columns on screen ticked, and the first click promotes that
- * list rather than replacing it.
- */
-function ShapePickers({ prefs, columns }: { prefs: GearPrefs; columns: readonly GearColumn[] }): JSX.Element {
-  const seed = useMemo(() => columns.map((c) => c.key), [columns])
-  return (
-    <>
-      <GearPicker
-        label="Columns"
-        testId="gear-columns"
-        hint="Which stat columns the table draws. Every one of them sorts."
-        options={PICKABLE_COLUMNS}
-        optionLabel={columnLabel}
-        chosen={prefs.columns}
-        fallback={seed}
-        resetLabel="Follow the filters and the sort"
-        toggle={toggleColumn}
-        onChange={prefs.setColumns}
-      />
-      <GearPicker
-        label="Filters"
-        testId="gear-filters"
-        hint="Which filter controls the toolbar shows. A hidden control stops filtering."
-        options={GEAR_CONTROLS}
-        optionLabel={(c) => GEAR_CONTROL_LABEL[c]}
-        chosen={prefs.controls}
-        fallback={GEAR_CONTROLS}
-        resetLabel="Show every filter"
-        toggle={toggleControl}
-        onChange={prefs.setControls}
-      />
-      {/* The Zone / Level / Mob trio's switch (fork decision, kaltinril 2026-08-15) — beside the other two shape
-          chips because it is a shape choice too: it narrows nothing, it only draws or does not. */}
-      <Chip
-        size="small"
-        label="Drop columns"
-        data-testid="gear-drops-toggle"
-        title="Show the Zone, Level and Mob columns"
-        color={prefs.dropCols ? 'primary' : 'default'}
-        variant={prefs.dropCols ? 'filled' : 'outlined'}
-        onClick={() => prefs.setDropCols(!prefs.dropCols)}
-        sx={{ flexShrink: 0 }}
-      />
-    </>
-  )
-}
-
-/**
  * THE LINE UNDER THE TOOLBAR: how much of the index is on screen, when the data is from, when the
- * dump was, and the two chips that are NOT filters — columns and controls.
+ * dump was, and the chips that are NOT filters — columns, controls, the drop trio and Fit columns
+ * (`ShapePickers`, GearPickers.tsx since 2026-12-10).
  *
  * IT USED TO CARRY A THIRD (JOS-286's Sets toggle, with the loadout count on it), and JOS-325
  * removed it with the surface it opened. The reason the other two belong here is unchanged: both
@@ -417,36 +396,79 @@ function ShapePickers({ prefs, columns }: { prefs: GearPrefs; columns: readonly 
  */
 function CountLine({
   counts,
+  deityNote,
   scrapedAt,
   ownership,
   prefs,
-  columns
+  columns,
+  searchedInstead,
+  scrollRef
 }: {
-  counts: { shown: number; total: number }
+  counts: { shown: number; total: number; yoursHidden: number }
+  /** the deity rule's count and its way back (`hiddenByDeity`); null while the deity is unknown */
+  deityNote: { count: number; deity: string; show: () => void } | null
   scrapedAt: string | null
   ownership: { readAt: number | null }
   prefs: GearPrefs
   columns: readonly GearColumn[]
+  searchedInstead: { typed: string; text: string } | null
+  /** the list box the table lives in — what Fit columns measures */
+  scrollRef: React.RefObject<HTMLDivElement | null>
 }): JSX.Element {
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mb: 0.5, flexShrink: 0 }}>
-      <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="gear-count">
-        {counts.shown.toLocaleString()} of {counts.total.toLocaleString()} items
-      </Typography>
-      {/* WHEN the data is from, never when the index was built — the corpus's own `scrapedAt`. */}
-      {scrapedAt !== null && (
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          · wiki data from {scrapedAt.slice(0, 10)}
+    // WRAPS (owner UI review, 2026-12-11): at 900px the line overlapped the Columns chip and broke
+    // one word per line. Each piece is its own unbreakable `nowrap` item, so a narrow pane moves a
+    // whole piece to the next line instead of splitting it.
+    // TWO GROUPS (review 2026-12-16: at 1280 px "Fit columns" dropped alone to a second line): the facts wrap inside
+    // their own box (basis 0, never under their widest piece), and the shape chips stay together on the right, so a
+    // narrow pane moves the chips as one group and a middling one wraps the facts beside them.
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', rowGap: 0.5, mb: 0.5, flexShrink: 0 }}>
+      <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', rowGap: 0.5, flex: '1 1 0' }} data-testid="gear-count-facts">
+        <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }} data-testid="gear-count">
+          {counts.shown.toLocaleString()} of {counts.total.toLocaleString()} items
         </Typography>
-      )}
-      {/* THE DUMP'S AGE, SAID ONCE, BY THE THING THAT OWNS IT (JOS-253/268). The Owned column rests
-          on a file the player rewrites, and "when did they write it" / "when did we read it" is
-          exactly what this line answers — so nothing in this feature restates an age, and the
-          looted-not-in-dump wording points here instead of guessing. `loadedAt` is THIS window's
-          own read instant, which is the fact the prop is documented to want. */}
-      <OutputKindLine kind="inventory" quiet loadedAt={ownership.readAt} testId="gear-dump-line" />
+        <HiddenByFiltersNote
+          count={counts.yoursHidden}
+          one="of your items"
+          many="of your items"
+          title="Items you own or looted that the Era chip above leaves out. Tick their expansion there to list them."
+          testId="gear-yours-hidden"
+          dot
+        />
+        {deityNote !== null && (
+          <HiddenByFiltersNote
+            count={deityNote.count}
+            reason={`not for your deity (${deityLabel(deityNote.deity)})`}
+            onShow={deityNote.show}
+            title="Items whose page names other deities. The Deity chip above turns this off."
+            testId="gear-deity-hidden"
+            dot
+          />
+        )}
+        {searchedInstead !== null && (
+          <Typography variant="caption" sx={{ color: 'warning.main' }} data-testid="gear-searched-instead">
+            · No match for "{searchedInstead.typed}"; showing results for "{searchedInstead.text}" instead
+          </Typography>
+        )}
+        {/* WHEN the data is from, never when the index was built — the corpus's own `scrapedAt`. */}
+        {scrapedAt !== null && (
+          <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+            · wiki data from {unbrokenDays(localDayOfIso(scrapedAt))}
+          </Typography>
+        )}
+        {/* THE DUMP'S AGE, SAID ONCE, BY THE THING THAT OWNS IT (JOS-253/268). The Owned column rests
+            on a file the player rewrites, and "when did they write it" / "when did we read it" is
+            exactly what this line answers — so nothing in this feature restates an age, and the
+            looted-not-in-dump wording points here instead of guessing. `loadedAt` is THIS window's
+            own read instant, which is the fact the prop is documented to want. */}
+        <Box sx={{ whiteSpace: 'nowrap', flexShrink: 0, '& *': { whiteSpace: 'nowrap' } }}>
+          <OutputKindLine kind="inventory" quiet loadedAt={ownership.readAt} testId="gear-dump-line" />
+        </Box>
+      </Stack>
 
-      <ShapePickers prefs={prefs} columns={columns} />
+      <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'baseline', flexShrink: 0 }} data-testid="gear-shape-chips">
+        <ShapePickers prefs={prefs} columns={columns} scrollRef={scrollRef} />
+      </Stack>
     </Stack>
   )
 }
@@ -519,6 +541,26 @@ function useOwnedHaste(entries: readonly OwnershipEntry[], byKey: ReadonlyMap<st
   return useMemo(() => equippedHaste(entries, byKey), [entries, byKey])
 }
 
+/**
+ * The verdicts the pure filter cannot answer for itself (`GearFilterDeps`): era, the Era menu, ownership, the worn haste,
+ * the BEST board and the deity. A hook of its own for GearView's function-length ceiling.
+ */
+function useFilterDeps(
+  filters: GearFilters,
+  visible: ReadonlySet<GearControl>,
+  ownership: GearOwnershipState,
+  { byKey, tier }: { byKey: ReadonlyMap<string, GearRow>; tier: GearFilterDeps['tier'] }
+): GearFilterDeps & { deity: string | null } {
+  const era = useEraHidden()
+  // A hidden Era control filters nothing (`inertFilters`).
+  const eraTab = useEraView('gear', !filters.eraOnly)
+  const leftOut = useLeftOut(visible.has('era') ? eraTab : EVERY_RELEASE)
+  const owned = useOwnedOrLooted(ownership.map)
+  const ownedHaste = useOwnedHaste(ownership.payload.entries, byKey)
+  const deity = useDeity()
+  return useMemo(() => ({ ...era, leftOut, ...owned, ownedHaste, tier, deity }), [era, leftOut, owned, ownedHaste, tier, deity])
+}
+
 export interface GearViewProps {
   /**
    * Deep-link an item name into the Loot tab's drill-down (App's `openLoot`) — where the ItemWindow
@@ -555,8 +597,8 @@ function useOwnFilters(
   // to the stored value before anything is written (`keepHiddenFilters`).
   const setOwn = useCallback(
     (bar: GearFilters) => {
-      const { slots, weaponTypes, zones, effect, eraOnly, ownedOnly, ignoreHaste } = keepHiddenFilters(bar, own, visible)
-      setForm({ slots, weaponTypes, zones, effect, eraOnly, ownedOnly, ignoreHaste })
+      const { slots, weaponTypes, zones, effect, eraOnly, ownedOnly, ignoreHaste, deityOn } = keepHiddenFilters(bar, own, visible)
+      setForm({ slots, weaponTypes, zones, effect, eraOnly, ownedOnly, ignoreHaste, deityOn })
     },
     [setForm, own, visible]
   )
@@ -631,20 +673,22 @@ export default function GearView({ onOpenLoot, onOpenMob, onOpenMapZone }: GearV
   // tick can reach it. It takes the UNSCALED corpus (the card joins an equipped item by key and
   // scales it at ITS OWN `+N`) and the state IN FORCE, which is what lets the card admit that its
   // item half is a simulation while the equipped half is a fact off the player's dump.
-  const compare = useGearCompare(rows, state)
+  // BEST reads the Best in slot tab's board (useBisData.ts), the same answer that tab ranks by; the hover's
+  // Both hands row reads that board's off hand (classes, level, Ambidexterity, logged skills).
+  const tier = useTierScoring(rows, classes.classes)
+  const offHand = useMemo(() => modelOffHand(tier.model), [tier.model])
+  const compare = useGearCompare(rows, state, offHand)
   // The two injected verdicts the pure filter cannot answer for itself, plus the haste this
   // character WEARS (the scores credit an item's haste only above it - `useOwnedHaste`), merged
   // into one stable object so `filterGearRows`' memo re-runs when any MOVES and never merely
   // because it rendered.
-  const era = useEraHidden()
-  const owned = useOwnedOrLooted(ownership.map)
-  const ownedHaste = useOwnedHaste(ownership.payload.entries, compare.byKey)
-  // BEST reads the Best in slot tab's board (useBisData.ts), the same answer that tab ranks by.
-  const tier = useTierScoring(rows, classes.classes)
-  const deps = useMemo(() => ({ ...era, ...owned, ownedHaste, tier }), [era, owned, ownedHaste, tier])
+  const deps = useFilterDeps(filters, visible, ownership, { byKey: compare.byKey, tier })
+  const deity = deps.deity
   const marks = useSortMarks(wishes.wished, ownership.map)
-  const table = useTableRows(rows, state, filters, { sort, deps, chosen: prefs.columns, showDrops: prefs.dropCols, marks })
+  const shape = { chosen: prefs.columns, hidden: prefs.hiddenSet }
+  const table = useTableRows(rows, state, filters, { sort, deps, ...shape, marks })
   const win = useWindowedRows({ count: table.rows.length, rowHeight: ROW_HEIGHT, scrollRef })
+  const paneWidth = useElementWidth(scrollRef)
   // The form is remembered for the session (useAreaMemory); where the table stood rides the history
   // entry a link leaves (lib/viewHistory.ts), so Back from an item's Loot page finds the same row.
   useHistoryScroll('gear', 'scroll', scrollRef, table.settled)
@@ -667,14 +711,18 @@ export default function GearView({ onOpenLoot, onOpenMob, onOpenMapZone }: GearV
         upgrade={upgrade}
         visible={visible}
         hasteRelevant={readsDerivedScores(table.columns, deferredText)}
+        deity={deity}
       />
 
       <CountLine
-        counts={{ shown: table.count, total: rows.length }}
+        counts={{ shown: table.count, total: rows.length, yoursHidden: table.yoursHidden }}
+        deityNote={deity === null ? null : { count: table.deityHidden, deity, show: () => setOwn({ ...own, deityOn: false }) }}
         scrapedAt={scrapedAt}
         ownership={ownership}
         prefs={prefs}
         columns={table.columns}
+        searchedInstead={table.searchedInstead}
+        scrollRef={scrollRef}
       />
 
       {/* THE TABLE IS THE WHOLE BODY NOW. Until JOS-325 this was a `nowrap` ROW — the list on the
@@ -724,7 +772,8 @@ export default function GearView({ onOpenLoot, onOpenMob, onOpenMapZone }: GearV
           // options the sort just ranked by — the haste opt-out, the worn haste AND the class
           // picks, so a casting stat nobody picked can use scores nothing (the 1000-INT-warrior case).
           derived={derivedOpts(filters, deps.ownedHaste, deps.tier)}
-          showDrops={prefs.dropCols}
+          hidden={prefs.hiddenSet}
+          paneWidth={paneWidth}
           // JOS-338 — hovering a row opens the comparison card. Passed always: the card is useful
           // with no dump at all (the item half plus the command that fills the other half), and
           // `GearCompareData.ready` is what keeps it from claiming anything before the first read.
@@ -732,7 +781,7 @@ export default function GearView({ onOpenLoot, onOpenMob, onOpenMapZone }: GearV
         />
         {table.settled && table.rows.length === 0 && (
           <Typography variant="body2" data-testid="gear-empty" sx={{ color: 'text.secondary', p: 2 }}>
-            {emptyText(ready, refused, table)}
+            {emptyText(ready, refused, table, deity)}
           </Typography>
         )}
       </Box>

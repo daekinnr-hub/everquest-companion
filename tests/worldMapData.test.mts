@@ -10,7 +10,7 @@ import { layoutWorld, terrainOf, worldHomes } from '../src/shared/worldMap/layou
 import { worldPlainRows } from '../src/shared/worldMap/panel'
 import type { ZoneGraph } from '../src/shared/zoneTravel'
 
-const ROUTABLE = ZONES.filter((z) => z.goneFrom === undefined && (z.era === 'classic' || z.era === 'kunark'))
+const ROUTABLE = ZONES.filter((z) => z.era === 'classic' || z.era === 'kunark')
 const STEMS = new Set(ZONES.map((z) => z.short))
 
 test('every Classic and Kunark zone has a spot on the sheet or a zone it sits beside', () => {
@@ -62,10 +62,11 @@ test('the net: one link per pair, walk beats dock beats portal, one-way doors ke
   const all = worldNet(graph, () => true)
   const link = (a: string, b: string): string | undefined => all.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))?.kind
   assert.equal(link('ecommons', 'freporte'), 'w', 'the walk wins over the portal on the same pair')
-  assert.equal(link('timorous', 'halas'), undefined, "Timorous Deep's old boat to Halas is no zone line")
+  assert.equal(link('timorous', 'halas'), 'p', "Timorous Deep's firepot to Halas, one way (owner, 2026-12-12)")
   assert.equal(link('timorous', 'butcher'), 'd', 'the Butcherblock dock is kept as a dock')
-  assert.equal(link('timorous', 'overthere'), 'w')
+  assert.equal(link('timorous', 'overthere'), undefined, 'no way there from Timorous Deep (owner, 2026-12-17)')
   const into = (from: string): string[] => (all.adj.get(from) ?? []).map((h) => h.to)
+  assert.ok(into('timorous').includes('halas') && !into('halas').includes('timorous'), 'a firepot has no way back')
   assert.ok(into('oasis').includes('hateplane'))
   assert.ok(!into('hateplane').includes('oasis'), 'no walking out of Hate through the click')
   assert.ok(!into('airplane').includes('freporte'), 'nor out of Sky through the spire')

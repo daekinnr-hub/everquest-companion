@@ -28,13 +28,19 @@ import { useGapShow, type GapShowState } from './useGapShow'
 import { useGapReady, type GapReadiness } from './useGapReady'
 import type { HeldIndex } from '@shared/gapHeld'
 import { withExtraItemRows } from '@shared/gapExtraItems'
+import { withQuestGifts } from '@shared/gapQuestGifts'
 import { withGapEdits } from '@shared/gapEdits'
+import { gapLaterRules } from '@shared/gapPlayersHidden'
 import { useRecipeRows } from './useRecipeRows'
 import { useExtraItemRows } from './useExtraItemRows'
+import { useQuestGifts } from './useQuestGifts'
+import { useWindowUpdates } from './windowUpdatesStore'
+import { windowUpdateRows } from '@shared/gapWindowUpdates'
 import { useIconRows } from './useIconRows'
 import { useExtraSpellRows } from './useExtraSpellRows'
 import { useAaGapRows } from './useAaGapRows'
 import { useSpellFigureRows } from './useSpellFigureRows'
+import { useAliasAware } from '../../lib/activeAliases'
 // Once: the `1 <name>` data a misread robe icon left behind moves to the real names (owner, 2026-10-24).
 import './iconTokenRepair'
 
@@ -114,6 +120,11 @@ export interface GapsList {
   /** "I have it" (owner, 2026-10-21): the Items list narrowed to what is held, and where */
   mine: HeldOnly
   sure: HideUncertain
+  /**
+   * The rules after the domain, search and zone (Show, I have it, Hide uncertain, Done), as one function over rows,
+   * so a "N hidden: ... · Show" count holds only rows its Show would bring back (shared/gapPlayersHidden.ts).
+   */
+  later: (rows: readonly GapRow[]) => readonly GapRow[]
   /** the rows on the tab, before the sort */
   visible: GapRow[]
   verdicts: GapVerdicts
@@ -121,6 +132,28 @@ export interface GapsList {
   onSort: (key: GapSortKey) => void
   /** the rows on the tab, in the tab's order */
   sorted: GapRow[]
+}
+
+/**
+ * The list's rules after the domain, search and zone (Show, I have it, Hide uncertain, Done) as one function over rows
+ * (shared/gapPlayersHidden.ts `gapLaterRules`), from the same switches the list reads: what a hidden count applies so
+ * it holds only rows its Show brings back.
+ */
+function useLaterRules(r: { job: GapShowState; readiness: GapReadiness; mine: HeldOnly; holding: HeldIndex; sure: HideUncertain; showDone: boolean; done: ReadonlySet<string> }): GapsList['later'] {
+  const { job, readiness, mine, holding, sure, showDone, done } = r
+  const heldOn = mine.active ? mine.pick : 'off'
+  return useCallback(
+    (rows: readonly GapRow[]) =>
+      gapLaterRules(rows, {
+        show: job.show,
+        ctx: JOB_CONTEXT,
+        ready: readiness.isReady,
+        held: heldOn === 'off' ? null : { index: holding, where: heldOn },
+        hideUncertain: sure.hide,
+        done: showDone ? null : done
+      }),
+    [job.show, readiness.isReady, heldOn, holding, sure.hide, showDone, done]
+  )
 }
 
 /** With the tab closed, the overlay's copy takes the game's new data at most this often. */
@@ -134,7 +167,8 @@ const BACKGROUND_HOLD_MS = 15_000
 export function useGapsList(opts: { background?: boolean } = {}): GapsList {
   const charSnap = useModule<CharacterSnap>('character')
   // All characters (owner, 2026-10-19): every character's saved Gaps joined in, within a day window.
-  const me = charSnap?.character ?? null
+  // An alias carries its character's group (lib/activeAliases.ts): its exports and saved Gaps are the character's.
+  const me = useAliasAware(charSnap?.character ?? null)
   const allChars = useAllCharacters(me)
   const [domain, setDomain] = useGapDomain()
   // Days back trims every view (owner, 2026-10-21), the one-character list too.
@@ -145,7 +179,10 @@ export function useGapsList(opts: { background?: boolean } = {}): GapsList {
   // Items no log line names (owner, 2026-10-22: a store purchase): held in an export or captured,
   // with no wiki page, are Items rows too, in the one snapshot every view reads.
   const viewer = useMemo(() => ({ me: me?.name ?? null, all: allChars.all !== null }), [me, allChars.all])
-  const extraItems = useExtraItemRows(engineData.snap?.rows, holding, viewer)
+  const heldItems = useExtraItemRows(engineData.snap?.rows, holding, viewer)
+  // A held item no log line names, given in a quest talk: its giver from the quest data, as the engine rows' (gapQuestGifts.ts).
+  const questGifts = useQuestGifts(true)
+  const extraItems = useMemo(() => withQuestGifts(heldItems, questGifts), [heldItems, questGifts])
   // And spells no log line names, from a pasted spell window (owner, 2026-10-23).
   const extraSpells = useExtraSpellRows(engineData.snap?.rows)
   // And known items whose page states no icon id, of the ones this loot and these exports show
@@ -154,14 +191,20 @@ export function useGapsList(opts: { background?: boolean } = {}): GapsList {
   // And known items the player combined whose page states no materials (owner, 2026-11-21: Picnic Basket).
   const beforeRecipes = useMemo(() => (icons.length === 0 ? extraItems : [...extraItems, ...icons]), [extraItems, icons])
   const recipes = useRecipeRows(engineData.snap?.rows, beforeRecipes)
+  // And known items whose captured window the page states otherwise (owner, 2026-12-06, AH1; shared/itemWindowDiff.ts).
+  const windowKept = useWindowUpdates()
+  const windows = useMemo(
+    () => (windowKept.length === 0 ? [] : windowUpdateRows(windowKept, [...(engineData.snap?.rows ?? []), ...beforeRecipes, ...recipes])),
+    [windowKept, engineData.snap?.rows, beforeRecipes, recipes]
+  )
   // And the AAs the game states otherwise than the wiki's AA page (owner, 2026-11-25; shared/gapAas.ts).
   const aas = useAaGapRows()
   // And the spell pages whose figures the game's own spell file states otherwise (fork #13; shared/gapSpellFigures.ts).
   const figures = useSpellFigureRows()
   // Added after useGapsData applied the hand edits, so they take them here (a captured item's Edit name, 2026-10-24).
   const extra = useMemo(
-    () => withGapEdits([...extraItems, ...extraSpells, ...icons, ...recipes, ...aas, ...figures], engineData.edits),
-    [extraItems, extraSpells, icons, recipes, aas, figures, engineData.edits]
+    () => withGapEdits([...extraItems, ...extraSpells, ...icons, ...recipes, ...windows, ...aas, ...figures], engineData.edits),
+    [extraItems, extraSpells, icons, recipes, windows, aas, figures, engineData.edits]
   )
   const data = useMemo(() => (engineData.snap && extra.length > 0 ? { ...engineData, snap: withExtraItemRows(engineData.snap, extra) } : engineData), [engineData, extra])
   const shownQuery = useGapsQuery()
@@ -169,7 +212,7 @@ export function useGapsList(opts: { background?: boolean } = {}): GapsList {
   const [hereOnly, setHereOnly] = useBoolPref(ZONE_HERE_KEY, false)
   const current = charSnap?.zone ?? null
   const zone = hereOnly ? current : null
-  // Mobs rows the player marked as players are gone for good (owner, 2026-10-19).
+  // Mobs rows the player marked as players leave the list (owner, 2026-10-19); the Shown line counts them and unmarks (MarkedPlayers.tsx).
   const playerList = usePlayerList()
   const snap = data.snap
   const rows = useMemo(() => (snap ? withoutPlayers(snap.rows, playerList.players) : undefined), [snap, playerList.players])
@@ -187,11 +230,13 @@ export function useGapsList(opts: { background?: boolean } = {}): GapsList {
   // "Hide uncertain" (owner, 2026-10-19): rows the tab is not sure are gaps, hidden on request.
   const sure = useHideUncertain(mine.rows)
   const visible = useMemo(() => (showDone ? [...sure.rows] : withoutDone(sure.rows, marks.done)), [sure.rows, showDone, marks.done])
+  // The same rules as one function, for the hidden counts beside the Shown line (review 2026-12-16).
+  const later = useLaterRules({ job, readiness, mine, holding, sure, showDone, done: marks.done })
   // What the caches already say about the rows on screen: `unchecked` until the answer lands.
   const verdicts = useGapVerdicts(domain, visible)
   const [sort, onSort] = useGapSort()
   // The table and Copy list read the same order, so a copied list matches what is on screen.
   const sorted = useMemo(() => sortGaps(visible, sort, verdicts, marks.done), [visible, sort, verdicts, marks.done])
   // prettier-ignore
-  return { me, allChars, data, domain, setDomain, query: shownQuery, setQuery, hereOnly, setHereOnly, current, zone, playerList, rows, marks, showDone, setShowDone, holding, job, readiness, mine, sure, visible, verdicts, sort, onSort, sorted }
+  return { me, allChars, data, domain, setDomain, query: shownQuery, setQuery, hereOnly, setHereOnly, current, zone, playerList, rows, marks, showDone, setShowDone, holding, job, readiness, mine, sure, later, visible, verdicts, sort, onSort, sorted }
 }

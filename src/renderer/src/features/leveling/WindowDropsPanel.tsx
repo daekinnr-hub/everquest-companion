@@ -25,6 +25,7 @@ import { type JSX, memo, useMemo, useRef } from 'react'
 import { Box, Link, Paper, Stack, Typography } from '@mui/material'
 import { windowItemRows, type WindowItemRow } from '@shared/lootRates'
 import { formatDropRate } from '../../lib/formatRate'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
 import { useWindowedRows } from '../../lib/useWindowedRows'
 import { EQ_ITEM_COLORS } from '../../lib/ItemWindow'
 import { useLootHistory } from '../loot/useLootHistory'
@@ -98,6 +99,7 @@ const DropRow = memo(function DropRow({
       sx={{ alignItems: 'center', height: DROP_ROW_H }}
       data-testid="leveling-drop-row"
     >
+      <ItemIcon name={row.item} size={ITEM_ICON_DENSE_PX} />
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         {onOpenItem ? (
           <Link

@@ -1,3 +1,8 @@
+{{Classic Era}}
+
+[[File:Thorny_Vine_Armor.png|thumb|[[Wood Elf]] in Thorny Vine set.|left]]
+
+
 Thorny Vine Armor is the planar armor set for [[Ranger|Rangers]]. It drops as part of [[Classic Planar Armor: Group 1|Group 1 Armor Sets]] in the [[Plane of Hate]] and [[Plane of Fear]]. There does not appear to be a named mob that always drops two pieces of this armor.
 
 {{Gear Set
@@ -9,7 +14,5 @@ Thorny Vine Armor is the planar armor set for [[Ranger|Rangers]]. It drops as pa
 |Thorny Vine Helm
 |Thorny Vine Vambraces
 }}
-
-[[File:Thorny_Vine_Armor.jpg|thumb|[[Human]] in Thorny Vine set.]]
 
 [[Category:Armor Sets]]

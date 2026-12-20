@@ -1,9 +1,10 @@
 // pets/petRules.ts: the Pet facts section's rows: each pet type at the level you cast, and the
-// rules the tab leans on, each with how sure we are and the evidence (the mockup's "Rules the tab
-// leans on", updated with the owner's test of 2026-12-04).
+// rules the tab leans on, each with how sure we are and the evidence (updated with the owner's test of
+// 2026-12-04). Only `rule` reaches the screen, in a closed "How this tab works" fold; `status` and
+// `evidence` are developer notes (owner 2026-12-06), copied to docs/community/agent/MEASURED.md.
 
 import type { ClassAbbr } from '../classCombo'
-import { PET_FAMILIES, measuredDualWield, petBaseHit, petCleave, petDualWield, petLevelOf, petRankOf, petTierAt, type MeasuredDualWield, type PetFamily, type PetTier } from './petFacts'
+import { PET_FAMILIES, measuredDualWield, ownTierNeeds, petBaseHit, petCleave, petDualWield, petLevelOf, petRankOf, petTierAt, type MeasuredDualWield, type PetFamily, type PetTier } from './petFacts'
 
 /** Does the pet dual wield yet at its level: from the Pet Guide's start levels, "unknown" where it says "?". */
 export type DualsYet = 'yes' | 'no' | 'unknown'
@@ -20,8 +21,8 @@ export interface PetFactRow {
   rank: number
   /** spell pet level + rank, capped at the chosen level (your level; owner, 2026-12-06) */
   petLevel: number
-  /** fist damage after the mote modifier, base x (1 + rank/10) */
-  damage: number
+  /** fist damage after the mote modifier, base x (1 + rank/10); null when the base is unknown (the epic pet) */
+  damage: number | null
   dualsYet: DualsYet
   /** off-hand swings per main-hand swing in percent the score reads: the guide's, or the log's when measured is on; null when unknown */
   dw: number | null
@@ -49,7 +50,7 @@ function dualsYet(family: PetFamily, tier: PetTier, petLevel: number): DualsYet 
 
 export function petFactRows({ mine, level, rank, rankOf, measuredDw = false }: PetFactInput): PetFactRow[] {
   return PET_FAMILIES.map((family) => {
-    const tier = petTierAt(family, level)
+    const tier = petTierAt(family, level, ownTierNeeds(rankOf))
     const seen = rankOf(tier.spell)
     const petLevel = petLevelOf(tier, rank, level)
     const dwSeen = measuredDualWield(family, tier, rank)
@@ -103,3 +104,6 @@ export const PET_RULES: readonly PetRule[] = [
   { rule: 'From Kunark one pet inventory is copied to every pet', status: 'Game news', evidence: 'Artes page, 2026-11-24 (plans/2026-11-28-kunark/sources.md).' },
   { rule: 'Deity items on pets', status: 'Unknown', evidence: 'The wiki asks the same question; such items carry a deity note.' }
 ]
+
+/** The rules as the Pets tab shows them: plain sentences, the open question ("Unknown") left out. */
+export const PET_RULE_LINES: readonly string[] = PET_RULES.filter((r) => r.status !== 'Unknown').map((r) => r.rule)

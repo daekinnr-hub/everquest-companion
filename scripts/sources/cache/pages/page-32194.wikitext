@@ -1,0 +1,13 @@
+{{Kunark Era}}
+
+{{Gear Set
+|Nathsar Helm
+|Nathsar Breastplate
+|Nathsar Vambraces
+|Nathsar Bracer
+|Nathsar Gauntlets
+|Nathsar Leggings
+}}
+
+
+[[Category:Armor Sets]]

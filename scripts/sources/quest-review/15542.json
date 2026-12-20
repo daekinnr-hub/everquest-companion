@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The oracle step's standing is unclear: the Oracle text says 'At kindly' for the next step, but the EDIT says amiable works now and kindly is no longer needed; no faction is named. Whether the oracle scroll is a drop or a given item is not stated ('one oracle scroll which any of them may have'). The oracles are 'Deathfish' here and 'Deathfist' elsewhere on the page. The Academy of Arcane Sciences is not named as a zone; the giver position is a /loc only. The reward is 'a minor item'; the item is not named.",
+  "note": "The oracle step's standing is left out: the page says kindly is needed (Tara's dialogue) and also that amiable now works (Edit). The oracles are written Deathfish and Deathfist, so no oracle NPC is named.",
   "override": {
     "giverLoc": {
       "x": -720,
@@ -19,24 +20,23 @@
     ],
     "steps": [
       {
-        "id": "3d433ea7",
+        "id": "8ed5d50b",
         "kind": "talk",
         "npc": "Tara Neklene",
         "order": 0,
-        "part": "Walkthrough",
+        "say": "I will assist with the research.",
         "text": "Agree to assist Tara Neklene with the research",
         "zone": "Freeport"
       },
       {
-        "id": "e3b22d08",
+        "id": "c4b69c65",
         "kind": "kill",
         "npc": "orc apprentice",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Illegible Cantrip"
         ],
-        "text": "Kill an orc apprentice in East Commonlands to loot an Illegible Cantrip",
+        "text": "Loot Illegible Cantrip",
         "zone": "East Commonlands"
       },
       {
@@ -67,31 +67,30 @@
             "item": "Illegible Cantrip"
           }
         ],
-        "id": "55645fb4",
+        "id": "81704a60",
         "kind": "give",
         "npc": "Tara Neklene",
         "order": 2,
-        "part": "Walkthrough",
-        "text": "Bring the Illegible Cantrip to Tara Neklene"
-      },
-      {
-        "id": "bc1abacc",
-        "kind": "talk",
-        "npc": "Tara Neklene",
-        "order": 3,
-        "part": "Oracle Scrolls",
-        "text": "Say 'I will test the might of the orc oracles' to Tara Neklene",
+        "text": "Bring the Illegible Cantrip to Tara Neklene",
         "zone": "Freeport"
       },
       {
-        "id": "c30f4277",
+        "id": "e06038c0",
+        "kind": "talk",
+        "npc": "Tara Neklene",
+        "order": 3,
+        "say": "I will test the might of the orc oracles",
+        "text": "Tell Tara Neklene you will test the might of the orc oracles",
+        "zone": "Freeport"
+      },
+      {
+        "id": "c59a13a3",
         "kind": "kill",
         "order": 4,
-        "part": "Oracle Scrolls",
         "receives": [
           "Illegible Scroll"
         ],
-        "text": "Get an oracle scroll (Illegible Scroll) from a Deathfish oracle"
+        "text": "Challenge the orc oracles for an Illegible Scroll"
       },
       {
         "factions": [
@@ -117,12 +116,12 @@
             "item": "Illegible Scroll"
           }
         ],
-        "id": "b99fc558",
+        "id": "f03c1b22",
         "kind": "give",
         "npc": "Tara Neklene",
         "order": 5,
-        "part": "Oracle Scrolls",
-        "text": "Turn in the Illegible Scroll to Tara Neklene"
+        "text": "Turn in the Illegible Scroll to Tara Neklene",
+        "zone": "Freeport"
       }
     ]
   },
@@ -251,12 +250,14 @@
     ],
     "wikiFix": "Name the faction and standing for the oracle step, and add a Checklist section for the Oracle Scrolls steps."
   },
-  "reason": "ambiguous",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "2dde13907312",
+  "reason": "contradiction",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Illegible Cantrip\": kind kill against the rules' loot"
+  ],
+  "rulesHash": "a025024f4c41",
   "signals": [
-    "unaccountedItems",
-    "walkthroughNoSteps",
+    "stepsPartial",
     "factionWordNoGate"
   ],
   "validation": {
@@ -265,5 +266,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Name the faction and standing for the oracle step, and add a Checklist section for the Oracle Scrolls steps."
+  "wikiFix": "State one standing for 'I will test the might of the orc oracles' (kindly or amiable); write the oracles' clan name one way (Deathfish or Deathfist); add a Checklist section for both parts."
 }

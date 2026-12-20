@@ -77,8 +77,8 @@
     ],
     "wikiFix": "Put the note text in the note block after the hand-in line, in the form the other Guild Summons pages use."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "eef68dacc102",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "81adeafba86d",
   "validation": {
     "ok": true,
     "unmatched": [],

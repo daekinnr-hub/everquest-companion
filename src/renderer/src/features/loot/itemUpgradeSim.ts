@@ -36,11 +36,11 @@ export function upgradeSeed(name: string): ItemUpgradeState {
   return upgradeStateForTier(itemTierFromName(name))
 }
 
-/** Two states are the same when they normalize to the same tier and fraction. */
+/** Two states are the same when they normalize to the same tier, fraction and Amplification (+11 only). */
 export function sameUpgradeState(a: ItemUpgradeState, b: ItemUpgradeState): boolean {
   const x = normalizeUpgradeState(a)
   const y = normalizeUpgradeState(b)
-  return x.full === y.full && x.fraction === y.fraction
+  return x.full === y.full && x.fraction === y.fraction && x.amplified === y.amplified
 }
 
 /** What the window is handed: the state to draw the stats at, and whether the reader chose it. The

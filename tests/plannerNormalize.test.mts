@@ -200,32 +200,40 @@ test('explicit class lists keep their order, dedupe, and drop annotations', () =
   assert.deepEqual(normalizeClasses(['WAR', 'SHAMAN']), ['WAR'])
 })
 
+/** The shape of a class list: `ALL except ...`, plain `ALL`, `NONE`, or a list of codes. */
+function classShape(tokens: readonly string[]): 'except' | 'all' | 'none' | 'list' {
+  const up = tokens.map((t) => t.toUpperCase())
+  return up.includes('EXCEPT') ? 'except' : up.includes('ALL') ? 'all' : up.includes('NONE') ? 'none' : 'list'
+}
+
 test('the class table covers the whole committed corpus', () => {
   const seen = new Set<string>()
-  let allRows = 0
-  let exceptRows = 0
-  let noneRows = 0
+  let classed = 0
   for (const entry of pages()) {
     const classes = entry.stats?.classes
     if (!classes) continue
+    classed++
     for (const t of classes) seen.add(t)
-    if (classes.includes('except')) exceptRows++
-    else if (classes.some((c) => c.toUpperCase() === 'ALL')) allRows++
-    else if (classes.some((c) => c.toUpperCase() === 'NONE')) noneRows++
+    // Keeps "every shape a page states is read as that shape", from the page's own stats block (an
+    // independent route), not a count of each shape: the 2026-12-14 delta rewrote all 697 `ALL except`
+    // lines as plain lists, and the next one may rewrite `ALL`.
+    const line = /^Class:\s*(.*)$/m.exec(entry.statsBlock ?? '')?.[1]
+    if (line !== undefined) assert.equal(classShape(classes), classShape(line.split(/[\s,]+/).filter(Boolean)), `${entry.page}: "${line}" read as ${classes.join(' ')}`)
     const out = normalizeClasses(classes)
     assert.ok(out.length <= CLASS_ABBRS.length, `${entry.page} produced more than 16 classes`)
     for (const c of out) assert.ok(CLASS_ABBRS.includes(c), `${entry.page} produced a non-class ${c}`)
   }
-  // Floors under the 2026-08-04 measurement (ALL 4752 bare rows, except 757, NONE 227).
-  assert.ok(allRows >= 4000, `only ${allRows} plain ALL rows`)
-  assertCorpusFloor(exceptRows, 711, 'except rows')
-  assert.ok(noneRows >= 150, `only ${noneRows} NONE rows`)
+  // Keeps "coverage did not drop": the pages that state a class list at all (11,448 on 2026-12-14).
+  assertCorpusFloor(classed, 11448, 'pages with a class list')
   // The measured token inventory: 16 codes + ALL/All + NONE/None + except + two annotations —
   // plus `War`, the one Title Case class code the 2026-08-22 rescrape added (the case fold
   // already normalizes it; it is listed so the inventory stays a census and not a guess).
   // Case is folded here as the table folds it, so `War` and `All` are the codes they spell.
   // `RND`: Bracers of Erollisi's typo for RNG (2026-10-10 delta), folded by CLASS_RENAMES.
-  const known = new Set<string>([...CLASS_ABBRS, 'ALL', 'NONE', 'EXCEPT', '(35)', '(48)', 'RND'])
+  // `BERBR>`: Coif of Wrath's broken `BER<br>` (2026-12-17 delta), folded the same way.
+  // `BNRD`: Swamp Leather Mask's typo for BRD (2026-12-18 delta), folded the same way.
+  const known = new Set<string>([...CLASS_ABBRS, 'ALL', 'NONE', 'EXCEPT', '(35)', '(48)', 'RND', 'BERBR>', 'BNRD'])
+  assert.ok(normalizeClasses(['WAR', 'BNRD']).includes('BRD'), 'BNRD is read as BRD')
   const stray = [...seen].filter((t) => !known.has(t.toUpperCase()))
   assert.deepEqual(stray, [], 'corpus class token outside the measured set')
 })

@@ -20,13 +20,10 @@
 // already explains - and the view, not this bar, is where the seed comes from.
 
 import type { JSX } from 'react'
-import { Chip, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import ChipMultiSelect from '../../components/ChipMultiSelect'
+import { MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { moteGradeCap, type ZoneGoal } from '@shared/zoneAdvice'
-import type { ZoneFit } from '@shared/zoneLevels'
-import { FIT, FIT_ORDER, GOALS, GOAL_ORDER } from './zoneAdviceUi'
-import { EraWarning } from '../../components/EraWarning'
-import { currentEraLabel } from '@shared/eraScope'
+import { GOALS, GOAL_ORDER } from './zoneAdviceUi'
+import { EraFilterChip } from '../../components/EraFilterChip'
 
 /** Everything the bar edits, as one object so the view holds one state and the bar one prop. */
 export interface AdviceQuery {
@@ -34,37 +31,24 @@ export interface AdviceQuery {
   level: string
   goal: ZoneGoal
   search: string
-  /** the fits kept; empty means every fit the goal admits */
-  fits: ReadonlySet<ZoneFit>
-  /** only zones EQ Legends has now - the Closest-port card's switch, shared (owner, 2026-09-14) */
-  eraOnly: boolean
 }
 
-export const DEFAULT_QUERY: AdviceQuery = { level: '', goal: 'exp', search: '', fits: new Set(), eraOnly: true }
-
-const TINY = { height: 18, fontSize: 10, '& .MuiChip-label': { px: 0.6 } } as const
-
-/** The fit picker speaks in the words a row wears; these fold a picked word back to its fit. */
-const FIT_WORDS: readonly string[] = FIT_ORDER.map((f) => FIT[f].label)
-function fitsFromWords(words: readonly string[]): Set<ZoneFit> {
-  const out = new Set<ZoneFit>()
-  for (const fit of FIT_ORDER) if (words.includes(FIT[fit].label)) out.add(fit)
-  return out
-}
+export const DEFAULT_QUERY: AdviceQuery = { level: '', goal: 'exp', search: '' }
 
 export default function MapZoneAdviceBar({
   query,
   onChange,
-  count
+  count,
+  levelCap
 }: {
   query: AdviceQuery
   onChange: (next: AdviceQuery) => void
   /** rows on screen after every filter, for the count at the right */
   count: number
+  /** the highest level the picker takes (today's cap) */
+  levelCap: number
 }): JSX.Element {
   const level = Number.parseInt(query.level, 10)
-  const pickedWords: string[] = []
-  for (const fit of FIT_ORDER) if (query.fits.has(fit)) pickedWords.push(FIT[fit].label)
   return (
     <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
       <TextField
@@ -72,8 +56,10 @@ export default function MapZoneAdviceBar({
         label="Level"
         value={query.level}
         onChange={(e) => {
-          onChange({ ...query, level: e.target.value.replace(/\D/g, '').slice(0, 2) })
+          const typed = e.target.value.replace(/\D/g, '').slice(0, 2)
+          onChange({ ...query, level: Number.parseInt(typed, 10) > levelCap ? String(levelCap) : typed })
         }}
+        title={`Up to ${String(levelCap)}, today's level cap`}
         slotProps={{ htmlInput: { 'data-testid': 'zone-advice-level', inputMode: 'numeric' } }}
         sx={{ width: 80 }}
       />
@@ -105,30 +91,9 @@ export default function MapZoneAdviceBar({
           </MenuItem>
         ))}
       </TextField>
-      <ChipMultiSelect
-        options={FIT_WORDS}
-        value={pickedWords}
-        onChange={(words) => {
-          onChange({ ...query, fits: fitsFromWords(words) })
-        }}
-        label="Fit"
-        placeholder="all"
-        minWidth={170}
-      />
-      {/* The Closest-port card's switch, same words and same stored key: lifting it here lifts it there. */}
-      <Chip
-        size="small"
-        label="Current era"
-        title={query.eraOnly ? `Only zones in ${currentEraLabel()} are listed. Click to lift.` : `Every zone the bestiary documents is listed, including ones outside ${currentEraLabel()}. Click to limit.`}
-        data-testid="zone-advice-era"
-        color={query.eraOnly ? 'primary' : 'default'}
-        variant={query.eraOnly ? 'filled' : 'outlined'}
-        onClick={() => {
-          onChange({ ...query, eraOnly: !query.eraOnly })
-        }}
-        sx={TINY}
-      />
-      <EraWarning />
+      {/* Zones of the expansions ticked; the base game may be unticked here (owner, 2026-12-09: "If only
+          one is toggled on, it will show zones only from that set"). */}
+      <EraFilterChip tab="advice" later={false} />
       {Number.isFinite(level) && level > 0 && query.goal !== 'wish' && (
         <Typography variant="caption" sx={{ color: 'text.disabled' }}>
           {`motes cap at grade ${String(moteGradeCap(level))}`}

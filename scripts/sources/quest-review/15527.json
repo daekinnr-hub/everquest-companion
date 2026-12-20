@@ -1,11 +1,9 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Henina Miller (\"Hail Henina Miller\")",
-    "the no-step fallback draws it: a step the rules lack: get Cleet Miller [Sack of Hay] (\"Get the Sack of Hay that Cleet Miller drops after he stands \")",
-    "the no-step fallback draws it: a step the rules lack: loot Scarecrow [Sack of Hay] (\"Loot a Sack of Hay from a Scarecrow (sometimes)\")",
-    "the no-step fallback draws it: a step the rules lack: give Henina Miller [Sack of Hay] (\"Give the Sack of Hay to Henina Miller\")",
-    "the hand-ins the fallback draws: hand-in Sack of Hay the rules lack"
+    "a hail to a known NPC: a step the rules lack: talk Henina Miller (\"Hail Henina Miller\")",
+    "where a handed item comes from: a step the rules lack: get Cleet Miller [Sack of Hay] (\"Get the Sack of Hay that Cleet Miller drops after he stands \")",
+    "where a handed item comes from: a step the rules lack: loot Scarecrow [Sack of Hay] (\"Loot a Sack of Hay from a Scarecrow (sometimes)\")"
   ],
   "models": [
     "haiku"
@@ -93,8 +91,8 @@
     ],
     "wikiFix": "Add a Checklist section: get a Sack of Hay from Cleet Miller's drop or a Scarecrow's loot, then give it to Henina Miller."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "1b253d9de6f3",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "830642ee2dd5",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

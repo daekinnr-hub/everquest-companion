@@ -30,6 +30,7 @@ import { MoreRows } from './meterBits'
 import { EntityRow } from './EntityRow'
 import { PetBar } from './PetBar'
 import { PetGroupRows } from './PetGroupRows'
+import { BothHead, panelBoth } from './BothCols'
 import { procAnnotationFor, procTagIndex } from './procRows'
 import type { Drill } from './dashboardData'
 import type { MeterPanel, OwnRow } from './petRows'
@@ -57,6 +58,7 @@ function EntityLanes({
   compact,
   maxRows,
   onMore,
+  both,
   setDrill
 }: {
   rows: OwnRow[]
@@ -67,6 +69,8 @@ function EntityLanes({
   compact?: boolean
   maxRows?: number
   onMore?: () => void
+  /** Both: the figures print as columns under one header line (BothCols.tsx). */
+  both: boolean
   setDrill: SetDrill
 }): React.JSX.Element {
   const tags = useMemo(() => procTagIndex(procs), [procs])
@@ -74,6 +78,7 @@ function EntityLanes({
   const hidden = rows.length - shown.length
   return (
     <Box>
+      {both && <BothHead />}
       {shown.map((r) =>
         r.kind === 'pet' ? (
           <PetBar
@@ -90,6 +95,7 @@ function EntityLanes({
             s={r.skill}
             activeSec={activeSec}
             compact={compact}
+            both={both}
             proc={procAnnotationFor(tags, r.skill.name)}
           />
         )
@@ -209,6 +215,9 @@ export function MeterRows({
   /** what level 1 says when there is nothing to rank. */
   empty?: string
 }): React.JSX.Element {
+  // Both prints each row's figures as columns under one header line (BothCols.tsx); never in the
+  // glance card, whose rows print the Fight figure alone.
+  const both = !compact && panelBoth(panel)
   // Level 2 is ONE source's flat ability list — one bar per ability, no category strip (JOS-113).
   // A stat-bearing ability's stats expand inline beneath its bar (EntityLanes → SkillBar).
   if (panel.level !== 1) {
@@ -224,6 +233,7 @@ export function MeterRows({
           compact={compact}
           maxRows={maxRows}
           onMore={onMore}
+          both={both}
           setDrill={setDrill}
         />
       </Box>
@@ -233,9 +243,10 @@ export function MeterRows({
   const hidden = panel.sources.length - shown.length
   if (shown.length === 0) return <QuietNote>{empty ?? 'No outgoing damage in this segment.'}</QuietNote>
   // The "With its owner" layout (petRows.groupedPanel): set only on the Combat tab's outgoing list.
-  if (panel.groups) return <PetGroupRows groups={panel.groups} setDrill={setDrill} />
+  if (panel.groups) return <PetGroupRows groups={panel.groups} both={both} setDrill={setDrill} />
   return (
     <>
+      {both && <BothHead />}
       {shown.map((e, i) => (
         <EntityRow
           key={e.id}

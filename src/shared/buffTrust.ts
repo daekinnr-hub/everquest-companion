@@ -246,31 +246,3 @@ export function setUnknownSource(prefs: BuffTrustPrefs, unknownSource: boolean):
 export function applyCardWrite(stored: BuffTrustPrefs, sent: unknown): BuffTrustPrefs {
   return { ...normalizeBuffTrustPrefs(sent), durations: stored.durations, unknownSource: stored.unknownSource }
 }
-
-/**
- * The gate itself: may a cast line by `casterName` anchor a landing?
- *
- * `undefined` (or the self sentinel) is the player and is always allowed. Anyone else must be on
- * the list — there is no "in my group" shortcut, because the roster changes without the user
- * choosing it and this preference is a choice.
- */
-export function casterTrusted(prefs: BuffTrustPrefs, casterName: string | undefined): boolean {
-  if (casterName === undefined) return true
-  const key = casterKey(casterName)
-  if (key === SELF_CASTER || key === 'you') return true
-  return prefs.externals.some((n) => casterKey(n) === key)
-}
-
-/**
- * THE LEARNER'S KEY (ruling 4): one rank-stripped spell line, one caster. Kept here rather than in
- * the stats store so the two halves of the model — the buff instances and the crowd-control holds
- * — cannot end up computing it differently, which is precisely how the two systems this ticket
- * unifies drifted apart in the first place.
- *
- * The separator is a `|`, which no spell line and no EQ name contains. (An earlier instance key in
- * this repo used a raw NUL for the same reason; a NUL in a source file makes git treat it as
- * binary, so it is spelled `String.fromCharCode(0)` there and simply avoided here.)
- */
-export function learnKey(lineKey: string, caster: string): string {
-  return `${lineKey}|${caster}`
-}

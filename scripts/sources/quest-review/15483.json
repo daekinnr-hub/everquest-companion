@@ -19,16 +19,15 @@
     ],
     "steps": [
       {
-        "id": "da887840",
+        "id": "b2e6a946",
         "kind": "talk",
         "npc": "Eolorn J`Axx",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Sealed Letter"
         ],
         "say": "I will retrieve the chest.",
-        "text": "Accept the chest run from Eolorn J`Axx and take the Sealed Letter",
+        "text": "Say \"I will retrieve the chest.\" to Eolorn J`Axx",
         "zone": "Neriak Third Gate"
       },
       {
@@ -223,8 +222,8 @@
     "wikiFix": "Name the possible reward items on the final turn-in line and give the hour Giz leaves (the 'AM' in the time window)."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "ff74be5d8460",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "0291d7582888",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

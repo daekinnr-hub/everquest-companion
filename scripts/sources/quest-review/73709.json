@@ -1,0 +1,661 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku"
+  ],
+  "note": "Test 5 collect line ends with a stray '??' after Swamp of No Hope; read as the zone with no other meaning. Test 1 Leech Husks may come from Cabilis Sewers or Swamp of No Hope; the step names Cabilis, the start zone, and the other is in its note. Test 2 Scarab Carapace names no mob, only 'beetles'; no npc given. Test 3 names no zone for the goblin watchers, only 'just outside our gates'; zone left out. Pre-Quest Faction says to do Trooper Mozo's bone chips quest first only if you need Beastlord Guild faction; conditional, so not in prereqQuests. Receipt lines under each Faction heading are tied to that test's hand-in step (the page gives no other step for them).",
+  "override": {
+    "handIns": [
+      {
+        "count": 4,
+        "item": "Leech Husk"
+      },
+      {
+        "count": 3,
+        "item": "Spiderling Silk"
+      },
+      {
+        "item": "Scarab Carapace"
+      },
+      {
+        "count": 4,
+        "item": "Watcher Signal Torch"
+      },
+      {
+        "count": 2,
+        "item": "Goblin Hunter Javelin"
+      },
+      {
+        "count": 2,
+        "item": "Sarnak Broodling Fang"
+      },
+      {
+        "count": 4,
+        "item": "Froglok Tuk Buckler"
+      }
+    ],
+    "steps": [
+      {
+        "id": "a64c74a2",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 0,
+        "part": "Test 1 - Patriarch Bracer",
+        "say": "Hail, Prime Patriarch Vuzx",
+        "text": "Hail Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "03ae8abd",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 1,
+        "part": "Test 1 - Patriarch Bracer",
+        "say": "I want to develop my powers",
+        "text": "Say that you want to develop your powers",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "02330397",
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Leech Husk"
+          }
+        ],
+        "note": "in Cabilis Sewers or Swamp of No Hope",
+        "npc": "a swamp leech",
+        "order": 2,
+        "part": "Test 1 - Patriarch Bracer",
+        "text": "Collect Leech Husks from swamp leeches",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Leech Husk"
+          }
+        ],
+        "id": "72d476b0",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 3,
+        "part": "Test 1 - Patriarch Bracer",
+        "receives": [
+          "Patriarch's Bracer"
+        ],
+        "text": "Hand 4 Leech Husks to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "0bed19da",
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 3,
+            "item": "Spiderling Silk"
+          }
+        ],
+        "npc": "a spiderling",
+        "order": 4,
+        "part": "Test 2 - Patriarch's Cap",
+        "text": "Collect Spiderling Silks from a spiderling",
+        "zone": "Field of Bone"
+      },
+      {
+        "id": "dcc502e2",
+        "kind": "loot",
+        "needs": [
+          {
+            "item": "Scarab Carapace"
+          }
+        ],
+        "note": "such as the ones in the Field of Bone",
+        "order": 5,
+        "part": "Test 2 - Patriarch's Cap",
+        "text": "Collect a Scarab Carapace from beetles",
+        "zone": "Field of Bone"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 3,
+            "item": "Spiderling Silk"
+          },
+          {
+            "item": "Scarab Carapace"
+          }
+        ],
+        "id": "dd2180f9",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 6,
+        "part": "Test 2 - Patriarch's Cap",
+        "receives": [
+          "Patriarch's Cap"
+        ],
+        "text": "Hand 3 Spiderling Silks and a Scarab Carapace to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "1b757991",
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Watcher Signal Torch"
+          }
+        ],
+        "note": "prowling just outside our gates",
+        "npc": "a goblin watcher",
+        "order": 7,
+        "part": "Test 3 - Patriarch's Leggings",
+        "text": "Collect Watcher Signal Torches from a goblin watcher"
+      },
+      {
+        "factions": [
+          {
+            "amount": 8,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Watcher Signal Torch"
+          }
+        ],
+        "id": "c702b252",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 8,
+        "part": "Test 3 - Patriarch's Leggings",
+        "receives": [
+          "Patriarch's Leggings"
+        ],
+        "text": "Hand 4 Watcher Signal Torches to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "db743130",
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 2,
+            "item": "Goblin Hunter Javelin"
+          }
+        ],
+        "note": "Both of these spawn near Cabilis",
+        "npc": "a goblin hunter",
+        "order": 9,
+        "part": "Test 4 - Patriarch's Claw",
+        "text": "Collect Goblin Hunter Javelins from a goblin hunter",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "id": "dccc43c9",
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 2,
+            "item": "Sarnak Broodling Fang"
+          }
+        ],
+        "note": "The broodlings are pretty rare and only about 1 out of 6 or so drops a fang",
+        "npc": "a Sarnak broodling",
+        "order": 10,
+        "part": "Test 4 - Patriarch's Claw",
+        "text": "Collect Sarnak Broodling Fangs from a Sarnak broodling",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 2,
+            "item": "Goblin Hunter Javelin"
+          },
+          {
+            "count": 2,
+            "item": "Sarnak Broodling Fang"
+          }
+        ],
+        "id": "42a456b7",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 11,
+        "part": "Test 4 - Patriarch's Claw",
+        "receives": [
+          "Patriarch's Claw"
+        ],
+        "text": "Hand 2 Goblin Hunter Javelins and 2 Sarnak Broodling Fangs to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "f1343407",
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Froglok Tuk Buckler"
+          }
+        ],
+        "npc": "a froglok tuk warrior (Swamp of No Hope)",
+        "order": 12,
+        "part": "Test 5 - Patriarch's Leather",
+        "text": "Collect Froglok Tuk Bucklers from a froglok tuk warrior",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Froglok Tuk Buckler"
+          }
+        ],
+        "id": "6e108b37",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 13,
+        "part": "Test 5 - Patriarch's Leather",
+        "receives": [
+          "Patriarch's Leather"
+        ],
+        "text": "Hand 4 Froglok Tuk Bucklers to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "1f29d9d8",
+        "kind": "other",
+        "note": "If you need to get faction with the Beastlord Guild",
+        "order": 14,
+        "part": "Pre-Quest Faction",
+        "role": "advice",
+        "text": "Do Trooper Mozo's bone chips quest"
+      }
+    ]
+  },
+  "page": "Beastlord Patriarch Tests",
+  "pageRev": 202880,
+  "pageid": 73709,
+  "reading": {
+    "factionGates": [],
+    "handIns": [
+      {
+        "count": 4,
+        "item": "Leech Husk"
+      },
+      {
+        "count": 3,
+        "item": "Spiderling Silk"
+      },
+      {
+        "item": "Scarab Carapace"
+      },
+      {
+        "count": 4,
+        "item": "Watcher Signal Torch"
+      },
+      {
+        "count": 2,
+        "item": "Goblin Hunter Javelin"
+      },
+      {
+        "count": 2,
+        "item": "Sarnak Broodling Fang"
+      },
+      {
+        "count": 4,
+        "item": "Froglok Tuk Buckler"
+      }
+    ],
+    "page": "Beastlord Patriarch Tests",
+    "pageRev": 202880,
+    "prereqQuests": [],
+    "problems": [
+      "Test 5 collect line ends with a stray '??' after Swamp of No Hope; read as the zone with no other meaning.",
+      "Test 1 Leech Husks may come from Cabilis Sewers or Swamp of No Hope; the step names Cabilis, the start zone, and the other is in its note.",
+      "Test 2 Scarab Carapace names no mob, only 'beetles'; no npc given.",
+      "Test 3 names no zone for the goblin watchers, only 'just outside our gates'; zone left out.",
+      "Pre-Quest Faction says to do Trooper Mozo's bone chips quest first only if you need Beastlord Guild faction; conditional, so not in prereqQuests.",
+      "Receipt lines under each Faction heading are tied to that test's hand-in step (the page gives no other step for them)."
+    ],
+    "steps": [
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 1 - Patriarch Bracer",
+        "say": "Hail, Prime Patriarch Vuzx",
+        "text": "Hail Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 1 - Patriarch Bracer",
+        "say": "I want to develop my powers",
+        "text": "Say that you want to develop your powers",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Leech Husk"
+          }
+        ],
+        "note": "in Cabilis Sewers or Swamp of No Hope",
+        "npc": "a swamp leech",
+        "part": "Test 1 - Patriarch Bracer",
+        "text": "Collect Leech Husks from swamp leeches",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Leech Husk"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 1 - Patriarch Bracer",
+        "receives": [
+          "Patriarch's Bracer"
+        ],
+        "text": "Hand 4 Leech Husks to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 3,
+            "item": "Spiderling Silk"
+          }
+        ],
+        "npc": "a spiderling",
+        "part": "Test 2 - Patriarch's Cap",
+        "text": "Collect Spiderling Silks from a spiderling",
+        "zone": "Field of Bone"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "item": "Scarab Carapace"
+          }
+        ],
+        "note": "such as the ones in the Field of Bone",
+        "part": "Test 2 - Patriarch's Cap",
+        "text": "Collect a Scarab Carapace from beetles",
+        "zone": "Field of Bone"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 3,
+            "item": "Spiderling Silk"
+          },
+          {
+            "item": "Scarab Carapace"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 2 - Patriarch's Cap",
+        "receives": [
+          "Patriarch's Cap"
+        ],
+        "text": "Hand 3 Spiderling Silks and a Scarab Carapace to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Watcher Signal Torch"
+          }
+        ],
+        "note": "prowling just outside our gates",
+        "npc": "a goblin watcher",
+        "part": "Test 3 - Patriarch's Leggings",
+        "text": "Collect Watcher Signal Torches from a goblin watcher"
+      },
+      {
+        "factions": [
+          {
+            "amount": 8,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Watcher Signal Torch"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 3 - Patriarch's Leggings",
+        "receives": [
+          "Patriarch's Leggings"
+        ],
+        "text": "Hand 4 Watcher Signal Torches to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 2,
+            "item": "Goblin Hunter Javelin"
+          }
+        ],
+        "note": "Both of these spawn near Cabilis",
+        "npc": "a goblin hunter",
+        "part": "Test 4 - Patriarch's Claw",
+        "text": "Collect Goblin Hunter Javelins from a goblin hunter",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 2,
+            "item": "Sarnak Broodling Fang"
+          }
+        ],
+        "note": "The broodlings are pretty rare and only about 1 out of 6 or so drops a fang",
+        "npc": "a Sarnak broodling",
+        "part": "Test 4 - Patriarch's Claw",
+        "text": "Collect Sarnak Broodling Fangs from a Sarnak broodling",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 2,
+            "item": "Goblin Hunter Javelin"
+          },
+          {
+            "count": 2,
+            "item": "Sarnak Broodling Fang"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 4 - Patriarch's Claw",
+        "receives": [
+          "Patriarch's Claw"
+        ],
+        "text": "Hand 2 Goblin Hunter Javelins and 2 Sarnak Broodling Fangs to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "loot",
+        "needs": [
+          {
+            "count": 4,
+            "item": "Froglok Tuk Buckler"
+          }
+        ],
+        "npc": "a froglok tuk warrior (Swamp of No Hope)",
+        "part": "Test 5 - Patriarch's Leather",
+        "text": "Collect Froglok Tuk Bucklers from a froglok tuk warrior",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Froglok Tuk Buckler"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Test 5 - Patriarch's Leather",
+        "receives": [
+          "Patriarch's Leather"
+        ],
+        "text": "Hand 4 Froglok Tuk Bucklers to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "other",
+        "note": "If you need to get faction with the Beastlord Guild",
+        "part": "Pre-Quest Faction",
+        "role": "advice",
+        "text": "Do Trooper Mozo's bone chips quest"
+      }
+    ],
+    "wikiFix": "Remove the stray '??' after [[Swamp of No Hope]] in Test 5, and name the zone where the goblin watchers spawn in Test 3."
+  },
+  "reason": "prose",
+  "reviewedAt": "2026-12-18",
+  "rulesHash": "a96a2e9c25cc",
+  "signals": [
+    "unaccountedItems",
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": [
+      "npc \"a froglok tuk warrior (Swamp of No Hope)\": not in our data"
+    ]
+  },
+  "verdict": "override",
+  "wikiFix": "Remove the stray '??' after [[Swamp of No Hope]] in Test 5, and name the zone where the goblin watchers spawn in Test 3."
+}

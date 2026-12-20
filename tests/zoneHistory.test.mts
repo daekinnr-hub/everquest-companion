@@ -169,6 +169,30 @@ test('fragments: the Leveling zone table gains a Frags/hr column', async () => {
   assert.equal(rows.find((r) => r.zone === 'Befallen')?.motesPerHour, '1.00')
 })
 
+// A destroy rides the loot lane (`You successfully destroyed 3 Fragment of ...`) with the zone it
+// happened in, but it is no drop: the zone's motes and fragments leave it out (lootDisposition.ts).
+test('a destroyed stack of motes or fragments is not counted as a drop in its zone, nor as looted', async () => {
+  const { zoneExtras } = await import('../src/shared/zoneHistory')
+  const s = snap()
+  const range = { t0: T0, t1: T0 + 3 * HOUR }
+  const loot: LootEvent[] = [
+    ...FRAG_LOOT,
+    { ts: T0 + 40 * MIN, item: 'Mote of Lesser Potential', zone: 'Befallen', count: 6, disposition: 'destroyed' as const },
+    { ts: T0 + 50 * MIN, item: 'Fragment of Major Potential', zone: 'Befallen', count: 3, disposition: 'destroyed' as const }
+  ].sort((a, b) => a.ts - b.ts)
+  const extras = zoneExtras(s, loot, range)
+  assert.equal(extras.get('befallen')?.motes, 2)
+  assert.equal(extras.get('befallen')?.fragments, 4)
+  const b = byZone(zoneHistory({ snap: s, loot, level: 21 })).Befallen
+  assert.equal(b.motes, 2)
+  assert.equal(b.fragments, 4)
+  // …and the Zone & loot overlay's looted count (zoneLootStats.ts lootCounts) leaves it out too.
+  const { lootCounts } = await import('../src/shared/zoneLootStats')
+  const counts = lootCounts(loot)
+  assert.equal(counts.get('mote of lesser potential'), 2)
+  assert.equal(counts.get('fragment of major potential'), 3)
+})
+
 // Owner, 2026-11-29: "if i get 4 at once, that's 4, not 1, it needs to correctly identify how many
 // are looted". A mote loot line counts its stack (`You looted 4 Mote of …`), as fragments do.
 const STACK_LOOT: LootEvent[] = LOOT.map((e) => (e.zone === 'The Feerrott' ? { ...e, count: 4 } : e))

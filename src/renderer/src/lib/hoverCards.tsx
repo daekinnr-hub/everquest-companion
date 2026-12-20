@@ -17,10 +17,10 @@
 // not exist shows the con facts and "no wiki page" — never an empty drop table dressed up as
 // "drops nothing".
 
-import { type JSX, useEffect, useState } from 'react'
-import type { FeedConsider, MobKnowledge } from '@shared/types'
+import { type JSX, type ReactNode, useEffect, useState } from 'react'
+import type { FeedConsider, MobKnowledge, MobSeenDrop } from '@shared/types'
 import { CONSIDER_FACTION_COLOR, CONSIDER_FACTION_LABEL, considerDifficultyShort } from '@shared/logEvents'
-import { splitMobDrops } from '@shared/mobDrops'
+import { hideMobDrops, splitMobDrops, tiersText, type MobSeenTierDrop } from '@shared/mobDrops'
 import { questWikiUrl } from '@shared/wiki'
 
 /** Card palette — the same semantics as EQ_ITEM_COLORS, respelled here so importing it
@@ -29,6 +29,8 @@ export const CARD_TEXT = '#e9eaf2'
 export const CARD_LABEL = '#a8b0c6'
 export const CARD_ITEM = '#5fe08a'
 export const CARD_MONO = '"Consolas","Courier New",monospace'
+/** The mob card's ground; a line drawn under a card (the pinned card's help) takes it too, so it never mixes with the map. */
+export const CARD_BG = 'rgba(15,16,23,0.98)'
 /** Your own history corroborating a listed drop. */
 const CARD_MINE = '#7fd8a0'
 
@@ -149,34 +151,114 @@ function PageLevelZone({ data }: { data: MobKnowledge | null }): JSX.Element | n
   )
 }
 
+/**
+ * HOW A DROP'S NAME IS DRAWN, and how many before "+N more". The card's own default is the overlay's: plain green text,
+ * six rows. The Maps tab's mob card (2026-12-14) passes the app's item card anchor and its marks for the character,
+ * and a pinned card lists them all: the MUI half stays on the caller's side of this file (the MUI-free law above).
+ */
+export interface MobCardDrops {
+  render?: (item: string) => ReactNode
+  /** The item's icon, drawn before its name on every drop line (the main window's ItemIcon; owner, 2026-12-15: every list
+   *  that names an item shows its icon). Absent (the overlays): no icon, the card stays MUI-free. */
+  icon?: (item: string) => ReactNode
+  max?: number
+  /** Your loot of this mob as the surface counts it, in place of the lookup's (the Maps tab's Raid / Normal view counts
+   *  only the copies looted in that place, 2026-12-15). Absent: the lookup's, every place. */
+  seen?: readonly MobSeenDrop[]
+  /** Drops the surface leaves off both lists (the Maps tab's "Hide junk"), counted on a line of their own: `word` names
+   *  them ("junk"), `title` says the rule, `onShow` (a card that takes the pointer) turns the rule off from a "Show". */
+  hide?: { test: (item: string) => boolean; word: string; title: string; onShow?: () => void }
+  /** List the page's common loot (`dropsCommon`) in a section of its own, this many rows before "+N common loot"
+   *  (the Maps tab, owner 2026-12-15). Absent: the card draws none, and splits its drops as it always did. */
+  common?: number
+}
+
 /** THE DROP TABLE (definitive), with your own counts riding on the matching rows. */
-function WikiDrops({ wiki }: { wiki: ReturnType<typeof splitMobDrops>['wiki'] }): JSX.Element | null {
+function WikiDrops({ wiki, drops }: { wiki: ReturnType<typeof splitMobDrops>['wiki']; drops?: MobCardDrops }): JSX.Element | null {
   if (wiki.length === 0) return null
+  const max = drops?.max ?? MAX_DROPS
   return (
     <CardSection label="Drops:">
-      {wiki.slice(0, MAX_DROPS).map((d) => (
-        <div key={d.item} style={TEXT_STYLE}>
-          <span style={{ color: CARD_ITEM }}>{d.item}</span>
-          {d.rarity !== undefined && <span style={{ color: CARD_LABEL }}> · {d.rarity}</span>}
-          {d.seenCount !== undefined && (
-            <span style={{ color: CARD_MINE }}> · seen {d.seenCount}×</span>
-          )}
-        </div>
-      ))}
-      <MoreLine total={wiki.length} shown={MAX_DROPS} />
+      <DropRows rows={wiki.slice(0, max)} drops={drops} testId="mob-card-drop" />
+      <MoreLine total={wiki.length} shown={max} />
     </CardSection>
   )
 }
 
+/** COMMON LOOT (the page's `|common_loot`, a shared table, often ultra rare): its own short list, then "+N common loot". */
+function CommonDrops({ common, drops }: { common: ReturnType<typeof splitMobDrops>['common']; drops?: MobCardDrops }): JSX.Element | null {
+  const max = drops?.common
+  if (common.length === 0 || max === undefined) return null
+  return (
+    <CardSection label="Common loot:">
+      <DropRows rows={common.slice(0, max)} drops={drops} testId="mob-card-common" />
+      {common.length > max && <div data-testid="mob-card-common-more" style={LABEL_STYLE}>{`+${String(common.length - max)} common loot`}</div>}
+    </CardSection>
+  )
+}
+
+/** A table's rows: the name (the caller's drawing or plain green), the page's rarity, your count and the tiers you saw. */
+function DropRows({ rows, drops, testId }: { rows: ReturnType<typeof splitMobDrops>['wiki']; drops?: MobCardDrops; testId: string }): JSX.Element {
+  return (
+    <>
+      {rows.map((d) => (
+        <div key={d.item} style={TEXT_STYLE} data-testid={testId}>
+          {drops?.icon?.(d.item)}
+          {drops?.render === undefined ? <span style={{ color: CARD_ITEM }}>{d.item}</span> : drops.render(d.item)}
+          {d.rarity !== undefined && <span style={{ color: CARD_LABEL }}> · {d.rarity}</span>}
+          {d.seenCount !== undefined && (
+            <span style={{ color: CARD_MINE }}> · seen {d.seenCount}×</span>
+          )}
+          {/* The tiers you looted count in "seen" above (shared/mobDrops.ts); which ones, after it. */}
+          {d.tiers !== undefined && <span data-testid="mob-card-drop-tiers" style={{ color: CARD_LABEL }}> · {tiersText(d.tiers)}</span>}
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** The card's two lists: the lookup's (or the surface's own `seen`), less what the surface hides. */
+function cardDrops(data: MobKnowledge | null, drops: MobCardDrops | undefined): ReturnType<typeof hideMobDrops> {
+  const common = { common: drops?.common !== undefined }
+  const split = splitMobDrops(drops?.seen === undefined ? data : { dropsWiki: data?.dropsWiki ?? [], dropsCommon: data?.dropsCommon ?? [], dropsSeen: [...drops.seen] }, common)
+  return hideMobDrops(split, drops?.hide?.test)
+}
+
+/** "2 hidden: junk · Show" under the lists, its hover the rule; nothing when the surface hid nothing. The Show is drawn
+ *  only when the surface gives one (nothing is hidden without a way back; a quick card takes no pointer, and its
+ *  surface's own switch is on screen beside it). */
+function HiddenDrops({ hidden, hide }: { hidden: number; hide: MobCardDrops['hide'] }): JSX.Element | null {
+  if (hidden === 0 || hide === undefined) return null
+  const { onShow } = hide
+  return (
+    <div data-testid="mob-card-hidden" title={hide.title} style={{ ...LABEL_STYLE, marginTop: 4 }}>
+      {`${String(hidden)} hidden: ${hide.word}`}
+      {onShow !== undefined && (
+        <>
+          {' · '}
+          <button type="button" data-testid="mob-card-hidden-show" onClick={onShow} style={SHOW_STYLE}>
+            Show
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** The card's "Show": a link-looking button in the card's own type. */
+const SHOW_STYLE = { all: 'unset', cursor: 'pointer', color: CARD_TEXT, textDecoration: 'underline' } as const
+
 /** Evidence the page doesn't carry — secondary by construction. */
-function ExtraSeenDrops({ extraSeen }: { extraSeen: { item: string; count: number }[] }): JSX.Element | null {
+function ExtraSeenDrops({ extraSeen, icon }: { extraSeen: readonly MobSeenTierDrop[]; icon?: MobCardDrops['icon'] }): JSX.Element | null {
   if (extraSeen.length === 0) return null
   return (
     <CardSection label="Also looted by you:">
       {extraSeen.slice(0, MAX_DROPS).map((d) => (
         <div key={d.item} style={TEXT_STYLE}>
+          {icon?.(d.item)}
           <span style={{ color: CARD_ITEM }}>{d.item}</span>
           <span style={{ color: CARD_LABEL }}> ×{d.count}</span>
+          {d.tiers !== undefined && <span style={{ color: CARD_LABEL }}> · {tiersText(d.tiers)}</span>}
         </div>
       ))}
       <MoreLine total={extraSeen.length} shown={MAX_DROPS} />
@@ -296,16 +378,22 @@ export function MobCard({
   mob,
   con,
   note,
+  notes,
+  drops,
   lookup
 }: {
   mob: string
   con?: FeedConsider
   /** A block this surface knows and the page does not — see `MobCardNote`. */
   note?: MobCardNote
+  /** More such blocks, after `note` (the Maps tab's spawn points and resists). */
+  notes?: readonly MobCardNote[]
+  /** How the drop names are drawn and how many (`MobCardDrops`); absent: the overlay's plain six. */
+  drops?: MobCardDrops
   lookup: MobLookup
 }): JSX.Element {
   const { data, loading } = useMobKnowledge(mob, lookup)
-  const { wiki, extraSeen } = splitMobDrops(data)
+  const { wiki, common, extraSeen, hidden } = cardDrops(data, drops)
   const quests = data?.quests ?? []
   const factionColor = con ? CONSIDER_FACTION_COLOR[con.faction] : CARD_TEXT
 
@@ -314,7 +402,7 @@ export function MobCard({
       data-testid="mob-hover-card"
       data-mob={mob}
       style={{
-        background: 'rgba(15,16,23,0.98)',
+        background: CARD_BG,
         border: `1px solid ${factionColor}`,
         borderRadius: 6,
         padding: 8,
@@ -332,25 +420,27 @@ export function MobCard({
 
       {/* The surface's own subject first (a respawn row's clock), then: 1. the definitive drop
           table, 2. evidence the page doesn't carry, 3. quest mentions. */}
-      {note && (
-        <CardSection label={note.label}>
+      {[...(note ? [note] : []), ...(notes ?? [])].map((n) => (
+        <CardSection key={n.label} label={n.label}>
           <div data-testid="mob-card-note" style={TEXT_STYLE}>
-            {note.text}
+            {n.text}
           </div>
           {/* ROUND 9: the lists the sentence above summarises — every gap the fold measured, and
               what the wiki said. Dimmer than the sentence, because they are its working. */}
-          {(note.lines ?? []).map((line) => (
+          {(n.lines ?? []).map((line) => (
             <div key={line} data-testid="mob-card-note-line" style={LABEL_STYLE}>
               {line}
             </div>
           ))}
         </CardSection>
-      )}
-      <WikiDrops wiki={wiki} />
-      <ExtraSeenDrops extraSeen={extraSeen} />
+      ))}
+      <WikiDrops wiki={wiki} drops={drops} />
+      <CommonDrops common={common} drops={drops} />
+      <ExtraSeenDrops extraSeen={extraSeen} icon={drops?.icon} />
+      <HiddenDrops hidden={hidden} hide={drops?.hide} />
       <MobQuests quests={quests} />
 
-      <MobCardFooter data={data} loading={loading} wikiCount={wiki.length} />
+      <MobCardFooter data={data} loading={loading} wikiCount={wiki.length + common.length} />
     </div>
   )
 }

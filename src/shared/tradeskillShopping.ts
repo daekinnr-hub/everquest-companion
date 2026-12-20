@@ -11,6 +11,7 @@
 //   price and there is no total: the list names what has none.
 // - The copied text is plain text, one material per line.
 
+import type { EraAsk } from './eraView'
 import type { ItemSource } from './itemSources'
 import { materialDrops, type BookRecipe, type BookSpell, type MaterialDrops } from './tradeskillBook'
 import { locatedSource, type GuideSource } from './tradeskillGuide'
@@ -22,7 +23,7 @@ export interface ShoppingFacts extends MaterialFacts {
   /** A material's drop sources, by its key: the Loot page's own join, handed in by the screen. */
   drops: (key: string) => readonly ItemSource[]
   /** The Current era setting: out-of-era mobs are left out of a material's drops and counted. */
-  eraOnly: boolean
+  eraOnly: EraAsk
 }
 
 /** Where a material comes from, as the strongest fact the data has for it. */
@@ -202,7 +203,7 @@ export function totalText(list: ShoppingList): string {
  */
 export function haveFromText(dumped: string | null, logInUse: boolean): string {
   if (dumped === null) return logInUse ? 'Have is the depot count your log last stated, for the materials it names.' : ''
-  return `Have is from your inventory dump of ${dumped}.${logInUse ? ' Where your log states a newer depot count for a material, that count is used.' : ''}`
+  return `Have is from your inventory dump of ${dumped}.${logInUse ? ' Where your log states a newer depot count for a material, it replaces the dump\'s depot count and bags and bank stay the dump\'s.' : ''}`
 }
 
 export const HAVE_UNKNOWN_TEXT = 'A blank Have is not known: there is no inventory dump to count it from, so its To buy is the full need.'

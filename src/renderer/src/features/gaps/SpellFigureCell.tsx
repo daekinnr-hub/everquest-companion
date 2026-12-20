@@ -10,8 +10,6 @@ import { wikiPageUrl } from '@shared/wiki'
 
 /** The Zone column's header on the Spell figures tab. */
 export const ZONE_LABEL_FIGURES = 'Wiki → game'
-/** The column widths that tab changes: the Zone column takes the room of First and Last, empty on its rows. */
-export const FIGURE_WIDTHS: Readonly<Partial<Record<string, number | string>>> = { zone: '24%', first: 48, last: 48 }
 
 const CLIP = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
 

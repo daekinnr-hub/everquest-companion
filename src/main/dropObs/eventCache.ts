@@ -78,7 +78,7 @@ function samePlayers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 
 /** Everything an event reads of its context, besides the clock (checked through the stamps). */
 function sameContext(a: EventContext, b: EventContext): boolean {
-  return a.server === b.server && a.character === b.character && a.catalogVersion === b.catalogVersion && a.titles === b.titles && samePlayers(a.players, b.players)
+  return a.server === b.server && a.character === b.character && (a.names ?? []).join('\t') === (b.names ?? []).join('\t') && a.catalogVersion === b.catalogVersion && a.titles === b.titles && samePlayers(a.players, b.players)
 }
 
 /** The held build, when the new inputs only add rows to what it read (the header's list). */

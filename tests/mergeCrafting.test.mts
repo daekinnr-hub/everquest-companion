@@ -119,6 +119,16 @@ test('by-products add, and a row neither log saw one on carries no count', () =>
   assert.equal(merged(before, newer).items[0].byProducts, 1)
 })
 
+test('the newest five outcomes run on from the older log into the newer one', () => {
+  const older = { ...EMPTY, items: [item('Mead', { made: 3, failed: 1, recent: 'MMFM' }), item('Ale', { made: 1 })] }
+  const newer = { ...EMPTY, items: [item('Mead', { made: 1, failed: 1, recent: 'FM' }), item('Ale', { made: 1, recent: 'M' })] }
+  const rows = merged(older, newer).items
+  assert.equal(rows[0].recent, 'MFMFM')
+  // An older log folded before the outcomes were kept adds none.
+  assert.equal(rows[1].recent, 'M')
+  assert.equal('recent' in merged({ ...EMPTY, items: [item('Ale', { made: 1 })] }, { ...EMPTY, items: [item('Ale', { made: 1 })] }).items[0], false)
+})
+
 test('money adds, and the last price, merchant and zone are the newer purchase', () => {
   const out = merged(ARCHIVED, LIVE)
   assert.deepEqual(out.bought, [

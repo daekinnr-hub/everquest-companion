@@ -366,5 +366,5 @@ test('NOTHING FORECAST: no row states a chance, a count of turn-ins or a standin
   // The route's own lines name a forecast only to say none is shown.
   const unseen = buildFactionRoute(fixtureFacts(), ask({ level: null }))
   for (const line of [r.basis, unseen.notice, ...r.caveats, moreChangesLabel(3)]) assert.doesNotMatch(line, /%|\d+ (?:turn-ins|combines)|[–—]/, line)
-  assert.ok(r.caveats.some((c) => c.includes('no number of turn-ins or combines is shown')))
+  assert.ok(r.caveats.some((c) => c.includes('No forecast') && c.includes('fail chance unknown')))
 })

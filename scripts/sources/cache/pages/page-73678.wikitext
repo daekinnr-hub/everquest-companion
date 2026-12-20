@@ -1,0 +1,80 @@
+{{Kunark Era}}
+<div style="display: flex;">
+  <div style="flex: 1;">
+    <ul>
+    <li>Summoning Spell: [[Manifest Elements]]</li>
+    <li>Pet Type: Primal Elemental</li>
+    <li>Pet Classes: [[Monk]] / [[Rogue]] / [[Warrior]]</li>
+    <li>Pet Level: 50</li>
+    <li>Hit Points: 7178 (+1/tick)</li>
+    <li>Mana: 0 (+4/tick)</li>
+    </ul>
+  </div>
+  <div style="flex: 1;">
+  [[File:manifest_elements_summon.png|left|x175px]]
+  </div>
+</div>
+<div style="display: flex;">
+  <div style="flex: 1;">
+    <ul>
+    <li>Defensive Stats</li>
+       <ul>
+       <li>Mitigation: 294</li>
+       <li>Evasion: 467</li>
+       </ul>
+    </ul>
+    <ul>
+    <li>Offensive Stats</li>
+       <ul>
+       <li>Offense: 320</li>
+       <li>Accuracy: 318</li>
+       </ul>
+     </ul>
+  </div>
+  <div style="flex: 1;">
+    <ul><li>Strength: 195</li>
+    <li>Stamina: 195</li>
+    <li>Intelligence: 85</li>
+    <li>Wisdom: 85</li>
+    <li>Agility: 85</li>
+    <li>Dexterity: 200</li>
+    <li>Charisma: 25</li></ul>
+  </div>
+</div>
+==== Melee Attacks ====
+{| class="wikitable"
+!Damage
+!Delay
+!Bonus Damage
+!Dual Wield
+|-
+|31
+|28
+| +17
+| 71% 
+|-
+|}
+== Abilities ==
+* [[Skill_Backstab|Backstab]]
+* [[Skill_Bash|Bash]]
+* [[Skill_Block|Block]]
+* [[Skill_Cleave|Cleave]]
+* [[Skill_Dodge|Dodge]]
+* [[Skill_Double_Attack|Double Attack]]
+* [[Skill_Kick|Kick]]
+* [[Skill_Monk_Strike|Monk Strike]]
+* [[Skill_Parry|Parry]]
+* [[Skill_Riposte|Riposte]]
+* [[Skill_Taunt|Taunt]]
+
+== Spell List ==
+* [[Aura of Elemental Mastery|<span class='itemeff'>Aura of Elemental Mastery</span>]]
+* [[Elemental Mastery Blast|<span class='itemeff'>Elemental Mastery Blast</span>]]
+* [[Elemental Mastery Strike|<span class='itemeff'>Elemental Mastery Strike</span>]]
+== Focus Items ==
+
+== Notes ==
+* This is the Magician's Epic Pet - it combines all four elements.
+
+[[Category: Summoned Pet]]
+[[Category: Magician Pet]]

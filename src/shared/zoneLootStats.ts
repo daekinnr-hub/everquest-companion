@@ -3,7 +3,9 @@
 
 import type { ClassAbbr } from './classCombo'
 import { sourceItemKey } from './itemSources'
-import type { Tier, TierBoard, TierChip } from './planner/tierChips'
+import { isAcquisition } from './lootDisposition'
+import { laneOf, type ScoredChip, type Tier, type TierBoard } from './planner/tierChips'
+import type { ManaStat } from './planner/roleWeights'
 import { MANA_STAT } from './planner/tierWeights'
 import type { LootEvent } from './types'
 import { ZONE_LOOT_TIERS, type ZoneLootDrop, type ZoneLootStat } from './zoneLoot'
@@ -58,11 +60,12 @@ export function groupLooted(g: ZoneLootGroup, counts: ReadonlyMap<string, number
   return g.items.reduce((s, d) => s + (counts.get(d.key) ?? 0), 0)
 }
 
-/** How many times the player looted each item, by item key, from their own loot log. */
+/** How many times the player looted each item, by item key, from their own loot log. A destroy
+ *  rides the loot lane but was never looted, so it is not counted (lootDisposition.ts). */
 export function lootCounts(loot: readonly LootEvent[]): Map<string, number> {
   const out = new Map<string, number>()
   for (const e of loot) {
-    if (e.disposition === 'currency') continue
+    if (e.disposition === 'currency' || !isAcquisition(e)) continue
     const k = sourceItemKey(e.item)
     out.set(k, (out.get(k) ?? 0) + (e.count ?? 1))
   }
@@ -72,17 +75,30 @@ export function lootCounts(loot: readonly LootEvent[]): Map<string, number> {
 /** What the board needs to rank an item's stat: the class's mana stat and the resists split. */
 export interface TierLens {
   board: TierBoard
-  /** INT or WIS for a caster or hybrid (its mana); null for a class with no mana. */
-  manaStat: 'INT' | 'WIS' | null
+  /** The mana stat the picked classes cast from, as the BiS sheet counts it; empty when no picked class has mana. For
+   *  classes that cast from both (or none picked) only the character's higher one gives mana (owner, 2026-12-16;
+   *  `planner/manaStat.ts`): that one alone once a sheet has said which, both while it is not known. */
+  manaStats: readonly ManaStat[]
   split: boolean
 }
 
-/** The lens for a class list: the first class's mana stat. */
-export function tierLens(board: TierBoard, classes: readonly ClassAbbr[], split: boolean): TierLens {
-  return { board, manaStat: classes.map((c) => MANA_STAT[c]).find((s) => s !== undefined) ?? null, split }
+function manaStatsOf(classes: readonly ClassAbbr[]): readonly ManaStat[] {
+  if (classes.length === 0) return ['INT', 'WIS']
+  const out = new Set<ManaStat>()
+  for (const c of classes) {
+    const s = MANA_STAT[c]
+    if (s !== undefined) out.add(s)
+  }
+  return [...out]
 }
 
-const PLAIN: Readonly<Record<string, TierChip>> = {
+/** The lens for a class list; `higher` is the one of INT and WIS that gives the mana where the classes cast from both. */
+export function tierLens(board: TierBoard, classes: readonly ClassAbbr[], split: boolean, higher?: ManaStat): TierLens {
+  const casts = manaStatsOf(classes)
+  return { board, manaStats: casts.length > 1 && higher !== undefined ? [higher] : casts, split }
+}
+
+const PLAIN: Readonly<Record<string, ScoredChip>> = {
   AC: 'AC',
   HP: 'HP',
   STA: 'HP',
@@ -100,14 +116,14 @@ const PLAIN: Readonly<Record<string, TierChip>> = {
   'END REGEN': 'END_REGEN'
 }
 
-/** The board stat an item stat counts toward, or null when the board does not rank it. */
-export function statChip(key: string, lens: Pick<TierLens, 'manaStat' | 'split'>): TierChip | null {
+/** The board stat an item stat counts toward, or null when the board does not rank it: INT and WIS their own Mana chip, plain Mana the higher of the two. */
+export function statChip(key: string, lens: Pick<TierLens, 'manaStats' | 'split'>): ScoredChip | null {
   const k = key.trim().toUpperCase()
-  if (k === 'INT' || k === 'WIS') return lens.manaStat === k ? 'MANA' : null
+  if (k === 'INT' || k === 'WIS') return lens.manaStats.includes(k) ? `MANA_${k}` : null
   const sv = /^SV (FIRE|COLD|MAGIC|DISEASE|POISON|VOID)$/.exec(k)
   if (sv) {
     if (sv[1] === 'VOID') return 'SV_VOID'
-    return lens.split ? (`SV_${sv[1]}` as TierChip) : 'RESISTS'
+    return lens.split ? (`SV_${sv[1]}` as ScoredChip) : 'RESISTS'
   }
   return PLAIN[k] ?? null
 }
@@ -128,7 +144,7 @@ export function tieredStats(stats: readonly ZoneLootStat[], lens: TierLens, tier
   for (const s of stats) {
     const chip = statChip(s.key, lens)
     if (chip === null) continue
-    const tier = lens.board[chip] as Tier | undefined
+    const tier = laneOf(lens.board, chip) as Tier | undefined
     const rank = tierRank(tier)
     if (tier === undefined || tier === 'Off' || rank > tierMax) continue
     out.push({ ...s, tier })

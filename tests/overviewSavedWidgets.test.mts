@@ -44,6 +44,8 @@ test('respawn pick: read back safely; keys lowercased and kept once; rows clampe
   for (const raw of [undefined, null, 'x', {}]) assert.deepEqual(normalizeRespawnSavedPick(raw), defaultRespawnSavedPick())
   const s = normalizeRespawnSavedPick({ mobs: ['Gynok Moltor', 'gynok moltor', 7, '', '  a ghoul '], rows: 40, title: 9 })
   assert.deepEqual(s.mobs, ['gynok moltor', 'a ghoul'])
+  // A starred mob's pick saved as its log spelling reads as the row's key (2026-12-17).
+  assert.deepEqual(normalizeRespawnSavedPick({ mobs: ['*Deep', 'deep'] }).mobs, ['deep'])
   assert.equal(s.rows, 12)
   assert.equal(s.title, '')
 })

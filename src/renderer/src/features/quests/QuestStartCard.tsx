@@ -7,13 +7,14 @@ import { Box, Typography } from '@mui/material'
 import type { QuestEntry } from '@shared/types'
 import type { QuestDetail, QuestSayLine } from '@shared/quests/types'
 import type { NpcTalkRow } from '@shared/npcTalk'
-import { capList, questSayCommand, questStart } from '@shared/quests/questPageView'
+import { capList, questStart } from '@shared/quests/questPageView'
+import { questSayCommand, questSayTip } from '@shared/quests/questSay'
 import { copyText } from '../../lib/clipboard'
 import { CopyLoc } from '../../components/CopyLoc'
 import { questLocNumbers } from '@shared/quests/questPageView'
 import type { QuestTabData } from './questData'
 import { zoneBandFor, zoneShortFor, type QuestLinks } from './questPlaces'
-import { NameLink, QuestCard, QuestItemButton, bandText } from './questUi'
+import { bandText, NameLink, QuestCard, QuestItemButton, ZoneNameLink } from './questUi'
 
 const dim = { color: 'text.secondary', fontSize: 12 }
 
@@ -35,7 +36,7 @@ function Term({ label, children }: { label: string; children: ReactNode }): JSX.
 }
 
 /** One say line as a monospace chip; a click copies the game command. `heard`: the NPC's answer the log shows (a ✓). */
-export function SayChip({ line, heard }: { line: QuestSayLine; heard?: Pick<NpcTalkRow, 'npc' | 'ts'> | undefined }): JSX.Element {
+export function SayChip({ line, heard }: { line: QuestSayLine; heard?: Pick<NpcTalkRow, 'npc' | 'ts'> & Partial<Pick<NpcTalkRow, 'text'>> | undefined }): JSX.Element {
   const [copied, setCopied] = useState(false)
   const copy = (): void => {
     void copyText(questSayCommand(line.say)).then((ok) => {
@@ -44,8 +45,9 @@ export function SayChip({ line, heard }: { line: QuestSayLine; heard?: Pick<NpcT
       setTimeout(() => setCopied(false), 1500)
     })
   }
-  const who = line.npc === undefined ? '' : `To ${line.npc}. `
-  const said = heard === undefined ? '' : `Done: ${heard.npc} answered you on ${new Date(heard.ts).toLocaleString()} (seen in your log). `
+  // a hail the NPC answered in an emote is only the player's hail (questTalk.ts, owner 2026-12-08): its text is ''
+  const did = heard?.text === '' ? `you hailed ${heard.npc}` : `${heard?.npc ?? ''} answered you`
+  const said = heard === undefined ? '' : `Done: ${did} on ${new Date(heard.ts).toLocaleString()} (seen in your log). `
   return (
     <Box
       component="button"
@@ -53,7 +55,7 @@ export function SayChip({ line, heard }: { line: QuestSayLine; heard?: Pick<NpcT
       onClick={copy}
       data-testid="quests-say"
       data-heard={heard === undefined ? undefined : 'true'}
-      title={`${said}${who}Click to copy ${questSayCommand(line.say)}${line.reply ? ` · Reply: ${line.reply}` : ''}`}
+      title={`${said}Click to copy ${questSayCommand(line.say)}. ${questSayTip(line.npc)}.${line.reply ? ` · Reply: ${line.reply}` : ''}`}
       sx={{ display: 'inline-block', bgcolor: 'background.default', color: 'text.primary', border: 1, borderColor: copied || heard !== undefined ? 'success.main' : 'divider', borderRadius: 1.5, px: 1, py: 0.25, mr: 0.5, my: 0.25, fontSize: 13, fontFamily: 'Consolas, "Cascadia Mono", monospace', cursor: 'pointer' }}
     >
       {copied ? '✓ copied' : (
@@ -127,7 +129,7 @@ export function QuestStartCard({ quest, detail, data, links, heard = [] }: { que
     <QuestCard title="Start here" testId="quests-start">
       <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0,1fr)', gap: '4px 12px', m: 0 }}>
         <Term label="Zone">
-          {start.zone === undefined ? <Box component="span" sx={dim}>Not stated</Box> : <NameLink text={start.zone} onOpen={() => links.onOpenZone(start.zone ?? '')} />}
+          {start.zone === undefined ? <Box component="span" sx={dim}>Not stated</Box> : <ZoneNameLink zone={start.zone} onOpen={() => links.onOpenZone(start.zone ?? '')} />}
           {band !== '' && <Box component="span" sx={{ ...dim, ml: 0.75 }}>{band}</Box>}
           {canMap && (
             <Box component="span" sx={{ ml: 0.75, fontSize: 12 }}>

@@ -66,7 +66,7 @@ const KILLS = raiseKillsOf('Heretics', MOBS, inEra)
 
 test('a loss costs you only on a faction in your dump, not marked Ignore, and not already at -2000', () => {
   const care = careReader(DUMP, new Set([factionNameKey('Deepwater Knights')]))
-  assert.deepEqual(care('High Council of Erudin'), { tone: 'loss', why: 'you: 50' })
+  assert.deepEqual(care('High Council of Erudin'), { tone: 'loss', why: 'you: 50', room: 2050 })
   assert.deepEqual(care('Deepwater Knights'), { tone: 'mute', why: 'marked Ignore' })
   assert.deepEqual(care('Clan Kolbok'), { tone: 'mute', why: 'already at the bottom (-2000)' })
   assert.deepEqual(care('Splitpaw Clan'), { tone: 'mute', why: 'not in your faction dump' })

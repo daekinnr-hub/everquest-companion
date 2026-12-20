@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T11:14:55.141Z",
+  "generatedAt": "2026-12-19T08:23:05.595Z",
   "note": "Images shipped with the app so it never fetches art at runtime. Every file states the exact upstream URL it came from. Item icons are taken from the GitHub data pack the wiki publishes when it holds them (the same wiki files), else fetched from that URL. Regenerate with `npm run fetch:images`.",
   "sources": [
     "https://eqlwiki.com/",
@@ -7,8 +7,8 @@
     "https://wiki.project1999.com/"
   ],
   "totals": {
-    "files": 820,
-    "bytes": 1969457
+    "files": 846,
+    "bytes": 2518345
   },
   "images": [
     {
@@ -1293,6 +1293,13 @@
       "sha256": "f228366157ef55398717b1759cc70cc77b7451497f150b4cf55524d413f56903"
     },
     {
+      "file": "item-11805.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_11805.png",
+      "kind": "item",
+      "bytes": 721,
+      "sha256": "650bb8c81b8f6da6d67284198eb28a64dda79ce0901947e3ae70a54a581d494b"
+    },
+    {
       "file": "item-1181.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1181.png",
       "kind": "item",
@@ -1685,6 +1692,13 @@
       "sha256": "0da2404160831b864f8e1a4209619ffb750de709724277930db09e62a5dfa280"
     },
     {
+      "file": "item-1266.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1266.png",
+      "kind": "item",
+      "bytes": 332,
+      "sha256": "93abb9e201c94b2811947d35d4b2f1abe8d35e28bd8cfebd115c321c53d4c3a2"
+    },
+    {
       "file": "item-1282.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1282.png",
       "kind": "item",
@@ -1734,6 +1748,13 @@
       "sha256": "55f19a3ffe5da6da9b51581a45cc5dd956e61dd5e15878db70e77c16942954b2"
     },
     {
+      "file": "item-1431.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1431.png",
+      "kind": "item",
+      "bytes": 726,
+      "sha256": "f223f06da127aa50e54d0c75c299f7f840b3a1a1f38c03a1dff7e8551c00ec69"
+    },
+    {
       "file": "item-1444.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1444.png",
       "kind": "item",
@@ -1767,6 +1788,13 @@
       "kind": "item",
       "bytes": 1151,
       "sha256": "d61ffd5490e6c22c99f257d7b6f2b68538cebfff5d60a7ac439e44cae51d7058"
+    },
+    {
+      "file": "item-1556.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1556.png",
+      "kind": "item",
+      "bytes": 1249,
+      "sha256": "9512c640c09af3d82894df537843d4e6edd445a93913c404efc976cf3011f88b"
     },
     {
       "file": "item-1566.png",
@@ -1846,6 +1874,13 @@
       "sha256": "9ae681e0a14a3b1506e37ad75209eea8c811749ee66035337da4f802545eeb9a"
     },
     {
+      "file": "item-1994.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_1994.png",
+      "kind": "item",
+      "bytes": 1984,
+      "sha256": "d49bf3a54aa5bd71e620191b3da633a1820c2dc635c5813b4e6d4ffd0ffd20de"
+    },
+    {
       "file": "item-2002.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_2002.png",
       "kind": "item",
@@ -1865,6 +1900,13 @@
       "kind": "item",
       "bytes": 1993,
       "sha256": "746789eb37d037044310a062bf762e4446839a69e5fd5ab3befb1347eed2dded"
+    },
+    {
+      "file": "item-2087.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_2087.png",
+      "kind": "item",
+      "bytes": 1736,
+      "sha256": "20e59e4f735a2c49cb4ea7c0811aff82b3a8058c1d43d266e629e2640a33a0eb"
     },
     {
       "file": "item-2200.png",
@@ -1895,6 +1937,13 @@
       "sha256": "467b3089e9fc508d8d5b252f4fa083680efa67807ed840e021cf481dc9cd698b"
     },
     {
+      "file": "item-2839.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_2839.png",
+      "kind": "item",
+      "bytes": 1837,
+      "sha256": "c05d46e57259b33d1fa3513f516d91a4604b8d234c45e47d87c9ea341683e43f"
+    },
+    {
       "file": "item-2864.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_2864.png",
       "kind": "item",
@@ -1907,6 +1956,13 @@
       "kind": "item",
       "bytes": 1005,
       "sha256": "785a470b3a6c85d5e89f7df232c874c08c70c64ca50789f4accb43c801da8363"
+    },
+    {
+      "file": "item-2868.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_2868.png",
+      "kind": "item",
+      "bytes": 823,
+      "sha256": "4319cc90d6fc83b95f442927c9c5857f4de4d6af252bd4391b0e8ccde86f8a02"
     },
     {
       "file": "item-2869.png",
@@ -3029,6 +3085,13 @@
       "sha256": "7bce394fb15a6f8ac50a9b9c2b8f57563ac2feab989ebda5d027725d5d7c0510"
     },
     {
+      "file": "item-6383.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_6383.png",
+      "kind": "item",
+      "bytes": 2333,
+      "sha256": "91a2d58dcccd60c6e91c5c3d480f7ce2cb69f0499ad0a770b44607f6dcf6ebf7"
+    },
+    {
       "file": "item-639.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_639.png",
       "kind": "item",
@@ -3048,6 +3111,13 @@
       "kind": "item",
       "bytes": 1505,
       "sha256": "d71432974682a7414ef2fa4aa9dd83b0d0dac69a8ec43e7f02bcb8341415942a"
+    },
+    {
+      "file": "item-6411.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_6411.png",
+      "kind": "item",
+      "bytes": 2003,
+      "sha256": "4c24c9df1af03076dae63f8c2692c32f81831ccf216eb376a075522b96eea3d4"
     },
     {
       "file": "item-6413.png",
@@ -3288,6 +3358,13 @@
       "sha256": "d6a688d5fba63c91e7f9b83261056378e736802e97620e338c1db3f23548bf19"
     },
     {
+      "file": "item-6718.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_6718.png",
+      "kind": "item",
+      "bytes": 1338,
+      "sha256": "f25eb44b6702db70b993db6ef288a13c3812e6454e96d1afe179d496766249d3"
+    },
+    {
       "file": "item-672.png",
       "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_672.png",
       "kind": "item",
@@ -3328,6 +3405,13 @@
       "kind": "item",
       "bytes": 1620,
       "sha256": "796dbd846925d94eee6bbcdcdced4c39764b011b6fe73cf94c505b79058a7154"
+    },
+    {
+      "file": "item-6771.png",
+      "url": "https://eqlwiki.com/index.php?title=Special:Redirect/file/Item_6771.png",
+      "kind": "item",
+      "bytes": 1685,
+      "sha256": "b8959fb5f0f038a3e61ada737cae5ba20c518b7a25b28240498c657c786070fb"
     },
     {
       "file": "item-678.png",
@@ -5528,6 +5612,13 @@
       "sha256": "93c40dcf5306c01ccfe7da4572896cc53a0b4a1333f3b95a073f63537d970cd8"
     },
     {
+      "file": "url-01d9a6fd8f17003d95f7e18e.jpg",
+      "url": "https://eqlwiki.com/images/3/37/Npc_talendor.png",
+      "kind": "boss",
+      "bytes": 30519,
+      "sha256": "ca0be01bedbf5a08f692485d0b9222d09fd3b9e25ae3f767c6c569f5b6486534"
+    },
+    {
       "file": "url-0a6c36dc791482688d33a5d6.jpg",
       "url": "https://eqlwiki.com/images/1/11/Npc_phinigel_autropos.png",
       "kind": "boss",
@@ -5542,11 +5633,46 @@
       "sha256": "3b8d438afaec47476c3f183ea7cf1059f394f7bbcf2b2292cd35d33bd4ecb981"
     },
     {
+      "file": "url-0c95a9f5a7b5e1a25a9f7026.jpg",
+      "url": "https://eqlwiki.com/images/thumb/0/0e/Npc_grand_advisor_zum%60uul.png/900px-Npc_grand_advisor_zum%60uul.png",
+      "kind": "boss",
+      "bytes": 43555,
+      "sha256": "4e362f32f42b3336879468e72ead0957dde5b93f962143ddcaa97cb1229418f5"
+    },
+    {
+      "file": "url-0cf45f7800b0ce6be9a745fd.jpg",
+      "url": "https://eqlwiki.com/images/thumb/d/de/Npc_trakanon.jpg/900px-Npc_trakanon.jpg",
+      "kind": "boss",
+      "bytes": 26627,
+      "sha256": "40f0f8dfc70eba188927c005532ece51fc01b1906a2ffa9b0db4db65dc85e8bf"
+    },
+    {
+      "file": "url-10823128da3e22053dfdf23f.jpg",
+      "url": "https://eqlwiki.com/images/thumb/9/9a/Npc_venril%60s_left_hand.png/900px-Npc_venril%60s_left_hand.png",
+      "kind": "boss",
+      "bytes": 47672,
+      "sha256": "9e0c9c7628f97255af700e80e7c7aa3729ab68118c2d22ddde3ef1ede8d1f606"
+    },
+    {
+      "file": "url-1c1e66df5c50125c13f62653.jpg",
+      "url": "https://eqlwiki.com/images/b/b7/Sebilite_protector_2.png",
+      "kind": "boss",
+      "bytes": 40300,
+      "sha256": "15c92cd7aefb7b48284712ae6a41eac1d90448650bcc4d773a082cf7c2571356"
+    },
+    {
       "file": "url-1edc2fede2e4285994f810f9.jpg",
       "url": "https://wiki.project1999.com/images/thumb/Npc_lady_vox.png/200px-Npc_lady_vox.png",
       "kind": "boss",
       "bytes": 5378,
       "sha256": "928d1523fa589b7a22416f0200f3e4b1eecd76deba97c1e7efe116b2a771598e"
+    },
+    {
+      "file": "url-1f7cf85221ea10d0c8d004f3.jpg",
+      "url": "https://eqlwiki.com/images/thumb/0/0b/Npc_overking_bathezid.png/900px-Npc_overking_bathezid.png",
+      "kind": "boss",
+      "bytes": 41061,
+      "sha256": "192b2fe6db2a2761a760c40c58ffa1fe3bd51abc6a556792ae14ed52d0eb0e76"
     },
     {
       "file": "url-213a50a730ffee0f720827a4.jpg",
@@ -5584,6 +5710,27 @@
       "sha256": "9e07528bc5de182436c62901b5f07528d14ad153288e17d3dbfdd45cceb8a1b0"
     },
     {
+      "file": "url-3e20865200ed9c7932780353.jpg",
+      "url": "https://eqlwiki.com/images/thumb/4/45/Npc_venril_sathir.png/900px-Npc_venril_sathir.png",
+      "kind": "boss",
+      "bytes": 55644,
+      "sha256": "39937337626a3adb1387cd0670c7e986b8f7f5a3e6677ac7c454324e6ed9368f"
+    },
+    {
+      "file": "url-408c5f455b5883f2439e13d0.jpg",
+      "url": "https://eqlwiki.com/images/thumb/5/50/Npc_loremaster_piza%60tak.png/900px-Npc_loremaster_piza%60tak.png",
+      "kind": "boss",
+      "bytes": 39325,
+      "sha256": "d18eb48be27cc9e1930e07ead20f5f474aebac209b63029ef41e4d62369ea6d4"
+    },
+    {
+      "file": "url-4120615f8902a212ca837860.jpg",
+      "url": "https://eqlwiki.com/images/9/98/Npc_severilous.png",
+      "kind": "boss",
+      "bytes": 33470,
+      "sha256": "fac8f2c6472b4b0619736ecee3c0a421bf300ff9f5e8eb9a6e154ef785e10378"
+    },
+    {
       "file": "url-4738e813040dfb56f174ac76.jpg",
       "url": "https://wiki.project1999.com/images/thumb/Npc_bazzt_zzzt.png/200px-Npc_bazzt_zzzt.png",
       "kind": "boss",
@@ -5603,6 +5750,20 @@
       "kind": "boss",
       "bytes": 13808,
       "sha256": "40bee056714fa8cc3191cfa19a65cd726e0194c00fd8b229f76f86651196b549"
+    },
+    {
+      "file": "url-5e0c7dd4a078ff0518cfcfd5.jpg",
+      "url": "https://eqlwiki.com/images/5/5b/Npc_gorenaire.png",
+      "kind": "boss",
+      "bytes": 34465,
+      "sha256": "41d474f13dd756e70789cdc99d215bbbd642ae5e8f385fc1b480fc5ccf78d635"
+    },
+    {
+      "file": "url-696ef98747fcb2cc1d5e0aa2.jpg",
+      "url": "https://eqlwiki.com/images/9/93/Npc_knight_of_sathir.png",
+      "kind": "boss",
+      "bytes": 21004,
+      "sha256": "fa535b518ec4409d1d21a1abe2668dec02a644ba342dc8df09257566d1292f6b"
     },
     {
       "file": "url-6f6b95ef1be10fa44cecb0d2.jpg",
@@ -5638,6 +5799,13 @@
       "kind": "boss",
       "bytes": 6691,
       "sha256": "fb2ca582782228f2e2606a98c1ff183a23f35c3fe17d91c64917ad0de33bf3b8"
+    },
+    {
+      "file": "url-8d853a84de74031fe5719ca3.jpg",
+      "url": "https://eqlwiki.com/images/f/fe/Npc_drusella_sathir.png",
+      "kind": "boss",
+      "bytes": 54506,
+      "sha256": "fea100cdf65dc76e388bc77be984441803929ee5a4511c0553d4706e09603cf0"
     },
     {
       "file": "url-8dd9725892d4705dcc67f8cb.jpg",
@@ -5717,6 +5885,13 @@
       "sha256": "d889e4c1d0fbbd27c7114fbaf3f9308d40effde2615504b977b12e991563b32e"
     },
     {
+      "file": "url-cb2e3c046de1bd6151b07c73.jpg",
+      "url": "https://eqlwiki.com/images/f/f1/Npc_commander_grimsnarl.png",
+      "kind": "boss",
+      "bytes": 24229,
+      "sha256": "5fb8a135a8faba4c0881c00710cbde19f0f4cb341ec64280becc9507fb606a6c"
+    },
+    {
       "file": "url-cfec173ecbe872060ff7909b.jpg",
       "url": "https://wiki.project1999.com/images/thumb/Npc_dread.png/200px-Npc_dread.png",
       "kind": "boss",
@@ -5729,6 +5904,13 @@
       "kind": "boss",
       "bytes": 2565,
       "sha256": "4396d7d3c5e9aba445b4554f7d5699c68df16d9f393372a19424ff99609c5b0d"
+    },
+    {
+      "file": "url-d7848b709a98e3ce8691d207.jpg",
+      "url": "https://eqlwiki.com/images/thumb/7/7f/Npc_plague_caller_of_sathir.png/900px-Npc_plague_caller_of_sathir.png",
+      "kind": "boss",
+      "bytes": 39744,
+      "sha256": "b5c8cb77e90a7223cd52ed3e6648926af3df22e14165f6cd39231cd07d5a2942"
     },
     {
       "file": "url-dae7cf3865ba0966864496ad.jpg",

@@ -1,0 +1,35 @@
+'''Reincarnation''' is EverQuest Legends' progression system. You can reincarnate once you reach max level, which is 55 with Rulers of Kunark and 50 without it. Reincarnating resets your classes and race to level 1. Each reincarnation advances your race and class reincarnation abilities by one rank, grants reincarnation AAs, and adds a 10% experience penalty for the levels you have already reincarnated at.
+
+== Requirements ==
+* Reach max level to reincarnate: 55 with Rulers of Kunark, 50 without it.
+
+== Experience Penalty ==
+* Each reincarnation adds 10% extra experience required.
+* The penalty caps at 300% extra experience, which is 400% of base experience to level.
+* The penalty applies only to levels you have already reincarnated at. For example, a character who reincarnated at 50 has no penalty from 51 to 55 until reincarnating again.
+* The game tracks the highest reincarnation level for each race and each class separately.
+* The XP penalty does not apply to AAs.
+* A loadout levels at the rate of its slowest class.
+
+== Reincarnation Tokens ==
+Reincarnation tokens are used to reincarnate your character, which resets its classes and race to level 1.
+* '''[[Dungeon Crawlers Reincarnation Token]]:''' complete 5 of the 8 Dungeon Crawl tasks. You can complete this task any number of times per week, but you must use the token before claiming another.
+* '''[[Void-Touched Reincarnation Token]]:''' the third weekly task. It awards [[Void-Touched Potential]], which you turn in to a voidling.
+* '''[[Token of Reincarnation]]:''' purchasable from the in-game shop.
+* Rulers of Kunark Premium grants 2 [[Token of Reincarnation|Tokens of Reincarnation]] and Deluxe grants 3 [[Token of Reincarnation|Tokens of Reincarnation]].
+
+== Class and Race Reincarnation ==
+The class and race reincarnation abilities, with the values for each rank, are listed in the [[Alternate Advancement#Special AAs|Special AAs section]] of the AA page.
+
+== Reincarnation Completionist ==
+* Adds 1% melee damage at Rank I, 2% at Rank II and 3% at Rank III.
+* Rank rises as you complete all class reincarnations.
+* Reincarnation grants a Race Completionist achievement (Dec 8 patch notes).
+
+== Reincarnation AAs ==
+* Granted immediately when you reincarnate. No points are needed.
+* Stay active across classes and loadouts.
+* Do not reset.
+* Not subject to the XP penalty.
+
+See [[Alternate Advancement#Special AAs|Special AAs]] for the full list.

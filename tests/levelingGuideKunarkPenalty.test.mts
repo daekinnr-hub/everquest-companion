@@ -1,7 +1,7 @@
 // The reincarnation penalty stops at the level held (src/shared/reincarnationPenalty.ts, rule 3; Kunark FAQ, plans/2026-11-28-kunark/sources.md: "Applies to any class for any
 // level previously held before reincarnating (e.g. reinc cleric at 50, cap -> 55: modifier until 50)").
-// A reincarnation made at 50 does not slow dings 51-55 after Rulers of Kunark (2026-12-08 local
-// midnight); before launch no ding passes 50 and nothing changes. Both sides of the date.
+// A reincarnation made at 50 does not slow dings 51-55 after Rulers of Kunark (2026-12-08 14:00
+// UTC); before launch no ding passes 50 and nothing changes. Both sides of the date.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

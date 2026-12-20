@@ -15,13 +15,22 @@
 //
 // No Electron, no fixtures, no game directory ⇒ this suite never skips.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { assertCorpusFloor } from './corpusFloor.mts'
 import itemsJson from '../src/main/data/items.json'
 import type { ItemDbFile } from '../src/main/itemsDb'
 import { buildGearIndex } from '../src/main/planner/gearIndex'
 // The SHIPPED era join, reached the way the Gear tab reaches it.
 import { donorEra, eraChip, eraHides } from '../src/renderer/src/features/planner/plannerData'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+import type { EraDerivation } from '../src/shared/planner/era'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const file = itemsJson as unknown as ItemDbFile
 const index = buildGearIndex(file)
@@ -75,30 +84,31 @@ test('SILVER FULL BREASTPLATE: the set page the item corpus could not hold now d
   assert.equal(eraHides(sfb, false), false, 'the filter OFF still shows it, chip and all')
 })
 
-test("LIFE'S GUARD: the dropper edge overrules the zone, and the chip names the mob", () => {
-  // The owner's fourth example, and the one that made layer 3 able to overrule anything. This row
-  // is NOT era?: its page opens `{{Classic Era}}`, its dropper sits under a `Plane of Hate` heading,
-  // and the planner offered it as farmable AC 30 loot. The wiki badges the dropper itself out —
-  // Agent of Innoruuk is revamp content — and a revamp changes a zone's contents without changing
-  // its name, so the mob is the witness (`definitive`, the JOS-298 argument one link further out).
-  const guard = byKey.get("life's guard")
-  assert.ok(guard, 'the fourth owner example left the gear index')
+test('COLD STEEL BRACELET: the dropper edge overrules a page that says Classic, and the chip names the mob', () => {
+  // Life's Guard was the example here until 2026-12-17, when the wiki listed it on a classic mob's page too
+  // (tests/plannerEraCorpus.test.mts). This row's page opens `{{Classic Era}}` as well, and the wiki badges its
+  // one dropper out, so the mob is the witness (`definitive`, the JOS-298 argument one link further out).
+  const guard = byKey.get('cold steel bracelet')
+  assert.ok(guard, 'the example left the gear index')
   assert.equal(guard.eraTag, 'Classic', 'its own page claims Classic — which is what gets overruled')
   assert.deepEqual(guard.eraDerived, {
     basis: 'drop-mob',
     verdict: 'out-of-era',
     definitive: true,
-    target: 'Agent of Innoruuk',
-    detail: 'Agent of Innoruuk'
+    target: 'Ular Icepaw',
+    detail: 'Ular Icepaw'
   })
   const chip = eraChip(guard)
   assert.equal(chip?.unknown, false)
-  assert.match(chip?.tooltip ?? '', /Agent of Innoruuk/, 'the tooltip must name the mob that decided')
+  assert.match(chip?.tooltip ?? '', /Ular Icepaw/, 'the tooltip must name the mob that decided')
   assert.equal(eraHides(guard, true), true, 'the default era filter must hide it now')
   assert.equal(eraHides(guard, false), false, 'and it must still be there with the filter off')
 })
 
-test('layer 3 is counted in the build census, and only its two definitive edges overrule a row', () => {
+/** A quest-reward-only row whose every rewarding quest starts later may carry one over its banner (2026-12-12). */
+const overTagQuest = (d: EraDerivation): boolean => d.overTag === true && d.basis === 'quest' && d.verdict === 'out-of-era'
+
+test('layer 3 is counted in the build census, and only its two definitive edges overrule a row (an overTag quest edge, a banner)', () => {
   // Re-measured 2026-08-13 after JOS-341: 2,532 rows carry a derivation (was 361). FLOORS.
   assert.ok(index.stats.eraDerivedRows >= 2000, `only ${String(index.stats.eraDerivedRows)} derived rows`)
   assert.equal(index.stats.eraDerivedRows, rows.filter((r) => r.eraDerived !== undefined).length)
@@ -116,11 +126,13 @@ test('layer 3 is counted in the build census, and only its two definitive edges 
       definitive++
       assert.ok(derived.basis === 'drop-mob' || derived.basis === 'component-zone', `${row.name} claims a definitive ${derived.basis} edge`)
     } else {
-      assert.equal(row.eraTag, undefined, `${row.name} carries BOTH a banner and a non-definitive derivation`)
+      assert.ok(overTagQuest(derived) || row.eraTag === undefined, `${row.name} carries BOTH a banner and a non-definitive derivation`)
     }
     assert.notEqual(eraChip(row)?.unknown, true, `${row.name} derived an edge and still reads era?`)
   }
-  assert.ok(definitive >= 1500, `only ${String(definitive)} definitive edges reached the rows`)
+  // 1,409 measured 2026-12-09 (over 1,500 before): the 575 Kunark mobs in era since the launch (plannerEraCorpus.test.mts)
+  // 1,267 since the 2026-12-12 delta: 111 more Kunark mobs filed in era (plannerEraCorpus.test.mts)
+  assertCorpusFloor(definitive, 1267, 'definitive edges that reached the rows')
 
   // AND THE IN-ERA DIRECTION IS REAL AND SMALL: 40 rows are shown BECAUSE a page the wiki files as
   // classic content vouches for them. Each one carries no chip at all, which is what in-era means.

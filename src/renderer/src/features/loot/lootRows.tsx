@@ -1,5 +1,5 @@
 import { type JSX, memo } from 'react'
-import { Box, Stack, TableCell, TableRow, Typography } from '@mui/material'
+import { Box, Chip, Stack, TableCell, TableRow, Typography } from '@mui/material'
 import { TagChip } from '../../lib/TagChip'
 import type { ItemKnowledge, LootDisposition, LootEvent } from '@shared/types'
 import { itemDisplayName } from '@shared/itemDisplayName'
@@ -11,7 +11,10 @@ import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { ItemIcon } from '../../lib/ItemIcon'
 import type { InventoryRow } from '../inventory/reconcile'
 import { isQuestItem } from './lootItemData'
-import { KnowledgeBadge } from './KnowledgeBadge'
+import type { HeldWhere } from '../inventory/useHeldWhere'
+import { withWhere } from '@shared/outputs/heldWhere'
+import { moreLabel, splitTags } from '../../components/chipTags'
+import { SkyChip, useKnowledgeChips, type ChipSpec } from './KnowledgeBadge'
 import type { GroupRow } from './lootGrouping'
 
 // Fixed dense-row height (px) for the windowed tables (MUI Table size="small").
@@ -40,22 +43,62 @@ const FIXED_ROW = {
 
 // A subtle disposition chip (Tasks #40/#47): where a looted-and-routed item went.
 // Dense, low-emphasis — no chip for ordinary kept loot. Kept storage (currency/hoard/
-// depot) reads info-blue; 'sold' (gone) is dimmed; 'combined' (merged into an upgrade)
+// depot, and 'collection': Auto-collect filed it in the Collections book) reads info-blue; 'sold' (gone) is dimmed; 'combined' (merged into an upgrade)
 // reads success-green; 'destroyed' (JOS-401) reads warning, because it is the one row on
 // this ledger that says an item LEFT — the strongest thing a bag-history row can say, and
 // the only one the held counts subtract for.
-function DispositionChip({ disposition }: { disposition?: LootDisposition }): JSX.Element | null {
+function dispositionChip(disposition: LootDisposition | undefined): ChipSpec | null {
   if (!disposition) return null
-  if (disposition === 'sold') {
-    return <TagChip variant="outlined" color="default" label="sold" sx={{ opacity: 0.7 }} />
-  }
-  if (disposition === 'destroyed') {
-    return <TagChip variant="outlined" color="warning" label="destroyed" />
-  }
-  if (disposition === 'combined') {
-    return <TagChip variant="outlined" color="success" label="combined" />
-  }
-  return <TagChip variant="outlined" color="info" label={disposition} />
+  const node =
+    disposition === 'sold' ? (
+      <TagChip variant="outlined" color="default" label="sold" sx={{ opacity: 0.7 }} />
+    ) : disposition === 'destroyed' ? (
+      <TagChip variant="outlined" color="warning" label="destroyed" />
+    ) : disposition === 'combined' ? (
+      <TagChip variant="outlined" color="success" label="combined" />
+    ) : (
+      <TagChip variant="outlined" color="info" label={disposition} />
+    )
+  return { key: 'disposition', label: disposition, node }
+}
+
+/** How many chips an item name keeps beside it before the rest roll into "+N" (owner UI review, 2026-12-11). */
+const ITEM_CHIP_LIMIT = 2
+
+/**
+ * Every chip an item row can wear (PoSky, the knowledge marks, where it went), at most two, then one
+ * "+N" whose tooltip lists the rest - so a name's neighbours never get squeezed to a cut-off word.
+ */
+function ItemChips({ name, isPosky, disposition }: { name: string; isPosky: boolean; disposition: LootDisposition | undefined }): JSX.Element | null {
+  const knowledge = useKnowledgeChips(name, isPosky)
+  const dis = dispositionChip(disposition)
+  const all: ChipSpec[] = [
+    ...(isPosky ? [{ key: 'posky', label: 'PoSky', node: <SkyChip /> }] : []),
+    ...knowledge,
+    ...(dis ? [dis] : [])
+  ]
+  if (all.length === 0) return null
+  const { shown, hidden } = splitTags(all.length, ITEM_CHIP_LIMIT)
+  return (
+    <>
+      {all.slice(0, shown).map((c) => (
+        <Box component="span" key={c.key} sx={{ display: 'inline-flex', flexShrink: 0 }}>
+          {c.node}
+        </Box>
+      ))}
+      {hidden > 0 && (
+        <Chip
+          size="small"
+          variant="outlined"
+          label={`+${String(hidden)}`}
+          title={all.slice(shown).map((c) => c.label).join(', ')}
+          aria-label={moreLabel(hidden, all.slice(shown).map((c) => c.label))}
+          data-testid="loot-chip-more"
+          sx={{ height: 18, fontSize: 10, flexShrink: 0 }}
+        />
+      )}
+    </>
+  )
 }
 
 /**
@@ -80,13 +123,24 @@ function DispositionChip({ disposition }: { disposition?: LootDisposition }): JS
  * export named it, rendering a dash where that count goes, would be the app declining to repeat
  * its own evidence.
  */
-const InventoryEstimate = memo(function InventoryEstimate({ n }: { n: number }): JSX.Element {
+/** The held cell's count, and how much of it arrived after the export (an export-only row: none). */
+export function estimateOf(g: { invOnly?: boolean; owned?: number }, inv: InventoryRow | undefined): { n: number; since: number } {
+  if (g.invOnly === true) return { n: g.owned ?? 0, since: 0 }
+  return { n: inv?.net ?? 0, since: inv?.sinceExport ?? 0 }
+}
+
+const InventoryEstimate = memo(function InventoryEstimate({ name, n, since = 0, where }: { name: string; n: number; since?: number; where: HeldWhere }): JSX.Element {
   if (n <= 0) return <Box component="span" sx={{ color: 'text.disabled' }}>-</Box>
+  // part of it arrived after the inventory export: counted from the log until the next one (owner, 2026-12-06)
+  const sinceWords = since > 0 ? `${String(since)} of these since your inventory export: counted from your log until you type /outputfile inventory` : undefined
+  // and where the copies are (owner, 2026-12-07: "can we say on hover where they are please?")
+  const title = withWhere(sinceWords, where(name))
   return (
     <TagChip
       variant="outlined"
-      label={`~${n}`}
-      sx={{ color: 'text.secondary' }}
+      label={since > 0 ? `~${n} · since export` : `~${n}`}
+      title={title}
+      sx={{ color: since > 0 ? 'warning.main' : 'text.secondary' }}
     />
   )
 })
@@ -112,11 +166,14 @@ export const GroupedRow = memo(function GroupedRow({
   g,
   knowledge,
   inv,
+  where,
   onSelect
 }: {
   g: GroupRow
   knowledge?: ItemKnowledge
   inv?: InventoryRow
+  /** where an item's copies are, asked once by the table: a row asking for itself read what is owned again per row */
+  where: HeldWhere
   onSelect: (item: string) => void
 }): JSX.Element {
   const posky = isQuestItem(g.item)
@@ -142,16 +199,14 @@ export const GroupedRow = memo(function GroupedRow({
               {itemDisplayName(g.item)}
             </Box>
           </KnownItemTooltip>
-          {posky && <TagChip color="primary" variant="outlined" label="PoSky" />}
-          <KnowledgeBadge name={g.item} isPosky={posky} />
-          <DispositionChip disposition={g.disposition} />
+          <ItemChips name={g.item} isPosky={posky} disposition={g.disposition} />
         </Stack>
       </TableCell>
       <TableCell align="right" sx={g.invOnly ? { color: 'text.disabled' } : undefined}>
         {g.invOnly ? '-' : g.count}
       </TableCell>
       <TableCell align="right">
-        <InventoryEstimate n={g.invOnly ? (g.owned ?? 0) : (inv?.net ?? 0)} />
+        <InventoryEstimate name={g.item} {...estimateOf(g, inv)} where={where} />
       </TableCell>
       <TableCell sx={{ color: 'text.secondary' }}>{g.topSource ?? '-'}</TableCell>
       <TableCell align="right" sx={{ color: 'text.secondary' }}>
@@ -224,6 +279,7 @@ const DISPOSITIONS: readonly LootDisposition[] = [
   'sold',
   'hoard',
   'depot',
+  'collection',
   'combined',
   'destroyed'
 ]
@@ -267,10 +323,8 @@ export const EngineFlatRow = memo(function EngineFlatRow({
               {count !== null && count > 1 ? `${String(count)} × ${itemDisplayName(item, count)}` : itemDisplayName(item)}
             </Box>
           </KnownItemTooltip>
-          {posky && <TagChip color="primary" variant="outlined" label="PoSky" />}
-          <KnowledgeBadge name={item} isPosky={posky} />
-          <DispositionChip disposition={asDisposition(disposition)} />
-          {disposition === 'combined' && created !== null && (
+          <ItemChips name={item} isPosky={posky} disposition={asDisposition(disposition)} />
+          {(disposition === 'combined' || disposition === 'collection') && created !== null && (
             <KnownItemTooltip name={created} clickThrough>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 → {created}
@@ -312,10 +366,8 @@ export const FlatRow = memo(function FlatRow({
               {e.count && e.count > 1 ? `${e.count} × ${itemDisplayName(e.item, e.count)}` : itemDisplayName(e.item)}
             </Box>
           </KnownItemTooltip>
-          {posky && <TagChip color="primary" variant="outlined" label="PoSky" />}
-          <KnowledgeBadge name={e.item} isPosky={posky} />
-          <DispositionChip disposition={e.disposition} />
-          {e.disposition === 'combined' && e.created && (
+          <ItemChips name={e.item} isPosky={posky} disposition={e.disposition} />
+          {(e.disposition === 'combined' || e.disposition === 'collection') && e.created && (
             <KnownItemTooltip name={e.created} clickThrough>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 → {e.created}

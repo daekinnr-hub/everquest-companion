@@ -19,6 +19,8 @@
 import { ipcMain } from 'electron'
 import { IPC } from '../../shared/ipc'
 import { mapLibrary } from '../maps'
+import { clientZonesIn } from '../maps/clientZones'
+import { effectiveEqRoot } from '../log/config'
 import { isSafePackId } from '../security'
 import type { MapGetResult, MapPackPrefs, MapSearchOpts } from '../../shared/maps'
 import { portsInClient, portsInEra, zonePorts } from '../zonePorts'
@@ -77,6 +79,8 @@ export function registerMapsIpc(): void {
     if (packId == null) return mapLibrary().zones()
     return isSafePackId(packId) ? mapLibrary().zones(packId) : []
   })
+
+  ipcMain.handle(IPC.mapsListClientZones, () => clientZonesIn(effectiveEqRoot(), mapLibrary().zones()))
 
   // `zone` is a map-file STEM, lowercased by the pack index. Long zone names as the log spells
   // them ("The Plane of Sky" -> `airplane`) fold through `src/shared/zones.ts`, which is pure

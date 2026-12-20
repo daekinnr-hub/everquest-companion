@@ -174,6 +174,31 @@ test('the try count is in the Engine row and in the Last error row', () => {
   assert.equal(fatal.lastError, 'connect: protocolMismatch: the engine speaks protocol 9, this build speaks 1 (gave up)')
 })
 
+test('AN ENGINE FROM ANOTHER VERSION IS SAID AS ITSELF, not as a blocked connection (2026-12-10)', () => {
+  // Main's connection gave up on a hello that named another protocol version.
+  const refused = composeLogReadReport(
+    facts({
+      connection: 'failed',
+      health: null,
+      link: link({ tries: 0, gaveUp: true, lastReason: 'protocolMismatch: the engine speaks protocol 1, this build speaks 2' })
+    })
+  )
+  assert.equal(refused.wait, 'engineOutdated')
+  assert.equal(refused.show, true, 'a build mismatch is a failure, shown at once')
+  assert.equal(refused.action, null, 'a retry starts the same binary')
+  assert.match(refused.tryLine ?? '', /npm run build:engine/)
+  assert.equal(refused.lastError, 'connect: protocolMismatch: the engine speaks protocol 1, this build speaks 2 (gave up)')
+  assert.equal(LOG_READ_WORDS[refused.wait], 'The data engine is from a different version than the app.')
+  // Any other reason to give up is still the plain connection wait.
+  assert.equal(waitOf({ connection: 'failed', link: link({ gaveUp: true, lastReason: 'unauthorized: the engine refused the handshake' }) }), 'notConnected')
+
+  // The supervisor's own probe said it first: the fault carries it, ahead of "keeps failing".
+  const fault = { kind: 'unhealthy', attempts: 3, detail: 'the engine speaks protocol 1, this build speaks 2' }
+  assert.equal(waitOf({ supervisor: 'backoff', fault: { ...fault, outdated: true } }), 'engineOutdated')
+  assert.equal(waitOf({ supervisor: 'backoff', fault: { ...fault, outdated: true }, logPath: null }), 'engineOutdated')
+  assert.equal(waitOf({ supervisor: 'backoff', fault }), 'engineFailing')
+})
+
 test('the link-s reason is scrubbed like every other text from outside', () => {
   const r = composeLogReadReport(
     facts({

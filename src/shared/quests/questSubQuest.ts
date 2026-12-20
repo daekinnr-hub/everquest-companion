@@ -33,6 +33,25 @@ export function takenSpelling(name: string, taken: readonly string[]): string | 
   return taken.find((t) => bare(t) === bare(name))
 }
 
+/**
+ * The item a "Quest for X" line names, as the quest's steps spell it (`taken`), or undefined. The line is an `other`,
+ * an `item` receiving only X (2026-12-09, Magician Epic's override), or a get needing only X (`kind` null: 2026-12-10,
+ * the next override wrote "Quest for Shovel of Ponz" that way).
+ */
+export function questForItem(
+  s: { text: string; receives?: readonly string[]; needs?: readonly { item: string }[] },
+  kind: string | null,
+  taken: readonly string[]
+): string | undefined {
+  const receives = s.receives ?? []
+  const needs = (s.needs ?? []).map((g) => g.item)
+  const needsOnly = kind === null && needs.length > 0 && receives.length === 0
+  const named = kind === 'other' || kind === 'item' || needsOnly ? questForName(s.text) : undefined
+  if (named === undefined) return undefined
+  const own = (r: string): boolean => takenSpelling(r, [named]) !== undefined
+  return [...receives, ...(needsOnly ? needs : [])].every(own) ? takenSpelling(named, taken) : undefined
+}
+
 /** The sub-quest an item comes from, with its giver (the catalog's first giver, lower-cased). */
 export function subQuestOf(item: string, page: string, ctx: TemplateCtx): { page: string; item: string; giver?: string } | undefined {
   const q = rewardQuestOf(item, page, ctx)
@@ -55,7 +74,12 @@ export function startsSubQuestLine(text: string, npc: string, subs: readonly { p
 export function startedSubQuests(text: string, npc: string, subs: readonly { page: string; item: string; giver?: string }[]): string[] {
   if (!/\bquests?\b/i.test(text)) return []
   const t = lower(text)
-  const pages = subs.filter((q) => q.giver === lower(npc) && (t.includes(lower(q.item)) || t.includes(lower(q.page)))).map((q) => q.page)
+  // the item's head noun names it too ("Talk to Vira for the Shovel and Broom quests", 2026-12-10's override): the NPC
+  // is the sub-quest's giver and the line says quest, so "shovel" is the Shovel of Ponz quest
+  const head = (item: string): string => lower(item).split(/\s+of\s+/)[0].replace(/^(?:the|a|an)\s+/, '')
+  const names = (q: { page: string; item: string }): boolean =>
+    t.includes(lower(q.item)) || t.includes(lower(q.page)) || (head(q.item).length >= 4 && new RegExp(`\\b${head(q.item).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t))
+  const pages = subs.filter((q) => q.giver === lower(npc) && names(q)).map((q) => q.page)
   return [...new Set(pages)]
 }
 

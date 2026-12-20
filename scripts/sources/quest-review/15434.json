@@ -22,16 +22,15 @@
     ],
     "steps": [
       {
-        "id": "fdee9763",
+        "id": "38449289",
         "kind": "talk",
         "npc": "Te`Anara",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Flask of Nitrates"
         ],
         "say": "I will fetch a special potion",
-        "text": "Say I will fetch a special potion to Te`Anara and receive the Flask of Nitrates",
+        "text": "Say \"I will fetch a special potion\" to Te`Anara",
         "zone": "Surefall Glade"
       },
       {
@@ -344,8 +343,8 @@
     ]
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "19db9878abb1",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "70240481886f",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

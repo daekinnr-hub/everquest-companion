@@ -55,6 +55,10 @@ export type SkillRow = FlatSkill & {
    *  has always said. A spell group's children are the message SHAPES one cast printed, not
    *  separate abilities, so it says 'component' instead. */
   childKind?: 'skill' | 'component'
+  /** The rate this lane's bar prints when the meter's DPS mode is Fight or Both (petRows.laneRow,
+   *  petRows.modeLanes): the lane over the fight's length, one figure in either mode. Absent: the
+   *  bar prints `laneDps` over the segment's busy seconds, as it always did. */
+  dps?: number
 }
 
 /**

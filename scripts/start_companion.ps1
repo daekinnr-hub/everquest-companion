@@ -11,13 +11,22 @@
        than engine/target/release/engined.exe, if cargo is installed;
     5. clears ELECTRON_RUN_AS_NODE (VS Code terminals leak it; Electron then runs as Node);
     6. clears the vite pre-bundle and the dev channel's Electron caches (a stale pre-bundle
-       once left title-bar clicks silently dead);
-    7. runs `npm run dev` (with -NoWatch, `npm start`; with -Prod, a production build) in this
+       once left title-bar clicks silently dead) when the lock file, the installed tree, a vite
+       config or the Electron version changed since the last clear, or with -ClearCaches
+       (scripts/community/devCaches.ps1);
+    7. backs up the game client's data files if a patch changed them
+       (scripts/community/client-files-snapshot.mjs; outside the repo; never fails the launch);
+    8. runs `npm run dev` (with -NoWatch, `npm start`; with -Prod, a production build) in this
        window. Ctrl+C stops it.
 
 .PARAMETER NoWatch
-  Run `npm start` instead of `npm run dev`: no restart when files under src/main change.
-  Use it while merging or switching branches in this clone.
+  Run `npm start` instead of `npm run dev`: no restart when files under src/main change. The
+  renderer STILL hot-reloads, against the old main: a merge here can break the open window
+  (docs/community/agent/WORKFLOW.md). To merge while the owner uses the app, launch with -Prod.
+
+.PARAMETER ClearCaches
+  Clear the vite pre-bundle and the dev channel's Electron 'Cache' and 'Code Cache' even when nothing
+  they are built from changed. If clicks do nothing and the renderer logs no error, try this first.
 
 .PARAMETER Prod
   Build the app once (`electron-vite build`) and run that build (`electron-vite preview`) instead of
@@ -29,7 +38,7 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\scripts\start_companion.ps1
 #>
-param([switch]$NoWatch, [switch]$Prod)
+param([switch]$NoWatch, [switch]$Prod, [switch]$ClearCaches)
 
 $ErrorActionPreference = 'Stop'
 # The script lives in scripts/; the repo root is one folder up, and every npm command runs there.
@@ -108,13 +117,22 @@ if ($stale) {
   }
 }
 
-# 5 and 6. Environment and caches.
+# 5 and 6. Environment and caches: cleared only when what they are built from changed, or with -ClearCaches.
 Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 $devData = Join-Path $env:APPDATA 'everquest-companion-dev'
-foreach ($dir in @((Join-Path $repo 'node_modules\.vite'), (Join-Path $devData 'Cache'), (Join-Path $devData 'Code Cache'))) {
-  if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+. (Join-Path $PSScriptRoot 'community\devCaches.ps1')
+$cleared = Clear-DevCaches -Repo $repo -DevData $devData -Force:$ClearCaches
+if ($cleared) { Write-Host "Dev caches cleared ($cleared)" } else { Write-Host 'Dev caches kept (nothing they are built from changed; -ClearCaches forces a clear)' }
+
+# 7. A local backup of the client's data files after a game patch (owner, 2026-12-08: "we should
+# always be getting a backup of this locally too"). Outside the repo, skipped when nothing changed;
+# a failure here never stops the launch. docs/community/agent/CLIENT_FILES.md.
+try {
+  & (Join-Path $nodeDir 'node.exe') (Join-Path $repo 'scripts\community\client-files-snapshot.mjs') --quiet
+} catch {
+  Write-Warning "Client file backup skipped: $_"
 }
 
-# 7. Launch.
+# 8. Launch.
 if ($Prod) { npm run preview } elseif ($NoWatch) { npm start } else { npm run dev }
 exit $LASTEXITCODE

@@ -92,15 +92,14 @@
             "item": "Mammoth Tusks"
           }
         ],
-        "id": "86beaef2",
+        "id": "1e285092",
         "kind": "give",
         "npc": "Noxhil V`Sek",
         "order": 4,
-        "part": "Walkthrough",
         "receives": [
           "Engulfing Darkness"
         ],
-        "text": "Hand in the combined Beetle Eye Chest and Mammoth Tusks to Noxhil V`Sek"
+        "text": "Give Beetle Eye Chest, Mammoth Tusks to Noxhil V`Sek"
       },
       {
         "id": "6e6aba8f",
@@ -235,8 +234,8 @@
     "wikiFix": "Add a Checklist section: fill the chest with Kerra Isle Beetle eyes (Erud's Crossing), get a Mammoth Tusks (Everfrost Peaks), hand both to Noxhil V`Sek; link Fire Beetle Eyes."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "fc8b3372a589",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "a28edd6a310a",
   "signals": [
     "walkthroughNoSteps"
   ],

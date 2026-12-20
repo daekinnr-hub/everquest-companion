@@ -50,6 +50,8 @@ Hand in your note to [[Drill Master Vygan]].
 * Your faction standing with [[Swift Tails]] got better.
 </div>
 
+If you did not start as an Iksar Warrior, you will need to do the [[Iksar Penance]] quest.  For warriors, speak to Crusader Zixo and he will ask if you lost your pike.  /say 'Yes' to get the Ragged Book to turn in to the Toilmaster.  Once you've filled and combined your bag from  the Toilmaster, turn in the book that the ToilMaster gave you and the combined bag back into Crusader Zixo to get your Partisan's Pack.
+
 === Militia's Pike (#1) ===
 
 You say, 'Hail, Drill Master Vygan'
@@ -385,6 +387,97 @@ You say, 'What legionnaire mancatcher?'
 '''You then need to combine an "Steel Rod", "Forging Hammer", and your "Legionnaire Mancatcher Crown" in the forge to obtain your Legionnaire's Mancatcher (blacksmithing, 170? trivial). If you fail the combine you'll receive your Legionnaire's Mancatcher Crown back.'''
 
 Congratulations, you've received your [[Legionnaire's Mancatcher]]!
+
+
+== Warrior Pike #6 (Champion's Mancatcher) ==
+
+Drill Master Vygan may be found at the top of Fortress Talishan at -456, 26 in Cabilis.
+
+You say, 'Hail, Drill Master Vygan'
+
+Drill Master Vygan says 'I am a Drill Master of the Legion of Cabilis. I have no time for idle chitchat. Be off if you were not summoned to this fortress! Find that guild which was chosen for you as an egg.'
+
+You say, 'I am a true warrior of the legion.'
+
+Drill Master Vygan says 'Ah, I have heard much of your deeds as of late ______, but there is still much to be [done].'
+
+You say, 'What is to be done?'
+
+Drill Master Vygan says 'It seems as though there is an uprising starting to brew and the War Baron would like a [legionnaire] to handle the situation.'
+
+You say, 'I am a legionnaire.'
+
+Drill Master Vygan says 'Yes you are. I see you are willing to possibly sacrifice yourself for the cause. That is good. Take this container and hunt down their messengers. They are the ones that relay battle plans to the different tribes. Their combined messages will reveal the master plan. Go now and do not return until you have them all.'
+
+He hands you a Book of Bindings, a 4-slot TINY container. You need to gather four different pieces called An Unfinished Note and combine them in the book.
+
+The first may be found off A Goblin Messenger in Warsliks Woods.  (Lore: Top Right)
+
+The second may be found off A Sarnak Messenger in The Overthere. (Lore: Top Left)
+
+The third may be found off A Goblin Messenger in the Frontier Mountains.  (Lore: Bottom Right)
+
+The fourth may be found off A Sarnak Messenger at the Lake of Ill Omens.  (Lore: Bottom Left)
+
+Combine the four pieces in the book to craft an Illegible Message and give this back to Vygan.
+
+Drill Master Vygan says 'Hmm. . . even if the writing wasn't as smudged as it is, I still would not be able to decipher the hidden message. You must now take this and find someone with the ability to read it. I hear there is such a person on patrol but I cannot recall where.'
+
+You receive the note back. The person you're looking for is Trooper Drix, on patrol at the small ruins north of the pit in the Field of Bone.
+
+You say, 'Hail, Trooper Drix'
+
+Trooper Drix says 'Can't you see I am busy on patrol!'
+
+Give him the note.
+
+Trooper Drix says 'Ah, I see you know my true [calling].'
+
+You say, 'What calling?'
+
+Trooper Drix says 'I am the leading authority on restoring and deciphering hidden messages. I can probably make out the message if you can bring me back some [items] I commonly use.'
+
+You say, 'What items?'
+
+Trooper Drix says 'I will need your message, a frost crystal, a sarnak war braid, and some silver oxide. Bring these items back to me and be quick about it.'
+
+You receive a 4-slot container called Drix's Satchel.
+
+Frost crystals are foraged in Dreadlands (rare).
+
+Sarnak War Braids drop from a Sarnak berserker in The Overthere. 
+
+Silver Oxide drops off of a A Bloodgill Goblin Scavenger in the Lake of Ill Omen, found on one of the pillars underwater near the entrance to Veksar.
+
+Combine the note and the three other items in the box to craft a different version of Drix's Satchel. Give this to Drix.
+
+Trooper Drix says 'Let me see now.'
+
+Trooper Drix uses the mixture you brought him and spreads it evenly across your document. It settles into all the wrinkles and with the speed of a Master, Trooper Drix uses the sarnak braid to seal the pieces as one.
+
+You receive a sealed note (what are the exact name and item lore in-game?).
+
+Trooper Drix says 'Take this sealed note back to whoever you need to. I dare not say what it reads out loud.'
+
+Return to Vygan and give him the Sealed Message and the Legionnaire's Mancatcher.
+
+Drill Master Vygan says 'I see you have returned in one piece. That is good. You have shown that you are a true warrior of the Legion indeed! Take this, and show that you are more than a legionnaire. I fear we may need just that [before this issue is over].'
+
+You receive Champion Crown Plans.
+
+You say, 'Before what issue is over?'
+
+Drill Master Vygan says 'Do not concern yourself for now. Rejoice instead and seek out Weaponsmith Grugl to guide you in forging your new weapon. I must speak to War Baron Eator regarding the welfare of Cabilis now.'
+
+To Weaponsmith Grugl and ask him: 'How do I forge a Champion's Mancatcher?'
+
+Weaponsmith Grugl says 'To forge a Champion mancatcher a blacksmith of great skill would need a steel rod, a forge hammer, and a forged Champion mancatcher crown. That crown is forged with a geozite tool, crown plans, a raw crown, and an opal.'
+
+'''Buy a a [[Mancatcher Crown]], [[Forging Hammer]], and a [[Steel Rod]] from [[Weaponsmith Grugl]]. Purchase a [[Opal]] (gem) from the gem merchants near the bank.'''
+
+'''In a forge, combine "A Raw Mancatcher Crown", "Legionnaire Crown Plans", "Opal", and your [[Geozite Tool]] (obtained by a quest from Drill Master Vygan). You'll receive [[Champion's Mancatcher]]. If you fail you'll receive your Geozite Tool and your Plans back.'''
+
+'''You then need to combine an "Steel Rod", "Forging Hammer", and your Crown in the forge to obtain your Champion's Mancatcher. If you fail the combine you'll receive your Crown back.'''
 
 == Subsequent Pikes ==
 

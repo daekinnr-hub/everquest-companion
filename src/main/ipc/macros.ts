@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path'
 import { IPC } from '../../shared/ipc'
 import { type FileBackups, listedBackups } from '../../shared/macros/backups'
 import { readLibrary } from '../../shared/macros/document'
+import { parseHotbarEntries } from '../../shared/macros/hotbarEntries'
 import { parseHotbarSlots } from '../../shared/macros/hotbars'
 import { emptyLibrary } from '../../shared/macros/library'
 import { parseSocials, pickCharacterFiles } from '../../shared/macros/socials'
@@ -129,7 +130,7 @@ async function readCharacterFile(folder: string, file: CharacterFile, names: rea
     const [bytes, info] = await Promise.all([readFile(path), stat(path)])
     const text = bytes.toString('latin1')
     const macros = parseSocials(text)
-    return { ...file, macros, hotbars: parseHotbarSlots(text), mtimeMs: info.mtimeMs, stamp: stampOf(bytes), backups: listedBackups(file.file, names) }
+    return { ...file, macros, hotbars: parseHotbarSlots(text), hotbarButtons: parseHotbarEntries(text), mtimeMs: info.mtimeMs, stamp: stampOf(bytes), backups: listedBackups(file.file, names) }
   } catch {
     return null
   }

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { arialAtlas } from '../src/main/shot/fontAtlas.ts'
-import { EXACT_FIT, exactCells, mergeFont } from '../src/main/shot/fontMerge.ts'
+import { EXACT_FIT, exactCells, mergeFont, TIER_BAR_FIT, tierBarCells } from '../src/main/shot/fontMerge.ts'
 import { readFont, type FontCell, type FontRead } from '../src/main/shot/fontReader.ts'
 import { catalogTexts, resolveIl, wordCounts } from '../src/main/shot/fontWords.ts'
 import { stopOcr, type OcrLine } from '../src/main/shot/ocr.ts'
@@ -56,9 +56,18 @@ test('THE MERGE: AN EXACT CELL REPLACES THE OCR WORDS UNDER IT; THE REST OF THE 
   const lines = [ocrLine([['PB', 20, 12], ['Weight', 40, 40], ['20', 90, 14]])]
   const got = mergeFont(lines, fontRead([cell('Weight:', 40, 42), cell('2.0', 90, 16)]), counts)
   assert.equal(got[0].text, 'PB Weight: 2.0')
-  // OCR's box and lead are kept: the icon is placed from them.
+  // OCR's box is kept, and its lead while that word stays: the icon is placed from them.
   assert.deepEqual(got[0].box, lines[0].box)
   assert.deepEqual(got[0].lead, lines[0].lead)
+})
+
+test('THE MERGE: A CLASS ROW OCR READ AS JUNK OFF THE ICON TAKES ITS LEAD FROM THE FONT’S `Class:` CELL (BROKEN ARROW, 2026-12-10)', () => {
+  // OCR read the diagonal arrow and `Class: ALL` as one junk word `Ne` 45 px tall from the name row down,
+  // and `I.`; the font read the row. The lead stayed on `Ne`, so the icon box was placed over the title bar.
+  const junk: OcrLine = { ...ocrLine([['Ne', 27, 107], ['I.', 140, 6]], 61, 45), box: box(27, 61, 294, 47) }
+  const [got] = mergeFont([junk], fontRead([cell('Class: ALL', 74, 60, { y: 91, h: 9 })]), counts)
+  assert.equal(got.text, 'Class: ALL I.')
+  assert.deepEqual(got.lead, box(74, 91, 60, 9))
 })
 
 test('THE MERGE: A CELL THAT IS NOT EXACT, OR ART WITH NO LETTER, CHANGES NOTHING', () => {
@@ -76,6 +85,24 @@ test('THE MERGE: A CELL ON A ROW OCR STRETCHED FROM THE ICON IS NOT THAT ROW’S
   assert.deepEqual(
     got.map((l) => l.text),
     ['8 Quest', 'Class: None']
+  )
+})
+
+test('THE TIER BAR (ANOTHER FONT, FIT ~0.4): ITS LABEL AND COUNT ARE TAKEN TOGETHER, AS A LINE OF THEIR OWN WHERE OCR READ JUNK (WAR-HARDENED LEGPLATES +1, 2026-12-10)', () => {
+  const label = cell('Tier 1', 119, 29, { fit: 0.42, y: 164, h: 16 })
+  const count = cell('0 / 2', 165, 22, { fit: 0.44, y: 164, h: 16 })
+  assert.deepEqual(tierBarCells(fontRead([label, count])), [label, count])
+  // Alone, on another row, or at an art's fit: not the bar.
+  assert.deepEqual(tierBarCells(fontRead([label])), [])
+  assert.deepEqual(tierBarCells(fontRead([label, { ...count, box: box(165, 190, 22, 16) }])), [])
+  assert.deepEqual(tierBarCells(fontRead([label, { ...count, fit: TIER_BAR_FIT + 0.1 }])), [])
+  // OCR read the slot above and the button row's junk below, nothing under the bar: the bar is placed between them.
+  const legs = ocrLine([['Legs', 61, 27]], 139, 12)
+  const junk = ocrLine([['tern', 76, 23], ['TEE', 120, 140]], 183, 9)
+  const got = mergeFont([legs, junk], fontRead([label, count]), counts)
+  assert.deepEqual(
+    got.map((l) => l.text),
+    ['Legs', 'Tier 1 0 / 2', 'tern TEE']
   )
 })
 
@@ -254,12 +281,12 @@ const CHANGED: Record<string, (ocr: ItemShot, font: ItemShot) => 'whole' | undef
     assert.ok(o.read.checks?.some((c) => c.startsWith('DMG read as 920')))
     assert.ok(!f.read.checks?.some((c) => c.startsWith('DMG read as')), JSON.stringify(f.read.checks))
   },
-  // OCR read `Wisdom: SI` (+51, which no +0 value gives at +8); the font reads 17, and the base 9.
-  // The rest of the two pages is the same once that one number is set right.
+  // OCR read `Wisdom: SI` (+51; on the merge curve, the Kunark patch's window fix, a +0 of 28 gives it at +8 43/256);
+  // the font reads 17, and the base 9. The rest of the two pages is the same once that one number is set right.
   'bloodstar-pendant-8.png': (o, f) => {
     assert.ok(o.read.statsblock.includes('WIS: +51'), o.read.statsblock)
     assert.equal(f.read.statsblock, o.read.statsblock.replace('WIS: +51', 'WIS: +17'))
-    assert.equal(f.read.baseStatsblock, o.read.baseStatsblock?.replace('WIS: ?', 'WIS: +9'))
+    assert.equal(f.read.baseStatsblock, o.read.baseStatsblock?.replace('WIS: +28', 'WIS: +9'))
     assert.deepEqual([f.read.name, f.read.lore, f.read.unread], [o.read.name, o.read.lore, o.read.unread])
     assert.ok(f.read.baseStatsblock?.includes('STR: +9  WIS: +9  INT: +9  CHA: +9<br>'), f.read.baseStatsblock)
     assert.deepEqual(f.read.checks, [

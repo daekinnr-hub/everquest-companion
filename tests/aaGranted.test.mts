@@ -93,3 +93,17 @@ test('grants leave the race rows and the stat cap as they were', () => {
   assert.deepEqual(race(granted), race(plain))
   assert.deepEqual(statCapOf(granted, [T]), statCapOf(plain, [T]))
 })
+
+test('A RAISED TOP (the Kunark patch, 4 ranks over Level 12/30/50): the three stated free ranks are still granted, rank 4 is bought', () => {
+  const wrath: AaTableRow = { section: 'class', class: 'Warrior', name: 'Unbound Wrath', ranks: 4, cost: '0/0/0/5', text: 'Melee crit damage by 10/20/30/?%. Requirements: Level 12/30/50.' }
+  const at = (level: number): number => aaGrantedRank(wrath, { level, classes: ['WAR'] }, () => 0)
+  assert.deepEqual([at(11), at(12), at(30), at(55)], [0, 1, 2, 3])
+  assert.equal(aaGrantedRank({ ...wrath, cost: '0' }, { level: 55, classes: ['WAR'] }, () => 0), 3, "a free rank 4 whose level no list states is never guessed held")
+})
+
+test("A `?` in a level list is a rank whose level no source states: never met, never read as 0 (Kunark's Level 51/?/?)", () => {
+  const free: AaTableRow = { section: 'general', name: 'Free New AA', ranks: 3, cost: '0', text: 'x. Requirements: Level 51/?/?.' }
+  assert.deepEqual(aaRequirements(free)?.levels.slice(0, 1), [51])
+  const at = (level: number): number => aaGrantedRank(free, { level, classes: [] }, () => 0)
+  assert.deepEqual([at(50), at(51), at(60)], [0, 1, 1])
+})

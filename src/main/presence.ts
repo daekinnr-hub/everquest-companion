@@ -802,11 +802,6 @@ export function stopPresence(): void {
   stopWatcher()
 }
 
-/** TEST/diagnostic seam: is a watcher alive right now? */
-export function presenceWatcherRunning(): boolean {
-  return watcher !== null
-}
-
 // ------------------------------------------------- the HOT-ZONE HIT TEST's two wires (JOS-370)
 //
 // This file is where the watcher thread lives, so it is where both halves of the hit test's

@@ -3,7 +3,7 @@
   "models": [
     "haiku"
   ],
-  "note": "Two write-ups: the older one has an Obtain line for the spellbook with no NPC and faction lines without amounts; Sythik's newer one has the Sealed Letter and the Prophet kill with amounts. Steps follow the newer one. The older write-up says the spellbook can be found on high level orcs or sometimes D'Vinn; no step covers that route. Retlon asks for key number 15 from one of the orcs; which orc holds the keys is not stated. The prerequisite Bugglegupp is named in plain words with no link.",
+  "note": "The older walkthrough says the sealed letter goes to Dooly Jonkers, who was kidnapped by orcs; the newer write-up sends it to Retlon Brenclog in Crushbone. Both are kept as written. The older walkthrough says the spellbook is on a high level orc or sometimes D'Vinn; the newer write-up says The Prophet drops it. Both are kept as written. Retlon asks for key number 15 from an orc, but no step gets a key and the page does not say what the key does. The newer write-up names 'the Bugglegupp quest' without a link, so the exact quest title is not given.",
   "override": {
     "handIns": [
       {
@@ -18,25 +18,71 @@
     ],
     "steps": [
       {
-        "id": "c2c424ad",
-        "kind": "talk",
-        "npc": "Tergon Brenclog",
+        "id": "82b41e80",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Tergon's Spellbook"
+          }
+        ],
+        "note": "or sometimes on D'Vinn",
         "order": 0,
         "part": "Walkthrough",
+        "text": "Obtain Tergon's Spellbook from a high level orc in Crushbone",
+        "zone": "Crushbone"
+      },
+      {
+        "id": "6c8b61d8",
+        "kind": "talk",
+        "npc": "Tergon Brenclog",
+        "order": 1,
+        "part": "Newer write-up from Sythik",
         "receives": [
           "Sealed Letter"
         ],
-        "text": "Talk to Tergon Brenclog after the Bugglegupp quest and accept the travel task; receive the Sealed Letter",
+        "say": "I will travel abroad toward Freeport",
+        "text": "Tell Tergon Brenclog you will travel abroad toward Freeport",
         "zone": "Ak'Anon"
       },
       {
-        "id": "a7107039",
+        "id": "f222b2ed",
+        "kind": "travel",
+        "order": 2,
+        "part": "Newer write-up from Sythik",
+        "role": "action",
+        "text": "Go to the Academy of Arcane Science in Freeport",
+        "zone": "Freeport"
+      },
+      {
+        "id": "e70ade2d",
         "kind": "talk",
+        "note": "at location -44.40, -1057.72",
         "npc": "Dooly Jonkers",
-        "order": 1,
-        "part": "Walkthrough",
+        "order": 3,
+        "part": "Newer write-up from Sythik",
+        "say": "Where is Retlon?",
         "text": "Ask Dooly Jonkers where Retlon is",
         "zone": "West Freeport"
+      },
+      {
+        "id": "6ff29b29",
+        "kind": "travel",
+        "note": "at location 274.63, -137.54",
+        "npc": "Retlon Brenclog",
+        "order": 4,
+        "part": "Newer write-up from Sythik",
+        "text": "Find Retlon Brenclog in Crushbone",
+        "zone": "Crushbone"
+      },
+      {
+        "id": "bba80d51",
+        "kind": "talk",
+        "npc": "Retlon Brenclog",
+        "order": 5,
+        "part": "Newer write-up from Sythik",
+        "say": "get me out",
+        "text": "Talk to Retlon Brenclog",
+        "zone": "Crushbone"
       },
       {
         "factions": [
@@ -71,12 +117,12 @@
             "item": "Sealed Letter"
           }
         ],
-        "id": "bca266f7",
+        "id": "a7a3f76b",
         "kind": "give",
         "npc": "Retlon Brenclog",
-        "order": 2,
-        "part": "Walkthrough",
-        "text": "Hand Retlon Brenclog the Sealed Letter",
+        "order": 6,
+        "part": "Newer write-up from Sythik",
+        "text": "Hand the Sealed Letter to Retlon Brenclog",
         "zone": "Crushbone"
       },
       {
@@ -102,15 +148,15 @@
             "up": true
           }
         ],
-        "id": "7d9e20a5",
+        "id": "394a90ad",
         "kind": "kill",
         "npc": "The Prophet",
-        "order": 3,
-        "part": "Walkthrough",
+        "order": 7,
+        "part": "Newer write-up from Sythik",
         "receives": [
           "Tergon's Spellbook"
         ],
-        "text": "Kill The Prophet in Crushbone to loot Tergon's Spellbook",
+        "text": "Kill The Prophet",
         "zone": "Crushbone"
       },
       {
@@ -131,12 +177,12 @@
             "up": false
           },
           {
-            "amount": 1,
+            "amount": 5,
             "faction": "Gem Choppers",
             "up": true
           },
           {
-            "amount": 1,
+            "amount": 5,
             "faction": "King Ak`Anon",
             "up": true
           }
@@ -146,18 +192,18 @@
             "item": "Tergon's Spellbook"
           }
         ],
-        "id": "27749cbf",
+        "id": "72e755bb",
         "kind": "give",
+        "note": "you also get experience and an item, usually a scroll",
         "npc": "Tergon Brenclog",
-        "order": 4,
-        "part": "Walkthrough",
-        "text": "Hand Tergon Brenclog Tergon's Spellbook",
-        "zone": "Ak'Anon"
+        "order": 8,
+        "part": "Newer write-up from Sythik",
+        "text": "Hand Tergon's Spellbook to Tergon Brenclog"
       }
     ]
   },
   "page": "Tergon's Spellbook Quest",
-  "pageRev": 200143,
+  "pageRev": 203495,
   "pageid": 15429,
   "reading": {
     "factionGates": [],
@@ -170,33 +216,71 @@
       }
     ],
     "page": "Tergon's Spellbook Quest",
-    "pageRev": 200143,
+    "pageRev": 203495,
     "prereqQuests": [
       "Bugglegupp"
     ],
     "problems": [
-      "Two write-ups: the older one has an Obtain line for the spellbook with no NPC and faction lines without amounts; Sythik's newer one has the Sealed Letter and the Prophet kill with amounts. Steps follow the newer one.",
-      "The older write-up says the spellbook can be found on high level orcs or sometimes D'Vinn; no step covers that route.",
-      "Retlon asks for key number 15 from one of the orcs; which orc holds the keys is not stated.",
-      "The prerequisite Bugglegupp is named in plain words with no link."
+      "The older walkthrough says the sealed letter goes to Dooly Jonkers, who was kidnapped by orcs; the newer write-up sends it to Retlon Brenclog in Crushbone. Both are kept as written.",
+      "The older walkthrough says the spellbook is on a high level orc or sometimes D'Vinn; the newer write-up says The Prophet drops it. Both are kept as written.",
+      "Retlon asks for key number 15 from an orc, but no step gets a key and the page does not say what the key does.",
+      "The newer write-up names 'the Bugglegupp quest' without a link, so the exact quest title is not given."
     ],
     "steps": [
       {
-        "kind": "talk",
-        "npc": "Tergon Brenclog",
-        "part": "Walkthrough",
-        "receives": [
-          "Sealed Letter"
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Tergon's Spellbook"
+          }
         ],
-        "text": "Talk to Tergon Brenclog after the Bugglegupp quest and accept the travel task; receive the Sealed Letter",
-        "zone": "Ak'Anon"
+        "note": "or sometimes on D'Vinn",
+        "part": "Walkthrough",
+        "text": "Obtain Tergon's Spellbook from a high level orc in Crushbone",
+        "zone": "Crushbone"
       },
       {
         "kind": "talk",
+        "npc": "Tergon Brenclog",
+        "part": "Newer write-up from Sythik",
+        "receives": [
+          "Sealed Letter"
+        ],
+        "say": "I will travel abroad toward Freeport",
+        "text": "Tell Tergon Brenclog you will travel abroad toward Freeport",
+        "zone": "Ak'Anon"
+      },
+      {
+        "kind": "travel",
+        "part": "Newer write-up from Sythik",
+        "role": "action",
+        "text": "Go to the Academy of Arcane Science in Freeport",
+        "zone": "Freeport"
+      },
+      {
+        "kind": "talk",
+        "note": "at location -44.40, -1057.72",
         "npc": "Dooly Jonkers",
-        "part": "Walkthrough",
+        "part": "Newer write-up from Sythik",
+        "say": "Where is Retlon?",
         "text": "Ask Dooly Jonkers where Retlon is",
         "zone": "West Freeport"
+      },
+      {
+        "kind": "travel",
+        "note": "at location 274.63, -137.54",
+        "npc": "Retlon Brenclog",
+        "part": "Newer write-up from Sythik",
+        "text": "Find Retlon Brenclog in Crushbone",
+        "zone": "Crushbone"
+      },
+      {
+        "kind": "talk",
+        "npc": "Retlon Brenclog",
+        "part": "Newer write-up from Sythik",
+        "say": "get me out",
+        "text": "Talk to Retlon Brenclog",
+        "zone": "Crushbone"
       },
       {
         "factions": [
@@ -233,8 +317,8 @@
         ],
         "kind": "give",
         "npc": "Retlon Brenclog",
-        "part": "Walkthrough",
-        "text": "Hand Retlon Brenclog the Sealed Letter",
+        "part": "Newer write-up from Sythik",
+        "text": "Hand the Sealed Letter to Retlon Brenclog",
         "zone": "Crushbone"
       },
       {
@@ -262,11 +346,11 @@
         ],
         "kind": "kill",
         "npc": "The Prophet",
-        "part": "Walkthrough",
+        "part": "Newer write-up from Sythik",
         "receives": [
           "Tergon's Spellbook"
         ],
-        "text": "Kill The Prophet in Crushbone to loot Tergon's Spellbook",
+        "text": "Kill The Prophet",
         "zone": "Crushbone"
       },
       {
@@ -287,12 +371,12 @@
             "up": false
           },
           {
-            "amount": 1,
+            "amount": 5,
             "faction": "Gem Choppers",
             "up": true
           },
           {
-            "amount": 1,
+            "amount": 5,
             "faction": "King Ak`Anon",
             "up": true
           }
@@ -303,20 +387,21 @@
           }
         ],
         "kind": "give",
+        "note": "you also get experience and an item, usually a scroll",
         "npc": "Tergon Brenclog",
-        "part": "Walkthrough",
-        "text": "Hand Tergon Brenclog Tergon's Spellbook",
-        "zone": "Ak'Anon"
+        "part": "Newer write-up from Sythik",
+        "text": "Hand Tergon's Spellbook to Tergon Brenclog"
       }
     ],
-    "wikiFix": "Keep one write-up and add a Checklist: Bugglegupp prerequisite, Sealed Letter, Dooly Jonkers, Retlon, The Prophet, Tergon."
+    "wikiFix": "Keep one walkthrough (or mark the older one as superseded), link the Bugglegupp quest, and say what key number 15 is for."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
+  "reviewedAt": "2026-12-11",
   "rulesHash": "c6b217a28a8b",
   "signals": [
     "unaccountedItems",
-    "walkthroughNoSteps"
+    "walkthroughNoSteps",
+    "pageChanged"
   ],
   "validation": {
     "ok": true,
@@ -326,5 +411,5 @@
     ]
   },
   "verdict": "override",
-  "wikiFix": "Keep one write-up and add a Checklist: Bugglegupp prerequisite, Sealed Letter, Dooly Jonkers, Retlon, The Prophet, Tergon."
+  "wikiFix": "Keep one walkthrough (or mark the older one as superseded), link the Bugglegupp quest, and say what key number 15 is for."
 }

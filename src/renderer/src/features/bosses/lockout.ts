@@ -18,12 +18,14 @@
 //     "instanced" and drops it from the name (AGENTS.md, log-format reference).
 //   • Same guide: the DAILY bonus-drop refresh is 8:00 AM Pacific.
 //
-// THE TWO CONSTANTS, AND HOW SURE WE ARE OF EACH. The 8:00 AM Pacific hour is DOUBLE-SOURCED
-// (the daily-refresh line above plus a secondary community source stating the weekly reset at
-// the same clock time). The TUESDAY is SINGLE-SOURCED — that one secondary source and nothing
-// else. VERIFY IN GAME: watch one boss's lockout drop and note the day. A correction is a
-// ONE-CONSTANT edit here and nothing else in the tree changes, which is why the day and the hour
-// are named constants instead of being folded into the arithmetic.
+// THE TWO CONSTANTS ARE THE OFFICIAL PATCH NOTES' (checked 2026-12-12 in the cached eqlwiki copy of
+// them, scripts/sources/cache/pages/page-57054): "2026-06-23 - Patch Notes", Instances: "The raid bonus
+// loot lockouts reset every Tuesday at 8AM PST"; and "2026-08-05 - Hotfix": "The server will once again
+// reset at 8:00 AM PDT on Tuesdays." One says PST in June and the other PDT in August: both name the
+// Pacific wall clock, which is how it is read below (America/Los_Angeles, daylight saving included).
+// The wiki's Motes of Potential page agrees ("Tuesdays at approximately 8:00 AM PT"). A correction is
+// still a ONE-CONSTANT edit, which is why the day and the hour are named constants instead of being
+// folded into the arithmetic.
 
 import type { KillTierRun } from '@shared/types'
 // RELATIVE value imports: this module is unit-tested under node/tsx, which has no `@shared` alias
@@ -40,12 +42,11 @@ import { formatDate } from '../../lib/formatDate'
 export const LOCKOUT_TIMEZONE = 'America/Los_Angeles'
 
 /**
- * SINGLE-SOURCED (see the header): weekly reset day, as `Date`'s weekday index (0 = Sunday).
- * 2 = Tuesday. VERIFY IN GAME.
+ * The patch notes' weekly reset day (see the header), as `Date`'s weekday index (0 = Sunday): 2 = Tuesday.
  */
 export const LOCKOUT_RESET_WEEKDAY = 2
 
-/** DOUBLE-SOURCED (see the header): the reset hour, on the Pacific wall clock. */
+/** The patch notes' reset hour (see the header), on the Pacific wall clock. */
 export const LOCKOUT_RESET_HOUR = 8
 
 /** The Pacific wall clock, whatever zone the user's machine is in. */
@@ -336,6 +337,22 @@ const RUNG_DAY: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'numeric
  */
 export function rungTitle(rung: LadderRung): string | undefined {
   return rung.cleared ? formatDate(rung.ts, RUNG_DAY) : undefined
+}
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+/**
+ * `full loot once a week, back Tue 8 AM PT (in 3d 18h); a raid runs again once a day, for less loot until then` -
+ * spelled from the two constants above, so a corrected reset day or hour corrects the sentence too (the raid
+ * board's detail panel). CLEARED IS NOT CLOSED (owner, 2026-12-12: "seems we can do every one once per day but we
+ * just get less loot after the first time that week"; patch notes 2026-10-13: "you will not receive loot from
+ * bosses if you have already killed that boss today ... the same total possible loot per day/week"). The hour the
+ * day turns over is in neither his log nor the notes, so no sentence names it.
+ */
+export function resetSentence(w: LockoutWindow): string {
+  const h = LOCKOUT_RESET_HOUR
+  const clock = `${String(h % 12 === 0 ? 12 : h % 12)} ${h < 12 ? 'AM' : 'PM'}`
+  return `full loot once a week, back ${WEEKDAY_SHORT[LOCKOUT_RESET_WEEKDAY]} ${clock} PT (in ${untilReset(w)}); a raid runs again once a day, for less loot until then`
 }
 
 /** Coarse time remaining in the window: "3d 4h" / "4h 12m" / "12m". */

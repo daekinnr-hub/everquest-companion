@@ -152,6 +152,25 @@ export interface ProgressionSnap {
   /** the reincarnation token's task lines, and `given` for the token itself, by second */
   tokenTs?: number[]
   tokenStep?: string[]
+  /** each `You have been given: Void-Touched Potential` (a weekly raid task's void mote; engine since 2026-12-06) */
+  voidTs?: number[]
+  /** the weekly raid tasks' lines (`Potential of the Void - <boss> - Weekly`, Kunark's `Fragment of the Void - ...`),
+   *  step `assigned` or `updated`; index-aligned (engine since 2026-12-16; read through shared/weeklyRaids.ts) */
+  raidTs?: number[]
+  raidTask?: string[]
+  raidStep?: string[]
+  /** every item that reached you without a corpse or a purchase line (engine since 2026-12-06): `You have been
+   *  given: X` (`given`), `X has been placed in your inventory!` (`inventory`), a parcel delivery (`parcel`) and an
+   *  item bought with a currency (`bought`); index-aligned */
+  gotTs?: number[]
+  gotItem?: string[]
+  gotVia?: string[]
+  /** the line's count (a parcel's), else 1 */
+  gotCount?: number[]
+  /** what a currency buy cost: `You receive Bixie Stinger from Klok Lagnoz for the 1 Token of Reclamation.` */
+  spendTs?: number[]
+  spendCurrency?: string[]
+  spendAmount?: number[]
 
   // --- coin received and your deaths, capped like the columns above. Optional so a snapshot
   // built without them (a test literal, the delta reducer) reads as none. ---

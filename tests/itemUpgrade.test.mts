@@ -89,25 +89,25 @@ test('the state is full + fraction/2^full, and the label is ten times it', () =>
   }
 })
 
-test('a state normalizes: integer tier 0..10, fraction inside 2^full, zero at both ends', () => {
+test('a state normalizes: integer tier 0..11, fraction inside 2^full, zero at both ends', () => {
   assert.deepEqual(normalizeUpgradeState(at(-3, 5)), at(0))
-  assert.deepEqual(normalizeUpgradeState(at(99, 5)), at(10))
+  assert.deepEqual(normalizeUpgradeState(at(99, 5)), at(11))
   assert.deepEqual(normalizeUpgradeState(at(0, 7)), at(0)) // tier 0 banks nothing
   assert.deepEqual(normalizeUpgradeState(at(10, 7)), at(10)) // and neither does the cap
   assert.deepEqual(normalizeUpgradeState(at(3, 8)), at(3, 7)) // 2^3 - 1
   assert.deepEqual(normalizeUpgradeState(at(3, -2)), at(3, 0))
   assert.deepEqual(normalizeUpgradeState({ full: 2.7, fraction: 1.9 }), at(2, 1))
 
-  // 1024 reachable states: Σ 2^full for full 0..9, plus the single capped tier 10.
+  // 1025 reachable states: Σ 2^full for full 0..9, plus the whole tiers 10 and 11.
   const seen = new Set<string>()
-  for (let full = 0; full <= 10; full++) {
+  for (let full = 0; full <= 11; full++) {
     for (let fraction = 0; fraction < 2 ** full; fraction++) {
       const n = normalizeUpgradeState(at(full, fraction))
       seen.add(`${n.full}/${n.fraction}`)
     }
   }
   assert.equal(seen.size, itemUpgradeStateCount())
-  assert.equal(itemUpgradeStateCount(), 1024) // on TEST_DAY, before Kunark
+  assert.equal(itemUpgradeStateCount(), 1025)
 })
 
 test('the rounding helpers are Excel ROUND/ROUNDUP, not Math.round/Math.ceil', () => {
@@ -228,25 +228,27 @@ test('a negative stat SHRINKS toward zero by the tier and stops there', () => {
   assert.equal(statOf(s, 'WIS'), '-3')
   assert.equal(statOf(s, 'INT'), '-3')
   assert.equal(scaleStatBlock(AXE, at(5)).ac, 0)
-  assert.equal(statOf(scaleStatBlock(AXE, at(6)), 'WIS'), '0')
+  assert.equal(statOf(scaleStatBlock(AXE, at(6)), 'WIS'), undefined) // shrunk to 0: no line, as the window draws none
   assert.equal(statOf(scaleStatBlock(GHOUL_HEART, at(3)), 'CHA'), '-7')
 })
 
 // Stonemelder's Band (EAR, AC 18, DEX -35, AGI -35) is the owner's reading, 2026-09-28: both
-// penalties read 0 at +10. The steps between are the slider's own rule, not readings.
-test('a penalty past ten shrinks by a tenth of itself a tier, and reads the fraction', () => {
+// penalties read 0 at +10. The steps between are floored on the merge curve since 2026-12-14 (the Hammered
+// Golden Hoop's AC -15 reads -14 at +1; itemUpgradePenaltyLaunch.test.mts), not the slider's round.
+test('a penalty past ten shrinks by a tenth of itself a tier, floored, and reads the fraction', () => {
   assert.equal(scalePrimary(-35, at(0)), -35)
   assert.equal(scalePrimary(-11, at(1)), -10)
-  assert.equal(scalePrimary(-35, at(2, 3)), -25) // round(9.625) = 10
-  assert.equal(scalePrimary(-35, at(5)), -17) // round(17.5) = 18, half away from zero
+  assert.equal(scalePrimary(-15, at(1)), -14) // floor(1.5) = 1; the slider's round said -13
+  assert.equal(scalePrimary(-35, at(2, 3)), -26) // floor(35 x log2(7) / 10) = floor(9.83) = 9
+  assert.equal(scalePrimary(-35, at(5)), -18) // floor(17.5) = 17
   assert.equal(scalePrimary(-35, at(10)), 0)
   assert.equal(scalePrimary(-100, at(3)), -70)
   assert.equal(scalePrimary(-100, at(10)), 0)
 
   const band = scaleStatBlock(parseStatsBlock('AC: 18\n\nDEX: -35 AGI: -35'), at(10))
   assert.equal(band.ac, 36)
-  assert.equal(statOf(band, 'DEX'), '0')
-  assert.equal(statOf(band, 'AGI'), '0')
+  assert.equal(statOf(band, 'DEX'), undefined) // 0: the window draws no line (Tainted Shield's +5, 2026-12-17)
+  assert.equal(statOf(band, 'AGI'), undefined)
 })
 
 test('base 0 stays 0, and base 1..10 is a flat +tier that ignores the fraction', () => {
@@ -443,3 +445,4 @@ test('BLOODSTAR PENDANT +8 AT 43/256: EVERY NUMBER ON THE WINDOW', () => {
   assert.deepEqual(['SV MAGIC', 'SV FIRE', 'SV COLD', 'SV DISEASE', 'SV POISON', 'SV VOID'].map((k) => statOf(s, k)), ['+13', '+13', '+13', '+13', '+13', '+8'])
   assert.equal(s.weight, '0.1')
 })
+

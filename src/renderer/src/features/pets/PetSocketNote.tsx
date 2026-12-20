@@ -20,9 +20,9 @@ interface NoteProps {
 function NoteBox({ anchor, at, noted, api, onClose }: NoteProps & { anchor: HTMLElement; onClose: () => void }): JSX.Element {
   const index = useGearIndex()
   const names = useMemo(() => exaltNamesFor(index.rows, at.kind), [index.rows, at.kind])
-  const [text, setText] = useState(noted?.gem ?? '')
-  const done = (gem: string | null): void => {
-    api.note(at, gem)
+  const [text, setText] = useState(noted?.exaltation ?? '')
+  const done = (exaltation: string | null): void => {
+    api.note(at, exaltation)
     onClose()
   }
   return (

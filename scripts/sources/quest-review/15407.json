@@ -4,11 +4,14 @@
     "haiku",
     "sonnet"
   ],
-  "note": "The page walks eight steps: flask to Linaya, Draze Slashyn's note, note to Gerael then Captain Tillin, optional Gash, Raffel's chip back to Gerael. The parser put the note hand-in's faction numbers (15/-3) on the final chip hand-in, which the page gives as 9/-5.",
+  "note": "The page tells the whole chain in bold lines and dialogue: Draze's note, Gerael, Captain Tillin, the optional Gash warning, Raffel's chip. The final chip turn-in is Jaggedpine 9 and Unkempt Druids -5 (the parser had the note's 15 and -3).",
   "override": {
     "handIns": [
       {
         "item": "Flask of Nitrates"
+      },
+      {
+        "item": "A Tattered Cloth Note"
       },
       {
         "item": "A Tattered Cloth Note"
@@ -19,14 +22,15 @@
     ],
     "steps": [
       {
-        "id": "5cce1498",
+        "id": "dd86f928",
         "kind": "talk",
         "npc": "Gerael Woodone",
         "order": 0,
         "receives": [
           "Flask of Nitrates"
         ],
-        "text": "Talk to Gerael Woodone and accept the flask delivery",
+        "say": "I will deliver a flask.",
+        "text": "Say \"I will deliver a flask.\" to Gerael Woodone",
         "zone": "Surefall Glade"
       },
       {
@@ -561,12 +565,12 @@
     "wikiFix": "Make the Draze Slashyn kill a step of its own with a confirmed fight and the loot it drops."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
     "steps: step \"Give Black Wood Chip to Gerael Woodone\": faction Jaggedpine Treefolk up 9 against the rules' Jaggedpine Treefolk up 15",
     "steps: step \"Give Black Wood Chip to Gerael Woodone\": faction Unkempt Druids down -5 against the rules' Unkempt Druids down -3"
   ],
-  "rulesHash": "fa3b3bded8f5",
+  "rulesHash": "3ea1f4f65e0b",
   "signals": [
     "unaccountedItems",
     "stepsPartial"
@@ -577,5 +581,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist of these steps; confirm the Draze Slashyn fight info (marked 'Need fight info') and say which faction 'Amiable or better' means."
+  "wikiFix": "Add a Checklist section listing: say 'I will deliver a flask.' to Gerael; Give flask to Linaya; Kill Draze Slashyn (state the fight, now 'Need fight info'); Give note to Gerael; Give returned note to Captain Tillin; optional say to Gash; Kill Raffel Minnmorn; Give Black Wood Chip to Gerael."
 }

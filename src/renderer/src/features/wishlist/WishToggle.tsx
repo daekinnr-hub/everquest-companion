@@ -39,7 +39,9 @@
 // owner granted it (the hover compare card, which is not interactive and never opens upward).
 
 import { type JSX } from 'react'
-import { Box, Button } from '@mui/material'
+import { Box, Button, IconButton } from '@mui/material'
+import FavoriteIcon from '@mui/icons-material/Favorite'
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 
 /**
  * The two sentences, in ONE place, so the parity the owner ruled for cannot drift apart again.
@@ -80,9 +82,40 @@ export interface WishToggleProps {
   testId: string
   /** the `WL` column's short pair (2026-08-15) — see `LABEL_COMPACT` for the ruling */
   compact?: boolean
+  /** a heart icon button in place of the words (the Recommended tile, where the words squeezed the item name); title and aria-label say what the button does */
+  iconOnly?: boolean
+  /** the Loot item page's outlined button, as wide as its words: it wraps in a row of its own, not a table's */
+  outlined?: boolean
   /** add when off, remove when on. The host owns which door; this control owns the reading. */
   onToggle: () => void
 }
+
+/** The heart-icon form (`iconOnly`): same testid, `data-wished`, title and aria-label as the worded button. */
+function WishIconToggle({
+  name,
+  wished,
+  disabled,
+  testId,
+  onToggle
+}: Pick<WishToggleProps, 'name' | 'wished' | 'testId' | 'onToggle'> & { disabled: boolean }): JSX.Element {
+  return (
+    <IconButton
+      size="small"
+      data-testid={testId}
+      data-wished={wished ? 'true' : undefined}
+      color={wished ? 'success' : 'primary'}
+      disabled={disabled}
+      aria-label={wished ? `Remove ${name} from your wish list` : `Add ${name} to your wish list`}
+      title={wished ? WISH_REMOVE_TITLE : WISH_ADD_TITLE}
+      onClick={onToggle}
+      sx={{ flexShrink: 0 }}
+    >
+      {wished ? <FavoriteIcon fontSize="small" /> : <FavoriteBorderIcon fontSize="small" />}
+    </IconButton>
+  )
+}
+
+const widthOf = (compact: boolean, outlined: boolean): number | 'auto' => (outlined ? 'auto' : compact ? 66 : 168)
 
 /**
  * ADD / REMOVE, in the state it is in. `data-wished` is the machine-readable half of the same
@@ -95,12 +128,17 @@ export default function WishToggle({
   disabled = false,
   testId,
   compact = false,
+  iconOnly = false,
+  outlined = false,
   onToggle
 }: WishToggleProps): JSX.Element {
   const label = compact ? LABEL_COMPACT : LABEL
+  const width = widthOf(compact, outlined)
+  if (iconOnly) return <WishIconToggle name={name} wished={wished} disabled={disabled} testId={testId} onToggle={onToggle} />
   return (
     <Button
       size="small"
+      variant={outlined ? 'outlined' : 'text'}
       data-testid={testId}
       data-wished={wished ? 'true' : undefined}
       color={wished ? 'success' : 'primary'}
@@ -122,7 +160,7 @@ export default function WishToggle({
       // sentence still in `title`. Same width for both states either way, so a click never resizes.
       // 66 is the compact pair's wider word, "Remove" — the same one-width-for-both-states rule,
       // and small enough to sit whole inside the WL column at the 900px window minimum.
-      sx={{ flexShrink: 1, width: compact ? 66 : 168, minWidth: 0 }}
+      sx={{ flexShrink: 1, width, minWidth: 0 }}
     >
       <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {wished ? label.remove : label.add}

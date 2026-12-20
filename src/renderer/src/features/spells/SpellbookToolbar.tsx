@@ -21,7 +21,7 @@
 // filtered set has no magnitudes to move.
 
 import type { JSX } from 'react'
-import { Chip, Stack, TextField, Typography } from '@mui/material'
+import { Stack, TextField, Typography } from '@mui/material'
 import type { GearClasses } from '../gear/gearData'
 import {
   UPGRADE_CATEGORIES,
@@ -29,6 +29,7 @@ import {
   type UpgradeCategory
 } from '@shared/spellUpgrade'
 import { magnitudeRatePercent, type SpellbookQuery } from '@shared/spellbook'
+import { FilterChip } from '../../components/FilterChip'
 import ChipMultiSelect from '../../components/ChipMultiSelect'
 import SpellTierSlider, { tierLabel } from './SpellTierSlider'
 import { SpellClassOffer, SpellClassPicker } from './SpellClassFilter'
@@ -75,10 +76,52 @@ export interface SpellbookToolbarProps {
   /** How many rows survived, so the toolbar can say what it did. */
   shown: number
   total: number
+  /** A spellbook export of this character has been read, so what is missing can be told. */
+  bookKnown: boolean
+  /** The Columns picker, drawn beside the count (it shapes the table, it narrows nothing). */
+  columns?: JSX.Element
 }
 
 /** The props the two rows share. Split out so neither row re-declares the query contract. */
 type RowProps = Pick<SpellbookToolbarProps, 'query' | 'onQuery'>
+
+const OWNERSHIP_CHIPS = [
+  { id: 'owned', label: 'I have', title: 'Only spells in your spellbook: your last /outputfile spellbook, plus what your log saw you scribe since.' },
+  { id: 'missing', label: "I don't have", title: 'Only spells not in your spellbook, on any loadout. Pick your classes to see what you could still get.' }
+] as const
+
+/** What the greyed chips need, said beside them (owner, 2026-12-17): the app reads the export by itself once it is written. */
+export const OWNERSHIP_HINT = 'Type /outputfile spellbook in game to use these'
+
+/**
+ * In the book, or not (PR #31). Greyed with no export, which alone proves a spell missing; one already on can always be
+ * turned off. While greyed, one line beside them says what to type: a player could not tell why they did nothing.
+ */
+function OwnershipChips({ query, onQuery, bookKnown }: RowProps & { bookKnown: boolean }): JSX.Element {
+  return (
+    <>
+      {OWNERSHIP_CHIPS.map((c) => {
+        const on = query.ownership === c.id
+        return (
+          <FilterChip
+            key={c.id}
+            label={c.label}
+            on={on}
+            onChange={(next) => onQuery({ ...query, ownership: next ? c.id : undefined })}
+            title={bookKnown ? c.title : `${OWNERSHIP_HINT}.`}
+            disabled={!bookKnown && !on}
+            testId={`spellbook-${c.id}`}
+          />
+        )
+      })}
+      {!bookKnown && (
+        <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="spellbook-ownership-hint">
+          {OWNERSHIP_HINT}
+        </Typography>
+      )}
+    </>
+  )
+}
 
 /**
  * ROW ONE - what to show. Search, the two pickers, and the two one-click questions.
@@ -90,12 +133,14 @@ type RowProps = Pick<SpellbookToolbarProps, 'query' | 'onQuery'>
 function FilterRow({
   query,
   onQuery,
-  classes
-}: RowProps & { classes: GearClasses }): JSX.Element {
+  classes,
+  bookKnown
+}: RowProps & { classes: GearClasses; bookKnown: boolean }): JSX.Element {
   const categories = query.categories ?? []
   const worth = query.payoffMagnitudeOnly === true
   const newest = query.newestOnly === true
   const inEra = query.inEraOnly === true
+  const source = query.source
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
       <TextField
@@ -135,34 +180,45 @@ function FilterRow({
           the hint says why: he also reports that *"there are some 'out of era' spells and items
           that are available in EQL"*, so this narrows on a verdict that is the wiki's rather than
           the game's, and defaulting it on would hide spells he can really buy. */}
-      <Chip
-        size="small"
+      <FilterChip
         label="In era only"
+        on={inEra}
+        onChange={(on) => onQuery({ ...query, inEraOnly: on ? true : undefined })}
         title={`Hide spells the wiki places outside ${currentEraLabel()}. The verdict is the wiki's, not the game's, and it is wrong about a few - so this is a filter you turn on, not a default.`}
-        data-testid="spellbook-era-only"
-        color={inEra ? 'primary' : 'default'}
-        variant={inEra ? 'filled' : 'outlined'}
-        onClick={() => onQuery({ ...query, inEraOnly: inEra ? undefined : true })}
+        testId="spellbook-era-only"
       />
       <EraWarning />
-      <Chip
-        size="small"
+      <FilterChip
         label="Newest rank only"
+        on={newest}
+        onChange={(on) => onQuery({ ...query, newestOnly: on ? true : undefined })}
         title="Show only the top rung of each SPELL LINE - the Line column names it, and hovering a row says what it replaces. It reads the shipped ladders rather than matching names, which is why Regeneration hides behind Chloroplast. Scoped to the classes you are showing: a rung is only hidden when its replacement is on screen too and one of those classes can cast it at today's level cap. A set (the travel spells, the Enchant metals) is not a ladder: each member stays."
-        data-testid="spellbook-newest-only"
-        color={newest ? 'primary' : 'default'}
-        variant={newest ? 'filled' : 'outlined'}
-        onClick={() => onQuery({ ...query, newestOnly: newest ? undefined : true })}
+        testId="spellbook-newest-only"
       />
-      <Chip
-        size="small"
+      <FilterChip
         label="Worth upgrading"
+        on={worth}
+        onChange={(on) => onQuery({ ...query, payoffMagnitudeOnly: on ? true : undefined })}
         title="Only spells whose damage or healing actually rises with a mote tier. Everything else buys duration, mana and cast time only."
-        data-testid="spellbook-worth-upgrading"
-        color={worth ? 'primary' : 'default'}
-        variant={worth ? 'filled' : 'outlined'}
-        onClick={() => onQuery({ ...query, payoffMagnitudeOnly: worth ? undefined : true })}
+        testId="spellbook-worth-upgrading"
       />
+      {/* THE OWNER'S KUNARK QUESTION (2026-12-08): which spells are sold and where, which only drop. The
+          Source column says it per row; these two narrow to one answer. */}
+      <FilterChip
+        label="Sold"
+        on={source === 'sold'}
+        onChange={(on) => onQuery({ ...query, source: on ? 'sold' : undefined })}
+        title="Only spells a vendor sells: the wiki's spell page lists one, or your log saw a merchant offer or sell the scroll."
+        testId="spellbook-source-sold"
+      />
+      <FilterChip
+        label="Drop only"
+        on={source === 'drop'}
+        onChange={(on) => onQuery({ ...query, source: on ? 'drop' : undefined })}
+        title="Only spells the wiki says drop, with no vendor known from the wiki or from your log."
+        testId="spellbook-source-drop"
+      />
+      <OwnershipChips query={query} onQuery={onQuery} bookKnown={bookKnown} />
     </Stack>
   )
 }
@@ -173,13 +229,15 @@ function TierRow({
   tier,
   onTier,
   shown,
-  total
+  total,
+  columns
 }: {
   categories: readonly UpgradeCategory[]
   tier: number
   onTier: (next: number) => void
   shown: number
   total: number
+  columns?: JSX.Element
 }): JSX.Element {
   return (
     <SpellTierSlider
@@ -188,9 +246,12 @@ function TierRow({
       note={tierEffectNote(categories)}
       testId="spellbook-tier-slider"
       trailing={
-        <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="spellbook-count">
-          {shown === total ? `${String(total)} spells` : `${String(shown)} of ${String(total)} spells`}
-        </Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          {columns}
+          <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="spellbook-count">
+            {shown === total ? `${String(total)} spells` : `${String(shown)} of ${String(total)} spells`}
+          </Typography>
+        </Stack>
       }
     />
   )
@@ -203,17 +264,20 @@ export default function SpellbookToolbar({
   onTier,
   classes,
   shown,
-  total
+  total,
+  bookKnown,
+  columns
 }: SpellbookToolbarProps): JSX.Element {
   return (
     <Stack spacing={1} sx={{ mb: 1 }} data-testid="spellbook-toolbar">
-      <FilterRow query={query} onQuery={onQuery} classes={classes} />
+      <FilterRow query={query} onQuery={onQuery} classes={classes} bookKnown={bookKnown} />
       <TierRow
         categories={query.categories ?? []}
         tier={tier}
         onTier={onTier}
         shown={shown}
         total={total}
+        columns={columns}
       />
     </Stack>
   )

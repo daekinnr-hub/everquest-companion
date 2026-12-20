@@ -28,6 +28,7 @@ import { itemBaseName, repairElementalDamage, repairWrappedStatKeys, wikiDefault
 // The rename overlay (JOS-415) — items.json is a scrape rewritten wholesale, so a name the wiki
 // has since changed is corrected at LOAD, never in the file. Read its header before adding a row.
 import { renamedItems } from '../shared/itemRenames'
+import { foldItemSpelling } from '../shared/itemNameSpelling'
 import type { ItemKnowledge } from '../shared/types'
 
 /**
@@ -37,7 +38,7 @@ import type { ItemKnowledge } from '../shared/types'
  * lines and wiki titles disagree about it constantly.
  */
 export function itemKey(name: string): string {
-  return itemBaseName(name).toLowerCase()
+  return foldItemSpelling(itemBaseName(name)).toLowerCase()
 }
 
 /**

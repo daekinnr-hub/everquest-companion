@@ -5,6 +5,7 @@ import type { JSX } from 'react'
 import { Chip, List, ListItemButton, Stack, Typography } from '@mui/material'
 import { type AaActivation, activationWho } from '@shared/macros/aaActivations'
 import { COMMAND_GROUPS, type CommandGroup, GROUP_LABEL, type MacroCommand, SOURCE_TEXT } from '@shared/macros/commands'
+import { FilterChip } from '../../components/FilterChip'
 import { Tooltip } from '../../lib/Tooltip'
 import { MONO_SX } from './macroParts'
 
@@ -65,19 +66,15 @@ export function GroupChips({ group, onGroup }: { group: CommandGroup | null; onG
   return (
     <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }} data-testid="macro-command-groups">
       {COMMAND_GROUPS.map((g) => {
-        const on = g === group
         return (
-          <Chip
+          <FilterChip
             key={g}
-            size="small"
             label={GROUP_LABEL[g]}
-            color={on ? 'primary' : 'default'}
-            variant={on ? 'filled' : 'outlined'}
-            aria-pressed={on}
-            data-testid="macro-command-group"
-            onClick={() => {
-              onGroup(on ? null : g)
+            on={g === group}
+            onChange={(on) => {
+              onGroup(on ? g : null)
             }}
+            testId="macro-command-group"
           />
         )
       })}

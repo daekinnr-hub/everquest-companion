@@ -11,16 +11,15 @@
           "standing": "Amiable",
           "text": "You must be Amiable with Qeynos Guards to get the crate from Guard Weleth."
         },
-        "id": "e01fa119",
+        "id": "538a9c9f",
         "kind": "talk",
         "npc": "Guard Weleth",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Crate of Defective Arrows"
         ],
         "say": "arrows in this box",
-        "text": "Say arrows in this box to Guard Weleth and receive the Crate of Defective Arrows",
+        "text": "Say \"arrows in this box\" to Guard Weleth",
         "zone": "Qeynos"
       },
       {
@@ -216,8 +215,8 @@
     "wikiFix": "Add a line after the crate receipt saying where the Crate of Defective Arrows goes (back to Guard Weleth, or kept), as the page does for the slip."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "79a2cdf1f104",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "65401b1d3503",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

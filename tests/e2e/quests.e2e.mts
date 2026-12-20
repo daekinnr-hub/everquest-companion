@@ -3,8 +3,9 @@
  *
  * WIRING ONLY (WORKFLOW.md, "What belongs in e2e"): the tab mounts from the nav and lists quests,
  * typing reaches the list, a quest page shows its start card and graph, the plan page shows what was
- * added, a hand tick survives a remount and a relaunch, the Graph / List switch sits on the left, a
- * node's Done box ticks it without opening the panel, the legend's colour editor recolours a mark and
+ * added, a hand tick survives a remount and a relaunch, the Graph / List / Tree switch sits on the left (the List
+ * numbered, the final hand-in last; the Tree from the reward down: issue #40), a node's Done box ticks it without
+ * opening the panel, the legend's colour editor recolours a mark and
  * puts it back, a faction ignored from a step's panel quiets its node and shows ticked on the Factions
  * tab (one list, plan D32) and unticking it there brings the mark back, an item name opens the app's
  * item card and a node naming no item opens none, a crafted item's "Open in Tradeskills" opens its
@@ -38,7 +39,7 @@ import { launchOnFixture, stageFixture, writeInventoryItems, type FixtureLog } f
 import { NODE, QUEST, SEARCH, nodeSel, openQuest, shoot, stepCraftLink, stepFold, stepHideCarries, stepNextInChain, stepNotInGame, stepNote, stepQuestFirstNode, stepRowPlan, stepZoneChip, stepZoneChipUnknown } from './questsSteps.mjs'
 import { stepPlanTidy } from './questPlanTidySteps.mjs'
 import { stepNextHover } from './questNextHoverSteps.mjs'
-import { stepFinalReward, stepLevelSort } from './questSortSteps.mjs'
+import { stepFinalReward, stepLevelRange, stepLevelSort } from './questSortSteps.mjs'
 import { stepStartLocCopy } from './questCopyLocSteps.mjs'
 import { stepHandInFactions } from './questLogHitsSteps.mjs'
 import { stepKillEvidence } from './questKillSteps.mjs'
@@ -47,6 +48,7 @@ import { stepFocusBlock } from './questFocusSteps.mjs'
 import { stepWikiGuide } from './questWikiGuideSteps.mjs'
 import { stepScrollSpell, stepShownName } from './questShownNameSteps.mjs'
 import { stepYieldSplit, stepYieldSplitKept } from './questYieldSplitSteps.mjs'
+import { stepItemsSettled } from './questItemsSettledSteps.mjs'
 
 const ROW = '[data-testid="quests-row"]'
 const TICK_KEY = 'i:spider venom sac'
@@ -137,6 +139,9 @@ async function stepLog(page: Page, log: FixtureLog): Promise<void> {
   await page.click(nodeSel(LOOT_KEY))
   await page.waitForSelector('[data-testid="quest-node-panel"]', { timeout: 10_000 })
   const said = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-node-log"]')?.textContent ?? ''), (t) => t.includes('Xicotl'), { timeoutMs: 30_000 })
+  // "did I ever get it?" (owner, 2026-12-06): the panel says the all-time loot even while the export says not held
+  const ever = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quest-node-ever"]')?.textContent ?? ''), (t) => t.startsWith('Looted'), { timeoutMs: 10_000 })
+  check('the side panel says the item was looted before ("Looted once · last ...")', /^Looted once · last [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(ever), ever)
   await page.keyboard.press('Escape')
   check('a looted item line alone does not mark its node held (held comes from the export)', said.includes('not in your inventory export') && (await stateOf(page, LOOT_KEY)) !== 'held', said)
   writeInventoryItems(log.installDir, ['Glowing Sword Hilt'])
@@ -190,6 +195,19 @@ async function stepDoneBox(page: Page): Promise<void> {
   const rows = await settle(() => page.evaluate((s) => document.querySelectorAll(`[data-testid="quest-list"] ${s}`).length, DONE_BOX), (n) => n > 0, { timeoutMs: 10_000 })
   check('list rows carry the Done box too', rows > 0, `boxes=${String(rows)}`)
   await shoot(page, 'soulfire-list', '[data-testid="quest-steps"]')
+  // issue #40: the List reads first step first, numbered, the reward's hand-in last; the Tree from the reward down
+  const keysOf = (): Promise<{ view: string; keys: string[]; first: string }> =>
+    page.evaluate(() => ({
+      view: document.querySelector('[data-testid="quest-list"]')?.getAttribute('data-view') ?? '',
+      keys: [...document.querySelectorAll('[data-testid="quest-list"] [data-testid="quest-list-row"]')].map((e) => e.getAttribute('data-key') ?? ''),
+      first: document.querySelector('[data-testid="quest-list-num"]')?.textContent ?? ''
+    }))
+  const list = await keysOf()
+  check('the List is numbered and ends on the final hand-in', list.view === 'list' && list.first === '1.' && (list.keys.at(-1) ?? '').startsWith('r:') && !(list.keys[0] ?? '').startsWith('r:'), `${list.view} ${list.first} ${list.keys.join(',')}`)
+  await page.click('[data-testid="quest-mode-tree"]')
+  const tree = await settle(keysOf, (t) => t.view === 'tree', { timeoutMs: 10_000 })
+  check('the Tree starts at the reward, unnumbered', (tree.keys[0] ?? '').startsWith('r:') && tree.first === '', `${tree.view} ${tree.keys.join(',')}`)
+  await shoot(page, 'soulfire-tree', '[data-testid="quest-steps"]')
   await page.click('[data-testid="quest-mode-graph"]')
   await page.waitForSelector(NODE, { timeout: 10_000 })
   await shoot(page, 'soulfire-page', '[data-testid="quests-page"]')
@@ -420,6 +438,7 @@ async function main(): Promise<void> {
       if (!(await openTab(page))) throw new Error('the Quests tab never listed quests - nothing below can be asserted')
       await stepZoneChipUnknown(page)
       await stepLevelSort(page)
+      await stepLevelRange(page)
       await stepFinalReward(page)
       await stepSearch(page)
       await stepQuestFirstNode(page)
@@ -436,6 +455,7 @@ async function main(): Promise<void> {
       await stepCraftLink(page)
       await stepHide(page)
       await stepLog(page, log)
+      await stepItemsSettled(page)
       await stepHandInFactions(page, log)
       await stepKillEvidence(page, log)
       await stepGateName(page)

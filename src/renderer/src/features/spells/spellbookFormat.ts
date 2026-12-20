@@ -5,7 +5,7 @@
 // about whether 2.16 seconds prints as `2.16s` or `2.2s`. So the formatting lives here and nothing
 // below it is allowed an opinion.
 //
-// IT IS A RE-EXPORT SEAM AS MUCH AS A FORMATTER. `romanRank` and `SPELL_MAX_RANK` are the shared
+// IT IS A RE-EXPORT SEAM AS MUCH AS A FORMATTER. `romanRank` and `spellMaxRankNow` are the shared
 // modules' own; naming them here means a component imports ONE module for everything it needs to
 // draw a tier, rather than three - which is what stopped the toolbar reaching past `shared/spellbook`
 // into `shared/spellLines` for a numeral.
@@ -13,11 +13,12 @@
 // NO EM DASHES anywhere below (AGENTS.md, UI conventions): every string here is user-facing copy.
 
 import { romanRank } from '@shared/spellLines'
-import { SPELL_MAX_RANK } from '@shared/spellScale'
+import { spellMaxRankNow } from '@shared/eraScope'
+import { spellLevelWords } from '@shared/spellRankLevel'
 import { spellStatText, type SpellStatGrant } from '@shared/spellStats'
 import type { SpellbookRow } from '@shared/spellbook'
 
-export { romanRank, SPELL_MAX_RANK }
+export { romanRank, spellMaxRankNow }
 
 /** The placeholder for a figure the source states nothing for. Never a zero (law 1). */
 export const UNSTATED = '-'
@@ -84,14 +85,15 @@ export function headlineFigure(row: SpellbookRow): { label: string; value: strin
 }
 
 /**
- * The classes and levels, as a table cell: `CLR 20 / DRU 24`.
+ * The classes and levels, as a table cell: `CLR 20 / DRU 24` (`CLR 20 (18)` once a rank lowered one,
+ * Rulers of Kunark; the cell itself colours it with `SpellLevelText`).
  *
  * Main sorted them by level then class (`parseSpellClassLevels`) and this preserves that order - a
  * cell that re-sorted would put a different class first from the one the spell page names first.
  */
 export function classesText(at: SpellbookRow['at'], max = 3): string {
   if (at.length === 0) return UNSTATED
-  const shown = at.slice(0, max).map((p) => `${p.cls} ${String(p.level)}`).join(' / ')
+  const shown = at.slice(0, max).map((p) => `${p.cls} ${spellLevelWords(p)}`).join(' / ')
   const rest = at.length - max
   return rest > 0 ? `${shown} +${String(rest)}` : shown
 }

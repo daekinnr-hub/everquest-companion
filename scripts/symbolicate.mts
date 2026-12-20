@@ -279,7 +279,7 @@ function main(): void {
   if (unmapped > 0) {
     console.error(
       `\n${String(unmapped)}/${String(resolved.length)} frame(s) had no mapping under ${dir} — ` +
-        'is this the sourcemap artifact for that exact version?'
+        'were these maps built from that exact version?'
     )
   }
 }

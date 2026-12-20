@@ -223,8 +223,14 @@ pub fn parse_duration_ms(text: Option<&str>) -> Option<i64> {
         )
         .unwrap()
     });
+    // A trailing "(...)" restates the duration in other units ("60 minutes (1 hour)"); summing
+    // it would double the spell. The clock form below already reads only its first group.
+    static RESTATED: OnceLock<Regex> = OnceLock::new();
+    let restated = RESTATED.get_or_init(|| Regex::new(r"\s*\([^)]*\)\s*$").unwrap());
+    let stripped = restated.replace(t, "");
+    let core: &str = if stripped.is_empty() { t } else { &stripped };
     let mut comps: Vec<i64> = Vec::new();
-    for c in comp.captures_iter(t) {
+    for c in comp.captures_iter(core) {
         let n: f64 = c[1].parse().unwrap_or(f64::NAN);
         if let Some(ms) = unit_ms(n, &c[2]) {
             comps.push(ms);
@@ -236,8 +242,36 @@ pub fn parse_duration_ms(text: Option<&str>) -> Option<i64> {
     static FORMULA: OnceLock<Regex> = OnceLock::new();
     let formula =
         FORMULA.get_or_init(|| Regex::new(r"(?-u:\b)to(?-u:\b)|@\s*l[0-9]|@l[0-9]").unwrap());
-    if formula.is_match(t) {
+    if formula.is_match(core) {
         return comps.into_iter().max();
     }
     Some(comps.into_iter().sum())
+}
+
+#[cfg(test)]
+mod duration_tests {
+    use super::parse_duration_ms;
+
+    #[test]
+    fn a_trailing_parenthetical_restates_the_duration_and_is_not_added() {
+        // The three committed rows that read twice their length while the restatement was summed.
+        assert_eq!(
+            parse_duration_ms(Some("60 minutes (1 hour)")),
+            Some(3_600_000)
+        );
+        assert_eq!(
+            parse_duration_ms(Some("6 ticks (36 seconds)")),
+            Some(36_000)
+        );
+        assert_eq!(
+            parse_duration_ms(Some("24 seconds (4 ticks)")),
+            Some(24_000)
+        );
+        // A plain compound still sums, and the clock form still reads its first group.
+        assert_eq!(parse_duration_ms(Some("2 Min 30 Sec")), Some(150_000));
+        assert_eq!(
+            parse_duration_ms(Some("2:24:00 (3:36:00)")),
+            Some(8_640_000)
+        );
+    }
 }

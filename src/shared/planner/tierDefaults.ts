@@ -13,17 +13,19 @@
 // row names only the stats the guide mentions; everything else lands in F.
 //
 // SEVERAL CLASSES (a Legends character carries up to three) take the BEST lane any of them gives a
-// stat. A stat no picked class can use is Off: mana with no caster, backstab without a rogue, CHA
-// without an enchanter or bard, endurance with no melee or hybrid. The player may move any of them:
+// stat. A stat no picked class can use is Off: mana with no caster (and the Mana chip of an attribute none
+// casts from: owner, 2026-12-16), backstab without a rogue, CHA without an enchanter or bard, endurance with
+// no melee or hybrid. The player may move any of them:
 // the default is where they start, not a rule.
 //
 // PURE, relative value imports (the shared/planner house rule) so the node test runner loads it.
 
 import type { ClassAbbr } from '../classCombo'
-import { CHIP_KEYS, RANKED_TIERS, isSplitResist, type Tier, type TierBoard, type TierChip } from './tierChips'
+import { BOARD_STATS, CHIP_KEYS, RANKED_TIERS, SKILL_MOD_DEFAULT_TIER, boardStat, isSplitResist, type BoardStat, type Tier, type TierBoard, type TierChip } from './tierChips'
 import { MANA_STAT } from './tierWeights'
 
-type Row = Partial<Record<TierChip, Exclude<Tier, 'Off'>>>
+/** Stats in lanes; `MANA` is both Mana chips' lane. */
+type Row = Partial<Record<BoardStat, Exclude<Tier, 'Off'>>>
 
 const MELEE_GUARD: Row = { AC: 'S', HP: 'S', HASTE: 'A', RATIO_1H: 'A', RATIO_2H: 'A', AGI: 'B', STR: 'B', ATTACK: 'B', DEX: 'C', RESISTS: 'C', SV_VOID: 'C', HP_REGEN: 'C' }
 const PRIEST: Row = { MANA: 'S', HP: 'A', MANA_REGEN: 'A', AC: 'B', AGI: 'C', RESISTS: 'C', SV_VOID: 'C' }
@@ -87,7 +89,10 @@ function better(a: Exclude<Tier, 'Off'> | undefined, b: Exclude<Tier, 'Off'> | u
 function deadStats(classes: readonly ClassAbbr[]): TierChip[] {
   if (classes.length === 0) return []
   const dead: TierChip[] = []
-  if (!classes.some((c) => MANA_STAT[c] !== undefined)) dead.push('MANA', 'MANA_REGEN')
+  const casts = new Set(classes.map((c) => MANA_STAT[c]))
+  if (!casts.has('INT')) dead.push('MANA_INT')
+  if (!casts.has('WIS')) dead.push('MANA_WIS')
+  if (!casts.has('INT') && !casts.has('WIS')) dead.push('MANA_REGEN')
   if (!classes.includes('ROG')) dead.push('BACKSTAB')
   if (!classes.some((c) => c === 'ENC' || c === 'BRD')) dead.push('CHA')
   if (!classes.some((c) => ENDURANCE.has(c))) dead.push('END', 'END_REGEN')
@@ -97,7 +102,7 @@ function deadStats(classes: readonly ClassAbbr[]): TierChip[] {
 /** The rows a preset reads; `classes` with no class picked reads a flat row (AC and HP above the rest). */
 function rowsFor(preset: TierPreset, classes: readonly ClassAbbr[]): Row[] {
   if (preset !== 'classes') return [ROLE_TIERS[preset]]
-  if (classes.length === 0) return [Object.fromEntries(CHIP_KEYS.map((c) => [c, c === 'AC' || c === 'HP' ? 'B' : 'C']))]
+  if (classes.length === 0) return [Object.fromEntries(BOARD_STATS.map((c) => [c, c === 'AC' || c === 'HP' ? 'B' : 'C']))]
   return classes.map((c) => CLASS_TIERS[c])
 }
 
@@ -106,11 +111,13 @@ export function defaultBoard(preset: TierPreset, classes: readonly ClassAbbr[]):
   const rows = rowsFor(preset, classes)
   const board = {} as Record<TierChip, Tier>
   for (const chip of CHIP_KEYS) {
-    const key: TierChip = isSplitResist(chip) ? 'RESISTS' : chip
+    const key = isSplitResist(chip) ? 'RESISTS' : boardStat(chip)
     let lane: Exclude<Tier, 'Off'> | undefined
     for (const row of rows) lane = better(lane, row[key])
     board[chip] = lane ?? 'F'
   }
+  // No guide ranks skill mods: the chip starts where it prices a mod as its stand-in stat's own lane does.
+  board.SKILL_MOD = SKILL_MOD_DEFAULT_TIER
   for (const chip of deadStats(classes)) board[chip] = 'Off'
   return board
 }

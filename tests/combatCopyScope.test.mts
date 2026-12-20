@@ -129,7 +129,7 @@ test('an active rate above a headline over your own clock rides after that clock
   // Your clock is 76 s here, longer than the fight's 70 active seconds.
   const seg = { ...SEG, selfSec: 76 } as SegmentView
   const lines = formatSegmentText(seg, 'out', null, shownAs('you', true, seg)).split('\n')
-  assert.equal(lines[1], 'Outgoing damage · 40.2k · 529 dps over 1:16 (act 575 dps)')
+  assert.equal(lines[1], 'Outgoing damage · 40.2k · 529 dps over 1:16 (busy 575 dps)')
 })
 
 test('a scope that keeps the fight’s clock adds no second time', () => {
@@ -140,14 +140,14 @@ test('a scope that keeps the fight’s clock adds no second time', () => {
   const text = formatSegmentText(seg, 'out', null, shownAs('group', false, seg))
   const lines = text.split('\n')
   assert.equal(lines[0], 'a deadly black widow +2 · 1:23')
-  assert.equal(lines[1], 'Outgoing damage · 45.2k · 545 dps (act 646 dps)')
+  assert.equal(lines[1], 'Outgoing damage · 45.2k · 545 dps (busy 646 dps)')
   assert.doesNotMatch(text, /Zed| over /)
 })
 
 test('Group keeps the roster’s rows and their share of the fight’s rate', () => {
   const lines = formatSegmentText(SEG, 'out', null, shownAs('group', false)).split('\n')
   // Nothing hidden: the whole fight's figures, the active rate beside them.
-  assert.equal(lines[1], 'Outgoing damage · 45.2k · 545 dps (act 646 dps)')
+  assert.equal(lines[1], 'Outgoing damage · 45.2k · 545 dps (busy 646 dps)')
   assert.equal(lines.length, 7)
 })
 
@@ -198,7 +198,11 @@ test('a drilled paste with no pet nested is the plain block, byte for byte', () 
 test('the panel hands the drilled paste its own headline', () => {
   const panel = readFileSync(new URL('../src/renderer/src/features/combat/SegmentPanel.tsx', import.meta.url), 'utf8')
   // …and, for "<Owner>'s Pets" (2026-12-02), the pets that drill lists.
-  assert.match(panel, /formatDrillText\(seg, panel\.subject, panel\.pets, \{ selfLabel, total: head\.total, dps: head\.dps, members: panel\.members \}\)/)
+  // …and, for the DPS mode (2026-12-13), the clock its lanes and pets were ordered by.
+  assert.match(
+    panel,
+    /formatDrillText\(seg, panel\.subject, panel\.pets, \{ selfLabel, total: head\.total, dps: head\.dps, members: panel\.members, clock: meterClock\(seg, mode, dpsMode\) \}\)/
+  )
 })
 
 // "WITH ITS OWNER": the panel draws each pet under its master with the pair's figures in a box. The

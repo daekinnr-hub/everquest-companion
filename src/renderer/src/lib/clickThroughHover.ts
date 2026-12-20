@@ -14,7 +14,7 @@
 // up over a dropdown takes no click there and is gone on the press, before the dropdown opens.
 // The cards stay separate (they draw different things); only the mode is shared. Each card's header
 // still says why its surface needs the mode. The Best in slot slot hover is NOT in this mode: it is
-// interactive and right-placed on purpose (BisCells.tsx).
+// interactive and right-placed on purpose (BisParts.tsx).
 
 import { useCallback, useEffect, useState } from 'react'
 import { POPUP_MODIFIERS } from './popupBounds'

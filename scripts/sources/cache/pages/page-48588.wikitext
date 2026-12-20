@@ -82,6 +82,8 @@ Unlike P99 and classic EverQuest, there are no 5-dose or 10-dose potions in Ever
 </div>
 
 <div class="mw-collapsible-content">
+''† These recipes and trivial values come from EverQuest tradeskill references. Successful combines on Legends still need confirmation.''
+
 {| class="wikitable sortable"
 |-
 ! Trivial !! Recipe !! Func. !! Type !! Effect !! Ingredient 1 !! Ingredient 2 !! Ingredient 3 !! Ingredient 4 !! Ingredient 5 
@@ -256,6 +258,20 @@ Unlike P99 and classic EverQuest, there are no 5-dose or 10-dose potions in Ever
 |- 
 | 116 || [[Potion of Vampiric Spirit]] || Utility || Convert || Health to Mana || [[Feverfew]] || [[Griffon Feathers]] ||  ||  ||  
 |- 
+| 122 || [[Distillate of Alacrity V]] † || Buff || Combat || Haste || [[Curuloth]] || [[Frosty Datura]] || [[Arnworth]] || [[Small Vial]] x5 ||
+|-
+| 122 || [[Distillate of Celestial Healing V]] † || Buff || Regen || Health || [[Curuloth]] || [[Frosty Datura]] || [[Gerti Blossom]] || [[Small Vial]] x5 ||
+|-
+| 122 || [[Distillate of Clarity V]] † || Buff || Regen || Mana || [[Curuloth]] || [[Frosty Datura]] || [[Katuka Bark]] || [[Small Vial]] x5 ||
+|-
+| 122 || [[Distillate of Divine Healing V]] † || Utility || Heal || Health || [[Curuloth]] || [[Frosty Datura]] || [[Tregrum]] || [[Small Vial]] x5 ||
+|-
+| 122 || [[Distillate of Health V]] † || Buff || Stat || Max HP || [[Curuloth]] || [[Frosty Datura]] || [[Cententialspore]] || [[Small Vial]] x5 ||
+|-
+| 122 || [[Distillate of Replenishment V]] † || Buff || Regen || Health || [[Curuloth]] || [[Frosty Datura]] || [[Clivers]] || [[Small Vial]] x5 ||
+|-
+| 122 || [[Distillate of Spirituality V]] † || Buff || Regen || Mana, Health || [[Curuloth]] || [[Frosty Datura]] || [[Methysticum]] || [[Small Vial]] x5 ||
+|-
 | 123 || [[Greater Potion of Negation]] || Utility || Dispel || Magic || [[Mercury]] || [[Mystic Ash]] || [[Mystic Ash]] ||  ||  
 |- 
 | 123 || [[Potion of Wrackbane]] || Utility || Convert || Mana to Health || [[Mammoth Meat]] || [[Woundwart]] ||  ||  ||  
@@ -324,6 +340,8 @@ Unlike P99 and classic EverQuest, there are no 5-dose or 10-dose potions in Ever
 |-
 | 170 || [[Essence of Halfling (Wormwood)]] || Utility || Illusion || Halfling || [[Halfling Parts]] || [[Wormwood]] ||  ||  ||  
 |-
+| 170 || [[Potion of the Bone Field]] † || Utility || Teleport || Field of Bone || [[Heliotrope]] || [[Sandalwood]] ||  ||  ||
+|-
 | 170 || [[Potion of the Frost]] || Utility || Teleport || Everfrost Peaks || [[Heliotrope]] || [[Oakmoss]] ||  ||  ||  
 |-
 | 170 || [[Potion of the Swamp]] || Utility || Teleport || Innothule Swamp || [[Heliotrope]] || [[Bladderwrack]] ||  ||  ||  
@@ -331,6 +349,8 @@ Unlike P99 and classic EverQuest, there are no 5-dose or 10-dose potions in Ever
 | 171 || [[Essence of Dwarf (Wormwood)]] || Utility || Illusion || Dwarf || [[Dwarf Meat]] || [[Wormwood]] ||  ||  ||  
 |-
 | 172 || [[Essence of Gnome (Wormwood)]] || Utility || Illusion || Gnome || [[Gnome Meat]] || [[Wormwood]] ||  ||  ||  
+|-
+| 172 || [[Essence of Iksar (Wormwood)]] † || Utility || Illusion || Iksar || [[Iksar Meat]] || [[Wormwood]] ||  ||  ||
 |-
 | 174 || [[Essence of Troll (Wormwood)]] || Utility || Illusion || Troll || [[Troll Parts]] || [[Wormwood]] ||  ||  ||  
 |-
@@ -389,6 +409,8 @@ Unlike P99 and classic EverQuest, there are no 5-dose or 10-dose potions in Ever
 | 302 || [[Distillate of Clarity IX]] || Buff || Regen || Mana || [[Comfrey]] || [[Deepwater Ink]] || [[Katuka Bark]]|| [[Small Vial]] x5 ||
 |-
 | 302 || [[Distillate of Divine Healing IX]] || Utility || Heal || Health || [[Comfrey]] || [[Deepwater Ink]] || [[Tregrum]]|| [[Small Vial]] x5 ||
+|-
+| 302 || [[Distillate of Health IX]] † || Buff || Stat || Max HP || [[Comfrey]] || [[Deepwater Ink]] || [[Cententialspore]] || [[Small Vial]] x5 ||
 |-
 | 302 || [[Distillate of Replenishment IX]] || Buff || Regen || Health || [[Comfrey]] || [[Deepwater Ink]] || [[Clivers]] || [[Small Vial]] x5 ||
 |-
@@ -551,9 +573,9 @@ There are a few other less commonly used reagents, or currently unused reagents,
 |-
 | [[Cententialspore]]||0||5||2||4
 |-
-| [[Clover]]||22||4||9||0
+| [[Clover]]||0||5||2||4
 |-
-| [[Clubmoss]]||8||4||6||7
+| [[Clubmoss]]||5||2||4||9
 |-
 | [[Comfrey]]||33||0||7||4
 |-
@@ -577,7 +599,7 @@ There are a few other less commonly used reagents, or currently unused reagents,
 |-
 | [[Hyssop]]||6||7||7||6
 |-
-| [[Jatamasi]]||6||7||7||5
+| [[Jatamasi]]||4||1||9||9
 |-
 | [[Katuka Bark]]||0||5||2||4
 |-

@@ -456,7 +456,7 @@ export const BestSpellsPanel = memo(function BestSpellsPanel({ viewed }: BestSpe
       {/* KEYED BY THE TAB so the two disclosures inside reset when the table changes: `+7 more` left
           open on the DD table is not a statement about the DoT table underneath it. */}
       {filtering ? (
-        <BestSpellsCatalogue state={r.catalogue} scoped={r.scoped} onScoped={r.setScoped} />
+        <BestSpellsCatalogue state={r.catalogue} scoped={r.scoped} onScoped={r.setScoped} otherClasses={r.otherClasses} />
       ) : searching ? (
         <BestSpellsResults
           results={r.results}

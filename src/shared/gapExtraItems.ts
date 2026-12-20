@@ -143,7 +143,8 @@ export function extraItemRows(extras: readonly ExtraItem[], rows: readonly GapRo
       name: (held ?? group[0]).name,
       kinds: [...new Set(group.map((e) => e.kind))].sort(),
       count: held?.count ?? 1,
-      first: logStamp(ats[0] ?? ''),
+      // The first export that listed a held item, not the newest: a page's era reads it (wikiPageEra.ts).
+      first: logStamp(firstSeen),
       last: logStamp(ats.at(-1) ?? ''),
       details: { samples: group.flatMap((e) => e.samples) },
       ...(facts === undefined ? {} : { questFacts: facts })

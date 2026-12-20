@@ -1,11 +1,12 @@
-// BazaarItemCells — an item as the Bazaar draws it: its icon (the Gear tab's way), its name (the
-// in-game window on hover, its Loot page on click, as everywhere else an item is named), and a
-// price that says when it is an estimate.
+// BazaarItemCells — an item as the Auction House tab draws it: its icon (the Gear tab's way), its name (the
+// in-game window on hover), and a price that says when it is an estimate. In a list a click on the name
+// opens the item's prices on the tab (`PickName`); on those prices it opens its Loot page (`ItemName`),
+// as everywhere else an item is named.
 
 import { type JSX } from 'react'
 import { Box } from '@mui/material'
 import { formatPlat, type BazaarItem } from '@shared/bazaar'
-import { itemIconUrl } from '../../lib/ItemWindow'
+import { EQ_ITEM_COLORS, itemIconUrl } from '../../lib/ItemWindow'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { DonorName } from '../planner/PlannerChips'
 
@@ -40,6 +41,21 @@ export function ItemName({ item, bold, onOpenLoot }: { item: BazaarItem; bold?: 
       {/* Shrinks with a dotted end in the list's Item column; the card and the title hold the whole name. */}
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         <DonorName name={nameOf(item)} bold={bold} onOpen={() => onOpenLoot(item.item)} />
+      </span>
+    </KnownItemTooltip>
+  )
+}
+
+/** The item's name in a list: its in-game window on hover, its prices on this tab on click. */
+export function PickName({ item, tier, onPick }: { item: string; tier: number; onPick: (item: string, tier: number) => void }): JSX.Element {
+  return (
+    <KnownItemTooltip name={item} clickThrough>
+      {/* A name too long for its room is cut before its +N, never over it: +1 and +4 are two prices. */}
+      <span style={{ minWidth: 0, display: 'inline-flex', maxWidth: '100%', whiteSpace: 'nowrap' }}>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <DonorName name={item} onOpen={() => onPick(item, tier)} />
+        </span>
+        {tier > 0 && <Box component="span" sx={{ flexShrink: 0, color: EQ_ITEM_COLORS.name }}>{`\u00a0+${String(tier)}`}</Box>}
       </span>
     </KnownItemTooltip>
   )

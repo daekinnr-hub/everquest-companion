@@ -108,6 +108,6 @@ test('nothing is said for an archive that ran, or a reason the card already stat
 
 test('the automatic check goes through the door that keeps the reason', () => {
   const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8')
-  assert.match(read('../src/main/logArchive/autoArchive.ts'), /await rotateAutomatically\(\)/)
+  assert.match(read('../src/main/logArchive/autoArchive.ts'), /await rotateAutomatically\((pick)?\)/)
   assert.match(read('../src/renderer/src/features/preferences/LogArchiveSetting.tsx'), /st\.autoFailed/)
 })

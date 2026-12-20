@@ -13,6 +13,7 @@
 // The skills the tree needs and the way to them are tradeskillPlanLevels.ts; what to gather for
 // N of the item is tradeskillPlanGather.ts. Components only map over what these return.
 
+import { eraLimited, type EraAsk } from './eraView'
 import { recipeFacts, recipeOrder, subRecipes, type BookIndex, type BookIngredient, type BookRecipe } from './tradeskillBook'
 import { guideMaterialsFor, tipsFor, type GuideIndex, type GuideMaterialLine } from './tradeskillGuide'
 import { soldByMerchant } from './tradeskillMaterials'
@@ -336,8 +337,8 @@ export const PLAN_SEARCH_HINT = 'Type part of an item name to plan it.'
 /** Home's one-row door to the planner: the heading's hover says what a plan is. */
 export const PLAN_HOME_TIP = 'Plan any craftable item: its materials, the skills it takes, what to gather.'
 
-export function searchEmptyText(eraOnly: boolean): string {
-  return eraOnly ? 'No craftable item in the current era matches.' : 'No craftable item matches.'
+export function searchEmptyText(eraOnly: EraAsk): string {
+  return eraLimited(eraOnly) ? 'No craftable item in the current era matches.' : 'No craftable item matches.'
 }
 
 /** "and 12 more: keep typing to narrow it"; '' when the list is whole. */

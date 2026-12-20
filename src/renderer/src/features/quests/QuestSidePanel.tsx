@@ -21,6 +21,8 @@ import { type JSX, type ReactNode, type RefObject, useEffect, useRef } from 'rea
 import { Box, Button, IconButton, Stack, Typography } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import { formatQuestLoc, questItemSourceGroups, questLocNumbers, type QuestSourceGroup } from '@shared/quests/questPageView'
+import { questRowOutOfEra } from '@shared/quests/questSourceEra'
+import { questSourceZones } from '@shared/quests/questZone'
 import { CopyLoc } from '../../components/CopyLoc'
 import { questItemTags } from '@shared/quests/questItemTags'
 import { questItemShownName } from '@shared/quests/questItemCard'
@@ -32,11 +34,12 @@ import { QuestNodeBody, type QuestNodePanelCtx } from './QuestNodePanel'
 import { QuestRecipeDoor } from './QuestRecipeDoor'
 import { QuestWikiGuide } from './QuestWikiGuide'
 import { QuestFactionName } from './QuestFactCards'
-import { useTravelEra } from '../maps/useMapData'
+import { useMapsEra } from '../maps/useMapData'
 import { useQuestStepView } from './questStepContext'
 import { questNpcPin } from './questNpcPin'
 import { zoneBandFor, zoneShortFor, type QuestLinks } from './questPlaces'
-import { ItemTag, NameLink, QuestViewOnWiki } from './questUi'
+import { ItemTag, NameLink, QuestViewOnWiki, WitnessNote, ZoneNameLinks } from './questUi'
+import { QuestSpawnLine } from './QuestSpawnLine'
 import { DockModeButtons, DockPanel } from '../../lib/DockPanel'
 import { setQuestDock, useQuestViewPrefs } from './questViewPrefs'
 import type { QuestDockKind } from '@shared/quests/questViewPrefs'
@@ -106,17 +109,21 @@ function SourceRow({ kind, row, p }: { kind: QuestSourceGroup['kind']; row: Ques
   let name: ReactNode = from ?? '?'
   if (from !== undefined && kind === 'questReward') name = <QuestName page={from} p={p} />
   else if (from !== undefined && (kind === 'dropped' || kind === 'purchased')) name = <NameLink text={from} onOpen={() => p.links.onOpenNpc(from)} />
+  const out = questRowOutOfEra(row)
+  const at = questSourceZones(row)
   return (
-    <Box component="li" sx={{ opacity: row.outOfEra === true ? 0.6 : 1 }}>
+    <Box component="li" sx={{ opacity: out ? 0.6 : 1 }}>
       {name}
-      {row.zone !== undefined && (
+      {at.zone !== undefined && (
         <>
           {' · '}
-          <NameLink text={row.zone} onOpen={() => p.links.onOpenZone(row.zone ?? '')} />
+          <ZoneNameLinks at={at} onOpen={p.links.onOpenZone} />
         </>
       )}
       <SourceExtra row={row} />
-      {row.outOfEra === true && <Box component="span" sx={dim}> · out of era</Box>}
+      <WitnessNote row={row} />
+      {out && <Box component="span" sx={dim}> · out of era</Box>}
+      {from !== undefined && kind === 'dropped' && <QuestSpawnLine name={from} data={p.data} links={p.links} />}
     </Box>
   )
 }
@@ -251,7 +258,7 @@ function NpcFactions({ names }: { names: readonly string[] }): JSX.Element {
 
 /** "Show on map": the Zone map on the NPC's own pin where the Maps tab draws one (questNpcPin.ts), else its zone. */
 function NpcMapButton({ name, info, links }: { name: string; info: QuestNpcInfo | undefined; links: QuestLinks }): JSX.Element | null {
-  const eraOnly = useTravelEra()
+  const eraOnly = useMapsEra()
   const zone = info?.zones?.[0]
   const pin = links.onOpenMapAt === undefined ? null : questNpcPin(name, info, eraOnly)
   if (pin === null && (links.onOpenMap === undefined || zoneShortFor(zone) === null)) return null
@@ -273,6 +280,7 @@ function NpcBody({ name, p }: { name: string; p: QuestSidePanelProps }): JSX.Ele
   return (
     <>
       {rows.length > 0 ? <Facts rows={rows} /> : <Typography variant="body2" sx={dim}>{none}</Typography>}
+      <QuestSpawnLine name={name} data={p.data} links={p.links} sx={{ mt: 0.5 }} />
       <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
         <NpcMapButton name={name} info={info} links={p.links} />
         {p.links.onOpenMob !== undefined && <Button size="small" variant="outlined" onClick={() => p.links.onOpenMob?.(name)}>Open in Mobs</Button>}
@@ -341,26 +349,30 @@ export function QuestSidePanel(p: QuestSidePanelProps): JSX.Element {
   const dockKind = questDockKind(kind)
   const layout = useQuestViewPrefs().dock[dockKind]
   const onLayout = (next: typeof layout): void => setQuestDock(dockKind, next)
-  return (
-    <DockPanel layout={layout} onLayout={onLayout} ariaLabel={title} testId="quests-panel" paperRef={paper}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-        <Typography variant="caption" sx={{ ...dim, flexGrow: 1 }}>
+  const header = (
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Typography variant="caption" component="div" sx={dim}>
           {KIND_LABEL[kind]}
         </Typography>
-        <DockModeButtons layout={layout} onLayout={onLayout} testId="quests-panel" />
-        <IconButton size="small" onClick={onClose} aria-label="Close" data-testid="quests-panel-close">
-          <CloseIcon fontSize="small" />
-        </IconButton>
+        <Typography variant="h6" component="h3" sx={{ fontSize: 17, lineHeight: 1.3 }}>
+          {title}
+        </Typography>
       </Box>
-      <Typography variant="h6" component="h3" sx={{ fontSize: 17, mb: 0.5 }}>
-        {title}
-      </Typography>
+      <DockModeButtons layout={layout} onLayout={onLayout} testId="quests-panel" />
+      <IconButton size="small" onClick={onClose} aria-label="Close" data-testid="quests-panel-close">
+        <CloseIcon fontSize="small" />
+      </IconButton>
+    </Box>
+  )
+  return (
+    <DockPanel layout={layout} onLayout={onLayout} ariaLabel={title} testId="quests-panel" paperRef={paper} header={header}>
       {kind === 'guide' && <QuestViewOnWiki page={name} testId="quest-guide-view-wiki" sx={{ fontSize: 13 }} />}
       {kind === 'item' && <ItemBody name={name} p={p} />}
       {kind === 'npc' && <NpcBody name={name} p={p} />}
       {kind === 'zone' && <ZoneBody name={name} p={p} />}
       {kind === 'node' && p.nodeCtx !== undefined && <QuestNodeBody nodeKey={name} ctx={p.nodeCtx} data={p.data} links={p.links} />}
-      {kind === 'guide' && <QuestWikiGuide page={name} data={p.data} onOpenQuest={p.links.onOpenQuest} />}
+      {kind === 'guide' && <QuestWikiGuide page={name} data={p.data} links={p.links} {...(p.nodeCtx === undefined ? {} : { nodeCtx: p.nodeCtx })} />}
     </DockPanel>
   )
 }

@@ -107,11 +107,6 @@ export function hasWish(list: WishList, itemKey: string): boolean {
   return list.entries.some((e) => e.itemKey === itemKey)
 }
 
-/** The keys the done strip has been told to stop showing. */
-export function isCleared(list: WishList, itemKey: string): boolean {
-  return list.clearedDone.includes(itemKey)
-}
-
 // ---- edits --------------------------------------------------------------------------------
 
 /**

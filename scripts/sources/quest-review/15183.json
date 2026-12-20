@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The Step 5 turn-in says 'these four items' and names none; the four are read as Farsight Crystal, Pouch of Dust, Tsu Shaman Powder and Strathbone Silk from Steps 1 to 4. Infobox Minimum Level is 35+, but the walkthrough says it can be done at level 29 with one partner, or solo at level 34. The map with the marked spots (1 and the unnumbered spot) is not in the wikitext, so the spot positions cannot be read. EDIT 2's Overthere Outpost spawn names no mob and no zone; the Frontier Mountains zone is not stated for it. The infobox writes strathebone spider and Step 4 writes strathbone spider; the infobox spelling is listed in spellings, the step keeps the page's spelling.",
+  "note": "Walkthrough steps are prose; the Step 5 turn-in says 'these four items' without naming them, read as the four items of Steps 1 to 4. The parser kept only the kills.",
   "override": {
     "handIns": [
       {
@@ -28,21 +29,19 @@
     ],
     "steps": [
       {
-        "id": "cce75c98",
+        "id": "719c77df",
         "kind": "travel",
         "order": 0,
-        "part": "Step 1",
         "role": "action",
         "text": "Go to the Sarnak Fort at -2000, +2000",
         "zone": "Lake of Ill Omen"
       },
       {
-        "id": "57221cb6",
+        "id": "72ccada2",
         "kind": "kill",
         "note": "Any sarnak can spawn A Sarnak revealer",
         "npc": "A Sarnak revealer",
         "order": 1,
-        "part": "Step 1",
         "receives": [
           "Farsight Crystal"
         ],
@@ -50,92 +49,84 @@
         "zone": "Lake of Ill Omen"
       },
       {
-        "id": "d59786e3",
+        "id": "b37bd028",
         "kind": "other",
         "note": "Sarnak Fort is a heavily camped location",
         "optional": true,
         "order": 2,
-        "part": "Step 1",
         "role": "advice",
         "text": "Do a camp check and ask the group at the Sarnak Fort if you can loot a Crystal"
       },
       {
-        "id": "0841106e",
+        "id": "b9a51140",
         "kind": "travel",
-        "note": "The position marked as 1 (on map) DOES NOT spawn the \"a sarnak partisan\" at all.",
+        "note": "The position marked as 1 on the map does not spawn \"a sarnak partisan\" at all",
         "order": 3,
-        "part": "Step 2",
         "role": "action",
-        "text": "Go to one of the marked spots on the map",
+        "text": "Go to either of the marked spots on the map",
         "zone": "Frontier Mountains"
       },
       {
-        "id": "b551d18a",
+        "id": "ac5a01c8",
         "kind": "kill",
         "note": "It does not drop every time, so keep killing them until you get it",
         "npc": "A sarnak partisan",
         "order": 4,
-        "part": "Step 2",
         "receives": [
           "Pouch of Dust"
         ],
-        "text": "Kill Sarnaks until A sarnak partisan spawns, then kill the Partisans",
-        "warn": "Be aware that Sarnak Partisans cast blind",
+        "text": "Kill A sarnak partisan",
+        "warn": "Sarnak Partisans cast blind",
         "zone": "Frontier Mountains"
       },
       {
-        "id": "2a6f6d61",
+        "id": "b26b2c29",
         "kind": "kill",
         "note": "Other sarknak types can also spawn there",
         "optional": true,
         "order": 5,
-        "part": "Step 2",
         "receives": [
           "Pouch of Dust"
         ],
-        "text": "Kill the static spawn just north of the Overthere Outpost"
+        "text": "Loot Pouch of Dust"
       },
       {
-        "id": "543d0b29",
+        "id": "b3648d47",
         "kind": "kill",
         "npc": "Froglok Tsu Shaman",
         "order": 6,
-        "part": "Step 3",
         "receives": [
           "Tsu Shaman Powder"
         ],
-        "text": "Kill Froglok Tsu Shamans",
+        "text": "Kill Froglok Tsu Shaman and loot Tsu Shaman Powder",
         "zone": "Firiona Vie"
       },
       {
-        "id": "0694cbf9",
+        "id": "45c6a0e9",
         "kind": "kill",
         "npc": "strathbone spider",
         "order": 7,
-        "part": "Step 4",
         "receives": [
           "Strathbone Silk"
         ],
-        "text": "Kill strathbone spiders in Kaesora, Droga or Nurga",
-        "warn": "Be aware that the spiders are casters",
+        "text": "Kill strathbone spider and loot Strathbone Silk",
+        "warn": "The spiders are casters",
         "zone": "Kaesora"
       },
       {
-        "id": "4e90e7ac",
+        "id": "c5bbafcb",
         "kind": "other",
         "note": "Hop over the pit and wait for roamers to come by",
         "optional": true,
         "order": 8,
-        "part": "Step 4",
         "role": "advice",
-        "text": "Use the hole past the first left from the Kaesora entrance"
+        "text": "Take the first left from the entrance of Kaesora and go into the hole"
       },
       {
-        "id": "47ce4ffa",
+        "id": "94be493b",
         "kind": "talk",
         "npc": "Shrub Marwood",
         "order": 9,
-        "part": "Step 5",
         "text": "Find Shrub Marwood in the eastern hideout of the Firiona Vie outpost",
         "zone": "Firiona Vie"
       },
@@ -176,12 +167,11 @@
             "item": "Strathbone Silk"
           }
         ],
-        "id": "59befcc8",
+        "id": "a333527a",
         "kind": "give",
         "note": "Scribe this spell into your spellbook and its name will change to Beguile Plants",
         "npc": "Shrub Marwood",
         "order": 10,
-        "part": "Step 5",
         "receives": [
           "Fertile Crop"
         ],
@@ -189,12 +179,10 @@
         "zone": "Firiona Vie"
       },
       {
-        "id": "c78b38b2",
+        "id": "5e303031",
         "kind": "other",
-        "note": "the scroll is no drop so can't be traded or sold",
         "optional": true,
         "order": 11,
-        "part": "Step 5",
         "role": "advice",
         "text": "Note the Fertile Crop scroll cannot be traded or sold"
       }
@@ -387,12 +375,14 @@
     ],
     "wikiFix": "Name the four items in the Step 5 turn-in line (Farsight Crystal, Pouch of Dust, Tsu Shaman Powder, Strathbone Silk) instead of 'these four items'."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "bf21a9e8fbc5",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Pouch of Dust\": kind kill against the rules' loot"
+  ],
+  "rulesHash": "f7b758fa9116",
   "signals": [
-    "unaccountedItems",
-    "walkthroughNoSteps"
+    "factionHitNoStep"
   ],
   "validation": {
     "ok": true,
@@ -402,5 +392,5 @@
     ]
   },
   "verdict": "override",
-  "wikiFix": "Name the four items in the Step 5 turn-in line (Farsight Crystal, Pouch of Dust, Tsu Shaman Powder, Strathbone Silk) instead of 'these four items'."
+  "wikiFix": "Add a Checklist section and name the four items in the Step 5 turn-in (Farsight Crystal, Pouch of Dust, Tsu Shaman Powder, Strathbone Silk) instead of 'these four items'."
 }

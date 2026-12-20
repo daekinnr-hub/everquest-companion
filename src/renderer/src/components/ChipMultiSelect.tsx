@@ -13,7 +13,8 @@
 // disappearing, so the list keeps showing what exists and why you cannot have more of it.
 
 import type { JSX } from 'react'
-import { Autocomplete, TextField } from '@mui/material'
+import { Autocomplete, Chip, TextField } from '@mui/material'
+import { moreLabel, pickerPlaceholder, splitTags } from './chipTags'
 
 export interface ChipMultiSelectProps<T extends string> {
   options: readonly T[]
@@ -63,9 +64,39 @@ export function ChipMultiSelect<T extends string>({
       onChange={(_e, v) => onChange(max === undefined ? v : v.slice(0, max))}
       getOptionDisabled={(o) => full && !value.includes(o)}
       getOptionLabel={optionLabel ?? ((o) => o)}
-      sx={{ minWidth }}
+      // ONE LINE, whatever is picked: the first few picks draw as chips and the rest roll into a
+      // "+N" chip (its title lists them), so a picker never grows a second or third row.
+      renderValue={(picked, getTagProps) => {
+        const { shown, hidden } = splitTags(picked.length)
+        const text = optionLabel ?? ((o: T) => o)
+        return (
+          <>
+            {picked.slice(0, shown).map((o, index) => {
+              const { key, ...tagProps } = getTagProps({ index })
+              return <Chip key={key} size="small" label={text(o)} {...tagProps} sx={{ minWidth: 0 }} />
+            })}
+            {hidden > 0 && (
+              <Chip
+                size="small"
+                variant="outlined"
+                label={`+${hidden}`}
+                title={picked.slice(shown).map(text).join(', ')}
+                aria-label={moreLabel(hidden, picked.slice(shown).map(text))}
+                sx={{ flexShrink: 0 }}
+              />
+            )}
+          </>
+        )
+      }}
+      sx={{
+        minWidth,
+        '& .MuiAutocomplete-inputRoot': { flexWrap: 'nowrap', overflow: 'hidden' },
+        '& .MuiAutocomplete-input': { minWidth: 30 }
+      }}
       data-testid={testId}
-      renderInput={(params) => <TextField {...params} label={label} placeholder={placeholder} />}
+      renderInput={(params) => (
+        <TextField {...params} label={label} placeholder={pickerPlaceholder(value.length, placeholder)} />
+      )}
     />
   )
 }

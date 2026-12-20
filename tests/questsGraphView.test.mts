@@ -11,35 +11,44 @@ import {
   oldStepLabel,
   planDots,
   questNodeName,
+  questNodeTitle,
   questOldSteps,
   questPlanEntries,
   questStepCount,
+  questStepOrder,
   questTabOrder,
   questTree,
   questUsedBy,
   questViewMode,
   readQuestGraphState,
   splitCount,
-  toggledOpen,
   zoneTintIndex,
   type QuestTreeItem
 } from '../src/shared/quests/questGraphView'
+import { questHandToggle } from '../src/shared/quests/questEarlier'
 import { questDoneSwitch, questNodeLog } from '../src/shared/quests/questNodeLog'
 import { nodeTickKeys, nodeTickOf } from '../src/shared/quests/questProgressStore'
 import type { QuestGraphNode } from '../src/shared/quests/questGraphTypes'
 import type { QuestEvidence } from '../src/shared/quests/types'
 import { FIERY, RZ, TORRID, ZIMEL, catalog, detailWith, details, entry, fiery, input, items, step, torrid, zimel } from './questsGraphFixtures.mts'
+import questDetailsJson from '../src/renderer/src/data/eqlegends/questDetails.json'
+import questItemsJson from '../src/renderer/src/data/eqlegends/questItems.json'
+import questNpcsJson from '../src/renderer/src/data/eqlegends/questNpcs.json'
+import questsJson from '../src/renderer/src/data/eqlegends/quests.json'
+import { buildQuestEvidence, questCountKey } from '../src/shared/quests/questEvidence'
+import { hydrateQuestPack, type QuestPackFiles } from '../src/shared/quests/questPackCodec'
+import type { QuestEntry } from '../src/shared/types'
 
 const ev = (o: Partial<QuestEvidence>): QuestEvidence => ({ held: {}, handIns: [], looted: {}, standings: {}, ...o })
 
 const flat = (items: readonly QuestTreeItem[]): QuestTreeItem[] => items.flatMap((i) => [i, ...flat(i.kids)])
 
 test('page state reads back defensively and folds a node open or shut', () => {
-  assert.deepEqual(readQuestGraphState({}), { open: {}, zones: false })
-  assert.deepEqual(readQuestGraphState({ open: { a: true, b: false, c: 'yes' }, mode: 'list', zones: true, hideDone: true }), { open: { a: true }, mode: 'list', zones: true }, 'Hide complete is app-wide now, never page state')
-  assert.deepEqual(readQuestGraphState({ open: [1], mode: 'grid', zones: 1 }), { open: {}, zones: false })
-  assert.deepEqual(toggledOpen({ a: true }, 'b'), { a: true, b: true })
-  assert.deepEqual(toggledOpen({ a: true, b: true }, 'a'), { b: true })
+  assert.deepEqual(readQuestGraphState({}), { open: {}, shut: {}, zones: false })
+  assert.deepEqual(readQuestGraphState({ open: { a: true, b: false, c: 'yes' }, mode: 'list', zones: true, hideDone: true }), { open: { a: true }, shut: {}, mode: 'list', zones: true }, 'Hide complete is app-wide now, never page state')
+  assert.deepEqual(readQuestGraphState({ open: [1], mode: 'grid', zones: 1 }), { open: {}, shut: {}, zones: false })
+  assert.deepEqual(questHandToggle({ open: { a: true }, shut: {} }, 'b', false), { open: { a: true, b: true }, shut: {} })
+  assert.deepEqual(questHandToggle({ open: { a: true, b: true }, shut: {} }, 'a', true), { open: { b: true }, shut: {} })
 })
 
 test('view mode: list only on a phone, list by default when narrow, the saved pick otherwise', () => {
@@ -52,9 +61,16 @@ test('view mode: list only on a phone, list by default when narrow, the saved pi
   assert.equal(questViewMode(undefined, 0).graphAllowed, true)
 })
 
+test('view mode: the Tree (the List until issue #40) is a pick of its own, kept on a phone; the graph is not', () => {
+  assert.deepEqual(readQuestGraphState({ mode: 'tree' }), { open: {}, shut: {}, mode: 'tree', zones: false })
+  assert.deepEqual(questViewMode('tree', 1200), { mode: 'tree', graphAllowed: true })
+  assert.deepEqual(questViewMode('tree', 480), { mode: 'tree', graphAllowed: false })
+  assert.deepEqual(questViewMode('list', 480), { mode: 'list', graphAllowed: false })
+})
+
 test('view mode: Graph and List are the only views; a guide pick saved before the guide moved to the side panel is no pick', () => {
   // owner, 2026-12-05: "Guide needs to be optional ... just not the primary thing" (it opens in the side panel)
-  assert.deepEqual(readQuestGraphState({ mode: 'guide' }), { open: {}, zones: false })
+  assert.deepEqual(readQuestGraphState({ mode: 'guide' }), { open: {}, shut: {}, zones: false })
   assert.deepEqual(questViewMode(readQuestGraphState({ mode: 'guide' }).mode, 1200), { mode: 'graph', graphAllowed: true })
   assert.deepEqual(questViewMode(readQuestGraphState({ mode: 'guide' }).mode, 700), { mode: 'list', graphAllowed: true })
 })
@@ -81,6 +97,26 @@ test('the indented list: every node once from the reward down, a shared one agai
   assert.equal(soul.length, 2)
   assert.deepEqual(soul.map((r) => r.repeat), [false, true])
   assert.deepEqual(soul[1].kids, [])
+})
+
+test('the List reads in doing order (issue #40): every step once, the steps that feed one before it, the reward last', () => {
+  const one = buildQuestGraph(input([zimel]))
+  const order = questStepOrder(one)
+  assert.equal(order[order.length - 1], RZ, 'the final hand-in comes last')
+  assert.deepEqual(new Set(order), new Set(one.nodes.map((n) => n.key)), 'every step is listed')
+  assert.equal(order.length, one.nodes.length, 'and only once')
+  const at = new Map(order.map((k, i) => [k, i]))
+  for (const n of one.nodes) for (const kid of n.kids) assert.ok((at.get(kid) ?? -1) < (at.get(n.key) ?? -1), `${kid} comes before ${n.key}, the step it feeds`)
+
+  // a sub-quest two planned quests share: listed once, before the first step that needs it
+  const plan = [fiery, torrid]
+  const g = buildQuestGraph(input(plan, { inPlan: new Set(plan.map((q) => q.page)), open: { ['q:' + ZIMEL]: true } }))
+  const all = questStepOrder(g)
+  assert.equal(all.filter((k) => k === 'q:' + ZIMEL).length, 1)
+  const pos = new Map(all.map((k, i) => [k, i]))
+  for (const n of g.nodes) for (const kid of n.kids) if (pos.has(kid) && pos.has(n.key)) assert.ok((pos.get(kid) ?? -1) < (pos.get(n.key) ?? -1), `${kid} before ${n.key}`)
+  // the Tree and the List hold the same steps
+  assert.deepEqual(new Set(all), new Set(flat(questTree(g)).filter((r) => !r.repeat).map((r) => r.key)))
 })
 
 test('used by: the item list when it has one, else the catalog quests requiring the reward; never itself', () => {
@@ -221,14 +257,91 @@ test('faction gates have the Done switch; a gate naming no faction says to tick 
   assert.equal(g.byKey.get('r:Nameless')?.state, 'ready')
 })
 
-test('the list indents only where a node has several kids, never past six levels', () => {
-  const chain = Array.from({ length: 12 }, (_, i) => ({ key: 'n' + String(i), kids: i < 11 ? ['n' + String(i + 1)] : [] }))
+test('the list indents every kid under the step it feeds, an only child too, never past ten levels', () => {
+  // owner, 2026-12-07: "let it go as deep as 10 levels" (it was six)
+  const chain = Array.from({ length: 14 }, (_, i) => ({ key: 'n' + String(i), kids: i < 13 ? ['n' + String(i + 1)] : [] }))
   const g = { byKey: new Map(chain.map((n) => [n.key, n])), roots: ['n0'] } as unknown as Parameters<typeof questTree>[0]
-  assert.ok(flat(questTree(g)).every((r) => r.level === 0), 'an only child stays level with its parent')
+  assert.deepEqual(flat(questTree(g)).map((r) => r.level), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 10], 'an only child sits one level under its parent, down to the tenth')
   const fan = Array.from({ length: 12 }, (_, i) => ({ key: 'f' + String(i), kids: i < 11 ? ['f' + String(i + 1), 'leaf' + String(i)] : [] }))
   const leaves = Array.from({ length: 12 }, (_, i) => ({ key: 'leaf' + String(i), kids: [] }))
   const g2 = { byKey: new Map([...fan, ...leaves].map((n) => [n.key, n])), roots: ['f0'] } as unknown as Parameters<typeof questTree>[0]
-  assert.equal(Math.max(...flat(questTree(g2)).map((r) => r.level)), 6)
+  assert.equal(Math.max(...flat(questTree(g2)).map((r) => r.level)), 10)
+})
+
+// On the shipped pack (owner, 2026-12-07, the Magician Epic's List view: "Token of Mastery comes from Rykas and has to
+// be turned in to Jahsohn Aksot. So one of them is dependent on the other, and the tree structure shows that dependency").
+const PACK: QuestPackFiles = {
+  details: questDetailsJson as unknown as QuestPackFiles['details'],
+  items: questItemsJson as unknown as QuestPackFiles['items'],
+  npcs: questNpcsJson as unknown as QuestPackFiles['npcs'],
+  quests: questsJson.quests
+}
+const pack = hydrateQuestPack(PACK)
+const packCat = new Map<string, QuestEntry>(PACK.quests.map((x) => [x.page, x as QuestEntry]))
+const packEvidence = buildQuestEvidence({ held: {}, turnIns: [], loot: [], standings: {}, itemKey: questCountKey })
+const packGraph = (q: QuestEntry): ReturnType<typeof buildQuestGraph> =>
+  buildQuestGraph({ quests: [q], catalog: (p) => packCat.get(p), details: pack.details, items: pack.items, npcs: pack.npcs, progress: { ticks: {}, plan: [], pins: [] }, evidence: packEvidence, options: { countKey: questCountKey, everyWay: true } })
+
+test('Magician Epic: Talk to Rykas (Token of Mastery) is listed under Give to Jahsohn Aksot, the step it feeds', () => {
+  const q = packCat.get('Magician Epic Quest')
+  assert.ok(q !== undefined)
+  const g = packGraph(q)
+  const give = g.nodes.find((n) => n.kind === 'hand' && n.npc === 'Jahsohn Aksot' && (n.gives ?? []).some((x) => x.item === 'Token of Mastery'))
+  const talk = g.nodes.find((n) => n.kind === 'talk' && n.npc === 'Rykas' && n.item === 'Token of Mastery')
+  assert.ok(give !== undefined && talk !== undefined)
+  assert.deepEqual(give.kids, [talk.key], 'the graph: the token Rykas gives is what the hand-in to Jahsohn takes')
+  const rows = flat(questTree(g))
+  const at = (key: string): QuestTreeItem | undefined => rows.find((r) => r.key === key && !r.repeat)
+  assert.equal(at(give.key)?.level, 1, 'the hand-in to Jahsohn sits under the final')
+  assert.equal(at(talk.key)?.level, 2, 'the talk to Rykas sits one level under the hand-in it feeds, not level with it')
+})
+
+test('an armour set lists its pieces in page order: the main root (the last piece) last, the graph roots untouched', () => {
+  // bug hunt 2026-12-11, A10: Shadowknight Thurgadin Armor listed the Boots (the last piece) first
+  const page = 'Shadowknight Thurgadin Armor Quests'
+  const q = packCat.get(page)
+  assert.ok(q !== undefined)
+  const g = packGraph(q)
+  const main = 'r:' + page
+  assert.equal(g.roots[0], main, 'the graph keeps the main root first (questLayout.ts anchors "used by" on it)')
+  const listed = questTree(g).map((r) => r.key)
+  assert.equal(listed[0], main + '#dark runed crown', 'the list starts with the first piece on the page')
+  assert.equal(listed[listed.length - 1], main, 'and ends with the last')
+  assert.deepEqual([...listed].sort(), [...g.roots].sort(), 'every root listed once')
+  // a plain quest keeps its order; explicit starts (the overlay passes [main, ...pieces]) are reordered like roots
+  assert.deepEqual(questTree({ byKey: g.byKey, roots: ['x'] }, [main + '#dark runed crown', main]).map((r) => r.key), [main + '#dark runed crown', main])
+})
+
+test('every quest in the pack: the List puts each step after every step that feeds it, and holds what the Tree does', () => {
+  // issue #40 (2026-12-17): the List reads first step first, the final hand-in last
+  let late = 0
+  let differ = 0
+  for (const q of packCat.values()) {
+    const g = packGraph(q)
+    const order = questStepOrder(g)
+    const at = new Map(order.map((k, i) => [k, i]))
+    late += order.flatMap((k) => (g.byKey.get(k)?.kids ?? []).filter((kid) => at.has(kid) && (at.get(kid) ?? 0) > (at.get(k) ?? 0))).length
+    const tree = new Set(flat(questTree(g)).filter((r) => !r.repeat && g.byKey.has(r.key)).map((r) => r.key))
+    if (tree.size !== order.length || order.some((k) => !tree.has(k))) differ++
+  }
+  assert.equal(late, 0, 'no step is listed before a step that feeds it')
+  assert.equal(differ, 0, 'the List and the Tree hold the same steps')
+})
+
+test('every quest in the pack: each listed kid sits one level under its parent (capped at ten)', () => {
+  // measured 2026-12-07 (913 quests): 520 trees' lists moved (1,862 rows); 37 trees ran deeper than the old cap of six
+  // (429 rows), 11 run deeper than ten (144 rows sit level at the tenth; Coldain Ring Quests 20, Qeynos Badge Quests 19)
+  let bad = 0
+  for (const q of packCat.values()) {
+    const walk = (it: QuestTreeItem): void => {
+      for (const k of it.kids) {
+        if (k.level !== Math.min(10, it.level + 1)) bad++
+        walk(k)
+      }
+    }
+    questTree(packGraph(q)).forEach(walk)
+  }
+  assert.equal(bad, 0)
 })
 
 test('a click folds only a sub-quest; a crafted item opens its recipe from the panel button', async () => {
@@ -274,4 +387,9 @@ test('a tick on a recipe ingredient made while the recipe was open is no Old ste
   assert.deepEqual(questOldSteps(progress, folded, [ZIMEL]), [])
   // a tick on an item no recipe names is still old
   assert.deepEqual(questOldSteps({ ...progress, ticks: { [ZIMEL + '|i:not an ingredient']: true } }, folded, [ZIMEL]), [ZIMEL + '|i:not an ingredient'])
+})
+
+test("a get step's hover says its other sources in words (owner 2026-12-06 read '+123' as 123 looted)", () => {
+  const n = { lines: ['Dropped', 'Black Sapphire', 'A desecrated clerk · 123 more'], sourceWords: 'Dropped by A desecrated clerk and 123 other mobs' } as Pick<QuestGraphNode, 'lines' | 'text' | 'sourceWords'>
+  assert.equal(questNodeTitle(n), ['Dropped', 'Black Sapphire', 'Dropped by A desecrated clerk and 123 other mobs'].join(String.fromCharCode(10)))
 })

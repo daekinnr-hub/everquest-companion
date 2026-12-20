@@ -237,6 +237,7 @@ fn own_key(log: &Path) -> String {
         clock: &clock,
         attached_at_ms: 0,
         state_dir: None,
+        key: None,
     })
 }
 

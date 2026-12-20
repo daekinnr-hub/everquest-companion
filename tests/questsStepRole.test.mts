@@ -222,6 +222,14 @@ test('two notes join with a sentence end, and words already said are not said tw
   assert.equal(joinNotes('He attacks!', 'Be quick'), 'He attacks! Be quick')
   assert.equal(joinNotes('Be quick, he despawns', 'Be quick'), 'Be quick, he despawns')
   assert.equal(joinNotes(undefined, 'Be quick'), 'Be quick')
+  // a sentence the other note holds whole is said once (the Enchanter Epic's librarian, 2026-12-10)
+  assert.equal(
+    joinNotes(
+      'Upon turn in an aggro Enraged spectral librarian will spawn. It is strongly recommended not to kill this',
+      'It is strongly recommended not to kill this, see page for details'
+    ),
+    'Upon turn in an aggro Enraged spectral librarian will spawn. It is strongly recommended not to kill this, see page for details'
+  )
 })
 
 test("one fact in other words is said once: the note that says more stays", () => {

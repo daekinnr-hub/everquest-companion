@@ -1,29 +1,10 @@
+import { noBuffsText } from './buffsEmptyText'
 import type { JSX } from 'react'
 import { memo, useEffect, useMemo, useState } from 'react'
-import {
-  Box,
-  Chip,
-  Collapse,
-  FormControlLabel,
-  IconButton,
-  Paper,
-  Stack,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography
-} from '@mui/material'
+import { Box, Chip, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh'
 import AutoStoriesIcon from '@mui/icons-material/AutoStories'
-import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined'
-import type { ActiveBuff, BuffsSnap, MessageOverlay, OverlayMessage, OverlayVerdict } from '@shared/types'
-import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
-import { SortHeadCell } from '../../lib/SortHeadCell'
-import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
-import { MESSAGE_OVERLAY_MODULE } from '@shared/buffsMessageOverlay'
+import type { ActiveBuff, BuffsSnap } from '@shared/types'
 import { useModule } from '../../lib/useModule'
 import { LogReadInline } from '../../components/LogReadInline'
 import { useBoolPref } from '../combat/useCombatPrefs'
@@ -34,8 +15,10 @@ import { Tooltip } from '../../lib/Tooltip'
 // The durations tables, their search and the allow-list box on every row (JOS-168) — split into
 // their own file because this one is at the 400-code-line factoring ceiling.
 import { BuffStats } from './BuffStats'
+import { OverlayDiagnostics } from './OverlayDiagnostics'
 import { BuffConflicts } from './BuffConflicts'
 import { useBuffAllow } from './useBuffAllow'
+import { BuffOverlayOptions } from './BuffOverlayOptions'
 import { UnknownSourceSwitch } from './UnknownSourceSwitch'
 import type { View } from '../../appViews'
 import { setSpellSetsView } from '../spells/spellSetsViewPicks'
@@ -43,116 +26,6 @@ import { setSpellSetsView } from '../spells/spellSetsViewPicks'
 // Stable empty reference so hooks don't churn before hydration.
 const EMPTY_BUFFS: BuffsSnap = { active: [], stats: {} }
 
-
-// Verdict → chip color + label for the overlay audit table (Task #36).
-const VERDICT_COLOR: Record<OverlayVerdict, 'success' | 'info' | 'error' | 'default'> = {
-  verified: 'success',
-  shared: 'info',
-  'contradicts-wiki': 'error',
-  unknown: 'default'
-}
-const VERDICT_LABEL: Record<OverlayVerdict, string> = {
-  verified: 'verified',
-  shared: 'shared',
-  'contradicts-wiki': 'contradicts wiki',
-  unknown: 'unknown'
-}
-
-/**
- * Diagnostics table (read-only): per-message verdicts. Collapsed behind an
- * unobtrusive icon-button — no explanatory prose, just the data.
- */
-function OverlayDiagnostics(): JSX.Element {
-  const [open, setOpen] = useState(false)
-  return (
-    <Box>
-      <Stack direction="row" sx={{ alignItems: 'center' }} spacing={0.5}>
-        <Box sx={{ flexGrow: 1 }} />
-        <Tooltip title="Diagnostics">
-          <IconButton size="small" onClick={() => setOpen((v) => !v)}>
-            <ScienceOutlinedIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-      {/* Unmounted while closed, so the overlay is read only while the panel is open. */}
-      <Collapse in={open} unmountOnExit>
-        <OverlayTable />
-      </Collapse>
-    </Box>
-  )
-}
-
-type MessageCol = 'text' | 'role' | 'verdict' | 'n' | 'spells'
-const MESSAGE_SORT: ColumnSortSpec<MessageCol> = { keys: ['text', 'role', 'verdict', 'n', 'spells'], initial: null, natural: namesUpNumbersDown<MessageCol>(['text', 'role', 'verdict', 'spells']) }
-function messageValue(m: OverlayMessage, k: MessageCol): SortValue {
-  if (k === 'text' || k === 'role') return m[k]
-  if (k === 'verdict') return VERDICT_LABEL[m.verdict]
-  return k === 'n' ? m.total : m.spells[0]?.spell
-}
-
-/** The overlay's table: its own module, apart from `buffs` (shared/buffsMessageOverlay.ts). */
-function OverlayTable(): JSX.Element {
-  const overlay = useModule<MessageOverlay>(MESSAGE_OVERLAY_MODULE)
-  const sort = useColumnSort(TABLE_SORT_KEYS.buffMessages, MESSAGE_SORT)
-  const rows = useMemo(
-    // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives OverlayMessage. Becomes a view descriptor when the source lands.
-    () => sortByColumn((overlay?.messages ?? []).filter((m) => m.verdict !== 'unknown'), sort.sort, messageValue, (m) => m.text).slice(0, 200),
-    [overlay, sort.sort]
-  )
-  const head = (col: MessageCol, text: string): JSX.Element => (
-    <SortHeadCell col={col} state={sort} align={col === 'n' ? 'right' : undefined} testid={`buff-messages-sort-${col}`}>
-      {text}
-    </SortHeadCell>
-  )
-  return (
-    <Paper variant="outlined" sx={{ mt: 1, p: 1, maxHeight: 380, overflow: 'auto' }}>
-      <Table size="small" sx={{ '& td, & th': { py: 0.4, fontSize: 12 } }}>
-        <TableHead>
-          <TableRow>
-            {head('text', 'Message')}
-            {head('role', 'role')}
-            {head('verdict', 'verdict')}
-            {head('n', 'n')}
-            {head('spells', 'spell(s) · count')}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((m) => (
-            <TableRow key={`${m.role}:${m.text}`} hover>
-              <TableCell sx={{ fontFamily: 'monospace', maxWidth: 320 }}>{m.text}</TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>{m.role}</TableCell>
-              <TableCell>
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  color={VERDICT_COLOR[m.verdict]}
-                  label={VERDICT_LABEL[m.verdict]}
-                  sx={{ height: 16, fontSize: 10, '& .MuiChip-label': { px: 0.5 } }}
-                />
-              </TableCell>
-              <TableCell align="right">{m.total}</TableCell>
-              <TableCell sx={{ color: 'text.secondary', maxWidth: 340 }}>
-                {m.verdict === 'contradicts-wiki' && m.wikiConflict ? (
-                  <Tooltip title={`wiki claims: "${m.wikiConflict.wikiText}"`}>
-                    <span>
-                      {m.spells.map((s) => `${s.spell}:${s.count}`).join(', ')}{' '}
-                      <span style={{ opacity: 0.6 }}>(wiki ≠ observed)</span>
-                    </span>
-                  </Tooltip>
-                ) : (
-                  m.spells
-                    .slice(0, 8)
-                    .map((s) => `${s.spell}:${s.count}`)
-                    .join(', ') + (m.spells.length > 8 ? ' …' : '')
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Paper>
-  )
-}
 
 /**
  * THE PERMANENT BUFFS, HIDDEN BY DEFAULT (JOS-215, owner ruling) — the tab's half of the overlay's
@@ -407,6 +280,7 @@ export default function BuffsView({ onGo }: { onGo: (v: View) => void }): JSX.El
           <UnknownSourceSwitch />
           <AllowModeSwitch optIn={allow.optIn} onChange={setOptIn} />
         </Stack>
+        <BuffOverlayOptions />
       </Box>
 
       <Box>
@@ -418,7 +292,7 @@ export default function BuffsView({ onGo }: { onGo: (v: View) => void }): JSX.El
         {active.length === 0 ? (
           <LogReadInline module="buffs" served={served !== null}>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              No active buffs.
+              {noBuffsText(snap.active.length, permanentCount, showPermanent)}
             </Typography>
           </LogReadInline>
         ) : (

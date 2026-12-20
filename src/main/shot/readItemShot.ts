@@ -158,9 +158,13 @@ async function windowLines(img: Rgba, r: ShotReaders): Promise<OcrLine[]> {
   return read === null ? lines : mergeFont(lines, read, r.words?.() ?? new Map<string, number>())
 }
 
-export async function readItemShot(img: Rgba, r: ShotReaders): Promise<ItemShot> {
+/**
+ * `mode` `icon`: the picture is the icon alone whatever its size, the player's word (owner, 2026-12-10:
+ * "Search by icon image" beside the picker, when the window's own guess is wrong); no text is read.
+ */
+export async function readItemShot(img: Rgba, r: ShotReaders, mode?: 'icon'): Promise<ItemShot> {
   const t0 = performance.now()
-  const iconOnly = img.w <= ICON_ONLY_MAX && img.h <= ICON_ONLY_MAX
+  const iconOnly = mode === 'icon' || (img.w <= ICON_ONLY_MAX && img.h <= ICON_ONLY_MAX)
   const lines = iconOnly ? [] : await windowLines(img, r)
   const region = iconOnly ? { x: 0, y: 0, w: img.w, h: img.h } : iconRegion(lines, img.w, img.h)
   const read: ItemWindowRead = iconOnly ? { statsblock: '', unread: [] } : readItemWindow(lines.map((l) => l.text))

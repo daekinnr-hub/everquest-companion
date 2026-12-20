@@ -97,6 +97,7 @@ import {
 } from './combatSteps.mjs'
 import { stepPetGroupedLayout, stepPetPreferenceMovesTheYouLine } from './petPrefSteps.mjs'
 import { stepPetsTogether } from './petsTogetherSteps.mjs'
+import { stepPetSplit } from './petSplitSteps.mjs'
 import { checkReadoutNotCut } from './tooltipClipSteps.mjs'
 
 // ── the run, one step per numbered section ─────────────────────────────────────────────
@@ -586,6 +587,8 @@ async function main(): Promise<void> {
     // 18. …AND ONE PLAYER'S PETS IN ONE BAR (owner, 2026-12-02): the live fight's two pets of yours
     //     (14's, retired by 15's) gathered as "Your Pets" (show-name off). Leaves the switch off.
     await stepPetsTogether(app, page)
+    // 19. …AND THE METER'S OWN Split pets TOGGLE (owner, 2026-12-14): merged, split, merged again.
+    await stepPetSplit(page)
 
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
 

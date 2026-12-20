@@ -160,7 +160,7 @@ test('stored colour picks: only palette colours and known marks are read back; o
   assert.deepEqual(JSON.parse(writeMarkColors(c)), { hurts: '#5fbf72' })
 })
 
-test("a lack's count is the item's own have / need, never one edge's count capped by what is held (no 'Bone Chips 1 / 1')", () => {
+test("a lack's count is the item's own have / need, and a step with enough for itself lacks nothing (no 'Bone Chips 1 / 1')", () => {
   const Q = 'Two Chips'
   const steps: QuestStep[] = [
     { id: 'a', order: 1, kind: 'give', text: 'Give a chip to Ann', npc: 'Ann', gives: [{ item: 'Bone Chips' }], receives: ['Token A'] },
@@ -168,9 +168,13 @@ test("a lack's count is the item's own have / need, never one edge's count cappe
     { id: 'c', order: 3, kind: 'give', text: 'Give both tokens to Cy', npc: 'Cy', gives: [{ item: 'Token A' }, { item: 'Token B' }], receives: ['Prize'] }
   ]
   const q = { name: Q, page: Q }
-  const g = buildQuestGraph(input([q], { catalog: (p) => (p === Q ? q : undefined), details: { [Q]: { steps } }, evidence: { ...EMPTY_QUEST_EVIDENCE, held: { 'bone chips': 1 } } }))
-  const chips = g.byKey.get('i:bone chips')!
+  const held = (n: number) => buildQuestGraph(input([q], { catalog: (p) => (p === Q ? q : undefined), details: { [Q]: { steps } }, evidence: { ...EMPTY_QUEST_EVIDENCE, held: { 'bone chips': n } } }))
+  const none = held(0)
+  assert.deepEqual(questStepLacks(none.nodes.find((n) => n.npc === 'Ann')!, none, {}).map((l) => l.label), ['Bone Chips 0 / 2'])
+  // one chip: the two steps want two, so the chips are still to get, and either step can be done now
+  const one = held(1)
+  const chips = one.byKey.get('i:bone chips')!
   assert.deepEqual([chips.state, chips.have, chips.need], ['todo', 1, 2])
-  const ann = g.nodes.find((n) => n.npc === 'Ann')!
-  assert.deepEqual(questStepLacks(ann, g, {}).map((l) => l.label), ['Bone Chips 1 / 2'])
+  const ann = one.nodes.find((n) => n.npc === 'Ann')!
+  assert.deepEqual([ann.state, questStepLacks(ann, one, {})], ['ready', []])
 })

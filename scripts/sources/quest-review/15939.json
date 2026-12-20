@@ -54,8 +54,8 @@
     ],
     "wikiFix": "Correct 'Hail, Laraena Shelyrak' to 'Hail, Leraena Shelyrak'."
   },
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "1b6063cd77c7",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "d7644f24cfb2",
   "validation": {
     "ok": true,
     "unmatched": [],

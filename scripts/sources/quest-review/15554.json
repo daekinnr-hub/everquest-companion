@@ -1,10 +1,7 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Styria Fearnon (\"Choose to hunt the pirates for Styria Fearnon\")",
-    "the no-step fallback draws it: a step the rules lack: kill Captain Surestout [Bracers of Erollisi] (\"Kill Captain Surestout for the Bracers of Erollisi\")",
-    "the no-step fallback draws it: a step the rules lack: give Styria Fearnon [Bracers of Erollisi] (\"Give the Bracers of Erollisi to Styria Fearnon\")",
-    "the hand-ins the fallback draws: hand-in Bracers of Erollisi the rules lack",
+    "a hail to a known NPC: a step the rules lack: talk Styria Fearnon (\"Choose to hunt the pirates for Styria Fearnon\")",
     "the giver position: giver at 578, -9357 the rules lack"
   ],
   "models": [
@@ -94,8 +91,8 @@
     ],
     "wikiFix": "Add a Checklist: kill pirates of Gunthak for pirate earrings (name the item, count and reward), kill Captain Surestout for the Bracers of Erollisi, then list the reward items."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "af517c8d8766",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "72d6d1cbb1f4",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

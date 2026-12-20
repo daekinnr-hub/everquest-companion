@@ -138,8 +138,9 @@ timestamp. Every `.exe` electron-builder copies is routed through it, the engine
    runner image has (image 20261129). So the fix is the cmdlet name plus installing that module.
 3. **The release workflow never signs.** [community-release.yml](../../../.github/workflows/community-release.yml)
    installs no signing module and passes no `AZURE_*` variables to "Build the installer (unsigned,
-   publishes nothing)". The original's `build.yml` shows the shape (an `Install-Module` guarded by
-   the secrets, the six variables on that one step).
+   publishes nothing)". The original's `build.yml` (removed 2026-12-15;
+   `git show f2dc011d0:.github/workflows/build.yml`) shows the shape (an `Install-Module` guarded
+   by the secrets, the six variables on that one step).
 4. **Nothing would notice an unsigned release.** With a custom hook app-builder-lib counts every
    file as signed (`windowsSignToolManager.js` `signFile` returns true), and the hook silently skips
    when the variables are missing, so `forceCodeSigning` cannot catch it. The workflow needs its

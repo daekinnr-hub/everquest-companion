@@ -40,15 +40,14 @@
             "item": "Sealed Letter"
           }
         ],
-        "id": "8e7ebf44",
+        "id": "d0dfde8f",
         "kind": "give",
         "npc": "Ambassador K`Ryn",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Sealed Letter"
         ],
-        "text": "Give Ambassador K`Ryn in Oggok the Sealed Letter from Seloxia",
+        "text": "Give Sealed Letter to Ambassador K`Ryn",
         "warn": "stay clear of the froglok lair called Gukk",
         "zone": "Oggok"
       },
@@ -80,12 +79,11 @@
             "item": "Sealed Letter"
           }
         ],
-        "id": "f50be64a",
+        "id": "8274344d",
         "kind": "give",
         "npc": "Seloxia Punox",
         "order": 2,
-        "part": "Walkthrough",
-        "text": "Give Seloxia Punox the Sealed Letter from Ambassador K`Ryn",
+        "text": "Give Sealed Letter to Seloxia Punox",
         "zone": "Neriak Commons"
       }
     ]
@@ -184,8 +182,8 @@
     "wikiFix": "Name the reward item in the final Seloxia Punox line and name the faction in the amiable gate line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "f81506990512",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f6cae3264810",
   "signals": [
     "walkthroughNoSteps",
     "factionWordNoGate"

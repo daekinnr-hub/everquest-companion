@@ -21,6 +21,7 @@ import { factionNameKey } from '@shared/outputs/factions'
 import { nameKey } from '@shared/unlocks/unlockGraph'
 import { countedNeeds, howText, type Unlock, type UnlockNeed } from '@shared/unlocks/unlocks'
 import { unlockRowId } from '../../lib/unlockLink'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { rewardKey, type UnlocksController } from './useUnlocksController'
 
@@ -86,7 +87,12 @@ function RewardNeed({
       <Chip
         size="small"
         variant="outlined"
-        label={need.subject}
+        label={
+          <>
+            <ItemIcon name={need.subject} size={14} inline hold={false} sx={{ mr: 0.5 }} />
+            {need.subject}
+          </>
+        }
         color={need.done ? 'success' : undefined}
         data-testid="unlock-reward"
         onClick={

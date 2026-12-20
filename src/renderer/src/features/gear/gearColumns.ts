@@ -52,13 +52,11 @@
 import {
   GEAR_PERCENT_STAT_KEYS,
   GEAR_STAT_KEYS,
-  isGearStatKey,
-  type GearRow,
-  type GearStatKey
+  type GearRow
 } from '../../../../shared/planner/gear'
 import type { GearDerivedOpts } from '../../../../shared/planner/gearScale'
 import { skillModsText, skillModsTitle } from '../../../../shared/planner/skillMod'
-import { isDropSortKey, isListSortKey, sortValue, type GearSort, type GearSortKey } from './gearFilter'
+import { isDropSortKey, isListSortKey, sortValue, type GearDropSortKey, type GearHideableKey, type GearSort, type GearSortKey } from './gearFilter'
 
 /**
  * The columns that are always there: armour, the two pools every class reads, and the weapon
@@ -75,91 +73,40 @@ export const CORE_COLUMNS: readonly GearSortKey[] = ['AC', 'HP', 'MP', 'RATIO']
  * IT IS A CONSTANT RATHER THAN A CAP NOW (JOS-302). It used to be `MAX_DERIVED_COLUMNS = 6`, a real
  * ceiling on a list that grew with every stat threshold typed — past six the extra thresholds still
  * filtered, they just stopped drawing columns. With the thresholds gone the only derived source is
- * the sort key, so the list cannot exceed core+1 and there is nothing left to cap. The number stays
- * exported because the width law below is stated against it, and because it is what makes
- * `MAX_PERCENT_COLUMNS` a fact about the derivation rather than a coincidence.
+ * the sort key, so the list cannot exceed core+1 and there is nothing left to cap.
  */
 export const MAX_DERIVED_COLUMNS = 1
 
 /**
- * Percent of the table the numeric columns share between them — A FUNCTION OF WHETHER THE DROP
- * TRIO IS DRAWN, since 2026-08-25.
+ * THE PERCENTAGE LAYOUT IS GONE (owner, 2026-12-12: "just allow things to increase to maximums if they
+ * need to (set some max)"). Until then the automatic layout stated percentages of the pane while the
+ * numeric set fitted a budget, and pixels past it; at a 1000 px window those percentages cut the Wish
+ * button to "ADI" and the Level header to "Leve". Every column now fits its content up to its kind's max
+ * (gearFit.ts, `lib/columnFit.ts`) and a narrow pane scrolls the table sideways.
  *
- * RE-BUDGETED 2026-08-15, when the three drop columns joined the identity set, and the arithmetic
- * is the whole story: every stated width below plus this budget must leave the ITEM column — the
- * one column that states NO width and absorbs the slack — a legible share. It was 52 when the
- * identity columns cost 24% + 15% owned (leaving the name ≥ 9%); with zone/level/mob the identity
- * set costs 47% + 11%, so 26 is what keeps the worst percent-mode case at 84% and the name at 16%.
- * OVERFLOWING THIS SUM DOES NOT SCROLL — `tableLayout: fixed` squeezes the unstated column to
- * ZERO, which deletes the item name, its click-through and the wish control from the screen (found
- * the hard way, 2026-08-15). The percentage-fit test in gearColumnPrefs.test.mts now sums every
- * stated column so it cannot happen quietly again.
- *
- * AND WHEN THE TRIO IS OFF, THE 21% IT COST GOES BACK TO THE NUMBERS (fork review, 2026-08-25).
- * The budget was one constant, sized for the trio, so switching the Drop columns chip off left
- * the numeric set at the same 26% with 21% of the table lying empty beside it — and worse, the
- * percent floor still admitted only five columns where main (no trio, 52%) served ten, so a
- * six-column pick fell into pixel mode and scrolled a table that had room to spare. 47 is the
- * trio's 21 handed back plus the same 26: the identity set without it costs 26% + 11%, so the
- * worst case is again 84% and the name keeps 16% - and `MAX_PERCENT_COLUMNS` reads nine.
+ * What stays is this table of legible pixel widths: the width a column states in pixel mode (a stored
+ * map) when the map has no entry for it and nothing was measured (`gearHeaders.statedColumnPx`).
  */
-function numericBudget(hasDrops: boolean): number {
-  return hasDrops ? 26 : 47
-}
-/** …and the floor one column may shrink to, which is what caps the derived count above. */
-const MIN_NUMERIC_WIDTH = 5
-/**
- * …and the CEILING one column may grow to. A numeric cell holds at most `-12345` or `41%`; every
- * point of budget a small set does not need belongs to the item name, the only column whose
- * content actually runs out of room. The number is bounded from BELOW by the header, not the
- * cell: a sortable header is its label plus the arrow (~60px for `Ratio`), and a label wider
- * than its sticky cell slides under the NEXT header, which then eats the click aimed at it —
- * measured in gear.e2e.mts at 6.5%. 8% of the narrowest pane the 900px window minimum can
- * produce clears that with the tightened numeric padding GearTable pairs with this ceiling.
- */
-const MAX_NUMERIC_WIDTH = 8
+const PX = { name: 280, wish: 90, source: 70, slot: 110, classes: 100, zone: 130, zoneLevel: 90, mob: 180, numeric: 78, owned: 150 } as const
 
 /**
- * The widest numeric set percentages can still serve at that floor — FIVE with the drop trio
- * drawn (2026-08-15, when the trio shrank the numeric budget) and NINE without it (2026-08-25,
- * when the budget learned to hand the trio's share back — see `numericBudget`).
- *
- * Five is exactly the core plus `MAX_DERIVED_COLUMNS`, the way it was before JOS-302 — so nothing
- * the tab can DERIVE ever crosses into pixel mode whichever way the chip is set, and the untouched
- * default keeps its percentage layout. A PICKED set past the line crosses it and the table scrolls
- * sideways inside its own pane, which is the design absorbing a wide choice rather than starving
- * the item column to pay for it.
- */
-export function maxPercentColumns(hasDrops: boolean): number {
-  return Math.floor(numericBudget(hasDrops) / MIN_NUMERIC_WIDTH)
-}
-/** The trio-drawn line, for readers stating the shipped default's shape. */
-export const MAX_PERCENT_COLUMNS = maxPercentColumns(true)
-
-/**
- * The pixel widths the table states once percentages cannot serve the set. Each is a legible
- * minimum rather than a taste: a numeric cell holds at most `-12345` or `41%`, an identity cell
- * holds a name that ellipsises. Their SUM is what makes the table wider than the pane, which is
- * what makes the pane scroll it.
- */
-const PX = { name: 280, wish: 90, slot: 110, classes: 100, zone: 130, zoneLevel: 90, mob: 180, numeric: 78, owned: 150 } as const
-
-/**
- * The numeric cells' shared padding — the other half of `MAX_NUMERIC_WIDTH`'s bargain above. The
- * ceiling only holds if a sortable header (label + arrow, ~60px for `Ratio`) fits the cell it
- * states: a label wider than its sticky cell slides under the NEXT header, which then intercepts
- * the click aimed at it — gear.e2e.mts measured exactly that. MUI's default 16px a side spends
- * 32px of a ~60px cell on air; 8px keeps the header its own. It lives HERE, the layout-constants
- * module, because the header (GearTableHead) and the body cells (GearTable) must state ONE padding
- * or the columns shear — neither component may own the number the other must match.
+ * The numeric BODY cells' padding. MUI's default 16px a side spends 32px of a ~60px cell on air;
+ * 8px keeps the number its room (gearFit.ts measures with the same). The
+ * header cells stated it too until 2026-12-10, when every header became centred with a padding of
+ * its own (`gearHeaders.HEADER_PAD_PX`, which the header floor is computed from).
  */
 export const NUMERIC_PAD = { px: 1 } as const
 
 /**
- * How many numeric columns' room a column takes. The skill mod cell holds words (`Pick Lock +2%`,
- * about 90px with its padding), which no numeric share reaches, so it takes two: twice the share in
- * percentage mode, twice the pixels in pixel mode. The layout is asked for UNITS, so the budget and
- * the table's pixel floor stay sums of what is drawn.
+ * The TEXT body cells' padding (Item, Own, Source, Slot, Classes, Zone, Level, Mob): 8px a side like the numbers,
+ * not MUI's 16 (owner, 2026-12-14: at a 1280 px window the stat columns sat behind a sideways scroll; "tighten
+ * the padding"). Six text columns at 32px of air each were ~190px of the table. gearFit.ts measures with the same.
+ */
+export const TEXT_PAD = { px: 1 } as const
+
+/**
+ * How many numeric columns' room a column takes in the pixel defaults. The skill mod cell holds words
+ * (`Pick Lock +2%`, about 90px with its padding), so it takes two.
  */
 export function columnUnits(key: string): number {
   return key === 'SKILL_MOD' ? 2 : 1
@@ -173,32 +120,32 @@ export function numericUnits(columns: readonly GearColumn[]): number {
 }
 
 /**
+ * THE IDENTITY COLUMNS THE COLUMNS PICKER CAN HIDE (owner, 2026-12-10: every column but Item), in
+ * draw order. The stat columns hide through the picker's own list. Item is not here: it is what a
+ * row IS. Zone, Level and Mob joined on 2026-12-16 (owner: in the picker as well as on the Drop
+ * columns chip): the chip is a shortcut over these three entries (`gearPrefs.dropColsShown` /
+ * `withDropCols`), never a flag of its own.
+ */
+export const DROP_COLUMNS: readonly GearDropSortKey[] = ['zone', 'zoneLevel', 'mob']
+export const HIDEABLE_COLUMNS: readonly GearHideableKey[] = ['wish', 'owned', 'source', 'slot', 'classes', ...DROP_COLUMNS]
+
+const NONE_HIDDEN: ReadonlySet<string> = new Set()
+
+/**
  * EVERY COLUMN THE TABLE DRAWS, IN DRAW ORDER — the one statement of the roster, so the header's
  * render order, the body's colspan, the pixel-mode width sum and the width sanitizer's allowlist
  * cannot drift apart (the same quiet-drift class the `NUMERIC_BUDGET` re-budget was bitten by).
- * The identity trio's presence follows the same two flags the layout reads.
+ * Owned is drawn only with a witness, and a column the user hid (`hidden`, the Columns picker since
+ * 2026-12-10) is not drawn.
  */
-export function gearColumnIds(columns: readonly GearColumn[], showDrops: boolean, hasOwned: boolean): string[] {
-  return [
-    'name',
-    'wish',
-    'slot',
-    'classes',
-    ...(showDrops ? ['zone', 'zoneLevel', 'mob'] : []),
-    ...columns.map((c) => c.key),
-    ...(hasOwned ? ['owned'] : [])
-  ]
+export function gearColumnIds(
+  columns: readonly GearColumn[],
+  hasOwned: boolean,
+  hidden: ReadonlySet<string> = NONE_HIDDEN
+): GearSortKey[] {
+  const identity = HIDEABLE_COLUMNS.filter((id) => !hidden.has(id) && (id !== 'owned' || hasOwned))
+  return ['name', ...identity, ...columns.map((c) => c.key)]
 }
-
-/** The wish column (2026-08-15): the control left the Item cell so the name keeps its room. 6% is
- *  what keeps the compact "Remove" clickable at the 900px window minimum — a button clipped past
- *  its cell edge hit-tests as the NEIGHBOUR cell (caught by gearCompareSteps' reachability pass). */
-export const WISH_COLUMN_WIDTH = '6%'
-export const SLOT_COLUMN_WIDTH = '11%'
-export const CLASS_COLUMN_WIDTH = '9%'
-export const ZONE_COLUMN_WIDTH = '7%'
-export const ZONE_LEVEL_COLUMN_WIDTH = '5%'
-export const MOB_COLUMN_WIDTH = '9%'
 
 /**
  * THE OWNERSHIP COLUMN (JOS-285, phase 4) — appended AFTER `visibleColumns`' numerics, and only
@@ -209,14 +156,13 @@ export const MOB_COLUMN_WIDTH = '9%'
  * put three blank cells on every one of the ~6,700 rows a player does not own. It is also NOT a
  * `GearColumn`: those keys are `GearSortKey`s and every one of them is a number the plus-state
  * scaler moves. Ownership is text off a live file, so it lives beside the numeric list rather than
- * inside it — which is exactly why it needs no entry in the shared numeric budget below.
+ * inside it.
  *
  * NOTHING TO ANSWER FROM ⇒ NO COLUMN. On a machine with no dump AND no loot history, an empty
  * ownership cell would be indistinguishable from "you do not own this" — and the app cannot tell
  * the difference either. So the column is absent and the `/outputfile` freshness line beside the
  * count says why (GearView). Either witness alone is enough to draw it.
  */
-export const OWNED_COLUMN_WIDTH = '11%'
 
 export interface GearColumn {
   key: GearSortKey
@@ -303,7 +249,7 @@ export const PICKABLE_COLUMNS: readonly GearSortKey[] = [
  */
 export function visibleColumns(sort: GearSort): GearColumn[] {
   const keys: GearSortKey[] = [...CORE_COLUMNS]
-  // A drop-trio sort names no NUMERIC column — its three columns are the `showDrops` trio, drawn
+  // A drop-trio sort names no NUMERIC column — its three columns are identity columns, drawn
   // by the table itself — so it seeds nothing here.
   // Nor does a two-unit column: core plus it is past the percentage line, and the seed never is.
   // It is drawn when picked; a sort on it with nothing picked falls to a drawn column (`sortWithin`).
@@ -332,17 +278,17 @@ export function columnsFor(chosen: readonly GearSortKey[] | null, sort: GearSort
  *
  * IDENTITY-PRESERVING when the sort is already on a drawn column, so the memo chain downstream
  * re-runs when the sort MOVES and never merely because it rendered.
- *
- * `showDrops` DEFAULTS TO FALSE, and the default is the safe direction: a caller that does not
- * say whether the trio is drawn gets a drop sort confined exactly as a removed numeric column is,
- * never a lit header on a column that may not exist. (It grew as a required third parameter on
- * 2026-08-18 and the unit test kept calling it with two, which is `undefined` - falsy by luck.)
  */
-export function sortWithin(sort: GearSort, columns: readonly GearColumn[], showDrops = false): GearSort {
-  if (sort.key === 'name' || isListSortKey(sort.key) || columns.some((c) => c.key === sort.key)) return sort
-  // A drop-trio sort's column is the trio itself — valid exactly while the trio is drawn, and it
-  // falls with the trio for the same reason a removed numeric column takes its sort down.
-  if (isDropSortKey(sort.key) && showDrops) return sort
+export function sortWithin(
+  sort: GearSort,
+  columns: readonly GearColumn[],
+  hidden: ReadonlySet<string> = NONE_HIDDEN
+): GearSort {
+  // A HIDDEN identity column (2026-12-10), Zone / Level / Mob included, takes its sort down the way
+  // a removed stat column does.
+  if (isListSortKey(sort.key) || isDropSortKey(sort.key)) {
+    if (!hidden.has(sort.key)) return sort
+  } else if (sort.key === 'name' || columns.some((c) => c.key === sort.key)) return sort
   const first = columns[0]
   return first === undefined ? { key: 'name', dir: 'asc' } : { key: first.key, dir: 'desc' }
 }
@@ -357,96 +303,6 @@ export function defaultColumnPx(id: string): number {
   // (whose id is its `GearSortKey`, never a `PX` key) shares one. Indexing the table instead of
   // enumerating its keys again is what keeps this and `PX` one statement.
   return id in PX ? PX[id as keyof typeof PX] : PX.numeric * columnUnits(id)
-}
-
-/** One numeric column's width, as the percentage string the header cell states. */
-export function numericWidth(count: number, hasDrops = true): string {
-  return `${String(numericPercent(count, hasDrops))}%`
-}
-
-/** The same share as a number, so a two-unit column can state twice it. */
-function numericPercent(count: number, hasDrops: boolean): number {
-  const budget = numericBudget(hasDrops)
-  const each = count > 0 ? budget / count : budget
-  const clamped = Math.min(MAX_NUMERIC_WIDTH, Math.max(MIN_NUMERIC_WIDTH, each))
-  return Math.round(clamped * 10) / 10
-}
-
-/**
- * WHAT EVERY COLUMN STATES AS ITS WIDTH, and whether the table has a floor of its own.
- *
- * `minWidth` is 0 in percentage mode — the table IS the pane, and nothing can overflow it. Past
- * `MAX_PERCENT_COLUMNS` it is the summed pixel width, which the table states as a MINIMUM (never a
- * width): a pane wider than the set still fills, a pane narrower than it scrolls horizontally
- * INSIDE its own box. `tableLayout: fixed` and the fixed row height are untouched by either mode —
- * the windowing hook's contract does not know widths exist.
- */
-export interface GearTableLayout {
-  mode: 'percent' | 'pixel'
-  /** the table's own floor in px, or 0 when percentages are doing the work */
-  minWidth: number
-  /** `undefined` in percentage mode: the item column takes whatever the stated ones leave */
-  name: string | undefined
-  wish: string
-  slot: string
-  classes: string
-  zone: string
-  zoneLevel: string
-  mob: string
-  numeric: string
-  /** a two-unit column's width (`columnUnits`): twice `numeric` */
-  wide: string
-  owned: string
-}
-
-/** The width a numeric column states under the automatic layout: one unit's, or two units'. */
-export function numericColumnWidth(layout: GearTableLayout, key: string): string {
-  return columnUnits(key) === 1 ? layout.numeric : layout.wide
-}
-
-/** `count` is in UNITS (`numericUnits`): a two-unit column counts twice. */
-export function gearTableLayout(count: number, hasOwned: boolean, hasDrops = true): GearTableLayout {
-  // BOTH HALVES READ `hasDrops` (2026-08-25): the line past which percentages stop serving, and
-  // the share each numeric column takes under it. The pixel branch read it from the day the trio
-  // shipped; the percent branch did not, which is how a table with the trio off kept the trio's
-  // narrow budget and fell into pixel mode at six columns.
-  if (count <= maxPercentColumns(hasDrops)) {
-    return {
-      mode: 'percent',
-      minWidth: 0,
-      name: undefined,
-      wish: WISH_COLUMN_WIDTH,
-      slot: SLOT_COLUMN_WIDTH,
-      classes: CLASS_COLUMN_WIDTH,
-      zone: ZONE_COLUMN_WIDTH,
-      zoneLevel: ZONE_LEVEL_COLUMN_WIDTH,
-      mob: MOB_COLUMN_WIDTH,
-      numeric: numericWidth(count, hasDrops),
-      wide: `${String(Math.round(numericPercent(count, hasDrops) * 20) / 10)}%`,
-      owned: OWNED_COLUMN_WIDTH
-    }
-  }
-  return {
-    mode: 'pixel',
-    minWidth:
-      PX.name +
-      PX.wish +
-      PX.slot +
-      PX.classes +
-      (hasDrops ? PX.zone + PX.zoneLevel + PX.mob : 0) +
-      count * PX.numeric +
-      (hasOwned ? PX.owned : 0),
-    name: `${String(PX.name)}px`,
-    wish: `${String(PX.wish)}px`,
-    slot: `${String(PX.slot)}px`,
-    classes: `${String(PX.classes)}px`,
-    zone: `${String(PX.zone)}px`,
-    zoneLevel: `${String(PX.zoneLevel)}px`,
-    mob: `${String(PX.mob)}px`,
-    numeric: `${String(PX.numeric)}px`,
-    wide: `${String(PX.numeric * 2)}px`,
-    owned: `${String(PX.owned)}px`
-  }
 }
 
 /**
@@ -481,18 +337,4 @@ export function gearCellText(row: GearRow, key: GearSortKey, opts: GearDerivedOp
 /** The cell's hover: the skill mod with its cap (`Fishing +5% (10 Max)`); nothing for a number. */
 export function gearCellTitle(row: GearRow, key: GearSortKey): string | undefined {
   return key === 'SKILL_MOD' && row.skillMods !== undefined ? skillModsTitle(row.skillMods) : undefined
-}
-
-/**
- * The stat keys a column list draws, for a caller that only needs the vector keys.
- *
- * EVERY DERIVED KEY DROPS OUT, and the compiler is what enforces it: `GearSortKey` carries `RATIO`
- * and `EFF_HP` alongside the vector's own keys, neither of them is a field of `GearStats`, and the
- * return type is `GearStatKey[]` — so a derived key added to the vocabulary without a line here
- * fails to typecheck rather than quietly asking the vector for a field it does not have.
- */
-export function statKeysOf(columns: readonly GearColumn[]): GearStatKey[] {
-  // `isGearStatKey` rather than an enumeration of the derived keys: a derived key added to the
-  // vocabulary drops out here BY CONSTRUCTION instead of by somebody remembering this line.
-  return columns.flatMap((c) => (isGearStatKey(c.key) ? [c.key] : []))
 }

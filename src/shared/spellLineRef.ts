@@ -29,6 +29,7 @@ import type { ClassAbbr } from './classCombo'
 import type { UnlockSpell } from './levelUnlocks'
 import type { UpgradeCategory } from './spellUpgrade'
 import { castableVia, forwardLadder, rungsAbove, supersededKeys, type ForwardRung } from './spellRungs'
+import { lowestGain } from './spellRankLevel'
 
 /** The job a heading names. Several classifier categories share one (nuke + dot are Damage). */
 export type LineRole = 'buff' | 'heal' | 'damage' | 'debuff' | 'cc' | 'pet' | 'other' | 'utility'
@@ -67,6 +68,8 @@ export function isUtilityBuff(s: Pick<UnlockSpell, 'name' | 'line'>): boolean {
 export interface LineRefNext {
   name: string
   level: number
+  /** From Rulers of Kunark: the stated level, when the player's rank lowered `level` (`spellRankLevel.ts`). */
+  baseLevel?: number
   cls: ClassAbbr
 }
 
@@ -77,8 +80,10 @@ export interface LineRefPick {
   /** The shipped ladder's name for the line. Absent for a spell no ladder places (a one-off). */
   line?: string
   category: UpgradeCategory
-  /** The lowest level a class you play gains it at. */
+  /** The lowest level a class you play gains it at (the stated level: picks sort newest first on it). */
   gainedAt: number
+  /** From Rulers of Kunark: the level the player's rank lowered the stated level to (`spellRankLevel.ts`). */
+  loweredAt?: number
   /** Your classes that can cast it at this level, in your order. */
   classes: ClassAbbr[]
   /** The nearest later rung that replaces it, when one is in era and under the level cap. */
@@ -131,7 +136,7 @@ function nextRung(name: string, ctx: RefContext): LineRefNext | undefined {
     for (const p of spell.at) {
       if (p.cls !== cls || p.level <= ctx.level || p.level > ctx.cap) continue
       if (best === undefined || p.level < best.level || (p.level === best.level && spell.name < best.name)) {
-        best = { name: spell.name, level: p.level, cls }
+        best = { name: spell.name, level: p.level, ...(p.baseLevel === undefined ? {} : { baseLevel: p.baseLevel }), cls }
       }
     }
   }
@@ -142,14 +147,14 @@ function nextRung(name: string, ctx: RefContext): LineRefNext | undefined {
 function pickOf(s: UnlockSpell, ctx: RefContext): LineRefPick | null {
   const mine = ctx.classes.filter((c) => castableVia(s, c, ctx.level))
   if (mine.length === 0 || outgrown(s, ctx.classes, ctx.superseded)) return null
-  const levels = s.at.filter((p) => mine.includes(p.cls)).map((p) => p.level)
+  const gain = lowestGain(s.at.filter((p) => mine.includes(p.cls)))
   const next = nextRung(s.name, ctx)
   return {
     name: s.name,
     ...(s.iconId === undefined ? {} : { iconId: s.iconId }),
     ...(s.line === undefined ? {} : { line: s.line }),
     category: s.upgradeCategory ?? 'other',
-    gainedAt: Math.min(...levels),
+    ...gain,
     classes: mine,
     ...(next === undefined ? {} : { next }),
     ...(s.upgradeCategory === 'buff' && isUtilityBuff(s) ? { utility: true as const } : {})

@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { NameIndex, spellingClose, spellingKey, spellingWords, wordOrderKey, zoneNameIndex } from '../scripts/sources/questResolve'
 import { buildQuestItems, fullerRedirect, itemNameIndex, itemSpellingFix } from '../scripts/sources/questItemPack'
-import { buildQuestNpcs, npcSpellingFixes } from '../scripts/sources/questNpcPack'
+import { buildQuestNpcs, npcSpellingFixes, questNpcMobs } from '../scripts/sources/questNpcPack'
 import { buildQuestNames } from '../scripts/sources/questNames'
 import { buildQuestPack, ITEM_WHERE_FILE, nameFold, nameIndexes, nearNames, withFixedNames } from '../scripts/sources/questPack'
 import { compareReading, rulesHash } from '../scripts/sources/questReviewCompare'
@@ -118,6 +118,11 @@ test("an NPC's misspelling counts when the quest's zones settle one page; a read
   // a willowisp is not where quest B is: no guess
   assert.deepEqual(npcs['Will O Wisp'], { noPage: true })
   assert.deepEqual(npcs['Seamus Felligan'], { zones: ['Greater Faydark'], page: 'Shamus Felligan' })
+  // the kill steps' mob (their faction hits) is the same page the claim gives questNpcs.json (2026-12-10:
+  // the Druid Epic's `Drusilla Sathir` linked to Drusella Sathir's page and took none of her hits)
+  const killed = questNpcMobs({ ...src, fixed: new Map([['seamus felligan', 'Shamus Felligan']]) })
+  assert.equal(killed.get('Seamus Felligan')?.page, 'Shamus Felligan')
+  assert.equal(questNpcMobs(src).get('Seamus Felligan'), undefined, 'no claim, no page')
 })
 
 test("an item's misspelling takes the record's sources and page; a reader's claim the same", () => {

@@ -7,16 +7,15 @@
   "override": {
     "steps": [
       {
-        "id": "116003c6",
+        "id": "07c9f879",
         "kind": "talk",
         "npc": "Chesgard Sydwen",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Temple Blankets"
         ],
         "say": "I will deliver provisions to needy members",
-        "text": "Agree to deliver provisions to needy members and receive Temple Blankets from Chesgard Sydwen",
+        "text": "Say \"I will deliver provisions to needy members.\" to Chesgard Sydwen",
         "zone": "South Qeynos"
       },
       {
@@ -156,8 +155,8 @@
     "wikiFix": "Under the Tukk line, add Tukk's faction hits and /loc, as the page's own note asks."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "5817d16f9f17",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "e7968b8f4da8",
   "validation": {
     "ok": true,
     "unmatched": [],

@@ -61,7 +61,9 @@ function rungSx(rung: LadderRung, size: number, clickable: boolean): SxProps<The
     bgcolor: rung.cleared ? 'success.main' : 'transparent',
     color: rung.cleared ? 'background.default' : 'text.disabled',
     fontWeight: 700,
-    fontSize: size > 15 ? 10 : 9,
+    // A mini rung (a Compact tile's 56px ladder) has no room for its label: the colour and the hover date
+    // carry it, and the label stays in the DOM for a screen reader and the e2e.
+    fontSize: size > 15 ? 10 : size > 13 ? 9 : size >= 12 ? 8 : 0,
     textAlign: 'center',
     letterSpacing: '-0.02em',
     userSelect: 'none',
@@ -130,13 +132,20 @@ function Rung({
 export default function DifficultyLadder({
   rungs,
   compact,
-  baseMark
+  baseMark,
+  rungSize,
+  cornerPad = true
 }: {
   rungs: LadderRung[]
   compact: boolean
   /** week view only: the d0 rung may be hand-marked (see BaseRungMark). */
   baseMark?: BaseRungMark
+  /** the rung height in px, when the host wants other than the density's 14 / 18 */
+  rungSize?: number
+  /** leave room for a hide control in the host's bottom-right corner (the Tile); false in a List row */
+  cornerPad?: boolean
 }): JSX.Element {
+  const size = rungSize ?? (compact ? 14 : 18)
   return (
     <Stack
       data-testid="boss-difficulty-ladder"
@@ -145,16 +154,16 @@ export default function DifficultyLadder({
       sx={{
         mt: 0.25,
         mb: 0.25,
-        // Clear of the hide control (cardCorners.tsx): a 28px button inset 2px from the card's
-        // bottom-right, over the caption's 6-8px padding. 24px keeps D4 readable at both densities.
-        pr: 3
+        // Clear of the hide control (cardCorners.tsx) when the host draws it in its bottom-right corner:
+        // a 28px button inset 2px, over the caption's 6-8px padding. 24px keeps D4 readable.
+        pr: cornerPad ? 3 : 0
       }}
     >
       {rungs.map((rung) => (
         <Rung
           key={rung.tier}
           rung={rung}
-          size={compact ? 14 : 18}
+          size={size}
           // d0 only, and only while the rung is still togglable: an OPEN rung (mark it), or one
           // this store marked by hand (undo it). A rung greened by a REAL lock is not ours to
           // clear — leaving it clickable is a dead no-op click (whole-branch review, Minor 6).

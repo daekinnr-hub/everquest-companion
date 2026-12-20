@@ -81,9 +81,10 @@ function commit(next: RespawnPrefs): void {
 export function registerRespawnIpc(): void {
   ipcMain.handle(IPC.respawnGet, () => getRespawnPrefs())
   /**
-   * THE WHOLE-LIST REPLACE. The Timers tab no longer calls it — Watch and the edit modal have their
-   * own key-shaped doors below, for round 4's reason — but other surfaces (the Maps tab) still add
-   * watches through it. It replaces the WATCH LIST only: the kept typed numbers are main's (the
+   * THE WHOLE-LIST REPLACE. No renderer surface calls it since 2026-12-13: the Timers tab's Watch and
+   * edit modal have their own key-shaped doors below, for round 4's reason, and the Maps tab's timer
+   * toggle moved to the same door (a list built from a snapshot that was empty while the log was read,
+   * or held an archive capture's batch, replaced the player's watches). It replaces the WATCH LIST only: the kept typed numbers are main's (the
    * renderer's snapshot never carries them), so they come from the store, and
    * `respawnWithWatchList` keeps the 2026-10-17 promise across the replace — a newly watched name
    * gets its kept number back, an unwatched one sets its number aside.

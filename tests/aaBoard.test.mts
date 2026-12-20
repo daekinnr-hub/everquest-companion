@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { withGranted } from '../src/shared/aaGranted'
 import { rankAas, rankAasFrom, type AaPicks, type AaRanked } from '../src/shared/aaRanks'
-import { AA_WIKI_ORDER, aaBoard, aaComboMax, aaFit, aaJumpView, aaLeft, aaPlanDelta, aaSearchGroups, aaSortGroups, aaSpent, aaStartLevel, aaTabCount, aaTabGroups, aaWithinLevel, type AaBoardRow, type AaCombo } from '../src/shared/aaBoard'
+import { AA_WIKI_ORDER, aaBoard, aaComboMax, aaFit, aaJumpView, aaLeft, aaPlanDelta, aaScopeHidden, aaSearchGroups, aaSortGroups, aaSpent, aaStartLevel, aaTabCount, aaTabGroups, aaWithinLevel, type AaBoardRow, type AaCombo } from '../src/shared/aaBoard'
 import { aaNotForPoints, aaRecFit, aaRecommend } from '../src/shared/aaRecommend'
 import { aaSigned, aaStatTotals } from '../src/shared/aaStats'
 import { aaActivation, aaLinks } from '../src/shared/aaLinks'
@@ -58,13 +58,13 @@ test('PLANNING: ranks carry over where the combo can use them; the rest are flag
   assert.ok(delta.drops > 0)
 })
 
-test('TOP RANK by class: Steadfast Will 8 for tanks, 7 for Monks and Rangers, 6 for the rest; Rampage 2 for WAR and BER', () => {
+test('TOP RANK by class: Steadfast Will 8 for tanks, 7 for Monks and Rangers, 6 for the rest; Rampage 4 for WAR and BER (2 before Kunark)', () => {
   const r = ranked().find((x) => x.key === 'Steadfast Will')!
   assert.equal(aaComboMax(r, ['WAR']), 8)
   assert.equal(aaComboMax(r, ['MNK', 'SHM']), 7)
   assert.equal(aaComboMax(r, ['CLR', 'WIZ']), 6)
   const ramp = ranked().find((x) => x.key === 'Rampage')!
-  assert.equal(aaComboMax(ramp, ['WAR']), 2)
+  assert.equal(aaComboMax(ramp, ['WAR']), 4, "the owner's window, 2026-12-08: 2/4")
   assert.equal(aaComboMax(ramp, ['SHM', 'CLR']), 1)
   assert.equal(aaComboMax({ ...r, rank: 8 }, ['CLR']), 8, 'a held rank is never cut')
 })
@@ -109,6 +109,7 @@ test('LISTS: Archetype splits mine and, with All, the rest; Class groups by clas
   assert.deepEqual(all.map((g) => g.kind), ['mine', 'other'])
   assert.ok(all[1].rows.some((b) => b.r.key === 'Exodus'))
   const classes = aaTabGroups(board, 'class', OWN, { scope: 'usable', query: '' })
+  // The page names each Kunark class row's class since rev 215559: no unsplit Warrior/Monk/Shaman group.
   assert.deepEqual(classes.map((g) => g.title), ['Warrior', 'Shaman', 'Monk'])
   const allClasses = aaTabGroups(board, 'class', OWN, { scope: 'all', query: '' })
   assert.ok(allClasses.some((g) => g.title === 'Bard · not for WAR/SHM/MNK' && g.kind === 'other'))
@@ -116,6 +117,51 @@ test('LISTS: Archetype splits mine and, with All, the rest; Class groups by clas
   assert.deepEqual(search.map((g) => [g.title, g.rows.map((b) => b.r.key)]), [['General', ['Crafting Mastery', 'Pottery Mastery']]])
   assert.equal(aaSearchGroups(board, 'usable', 'evac').length, 0, 'Exodus is not usable')
   assert.equal(aaSearchGroups(board, 'all', 'group evac')[0].rows[0].r.key, 'Exodus', 'the effect label is searched')
+})
+
+test("KUNARK'S NEW CLASS AAS (2026-12-08): each its class's since the page split them (rev 215559); an unsplit row is the combo's own with all three, may apply with one", () => {
+  const board = aaBoard(ranked(), own)
+  for (const [key, cls] of [['Rabid Bear', 'Shaman'], ['Virulent Paralysis', 'Shaman'], ['Living Shield', 'Warrior'], ['Technique of Master Wu', 'Monk'], ['Distant Strike', 'Monk']] as const) {
+    const b = find(board, key)
+    assert.deepEqual([b.r.row.class, b.fit, b.buyable], [cls, 'mine', true], key)
+  }
+  const war = aaBoard(ranked({}, ['WAR', 'CLR']), { classes: ['WAR', 'CLR'], own: true })
+  assert.deepEqual([find(war, 'Rabid Bear').fit, find(war, 'Living Shield').fit], ['other', 'mine'])
+  // The rule for a row the window places only within the combo (KUNARK_UNSPLIT_CLASS), on Rabid Bear as it read until rev 215559.
+  const bear = ranked().find((x) => x.key === 'Rabid Bear')!
+  const unsplit = { ...bear, row: { ...bear.row, class: 'Warrior/Monk/Shaman' } }
+  assert.equal(aaFit(unsplit, own), 'mine')
+  assert.equal(aaFit(unsplit, { classes: ['WAR', 'CLR'], own: true }), 'mayApply')
+  assert.equal(aaFit(unsplit, { classes: ['WIZ', 'CLR'], own: true }), 'other')
+  // Level 51 from the Next Rank panel, never 1; the level filter keeps them out below 51.
+  for (const key of ['Rabid Bear', 'Distant Strike', 'Planar Power', 'Strikethrough']) {
+    assert.equal(aaStartLevel(find(board, key)), 51, key)
+    assert.deepEqual([aaWithinLevel(find(board, key), 50), aaWithinLevel(find(board, key), 51)], [false, true], key)
+  }
+  // Strikethrough at 1/3: rank 2 costs 3 and gives +15% (the window); rank 3 unknown.
+  const st = find(aaBoard(ranked({ Strikethrough: 1 }), own), 'Strikethrough')
+  assert.deepEqual([st.r.rank, st.max, st.cost?.next, st.effect.values], [1, 3, 3, ['+10%', '+15%', '?']])
+  // Raised tops read as the window shows them, never maxed short of the Max.
+  const raised = aaBoard(ranked({ 'Burst of Power': 3, 'Innate Eminence': 5 }), own)
+  assert.deepEqual([find(raised, 'Burst of Power').max, find(raised, 'Burst of Power').buyable, find(raised, 'Burst of Power').cost?.next], [12, true, 11])
+  assert.deepEqual([find(raised, 'Innate Eminence').max, find(raised, 'Innate Eminence').cost?.next], [15, 3])
+})
+
+test('SCOPE HIDDEN: "Usable by these classes" says how many rows it keeps off a sub-tab and a search; All AAs brings them back', () => {
+  const board = aaBoard(ranked(), own)
+  const rows = (section: 'archetype' | 'class', scope: 'usable' | 'all', query = ''): number => aaTabGroups(board, section, OWN, { scope, query }).reduce((n, g) => n + g.rows.length, 0)
+  for (const section of ['archetype', 'class'] as const) {
+    const hidden = aaScopeHidden(board, OWN, { scope: 'usable', query: '' }, section)
+    assert.ok(hidden > 0, section)
+    assert.equal(rows(section, 'usable') + hidden, rows(section, 'all'), `${section}: All AAs lists exactly the hidden rows`)
+    assert.equal(aaScopeHidden(board, OWN, { scope: 'all', query: '' }, section), 0, `${section}: nothing hidden with All`)
+  }
+  // Only what the search and the level filter would list: a search for Exodus hides that one row.
+  assert.equal(aaScopeHidden(board, OWN, { scope: 'usable', query: 'exodus' }, 'archetype'), 1)
+  assert.equal(aaScopeHidden(board, OWN, { scope: 'usable', query: 'pottery' }, 'general'), 0, 'General is for everyone')
+  // The search across every tab (no section).
+  assert.equal(aaScopeHidden(board, OWN, { scope: 'usable', query: 'group evac' }), aaSearchGroups(board, 'all', 'group evac').reduce((n, g) => n + g.rows.length, 0))
+  assert.equal(aaScopeHidden(board, OWN, { scope: 'usable', query: 'pottery' }), 0)
 })
 
 test('LEVEL FILTER: rank 1 by the wiki; a row whose level the text does not state clearly stays in', () => {
@@ -135,7 +181,7 @@ test('LEVEL FILTER: rank 1 by the wiki; a row whose level the text does not stat
   assert.ok(others.some((g) => g.title === 'Bard · not for WAR/SHM/MNK' && g.rows.some((b) => b.r.key === 'Scribble Notes')))
   const unfiltered = aaTabCount(board, 'general', { scope: 'usable', query: '' })
   const filtered = aaTabCount(board, 'general', { scope: 'usable', query: '', maxLevel: 10 })
-  assert.equal(unfiltered.of - filtered.of, 2, 'Full Potential and Widened Perception drop out')
+  assert.equal(unfiltered.of - filtered.of, 4, 'Full Potential, Widened Perception and the Kunark pair at 51 (Energetic Attunement, Planar Power) drop out')
   assert.equal(aaSearchGroups(board, 'usable', 'loadout', 10).length, 0)
   assert.equal(aaSearchGroups(board, 'usable', 'loadout', 25).length, 1)
 })
@@ -233,10 +279,12 @@ test('LINKS: masteries to their workbench, stat AAs to Best in slot, activated A
   const board = aaBoard(ranked(), own)
   const labels = (key: string): string[] => aaLinks(find(board, key).r.row, key).map((l) => l.label)
   assert.deepEqual(labels('Pottery Mastery'), ['Pottery'])
-  assert.deepEqual(labels('Innate Eminence'), ['Best in slot'])
+  assert.deepEqual(labels('Innate Eminence'), ['Best in slot'], 'the page states its Kunark top since rev 205653: no correction left')
+  assert.ok(!labels('First Aid').includes('Wiki Gaps · AAs'), 'the page states the window price of rank 7 since rev 215559: no correction left')
+  assert.ok(labels('Unbound Alacrity').includes('Wiki Gaps · AAs'), "the log's rank 4 the page lacks is a correction")
   assert.deepEqual(labels('Mnemonic Retention'), ['Spells'])
   assert.deepEqual(labels('Gather Party'), ['Timers · 6 h'])
-  assert.ok(labels('Rampage').includes('Wiki Gaps · AAs'))
+  assert.ok(!labels('Rampage').includes('Wiki Gaps · AAs'), 'the page states the window since rev 215559')
   assert.ok(labels('Race Reincarnation: Half Elf').includes('Leveling · reincarnations'))
   assert.deepEqual(labels('Banestrike'), ['Slayer achievements'])
   assert.deepEqual(aaActivation('Ability Activation ID: 109 - Refresh Time: 0:10:00 - Ability Timer(s): 81. x'), { refresh: '10 min', timer: 81 })

@@ -178,6 +178,7 @@ impl BuffsModule {
         core.anchors.note_self_cast(&spell, ev.ts());
         core.stats.touch_last_seen(&key, ev.ts());
         self.inst.begin_cast(key, ev.ts());
+        self.pets.note_cast(&spell);
     }
 
     /// A landing emote adjacent to a cast, learned by REPETITION: a text seen twice next to a cast
@@ -253,6 +254,7 @@ impl BuffsModule {
         if matches!(ev.kind_of(), Kind::Level | Kind::SelfWho) {
             return self.on_level(ev.int(Key::Level), core);
         }
+        self.pets.note_acted(ev);
         self.on_swing(ev, core)
     }
 
@@ -276,6 +278,7 @@ impl BuffsModule {
     fn clear_for_rebirth(&mut self, core: &mut BuffsCore) {
         self.inst.clear_for_gap();
         self.pets.clear_for_gap();
+        self.pets.allowance.forget_stated();
         core.stats.clear_level();
     }
 
@@ -341,9 +344,10 @@ impl BuffsModule {
         if target.is_some_and(|t| t != "pet") {
             core.stats.witness_wear_off_channel(&key);
         }
-        // Resolve the fade's target entity: the possessive `pet` form against the CURRENT pet's key,
-        // a named mob to that mob's key, targetless to self.
-        let (entity_key, _disp) = self.pets.fade_target_entity(target);
+        // Resolve the fade's target entity: the possessive `pet` form to the pet of yours holding the
+        // spell, a named mob to that mob's key, targetless to self.
+        let holder = self.inst.pet_holding(&key, &self.pets);
+        let (entity_key, _disp) = self.pets.fade_target_entity(target, holder);
         // A fade is not a landing: retro-landing the pending cast to measure the span is unsound
         // whenever the fade belongs to an EARLIER instance of the same spell.
         self.inst.clear_pending_cast(&key);
@@ -425,6 +429,21 @@ impl BuffsModule {
         self.mining.borrow_mut().seed(key, counts);
     }
 
+    /// The overlay as the files seeded it, taken out before a checkpoint restore
+    /// (`Fold::restore_checkpoint_over_seeds`).
+    pub fn take_overlay_seeds(&self) -> crate::modules::buffs_mining::OverlaySeeds {
+        self.mining.borrow_mut().take_seeds()
+    }
+
+    /// After the restore: the seeds back, `own`'s bucket the checkpoint's.
+    pub fn adopt_overlay_seeds(
+        &self,
+        seeds: crate::modules::buffs_mining::OverlaySeeds,
+        own: &str,
+    ) {
+        self.mining.borrow_mut().adopt_seeds(seeds, own);
+    }
+
     /// The persistence view of the mined overlay — raw counts per source, no verdicts.
     #[must_use]
     pub fn overlay_register(&self) -> crate::message_overlay::OverlayRegister {
@@ -458,6 +477,7 @@ impl BuffsModule {
         json!({
             "active": active,
             "stats": self.stats_memo(stats),
+            "pets": self.pets.live_pets(),
         })
     }
 
@@ -536,6 +556,7 @@ impl EqModule for BuffsModule {
         // or on a later wall-clock tick, which has no event of its own — is stamped with it.
         self.cur_seq = seq;
         self.cur_ts = ts;
+        self.pets.allowance.read_line(ev);
         // The per-event prelude. All four of these run for EVERY line, so each has to answer for
         // itself whether it published anything. First: a log hole no login ever explained means we
         // lost the thread rather than the character having left, so what was standing when it
@@ -586,6 +607,7 @@ impl EqModule for BuffsModule {
                 let spell = ev.str(Key::Spell).unwrap_or_default().to_string();
                 self.inst.clear_pending_cast(&spell_key(&spell));
                 core.anchors.clear_cast(&spell);
+                self.pets.note_cast_failed(&spell);
                 // A cast that never landed opened nothing to retract — see `begin_cast`.
                 false
             }
@@ -649,6 +671,11 @@ impl EqModule for BuffsModule {
             Kind::PetClaim => {
                 self.on_pet_claim(ev);
                 true
+            }
+            // Which cast the next claim answers is published nowhere.
+            Kind::PetLimit => {
+                self.pets.note_summon_refused();
+                false
             }
             Kind::Uncharm => {
                 self.on_uncharm(ev);

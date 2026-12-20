@@ -14,6 +14,7 @@
 //   combine). Its pace is stated only when the run is long enough to state one
 //   (`crafting.craftingPace`, the history tab's own rule).
 
+import { localDayOfIso } from './localDay'
 import { craftingPace, itemTradeskill, type CraftSpan } from './crafting'
 import type { SkillRow } from './skills'
 import { nextRecipe, skillRecipes, tradeskillLevel, type BookIndex, type BookRecipe, type TradeskillTile } from './tradeskillBook'
@@ -154,10 +155,8 @@ export function pickUpOpenLabel(tradeskill: Tradeskill): string {
 /** Under the section's title on Home. */
 export const HOME_SUBTITLE = "The wiki's recipes, two community guides and your own log, in one place."
 
-/** The day of an ISO time ("2026-11-20"); '' for anything else. */
-function dayOf(iso: string | undefined): string {
-  return iso !== undefined && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : ''
-}
+/** The LOCAL day of an ISO time ("2026-11-20"); '' for anything else. */
+const dayOf = localDayOfIso
 
 /** One guide: its title and author (`GUIDE_CREDITS`), then the version it states, else the day its copy was taken. */
 function guideSourceText(stamp: GuideStamp): string {

@@ -5,6 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  CRAWL_RECOUNTED_NOTE,
   MEASURED_CRAWLS_THROUGH_MS,
   asCrawlKillsSnap,
   crawlBreakdown,
@@ -21,6 +22,7 @@ import {
   type CrawlRun
 } from '../src/shared/crawlKills'
 import { mergeCrawlKills } from '../src/shared/logArchive/mergeCrawlKills'
+import { KUNARK_LAUNCH } from '../src/shared/planner/statCaps'
 
 const SEB = 'New Sebilis Expedition 4 (Refined)'
 const LATER = MEASURED_CRAWLS_THROUGH_MS + 86_400_000
@@ -157,4 +159,46 @@ test('the archive merge keeps the older runs before the newer, once each, and th
   assert.equal(m?.live?.count, 4)
   assert.equal(mergeCrawlKills(a, null), null)
   assert.deepEqual(asCrawlKillsSnap(undefined), { live: null, runs: [] })
+})
+
+// ---- the Rulers of Kunark patch (2026-12-08 14:00 UTC): Plane of Hate completes at a lower share of its kills --
+
+test('Plane of Hate is learned again from launch; before launch it reads as it always did', () => {
+  const hate = 'The Plane of Hate 4 (Refined)'
+  const dec7 = new Date(2026, 11, 7, 23, 0).getTime()
+  const dec9 = new Date(2026, 11, 9, 20, 0).getTime()
+  // pre-Kunark (remove with the flag): the measured runs and the old runs set the count
+  assert.equal(crawlNeed(hate, [], dec7).required, 155)
+  // the switch is the launch downtime's start, 14:00 UTC, not local midnight
+  assert.equal(crawlNeed(hate, [], KUNARK_LAUNCH.getTime() - 1000).required, 155, 'the last second before launch')
+  assert.equal(crawlNeed(hate, [], new Date(2026, 11, 8, 0, 0).getTime()).required, 155, 'local midnight of Dec 8')
+  assert.equal(crawlNeed(hate, [], KUNARK_LAUNCH.getTime()).required, null, 'from the launch instant')
+  assert.equal(crawlNeed(hate, [run(hate, 120, dec9)], dec7).required, 155, 'a run after launch never moves a run before it')
+  // from launch: only runs finished since count; none yet is learning, with the patch named
+  const fresh = crawlNeed(hate, [run(hate, 181, dec7)], dec9)
+  assert.deepEqual(fresh, { required: null, runs: 0, min: null, max: null, recounted: true })
+  assert.equal(crawlNeedNote(fresh), CRAWL_RECOUNTED_NOTE)
+  const learned = crawlNeed(hate, [run(hate, 181, dec7), run(hate, 120, dec9)], dec9)
+  assert.equal(learned.required, 120)
+  assert.equal(crawlNeedNote(learned), 'Needs 120: 1 finished run since the Dec 8 patch.')
+  assert.equal(crawlNeed('The Plane of Hate', [], dec9).required, null, 'the Normal tier too')
+  assert.equal(crawlNeed(SEB, [], dec9).required, 37, 'another crawl keeps its count')
+  assert.equal(crawlNeed(hate, []).required, 155, 'asked with no time, every run counts as before')
+})
+
+test('Plane of Hate across launch: the live line and each past row read their own side', () => {
+  const hate = 'The Plane of Hate'
+  const dec7 = new Date(2026, 11, 7, 22, 0).getTime()
+  const dec9 = new Date(2026, 11, 9, 20, 0).getTime()
+  const runs = [run(hate, 156, dec7), run(hate, 110, dec9)]
+  const rows = crawlRunRows(runs)
+  assert.deepEqual(
+    rows.map((r) => [r.kills, r.needed]),
+    [
+      [110, 110],
+      [156, 156]
+    ]
+  )
+  const live = { ...run(hate, 40, undefined, { startTs: dec9 + 3_600_000 }), inside: true }
+  assert.equal(crawlStatus({ live, runs })?.text, 'Dungeon Crawl: 40 / 110 kills')
 })

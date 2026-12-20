@@ -270,11 +270,11 @@
     "wikiFix": "Add a Checklist with the four steps in order (talk Kizzie, Joogl with a bandage, gather 3 honeycombs, turn in 3 honeycombs and 30 gold), each with its zone, and name one zone for honeycomb sources."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
     "handIns: hand-in drops Bandages"
   ],
-  "rulesHash": "8c5b6c182493",
+  "rulesHash": "00fd599aa3aa",
   "signals": [
     "stepsPartial",
     "getNeverHandedIn"

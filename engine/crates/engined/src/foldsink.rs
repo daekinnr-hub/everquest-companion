@@ -77,12 +77,25 @@ pub struct FoldSink {
     beats: u64,
     /// Bytes the state saves wrote since the ingest last asked (`EventSink::take_written`).
     written: u64,
+    /// The source this fold files under, with a `stateDir`: what a checkpoint is written for.
+    own: Option<String>,
 }
 
 impl FoldSink {
     /// Build the registry this attach folds into. See the module header for every input.
     #[must_use]
     pub fn new(inputs: &SinkInputs<'_>) -> Self {
+        Self::build(inputs, crate::state::StateDir::new)
+    }
+
+    /// The dev verifier's second fold (`ingest/verify.rs`): built as [`FoldSink::new`] builds, the
+    /// seeds read from the files as they are, and nothing ever written.
+    #[must_use]
+    pub fn verifier(inputs: &SinkInputs<'_>) -> Self {
+        Self::build(inputs, crate::state::StateDir::peek)
+    }
+
+    fn build(inputs: &SinkInputs<'_>, dir: fn(&std::path::Path) -> crate::state::StateDir) -> Self {
         let launch_ms = fold::epoch::launch_ms(inputs.clock);
         let mut fold = fold::Fold::new(registry_for(inputs, launch_ms), launch_ms)
             .with_combat(combat_for(inputs));
@@ -94,8 +107,8 @@ impl FoldSink {
         // None of it runs without a `stateDir`: the whole block is inside the `Option`, so a fold
         // with no state directory is byte-for-byte the fold built without one — no read, no source
         // rename, no write — which keeps the equivalence oracle's world reachable structurally.
-        let state = inputs.state_dir.map(|dir| {
-            let mut store = crate::state::StateDir::new(dir);
+        let state = inputs.state_dir.map(|path| {
+            let mut store = dir(path);
             let own = source_key(inputs);
             fold.registry.seed_persisted(&own, store.read(Some(&own)));
             // From here the disk holds every bucket as memory does, except this character's, which
@@ -111,6 +124,7 @@ impl FoldSink {
             beats: 0,
             written: 0,
             knowledge: corpus(),
+            own: state.as_ref().map(|_| source_key(inputs)),
             state,
         }
     }
@@ -220,6 +234,10 @@ fn cluster_deps(inputs: &SinkInputs<'_>, launch_ms: i64) -> fold::ClusterDeps {
 /// `log`: a fold that cannot say whose log it is cannot file its counts under a character. A real
 /// attach cannot reach it — `ingest::run` already refuses a nameless log.
 fn source_key(inputs: &SinkInputs<'_>) -> String {
+    // One character folded from several logs (aliases) files under the key the app named.
+    if let Some(key) = inputs.key {
+        return key.to_owned();
+    }
     let Some(name) = inputs.character else {
         return "log".to_owned();
     };
@@ -310,6 +328,26 @@ impl EventSink for FoldSink {
 
     fn take_written(&mut self) -> u64 {
         std::mem::take(&mut self.written)
+    }
+
+    /// The whole fold, this source's buckets only (`Fold::save_checkpoint_for`). Only with a
+    /// `stateDir`, and never once the world is live: the heartbeat ages the model (plan E5).
+    fn checkpoint(&self) -> Option<std::io::Result<Vec<u8>>> {
+        let own = self.own.as_deref().filter(|_| !self.live)?;
+        let mut body = Vec::new();
+        Some(self.fold.save_checkpoint_for(&mut body, own).map(|()| body))
+    }
+
+    /// The checkpoint put back over the seeds this sink was built with, then the state files'
+    /// trackers settled again on what memory now holds (plan E6b): the next record diffs the
+    /// restored bucket against the disk's copy taken at attach.
+    fn restore(&mut self, body: &[u8]) -> Result<(), String> {
+        let own = self.own.clone().ok_or("no state folder")?;
+        self.fold.restore_checkpoint_over_seeds(body, &own)?;
+        if let Some(state) = self.state.as_mut() {
+            state.seeded(&self.fold.registry, &own);
+        }
+        Ok(())
     }
 
     /// What the fold can say about itself. `last_ts` is `max(ev.ts)` — the log's own clock, so a log
@@ -544,6 +582,16 @@ impl EventSink for FoldSink {
                 resist.level_of(&key, name).map(|fact| (name.clone(), fact))
             })
             .collect()
+    }
+
+    /// The learned respawn rows of these mob keys, read through the respawn module's pull seam with
+    /// the watch list untouched (app review 2026-12-13, architecture-4).
+    fn respawn_history(&self, keys: &[String]) -> Vec<fold::modules::respawn::RespawnRow> {
+        self.fold
+            .registry
+            .respawn()
+            .map(|respawn| respawn.history_rows(keys))
+            .unwrap_or_default()
     }
 
     /// The names this fold's own probes could not answer — drained at the ingest's boundary and

@@ -245,13 +245,7 @@ impl<V> JsMap<V> {
 impl<V: serde::Serialize> serde::Serialize for JsMap<V> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         if crate::persist::persisting() {
-            use serde::ser::SerializeSeq;
-            let mut seq = s.serialize_seq(Some(self.entries.len() + 1))?;
-            seq.serialize_element(&self.head)?;
-            for slot in &self.entries {
-                seq.serialize_element(slot)?;
-            }
-            return seq.end();
+            return self.serialize_slots(s, |_| true);
         }
         use serde::ser::SerializeMap;
         let mut m = s.serialize_map(Some(self.at.len()))?;
@@ -259,6 +253,31 @@ impl<V: serde::Serialize> serde::Serialize for JsMap<V> {
             m.serialize_entry(k, v)?;
         }
         m.end()
+    }
+}
+
+impl<V: serde::Serialize> JsMap<V> {
+    /// The checkpoint's slot layout, with every entry `keep` refuses written as a hole: the slots
+    /// of the entries kept stay where they were. A checkpoint taken for one source writes the other
+    /// sources' buckets this way (`crate::persist::sources`).
+    ///
+    /// # Errors
+    /// The serializer's.
+    pub fn serialize_slots<S: serde::Serializer>(
+        &self,
+        s: S,
+        keep: impl Fn(&str) -> bool,
+    ) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = s.serialize_seq(Some(self.entries.len() + 1))?;
+        seq.serialize_element(&self.head)?;
+        for slot in &self.entries {
+            match slot {
+                Some((key, _)) if !keep(key) => seq.serialize_element(&None::<&(String, V)>)?,
+                _ => seq.serialize_element(slot)?,
+            }
+        }
+        seq.end()
     }
 }
 

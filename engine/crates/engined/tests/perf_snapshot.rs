@@ -601,6 +601,8 @@ fn attach_with_clock(id: i64, log_path: &str, clock: Option<ClockHint>) -> Clien
             log_path: log_path.to_owned(),
             state_dir: None,
             clock,
+            prior_logs: Vec::new(),
+            character_key: None,
         },
     )
 }

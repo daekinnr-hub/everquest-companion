@@ -10,7 +10,8 @@
 //   - `quiet`: caption-sized and in the disabled grey, so a quiet OutputFileLine stays no louder than
 //     the stamps beside it (JOS-268; `sky-inventory-autoload` measures it) while still reading as a
 //     command.
-// `tip` replaces the hover's first sentence (the quiet line's why-clause lives there).
+// `tip` replaces the hover's first sentence (the quiet line's why-clause lives there). `label` shows shorter words on
+// the chip (a quest step's `/say`, QuestSayCommands.tsx) while the click still copies the whole command.
 //
 // Every player-facing instruction to type a command uses it (rolled out 2026-12-05, "in all the
 // text"). Left as words on purpose: a command inside a hover's text (a chip cannot sit in a tooltip
@@ -40,9 +41,12 @@ export interface GameCommandProps {
   /** the hover's first sentence; "Type this in game." when absent */
   tip?: string
   testId?: string
+  /** the chip's words when the command is too long to show in a row (a quest step's `/say ...`); the hover then
+   *  names the whole command. The command itself when absent. */
+  label?: string
 }
 
-export function GameCommand({ cmd, size = 'inline', tip, testId = 'game-command' }: GameCommandProps): JSX.Element {
+export function GameCommand({ cmd, size = 'inline', tip, testId = 'game-command', label }: GameCommandProps): JSX.Element {
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (!done) return
@@ -57,7 +61,7 @@ export function GameCommand({ cmd, size = 'inline', tip, testId = 'game-command'
         size={size === 'loud' ? 'clickable' : 'tag'}
         variant="outlined"
         color={done ? 'success' : 'default'}
-        label={cmd}
+        label={label ?? cmd}
         data-testid={testId}
         onClick={() => void copyText(cmd).then(setDone)}
         sx={[

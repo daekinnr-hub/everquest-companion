@@ -17,8 +17,11 @@
 import { type JSX, useMemo } from 'react'
 import { Box, Button, MenuList, Stack, Typography } from '@mui/material'
 import type { OverlayKind } from '@shared/types'
-import { overlayActionItems, overlayToggleItems, useCloseToTrayMirror } from '../../components/OverlayToggleList'
+import { overlayActionItems, useCloseToTrayMirror } from '../../components/OverlayToggleList'
+import { OverlayListPanel } from '../../components/OverlayListPanel'
+import { useOverlayList } from '../../components/useOverlayList'
 import { OverlayResetDialog, useOverlayReset } from '../../components/OverlayResetDialog'
+import { AreaTitle } from '../../components/AreaTitle'
 import { PrefsGate } from '../preferences/prefsHydration'
 import PrefSectionBlock from '../preferences/PrefSectionBlock'
 import { useOverlayOpenAll } from '../preferences/OverlaysAppearanceSetting'
@@ -40,13 +43,15 @@ function OverlaysPageList(): JSX.Element {
   const open = useOverlayOpenAll()
   const reset = useOverlayReset(() => undefined)
   const [tray, setTray] = useCloseToTrayMirror()
+  const list = useOverlayList('page')
   return (
     <Stack spacing={0.5}>
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        The same list as the title bar&apos;s Overlay menu and Preferences → Overlays.
+        The same list as the title bar&apos;s Overlay menu and Preferences → Overlays. A star there is a star here; the
+        menu folds and filters on its own.
       </Typography>
-      <MenuList dense disablePadding data-testid={OVERLAYS_PAGE_LIST}>
-        {overlayToggleItems({ overlayState: open, onToggle: toggle, reset, testid: OVERLAYS_PAGE_LIST })}
+      <OverlayListPanel overlayState={open} onToggle={toggle} reset={reset} testid={OVERLAYS_PAGE_LIST} list={list} />
+      <MenuList dense disablePadding data-testid={`${OVERLAYS_PAGE_LIST}-actions`}>
         {overlayActionItems({ tray, setTray, reset, testid: OVERLAYS_PAGE_LIST })}
       </MenuList>
       <OverlayResetDialog reset={reset} />
@@ -93,9 +98,7 @@ export default function OverlaysView({
   const sections = useMemo(overlaysPageSections, [])
   return (
     <Box data-testid="overlays-view" sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 960 }}>
-      <Typography variant="h6" sx={{ fontWeight: 700 }}>
-        Overlays
-      </Typography>
+      <AreaTitle title="Overlays" />
       {/* The gate the Preferences pane sits behind (JOS-340): no card paints a value it does not
           know. The snapshot is warm after the first read, so a return to this page has no wait. */}
       <PrefsGate>

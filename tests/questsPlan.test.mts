@@ -133,3 +133,34 @@ test('conflicts: a loss and a gate on one faction spelled two ways (the alias ta
   const c = questPlanConflicts(g, plan)
   assert.deepEqual(c.map((x) => [x.a, x.b]), [[LOWER, ROD]])
 })
+
+test('Items needed says why a row has nothing left to do: held covers the need, a held later item covers it, its step is done', async () => {
+  const { questItemsNeeded, questNeededFirst, QUEST_SETTLED_TAG } = await import('../src/shared/quests/questPlan')
+  const why = (e: QuestEvidence): Record<string, string | undefined> =>
+    Object.fromEntries(questItemsNeeded(planOf([zimel], e), [], items).map((r) => [r.item, r.settledWhy]))
+  // Bog Juice x5 held for a need of 1; Bunker Cell #1 held, so the champagne Tykar takes for it is covered
+  const held = why(ev({ held: { 'bog juice': 5, 'bunker cell #1': 1 } }))
+  assert.deepEqual([held['Bog Juice'], held['Bunker Cell #1'], held["Drom's Champagne"], held['Edible Goo']], ['held', 'held', 'covered', undefined])
+  // the champagne handed to Tykar: that step is done, and the champagne with it
+  const done = why(ev({ handIns: [{ ts: 1, npc: 'tykar renlin', item: "drom's champagne", count: 4 }] }))
+  assert.deepEqual([done['Bunker Cell #1'], done["Drom's Champagne"], done['Bog Juice']], ['done', 'done', undefined])
+  assert.deepEqual(QUEST_SETTLED_TAG, { held: '✓ enough', done: 'done', covered: 'covered' })
+  // a reason exactly on the settled rows
+  const rows = questItemsNeeded(planOf([zimel], ev({ held: { 'bog juice': 5 } })), [], items)
+  assert.ok(rows.every((r) => (r.settledWhy !== undefined) === r.settled))
+  // still needed first, settled after, each run in its own order; nothing dropped
+  const g = questNeededFirst(rows)
+  assert.deepEqual([...g.needed, ...g.settled].map((r) => r.key).sort(), rows.map((r) => r.key).sort())
+  assert.deepEqual(g.needed.map((r) => r.key), rows.filter((r) => !r.settled).map((r) => r.key))
+  assert.deepEqual(g.settled.map((r) => r.item), ['Bog Juice'])
+})
+
+test('questSettledWhy: open is none; met is done; a parent done without a held item is done', async () => {
+  const { questSettledWhy } = await import('../src/shared/quests/questPlan')
+  assert.equal(questSettledWhy({ state: 'todo' }), undefined)
+  assert.equal(questSettledWhy({ state: 'ready', why: 'kids' }), undefined)
+  assert.equal(questSettledWhy({ state: 'met', why: 'standing' }), 'done')
+  assert.equal(questSettledWhy({ state: 'done', why: 'parent' }), 'done')
+  assert.equal(questSettledWhy({ state: 'done', why: 'parent', evidence: { source: 'held', item: 'Gem' } }), 'covered')
+  assert.equal(questSettledWhy({ state: 'held', why: 'held' }), 'held')
+})

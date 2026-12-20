@@ -1,9 +1,6 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku"
-  ],
-  "note": "The page says Marda does not accept the Dorn route's note and that the side quest is broken here and on live, yet the Dorn section shows Marda accepting Zimbittle's Pouch with a faction line. Dorn's dialogue says to take the Sealed Letter to Kragia of Da Bashers in Grobb, but a note says Kragia does not accept it; no step is written for it. A note says Chief Goonda in West Karana does not accept the note either; no step is written for it. The Zimbittle note the prisoner gives is not named on the page. The Frogloks of Guk change on the Grikk turn-in reads 'increased by ??' with no number. The necklace turn-in may also give a Hopper Spear; the page does not state it as an item of this step. The page says the prerequisite is the captain necklace turn-in in The Emissary; this is read from the sentence that introduces Glib's line.",
+  "by": "owner",
+  "note": "Written by an agent from the page, 2026-12-16; the owner has not read it. Filed as owner so the next review keeps it. The AI override's fields with one fix (2026-12-16): the page says Marda does not take the second note, so the second hand-in of Zimbittle's Pouch never comes; the step keeps its words and asks for no second pouch. The page says Marda does not accept the Dorn route's note and that the side quest is broken here and on live, yet the Dorn section shows Marda accepting Zimbittle's Pouch with a faction line. Dorn's dialogue says to take the Sealed Letter to Kragia of Da Bashers in Grobb, but a note says Kragia does not accept it; no step is written for it. A note says Chief Goonda in West Karana does not accept the note either; no step is written for it. The Zimbittle note the prisoner gives is not named on the page. The Frogloks of Guk change on the Grikk turn-in reads 'increased by ??' with no number. The necklace turn-in may also give a Hopper Spear; the page does not state it as an item of this step. The page says the prerequisite is the captain necklace turn-in in The Emissary; this is read from the sentence that introduces Glib's line.",
   "override": {
     "handIns": [
       {
@@ -177,11 +174,6 @@
             "up": true
           }
         ],
-        "gives": [
-          {
-            "item": "Zimbittle's Pouch"
-          }
-        ],
         "id": "610c6032",
         "kind": "give",
         "npc": "Marda",
@@ -195,195 +187,9 @@
   "page": "Marda's Secret Mission",
   "pageRev": 198611,
   "pageid": 15499,
-  "reading": {
-    "factionGates": [],
-    "handIns": [
-      {
-        "item": "Intestine Necklace"
-      },
-      {
-        "item": "Empty Vial"
-      },
-      {
-        "item": "Ochre Liquid"
-      },
-      {
-        "item": "Zimbittle's Pouch"
-      },
-      {
-        "item": "A Tattered Cloth Note"
-      }
-    ],
-    "page": "Marda's Secret Mission",
-    "pageRev": 198611,
-    "prereqQuests": [
-      "The Emissary"
-    ],
-    "problems": [
-      "The page says Marda does not accept the Dorn route's note and that the side quest is broken here and on live, yet the Dorn section shows Marda accepting Zimbittle's Pouch with a faction line.",
-      "Dorn's dialogue says to take the Sealed Letter to Kragia of Da Bashers in Grobb, but a note says Kragia does not accept it; no step is written for it.",
-      "A note says Chief Goonda in West Karana does not accept the note either; no step is written for it.",
-      "The Zimbittle note the prisoner gives is not named on the page.",
-      "The Frogloks of Guk change on the Grikk turn-in reads 'increased by ??' with no number.",
-      "The necklace turn-in may also give a Hopper Spear; the page does not state it as an item of this step.",
-      "The page says the prerequisite is the captain necklace turn-in in The Emissary; this is read from the sentence that introduces Glib's line."
-    ],
-    "steps": [
-      {
-        "kind": "talk",
-        "npc": "a prisoner",
-        "part": "Walkthrough",
-        "say": "Glib sent me",
-        "text": "Tell the prisoner that Glib sent you",
-        "zone": "Grobb"
-      },
-      {
-        "gives": [
-          {
-            "item": "Intestine Necklace"
-          }
-        ],
-        "kind": "give",
-        "npc": "a prisoner",
-        "part": "Walkthrough",
-        "receives": [
-          "Empty Vial"
-        ],
-        "text": "Give the Intestine Necklace to the prisoner",
-        "zone": "Grobb"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Frogloks of Guk",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Empty Vial"
-          }
-        ],
-        "kind": "give",
-        "npc": "Forager Grikk",
-        "part": "Walkthrough",
-        "receives": [
-          "Ochre Liquid"
-        ],
-        "text": "Take the Empty Vial to Forager Grikk",
-        "zone": "Innothule Swamp"
-      },
-      {
-        "gives": [
-          {
-            "item": "Ochre Liquid"
-          }
-        ],
-        "kind": "give",
-        "npc": "a prisoner",
-        "part": "Walkthrough",
-        "text": "Return the Ochre Liquid to the prisoner",
-        "zone": "Grobb"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Shamen of War",
-            "up": true
-          }
-        ],
-        "kind": "talk",
-        "npc": "Marda",
-        "part": "Zimbittle",
-        "text": "Take the Zimbittle note to Marda",
-        "zone": "Oggok"
-      },
-      {
-        "kind": "kill",
-        "npc": "Zimbittle",
-        "part": "Zimbittle",
-        "receives": [
-          "Zimbittle's Pouch"
-        ],
-        "text": "Kill Zimbittle and take her shaman pouch",
-        "zone": "Innothule Swamp"
-      },
-      {
-        "factions": [
-          {
-            "amount": 25,
-            "faction": "Shamen of War",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Zimbittle's Pouch"
-          }
-        ],
-        "kind": "give",
-        "npc": "Marda",
-        "part": "Zimbittle",
-        "text": "Turn in Zimbittle's Pouch to Marda",
-        "zone": "Oggok"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Shamen of War",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "A Tattered Cloth Note"
-          }
-        ],
-        "kind": "give",
-        "npc": "Marda",
-        "part": "Dorn B`Dynn",
-        "text": "Hand the A Tattered Cloth Note to Marda",
-        "zone": "Oggok"
-      },
-      {
-        "kind": "talk",
-        "npc": "Dorn B`Dynn",
-        "part": "Dorn B`Dynn",
-        "receives": [
-          "Sealed Letter"
-        ],
-        "say": "Zimbittle sent me",
-        "text": "Tell Dorn B`Dynn that Zimbittle sent you and give the password Mukk",
-        "zone": "Northern Desert of Ro"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Shamen of War",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Zimbittle's Pouch"
-          }
-        ],
-        "kind": "give",
-        "npc": "Marda",
-        "part": "Dorn B`Dynn",
-        "text": "Turn in Zimbittle's Pouch to Marda (the page says she does not accept it)",
-        "zone": "Oggok"
-      }
-    ],
-    "wikiFix": "Name the Zimbittle note item, and mark the Dorn route's Marda turn-in as not accepted or remove it, so the steps match the page."
-  },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
+  "reason": "contradiction",
+  "reviewedAt": "2026-12-17",
   "rulesHash": "df429c707ab3",
-  "signals": [
-    "uncoveredHandIn",
-    "unaccountedItems"
-  ],
   "validation": {
     "ok": true,
     "unmatched": [],

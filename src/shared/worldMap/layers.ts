@@ -14,7 +14,9 @@ import type { MobEntry } from '../mobTypes'
 import { sourceItemKey } from '../itemSources'
 import { mobCountsInEra, zoneFit, type ZoneFit, type ZoneLevelBand } from '../zoneLevels'
 import { rankZones } from '../zoneAdvice'
-import { zoneEntryFromCatalog } from '../zones'
+import { eraNow } from '../eraScope'
+import { eraViewOf, zoneHiddenHere, type EraAsk } from '../eraView'
+import { zoneEntryFromCatalog, zoneRetiredSpelling } from '../zones'
 
 export interface WishHere {
   item: string
@@ -25,7 +27,10 @@ export interface WishHere {
 
 /** Zone stem -> the wished items its mobs drop (one line per item, its first mob), item names A to Z. */
 function addWish(out: Map<string, WishHere[]>, zones: readonly string[], w: WishHere): void {
+  const now = eraNow()
   for (const z of zones) {
+    // A rebuilt zone's old name (Firiona Vie) drops nothing in the new zone: the Where to level count's rule.
+    if (zoneRetiredSpelling(z, now)) continue
     const stem = zoneEntryFromCatalog(z)?.short
     if (stem === undefined) continue
     const list = out.get(stem) ?? []
@@ -34,15 +39,16 @@ function addWish(out: Map<string, WishHere[]>, zones: readonly string[], w: Wish
   }
 }
 
-export function worldWishes(wished: ReadonlyMap<string, string>, catalog: readonly MobEntry[], eraOnly: boolean): Map<string, WishHere[]> {
+export function worldWishes(wished: ReadonlyMap<string, string>, catalog: readonly MobEntry[], eraOnly: EraAsk): Map<string, WishHere[]> {
   const out = new Map<string, WishHere[]>()
   if (wished.size === 0) return out
+  const era = eraViewOf(eraOnly)
   for (const mob of catalog) {
-    if (!mobCountsInEra(mob, eraOnly)) continue
+    if (!mobCountsInEra(mob, era)) continue
     for (const drop of mob.drops ?? []) {
       const key = sourceItemKey(drop)
       const item = wished.get(key)
-      if (item !== undefined) addWish(out, mob.zones ?? [], { item, itemKey: key, mob: mob.name, ...(mob.page === undefined ? {} : { mobPage: mob.page }) })
+      if (item !== undefined) addWish(out, (mob.zones ?? []).filter((z) => !zoneHiddenHere(z, era)), { item, itemKey: key, mob: mob.name, ...(mob.page === undefined ? {} : { mobPage: mob.page }) })
     }
   }
   for (const list of out.values()) list.sort((a, b) => a.item.localeCompare(b.item))
@@ -63,7 +69,7 @@ export const WORLD_BEST_PICKS = 3
 export const WORLD_MIN_EVIDENCE = 8
 
 /** Zone stem -> its band, how it fits `level`, and its place among the top picks. */
-export function worldLevels(bands: ReadonlyMap<string, ZoneLevelBand>, level: number, eraOnly: boolean): Map<string, LevelHere> {
+export function worldLevels(bands: ReadonlyMap<string, ZoneLevelBand>, level: number, eraOnly: EraAsk): Map<string, LevelHere> {
   const out = new Map<string, LevelHere>()
   if (!Number.isFinite(level) || level <= 0) return out
   for (const [name, band] of bands) {

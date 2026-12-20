@@ -8,8 +8,9 @@
 // (will) spawn(s)" ("so the Sister of the Spire spawns on Drake Island"). The name is matched whole: an
 // article or a `#` before it, any case, any quote mark, and never as part of a longer name ("Miragul's
 // Phylactery" is not Miragul; "Lich of Miragul" is not Miragul because the words must say SPAWN Miragul; where
-// the quest names both "Stanos" and "Stanos Herkanor", "to spawn Stanos Herkanor" is only the longer one).
-// "despawn" never reads as spawn. A step never spawns its own NPC ("Kill Talym Shoontar, who spawns in the
+// the quest names both "Stanos" and "Stanos Herkanor", "to spawn Stanos Herkanor" is only the longer one). A quest's
+// pairing also takes a name's short form, its capitalized first word ("to spawn Renux" for Renux Herkanor:
+// `questNpcShortForms`, below). "despawn" never reads as spawn. A step never spawns its own NPC ("Kill Talym Shoontar, who spawns in the
 // tunnels").
 //
 // THE GRAPH RULE (questStepTree.ts `linkSpawns`): a step spawning X comes before every step of its quest
@@ -110,6 +111,37 @@ export interface QuestSpawnPair<S> {
 /** The words a step's spawn is read from: its line and the advice tail split off it. */
 const wordsOf = (s: { text: string; note?: string }): string => (s.note === undefined ? s.text : `${s.text} ${s.note}`)
 
+/** Titles that open many NPC names: never a name's short form on their own (scripts/sources/questReviewNeeded.ts reads
+ *  the same list). */
+export const QUEST_NPC_TITLES: ReadonlySet<string> = new Set(['captain', 'guard', 'lord', 'lady', 'general', 'priestess', 'priest', 'master', 'king', 'queen', 'warlord', 'trooper', 'sheriff', 'keeper', 'royal', 'high', 'elder', 'brother', 'sister', 'father', 'mother', 'emissary', 'scout', 'sergeant', 'commander'])
+
+/**
+ * THE SHORT FORM (owner, 2026-12-14, Rogue Epic: "The Give to Yendar Starpyre spawns a mob Renux Herkanor which you kill,
+ * so the link should go to that mob/step"; the page says "to spawn Renux"). A quest's NPC name of two words or more,
+ * written with a capital, may be named by its first word when that word has 4 letters or more, is no article or title
+ * (QUEST_NPC_TITLES), and opens no other NPC name of the quest nor is one ("Stanos" stays Stanos where a step names
+ * him). Folded NPC name -> folded short form. Checked by hand on every page it touched (2026-12-14): Jhassad (Cleric
+ * Epic), Doldigun (Coldain Ring Quests), Renux (Rogue Epic, Stanos' Head), Arantir (Wizard Epic); Druid Epic's
+ * "spawn the corrupted ..." (five NPCs open with Corrupted) and the Shaman Epic's "spawn the spirit" are no names.
+ */
+export function questNpcShortForms(names: Iterable<string>): Map<string, string> {
+  const all = [...new Set([...names].map((n) => n.trim()))]
+  const folds = new Set(all.map(questNpcFold))
+  const opens = new Map<string, number>()
+  for (const f of folds) opens.set(f.split(' ')[0], (opens.get(f.split(' ')[0]) ?? 0) + 1)
+  const out = new Map<string, string>()
+  for (const n of all) {
+    const words = questNpcFold(n).split(' ')
+    const first = words[0]
+    const proper = words.length > 1 && /^[A-Z]/.test(n) && !/^(?:a|an|the)\s/i.test(n)
+    if (proper && first.length >= 4 && !QUEST_NPC_TITLES.has(first) && opens.get(first) === 1 && !folds.has(first)) out.set(questNpcFold(n), first)
+  }
+  return out
+}
+
+/** Where the words name the short form as a name: written with a capital ("to spawn Renux", never "spawn the spirit"). */
+const shortSpans = (words: string, short: string | undefined): [number, number][] => (short === undefined ? [] : questSpawnSpans(words, short).filter(([at]) => /[A-Z]/.test(words.charAt(at))))
+
 /**
  * A quest's spawn links, over its drawn steps in page order: each step naming an NPC is paired with the
  * nearest EARLIER step whose words say they spawn that NPC, else the first later one (never itself, never a
@@ -119,11 +151,13 @@ export function questSpawnPairs<S extends { text: string; note?: string; npc?: s
   const names = new Map<string, string>()
   for (const s of steps) if (s.npc !== undefined && questNpcFold(s.npc) !== '' && !names.has(questNpcFold(s.npc))) names.set(questNpcFold(s.npc), s.npc)
   if (names.size === 0) return []
+  const shorts = questNpcShortForms(names.values())
   const says = new Map<S, Set<string>>()
   for (const s of steps) {
     const own = s.npc === undefined ? '' : questNpcFold(s.npc)
     const words = wordsOf(s)
-    const hit = [...names].map(([k, name]) => [k, questSpawnSpans(words, name)] as const).filter(([, at]) => at.length > 0)
+    // the whole name, or its short form ("to spawn Renux" for Renux Herkanor: questNpcShortForms)
+    const hit = [...names].map(([k, name]) => [k, [...questSpawnSpans(words, name), ...shortSpans(words, shorts.get(k))]] as const).filter(([, at]) => at.length > 0)
     // "to spawn Stanos Herkanor" says Stanos Herkanor, not a step's shorter "Stanos": a name read only inside
     // another name read at the same place does not count; then a step never spawns its own NPC
     const inside = (a: readonly [number, number], b: readonly [number, number]): boolean => b[0] <= a[0] && a[1] <= b[1] && b[1] - b[0] > a[1] - a[0]

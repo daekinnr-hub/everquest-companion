@@ -362,8 +362,26 @@ pub const WIRING_ORDER: &[&str] = &[
     // Each time the log shows a quest item's text (a right-click), for the Quests tab's read steps
     // (`quest_reads.rs`).
     "questReads",
+    // Every achievement the log says this character completed, so the dump readers (race unlocks, the
+    // Achievements tab) count one finished after the export (`achievement_log.rs`).
+    "achievementLog",
+    // Every piece the log says Auto-collect filed in the Collections book, so the owned readers count
+    // it In collection at once (`collection_log.rs`).
+    "collectionLog",
+    // Spells scribed, keys added to the key ring and personal depot moves, so the spell, key and
+    // depot readers move between exports (`owned_log.rs`).
+    "ownedLog",
     // What NPCs said back to the player, by NPC, for the Quests tab's talk steps (`npc_talk.rs`).
     "npcTalk",
+    // Where the log met a voidling: zone, `/loc`, the raid it opened (`voidlings.rs`).
+    "voidlings",
+    // Every chat message, for the Chat tab (`chat.rs`).
+    "chat",
+    // Each spell scroll a merchant offered or sold the player, for the Spells tab's sources
+    // (`spell_vendors.rs`).
+    "spellVendors",
+    // The player's own Auction House trades and the merchant prices beside them (`auction_house.rs`).
+    "auctionHouse",
     "eventFeed",
 ];
 
@@ -948,25 +966,26 @@ pub fn registered(deps: ClusterDeps) -> Registry {
     r.register(Box::new(modules::roster::RosterModule::new(
         self_name.as_deref(),
     )));
-    r.register(Box::new(modules::loot::LootModule::new()));
     // The log's character, as the gaps module reads it: a refusal naming another player is theirs.
     let log_name = character.as_ref().and_then(|c| c.get("name")?.as_str());
+    r.register(Box::new(modules::loot::LootModule::with_me(log_name)));
     r.register(Box::new(modules::turnins::TurnInsModule::new(log_name)));
     r.register(Box::new(modules::class_unlocks::ClassUnlocksModule::new()));
     let met = modules::met::SharedMet::default();
     r.register(Box::new(modules::kills::KillsModule::sharing(met.clone())));
     // Beside `kills` because it folds the same death line, and after it, so anything reading both
     // within one delivery sees the kill counted before the clock that kill started.
-    r.register(Box::new(modules::respawn::RespawnModule::new(
-        construction_now_ms,
-        respawn_prefs,
-    )));
+    r.register(Box::new(
+        modules::respawn::RespawnModule::new(construction_now_ms, respawn_prefs).with_me(log_name),
+    ));
     r.register(Box::new(modules::progression::ProgressionModule::new()));
     r.register(Box::new(modules::log_clock::LogClockModule::new()));
     r.register(Box::new(modules::leveling::LevelingModule::new()));
     r.register(Box::new(modules::skills::SkillsModule::new()));
     r.register(Box::new(modules::crafting::CraftingModule::new()));
-    r.register(Box::new(modules::character::CharacterModule::new(character.clone())));
+    r.register(Box::new(modules::character::CharacterModule::new(
+        character.clone(),
+    )));
     r.register(Box::new(modules::output_files::OutputFilesModule::new()));
     r.register(Box::new(modules::spell_sets::SpellSetsModule::new()));
     r.register(Box::new(modules::item_tiers::ItemTiersModule::new()));
@@ -994,15 +1013,31 @@ pub fn registered(deps: ClusterDeps) -> Registry {
     // for it: one decision, the Gaps module's, handed over in one slot cloned into both (`gaps_marks.rs`).
     let mark_slot = modules::gaps::marks::MarkSlot::default();
     // The quest log writes the player as `Soandso` and keeps refusals said to others (gaps_quest_log.rs).
-    r.register(Box::new(modules::gaps::GapsModule::for_log(mark_slot.clone(), &character)));
-    r.register(Box::new(modules::gaps_samples::KillFactionSamplesModule::new()));
+    r.register(Box::new(modules::gaps::GapsModule::for_log(
+        mark_slot.clone(),
+        &character,
+    )));
+    r.register(Box::new(
+        modules::gaps_samples::KillFactionSamplesModule::new(),
+    ));
     r.register(Box::new(modules::met::MetModule::new(met)));
     r.register(Box::new(modules::hails::HailsModule::new()));
-    r.register(Box::new(modules::crawl_kills::CrawlKillsModule::new(log_name)));
+    r.register(Box::new(modules::crawl_kills::CrawlKillsModule::new(
+        log_name,
+    )));
     r.register(Box::new(modules::faction_log::FactionLogModule::new()));
     r.register(Box::new(modules::quest_reads::QuestReadsModule::new()));
+    r.register(Box::new(modules::achievement_log::AchievementLogModule::new()));
+    r.register(Box::new(modules::collection_log::CollectionLogModule::new()));
+    r.register(Box::new(modules::owned_log::OwnedLogModule::new()));
     r.register(Box::new(modules::npc_talk::NpcTalkModule::new()));
-    r.register(Box::new(modules::event_feed::EventFeedModule::sharing(mark_slot)));
+    r.register(Box::new(modules::voidlings::VoidlingsModule::new()));
+    r.register(Box::new(modules::chat::ChatModule::new()));
+    r.register(Box::new(modules::spell_vendors::SpellVendorsModule::new()));
+    r.register(Box::new(modules::auction_house::AuctionHouseModule::new()));
+    r.register(Box::new(modules::event_feed::EventFeedModule::sharing(
+        mark_slot,
+    )));
     r
 }
 

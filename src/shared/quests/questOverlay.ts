@@ -25,10 +25,15 @@ import { questOpenSteps, type QuestLack } from './questReady'
 import type { QuestOverlayTreeKind, QuestOverlayTreeRow } from './questOverlayTree'
 import type { QuestWay } from './questWay'
 import { questFocus, questFocusInputWords, questFocusOutWords, type QuestFocus } from './questFocus'
-import { questInHand, type QuestHandOver } from './questTakes'
-import { npcZone } from './questZone'
+import { questInHand, questMakeWords, type QuestHandOver } from './questTakes'
+import { questAwayTag } from './questAway'
+import { questStepPlace, questStepZones } from './questZone'
 import type { QuestDetailIndex, QuestItemIndex, QuestNpcIndex } from './types'
 import { questIsWikiDeleted } from './questWikiDeleted'
+import { questWayNote } from './questOtherWays'
+import { questNodeSays } from './questSay'
+import { questTakesLines } from './questWaitTime'
+import { readQuestGrab, type QuestGrab } from './questGrabList'
 
 export const QUEST_OVERLAY_KEY = 'eq.questOverlay.rows'
 export const QUEST_OVERLAY_TICK_KEY = 'eq.questOverlay.tick'
@@ -41,7 +46,15 @@ export interface QuestOverlayRow {
   key: string
   /** "Give Cloth Shirt to Altunic Jartin" */
   verb: string
+  /** the step's zone; of several, the nearest to the player (questOverlayZones.ts) */
   zone?: string
+  /** every zone the step can be done in, when there are several (or one known of more), the nearest first. Optional, as
+   *  the two after it: an older payload has only `zone` */
+  zones?: string[]
+  /** there are more places than the data lists */
+  zonesMore?: true
+  /** how the item is got in `zone` when the step's words name no source there: "drops from A bat" */
+  at?: string
   /** the quest pages the step serves */
   quests: string[]
   /** ready: everything it needs is in hand; done: ticked from the overlay while it is open */
@@ -54,6 +67,9 @@ export interface QuestOverlayRow {
   short?: true
   /** "1 of 3 in hand": a step that takes several things (its verb names them) */
   inHand?: string
+  /** a ready step one of whose inputs is held but not on you: "Get from bank first: Block of Permafrost" (questAway.ts;
+   *  owner 2026-12-08, "It's not in my hand it's in my bank"), drawn yellow in place of the ready dot */
+  fetch?: string
   /** the hover card's first line, "Turn in: SoulFire (0 of 1; from: Zimel's Blades) → Reward: Blessing of
    *  Nobility" (questFocus.ts, the step panel's focus block): each input already in words */
   focus?: QuestOverlayFocus
@@ -74,6 +90,20 @@ export interface QuestOverlayRow {
   /** where the step happens, when the quest data states a spot (questWay.ts): the row's copy-a-waypoint
    *  icon; absent = no icon */
   way?: QuestWay
+  /** the step's words to say, one per say line (questSay.ts): the row's `/say` copy buttons; absent = none */
+  says?: string[]
+  /** whom to target before the /say (the step's NPC, bare): the copy's note */
+  sayTo?: string
+  /** a hand-in's follow-up talk: the walkthrough's lead-in between the hand-in and the say (questSayChain.ts), shown as
+   *  a visible line (questOverlayView.ts `questOverlayAfterLine`) */
+  after?: string
+  /** the walkthrough's warnings for the step (questPageWarns.ts), shown as one short visible line
+   *  (questOverlayView.ts `questOverlayWarnLine`) */
+  warns?: string[]
+  /** the first talk of a timed run: how long it takes, short (`~1 hour`, questWaitTime.ts), before the warnings */
+  waitShort?: string
+  /** the raid targets the step fights (questRaidMark.ts, owner Q50 2026-12-08): a short visible line, `questRaidShort` */
+  raid?: string[]
 }
 
 /** The hover card's "Turn in → Reward" line: the verbs, each input in words with its tick, what follows them
@@ -96,7 +126,7 @@ export interface QuestOverlayFocus {
 export function questOverlayFocus(f: QuestFocus, items?: QuestItemIndex): QuestOverlayFocus {
   return {
     inVerb: f.inVerb,
-    inputs: f.inputs.map((i) => ({ label: questFocusInputWords(i), done: i.done })),
+    inputs: f.inputs.map((i) => ({ label: questFocusInputWords(i), done: i.done, ...(i.away === undefined ? {} : { away: questAwayTag(i.away) }) })),
     ...(f.inHand === '' ? {} : { inHand: f.inHand }),
     ...(f.tail === undefined ? {} : { tail: f.tail }),
     // a kill dropping two items carries each with its own count: "Miragul's Robe (1 of 1)"
@@ -125,6 +155,9 @@ export interface QuestOverlayPayload {
   rows: QuestOverlayRow[]
   /** the plan as indented rows (the "Next" sort's tree, questOverlayTree.ts); absent from an older payload */
   tree?: QuestOverlayTreeRow[]
+  /** the plan's Grab from bank list (questGrab.ts, owner 2026-12-16); absent when there is nothing to fetch, or while the
+   *  log's ticks are still coming */
+  grab?: QuestGrab
   /** the main window's note while the log's ticks are still coming (shared/logReadWords.ts stillReadingLine);
    *  the overlay prints it as one quiet line, so unticked steps do not read as final (owner, 2026-12-05) */
   logNote?: string
@@ -175,32 +208,57 @@ function forOf(n: QuestGraphNode, g: QuestGraph): Pick<QuestOverlayRow, 'for'> {
 }
 
 /** The step's focus line in words (questFocus.ts), items by their real names. */
-function focusOf(n: QuestGraphNode, x: QuestOverlayRowsInput): QuestOverlayFocus {
+function focusOf(n: QuestGraphNode, x: QuestOverlayRowsInput): { focus: QuestOverlayFocus; fetch?: string } {
   const ctx = { byKey: x.graph.byKey, standings: x.standings, npcs: x.npcs, ...(x.details === undefined ? {} : { details: x.details }), ...(x.questName === undefined ? {} : { questName: x.questName }), ...(x.items === undefined ? {} : { items: x.items }) }
-  return questOverlayFocus(questFocus(n, ctx), x.items)
+  const f = questFocus(n, ctx)
+  return { focus: questOverlayFocus(f, x.items), ...(f.status.tone === 'fetch' && n.fetch !== undefined ? { fetch: f.status.text } : {}) }
+}
+
+/** The row's say lines and whom they go to, and a hand-in's follow-up lead-in (questSayChain.ts). */
+function sayOf(n: QuestGraphNode, x: QuestOverlayRowsInput): Pick<QuestOverlayRow, 'says' | 'sayTo' | 'after' | 'warns' | 'waitShort'> {
+  const says = questNodeSays(n)
+  // one kill in place of a run of steps, and a faction loss nobody knows (questOtherWays.ts), then the page's own
+  const warns = [...questWayNote(n), ...(n.pageWarns ?? [])]
+  return {
+    ...(says.length === 0 ? {} : { says, ...(n.npc === undefined ? {} : { sayTo: n.npc }) }),
+    ...(n.afterLead === undefined ? {} : { after: n.afterLead }),
+    ...(warns.length === 0 ? {} : { warns }),
+    ...(n.waitRun === undefined ? {} : { waitShort: questTakesLines(n.waitRun, x.graph.byKey.values()).short })
+  }
+}
+
+/** Every zone the step can be done in, its own source's first; the publisher then puts the nearest first. */
+function placeOf(n: QuestGraphNode, npcs: QuestNpcIndex): Pick<QuestOverlayRow, 'zone' | 'zones' | 'zonesMore'> {
+  const zones = questStepZones(n, npcs)
+  if (zones.length === 0) return {}
+  const more = questStepPlace(n, npcs).zonesMore === true
+  return { zone: zones[0], ...(zones.length > 1 || more ? { zones } : {}), ...(more ? { zonesMore: true as const } : {}) }
 }
 
 function rowOf(n: QuestGraphNode, base: Pick<QuestOverlayRow, 'state' | 'marks' | 'lacks'>, x: QuestOverlayRowsInput): QuestOverlayRow {
-  const zone = n.zone ?? npcZone(n.npc, x.npcs)
-  const count = questNodeHave(n)
   const npc = npcLine(n, x.npcs)
   const set = questConcurrentKey(n)
-  const inHand = questInHand(n)
-  const focus = focusOf(n, x)
+  // one count a row (owner 2026-12-16): what is in hand on a step taking several things, else have / need
+  const inHand = [questInHand(n), questMakeWords(n)].filter((w) => w !== '').join(' · ')
+  const count = inHand === '' ? questNodeHave(n) : ''
+  const { focus, ...fetch } = focusOf(n, x)
   return {
     key: n.key,
     verb: n.verb,
-    ...(zone === undefined ? {} : { zone }),
+    ...placeOf(n, x.npcs),
     quests: n.qs,
     ...base,
     ...(count === '' ? {} : { count }),
     ...(count !== '' && n.have < n.need ? { short: true as const } : {}),
     ...(inHand === '' ? {} : { inHand }),
+    ...fetch,
     focus,
     ...(npc === undefined ? {} : { npc }),
     ...(set === undefined ? {} : { set }),
     ...forOf(n, x.graph),
     ...(x.gone !== undefined && n.qs.some((q) => x.gone?.has(q) === true) ? { gone: true as const } : {}),
+    ...sayOf(n, x),
+    ...(n.raid === undefined ? {} : { raid: n.raid }),
     box: questDoneBox(n, x.ticks, { full: x.full, loading: x.loading })
   }
 }
@@ -231,7 +289,15 @@ export function questOverlayRecent(recent: readonly string[], key: string, keep:
   return keep ? [...rest, key].slice(-QUEST_OVERLAY_RECENT_MAX) : rest
 }
 
-export function buildQuestOverlayPayload(p: { loaded: boolean; character?: string; noCharacter?: boolean; zone?: string; plan: number; rows: QuestOverlayRow[]; tree?: QuestOverlayTreeRow[]; logNote?: string | null }): QuestOverlayPayload {
+/** The note while the log's ticks are still coming, else the Grab from bank list: a step not ticked yet would ask for
+ *  what it has had. */
+function grabOrNote(p: { loaded: boolean; grab?: QuestGrab; logNote?: string | null }): Pick<QuestOverlayPayload, 'grab' | 'logNote'> {
+  const note = p.logNote ?? ''
+  if (note !== '') return { logNote: note }
+  return p.loaded && p.grab !== undefined && p.grab.places.length > 0 ? { grab: p.grab } : {}
+}
+
+export function buildQuestOverlayPayload(p: { loaded: boolean; character?: string; noCharacter?: boolean; zone?: string; plan: number; rows: QuestOverlayRow[]; tree?: QuestOverlayTreeRow[]; grab?: QuestGrab; logNote?: string | null }): QuestOverlayPayload {
   return {
     v: QUEST_OVERLAY_VERSION,
     loaded: p.loaded,
@@ -241,7 +307,7 @@ export function buildQuestOverlayPayload(p: { loaded: boolean; character?: strin
     plan: p.plan,
     rows: p.loaded ? p.rows : [],
     ...(p.loaded && p.tree !== undefined ? { tree: p.tree } : {}),
-    ...(p.logNote === undefined || p.logNote === null || p.logNote === '' ? {} : { logNote: p.logNote })
+    ...grabOrNote(p)
   }
 }
 
@@ -293,17 +359,33 @@ function readRow(v: unknown): QuestOverlayRow | null {
 
 /** The row's optional fields, each kept only as a value it can hold. */
 function withOptional(row: QuestOverlayRow, v: Record<string, unknown>): QuestOverlayRow {
-  for (const k of ['zone', 'count', 'inHand', 'npc', 'set', 'for'] as const) {
+  for (const k of ['zone', 'count', 'inHand', 'npc', 'set', 'for', 'sayTo', 'at'] as const) {
     const t = str(v[k])
     if (t !== undefined) row[k] = t
   }
   if (v.short === true) row.short = true
+  const zones = strs(v.zones).filter((z) => z !== '')
+  if (zones.length > 0) row.zones = zones
+  if (v.zonesMore === true) row.zonesMore = true
   const focus = readFocus(v.focus)
   if (focus !== undefined) row.focus = focus
   if (v.gone === true) row.gone = true
+  const raid = strs(v.raid).filter((s) => s.trim() !== '')
+  if (raid.length > 0) row.raid = raid
   if (typeof v.hops === 'number' && Number.isInteger(v.hops) && v.hops >= 0) row.hops = v.hops
   const way = readWay(v.way)
   if (way !== undefined) row.way = way
+  return withSays(row, v)
+}
+
+/** The row's say lines, a follow-up's lead-in and the walkthrough's warnings, as sent. */
+function withSays(row: QuestOverlayRow, v: Record<string, unknown>): QuestOverlayRow {
+  const says = strs(v.says).filter((s) => s.trim() !== '')
+  if (says.length > 0) row.says = says
+  if (typeof v.after === 'string' && v.after.trim() !== '') row.after = v.after
+  const warns = strs(v.warns).filter((s) => s.trim() !== '')
+  if (warns.length > 0) row.warns = warns
+  if (typeof v.waitShort === 'string' && v.waitShort.trim() !== '') row.waitShort = v.waitShort
   return row
 }
 
@@ -380,7 +462,7 @@ export function parseQuestOverlay(raw: string | null): QuestOverlayPayload {
       .map(readRow)
       .filter((r): r is QuestOverlayRow => r !== null)
     const tree = Array.isArray(o.tree) ? readTree(o.tree as unknown[]) : undefined
-    return buildQuestOverlayPayload({ loaded: o.loaded === true, character: str(o.character), noCharacter: o.noCharacter === true, zone: str(o.zone), plan: typeof o.plan === 'number' ? o.plan : 0, rows, ...(tree === undefined ? {} : { tree }), logNote: str(o.logNote) })
+    return buildQuestOverlayPayload({ loaded: o.loaded === true, character: str(o.character), noCharacter: o.noCharacter === true, zone: str(o.zone), plan: typeof o.plan === 'number' ? o.plan : 0, rows, ...(tree === undefined ? {} : { tree }), grab: readQuestGrab(o.grab), logNote: str(o.logNote) })
   } catch {
     return EMPTY_QUEST_OVERLAY
   }

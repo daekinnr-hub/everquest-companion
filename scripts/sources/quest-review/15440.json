@@ -1,10 +1,9 @@
 {
   "by": "ai",
   "models": [
-    "haiku",
-    "sonnet"
+    "haiku"
   ],
-  "note": "The page gives the Old Sebilis turn-in (Kunzar and Nathsar medallions to Emperor Ganak for the Trakanon Idol) and the three medallion quests (3 pieces each to a turn-in NPC) as prose and bullet lists; the parser kept only the checklist stubs. Pieces are listed before each turn-in, the order of play; the page lists the turn-in line first.",
+  "note": "Checklist step 5 (Trakanon's Tooth from Trakanon in his raid instance) names no zone for that raid instance. The Description sends you south from Swamp of No Hope, but the Start Zone is Trakanon's Teeth; the page does not say these are the same place. 'You need to obtain  and turn it in to Emperor Ganak' names no item. The page calls the item 'Uncorrupted Key to Veeshan's Peak' in one paragraph and 'Key to the Peak' in the checklist, without saying they are one item. The zone of the combine step (Drolvarg Disguise and Blackened Crystal Heart within Key to the Peak) is not named.",
   "override": {
     "handIns": [
       {
@@ -14,49 +13,90 @@
         "item": "Medallion of the Nathsar"
       },
       {
-        "count": 3,
-        "item": "Piece of a medallion"
+        "item": "Head of Troveg"
       },
       {
-        "item": "Medallion of the Jarsath"
-      },
-      {
-        "item": "Medallion of the Obulus"
-      },
-      {
-        "item": "Medallion of the Kylong"
+        "item": "Runic Golem Core"
       },
       {
         "item": "Trakanon's Tooth"
       }
     ],
-    "prereqQuests": [
-      "Burnished Wooden Staff Quest",
-      "Niblek's Gems"
-    ],
     "steps": [
       {
-        "id": "6fb693ae",
-        "kind": "loot",
-        "npc": "froglok forager",
+        "id": "9ddc1351",
+        "kind": "travel",
+        "note": "just keep the wall on your right",
         "order": 0,
+        "part": "Description",
+        "role": "action",
+        "text": "Find the passage going into the wall south of Swamp of No Hope",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "id": "7db6d9fd",
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "order": 1,
+        "part": "Key to Old Sebilis",
+        "say": "Hail, Emperor Ganak",
+        "text": "Hail Emperor Ganak",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "id": "e4faa050",
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "order": 2,
+        "part": "Key to Old Sebilis",
+        "say": "Old Sebilis",
+        "text": "Ask Emperor Ganak about Old Sebilis",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "id": "9745c069",
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "order": 3,
+        "part": "Key to Old Sebilis",
+        "say": "glowing orb",
+        "text": "Ask Emperor Ganak about the glowing orb",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "id": "a260ec5a",
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "order": 4,
+        "part": "Key to Old Sebilis",
+        "say": "medallions",
+        "text": "Ask Emperor Ganak about medallions",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "id": "cf18fdaa",
+        "kind": "kill",
+        "note": "There is usually multiple of each spawned and running around the zone.",
+        "npc": "froglok forager",
+        "order": 5,
         "part": "Key to Old Sebilis",
         "receives": [
           "Medallion of the Kunzar"
         ],
-        "text": "Loot the Medallion of the Kunzar from a froglok forager in Trakanon's Teeth",
+        "text": "Kill froglok forager",
         "zone": "Trakanon's Teeth"
       },
       {
-        "id": "1e598545",
-        "kind": "loot",
+        "id": "7e346f1f",
+        "kind": "kill",
+        "note": "There is usually multiple of each spawned and running around the zone.",
         "npc": "froglok hunter",
-        "order": 1,
+        "order": 6,
         "part": "Key to Old Sebilis",
         "receives": [
           "Medallion of the Nathsar"
         ],
-        "text": "Loot the Medallion of the Nathsar from a froglok hunter in Trakanon's Teeth",
+        "text": "Kill froglok hunter",
         "zone": "Trakanon's Teeth"
       },
       {
@@ -68,224 +108,367 @@
             "item": "Medallion of the Nathsar"
           }
         ],
-        "id": "514bc580",
+        "id": "57c475ed",
         "kind": "give",
+        "note": "which will get you into Old Sebilis, where you can find Trakanon",
         "npc": "Emperor Ganak",
-        "order": 2,
+        "order": 7,
         "part": "Key to Old Sebilis",
         "receives": [
           "Trakanon Idol"
         ],
-        "text": "Turn in the Medallion of the Kunzar and the Medallion of the Nathsar to Emperor Ganak to receive the Trakanon Idol",
+        "text": "Turn in these two medallions to Emperor Ganak",
         "zone": "Trakanon's Teeth"
       },
       {
-        "id": "4d05800a",
-        "kind": "loot",
-        "order": 3,
-        "part": "Medallion of the Jarsath Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Upper Portion: ground spawn in the Swamp of No Hope at (52, 2935, -6), 8 hour respawn, tiny bag near the waterline and a tree",
-        "zone": "Swamp of No Hope"
-      },
-      {
-        "id": "4f564c3c",
-        "kind": "loot",
-        "npc": "An Ancient Jarsath",
-        "order": 4,
-        "part": "Medallion of the Jarsath Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Middle Portion: drops off an ancient Jarsath at (116, -1365), (-322, 1854) in Firiona Vie; it wanders after spawn, sense the dead to locate it",
-        "zone": "Firiona Vie"
-      },
-      {
-        "id": "80692c5c",
-        "kind": "loot",
-        "npc": "A Bloodgill Marauder",
-        "order": 5,
-        "part": "Medallion of the Jarsath Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Bottom Portion: drops off a bloodgill marauder at (-378, -57) in Lake of Ill Omen, 8 hour respawn, under the water in front of the temple",
-        "zone": "Lake of Ill Omen"
-      },
-      {
-        "gives": [
+        "id": "5eec3a3e",
+        "kind": "get",
+        "needs": [
           {
-            "count": 3,
-            "item": "Piece of a medallion"
+            "item": "Head of Troveg"
           }
         ],
-        "id": "69760472",
-        "kind": "give",
-        "npc": "Xiblin Fizzlebik",
-        "order": 6,
-        "receives": [
-          "Medallion of the Jarsath"
-        ],
-        "text": "Medallion of the Jarsath - Quest",
-        "zone": "Timorous Deep"
-      },
-      {
-        "id": "0888d231",
-        "kind": "other",
-        "npc": "Ssolet Dnaas",
-        "order": 7,
-        "part": "Medallion of the Obulus Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Upper Portion: Burnished Wooden Staff Quest given by Ssolet Dnaas at (4014, 402) in Warsliks Woods",
-        "zone": "Warsliks Woods"
-      },
-      {
-        "id": "65bb9f7a",
-        "kind": "loot",
-        "npc": "rotting skeleton",
+        "note": "in the raid instance",
+        "npc": "Watch Captain Troveg",
         "order": 8,
-        "part": "Medallion of the Obulus Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Middle Portion: drops off the rotting skeleton at (2252, -5144) in Dreadlands, near #4 on the map",
-        "zone": "Dreadlands"
-      },
-      {
-        "id": "29a13e4c",
-        "kind": "loot",
-        "npc": "Pained Soul",
-        "order": 9,
-        "part": "Medallion of the Obulus Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Bottom Portion: drops off the Pained Soul at (-1834, -4368) in Trakanon's Teeth, near the ramp down to the Old Sebilis orb",
-        "zone": "Trakanon's Teeth"
-      },
-      {
-        "gives": [
-          {
-            "count": 3,
-            "item": "Piece of a medallion"
-          }
-        ],
-        "id": "68849756",
-        "kind": "give",
-        "npc": "Slixin Klex",
-        "order": 10,
-        "receives": [
-          "Medallion of the Obulus"
-        ],
-        "text": "Medallion of the Obulus - Quest",
-        "zone": "Burning Woods"
-      },
-      {
-        "id": "7b4975c1",
-        "kind": "other",
-        "npc": "Niblek",
-        "order": 11,
-        "part": "Medallion of the Kylong Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Upper Portion: Niblek's Gems given by Niblek at (506, -107) in Chardok",
-        "zone": "Chardok"
-      },
-      {
-        "id": "c93fca6d",
-        "kind": "loot",
-        "npc": "Verix Kyloxs Remains",
-        "order": 12,
-        "part": "Medallion of the Kylong Quest",
-        "receives": [
-          "Piece of a medallion"
-        ],
-        "text": "Middle Portion: drops off Verix Kyloxs Remains at (114, -631) in Karnor's Castle, in the basement",
+        "text": "Collect Head of Troveg from Watch Captain Troveg in the raid instance of Karnor's Castle.",
         "zone": "Karnor's Castle"
       },
       {
-        "id": "dd46e482",
+        "id": "e9a2559e",
         "kind": "get",
-        "order": 13,
-        "part": "Medallion of the Kylong Quest",
-        "receives": [
-          "Piece of a medallion"
+        "needs": [
+          {
+            "item": "Runic Golem Core"
+          }
         ],
-        "text": "Bottom Portion: ground spawn in Kaesora on the 2nd floor of the library at (55, -439), 8 hour respawn",
-        "zone": "Kaesora"
+        "note": "after killing the Protector golems",
+        "order": 9,
+        "text": "Collect Runic Golem Core from the Chest after killing the Protector golems in the raid instance of Karnor's Castle.",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "id": "7e8dbad9",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Blackened Crystal Heart"
+          }
+        ],
+        "note": "in the raid instance",
+        "npc": "Drusella Sathir",
+        "order": 10,
+        "text": "Collect Blackened Crystal Heart from Drusella Sathir in the raid instance of Karnor's Castle.",
+        "zone": "Karnor's Castle"
       },
       {
         "gives": [
           {
-            "count": 3,
-            "item": "Piece of a medallion"
+            "item": "Head of Troveg"
+          },
+          {
+            "item": "Runic Golem Core"
           }
         ],
-        "id": "94b73a64",
+        "id": "6c81d529",
         "kind": "give",
-        "npc": "Professor Akabao",
-        "order": 14,
+        "note": "Iksar will need a sneak class in your trio [ BRD, MNK, RNG, ROG ]; Packleader is in old FV city area on south side",
+        "npc": "Packleader Tomar",
+        "order": 11,
         "receives": [
-          "Medallion of the Kylong"
+          "Drolvarg Disguise"
         ],
-        "text": "Medallion of the Kylong - Quest",
-        "zone": "Lake of Ill Omen"
+        "text": "Trade Head of Troveg and Runic Golem Core to Packleader Tomar for Drolvarg Disguise. Iksar will need a sneak class in your trio [ BRD, MNK, RNG, ROG ] (Packleader is in old FV city area on south side)",
+        "zone": "Tomar's Terrorfields"
       },
       {
-        "id": "80c7862c",
+        "id": "ae727997",
         "kind": "get",
         "needs": [
           {
             "item": "Trakanon's Tooth"
           }
         ],
-        "order": 15,
-        "text": "Trakanon's Tooth - Drop"
+        "note": "in his raid instance",
+        "npc": "Trakanon",
+        "order": 12,
+        "text": "Collect Trakanon's Tooth from Trakanon in his raid instance."
       },
       {
         "gives": [
           {
-            "item": "Medallion of the Jarsath"
-          },
-          {
-            "item": "Medallion of the Obulus"
-          },
-          {
-            "item": "Medallion of the Kylong"
-          },
-          {
             "item": "Trakanon's Tooth"
           }
         ],
-        "id": "de51fee5",
+        "id": "7dd939bd",
         "kind": "give",
         "npc": "Emperor Ganak",
-        "order": 16,
-        "part": "Key to Veeshan's Peak",
-        "text": "Turn in the Medallion of the Jarsath, Medallion of the Obulus, Medallion of the Kylong and Trakanon's Tooth to Emperor Ganak for the Key to Veeshan's Peak",
+        "order": 13,
+        "receives": [
+          "Key to the Peak"
+        ],
+        "text": "Trade Trakanon's Tooth with Emperor Ganak for the Key to the Peak.",
         "zone": "Trakanon's Teeth"
+      },
+      {
+        "id": "c1775b1a",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Drolvarg Disguise"
+          },
+          {
+            "item": "Blackened Crystal Heart"
+          },
+          {
+            "item": "Key to the Peak"
+          }
+        ],
+        "note": "You will then be able to enter Veeshan's Peak",
+        "order": 14,
+        "receives": [
+          "Defiled Key to the Peak",
+          "Drolvarg Disguise"
+        ],
+        "text": "Combine Drolvarg Disguise and Blackened Crystal Heart within Key to the Peak to receive Defiled Key to the Peak and Drolvarg Disguise."
       }
     ]
   },
   "page": "Sebilis and Veeshan's Peak Key Quest",
-  "pageRev": 129227,
+  "pageRev": 210582,
   "pageid": 15440,
-  "reason": "prose",
-  "reviewedAt": "2026-12-02",
-  "rulesHash": "f5202b9f0adc",
+  "reading": {
+    "factionGates": [],
+    "handIns": [
+      {
+        "item": "Medallion of the Kunzar"
+      },
+      {
+        "item": "Medallion of the Nathsar"
+      },
+      {
+        "item": "Head of Troveg"
+      },
+      {
+        "item": "Runic Golem Core"
+      },
+      {
+        "item": "Trakanon's Tooth"
+      }
+    ],
+    "page": "Sebilis and Veeshan's Peak Key Quest",
+    "pageRev": 210582,
+    "prereqQuests": [],
+    "problems": [
+      "Checklist step 5 (Trakanon's Tooth from Trakanon in his raid instance) names no zone for that raid instance.",
+      "The Description sends you south from Swamp of No Hope, but the Start Zone is Trakanon's Teeth; the page does not say these are the same place.",
+      "'You need to obtain  and turn it in to Emperor Ganak' names no item.",
+      "The page calls the item 'Uncorrupted Key to Veeshan's Peak' in one paragraph and 'Key to the Peak' in the checklist, without saying they are one item.",
+      "The zone of the combine step (Drolvarg Disguise and Blackened Crystal Heart within Key to the Peak) is not named."
+    ],
+    "steps": [
+      {
+        "kind": "travel",
+        "note": "just keep the wall on your right",
+        "part": "Description",
+        "role": "action",
+        "text": "Find the passage going into the wall south of Swamp of No Hope",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "part": "Key to Old Sebilis",
+        "say": "Hail, Emperor Ganak",
+        "text": "Hail Emperor Ganak",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "part": "Key to Old Sebilis",
+        "say": "Old Sebilis",
+        "text": "Ask Emperor Ganak about Old Sebilis",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "part": "Key to Old Sebilis",
+        "say": "glowing orb",
+        "text": "Ask Emperor Ganak about the glowing orb",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "talk",
+        "npc": "Emperor Ganak",
+        "part": "Key to Old Sebilis",
+        "say": "medallions",
+        "text": "Ask Emperor Ganak about medallions",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "kill",
+        "note": "There is usually multiple of each spawned and running around the zone.",
+        "npc": "froglok forager",
+        "part": "Key to Old Sebilis",
+        "receives": [
+          "Medallion of the Kunzar"
+        ],
+        "text": "Kill froglok forager",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "kill",
+        "note": "There is usually multiple of each spawned and running around the zone.",
+        "npc": "froglok hunter",
+        "part": "Key to Old Sebilis",
+        "receives": [
+          "Medallion of the Nathsar"
+        ],
+        "text": "Kill froglok hunter",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "gives": [
+          {
+            "item": "Medallion of the Kunzar"
+          },
+          {
+            "item": "Medallion of the Nathsar"
+          }
+        ],
+        "kind": "give",
+        "note": "which will get you into Old Sebilis, where you can find Trakanon",
+        "npc": "Emperor Ganak",
+        "part": "Key to Old Sebilis",
+        "receives": [
+          "Trakanon Idol"
+        ],
+        "text": "Turn in these two medallions to Emperor Ganak",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Head of Troveg"
+          }
+        ],
+        "note": "in the raid instance",
+        "npc": "Watch Captain Troveg",
+        "part": "Key to Veeshan's Peak",
+        "text": "Collect Head of Troveg from Watch Captain Troveg",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Runic Golem Core"
+          }
+        ],
+        "note": "after killing the Protector golems",
+        "part": "Key to Veeshan's Peak",
+        "text": "Collect Runic Golem Core from the Chest",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Blackened Crystal Heart"
+          }
+        ],
+        "note": "in the raid instance",
+        "npc": "Drusella Sathir",
+        "part": "Key to Veeshan's Peak",
+        "text": "Collect Blackened Crystal Heart from Drusella Sathir",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "gives": [
+          {
+            "item": "Head of Troveg"
+          },
+          {
+            "item": "Runic Golem Core"
+          }
+        ],
+        "kind": "give",
+        "note": "Iksar will need a sneak class in your trio [ BRD, MNK, RNG, ROG ]; Packleader is in old FV city area on south side",
+        "npc": "Packleader Tomar",
+        "part": "Key to Veeshan's Peak",
+        "receives": [
+          "Drolvarg Disguise"
+        ],
+        "text": "Trade Head of Troveg and Runic Golem Core to Packleader Tomar for Drolvarg Disguise",
+        "zone": "Tomar's Terrorfields"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Trakanon's Tooth"
+          }
+        ],
+        "note": "in his raid instance",
+        "npc": "Trakanon",
+        "part": "Key to Veeshan's Peak",
+        "text": "Collect Trakanon's Tooth from Trakanon"
+      },
+      {
+        "gives": [
+          {
+            "item": "Trakanon's Tooth"
+          }
+        ],
+        "kind": "give",
+        "npc": "Emperor Ganak",
+        "part": "Key to Veeshan's Peak",
+        "receives": [
+          "Key to the Peak"
+        ],
+        "text": "Trade Trakanon's Tooth with Emperor Ganak for the Key to the Peak",
+        "zone": "Trakanon's Teeth"
+      },
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Drolvarg Disguise"
+          },
+          {
+            "item": "Blackened Crystal Heart"
+          },
+          {
+            "item": "Key to the Peak"
+          }
+        ],
+        "note": "You will then be able to enter Veeshan's Peak",
+        "part": "Key to Veeshan's Peak",
+        "receives": [
+          "Defiled Key to the Peak",
+          "Drolvarg Disguise"
+        ],
+        "text": "Combine Drolvarg Disguise and Blackened Crystal Heart within Key to the Peak"
+      }
+    ],
+    "wikiFix": "Name the item in 'You need to obtain ... and turn it in to Emperor Ganak' and give the zone of the Trakanon raid step."
+  },
+  "reason": "missing",
+  "reviewedAt": "2026-12-18",
+  "rulesHash": "2ffe8644ae13",
   "signals": [
-    "proseSteps",
     "unaccountedItems"
   ],
   "validation": {
     "ok": true,
-    "unmatched": []
+    "unmatched": [],
+    "unresolved": [
+      "item \"Drolvarg Disguise\": not in our data"
+    ]
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist for each medallion quest: Loot or obtain each Piece of a medallion, then Give the 3 pieces to the turn-in NPC (to receive the Medallion). Add a Checklist line: Give [[Medallion of the Kunzar]] and [[Medallion of the Nathsar]] to [[Emperor Ganak]] (to receive [[Trakanon Idol]]). Fix 'and , turn them in' and give Trakanon's Tooth a source."
+  "wikiFix": "Name the item in 'You need to obtain ... and turn it in to Emperor Ganak' and give the zone of the Trakanon raid step."
 }

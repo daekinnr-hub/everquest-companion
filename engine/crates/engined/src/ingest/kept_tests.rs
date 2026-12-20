@@ -151,6 +151,7 @@ fn check(log: &Path, bytes: &[u8], every: u64) -> u64 {
         clock: parser.clock(),
         attached_at_ms: 0,
         state_dir: None,
+        key: None,
     });
     let total = eqlog::scan::scan_bytes(&parser, bytes, |_json, _payload| {});
     let half = total / 2;

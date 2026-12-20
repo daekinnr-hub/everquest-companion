@@ -307,6 +307,16 @@ export function preferredOutputFile(
   server?: string
 ): string | null {
   if (filesNewestFirst.length === 0) return null
+  return ownOutputFile(filesNewestFirst, def, characterName, server) ?? filesNewestFirst[0]
+}
+
+/** `preferredOutputFile`'s two ownership rules alone: the character's own file, or null. */
+function ownOutputFile(
+  filesNewestFirst: readonly string[],
+  def: OutputKindDef,
+  characterName?: string,
+  server?: string
+): string | null {
   for (const want of outputFileNames(def, characterName, server)) {
     const match = filesNewestFirst.find((f) => f.toLowerCase() === want.toLowerCase())
     if (match !== undefined) return match
@@ -318,7 +328,29 @@ export function preferredOutputFile(
     )
     if (own !== undefined) return own
   }
-  return filesNewestFirst[0]
+  return null
+}
+
+/**
+ * `preferredOutputFile` for a character with several names (Rulers of Kunark aliases,
+ * shared/characterAliases.ts): every name's own file counts as the character's, and the NEWEST of
+ * them wins (an export under the alias in play is as much this character's as one under the
+ * original name). Each name keeps its own preference order; failing every name, the newest file, as
+ * for one name. One name (or none) is `preferredOutputFile` exactly.
+ */
+export function preferredOutputFileOf(
+  filesNewestFirst: readonly string[],
+  def: OutputKindDef,
+  characterNames: readonly string[],
+  server?: string
+): string | null {
+  if (characterNames.length <= 1) return preferredOutputFile(filesNewestFirst, def, characterNames[0], server)
+  if (filesNewestFirst.length === 0) return null
+  const own = characterNames
+    .map((name) => ownOutputFile(filesNewestFirst, def, name, server))
+    .filter((f): f is string => f !== null)
+    .sort((a, b) => filesNewestFirst.indexOf(a) - filesNewestFirst.indexOf(b))
+  return own[0] ?? filesNewestFirst[0]
 }
 
 /**

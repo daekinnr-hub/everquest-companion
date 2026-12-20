@@ -26,7 +26,7 @@
 // block, phase 0's own API — for every equippable item in the corpus at four states, and demands
 // the vector agree on every key it carries. It is the reason the row shape is allowed to exist.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json'
 import { itemKey, type ItemDbEntry, type ItemDbFile } from '../src/main/itemsDb'
@@ -63,6 +63,13 @@ import type { ItemStatBlock } from '../src/shared/itemStats'
 import { eraChip, eraHides } from '../src/renderer/src/features/planner/plannerData'
 import { eraBadge } from '../src/shared/planner/era'
 import { assertCorpusFloor } from './corpusFloor.mts'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const file = itemsJson as unknown as ItemDbFile
 const index = buildGearIndex(file)
@@ -231,7 +238,8 @@ function compareOneBlock(
   const slow = vectorOf(scaleStatBlock(block, state))
   let compared = 0
   for (const [key, value] of Object.entries(fast)) {
-    assert.equal(value, slow[key], `${name} ${key} at +${state.full}.${state.fraction}`)
+    // A penalty shrunk to 0 is a 0 in the row's vector and no line in the window's block (`scaleStatBlock`).
+    assert.equal(value, slow[key] ?? (value === 0 ? 0 : undefined), `${name} ${key} at +${state.full}.${state.fraction}`)
     compared++
   }
   // The slow path can read a key the fast one cannot: a value the BASE parse refused
@@ -304,7 +312,12 @@ test('the unindexed stat keys are exactly the nine the corpus states', () => {
   // `MAGIC_DMG` arrived with the 2026-10-25 delta (Warstaff of Hope's Demise, `Magic DMG: 30`): the
   // fourth elemental damage, read by the same `ELEMENTAL_DMG_KEYS` as the other three. Allowed, not
   // required, because the corpus the creator ships does not state it.
-  const keys = Object.keys(index.stats.unindexedStatKeys).filter((k) => k !== 'REQ_LEVEL' && k !== 'MAGIC_DMG')
+  //
+  // `REC_LEVEL` reached a gear row with the 2026-12-10 delta (Dwarven Pegleg, `Rec Level: 45`; two
+  // non-gear pages stated it before). The recommended level is a per-item fact like the required
+  // one, and the item window already prints it (`Recommended level of 45.`). Allowed, not required.
+  const ALLOWED = new Set(['REQ_LEVEL', 'MAGIC_DMG', 'REC_LEVEL'])
+  const keys = Object.keys(index.stats.unindexedStatKeys).filter((k) => !ALLOWED.has(k))
   assert.deepEqual(keys.sort(), [
     'BANE_DMG',
     'CAST_TIME',
@@ -527,25 +540,44 @@ test('CHEST by AC surfaces no wiki-badged out-of-era row (the JOS-298 report, as
     )
   }
 
-  // AND THE REPORTED ROWS ARE GONE FROM IT BY NAME. Before this wave these were, in order, #1, #2,
-  // #4 and #7 of the visible list; the two below them were untagged rows that stayed.
-  for (const name of [
-    'Breastplate of the Righteous',
-    'Breastplate of the Untamed',
-    'Legionnaire Scale Breastplate',
-    'Greenmist Breastplate'
-  ]) {
-    const row = chest.find((r) => r.name === name)
+  // The filter still leaves a usable table: the best chest a classic-era player can actually farm
+  // is a real row with real AC, not an empty list (the JOS-67 law — an empty table is a bug too).
+  assert.ok(ac(visible[0]) >= 25, `top visible chest is only AC ${String(ac(visible[0]))}`)
+})
+
+test('the JOS-298 rule on three inline rows: a banner out of era hides with the filter on, and stays with it off', () => {
+  // The report's row as the corpus stated it on 2026-12-14, beside a Velious and an unbannered one: which live rows
+  // the wiki badges moves (Legionnaire Scale Breastplate, #4 of the report, became `{{Kunark Era}}` on 2026-12-12),
+  // so the named rows are inline. The live list above holds the property over every visible row.
+  const chest = (page: string, ac: number, eraTag?: string): ItemDbEntry =>
+    ({
+      page,
+      stats: { flags: ['Magic Item'], stats: [], saves: [], effects: [], exaltationSlots: [], extras: [], slot: 'CHEST', ac, classes: ['ALL'], races: ['ALL'] },
+      ...(eraTag === undefined ? {} : { eraTag })
+    }) as unknown as ItemDbEntry
+  const frozen = {
+    scrapedAt: '2026-12-14',
+    source: 'tests/gearIndex.test.mts',
+    count: 3,
+    items: {
+      'breastplate of the righteous': chest('Breastplate of the Righteous', 42, 'FearHateRevamp'),
+      'test velious breastplate': chest('Test Velious Breastplate', 30, 'Velious'),
+      'plain test breastplate': chest('Plain Test Breastplate', 20)
+    }
+  } as unknown as ItemDbFile
+  const byName = new Map(buildGearIndex(frozen).rows.map((r) => [r.name, r]))
+  for (const [name, tag] of [['Breastplate of the Righteous', 'FearHateRevamp'], ['Test Velious Breastplate', 'Velious']]) {
+    const row = byName.get(name)
     assert.ok(row, `${name} left the gear index`)
-    assert.equal(row.eraTag, 'FearHateRevamp', name)
+    assert.equal(row.eraTag, tag, name)
     assert.equal(eraHides(row, true), true, `${name} is still visible with the era filter on`)
     // …and it is still THERE with the filter off, chip and all. Hiding is a filter, not a delete.
     assert.equal(eraHides(row, false), false, `${name} vanished with the era filter OFF`)
   }
-
-  // The filter still leaves a usable table: the best chest a classic-era player can actually farm
-  // is a real row with real AC, not an empty list (the JOS-67 law — an empty table is a bug too).
-  assert.ok(ac(visible[0]) >= 25, `top visible chest is only AC ${String(ac(visible[0]))}`)
+  // nothing states an era for the plain row: shown either way (unknown is never hidden)
+  const plain = byName.get('Plain Test Breastplate')
+  assert.ok(plain)
+  assert.equal(eraHides(plain, true), false)
 })
 
 test('the era chip names the BANNER when the banner is what decided (never the drop zone)', () => {
@@ -606,6 +638,11 @@ test('THE DROP TRIO IS ON THE WIRE (2026-08-25, ruling 4): aligned, deduped, abs
   assert.ok(sash.dropZones!.length >= 2, 'but every bandit zone is a place the sash drops in')
 })
 
+test('the quests behind the Source word are named on the row (the Source hover, 2026-12-12)', () => {
+  assert.deepEqual(byKey.get('black fur boots')?.rewardedBy, ['Shaman Epic Quest'])
+  for (const r of rows) assert.ok((r.source !== 'EPIC' && r.source !== 'QUEST') || (r.rewardedBy?.length ?? 0) > 0, `${r.name}: ${String(r.source)} with no quest named`)
+})
+
 test('the shield flag is answered at build, by the shared rule, for the census it states', () => {
   // 130 on the 2026-08-25 corpus (shield.ts carries the measurement against the plan branch's other
   // predicate). A floor, because the wiki grows - and an identity with the rule, because the flag
@@ -637,6 +674,10 @@ test('UNOBTAINABLE IS ON THE ROW (2026-11-25): the Does Not Exist banner or a GM
   assert.equal(ITEMS_RESEARCH['shield of hatred'], undefined)
   assert.equal(byKey.get('shield of hatred')?.unobtainable, true, 'the banner alone marks it')
   assert.equal(byKey.get('da oogly stick')?.unobtainable, true, 'a GM only item without the banner')
+  // No live source (2026-12-12): the page still names Drusella Sathir, whose table changed in game.
+  const necklace = byKey.get('necklace of superiority')
+  assert.ok(necklace, 'the Necklace stays a Gear tab row')
+  assert.equal(necklace.unobtainable, true, 'a noLiveSource item without the banner')
   assert.equal(byKey.get(itemKey('Thelvorn, Blade of Light'))?.unobtainable, undefined, 'absent, never false')
   // Every row agrees with the one verdict, read from its own page.
   // The row's own page: the canonical one when two pages claim the key ('a key two pages claim' above).

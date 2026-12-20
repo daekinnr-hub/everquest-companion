@@ -7,17 +7,16 @@
   "override": {
     "steps": [
       {
-        "id": "0591f4a6",
+        "id": "b16b80d2",
         "kind": "talk",
         "note": "in the Temple of Marr",
         "npc": "Celsar Vestagon",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Empty Fish Sack"
         ],
         "say": "I will eradicate the piranha",
-        "text": "Talk to Celsar Vestagon and say you will eradicate the piranha",
+        "text": "Say \"I will eradicate the piranha!\" to Celsar Vestagon",
         "zone": "North Freeport"
       },
       {
@@ -252,8 +251,8 @@
     "wikiFix": "Remove the to-do line and give the per-kill faction amounts."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "6db15ee94843",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "ec637bc0982f",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

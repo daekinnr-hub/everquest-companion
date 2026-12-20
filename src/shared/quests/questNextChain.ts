@@ -6,6 +6,9 @@
 // One list for the plan page and a quest page: for each source quest (the plan's quests, or the one
 // quest), every catalog quest that needs its reward (`questUsedByAll`: uncapped, and never a page the wiki
 // tags {{Delete}} with a reason), minus the source itself,
+// minus every quest the graph already draws, which comes BEFORE the source (owner 2026-12-16, the Monk Epic: "next uses
+// this reward makes NO sense here??": its Next boxes were the quests that lead to it). "Its reward" is what the quest
+// ENDS in (questFinalReward.ts): a robe an earlier step gives and a later one takes leads nowhere but onward here,
 // minus the quests already in the plan (on the plan page they are already drawn), minus what the era
 // rule hides (an out-of-era quest is not listed in the tab, so it is not offered either). A quest two
 // sources lead to is ONE box, linked to both. Each source shows at most QUEST_NEXT_SHOWN boxes, then
@@ -34,6 +37,10 @@ export interface QuestNextInput {
   sources: readonly QuestEntry[]
   /** the root key of each source quest's final step (`QuestGraph.questRoots`) */
   roots: Readonly<Record<string, string>>
+  /** what each source quest ends in (`QuestGraph.questFinals`); absent, every reward its page lists */
+  finals?: Readonly<Record<string, readonly string[]>>
+  /** the quests the graph draws as steps of the sources (`questsBefore`): upstream, never a next */
+  before?: ReadonlySet<string>
   items: QuestItemIndex
   quests: readonly QuestEntry[]
   /** the quest details: `questUsedBy` never offers a page the wiki tags {{Delete}} with a reason */
@@ -47,15 +54,20 @@ export interface QuestNextInput {
   expanded?: ReadonlySet<string>
 }
 
+/** The quests a graph draws as part of its own: each box, and each quest whose steps it writes out (`folds`). */
+export function questsBefore(g: { nodes: readonly { quest?: string; folds?: readonly string[] }[] }): Set<string> {
+  return new Set(g.nodes.flatMap((n) => [...(n.quest === undefined ? [] : [n.quest]), ...(n.folds ?? [])]))
+}
+
 /** Every quest the sources' rewards lead to, each once, with the sources it comes from. */
 export function questNextAll(x: Omit<QuestNextInput, 'expanded'>): QuestNextLink[] {
   const out = new Map<string, QuestNextLink>()
   for (const src of x.sources) {
     const root = x.roots[src.page]
     if (root === undefined) continue
-    for (const page of questUsedByAll(src, x.items, x.quests, x.details)) {
+    for (const page of questUsedByAll(src, { items: x.items, quests: x.quests, details: x.details, rewards: x.finals?.[src.page] })) {
       const q = x.byPage.get(page)
-      if (q === undefined || x.skip.has(page) || x.outOfEra(q)) continue
+      if (q === undefined || x.skip.has(page) || x.before?.has(page) === true || x.outOfEra(q)) continue
       const link = out.get(page)
       if (link === undefined) out.set(page, { page, from: [root], via: [src.page] })
       else if (!link.via.includes(src.page)) out.set(page, { ...link, from: [...link.from, root], via: [...link.via, src.page] })
@@ -100,7 +112,7 @@ export interface QuestNextGroup {
 }
 
 /** The links per source quest, in source order (a shared link under its first source), for the list. */
-export function questNextGroups(links: readonly QuestNextLink[], byPage: ReadonlyMap<string, QuestEntry>): QuestNextGroup[] {
+export function questNextGroups(links: readonly QuestNextLink[], byPage: ReadonlyMap<string, QuestEntry>, finals: Readonly<Record<string, readonly string[]>> = {}): QuestNextGroup[] {
   const out = new Map<string, QuestNextGroup>()
   for (const l of links) {
     const src = l.via[0]
@@ -109,7 +121,7 @@ export function questNextGroups(links: readonly QuestNextLink[], byPage: Readonl
     if (g) g.links.push(l)
     else {
       const q = byPage.get(src)
-      out.set(src, { page: src, reward: q?.rewards?.[0]?.name ?? q?.name ?? src, links: [l] })
+      out.set(src, { page: src, reward: finals[src]?.[0] ?? q?.rewards?.[0]?.name ?? q?.name ?? src, links: [l] })
     }
   }
   return [...out.values()]

@@ -59,6 +59,13 @@
 // `loot` module — a megabyte on a long log, re-read per kill — is read only while a row that
 // needs it (motes, coin) is switched on.
 //
+// THE `Instance` FILTER (a tester, relayed by the owner 2026-12-14; requirements/xp-overlay.md) is
+// a slice like the others, offered only here: the newest instance from its zone line to your removal,
+// its exact zone line only, so XP and time outside it never count. The engine's `crawlKills` live run
+// names the instance (read only while this filter is picked); `shared/instanceSlice.ts` says whether
+// you are in it, and the title says `Instance · paused` while you are out of it and `Instance · ended`
+// once removed, until the next instance starts.
+//
 // MUI-FREE, plain divs and inline styles, like every file in this bundle.
 
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
@@ -80,6 +87,7 @@ import {
 } from '@shared/timeslice'
 import { attributeSales } from '@shared/coinAttribution'
 import { CRAWL_KILLS_MODULE, EMPTY_CRAWL_KILLS, lastCrawlReward } from '@shared/crawlKills'
+import type { InstanceRead } from '@shared/instanceSlice'
 import { LOG_CLOCK_MODULE, NO_LOG_CLOCK, sameButLastTs, withLogClock, type LogClockSnap } from '@shared/progressionSettle'
 import { toggleXpRow, XP_ROW_IDS, xpRowVisible, type XpRowId } from '@shared/xpOverlay'
 import { toggleRateBasis, type RateBasis } from '@shared/rateBasis'
@@ -102,6 +110,7 @@ import { TextScaleStepper } from './TextScaleStepper'
 import { useOverlayModule } from './useOverlayModule'
 import { type OverlayChrome, useOverlayChrome } from './useOverlayChrome'
 import { xpOverlayView, type XpOverlayRow } from './xpRows'
+import { NoInstanceLine, pickedXpSlice, useXpInstance, xpTitle } from './xpInstance'
 import { OVERLAY_FONT } from '../../../shared/overlayFont'
 import './xpOverlay.css'
 
@@ -397,7 +406,7 @@ function XpFooter({
           config (JOS-332): pressing it moves the Leveling tab's toggle too, which is the whole
           point of the ticket. Drawn only while the slice names a zone (the `ZoneScopeBar` rule, in
           a floating window). */}
-      {slice.zoneName !== null && (
+      {slice.zoneName !== null && slice.id !== 'instance' && (
         <TierToggle
           scope={slice.zoneScope}
           zoneName={slice.zoneName}
@@ -432,19 +441,24 @@ function sliceRows(
   snap: ProgressionSnap,
   ids: SliceId[],
   bounds: ReturnType<typeof dataBounds>,
-  scope: { zoneScope: ZoneScope; sessionMark: number | null }
+  scope: { zoneScope: ZoneScope; sessionMark: number | null; instance: InstanceRead | null; instanceOn: boolean }
 ): OverlaySelectRow[] {
-  const { zoneScope, sessionMark } = scope
+  const { zoneScope, sessionMark, instance } = scope
   return ids.map((id) => ({
     value: id,
     label: sliceLabel(id),
     rate: '',
     // The disambiguation line the popup already draws: the slice's own sentence-form wording, so
-    // 'Zone' says which zone and 'Session' says what a session is measured from.
-    timing: resolveSlice({ snap, bounds, id, zoneScope, sessionMark }).caption,
+    // 'Zone' says which zone and 'Session' says what a session is measured from. The instance is
+    // read only while its filter is picked, so off it the row says what it measures.
+    timing:
+      id === 'instance' && !scope.instanceOn
+        ? 'the newest instance, until you are removed'
+        : resolveSlice({ snap, bounds, id, zoneScope, sessionMark, instance }).caption,
     live: false
   }))
 }
+
 
 /**
  * WHICH STRETCH THIS WINDOW IS ON, out of its own persisted config: the slice pick degraded to what
@@ -458,17 +472,19 @@ function useXpSlice(
   prog: ProgressionSnap,
   bounds: ReturnType<typeof dataBounds>,
   config: OverlayConfig | null,
-  scope: { zoneScope: ZoneScope; sessionMark: number | null }
+  scope: { zoneScope: ZoneScope; sessionMark: number | null; instance: InstanceRead | null }
 ): { id: SliceId; slice: Timeslice } {
-  const { zoneScope, sessionMark } = scope
+  const { zoneScope, sessionMark, instance } = scope
   // ABSENT means `zoneSession` — and `resolveSliceId` then degrades it to `All` on a record that
   // cannot define one, which is the same fallback the tab's control performs. The SLICE is still
   // this window's own persisted knob (shared/types.ts states why); the MEMBERSHIP is not, since
   // JOS-332 — it arrives as an argument, out of the one selection main holds for every window.
-  const id = resolveSliceId(config?.xpSlice ?? 'zoneSession', prog, bounds, sessionMark)
+  // `instance` is always offered here (it reads `no instance` with none), so it never degrades.
+  const picked = pickedXpSlice(config)
+  const id = picked === 'instance' ? picked : resolveSliceId(picked, prog, bounds, sessionMark)
   const slice = useMemo(
-    () => resolveSlice({ snap: prog, bounds, id, zoneScope, sessionMark }),
-    [prog, bounds, id, zoneScope, sessionMark]
+    () => resolveSlice({ snap: prog, bounds, id, zoneScope, sessionMark, instance }),
+    [prog, bounds, id, zoneScope, sessionMark, instance]
   )
   return { id, slice }
 }
@@ -534,10 +550,15 @@ export default function XpOverlay(): JSX.Element {
   // The newest New session press starts `Session` too (fork #16), read before the slice is.
   const { marks } = useSessionMarks(window.eqOverlay)
   const sessionMark = newestSessionMark(marks)
-  const available = useMemo(() => availableSlices(prog, bounds, sessionMark), [prog, bounds, sessionMark])
+  const available = useMemo(
+    () => availableSlices(prog, bounds, sessionMark, { instance: true }),
+    [prog, bounds, sessionMark]
+  )
+  // The Instance filter's instance, read only while that filter is picked (overlay/xpInstance.tsx).
+  const { on: instanceOn, instance, none: noInstance } = useXpInstance(prog, config)
   // The scope both knobs describe, resolved together (see `useXpSlice`) — so the caption and every
   // number below travel with the same slice AND the same membership by construction.
-  const { id, slice } = useXpSlice(prog, bounds, config, { zoneScope, sessionMark })
+  const { id, slice } = useXpSlice(prog, bounds, config, { zoneScope, sessionMark, instance })
   const newSession = useXpNewSession(id, patch)
   // Merchant sales credited to where their items dropped (shared/coinAttribution.ts). The move
   // touches the coin columns only, and only the coin row reads them, so with that row off the
@@ -574,18 +595,20 @@ export default function XpOverlay(): JSX.Element {
           click-through window still has to be able to answer. */}
       <OverlayHeader
         tag="XP"
-        title={sliceLabel(id)}
+        title={xpTitle(id, instance)}
         titleColor={ACCENT}
         tail={view.level === null ? undefined : `lvl ${view.level}${view.levelCue ? ` ${view.levelCue}` : ''}`}
         tailTitle={view.levelTitle}
         iconAccentBg={ACCENT_BG}
-        select={{ rows: sliceRows(prog, available, bounds, { zoneScope, sessionMark }), value: id, onChange: (v) => patch({ xpSlice: v as SliceId }), accent: ACCENT }}
+        select={{ rows: sliceRows(prog, available, bounds, { zoneScope, sessionMark, instance, instanceOn }), value: id, onChange: (v) => patch({ xpSlice: v as SliceId }), accent: ACCENT }}
         action={newSession}
         chrome={{ locked, hovering, dragRegion, noDrag, toggleLock, capture }}
       />
 
       <OverlayContent textScale={textScale} testId="xp-rows" locked={locked} capture={capture}>
-        {view.rows.length === 0 ? (
+        {noInstance ? (
+          <NoInstanceLine />
+        ) : view.rows.length === 0 ? (
           // Every row switched off is a STATE the user chose, and it says so rather than leaving a
           // blank box that reads as a broken window.
           <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', padding: '8px 2px' }}>
@@ -599,7 +622,7 @@ export default function XpOverlay(): JSX.Element {
             that never stated its span lets one drop in five minutes read as a confident 12/hr. It
             is also owner ruling 2 (JOS-288): the time spent in the current scope so far, which is
             the very denominator the rates above divided by, so the two cannot disagree. */}
-        {view.rows.length > 0 && (
+        {view.rows.length > 0 && !noInstance && (
           <div
             data-testid="xp-span"
             // WHAT THAT SPAN IS used to ride a hover here (JOS-249/JOS-288). JOS-358 takes it: the

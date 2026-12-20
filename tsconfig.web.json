@@ -54,6 +54,12 @@
     "src/preload/uiScale.ts",
     // …and `overviewLayout.ts` (the Overview's card layout), likewise.
     "src/preload/overviewLayout.ts",
+    // …and `raidNotes.ts` (the Raid Targets notepad), likewise.
+    "src/preload/raidNotes.ts",
+    // …and the Dungeon Crawl 100% marks (crawlMarks.ts), likewise.
+    "src/preload/crawlMarks.ts",
+    // …and what each class loadout has equipped (loadoutGear.ts), likewise.
+    "src/preload/loadoutGear.ts",
     // …and `buffTrust.ts` (the buff externals allowlist, JOS-140), likewise.
     "src/preload/buffTrust.ts",
     // …and `buffConflictsSeen.ts` (the local buff conflict map, fork #13), likewise.
@@ -72,6 +78,7 @@
     "src/preload/wikiDrops.ts",
     // …and `lootFrame.ts` (the loot ledger as what a window lacks), likewise.
     "src/preload/lootFrame.ts",
+    "src/preload/moteScreen.ts",
     // …and `moduleCursors.ts` (one beat's cursors as one message, and an overlay's watch list), likewise.
     "src/preload/moduleCursors.ts",
     // …and `questProgress.ts` (the Quests tab's stored progress), likewise.
@@ -90,6 +97,8 @@
     "src/preload/achievements.ts",
     // …and `spellTableReport.ts` (the Spells tab's spell-file notice), likewise.
     "src/preload/spellTableReport.ts",
+    // …and `classPools.ts` (a class's HP and mana from the install's basedata.txt), likewise.
+    "src/preload/classPools.ts",
     // …and `knowledge.ts` (the spell/item/mob lookups, JOS-293), likewise.
     "src/preload/knowledge.ts",
     // …and `overlaySnap.ts` (the overlay-snapping switch, JOS-217), likewise.

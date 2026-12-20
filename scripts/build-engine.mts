@@ -3,7 +3,7 @@
  * ONE place in this repo that knows where `cargo` lives.
  *
  * `npm run build:engine`. It runs before electron-builder in both `dist` scripts, and as its own
- * step in the CI jobs that package (.github/workflows/build.yml), because electron-builder's
+ * step in the release workflow (.github/workflows/community-release.yml), because electron-builder's
  * `extraResources` treats a missing source as a WARNING and carries on — verified in
  * app-builder-lib 26 (`fileMatcher.copyFiles`: `log.warn(…, "file source doesn't exist")` and
  * `return`). An installer that quietly shipped without its engine is exactly the v0.3.1 shape

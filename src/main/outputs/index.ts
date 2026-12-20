@@ -29,10 +29,10 @@ import {
 } from '../../shared/outputs/achievements'
 import type { FactionStanding, FactionsSource } from '../../shared/outputs/factions'
 import type { SpellbookSnapshot } from '../../shared/outputs/spellbook'
-import { isOwnOutputFile } from '../../shared/outputs/kinds'
 import type { OutputFileStatus, OutputKindId } from '../../shared/outputs/kinds'
 import { logWarn } from '../errorLog'
-import { outputKind, ownsOutputFile, parseOutput, type OutputParseResult } from './kinds'
+import { outputKind, parseOutput, type OutputParseResult } from './kinds'
+import { isOwnOutputFile, ownsOutputFile } from './ownership'
 import { outputStatus, type OutputCharacter } from './registry'
 
 export { findOutputFile } from './discovery'

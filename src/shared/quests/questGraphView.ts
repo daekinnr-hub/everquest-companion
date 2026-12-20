@@ -11,10 +11,17 @@ import { questSourcesLine } from './questKillSources'
 import { questTickKey, splitTickKey } from './questProgressStore'
 import { shortTitle } from './questText'
 import { questHiddenByDefault } from './questWikiDeleted'
-import type { QuestDetailIndex, QuestItemIndex, QuestProgressState } from './types'
+import { QUEST_HELD_BEFORE_RESTART } from './questNodeLog'
+import type { QuestDetailIndex, QuestItemIndex, QuestProgressState, QuestStep } from './types'
 
-/** Graph or List: the only views (the Wiki guide opens in the side panel, secondary; owner 2026-12-05). */
-export type QuestViewMode = 'graph' | 'list'
+/** Graph, List or Tree: the only views (the Wiki guide opens in the side panel, secondary; owner 2026-12-05). The List
+ *  is the steps in the order you do them, first step at the top; the Tree is the indented tree from the reward down,
+ *  the List view until 2026-12-17 (issue #40, TobyCatVA: "the checklist is backwards, with the end at the top and the
+ *  start at the bottom"; owner's reply: "I'll move the LIST format to the TREE tab, and have the LIST just be a list of
+ *  steps (in order)"). A page state saved as `list` before then now opens the new List. */
+export type QuestViewMode = 'graph' | 'list' | 'tree'
+
+const VIEW_MODES: readonly QuestViewMode[] = ['graph', 'list', 'tree']
 
 /** Below this the graph is not offered (a phone); below the narrow width the list is the default. */
 export const QUEST_PHONE_WIDTH = 600
@@ -23,6 +30,8 @@ export const QUEST_NARROW_WIDTH = 900
 /** The section's own part of the page state, which Back / Forward restores. */
 export interface QuestGraphPageState {
   open: Record<string, boolean>
+  /** quest boxes shut by hand under "Expand earlier quests" (questEarlier.ts) */
+  shut: Record<string, boolean>
   /** absent = the width decides */
   mode?: QuestViewMode
   zones: boolean
@@ -38,21 +47,15 @@ function readOpen(raw: unknown): Record<string, boolean> {
 
 /** The page state read back: anything malformed is the default. */
 export function readQuestGraphState(ps: Readonly<Record<string, unknown>>): QuestGraphPageState {
-  const mode = ps.mode === 'graph' || ps.mode === 'list' ? ps.mode : undefined
-  return { open: readOpen(ps.open), zones: ps.zones === true, ...(mode === undefined ? {} : { mode }) }
+  const mode = VIEW_MODES.find((m) => m === ps.mode)
+  return { open: readOpen(ps.open), shut: readOpen(ps.shut), zones: ps.zones === true, ...(mode === undefined ? {} : { mode }) }
 }
 
-/** `open` with one node folded open or shut (shut nodes leave no key behind). */
-export function toggledOpen(open: Readonly<Record<string, boolean>>, key: string): Record<string, boolean> {
-  const next = Object.fromEntries(Object.entries(open).filter(([k]) => k !== key))
-  if (!open[key]) next[key] = true
-  return next
-}
-
-/** The view a width shows: the saved pick, else list when narrow; only the list on a phone. 0 = not measured yet. */
+/** The view a width shows: the saved pick, else list when narrow; no graph on a phone (the List, or the Tree when
+ *  picked). 0 = not measured yet. */
 export function questViewMode(saved: QuestViewMode | undefined, width: number): { mode: QuestViewMode; graphAllowed: boolean } {
   const w = width > 0 ? width : QUEST_NARROW_WIDTH
-  if (w < QUEST_PHONE_WIDTH) return { mode: 'list', graphAllowed: false }
+  if (w < QUEST_PHONE_WIDTH) return { mode: saved === 'tree' ? 'tree' : 'list', graphAllowed: false }
   return { mode: saved ?? (w < QUEST_NARROW_WIDTH ? 'list' : 'graph'), graphAllowed: true }
 }
 
@@ -63,39 +66,83 @@ export function questStepCount(g: QuestGraph): { done: number; total: number } {
   return { done: g.nodes.filter((n) => !OPEN_STATES.has(n.state)).length, total: g.nodes.length }
 }
 
-/** A quest counts as done when every one of its roots is (an armour set: every piece). */
+/** A quest counts as done when every one of its roots is (an armour set: every piece); a list of options, when any is. */
 export function questDone(g: QuestGraph, page: string): boolean {
   const keys = g.questRootKeys[page] ?? []
-  return keys.length > 0 && keys.every((k) => {
+  const closed = (k: string): boolean => {
     const n = g.byKey.get(k)
     return n !== undefined && !OPEN_STATES.has(n.state)
-  })
+  }
+  return keys.length > 0 && (g.questOptions?.includes(page) === true ? keys.some(closed) : keys.every(closed))
 }
 
 /** One row of the indented list; a node already listed shows again only as "(shown above)". */
 export interface QuestTreeItem {
   key: string
   repeat: boolean
-  /** how far the row is indented: an only child stays level with its parent, at most QUEST_TREE_MAX_LEVEL */
+  /** how far the row is indented: one level under its parent, an only child too, at most QUEST_TREE_MAX_LEVEL */
   level: number
   kids: QuestTreeItem[]
 }
 
-/** The deepest indent the list uses (a phone shows the list only, so depth must not run off it). */
-export const QUEST_TREE_MAX_LEVEL = 6
+/** The deepest indent the list (and the overlay's tree) uses: 10 (owner, 2026-12-07: "let it go as deep as 10
+ *  levels"; it was 6). A phone shows the list only, so each level's indent shrinks with the width
+ *  (QuestStepList.tsx `listIndent`). Measured 2026-12-07: 11 of 913 trees run deeper, 144 rows sit level at 10. */
+export const QUEST_TREE_MAX_LEVEL = 10
 
 /** The graph as an indented tree from its roots (or from `starts`: one quest's root keys, for the
  *  overlay's per-quest tree), each node expanded once; pass one `shown` set across several calls so a
- *  step two quests share is expanded under the first and a "(shown above)" repeat under the next. */
+ *  step two quests share is expanded under the first and a "(shown above)" repeat under the next.
+ *  Every kid sits one level under the step it feeds, an only kid too (owner, 2026-12-07, on the Magician
+ *  Epic's "Talk to Rykas" listed level with "Give to Jahsohn Aksot": "Token of Mastery comes from Rykas and
+ *  has to be turned in to Jahsohn Aksot. So one of them is dependent on the other, and the tree structure
+ *  shows that dependency"). Until then an only child stayed level with its parent, so a chain read as a
+ *  list of siblings. */
 export function questTree(g: Pick<QuestGraph, 'byKey' | 'roots'>, starts: readonly string[] = g.roots, shown = new Set<string>()): QuestTreeItem[] {
   const visit = (key: string, level: number): QuestTreeItem => {
     if (shown.has(key)) return { key, repeat: true, level, kids: [] }
     shown.add(key)
     const kids = g.byKey.get(key)?.kids ?? []
-    const next = kids.length > 1 ? Math.min(QUEST_TREE_MAX_LEVEL, level + 1) : level
+    const next = Math.min(QUEST_TREE_MAX_LEVEL, level + 1)
     return { key, repeat: false, level, kids: kids.map((k) => visit(k, next)) }
   }
-  return starts.map((k) => visit(k, 0))
+  return piecesInPageOrder(starts).map((k) => visit(k, 0))
+}
+
+/** The List view's order (issue #40, 2026-12-17: "have the LIST just be a list of steps (in order)"): the Tree walked
+ *  kids first, so the steps that feed a step come before it and each quest's final hand-in comes last, the way a
+ *  wiki checklist reads. Each step once, where the Tree expands it (its "(shown above)" repeats are dropped), so a
+ *  step two quests share sits before the first step that needs it. The overlay's Next sort reads in the same doing
+ *  order (questOverlayTree.ts). */
+export function questStepOrder(g: Pick<QuestGraph, 'byKey' | 'roots'>): string[] {
+  const out: string[] = []
+  const walk = (it: QuestTreeItem): void => {
+    if (it.repeat) return
+    for (const kid of it.kids) walk(kid)
+    if (g.byKey.has(it.key)) out.push(it.key)
+  }
+  for (const it of questTree(g)) walk(it)
+  return out
+}
+
+/** An armour set's main root (`r:<page>`) is its LAST piece, walked first, so the graph lists it before the others
+ *  (`r:<page>#<item>`, page order). The list puts it after its last piece, so the set reads in page order (bug hunt
+ *  2026-12-11: Shadowknight Thurgadin Armor listed the Boots first). The graph's `roots` keep their order: questLayout.ts
+ *  anchors the "used by" arrows on `roots[0]`. A wiki title holds no '#', so the prefix is that page's own. */
+function piecesInPageOrder(starts: readonly string[]): readonly string[] {
+  const out = [...starts]
+  for (const main of starts) {
+    if (!main.startsWith('r:') || main.includes('#')) continue
+    const at = out.indexOf(main)
+    let last = -1
+    out.forEach((k, i) => {
+      if (k.startsWith(main + '#')) last = i
+    })
+    if (last <= at) continue
+    out.splice(at, 1)
+    out.splice(last, 0, main)
+  }
+  return out
 }
 
 const QUEST_USED_BY_MAX = 5
@@ -108,21 +155,58 @@ export function questUsedBy(quest: QuestEntry, items: QuestItemIndex, quests: re
   return usedByUpTo({ quest, items, quests, details, max: QUEST_USED_BY_MAX })
 }
 
-/** Every quest page that needs this quest's reward, by the same rule, uncapped: the next-in-chain list
- *  (questNextChain.ts) shows five per quest itself, then "+N more". */
-export function questUsedByAll(quest: QuestEntry, items: QuestItemIndex, quests: readonly QuestEntry[], details: QuestDetailIndex = {}): string[] {
-  return usedByUpTo({ quest, items, quests, details, max: Number.POSITIVE_INFINITY })
+/** Every quest page that takes in what this quest ends in (`rewards`: questFinalReward.ts, else every reward its page
+ *  lists), uncapped: the next-in-chain list (questNextChain.ts) shows five per quest itself, then "+N more". A page that
+ *  only names the item takes nothing in (`questTakesIn`). */
+export function questUsedByAll(quest: QuestEntry, x: { items: QuestItemIndex; quests: readonly QuestEntry[]; details?: QuestDetailIndex; rewards?: readonly string[] }): string[] {
+  return usedByUpTo({ ...x, quest, details: x.details ?? {}, max: Number.POSITIVE_INFINITY, takesIn: true })
 }
 
-function usedByUpTo(x: { quest: QuestEntry; items: QuestItemIndex; quests: readonly QuestEntry[]; details: QuestDetailIndex; max: number }): string[] {
+/** Quest page `d` takes `item` in: a step hands it over or needs it, the page's hand-ins list it, or a step that does not
+ *  give it names it ("combine 4 Crystallized Sulfur", "the item from The Regurgitonic quest"). A page with neither steps
+ *  nor hand-ins is taken at its item list (true). A page that only mentions it elsewhere sends nobody for it, nor does one
+ *  whose own steps get it under a longer name ("Torn Parchment (Letter to Hyrill Pon)"). */
+export function questTakesIn(d: QuestDetailIndex[string] | undefined, item: string): boolean {
+  const key = plainName(item)
+  const { steps = [], handIns = [], mentioned = [] } = d ?? {}
+  if (steps.length === 0 && handIns.length === 0) return !mentioned.some((m) => plainName(m) === key)
+  const taken = [...handIns, ...steps.flatMap((s) => [...(s.gives ?? []), ...(s.needs ?? []), ...(s.carry ?? []).map((i) => ({ item: i }))])]
+  const gets = steps.map((s) => ({ text: plainName(s.text), items: (s.receives ?? []).map(plainName) }))
+  if (gets.some((s) => s.items.some((r) => r.startsWith(key + ' (')))) return false
+  return taken.some((g) => plainName(g.item) === key) || gets.some((s) => s.text.includes(key) && !s.items.includes(key))
+}
+
+const noArticle = (s: string | undefined): string => (s ?? '').toLowerCase().replace(/^(?:an?|the) /, '')
+
+/** The steps of a page that give the item. */
+const gettingOf = (d: QuestDetailIndex[string] | undefined, item: string): QuestStep[] => (d?.steps ?? []).filter((s) => (s.receives ?? []).some((r) => plainName(r) === plainName(item)))
+
+/**
+ * Quest page `to` takes another item of the same name: its own step gets it from the mob our record names as the item's
+ * only source, and quest `from` is handed its own by a person who is not it (the Torn Parchment Sornita Eltern gives in
+ * Shakey's Head is not Ronn Castekin's, which Merona's Brother brings home).
+ */
+function questOtherItem(from: QuestDetailIndex[string] | undefined, to: QuestDetailIndex[string] | undefined, item: string, info: QuestItemIndex[string] | undefined): boolean {
+  const known = new Set((info?.sources ?? []).map((s) => (s.kind === 'dropped' ? noArticle(s.from) : '')))
+  if (known.size === 0 || known.has('')) return false
+  const mine = gettingOf(from, item)
+  return mine.length > 0 && mine.every((s) => (s.kind === 'give' || s.kind === 'talk') && !known.has(noArticle(s.npc))) && gettingOf(to, item).some((s) => known.has(noArticle(s.npc)))
+}
+
+/** An item's name as the pages and the held counts spell it alike: "Crow's Special Brew" is the Crows Special Brew Gharin
+ *  takes. */
+const plainName = (s: string): string => s.toLowerCase().replace(/['`]/g, '')
+
+function usedByUpTo(x: { quest: QuestEntry; items: QuestItemIndex; quests: readonly QuestEntry[]; details: QuestDetailIndex; max: number; rewards?: readonly string[]; takesIn?: boolean }): string[] {
   const out: string[] = []
   const add = (page: string): void => {
     if (page !== x.quest.page && !out.includes(page) && out.length < x.max && !questHiddenByDefault(x.details[page])) out.push(page)
   }
   const needing = (name: string): string[] => x.quests.filter((q) => (q.requiredItems ?? []).some((i) => i.toLowerCase() === name)).map((q) => q.page)
-  for (const r of x.quest.rewards ?? []) {
-    const listed = x.items[r.name]?.usedBy
-    ;(listed?.length ? listed : needing(r.name.toLowerCase())).forEach(add)
+  for (const name of x.rewards ?? (x.quest.rewards ?? []).map((r) => r.name)) {
+    const listed = x.items[name]?.usedBy
+    const users = listed?.length ? listed : needing(name.toLowerCase())
+    users.filter((page) => x.takesIn !== true || (questTakesIn(x.details[page], name) && !questOtherItem(x.details[x.quest.page], x.details[page], name, x.items[name]))).forEach(add)
   }
   return out
 }
@@ -152,12 +236,14 @@ export function planDots(qs: readonly string[], plan: readonly string[] | undefi
  * folded recipe holds it (`recipeTicks`).
  */
 export function questOldSteps(progress: QuestProgressState, g: QuestGraph, pages: readonly string[]): string[] {
+  // a tick on a way not shown, or on a step the page calls optional, is kept and is no old step (questGraphTrim.ts)
+  if (g.full !== undefined) return questOldSteps(progress, g.full, pages)
   // a combined node holds the ticks of the item nodes split mode draws (questYieldSplit.ts): none is an Old step
   const combined = g.nodes.flatMap((n) => n.qs.flatMap((p) => (n.tickWith ?? []).map((k) => questTickKey(p, k))))
   const standIns = new Set([...g.nodes.flatMap((n) => n.alsoTicks ?? []), ...combined])
   return Object.keys(progress.ticks).filter((tick) => {
     const { page, key } = splitTickKey(tick)
-    if (page === undefined || !pages.includes(page) || standIns.has(tick) || g.recipeTicks?.has(tick) === true) return false
+    if (page === undefined || !pages.includes(page) || key.startsWith('w:') || standIns.has(tick) || g.recipeTicks?.has(tick) === true) return false
     return !(g.byKey.get(key)?.qs.includes(page) ?? false)
   })
 }
@@ -256,6 +342,20 @@ export function scrollToShow(f: ScrollFit, gap = 12): number {
   return f.scrollLeft
 }
 
+type Placed = Pick<QuestLayout, 'nodes' | 'byKey'>
+
+/** How far the pane and the page must scroll so a step keeps its place from one layout to the next: the step `held` (both
+ *  ways), else the one whose middle is nearest `middle` (across only). Nothing in both layouts: no move. */
+export function questKeepPlace(was: Placed, now: Placed, at: { held?: string | undefined; middle: number }): { dx: number; dy: number } {
+  const shared = was.nodes.filter((n) => now.byKey.has(n.key))
+  const off = (n: { x: number; w: number }): number => Math.abs(n.x + n.w / 2 - at.middle)
+  const held = shared.find((n) => n.key === at.held)
+  const anchor = held ?? shared.reduce<(typeof shared)[number] | undefined>((b, n) => (b === undefined || off(n) < off(b) ? n : b), undefined)
+  const to = anchor === undefined ? undefined : now.byKey.get(anchor.key)
+  if (anchor === undefined || to === undefined) return { dx: 0, dy: 0 }
+  return { dx: to.x - anchor.x, dy: held === undefined ? 0 : to.y - anchor.y }
+}
+
 /** Node keys in reading order for the keyboard: do-first column first, top to bottom. */
 export function questTabOrder(lay: QuestLayout): string[] {
   return [...lay.nodes].sort((a, b) => a.col - b.col || a.row - b.row).map((n) => n.key)
@@ -283,12 +383,17 @@ export function questNodeName(n: Pick<QuestGraphNode, 'lines' | 'state' | 'more'
 
 /** A node's hover text: its three lines in full, the page's own line when the name was cut, and who drops a kill's
  *  item (capped as the side panel lists them: questKillSources.ts). */
-export function questNodeTitle(n: Pick<QuestGraphNode, 'lines' | 'text'> & Partial<GateNameNode> & Partial<Pick<QuestGraphNode, 'sources'>>): string {
-  const lines = n.lines.filter((s) => s !== '')
+export function questNodeTitle(
+  n: Pick<QuestGraphNode, 'lines' | 'text'> & Partial<GateNameNode> & Partial<Pick<QuestGraphNode, 'sources' | 'sourceWords' | 'evidence'>>
+): string {
+  // a get step's source line says it in words on the hover: "Dropped by X and 123 other mobs", not "X · 123 more"
+  const shown = n.sourceWords === undefined ? n.lines : [n.lines[0], n.lines[1], n.sourceWords]
+  const lines = shown.filter((s) => s !== '')
   const full = n.text !== undefined && !lines.some((l) => l.startsWith(n.text ?? '')) ? [n.text] : []
   const from = questGateNameWords(n)
   const drops = questSourcesLine(n.sources)
-  return [...lines, ...full, ...(from === undefined ? [] : [from]), ...(drops === undefined ? [] : [drops])].join('\n')
+  const restart = n.evidence?.heldBeforeRestart === true ? [QUEST_HELD_BEFORE_RESTART] : []
+  return [...lines, ...full, ...(from === undefined ? [] : [from]), ...(drops === undefined ? [] : [drops]), ...restart].join('\n')
 }
 
 type GateNameNode = Pick<QuestGraphNode, 'kind' | 'faction' | 'factionFrom' | 'factionNpc'>

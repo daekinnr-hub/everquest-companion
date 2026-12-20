@@ -44,6 +44,7 @@ import { sourceItemKey } from '../../../../shared/itemSources'
 // The article rule is SHARED with the Recommended tab (shared/mobNames.ts): one fold, so the two
 // surfaces cannot disagree about what a common is.
 import { isCommonMob } from '../../../../shared/mobNames'
+import { lookupView, mobHidden, onScreenView, type EraAsk } from '../../../../shared/eraView'
 import { mobCountsInEra } from '../../../../shared/zoneLevels'
 import { mobsInZone } from '../mobs/mobZone'
 import { mapFromLoc } from './mapGeometry'
@@ -153,28 +154,70 @@ export function mobRows(
   zoneRaw: string,
   catalog: MobEntry[],
   wished: ReadonlySet<string> = NO_WISHES,
-  eraOnly = true
+  ask: EraAsk = true
 ): MobPaneRow[] {
-  return mobsInZone(
-    zoneRaw,
-    catalog,
-    (m) => mobCountsInEra(m, eraOnly) && (!isCommonMob(m.name) || wishedDrops(m, wished).length > 0)
-  )
-    .map((m) => {
-      const zoneCount = m.zones?.length ?? 0
-      const ambiguous = zoneCount > 1
-      return {
-        kind: 'mob' as const,
-        id: m.page,
-        name: m.name,
-        ...(m.level === undefined ? {} : { level: m.level }),
-        pins: ambiguous ? [] : mobPins(m),
-        zoneCount,
-        unattributable: ambiguous && (m.loc?.length ?? 0) > 0,
-        entry: m,
-        searchKey: `${m.name} ${m.level ?? ''}`.toLowerCase()
-      }
-    })
+  return paneMobRows(zoneRaw, catalog, { wished, era: ask })
+}
+
+/** What the pane's mob list takes: the wish list's keys, the era choice, and the "Hide unnamed" switch, off. */
+export interface PaneGate {
+  wished?: ReadonlySet<string>
+  era?: EraAsk
+  /** List the "a"/"an" commons too ("Hide unnamed" off, owner 2026-12-15: nothing hidden without a way back). */
+  commons?: boolean
+}
+
+/** Does the article rule keep this mob: a named one, a common that drops a wished item, or every mob with it off. */
+function articleKeeps(m: MobEntry, gate: PaneGate): boolean {
+  return gate.commons === true || !isCommonMob(m.name) || wishedDrops(m, gate.wished ?? NO_WISHES).length > 0
+}
+
+/** `mobRows` with the whole gate: the pane's list, the commons too when `gate.commons`. */
+export function paneMobRows(zoneRaw: string, catalog: MobEntry[], gate: PaneGate = {}): MobPaneRow[] {
+  const era = onScreenView(zoneRaw, gate.era ?? true)
+  return mobsInZone(zoneRaw, catalog, (m) => mobCountsInEra(m, era) && articleKeeps(m, gate)).map(paneRow)
+}
+
+/**
+ * The zone's mobs each pane rule keeps off the list, alone (owner, 2026-12-15: "we need to make sure nothing is ever
+ * hidden if we don't have a filter to bring it back"): `commons` the article rule ("N hidden: unnamed"), `notOut` the
+ * Current era switch ("not out yet"), `releases` the Era menu's unticked releases. A mob the article rule and an era
+ * rule both drop is in neither era list's count; one of an unticked release that is not out yet is the release's.
+ */
+export interface PaneHiddenRows {
+  commons: MobPaneRow[]
+  notOut: MobPaneRow[]
+  releases: MobPaneRow[]
+}
+
+export function paneHiddenRows(zoneRaw: string, catalog: MobEntry[], gate: PaneGate = {}): PaneHiddenRows {
+  const era = onScreenView(zoneRaw, gate.era ?? true)
+  const lookup = lookupView(era)
+  const out: PaneHiddenRows = { commons: [], notOut: [], releases: [] }
+  for (const m of mobsInZone(zoneRaw, catalog)) {
+    const kept = articleKeeps(m, gate)
+    if (mobCountsInEra(m, era)) {
+      if (!kept) out.commons.push(paneRow(m))
+    } else if (kept) (mobHidden(m, lookup) ? out.releases : out.notOut).push(paneRow(m))
+  }
+  return out
+}
+
+/** One catalog row as a pane row: pinned unless its page names several zones. */
+function paneRow(m: MobEntry): MobPaneRow {
+  const zoneCount = m.zones?.length ?? 0
+  const ambiguous = zoneCount > 1
+  return {
+    kind: 'mob' as const,
+    id: m.page,
+    name: m.name,
+    ...(m.level === undefined ? {} : { level: m.level }),
+    pins: ambiguous ? [] : mobPins(m),
+    zoneCount,
+    unattributable: ambiguous && (m.loc?.length ?? 0) > 0,
+    entry: m,
+    searchKey: `${m.name} ${m.level ?? ''}`.toLowerCase()
+  }
 }
 
 /**
@@ -226,7 +269,7 @@ export function labelRows(points: readonly MapPoint[]): LabelPaneRow[] {
  * what is on screen and keeps its order — the sort is "lowest level first", which is the reason
  * to read the list at all, and a relevance re-rank would destroy it on every keystroke.
  */
-export function filterPaneRows<T extends MapPaneRow>(rows: readonly T[], query: string): T[] {
+export function filterPaneRows<T extends Pick<MapPaneRow, 'searchKey'>>(rows: readonly T[], query: string): T[] {
   const words = query
     .trim()
     .toLowerCase()

@@ -64,11 +64,17 @@ import { useMetVersion } from '../../lib/useMetInLog'
 import { MobEraChip } from '../planner/PlannerChips'
 import { MobPage } from './MobPage'
 import { RecentlyConsidered } from './RecentlyConsidered'
-import { MOB_CATALOG, searchMobs } from './mobSearch'
-import { rosterInZone } from './mobZone'
+import { MOB_CATALOG, searchLeftOut, searchMobs, type MobHit } from './mobSearch'
+import { rosterInZone, rosterNotOutYet, rosterUnticked } from './mobZone'
+import { useRosterEra } from './useRosterEra'
+import { HiddenByFiltersNote } from '../../components/HiddenByFiltersNote'
 import type { MobTarget } from './mobTarget'
+import type { MapFocus } from '../maps/mapFocus'
 import { GameCommand } from '../../lib/GameCommand'
 import { ClearFilters } from '../../lib/ClearFilters'
+import { useEraShowAll, useEraView } from '../../lib/useEraFilter'
+import { EraFilterChip } from '../../components/EraFilterChip'
+import { mobHidden, zoneHiddenHere } from '@shared/eraView'
 
 /**
  * The kills module: per-mob WHOLESALE replace plus the shape guard (shared/kills.ts) — a delta
@@ -184,6 +190,13 @@ const MobResultRow = memo(function MobResultRow({
   )
 })
 
+/** Why the roster is empty: the zone's release is unticked, every mob is not out yet, or the catalog has none. */
+function emptyRosterText(zone: string, leftOut: boolean, notOut: number, unticked = 0): string {
+  if (leftOut) return `${zone} is hidden by the Era filter above.`
+  if (unticked > 0) return `The Era filter above hides every mob the catalog lists for ${zone}.`
+  return notOut > 0 ? `Every mob the catalog lists for ${zone} is not out yet.` : `The catalog lists no mobs for ${zone}.`
+}
+
 /**
  * IN <ZONE> — the roster of the place you are standing in, lowest level first.
  *
@@ -204,12 +217,21 @@ const MobResultRow = memo(function MobResultRow({
  */
 function ZoneRoster({
   zone,
+  leftOut,
+  notOut,
+  unticked,
   rows,
   kills,
   onOpen,
   met
 }: {
   zone: string
+  /** the Era menu leaves this zone's release out, which is why the roster is empty */
+  leftOut: boolean
+  /** The mobs left out only because they are not out yet, and the switch that lists them (useRosterEra). */
+  notOut: { count: number; onShow: () => void }
+  /** The mobs of a release the Era menu unticks (rosterUnticked), and Show: every release ticked (useEraShowAll). */
+  unticked: { count: number; onShow: () => void }
   rows: MobEntry[]
   kills: KillMap
   onOpen: (t: MobTarget) => void
@@ -235,7 +257,9 @@ function ZoneRoster({
           <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
             - {rows.length} in the catalog
           </Typography>
-        )}
+        )}{' '}
+        <HiddenByFiltersNote count={notOut.count} reason="not out yet" onShow={notOut.onShow} testId="mobs-roster-not-out-hidden" dot={rows.length > 0} title="Show lists them (the Era chip's not out yet row)" />{' '}
+        <HiddenByFiltersNote count={unticked.count} reason="unticked releases" onShow={unticked.onShow} testId="mobs-roster-era-hidden" dot={rows.length + notOut.count > 0} title="Show ticks every release in the Era chip" />
       </Typography>
       {rows.length > 0 ? (
         <Box ref={scrollRef} sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
@@ -253,7 +277,39 @@ function ZoneRoster({
           variant="body2"
           sx={{ color: 'text.disabled', p: 1 }}
         >
-          The catalog lists no mobs for {zone}.
+          {emptyRosterText(zone, leftOut, notOut.count, unticked.count)}
+        </Typography>
+      )}
+    </Paper>
+  )
+}
+
+/** The search's hits, the count of matches the Era menu leaves off, and the empty answer. */
+function SearchResults({ query, hits, leftOut, onShowAll, row }: {
+  query: string
+  hits: MobHit[]
+  /** matches of a release unticked in the Era menu (searchLeftOut) */
+  leftOut: number
+  onShowAll: () => void
+  row: { kills: KillMap; onOpen: (t: MobTarget) => void; met: number; onOpenMapZone?: (zone: ZoneShort) => void }
+}): JSX.Element {
+  return (
+    <Paper variant="outlined" sx={{ p: 1, flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
+      {hits.length > 0 ? (
+        <>
+          <Stack direction="row" spacing={0.5} sx={{ px: 0.75, alignItems: 'baseline' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              {hits.length} of {MOB_CATALOG.length} mobs
+            </Typography>
+            <HiddenByFiltersNote count={leftOut} reason="unticked releases" onShow={onShowAll} testId="mobs-search-era-hidden" dot title="Show ticks every release in the Era chip" />
+          </Stack>
+          {hits.map((h) => (
+            <MobResultRow key={h.entry.page} entry={h.entry} kills={row.kills} onOpen={row.onOpen} met={row.met} onOpenMapZone={row.onOpenMapZone} />
+          ))}
+        </>
+      ) : (
+        <Typography variant="body2" sx={{ color: 'text.disabled', p: 1 }}>
+          {leftOut > 0 ? `${leftOut === 1 ? '1 mob matches' : `${String(leftOut)} mobs match`} “${query.trim()}”, hidden by the Era filter above.` : `No mob in the catalog matches “${query.trim()}”.`}
         </Typography>
       )}
     </Paper>
@@ -307,7 +363,9 @@ function MobDrill({
   nav,
   onClose,
   onOpenLoot,
-  onOpenMapZone
+  onOpenMapZone,
+  onOpenMapAt,
+  onOpenMob
 }: {
   target: MobTarget
   kills: KillMap
@@ -317,6 +375,10 @@ function MobDrill({
   onOpenLoot?: (item: string) => void
   /** the page's zone line's route to the Maps tab — MobPage passes it through the same way */
   onOpenMapZone?: (zone: ZoneShort) => void
+  /** the page's "Show on map ›": the Zone map with the mob's pin ringed */
+  onOpenMapAt?: ((focus: MapFocus) => void) | undefined
+  /** a placeholder link on the page's spawn line: that mob's page, in this drill */
+  onOpenMob: (t: MobTarget) => void
 }): JSX.Element {
   // ONE expression, read by TWO things (JOS-201): the button below, and the mouse's Back button,
   // which registers it for as long as this page is on screen. The browse surface behind it
@@ -341,6 +403,8 @@ function MobDrill({
           kills={kills}
           onOpenLoot={onOpenLoot}
           onOpenMapZone={onOpenMapZone}
+          onOpenMapAt={onOpenMapAt}
+          onOpenMob={onOpenMob}
         />
       </Box>
     </Stack>
@@ -379,7 +443,8 @@ export default function MobsView({
   onTargetConsumed,
   nav,
   onOpenLoot,
-  onOpenMapZone
+  onOpenMapZone,
+  onOpenMapAt
 }: {
   target?: MobTarget | null
   targetNonce?: number
@@ -393,6 +458,8 @@ export default function MobsView({
   onOpenLoot?: (item: string) => void
   /** The page's zone line's route to the Maps tab — App's `openMapZone`, same posture. */
   onOpenMapZone?: (zone: ZoneShort) => void
+  /** The page's "Show on map ›" to the mob's pin — App's `openMapAt`, same posture. */
+  onOpenMapAt?: (focus: MapFocus) => void
 }): JSX.Element {
   const [query, setQuery] = useFilterState('mobs', 'query', '')
   const deferred = useDeferredValue(query)
@@ -420,7 +487,15 @@ export default function MobsView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetNonce])
 
-  const hits = useMemo(() => searchMobs(deferred), [deferred])
+  // The tab's Era menu. A search is a lookup, so it lists what is not out yet (chipped) and drops only
+  // the releases unticked here; the roster offers, so it asks the current era too, while its switch is on
+  // (useRosterEra, the chip's "Also show what is not out yet" row).
+  const [rosterEraOnly, setRosterEraOnly] = useRosterEra()
+  const era = useEraView('mobs', true)
+  const offered = useEraView('mobs', !rosterEraOnly)
+  const showAllEras = useEraShowAll('mobs')
+  const hits = useMemo(() => searchMobs(deferred, undefined, (m) => !mobHidden(m, era)), [deferred, era])
+  const leftOut = useMemo(() => searchLeftOut(deferred, era), [deferred, era])
   const searching = deferred.trim().length > 0
   // A filter over 7,866 rows — cheap (render-bound, AGENTS.md "Search"), but it only changes
   // when you zone, so memoize on the zone string.
@@ -429,8 +504,16 @@ export default function MobsView({
   const met = useMetVersion()
   const zoneRows = useMemo(() => {
     void met
-    return zone ? rosterInZone(zone, MOB_CATALOG) : []
-  }, [zone, met])
+    return zone ? rosterInZone(zone, MOB_CATALOG, offered) : []
+  }, [zone, met, offered])
+  const notOut = useMemo(() => {
+    void met
+    return { count: zone ? rosterNotOutYet(zone, MOB_CATALOG, offered) : 0, onShow: () => setRosterEraOnly(false) }
+  }, [zone, met, offered, setRosterEraOnly])
+  const unticked = useMemo(() => {
+    void met
+    return { count: zone ? rosterUnticked(zone, MOB_CATALOG, offered) : 0, onShow: showAllEras }
+  }, [zone, met, offered, showAllEras])
 
   if (drill)
     return (
@@ -441,6 +524,8 @@ export default function MobsView({
         onClose={() => setDrill(null)}
         onOpenLoot={onOpenLoot}
         onOpenMapZone={onOpenMapZone}
+        onOpenMapAt={onOpenMapAt}
+        onOpenMob={setDrill}
       />
     )
 
@@ -456,26 +541,11 @@ export default function MobsView({
           sx={{ maxWidth: 420, flexGrow: 1 }}
         />
         <ClearFilters view="mobs" />
+        <EraFilterChip tab="mobs" later={!rosterEraOnly} onLater={(later) => setRosterEraOnly(!later)} />
       </Stack>
 
       {searching ? (
-        <Paper variant="outlined" sx={{ p: 1, flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-          {hits.length > 0 ? (
-            <>
-              <Typography variant="caption" sx={{ color: 'text.secondary', px: 0.75 }}>
-                {hits.length} of {MOB_CATALOG.length} mobs
-              </Typography>
-              {hits.map((h) => (
-                <MobResultRow key={h.entry.page} entry={h.entry} kills={kills} onOpen={openNative} met={met}
-                  onOpenMapZone={onOpenMapZone} />
-              ))}
-            </>
-          ) : (
-            <Typography variant="body2" sx={{ color: 'text.disabled', p: 1 }}>
-              No mob in the catalog matches “{deferred.trim()}”.
-            </Typography>
-          )}
-        </Paper>
+        <SearchResults query={deferred} hits={hits} leftOut={leftOut} onShowAll={showAllEras} row={{ kills, onOpen: openNative, met, onOpenMapZone }} />
       ) : (
         // BROWSE = where you are, then what you were just sizing up. The roster leads and takes
         // the leftover height; the con strip keeps its own bounded height below it. With no zone
@@ -490,7 +560,7 @@ export default function MobsView({
         <>
           {zone ? (
             <>
-              <ZoneRoster zone={zone} rows={zoneRows} kills={kills} onOpen={openNative} met={met} />
+              <ZoneRoster zone={zone} leftOut={zoneHiddenHere(zone, offered)} notOut={notOut} unticked={unticked} rows={zoneRows} kills={kills} onOpen={openNative} met={met} />
               {zoneRows.length === 0 ? (
                 <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                   <RecentlyConsidered rows={considered} onOpen={openNative} />

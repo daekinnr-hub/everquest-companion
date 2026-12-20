@@ -135,6 +135,7 @@ function isKnowledge(message: ClientMessage): message is KnowledgeMessage {
 }
 
 function describeKnowledge(message: KnowledgeMessage): string {
+  if (message.op === 'knowledge.trade') return `${message.op}#${String(message.id)} ${JSON.stringify(message.params.message)}`
   // The three lookups name a THING and the search names a STRING, which is the whole difference
   // between them and the reason `total` exists on only one of the two answers.
   const what =
@@ -226,6 +227,9 @@ function describeCore(
     // already holds. A mark's whole point is the caller's clock; this one's is the caller's ROW.
     case 'respawn.confirmSighting':
       return `confirm#${String(message.id)} ${message.params.rowId}`
+    // A read of the learned rows; the watch list is not part of it.
+    case 'respawn.history':
+      return `respawn history#${String(message.id)} of ${String(message.params.keys.length)} mob(s)`
     default: {
       const unreachable: never = message
       throw new Error(`unhandled client message ${JSON.stringify(unreachable)}`)

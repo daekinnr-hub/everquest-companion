@@ -15,10 +15,11 @@ import { questWikitext, readQuestPackInputs } from '../scripts/sources/questPack
 import { rulesHash } from '../scripts/sources/questReviewCompare'
 import { QUEST_WIKI_DELETED_DEFAULT, questHiddenByDefault } from '../src/shared/quests/questWikiDeleted'
 import { readQuestReviews } from '../scripts/sources/questReviewStore'
+import { packQuestObservations } from '../scripts/sources/questObservations'
 import { hydrateQuestPack } from '../src/shared/quests/questPackCodec'
 import { stepIdsOf } from '../src/shared/quests/questStepId'
 import type { QuestDetail, QuestStep, QuestStepKind } from '../src/shared/quests/types'
-import { zoneEntryFor } from '../src/shared/zones'
+import { zoneDisplayName, zoneEntryFor } from '../src/shared/zones'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const committed = (file: string): string => readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/g, '\n')
@@ -27,6 +28,8 @@ const inputs = readQuestPackInputs(ROOT)
 const where = JSON.parse(committed(ITEM_WHERE_FILE)) as ItemWhereFile
 // As build-quest-pack.mts builds it: the stored review overrides applied over the rules.
 const pack = buildQuestPack(inputs, where, readQuestReviews(ROOT))
+// and the owner's observations store (scripts/sources/quest-observations/)
+packQuestObservations(pack.details, ROOT)
 // The rules alone, with no override: what the parser itself reads (the corpus floors on stepsFrom).
 const rulesPack = buildQuestPack(inputs, where)
 
@@ -149,7 +152,7 @@ test("a step is with one NPC, a kill names who dies, a zone is the app's own nam
       assert.ok(!/,\s/.test(s.npc ?? ''), `${page}: step NPC ${s.npc ?? ''} is a list of names`)
       if (s.kind === 'kill') assert.ok(s.npc !== undefined, `${page}: a kill step names nobody`)
       const zone = zoneEntryFor(s.zone)
-      if (zone) assert.equal(s.zone, zone.name, `${page}: zone ${s.zone ?? ''}`)
+      if (zone) assert.equal(s.zone, zoneDisplayName(zone, s.zone), `${page}: zone ${s.zone ?? ''}`)
     }
     if (d.stepsPartial) assert.equal(d.stepsFrom, 'walkthrough', `${page}: stepsPartial`)
   }
@@ -159,7 +162,11 @@ test('the three files stay inside their size budget', () => {
   const bytes = Object.values(PACK_FILES).map((f) => Buffer.byteLength(committed(f)))
   // The slim files: 2,503,642 bytes on 2026-12-02 by the rules alone; 3,174,092 after the first full AI review
   // (435 overrides, most adding steps where the rules read none): docs/community/audits/2026-12-02-quest-data.md, "Size".
-  assert.ok(bytes.reduce((a, b) => a + b, 0) < 3_700_000, `quest pack is ${String(bytes.reduce((a, b) => a + b, 0))} bytes`)
+  // 3,821,264 on 2026-12-08 when the row cap went per era (`capPerEra`: 1,885 rows a later release can lift, half
+  // Velious; questItems.json's packed, shipped form 356,938 -> 417,935 bytes).
+  // 3,996,824 on the trunk before the 2026-12-18 delta (4,776 pages changed, 9 overrides re-read) took it to
+  // 4,012,389: the wiki grows, so the budget moved to 4,250,000; a jump past it is still a pack-build change to look at.
+  assert.ok(bytes.reduce((a, b) => a + b, 0) < 4_250_000, `quest pack is ${String(bytes.reduce((a, b) => a + b, 0))} bytes`)
 })
 
 

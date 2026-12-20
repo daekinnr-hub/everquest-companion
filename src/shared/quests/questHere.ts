@@ -2,18 +2,21 @@
 // can add a 'zone I'm in' to the app's Quests tab"; then: a quest matches if SOMETHING it requires is in
 // the current zone). Pure. A quest has something in a zone when:
 //   starts  its start zone is there, or its giver's home zone is
-//   steps   a step's zone is there, or a step names no zone and its NPC (handed to, spoken to, killed)
-//           lives there
+//   steps   a step's zone is there, or a step names no zone (or no place: "Qeynos") and its NPC (handed to,
+//           spoken to, killed) lives there
 //   npcs    an NPC the page relates to the quest lives there (beyond those its steps already counted)
 //   items   an item it needs (a step's needs and hand-ins, the quest's required items) drops, is sold,
-//           spawns or is foraged there (an in-era source row)
+//           spawns or is foraged there (an in-era source row, in every zone its mob has: questZone.ts)
 // Zone identity is the zone table's (`zoneEntryFor`), so an alias and the full name are one zone; a name
 // the table does not know is compared as written, past case and spaces. The index is built once per data
 // load (`questZoneIndex`), so a keystroke or a zone change is a map lookup.
 
-import { zoneEntryFor } from '../zones'
+import { zoneEntryFromCatalog, zoneIsPlace } from '../zones'
 import type { QuestEntry } from '../types'
 import type { QuestDetailIndex, QuestItemIndex, QuestNpcIndex, QuestStep } from './types'
+import { questRowOutOfEra } from './questSourceEra'
+import { questSourceZones } from './questZone'
+import { questZoneList } from './questZoneWords'
 
 const identities = new Map<string, string>()
 
@@ -22,7 +25,7 @@ export function zoneIdentity(zone: string | undefined): string {
   const z = (zone ?? '').trim()
   if (z === '') return ''
   let id = identities.get(z)
-  if (id === undefined) identities.set(z, (id = (zoneEntryFor(z)?.name ?? z).toLowerCase().replace(/\s+/g, ' ')))
+  if (id === undefined) identities.set(z, (id = (zoneEntryFromCatalog(z)?.name ?? z).toLowerCase().replace(/\s+/g, ' ')))
   return id
 }
 
@@ -56,7 +59,7 @@ function npcZones(name: string | undefined, npcs: QuestNpcIndex): string[] {
 
 function itemZones(name: string, items: QuestItemIndex): Set<string> {
   const out = new Set<string>()
-  for (const s of items[name]?.sources ?? []) if (s.outOfEra !== true && s.zone !== undefined) out.add(zoneIdentity(s.zone))
+  for (const s of items[name]?.sources ?? []) if (!questRowOutOfEra(s)) for (const z of questZoneList(questSourceZones(s))) out.add(zoneIdentity(z))
   out.delete('')
   return out
 }
@@ -66,9 +69,10 @@ const neededItems = (q: QuestEntry, steps: readonly QuestStep[]): Set<string> =>
 
 type Bump = (zone: string, patch: (m: QuestHereMatch) => QuestHereMatch) => void
 
-/** A step counts where its zone is, or (no zone named) where its NPC lives. */
+/** A step counts where its zone is, or (none named, or one that is no place) where its NPC lives. */
 function stepZones(s: QuestStep, npcs: QuestNpcIndex): Set<string> {
-  return new Set(s.zone !== undefined && s.zone !== '' ? [zoneIdentity(s.zone)] : npcZones(s.npc, npcs))
+  const home = zoneIsPlace(s.zone) ? [] : npcZones(s.npc, npcs)
+  return new Set(home.length > 0 ? home : [zoneIdentity(s.zone)])
 }
 
 function addSteps(steps: readonly QuestStep[], d: QuestZoneData, bump: Bump): Set<string> {

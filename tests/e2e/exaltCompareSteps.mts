@@ -1,11 +1,11 @@
 /**
- * THE EXALTATIONS BROWSER'S DONOR HOVER (JOS-344 part 3) — the same comparison pair the Gear tab
+ * THE EXALTATIONS BROWSER'S DONOR HOVER (JOS-344 part 3) — the same comparison card the Gear tab
  * draws, on the donor NAMES, because a donor is an item and "what am I wearing there" is the same
  * question wherever you ask it.
  *
  * WHY IT IS A NEW STEP RATHER THAN MORE OF `gearCompareSteps.mts`: the CARD is the same and its
- * assertions are imported from there (one law, one instrument — `checkPairOnScreen`,
- * `openPairOn`, `closePair`). What is different is everything around it: a different surface, a
+ * assertions are imported from there (one law, one instrument — `checkCardOnScreen`,
+ * `openCardOn`, `closeCard`). What is different is everything around it: a different surface, a
  * different anchor SHAPE (a ~150px name, not a 1014px table row), a different join (`DonorRow.key`
  * → the gear index the browser did not used to fetch at all) and a different set of controls to
  * hit-test with the card up.
@@ -23,21 +23,21 @@
  *      ticket, and the anchor here is the one most likely to expose the old failure differently: a
  *      short name near the LEFT of a wide row.
  *   4. IT DOES NOT EAT THE ROW'S CONTROLS. The JOS-143 hit-test, re-asked on this surface: with the
- *      pair open, the row's own wish control, the toolbar's socket tab and the search box must all
+ *      card open, the row's own wish control, the toolbar's socket tab and the search box must all
  *      still be the thing at their own centre.
  *
- * It hands the browser back the way it found it: no pair open, the window at the size and minimum
+ * It hands the browser back the way it found it: no card open, the window at the size and minimum
  * it arrived with, the pointer parked off the list.
  */
 import type { ElectronApplication, Page } from 'playwright-core'
 import { check, countOf, note, settle, settleStable } from './appHarness.mjs'
 import {
-  PAIR,
-  checkPairOnScreen,
-  closePair,
+  CARD,
+  checkCardOnScreen,
+  closeCard,
   hitTest,
-  openPairOn,
-  readPair,
+  openCardOn,
+  readCard,
   resizeTo,
   restoreMinimum
 } from './gearCompareSteps.mjs'
@@ -78,7 +78,7 @@ async function ensureDonors(page: Page): Promise<boolean> {
 }
 
 /**
- * THE FIRST DONOR ON SCREEN WHOSE NAME OPENS A PAIR, and the honest reason there might not be one.
+ * THE FIRST DONOR ON SCREEN WHOSE NAME OPENS A CARD, and the honest reason there might not be one.
  *
  * A row is taken off the SCREEN rather than named here (AGENTS.md, "frozen numbers rot"). The
  * search is over the first few visible rows rather than the first one alone because the gear index
@@ -93,43 +93,27 @@ async function firstHoverableDonor(page: Page): Promise<string> {
   )
   for (const key of keys) {
     if (key === '') continue
-    const card = await openPairOn(page, `${rowOf(key)} ${DONOR_NAME}`, key)
+    const card = await openCardOn(page, `${rowOf(key)} ${DONOR_NAME}`, key)
     if (card.present) return key
-    await closePair(page)
+    await closeCard(page)
   }
-  note(`none of the first ${String(keys.length)} donor names opened a pair — tried ${keys.join(', ')}`)
+  note(`none of the first ${String(keys.length)} donor names opened a card — tried ${keys.join(', ')}`)
   return ''
 }
 
 /** 1. THE HOVER EXISTS, IT IS THE PAIR, AND IT IS ABOUT THE NAME UNDER THE POINTER. */
 async function stepDonorHover(page: Page): Promise<string> {
-  check('no comparison pair is open until a donor name is pointed at', (await countOf(page, PAIR)) === 0)
+  check('no comparison card is open until a donor name is pointed at', (await countOf(page, CARD)) === 0)
   const key = await firstHoverableDonor(page)
-  if (!check('pointing at a donor NAME opens the gear comparison pair (JOS-344)', key !== '')) return ''
-  const card = await readPair(page)
-  check('…and the item card is about the donor the pointer is on', card.item === key, `${card.item} vs ${key}`)
-  check(
-    'the donor card states the donor’s own numbers, in the gear table’s vocabulary',
-    card.stats !== '',
-    card.stats || '(no stat line)'
-  )
-  check(
-    '…and admits to no simulation, because this browser has no plus-state slider',
-    !card.simulated
-  )
-  // THE EQUIPPED HALF APPLIES UNCHANGED — same staged dump, same freshness line, same two answers.
-  check('the equipped card is drawn beside it, off the same staged dump', card.equipped)
-  check(
-    'the equipped card names at least one cell this donor would go in',
-    card.cells.length > 0 || card.noDump,
-    card.cells.map((c) => `${c.cell}=${c.name || (c.empty ? 'empty' : '?')}`).join(' · ') || '(no cells)'
-  )
-  check(
-    'the dump freshness line rides the equipped card here too',
-    card.freshness.includes('inventory dump'),
-    card.freshness || '(no line)'
-  )
-  await checkPairOnScreen(page, 'exalt default size')
+  if (!check('pointing at a donor NAME opens the gear comparison card (JOS-344)', key !== '')) return ''
+  const card = await readCard(page)
+  check('…and the card is about the donor the pointer is on', card.item === key, `${card.item} vs ${key}`)
+  check('the donor card states the donor’s own numbers in the compare table', card.tables.some((t) => t.rows.length > 0) || card.text.includes('You already wear'), card.text.slice(0, 200))
+  check('…and admits to no simulation, because this browser has no plus-state slider', !card.simulated, card.slider)
+  // THE WORN HALF APPLIES UNCHANGED — same staged dump, same freshness line.
+  check('the card names at least one place this donor would go in, off the same staged dump', card.worn.length > 0 || card.noDump, JSON.stringify(card.worn).slice(0, 200))
+  check('the dump freshness line rides the card here too', card.freshness.includes('inventory dump'), card.freshness || '(no line)')
+  await checkCardOnScreen(page, 'exalt default size')
   return key
 }
 
@@ -138,22 +122,22 @@ async function stepDonorHover(page: Page): Promise<string> {
  *
  * Three controls: the hovered row's OWN wish control (`WishToggle`, which JOS-343 made the one
  * control both surfaces share and which this ticket must not disturb), the socket tab in the
- * toolbar above the list, and the search box. The pair opens BELOW the name, so the row's own
+ * toolbar above the list, and the search box. The card opens BELOW the name, so the row's own
  * control is the interesting one — it sits on the same band the card's top edge starts at.
  */
 async function stepStillClickable(page: Page, key: string): Promise<void> {
-  const card = await openPairOn(page, `${rowOf(key)} ${DONOR_NAME}`, key)
-  if (!check('the pair is open for the exalt hit test', card.present)) return
+  const card = await openCardOn(page, `${rowOf(key)} ${DONOR_NAME}`, key)
+  if (!check('the card is open for the exalt hit test', card.present)) return
   for (const [what, selector] of [
     ['the row’s own wish control', `${rowOf(key)} ${ADD}`],
     ['the socket tab in the toolbar above', SOCKET_TAB],
     ['the browse search box', SEARCH]
   ] as const) {
     const verdict = await hitTest(page, selector)
-    check(`with the donor pair open, ${what} is still the thing a click would reach`, verdict === 'hit', verdict)
+    check(`with the donor card open, ${what} is still the thing a click would reach`, verdict === 'hit', verdict)
   }
-  check('the pair is still open — the hit test measured a live card', (await countOf(page, PAIR)) === 1)
-  check('and it goes with the pointer when it leaves the name', await closePair(page))
+  check('the card is still open — the hit test measured a live card', (await countOf(page, CARD)) === 1)
+  check('and it goes with the pointer when it leaves the name', await closeCard(page))
 }
 
 /**
@@ -204,10 +188,10 @@ async function stepNarrow(app: ElectronApplication, page: Page): Promise<void> {
   if (key === '') {
     note(`narrow: no donor name on screen has a box left to point at, so the on-screen claim is unmeasured here — ${await anchorBoxOfFirst(page)}`)
   } else {
-    check('narrow: pointing at a donor name still opens the pair', true)
-    await checkPairOnScreen(page, 'exalt narrow')
+    check('narrow: pointing at a donor name still opens the card', true)
+    await checkCardOnScreen(page, 'exalt narrow')
   }
-  await closePair(page)
+  await closeCard(page)
   await resizeTo(app, page, wide.width, wide.height)
   await restoreMinimum(app, page)
 }
@@ -217,10 +201,10 @@ export async function stepExaltCompare(app: ElectronApplication, page: Page): Pr
   if (!check('the browse has donor rows to point at', await ensureDonors(page))) return
   const key = await stepDonorHover(page)
   if (key === '') {
-    await closePair(page)
+    await closeCard(page)
     return
   }
   await stepStillClickable(page, key)
   await stepNarrow(app, page)
-  await closePair(page)
+  await closeCard(page)
 }

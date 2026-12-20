@@ -23,6 +23,7 @@ import { type JSX, type ReactNode, useState } from 'react'
 import { Box, CircularProgress, Collapse, Divider, Stack, Typography } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import type { MobDrop, MobKnowledge } from '@shared/types'
+import type { EraAsk } from '@shared/eraView'
 import { itemCountKey } from '../../lib/itemName'
 import { dropEraSubject, outOfEraLabel, splitDropsByEra } from './dropEra'
 import { DropRow, type OpenItem } from './MobDropRow'
@@ -263,7 +264,7 @@ export function AlsoLootedSection({
  * the WHOLE table, folded rows included: an out-of-era item you somehow have is still an item this
  * page lists, and reporting it as a find the wiki failed to mention would be the same lie inverted.
  */
-export function dropSections(data: MobKnowledge | null): {
+export function dropSections(data: MobKnowledge | null, era: EraAsk = true): {
   wiki: MobDrop[]
   outOfEra: MobDrop[]
   lines: SeenVariantGroup[]
@@ -273,7 +274,7 @@ export function dropSections(data: MobKnowledge | null): {
    *  drop database adds beyond them is its own section (MobWikiDrops.tsx) */
   listed: Set<string>
 } {
-  const { shown, out } = splitDropsByEra(data?.dropsWiki ?? [])
+  const { shown, out } = splitDropsByEra(data?.dropsWiki ?? [], era)
   const lines = foldSeenVariants(data?.dropsSeen ?? [])
   const wikiKeys = new Set([...shown, ...out].map((d) => itemCountKey(d.item)))
   return {

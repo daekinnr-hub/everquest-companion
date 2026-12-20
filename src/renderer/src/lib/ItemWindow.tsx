@@ -24,18 +24,21 @@ import {
   nextTierNeedsRaidItem,
   parseStatsBlock,
   statLabel,
-  statsHeldAtKnownMax,
   tierBonusPct,
   unlockedExaltationSlots,
   RAID_ITEM_TIER_TEXT,
-  PLUS11_STATS_NOTE,
+  type ItemStat,
   type ItemStatBlock
 } from '@shared/itemStats'
 import { itemMaxTierNow } from '@shared/eraScope'
-import { scaleStatBlock, type ItemUpgradeState } from '@shared/itemUpgrade'
+import { isNotUpgradeable } from '@shared/itemNotUpgradeable'
+import { amplificationText, amplifiedParts, scaleStatBlock, withPenaltyRule, type ItemUpgradeState } from '@shared/itemUpgrade'
 import { itemDisplayName } from '@shared/itemDisplayName'
+import { skillModsTitle, splitSkillModFlags } from '@shared/planner/skillMod'
+import { combatRows } from './itemCombatRows'
 import { tierReading } from './itemTierReading'
 import { Tooltip } from './Tooltip'
+import { itemIconUrl } from './itemIconBox'
 
 /** Item-window palette. All foregrounds ≥ 7:1 on `bg` (AA at any size, AAA for body). */
 export const EQ_ITEM_COLORS = {
@@ -47,39 +50,34 @@ export const EQ_ITEM_COLORS = {
   value: '#e9eaf2',
   effect: '#f08ae0', // effects + filled exaltations — magenta
   ratio: '#ff8079', // damage ratio — red
-  meter: '#d9b25f'
+  meter: '#d9b25f',
+  amplified: '#ffe066' // an attribute's amplified part — yellow, as in game
 } as const
 
 const MONO = '"Consolas","Courier New",monospace'
 
-/**
- * Item icons come from the app's PERMANENT image cache, never straight off the network.
- *
- * `eqimg://item/<id>` is served by the main process (src/main/imageCache.ts): a disk hit in
- * `<userData>/image-cache/` when we've seen the icon before, otherwise ONE polite fetch of
- * the eqlwiki redirect (`…Special:Redirect/file/Item_<id>.png`) that is then stored forever.
- * Every consumer — hover tooltip, loot dialog, overlay windows — goes through this one
- * function, so they all share the same cache and no window can re-download an icon another
- * one already has. A miss that fails to fetch responds 404 and the `<img onError>` below
- * hides the icon, exactly as a dead https URL used to.
- */
-export function itemIconUrl(iconId: number): string {
-  return `eqimg://item/${iconId}`
-}
+/** The icon URL: the app's permanent image cache (itemIconBox.ts says why it is the one entry point). */
+export { itemIconUrl }
 
 function Row({
   label,
   value,
+  apart,
+  calculated,
   color,
   compact
 }: {
   label?: string
   value: string
+  /** an amplified attribute's part, drawn after the value in yellow, as the game does (`16 +1`) */
+  apart?: string
+  /** the value is the app's, not the page's: drawn in italics, this its hover */
+  calculated?: string
   color?: string
   compact?: boolean
 }): JSX.Element {
   return (
-    <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', lineHeight: 1.45 }}>
+    <Stack direction="row" spacing={1} title={calculated} data-testid={calculated === undefined ? undefined : 'item-calculated'} sx={{ justifyContent: 'space-between', lineHeight: 1.45 }}>
       {label && (
         <Typography component="span" sx={{ color: EQ_ITEM_COLORS.label, fontSize: compact ? 11 : 12, fontFamily: MONO }}>
           {label}
@@ -91,11 +89,17 @@ function Row({
           color: color ?? EQ_ITEM_COLORS.value,
           fontSize: compact ? 11 : 12,
           fontFamily: MONO,
+          fontStyle: calculated === undefined ? 'normal' : 'italic',
           textAlign: 'right',
           whiteSpace: 'nowrap'
         }}
       >
         {value}
+        {apart !== undefined && (
+          <Box component="span" title={`${apart} from its Amplification Exaltation`} sx={{ color: EQ_ITEM_COLORS.amplified, ml: 0.5 }}>
+            {apart}
+          </Box>
+        )}
       </Typography>
     </Stack>
   )
@@ -107,6 +111,15 @@ function Line({ children, color, compact }: { children: React.ReactNode; color?:
       component="div"
       sx={{ color: color ?? EQ_ITEM_COLORS.text, fontSize: compact ? 11 : 12, fontFamily: MONO, lineHeight: 1.45 }}
     >
+      {children}
+    </Typography>
+  )
+}
+
+/** One small line under the tier meter (the exp to the next tier, the raid item, what an amplified +11 adds). */
+function TierNote({ children, compact, testId, color }: { children: React.ReactNode; compact?: boolean; testId?: string; color?: string }): JSX.Element {
+  return (
+    <Typography sx={{ color: color ?? EQ_ITEM_COLORS.label, fontSize: compact ? 10 : 11, fontFamily: MONO, mt: 0.3 }} data-testid={testId}>
       {children}
     </Typography>
   )
@@ -128,12 +141,15 @@ function TierBlock({
   tier,
   compact,
   note,
-  bonus
+  bonus,
+  amplified
 }: {
   tier: number
   compact?: boolean
   note?: string
   bonus?: string
+  /** the drawn state is an amplified +11: what the exaltation adds, in words (`amplificationText`) */
+  amplified?: string
 }): JSX.Element {
   const next = expToNextTier(tier)
   const maxTier = itemMaxTierNow()
@@ -164,21 +180,9 @@ function TierBlock({
           }}
         />
       </Box>
-      {next !== null && (
-        <Typography sx={{ color: EQ_ITEM_COLORS.label, fontSize: compact ? 10 : 11, fontFamily: MONO, mt: 0.3 }}>
-          {next} item exp merged reaches Tier {tier + 1}
-        </Typography>
-      )}
-      {raid && (
-        <Typography sx={{ color: EQ_ITEM_COLORS.label, fontSize: compact ? 10 : 11, fontFamily: MONO, mt: 0.3 }} data-testid="item-tier-raid">
-          Tier {tier + 1} {RAID_ITEM_TIER_TEXT}
-        </Typography>
-      )}
-      {statsHeldAtKnownMax(tier) && (
-        <Typography sx={{ color: EQ_ITEM_COLORS.label, fontSize: compact ? 10 : 11, fontFamily: MONO, mt: 0.3 }} data-testid="item-tier-stats-note">
-          {PLUS11_STATS_NOTE}
-        </Typography>
-      )}
+      {next !== null && <TierNote compact={compact}>{next} item exp merged reaches Tier {tier + 1}</TierNote>}
+      {raid && <TierNote compact={compact} testId="item-tier-raid">Tier {tier + 1} {RAID_ITEM_TIER_TEXT}</TierNote>}
+      {amplified !== undefined && <TierNote compact={compact} testId="item-tier-amplified" color={EQ_ITEM_COLORS.amplified}>{amplified}</TierNote>}
       {!compact && (
         <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.6 }}>
           {sockets.map((s) => (
@@ -235,6 +239,13 @@ export interface ItemWindowProps {
   upgrade?: ItemUpgradeState
   /** False when `upgrade` is only the name's own ` +N`: the stats scale, the meter reads the name. */
   simulated?: boolean
+  /**
+   * `ItemKnowledge.penaltiesGrow`: with `upgrade`, the item's penalties grow with the tier (new since the Kunark
+   * launch) where an older item's shrink (itemUpgrade.ts PENALTIES).
+   */
+  penaltiesGrow?: boolean
+  /** the player's level, for the damage bonus a weapon's page does not state (`windowDamageBonus`); absent, none is drawn */
+  level?: number | null
 }
 
 /** The window shell: the game's frame, or nothing at all on a compact hover surface. */
@@ -298,9 +309,11 @@ function IdentityLines({
   compact?: boolean
 }): JSX.Element | null {
   if (!block) return null
+  // A skill mod is drawn on its own line under the saves (`SkillModLines`), as the game does.
+  const { flags } = splitSkillModFlags(block.flags)
   return (
     <>
-      {block.flags.length > 0 && <Line compact={compact}>{block.flags.join(', ')}</Line>}
+      {flags.length > 0 && <Line compact={compact}>{flags.join(', ')}</Line>}
       {block.classes && <Line compact={compact}>Class: {block.classes.join(' ')}</Line>}
       {block.races && <Line compact={compact}>Race: {block.races.join(' ')}</Line>}
       {block.slot && <Line compact={compact}>{titleSlot(block.slot)}</Line>}
@@ -318,21 +331,13 @@ function physicalRows(block?: ItemStatBlock): [string, string][] {
   return left
 }
 
-/** Right column = combat/defense numbers. */
-function combatRows(block?: ItemStatBlock): [string, string][] {
-  const right: [string, string][] = []
-  if (block?.ac !== undefined) right.push(['AC', String(block.ac)])
-  if (block?.dmg !== undefined) right.push(['Base Dmg', String(block.dmg)])
-  if (block?.dmgBonus !== undefined) right.push(['Dmg Bonus', String(block.dmgBonus)])
-  if (block?.atkDelay !== undefined) right.push(['Delay', String(block.atkDelay)])
-  if (block?.backstab !== undefined) right.push(['Backstab', String(block.backstab)])
-  return right
-}
+/** The ratio as the game window prints it (2026-12-08 windows): up to three decimals, no trailing zeros (32/28 `1.143`, 17/20 `0.85`, 22/20 `1.1`). */
+const ratioText = (ratio: number): string => String(Number(ratio.toFixed(3)))
 
 /** Stat grid: physical | combat, with the damage ratio (red) closing the combat column. */
-function StatGrid({ block, compact }: { block?: ItemStatBlock; compact?: boolean }): JSX.Element | null {
+function StatGrid({ block, level, compact }: { block?: ItemStatBlock; level?: number | null; compact?: boolean }): JSX.Element | null {
   const left = physicalRows(block)
-  const right = combatRows(block)
+  const right = combatRows(block, level)
   const ratio = damageRatio(block?.dmg, block?.atkDelay)
   if (left.length === 0 && right.length === 0) return null
   return (
@@ -351,11 +356,11 @@ function StatGrid({ block, compact }: { block?: ItemStatBlock; compact?: boolean
         ))}
       </Box>
       <Box>
-        {right.map(([l, v]) => (
-          <Row key={l} label={l} value={v} compact={compact} />
+        {right.map(([l, v, calculated]) => (
+          <Row key={l} label={l} value={v} calculated={calculated} compact={compact} />
         ))}
         {ratio !== undefined && (
-          <Row label="Ratio" value={ratio.toFixed(1)} color={EQ_ITEM_COLORS.ratio} compact={compact} />
+          <Row label="Ratio" value={ratioText(ratio)} color={EQ_ITEM_COLORS.ratio} compact={compact} />
         )}
       </Box>
     </Box>
@@ -367,14 +372,14 @@ function StatPairs({
   rows,
   compact
 }: {
-  rows: { key: string; value: string }[]
+  rows: ItemStat[]
   compact?: boolean
 }): JSX.Element | null {
   if (rows.length === 0) return null
   return (
     <Box sx={{ mt: 0.5, display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 2 }}>
       {rows.map((s, i) => (
-        <Row key={`${s.key}${i}`} label={statLabel(s.key)} value={s.value} compact={compact} />
+        <Row key={`${s.key}${i}`} label={statLabel(s.key)} {...amplifiedParts(s)} compact={compact} />
       ))}
     </Box>
   )
@@ -452,6 +457,21 @@ function ExtrasBlock({
   )
 }
 
+/** `Skill Mod: Offense +5%`, one line per mod, under the saves where the game window prints it (Pawbusting Gloves, 2026-12-09). */
+function SkillModLines({ block, compact }: { block?: ItemStatBlock; compact?: boolean }): JSX.Element | null {
+  const mods = block ? splitSkillModFlags(block.flags).mods : []
+  if (mods.length === 0) return null
+  return (
+    <Box sx={{ mt: 0.6 }}>
+      {mods.map((m, i) => (
+        <Line key={i} compact={compact}>
+          Skill Mod: {skillModsTitle([m])}
+        </Line>
+      ))}
+    </Box>
+  )
+}
+
 /**
  * Draw an item the way the game's item description window does. Renders nothing but the
  * name when there's no stat data at all (an honest "we only know the name").
@@ -464,13 +484,21 @@ export function ItemWindow({
   flavor,
   compact,
   observedTier,
-  upgrade,
-  simulated = true
+  upgrade: upgradeProp,
+  simulated = true,
+  penaltiesGrow = false,
+  level
 }: ItemWindowProps): JSX.Element {
-  const block = useMemo(() => {
+  // An item that cannot be leveled up (shared/itemNotUpgradeable.ts) is drawn at base, never tagged as a simulation.
+  const upgrade = isNotUpgradeable(name) ? undefined : upgradeProp
+  const { block, amplified } = useMemo(() => {
     const base = stats ?? (rawStats ? parseStatsBlock(rawStats) : undefined)
-    return base && upgrade ? scaleStatBlock(base, upgrade) : base
-  }, [stats, rawStats, upgrade])
+    // The item's penalty rule (itemUpgrade.ts PENALTIES), whichever road the block took.
+    if (!base || !upgrade) return { block: base, amplified: undefined }
+    // An amplified +11 says what its Amplification Exaltation adds, off the base block (itemUpgrade.ts "+11").
+    const ruled = withPenaltyRule(base, penaltiesGrow)
+    return { block: scaleStatBlock(ruled, upgrade), amplified: amplificationText(ruled, upgrade) }
+  }, [stats, rawStats, upgrade, penaltiesGrow])
   const meter = tierReading(simulated ? upgrade : undefined, itemTierFromName(name), observedTier)
 
   // Cast/cooldown belong to the click effect, not the attribute grid (Boots of the Long
@@ -487,11 +515,12 @@ export function ItemWindow({
       <IdentityLines block={block} compact={compact} />
 
       {/* Item level — only when the name carries it, or we watched this character merge it */}
-      {meter.tier !== undefined && <TierBlock tier={meter.tier} compact={compact} note={meter.note} bonus={meter.bonus} />}
+      {meter.tier !== undefined && <TierBlock tier={meter.tier} compact={compact} note={meter.note} bonus={meter.bonus} amplified={amplified} />}
 
-      <StatGrid block={block} compact={compact} />
+      <StatGrid block={block} level={level} compact={compact} />
       <StatPairs rows={attrs} compact={compact} />
       <StatPairs rows={block?.saves ?? []} compact={compact} />
+      <SkillModLines block={block} compact={compact} />
 
       <EffectsBlock block={block} timing={timing} compact={compact} />
       <ExaltationBlock block={block} compact={compact} />

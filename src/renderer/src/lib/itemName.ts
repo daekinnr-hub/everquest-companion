@@ -1,3 +1,6 @@
+import { foldItemSpelling } from '../../../shared/itemNameSpelling'
+import { parseItemName } from '../../../shared/outputs/inventory'
+
 /**
  * Item-name normalization for COUNTING (Task #42).
  *
@@ -25,9 +28,39 @@ export function normalizeItemName(name: string): string {
   return name.replace(/ \+\d+$/, '')
 }
 
-/** Lowercased, `+N`-stripped counting key for an item name. */
+/** The keys already worked out, by name. Bounded by the distinct names a player has looted (about 3k on the owner's
+ *  45k-row ledger); emptied past `KEY_MEMO_MAX` so a pathological stream cannot grow it without end. */
+const KEY_MEMO = new Map<string, string>()
+const KEY_MEMO_MAX = 50_000
+
+/**
+ * Lowercased, `+N`-stripped counting key for an item name, its colon spelling folded (`Spell:X` is `Spell: X`,
+ * shared/itemNameSpelling.ts: the wiki drop table and the log disagree, owner 2026-12-16). Memoised by name (perf review, 2026-12-06): the held
+ * counts walk the whole loot ledger several times per pickup, and the regex plus lowercase on every row was most of
+ * it (one 45k-row pass 7.7 ms, memoised 2.8 ms).
+ */
 export function itemCountKey(name: string): string {
-  return normalizeItemName(name).toLowerCase()
+  let key = KEY_MEMO.get(name)
+  if (key === undefined) {
+    if (KEY_MEMO.size >= KEY_MEMO_MAX) KEY_MEMO.clear()
+    key = foldItemSpelling(normalizeItemName(name)).toLowerCase()
+    KEY_MEMO.set(name, key)
+  }
+  return key
+}
+
+/**
+ * Re-key an inventory dump onto the counting key family (`itemCountKey`): `+N` dropped, lowercased, and the
+ * export's trailing `*` row mark dropped too (`parseItemName`'s own rule). Counts of rows that fold to
+ * one key add up. Lookups into the result go by `itemCountKey(name)`.
+ */
+export function foldInventory(inventory: Readonly<Record<string, number>>): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [name, count] of Object.entries(inventory)) {
+    const key = itemCountKey(parseItemName(name).base)
+    out[key] = (out[key] ?? 0) + count
+  }
+  return out
 }
 
 /**

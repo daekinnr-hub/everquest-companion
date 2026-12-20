@@ -39,7 +39,8 @@ import spellsJson from './data/spells.json'
 import { applySpellRemovals } from './data/spellRemovals'
 // The corpus is a file read on first use, not an inlined import (data/corpusFiles.ts).
 import { readCorpus } from './data/corpusFiles'
-import { resolveZone, type PortVia, type ZonePort } from '../shared/zoneTravel'
+import { resolveZone, type MapSpot, type PortVia, type ZonePort } from '../shared/zoneTravel'
+import { spellNameVariants } from '../shared/spellRenames'
 // The scrape's own row type, rather than a local restatement of it: this module reads four of its
 // fields and a private interface would be a second place to keep them right.
 import type { SpellEntry } from '../shared/buffTypes'
@@ -47,6 +48,8 @@ import type { SpellResistTable } from '../shared/resistTypes'
 import { spellCanonKey } from '../shared/spellKey'
 import type { ZoneShort } from '../shared/maps'
 import { currentEra, eraBadgeOverrides, type Era } from '../shared/planner/era'
+import { normalizeClasses } from '../shared/planner/normalize'
+import { CLASS_ABBRS } from '../shared/classCombo'
 
 /**
  * `Teleport to 478,1427,-48 in commons` and `Teleport to in Cazic Thule` — coords optional — and
@@ -63,7 +66,36 @@ import { currentEra, eraBadgeOverrides, type Era } from '../shared/planner/era'
  * THE COORDINATES MAY SIT IN PARENTHESES: `Combine Gate` states `to (3047,9658,1052) in Dreadlands`,
  * the one row that does, and the wizard's level-24 port to the Dreadlands was dropped (2026-11-19).
  */
-const DESTINATION = /^(?:Teleport|Translocate|Evacuate)(?: group)? to (?:\(?[-0-9., ]+\)? )?in (.+?)\.?$/i
+const DESTINATION = /^(?:Teleport|Translocate|Evacuate)(?: group)? to (?:\(?([-0-9., ]+)\)? )?in (.+?)\.?$/i
+
+/**
+ * `Teleport target: dreadlands` — a fifth spelling, a lower-case zone stem and no coordinates: `Zephyr: Combines`
+ * (Druid 40, to The Dreadlands) states its landing only this way and was dropped (audit 2026-12-16). Its two other
+ * rows (`Decession`, `Egress I`) say `same`, which names no zone, and `resolveZone` turns them away.
+ */
+const TARGET = /^Teleport target:\s*(.+?)\.?$/i
+
+/** The coordinates (when stated) and the zone, as the effect line states them, or null. */
+function statedLanding(effect: string): { coords: string | undefined; zone: string } | null {
+  const full = DESTINATION.exec(effect)
+  if (full !== null) return { coords: full[1], zone: full[2].trim() }
+  const target = TARGET.exec(effect)
+  return target === null ? null : { coords: undefined, zone: target[1].trim() }
+}
+
+/**
+ * WHERE THE PORT LANDS, ON THE ZONE'S MAP. The effect's three numbers are a `/loc` (north-south, east-west, height),
+ * so the map spot is `mapGeometry.mapFromLoc`'s negation: x = -second, y = -first. Measured 2026-12-16 against the
+ * owner's map files: read that way every port checked lands inside its own zone's drawn extent (Combine Gate
+ * 3047,9658 -> -9658,-3047 in the Dreadlands' x -10326..6193, y -3528..2931; commons 478,1427 -> -1427,-478 in
+ * x -4239..1742, y -1206..1186; both Skyfire ports), and read the other way round two of them fall outside.
+ */
+export function landingSpot(coords: string | undefined): MapSpot | undefined {
+  if (coords === undefined) return undefined
+  const n = coords.split(',').map((t) => Number(t.trim()))
+  if (n.length < 2 || !Number.isFinite(n[0]) || !Number.isFinite(n[1])) return undefined
+  return { x: -n[1], y: -n[0] }
+}
 
 /** `* Druid - Level 29` — the only two classes that carry travel, and the level it opens at. */
 const CASTER = /\b(Druid|Wizard)\b[^0-9]*?Level\s*(\d+)/i
@@ -72,14 +104,16 @@ const CASTER = /\b(Druid|Wizard)\b[^0-9]*?Level\s*(\d+)/i
 const NPC_ONLY = /cast by NPCs only/i
 
 /** The destination a teleport effect states, folded onto the catalog, or null. */
-function destinationOf(spell: SpellEntry): { zone: ZoneShort; zoneName: string } | null {
+function destinationOf(spell: SpellEntry): { zone: ZoneShort; zoneName: string; at?: MapSpot } | null {
   for (const effect of spell.effects ?? []) {
-    const stated = DESTINATION.exec(effect)
+    const stated = statedLanding(effect)
     if (stated === null) continue
     // The corpus spells destinations both ways - the stem `commons` and the display name
     // `Cazic Thule` - and `resolveZone` is the one door that takes either.
-    const entry = resolveZone(stated[1].trim())
-    if (entry !== null) return { zone: entry.short, zoneName: entry.name }
+    const entry = resolveZone(stated.zone)
+    if (entry === null) continue
+    const at = landingSpot(stated.coords)
+    return { zone: entry.short, zoneName: entry.name, ...(at === undefined ? {} : { at }) }
   }
   return null
 }
@@ -98,10 +132,19 @@ function spellRows(): SpellEntry[] {
   return applySpellRemovals(file.spells ?? []).spells
 }
 
+/**
+ * Click spells the wiki has no page for, with the landing the client's own `spells_us.txt` states (SPA 83 and its three
+ * 146 rows: the order the wiki's effect line has them in, checked on Field of Bone Port, 1322). Overthere is id 1199, the
+ * click of Courier`s Potion (owner, 2026-12-17, with two in his bag: "why doesn't it show the potion that ports to OT?").
+ * The scan of that day, every item click whose client spell teleports, found no other one missing.
+ */
+const CLIENT_LANDINGS: readonly SpellEntry[] = [{ name: 'Overthere', targetType: 'Self', effects: ['Teleport to 2675,3394,-131 in overthere'] } as SpellEntry]
+
 /** The castable ports, keyed by spell name so the item join below can reach them. */
 function castablePorts(): Map<string, ZonePort> {
   const out = new Map<string, ZonePort>()
-  for (const spell of spellRows()) {
+  // the wiki's own page, once there is one, is read last and wins
+  for (const spell of [...CLIENT_LANDINGS, ...spellRows()]) {
     const name = spell.name
     if (name === undefined) continue
     const where = destinationOf(spell)
@@ -123,13 +166,15 @@ function castablePorts(): Map<string, ZonePort> {
 interface RawItemEffect {
   kind?: string
   name?: string
+  /** the click's `at Level 45` */
+  reqLevel?: number
 }
 
 interface RawItem {
   page?: string
   eraTag?: string
   statsBlock?: string
-  stats?: { effects?: RawItemEffect[] }
+  stats?: { effects?: RawItemEffect[]; classes?: string[] }
 }
 
 /**
@@ -147,6 +192,21 @@ export function clickSpellName(name: string): string {
  * is a clickable: the stats block is the item window's own text, so the word is the game's.
  */
 const EXPENDABLE = /\bEXPENDABLE\b/
+
+/**
+ * WHO MAY CLICK THE ITEM: a class on its `Class:` list, worn or from the bags, at the click's Req Level (owner,
+ * 2026-12-14, Tolan's Darkwood Breastplate in game: Class: RNG, Required Level: 45, the name in red for his
+ * WAR/MNK/SHM; 2026-12-15: "no you have to be that class to use it, they 'could' change loadout and then click
+ * it I suppose"). So `Any Slot` and `Can Equip` clicks are class-limited as `Must Equip` ones are, and the
+ * bracket is not read. The class list only when it narrows (16 classes = anyone).
+ */
+function itemRule(entry: RawItem, effect: RawItemEffect): Pick<ZonePort, 'classes' | 'reqLevel'> {
+  const classes = normalizeClasses(entry.stats?.classes)
+  return {
+    ...(classes.length > 0 && classes.length < CLASS_ABBRS.length ? { classes } : {}),
+    ...(effect.reqLevel === undefined ? {} : { reqLevel: effect.reqLevel })
+  }
+}
 
 /**
  * ITEM PORTS: every item whose CLICK effect is one of the spells above.
@@ -180,7 +240,8 @@ function itemPorts(castable: ReadonlyMap<string, ZonePort>): ZonePort[] {
         item: entry.page ?? key,
         level: undefined,
         ...(EXPENDABLE.test(entry.statsBlock ?? '') ? { consumable: true } : {}),
-        ...(entry.eraTag === undefined ? {} : { eraTag: entry.eraTag })
+        ...(entry.eraTag === undefined ? {} : { eraTag: entry.eraTag }),
+        ...itemRule(entry, effect)
       })
     }
   }
@@ -225,7 +286,21 @@ export function zonePorts(): ZonePort[] {
  */
 export function portsInClient(ports: readonly ZonePort[], table: SpellResistTable | null): ZonePort[] {
   if (table === null) return [...ports]
-  return ports.filter((p) => p.via === 'item' || table[spellCanonKey(p.spell)] !== undefined)
+  const out: ZonePort[] = []
+  for (const p of ports) {
+    if (p.via === 'item' || table[spellCanonKey(p.spell)] !== undefined) {
+      out.push(p)
+      continue
+    }
+    // A RENAMED SPELL IS THE SAME SPELL (owner, 2026-12-16, Chardok's Closest port listed only the Dreadlands): the
+    // patched client calls Wind of the North `Circle of Skyfire Mountains` and Tishan's Relocation `Skyfire Mountains
+    // Portal`, the corpus keeps the old names, and the name check dropped every Skyfire and Emerald Jungle port. The
+    // game's own renames (`shared/spellRenames.ts`) are tried; the port keeps the corpus name for its card and
+    // carries the client's as `gameName`.
+    const renamed = spellNameVariants(p.spell).find((n) => n !== p.spell && table[spellCanonKey(n)] !== undefined)
+    if (renamed !== undefined) out.push({ ...p, gameName: renamed })
+  }
+  return out
 }
 
 /**

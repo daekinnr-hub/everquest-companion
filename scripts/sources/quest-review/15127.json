@@ -626,12 +626,12 @@
     "wikiFix": "Name the item in the two 'You receive .' lines, and make the Bone Chips hand-in optional in the Walkthrough as well as the Quick List, or drop the tag."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
     "steps: step \"Make Magical Suspension Fluid\": receives drops Magical Suspension Fluid",
     "steps: the steps both sides have stand in a different order"
   ],
-  "rulesHash": "6de70ac35194",
+  "rulesHash": "2fd92f6b7f98",
   "validation": {
     "ok": true,
     "unmatched": [],

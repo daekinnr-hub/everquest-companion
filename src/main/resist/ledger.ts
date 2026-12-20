@@ -1,7 +1,6 @@
 // The resist ledger: per-source buckets of pooled observations (JOS-382).
 //
-// Pure — no Electron, no node. `ledgerStore.ts` is the half that touches disk, and
-// `scripts/gen-resist-baseline.ts` drives this half directly.
+// Pure — no Electron, no node. `ledgerStore.ts` is the half that touches disk.
 //
 // A RE-FOLD REPLACES A SOURCE'S BUCKET, IT NEVER ADDS TO IT (JOS-231, learned the expensive way on
 // the message overlay: seeding a fold from its own persisted output doubled every count on every

@@ -19,11 +19,16 @@ import { questNodeWay } from '@shared/quests/questWay'
 import { CopyLoc } from '../../components/CopyLoc'
 import type { QuestTabData } from './questData'
 import type { QuestLinks } from './questPlaces'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { QuestItemCard } from './QuestItemText'
 import { QuestMarkIcon } from './QuestMarkIcons'
 import { QuestRaiseFold } from './QuestRaiseFold'
 import { useQuestMarkColors } from './questMarkColors'
-import { NameLink, QuestWikiLink } from './questUi'
+import { QuestAwayTag } from './QuestAwayTag'
+import { questZoneList } from '@shared/quests/questZoneWords'
+import { questWarnLines } from '@shared/quests/questPageWarns'
+import { questTakesLines } from '@shared/quests/questWaitTime'
+import { NameLink, QuestWikiLink, ZoneNameLinks } from './questUi'
 
 const dim = { color: 'text.secondary' }
 const LABEL = { ...dim, fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' } as const
@@ -31,31 +36,47 @@ const LABEL = { ...dim, fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textT
 const TONE: Record<QuestFocusTone, { color: string; mark: string }> = {
   done: { color: 'success.main', mark: '✓' },
   ready: { color: 'success.light', mark: '●' },
-  blocked: { color: 'warning.main', mark: '✕' },
+  // every input held, one not on you: "Get from bank first", yellow like the input's "In bank" (owner 2026-12-08:
+  // "make it like YELLOW with IN bank or something"); a missing input reads in the error colour, so the two differ
+  fetch: { color: 'warning.main', mark: '▲' },
+  blocked: { color: 'error.light', mark: '✕' },
   unknown: { color: 'text.secondary', mark: '?' }
 }
 
 /** An item's name: its card on hover, a click opens it in the side panel. */
 function ItemName({ item, data, links }: { item: string; data: QuestTabData; links: QuestLinks }): JSX.Element {
   return (
-    <QuestItemCard item={item} info={data.items[item]}>
-      <Box
-        component="span"
-        role="button"
-        tabIndex={0}
-        data-testid="quest-focus-item"
-        onClick={() => links.onOpenItem(item)}
-        onKeyDown={(e: React.KeyboardEvent) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            links.onOpenItem(item)
-          }
-        }}
-        sx={{ cursor: 'pointer', '&:hover, &:focus-visible': { textDecoration: 'underline' }, outline: 'none' }}
-      >
-        {questItemShownName(item, data.items[item])}
-      </Box>
-    </QuestItemCard>
+    <>
+      <ItemIcon name={questItemCardName(item, data.items[item])} size={20} inline sx={{ mr: 0.5 }} />
+      <QuestItemCard item={item} info={data.items[item]}>
+        <Box
+          component="span"
+          role="button"
+          tabIndex={0}
+          data-testid="quest-focus-item"
+          onClick={() => links.onOpenItem(item)}
+          onKeyDown={(e: React.KeyboardEvent) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              links.onOpenItem(item)
+            }
+          }}
+          sx={{ cursor: 'pointer', '&:hover, &:focus-visible': { textDecoration: 'underline' }, outline: 'none' }}
+        >
+          {questItemShownName(item, data.items[item])}
+        </Box>
+      </QuestItemCard>
+    </>
+  )
+}
+
+/** An input's mark: a green tick on you, a yellow ▲ held but not on you (owner 2026-12-08), a ring not held. */
+function InputMark({ i }: { i: QuestFocusInput }): JSX.Element {
+  const [mark, color, label] = !i.done ? ['○', 'text.disabled', 'not yet'] : i.away !== undefined ? ['▲', 'warning.main', 'not on you'] : ['✓', 'success.main', 'in hand']
+  return (
+    <Box component="span" aria-label={label} sx={{ width: 14, flex: 'none', color }}>
+      {mark}
+    </Box>
   )
 }
 
@@ -66,11 +87,7 @@ function InputRow({ i, ticked, b }: { i: QuestFocusInput; ticked: boolean; b: Pi
   const shown = i.item === undefined ? i.name : <ItemName item={i.item} data={b.data} links={b.links} />
   return (
     <Box data-testid="quest-focus-input" data-done={i.done ? 'true' : undefined} sx={{ display: 'flex', gap: 0.75, alignItems: 'baseline' }}>
-      {ticked && (
-        <Box component="span" aria-label={i.done ? 'in hand' : 'not yet'} sx={{ width: 14, flex: 'none', color: i.done ? 'success.main' : 'text.disabled' }}>
-          {i.done ? '✓' : '○'}
-        </Box>
-      )}
+      {ticked && <InputMark i={i} />}
       <Box sx={{ minWidth: 0 }}>
         <Box component="span" sx={{ fontSize: 15, fontWeight: 600 }}>
           {shown}
@@ -78,6 +95,7 @@ function InputRow({ i, ticked, b }: { i: QuestFocusInput; ticked: boolean; b: Pi
         </Box>
         {i.item !== undefined && <QuestWikiLink page={questItemCardName(i.item, b.data.items[i.item])} what={i.item} />}
         {i.tally !== undefined && <Box component="span" sx={{ ...dim, fontSize: 12, ml: 0.75 }}>{i.tally}</Box>}
+        {i.away !== undefined && <QuestAwayTag away={i.away} />}
         {i.from !== undefined && (
           <Box data-testid="quest-focus-from" sx={{ ...dim, fontSize: 12 }}>
             {`from: ${i.from}`}
@@ -142,9 +160,9 @@ function ToLine({ f, n, data, links }: FocusProps): JSX.Element | null {
   return (
     <Box data-testid="quest-focus-to" sx={{ mt: 1, fontSize: 13 }}>
       <Box component="span" sx={dim}>{`${to.word}: `}</Box>
-      {to.who !== undefined && <NameLink text={to.who} onOpen={() => links.onOpenNpc(to.who ?? '')} />}
-      {to.who !== undefined && zone !== undefined && ' · '}
-      {zone !== undefined && <NameLink text={zone} onOpen={() => links.onOpenZone(zone)} />}
+      {to.who !== undefined && <NameLink text={to.whoShown ?? to.who} onOpen={() => links.onOpenNpc(to.who ?? '')} />}
+      {to.who !== undefined && questZoneList(to).length > 0 && ' · '}
+      {questZoneList(to).length > 0 && <ZoneNameLinks at={to} onOpen={links.onOpenZone} />}
       {way !== undefined && (
         <Box component="span" sx={dim}>
           {' · '}
@@ -233,6 +251,66 @@ function CautionLines({ f }: { f: QuestFocus }): JSX.Element | null {
   )
 }
 
+/** The walkthrough's warnings for the step (questPageWarns.ts, owner 2026-12-08: he left Ooglyn's wait spot because no step
+ *  said not to): each in the danger style, never folded, never hidden. */
+function PageWarnLines({ warns }: { warns: readonly string[] | undefined }): JSX.Element | null {
+  const m = useQuestMarkColors()
+  const lines = questWarnLines(warns)
+  if (lines.length === 0) return null
+  return (
+    <>
+      {lines.map((w, i) => (
+        <Box key={`${String(i)}:${w}`} data-testid="quest-focus-page-warn" sx={{ mt: 0.75, fontSize: 13, color: m.danger, display: 'flex', gap: 0.75, alignItems: 'baseline', fontWeight: i === 0 ? 600 : 400 }}>
+          <QuestMarkIcon kind="danger" color={m.danger} size={13} />
+          <span>{w}</span>
+        </Box>
+      ))}
+    </>
+  )
+}
+
+/** A timed run's length at the top of its first step (owner, 2026-12-08: "we need it to say ! WARNING: Step will take 1
+ *  hour, or something"), in the danger style, and the player's own time from the log under it (questWaitTime.ts). */
+function WaitRunLines({ n, nodes }: { n: QuestGraphNode; nodes: Iterable<QuestGraphNode> }): JSX.Element | null {
+  const m = useQuestMarkColors()
+  if (n.waitRun === undefined) return null
+  const t = questTakesLines(n.waitRun, nodes)
+  return (
+    <>
+      <Box data-testid="quest-focus-wait-run" sx={{ mt: 0.75, fontSize: 13, color: m.danger, display: 'flex', gap: 0.75, alignItems: 'baseline', fontWeight: 700 }}>
+        <QuestMarkIcon kind="danger" color={m.danger} size={13} />
+        <span>{t.warn}</span>
+      </Box>
+      {t.took !== undefined && (
+        <Box data-testid="quest-focus-wait-took" sx={{ ml: 2.5, fontSize: 12, color: 'text.secondary' }}>
+          {t.took}
+        </Box>
+      )}
+    </>
+  )
+}
+
+/** What the owner saw in his own log on this step (questPageWarns.ts `questAddObserved`), with where: kept until the wiki says it. */
+function ObservedLines({ observed }: { observed: QuestGraphNode['observed'] }): JSX.Element | null {
+  const m = useQuestMarkColors()
+  if (observed === undefined || observed.length === 0) return null
+  return (
+    <>
+      {observed.map((o) => (
+        <Box key={o.note} data-testid="quest-focus-observed" sx={{ mt: 0.75, fontSize: 13, display: 'flex', gap: 0.75, alignItems: 'baseline' }}>
+          <QuestMarkIcon kind="note" color={m.note} size={12} />
+          <span>
+            {o.note}{' '}
+            <Box component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>
+              ({o.source})
+            </Box>
+          </span>
+        </Box>
+      ))}
+    </>
+  )
+}
+
 /** The step's danger in the page's words, with the danger mark: never folded, never hidden. */
 function DangerLine({ warn }: { warn: string | undefined }): JSX.Element | null {
   const m = useQuestMarkColors()
@@ -264,7 +342,7 @@ export function QuestFocusBlock({ n, graph, standings, data, links, done }: Ques
       data-testid="quest-focus"
       data-kind={n.kind}
       data-tone={f.status.tone}
-      sx={{ bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 2, px: 1.5, py: 1.25, mt: 0.5, ...(n.warn === undefined ? {} : { borderLeft: `3px dashed ${m.danger}` }) }}
+      sx={{ bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 2, px: 1.5, py: 1.25, mt: 0.5, ...(n.warn === undefined && n.pageWarns === undefined && n.waitRun === undefined ? {} : { borderLeft: `3px dashed ${m.danger}` }) }}
     >
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -272,12 +350,15 @@ export function QuestFocusBlock({ n, graph, standings, data, links, done }: Ques
         </Box>
         <Box sx={{ flex: 'none', mt: -0.75, mr: -0.5 }}>{done}</Box>
       </Box>
+      <WaitRunLines n={n} nodes={graph.byKey.values()} />
       <Outputs {...b} />
       <ToLine {...b} />
       <StatusLine f={f} />
       <SpawnLines f={f} />
       <FactionLines f={f} />
       <DangerLine warn={n.warn} />
+      <PageWarnLines warns={n.pageWarns} />
+      <ObservedLines observed={n.observed} />
       <CautionLines f={f} />
       {(f.raise ?? []).map((faction) => (
         <QuestRaiseFold key={faction} faction={faction} byKey={graph.byKey} standings={standings} links={links} />

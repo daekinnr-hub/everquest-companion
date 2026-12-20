@@ -10,8 +10,8 @@
 use std::collections::BTreeMap;
 
 use protocol::generated::{
-    HealthResultStatus, PerfMoment, PerfNotedStretch, PerfNotedStretchPhase, PerfServeSource,
-    PerfSnapshotResultStatus, PerfTurns,
+    HealthResultStatus, PerfIngest, PerfMoment, PerfNotedStretch, PerfNotedStretchPhase,
+    PerfServeSource, PerfSnapshotResultStatus, PerfTurns,
 };
 
 use crate::views;
@@ -32,6 +32,22 @@ pub fn perf_status(status: HealthResultStatus) -> PerfSnapshotResultStatus {
 /// place in an instrument.
 pub fn clamp_i64(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+/// What starting this generation cost, the fold checkpoint's facts and the dev verifier's word
+/// included, onto the wire.
+pub fn perf_ingest(measured: &crate::ingest::EnginePerf) -> PerfIngest {
+    let ingest = &measured.ingest;
+    PerfIngest {
+        spell_db_ms: ingest.spell_db_ms.map(clamp_i64),
+        scan_ms: ingest.scan_ms.map(clamp_i64),
+        scan_bytes: ingest.scan_bytes.map(clamp_i64),
+        resumed_at: ingest.resumed_at.map(clamp_i64),
+        restore_ms: ingest.restore_ms.map(clamp_i64),
+        full_read: ingest.full_read.map(str::to_owned),
+        checkpoint_ms: ingest.checkpoint_ms.map(clamp_i64),
+        resume_check: measured.resume_check.clone(),
+    }
 }
 
 /// One ring entry on the wire — five field assignments and no arithmetic. The ring did the

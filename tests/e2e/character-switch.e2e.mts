@@ -400,11 +400,17 @@ async function main(): Promise<void> {
 
     // ── THE CONSTRAINT: alerts still fire for genuinely live events AFTER a switch ───────────
     log.append(...KILL_LINES)
-    const live2 = await settle(
-      () => tally(page as Page, strip),
-      (t) => t.fires > last.fires && t.toasts > last.toasts,
-      { timeoutMs: 20_000, pollMs: 200 }
-    )
+    // Toasts only, as `live1` above (`FIRE_ROWS_ARE_ENGINE_SIDE`): waiting for `fires` too could
+    // never come true and ran out its 20 s on every run (audit 2026-12-14, row 4). Then the count
+    // is read past the alert's own cooldown on a settled tally, so a burst still has the time to
+    // show itself before "exactly once" is judged.
+    await settle(() => tally(page as Page, strip), (t) => t.toasts > last.toasts, { timeoutMs: 20_000, pollMs: 200 })
+    await sleep(ALERT_COOLDOWN_MS + 500)
+    const live2 = await settleStable(() => tally(page as Page, strip), {
+      timeoutMs: 10_000,
+      stable: 4,
+      pollMs: 200
+    })
     check(
       'a live kill AFTER four character switches still celebrates exactly once',
       live2.toasts - last.toasts === 1,

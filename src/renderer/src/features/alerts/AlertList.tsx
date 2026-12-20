@@ -37,7 +37,7 @@ import { alertShowsOnScreen } from '@shared/alertBanner'
 import { formatTime } from '../../lib/formatDate'
 import AudioPicker from './AudioPicker'
 import type { VoiceSetupNotice } from './VoiceSetupLink'
-import { hasFireHistory, triggerBadge } from './conditionDraft'
+import { hasFireHistory, playerTriggerLine, triggerBadge } from './conditionDraft'
 
 /** The expandable "recent fires" panel for one alert. */
 function RecentFires({ fires }: { fires: AlertFireRecord[] }): JSX.Element {
@@ -141,21 +141,25 @@ const ALERT_ROW_PAPER_SX = {
  * column and shove the rest of the row sideways. Nothing is lost — the
  * full text is one hover away, as a native `title` (JOS-143).
  */
-function AlertRowIdentity({ def, badge }: { def: AlertDef; badge: string }): JSX.Element {
+function AlertRowIdentity({ def, badge }: { def: AlertDef; badge: string | null }): JSX.Element {
+  const full = triggerBadge(def.trigger)
   return (
     <Box sx={{ gridArea: 'identity', minWidth: 0, opacity: def.enabled ? 1 : 0.55 }}>
       <Typography variant="body2" noWrap title={def.name} sx={{ fontWeight: 600 }}>
         {def.name}
       </Typography>
-      <Typography
-        component="div"
-        variant="caption"
-        noWrap
-        title={badge}
-        sx={{ color: 'text.secondary', fontFamily: 'monospace' }}
-      >
-        {badge}
-      </Typography>
+      {/* no second line that only repeats the name (the visual review, 2026-12-12: "Raid target defeated" twice) */}
+      {badge !== null && badge.trim().toLowerCase() !== def.name.trim().toLowerCase() && (
+        <Typography
+          component="div"
+          variant="caption"
+          noWrap
+          title={full}
+          sx={{ color: 'text.secondary', fontFamily: 'monospace' }}
+        >
+          {badge}
+        </Typography>
+      )}
     </Box>
   )
 }
@@ -317,7 +321,7 @@ function AlertRow({
   onToggle: (id: string) => void
   handlers: AlertRowHandlers
 }): JSX.Element {
-  const badge = triggerBadge(def.trigger)
+  const badge = playerTriggerLine(def.trigger)
   const hasHistory = hasFireHistory(def.trigger, fires.length)
   // TWO HOOKS, NOT ONE: `alert-row` is the collection every spec counts and indexes, and the
   // id-scoped `data-alert-id` lets a spec address ONE known def without betting on list order

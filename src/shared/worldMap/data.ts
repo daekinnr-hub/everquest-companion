@@ -47,7 +47,11 @@ export const BESIDE: Readonly<Record<string, readonly string[]>> = {
   runnyeye: ['misty'], soldunga: ['lavastorm'], unrest: ['cauldron'], chardok: ['burningwood'], charasis: ['overthere'],
   citymist: ['emeraldjungle'], dalnir: ['warslikswood'], droga: ['frontiermtns'], kaesora: ['fieldofbone'], karnor: ['dreadlands'],
   kurn: ['fieldofbone'], nurga: ['frontiermtns'], sebilis: ['trakanon'], skyfire: ['burningwood', 'overthere'], neriakc: ['neriakb'],
-  neriakd: ['neriakc'], veeshan: ['skyfire']
+  neriakd: ['neriakc'], veeshan: ['skyfire'],
+  // From the zone-line labels of the brewall maps (`to_Veksar` / `to_Lake_of_Ill_Omen`, `to_Chardok:_The_Halls_of_Betrayal` / `to_Chardok`).
+  veksar: ['lakeofillomen'], chardokb: ['chardok'],
+  // The default set's own labels: `to_Tomar's_Terrorfields` in Lake of Ill Omen, Swamp of No Hope and the Dreadlands.
+  firiona: ['lakeofillomen', 'swampofnohope']
 }
 
 /** A continent outline, drawn by hand to follow the poster's shape; `kunark` land shows once Kunark is in. */
@@ -166,7 +170,7 @@ export const WATER: ReadonlySet<string> = new Set(['oot', 'erudsxing', 'timorous
 export const DUNGEONS: ReadonlySet<string> = new Set([
   'befallen', 'blackburrow', 'guktop', 'gukbottom', 'soldunga', 'soldungb', 'soltemple', 'najena', 'unrest', 'mistmoore', 'crushbone', 'runnyeye',
   'cazicthule', 'qcat', 'hole', 'kedge', 'paw', 'highkeep', 'kaesora', 'sebilis', 'chardok', 'karnor', 'citymist', 'droga', 'nurga', 'dalnir',
-  'charasis', 'kurn', 'veeshan', 'permafrost'
+  'charasis', 'kurn', 'veeshan', 'permafrost', 'veksar', 'chardokb'
 ])
 
 export const PLANES: ReadonlySet<string> = new Set(['airplane', 'fearplane', 'hateplane'])
@@ -183,11 +187,5 @@ export const REGIONS: readonly { name: string; color: string; seeds: readonly st
   { name: 'The planes', color: '#b39ddb', seeds: ['airplane', 'fearplane', 'hateplane'] }
 ]
 
-/**
- * Seams the packs label that are no zone line in EQ Legends. Timorous Deep's map writes a `to_` for
- * every old boat stop (Halas, Rivervale, Erudin...): only its Butcherblock and East Freeport docks and
- * its Overthere and Firiona shores are kept. Veeshan's Peak's "to East Freeport" is a click-out.
- */
-export const TIMOROUS_KEEP: ReadonlySet<string> = new Set(['overthere', 'firiona', 'butcher', 'freporte'])
-export const TIMOROUS_DOCKS: ReadonlySet<string> = new Set(['butcher', 'freporte'])
-export const DROPPED_SEAMS: readonly (readonly [string, string])[] = [['veeshan', 'freporte']]
+// Timorous Deep's dock rules and the dropped seams live in shared/seamFixes.ts since 2026-12-08: the
+// route search (zoneTravel) and this map read the one table.

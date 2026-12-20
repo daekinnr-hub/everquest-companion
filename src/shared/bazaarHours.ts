@@ -5,7 +5,7 @@
 // a time of day; the per-day `prices[]` do not. A quote's `at` is the log's own clock, and
 // EverQuest writes the log in the player's local time, so the periods are already the user's.
 
-import { keeper, median, type BazaarItem, type DayQuote } from './bazaar'
+import { keeper, median, type BazaarItem, type DayQuote, type OwnTrade } from './bazaar'
 
 /** The six periods in order from midnight, labelled as the owner reads a clock (owner ask, 2026-10-12: am/pm, not 24-hour). */
 export const HOUR_BUCKETS = ['12-4am', '4-8am', '8am-12pm', '12-4pm', '4-8pm', '8pm-12am'] as const
@@ -70,4 +70,19 @@ export function hoursOf(item: BazaarItem, ignoreOutliers: boolean): HourPoint[] 
   const sell = perBucket(item, 'sell', ignoreOutliers)
   const buy = perBucket(item, 'buy', ignoreOutliers)
   return HOUR_BUCKETS.map((bucket, i) => ({ bucket, sell: sideOf(sell[i]), buy: sideOf(buy[i]) }))
+}
+
+/** The player's own sales and purchases in one period: the median price for one, and how many. */
+export interface OwnHour {
+  sold: { median: number | null; n: number }
+  paid: { median: number | null; n: number }
+}
+
+/** The six periods of his own trades, each price read at the entry's tier. */
+export function ownHoursOf(item: BazaarItem): OwnHour[] {
+  const side = (trades: readonly OwnTrade[], i: number): OwnHour['sold'] => {
+    const ps = trades.filter((t) => bucketOf(t.at) === i).map((t) => t.price)
+    return { median: median(ps), n: ps.length }
+  }
+  return HOUR_BUCKETS.map((_b, i) => ({ sold: side(item.own?.sold ?? [], i), paid: side(item.own?.paid ?? [], i) }))
 }

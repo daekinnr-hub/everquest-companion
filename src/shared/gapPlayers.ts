@@ -23,3 +23,26 @@ export function withoutPlayers(rows: readonly GapRow[], players: PlayerNames): G
   if (players.size === 0 && own.size === 0) return [...rows]
   return rows.filter((r) => !own.has(r.name.toLowerCase()) && (r.domain !== 'mob' || !players.has(r.name.toLowerCase())))
 }
+
+/**
+ * The rows only the player's "Mark as player" keeps off the list: Mobs rows of a marked name that is
+ * not one of the player's own characters (nothing is hidden without a way back, owner 2026-12-15).
+ */
+export function markedPlayerRows(rows: readonly GapRow[], players: PlayerNames): GapRow[] {
+  if (players.size === 0) return []
+  const own = players.own ?? NO_OWN
+  return rows.filter((r) => r.domain === 'mob' && players.has(r.name.toLowerCase()) && !own.has(r.name.toLowerCase()))
+}
+
+/** The marked names A to Z, each as a row of the data spells it where one does (the store keeps them lower-cased). */
+export function markedPlayerNames(marked: Iterable<string>, rows: readonly GapRow[]): { id: string; name: string }[] {
+  const spelled = new Map<string, string>()
+  for (const r of rows) if (r.domain === 'mob') spelled.set(r.name.toLowerCase(), r.name)
+  return [...marked].map((id) => ({ id, name: spelled.get(id) ?? id })).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The stored list less one name ("Unmark"); the list itself when the name is not on it. */
+export function unmarkedPlayers(names: readonly string[], name: string): readonly string[] {
+  const key = name.toLowerCase()
+  return names.includes(key) ? names.filter((n) => n !== key) : names
+}

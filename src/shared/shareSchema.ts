@@ -130,6 +130,7 @@ export const UI_PREF_SPECS: readonly UiPrefSpec[] = [
   // a stranger's bundle shows YOUR name, never theirs.
   { key: 'eq.combat.selfMeterName', label: 'Show my character name in the damage meter', merge: 'replace' },
   { key: 'eq.bossDensity', label: 'Raid target list density', merge: 'replace' },
+  { key: 'eq.bossView', label: 'Raid target view (List / Tile)', merge: 'replace' },
   { key: 'eq.countSource', label: 'Item count source', merge: 'replace' },
   { key: 'eq.profile', label: 'Game profile (server ruleset)', merge: 'replace' },
   { key: 'eq.selectedClasses', label: 'Plane of Sky class filter', merge: 'union' },

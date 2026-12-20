@@ -58,11 +58,12 @@ pub const SEARCH_DEFAULT_LIMIT: usize = 20;
 /// See [`SEARCH_DEFAULT_LIMIT`].
 pub const SEARCH_MAX_LIMIT: usize = 100;
 
-/// `Corpus::spell`, `Corpus::search` and the gaps index, apart so this file stays under its
-/// recorded size.
+/// `Corpus::spell`, `Corpus::search`, the trade reader and the gaps index, apart so this file stays
+/// under its recorded size.
 mod gap_index;
 mod search;
 mod spell_lookup;
+mod trade;
 
 /// The process's one corpus: one instance shared by the ingest thread (the fold's own probes) and by
 /// every connection thread (the `knowledge.*` ops). One overlay, one miss ledger, and the loot index
@@ -82,6 +83,8 @@ pub struct Corpus {
     gap_index: OnceLock<fold::knowledge::GapIndex>,
     /// Every corpus's names case-folded once, for `search`.
     search_index: OnceLock<search::SearchIndex>,
+    /// Item and scroll names as trade chat spells them. See [`Corpus::offered_scrolls`].
+    trade_names: Mutex<Option<fold::modules::bazaar_parse::ItemIndex>>,
     /// domain → key → the record the app pushed. See [`Corpus::define`].
     overlay: RwLock<HashMap<&'static str, HashMap<String, Value>>>,
     /// Names this process could not answer, waiting to be announced.

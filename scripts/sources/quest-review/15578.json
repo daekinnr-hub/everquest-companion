@@ -87,15 +87,14 @@
         "zone": "South Qeynos"
       },
       {
-        "id": "548e0a07",
+        "id": "0b9ecf4a",
         "kind": "loot",
         "npc": "Minotaur Hero",
         "order": 4,
-        "part": "Walkthrough",
         "receives": [
           "Minotaur Hero Shackles"
         ],
-        "text": "Loot Minotaur Hero Shackles from the Minotaur Hero or a minotaur slaver placeholder",
+        "text": "Loot Minotaur Hero Shackles",
         "zone": "Steamfont Mountains"
       },
       {
@@ -303,8 +302,8 @@
     "wikiFix": "Add a Checklist section with one line per step, and state the Pen Key No. 7 drop rate if known."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "7dfeaefe3987",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "9204a3bc358e",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

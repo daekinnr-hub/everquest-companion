@@ -15,6 +15,14 @@ Plan: `docs/community/plans/2026-12-01-quests.md`, Q4 revised (D9 to D18).
 - The delta is merged and `npm run build:quest-pack` has run. Work on a branch off `main_community`.
 - Cache only: zero wiki requests, no network. No script calls a model; you spawn the subagents.
 
+## After a delta: the override re-check (owner, 2026-12-13)
+
+The delta prints `quest-review.sh status` (offline); every override (AI, owner, log) whose page revision moved is named there.
+
+1. AI overrides: `pageChanged` already sends them to a reader in the normal run below; the result retires or rewrites them.
+2. Owner and log overrides: `prepare --recheck` (add `--era=` for Kunark) reads them again (a named `--pages` owner override is read too, even at its current revision). The normal run, judge and `finish` follow.
+3. `finish` prints one line per page: `owner/log override read again, <page>: ... retired` or `... replaced by an AI override (reason; note)`. List each to the owner with its edit link and "still needed" or "retirable"; a flagged reading never replaces the owner override (it stands, read it again).
+
 ## Run it
 
 ```
@@ -28,9 +36,13 @@ bash scripts/community/quest-review.sh prepare                # or --era=kunark 
    `scripts/sources/cache/quest-review/todo/BATCHES.json`, several at once within the session's
    size guideline, with `scripts/sources/quest-review/READER.md` and that batch's files (prompt
    in QUEST_REVIEW.md, "The loop"). Wait for all of them.
+   Since 2026-12-14 a small run is spread one or a few pages to a batch (`READER_CAPS.spread` 8,
+   `JUDGE_CAPS.spread` 6): spawn every batch at once.
 3. `bash scripts/community/quest-review.sh compare`.
 4. Spawn one **Sonnet** subagent (`model: sonnet`) per batch in
    `scripts/sources/cache/quest-review/judge/BATCHES.json` with `JUDGE.md`. None listed: skip.
+   The spawn prompt names the batch and its files and adds nothing about the output's shape: JUDGE.md is
+   the contract (2026-12-14: a prompt that said "write empty lists" wiped 59 say lines and cost a re-read).
 5. `bash scripts/community/quest-review.sh finish` (collect, pack build, validate-data, the
    focused tests, the files to commit).
 6. Commit by name with the data: `scripts/sources/quest-review/`,
@@ -65,9 +77,23 @@ pages it lists again with the `prepare --pages=...` line it prints. Never to pap
 ## Owner overrides and the log
 
 - `bash scripts/community/quest-review.sh owner --page="<title>" --file=<json>` (shape in QUEST_REVIEW.md).
-- Page moved: `owner --page="<title>" --keep` after checking it still holds.
+- Page moved: `prepare --recheck` reads it again under the override policy (below); `owner --page="<title>" --keep` only when the owner says it still holds.
 - A log witness (`scripts/sources/cache/quest-review/witness/<pageid>.json`, from the later log
   export) goes to the judge; a reading resting on it is stored `by: "log"`.
+
+## The override policy (owner, 2026-12-13)
+
+> "generally we want to eventually fall back to not using ANY override and use the WIKI guides. The overrides are only in [case] the ai reviews find gross (large) issues, or things that are not parsing correctly from our parser."
+
+- The default is no override: the app uses the wiki guide as the parser reads it.
+- Keep or write an override only for a gross (large) difference or a parse failure. Say exactly which in its `note`.
+- A stale owner override: read the page again (`prepare --recheck --pages="<title>"`, reader, `compare`, judge if listed, `finish`; no file to take out). No gross difference and no parse failure: leave it retired. Otherwise the AI override that results replaces it.
+- A minor slip, a spelling or a wording is a wiki fix (`wikiFix`) or a parser rule, never an override.
+- A page that contradicts itself: the newest edit wins (owner 2026-12-14: "well it's more like the newest edit wins..");
+  the judge file's `newerLines` says which lines are newer (JUDGE.md rule 6); neither side newer: the Checklist. A walkthrough
+  passage the owner rules out stays out of the Wiki guide by an owner override's `guideCuts` (QUEST_REVIEW.md).
+- A parse failure the parser could read is reported with the page and its eqlwiki edit link, never covered by a silent override.
+- Owner and log overrides are still never dropped silently: list each with "still needed" or "retirable" for the owner.
 
 ## Report to the owner
 

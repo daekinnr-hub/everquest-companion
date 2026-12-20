@@ -119,13 +119,15 @@ import {
   settle,
   settleCount
 } from './appHarness.mjs'
+import { setEraRow } from './eraFilterSteps.mjs'
+import { expectNoBrokenWords } from './layoutGuards.mjs'
 import { mainWindow, makeUserData, removeUserData } from './appWindow.mjs'
 import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
 // JOS-297's steps are a MODULE (the plannerSteps.mts precedent): everything they need is standing
 // here, and this file is at the repo's 400-code-line factoring ceiling. `pickColumns`/`resetColumns`
 // come from it too: since JOS-302 deleted the stat thresholds, naming a column in the picker is the
 // only way to put one on the table, and the upgrade step below needs three of them.
-import { cellText, pickColumns, resetColumns, stepGearColumns, stepGearColumnsRelaunched } from './gearColumnSteps.mjs'
+import { cellText, pickColumns, resetColumns, stepGearColumns, stepGearColumnsRelaunched, typeAndSettle } from './gearColumnSteps.mjs'
 // JOS-302's class and weapon-type steps, likewise, and the zone picker.
 import { stepGearClassFilter, stepGearWeaponTypes, stepGearZonePicks } from './gearFilterSteps.mjs'
 // JOS-336's EFFECTIVE HP step: pick the derived column, sort it, and move the slider under it.
@@ -162,8 +164,6 @@ const LIST = '[data-testid="gear-list"]'
 const ROW = '[data-testid="gear-row"]'
 const COUNT = '[data-testid="gear-count"]'
 const EMPTY = '[data-testid="gear-empty"]'
-const SEARCH = '[data-testid="gear-search"] input'
-const ERA_TOGGLE = '[data-testid="gear-era-toggle"]'
 const TIER_SLIDER = '[data-testid="gear-tier-slider"] input[type="range"]'
 const FRACTION_SLIDER = '[data-testid="gear-fraction-slider"] input[type="range"]'
 const UPGRADE_LABEL = '[data-testid="gear-upgrade-label"]'
@@ -240,23 +240,6 @@ async function counts(page: Page): Promise<{ shown: number; total: number }> {
 // screen" and "the item states none" — now comes from gearColumnSteps.mjs (imported above). It
 // lived here AND there, byte for byte, until JOS-324 needed four lines of budget in this file.
 
-/** Type into a filter box and let the DEFERRED filter land — the count settling IS the condition. */
-async function typeAndSettle(page: Page, sel: string, value: string): Promise<number> {
-  await page.fill(sel, value, { timeout: 15_000 })
-  let last = -1
-  await settle(
-    async () => {
-      const { shown } = await counts(page)
-      const stable = shown === last
-      last = shown
-      return stable
-    },
-    (ok) => ok,
-    { timeoutMs: 15_000 }
-  )
-  return last
-}
-
 /** 1. THE NAV ROW MOUNTS THE TABLE — with nothing selected first. That is the owner's ruling. */
 async function stepMount(page: Page, firstLaunch = true): Promise<boolean> {
   const hasRow = await page.waitForSelector(NAV, { timeout: 60_000 }).then(
@@ -307,6 +290,7 @@ async function stepRows(page: Page): Promise<boolean> {
     mounted < shown || shown < 60,
     `${String(mounted)} rows mounted for ${String(shown)} matches`
   )
+  await expectNoBrokenWords(page, LIST, 'Gear table')
   const box = await boxOf(page, LIST)
   check(
     'the gear list is its own scroller (a growing list never grows the page)',
@@ -325,11 +309,11 @@ async function stepRows(page: Page): Promise<boolean> {
  */
 async function stepEra(page: Page): Promise<void> {
   const before = (await counts(page)).shown
-  await page.click(ERA_TOGGLE, { timeout: 15_000 })
+  await setEraRow(page, 'gear', 'later', true)
   const grew = await until(async () => (await counts(page)).shown > before, 15_000)
   const after = (await counts(page)).shown
   check(
-    'the Current era filter is ON by default and switching it off reveals more of the corpus',
+    'what is not out yet is hidden by default and listing it reveals more of the corpus',
     grew,
     `${String(before)} in era → ${String(after)} in total`
   )
@@ -348,7 +332,7 @@ async function stepOwnedCells(page: Page, log: FixtureLog): Promise<void> {
   // own component, so the dump's two instants have exactly one author on this screen.
   check('the Gear tab carries the /outputfile freshness line rather than its own age', (await countOf(page, DUMP_LINE)) === 1)
 
-  await typeAndSettle(page, SEARCH, 'thelvorn')
+  await typeAndSettle(page, 'thelvorn')
   const owned = await cellText(page, THELVORN_KEY, 'owned')
   check(
     'a row the staged dump names says WHERE it is and at what +N',
@@ -367,7 +351,7 @@ async function stepOwnedCells(page: Page, log: FixtureLog): Promise<void> {
 
   // THE SECOND WITNESS, written into the very log the app is tailing.
   log.append(`--You have looted a ${LOOTED_ITEM} from a decaying skeleton corpse.--`)
-  await typeAndSettle(page, SEARCH, LOOTED_ITEM)
+  await typeAndSettle(page, LOOTED_ITEM)
   const looted = await until(async () => (await cellText(page, LOOTED_KEY, 'owned')) === 'Looted', 30_000)
   check(
     'an item the LOG saw looted and the dump does not name reads Looted, live',
@@ -382,7 +366,7 @@ async function stepOwnedCells(page: Page, log: FixtureLog): Promise<void> {
  * say something about, and lets the LOG's witness through.
  */
 async function stepOwnedFilter(page: Page): Promise<void> {
-  const all = await typeAndSettle(page, SEARCH, '')
+  const all = await typeAndSettle(page, '')
   await page.click(OWNED_TOGGLE, { timeout: 15_000 })
   const narrowed = await until(async () => (await counts(page)).shown < all, 15_000)
   const shown = (await counts(page)).shown
@@ -402,7 +386,7 @@ async function stepOwnedFilter(page: Page): Promise<void> {
 
   // The looted-but-not-in-the-dump arm — the one the checkbox exists for, and the one an ownership
   // index alone cannot answer.
-  await typeAndSettle(page, SEARCH, LOOTED_ITEM)
+  await typeAndSettle(page, LOOTED_ITEM)
   check(
     'a looted item the dump never named survives the filter on the log`s word alone',
     (await countOf(page, `${ROW}[data-item-key="${LOOTED_KEY}"]`)) === 1
@@ -413,14 +397,14 @@ async function stepOwnedFilter(page: Page): Promise<void> {
   // exactly the rows the join speaks for, and off it filters nothing'. The toggle goes back off here
   // only because the steps below were written against the unfiltered corpus.
   await page.click(OWNED_TOGGLE, { timeout: 15_000 })
-  await typeAndSettle(page, SEARCH, '')
+  await typeAndSettle(page, '')
   await until(async () => (await counts(page)).shown === all, 15_000)
 }
 
 /** 4. SEARCH NARROWS THE TABLE, and it finds an item by name. */
 async function stepSearch(page: Page): Promise<boolean> {
   const total = (await counts(page)).shown
-  const shown = await typeAndSettle(page, SEARCH, 'thelvorn')
+  const shown = await typeAndSettle(page, 'thelvorn')
   check('typing narrows the table', shown > 0 && shown < total, `${String(shown)} of ${String(total)}`)
   const found = await countOf(page, `${ROW}[data-item-key="${THELVORN_KEY}"]`)
   check('…to the item that was typed, keyed by the corpus join key', found === 1, `${String(found)} matching rows`)
@@ -484,7 +468,7 @@ async function stepUpgrade(page: Page): Promise<void> {
   // it OFF and leave `screenAt` reading a blank ratio cell. Measured, not assumed: that is exactly
   // what the first run of this step did.
   await pickColumns(page, ['DMG', 'WIS'])
-  await typeAndSettle(page, SEARCH, 'thelvorn')
+  await typeAndSettle(page, 'thelvorn')
   const onScreen = (await countOf(page, `${ROW}[data-item-key="${THELVORN_KEY}"]`)) === 1
   if (!check('the upgrade step has its row, with the three columns it asked the picker for', onScreen)) return
 
@@ -540,7 +524,7 @@ async function steps(app: ElectronApplication, page: Page, log: FixtureLog): Pro
   // JOS-325 removed them with the surface they drove. The clear-the-box line they were followed by
   // STAYS, even though `stepOwnedFilter` now leaves the box empty on its own: `stepSearch` measures
   // its narrowing against the whole corpus, and stating that precondition costs one settled read.
-  await typeAndSettle(page, SEARCH, '')
+  await typeAndSettle(page, '')
   if (await stepSearch(page)) {
     // The FIT runs HERE, on the box `stepSearch` just narrowed to Thelvorn, with the columns still
     // derived and no width stored; it hands the widths back to automatic, which every picker step

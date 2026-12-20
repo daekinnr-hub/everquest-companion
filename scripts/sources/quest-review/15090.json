@@ -1,10 +1,6 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku",
-    "sonnet"
-  ],
-  "note": "The page lists 21 items across seven pieces under two givers; the parser kept only Cryssia's 12 lines as bare gets and lost the three hand-in gem steps' NPCs and Walthin's three pieces.",
+  "by": "owner",
+  "note": "Each of the seven armor pieces is its own recipe on the page (\"Quests that Cryssia will complete, Turn in these items to her\", one piece section each), so they are seven independent options, not one chain: you make the pieces you want. \"options\": true draws each piece's hand-in as a root of its own (none takes another piece's items back), asks a shared input (Lambent Stone, a gem) the most one piece asks, not the sum, and counts the quest done when any piece is made. The page has no final hand-in line per piece, so the Turn in step to Cryssia or Walthin is added from the section headings; the gem hand-ins keep the page's own steps and ids.",
   "override": {
     "factionGates": [
       {
@@ -69,6 +65,7 @@
         "item": "Black Silk Gloves"
       }
     ],
+    "options": true,
     "steps": [
       {
         "id": "a689f65b",
@@ -116,6 +113,27 @@
         "text": "Lambent Ruby - Lambent Stone and two Rubies to Vilissia"
       },
       {
+        "gives": [
+          {
+            "item": "Gypsy Lute"
+          },
+          {
+            "item": "Basalt Carapace"
+          },
+          {
+            "item": "Lambent Ruby"
+          }
+        ],
+        "id": "096ce64a",
+        "kind": "give",
+        "npc": "Cryssia Stardreamer",
+        "order": 3,
+        "receives": [
+          "Lambent Breastplate"
+        ],
+        "text": "Turn in Gypsy Lute, Basalt Carapace and Lambent Ruby to Cryssia Stardreamer for the Lambent Breastplate"
+      },
+      {
         "id": "42e19292",
         "kind": "get",
         "needs": [
@@ -124,7 +142,7 @@
           }
         ],
         "npc": "A Lizard Zealot",
-        "order": 3,
+        "order": 4,
         "part": "Lambent Helm",
         "text": "Mudwater Rune - A Lizard Zealot and A Lizard Fanatic (lvls 32-34) in Cazic Thule",
         "zone": "Cazic Thule"
@@ -138,7 +156,7 @@
           }
         ],
         "npc": "a deepwater goblin",
-        "order": 4,
+        "order": 5,
         "part": "Lambent Helm",
         "text": "Opoline Helm - a deepwater goblin (lvl 36) in Oasis of Marr and Lake Rathetear",
         "zone": "Oasis of Marr"
@@ -156,12 +174,33 @@
         "id": "6ab16d42",
         "kind": "give",
         "npc": "Genni",
-        "order": 5,
+        "order": 6,
         "part": "Lambent Helm",
         "receives": [
           "Lambent Star Ruby"
         ],
         "text": "Lambent Star Ruby - Lambent Stone and two Star Rubies to Genni"
+      },
+      {
+        "gives": [
+          {
+            "item": "Mudwater Rune"
+          },
+          {
+            "item": "Opoline Helm"
+          },
+          {
+            "item": "Lambent Star Ruby"
+          }
+        ],
+        "id": "0c9092cf",
+        "kind": "give",
+        "npc": "Cryssia Stardreamer",
+        "order": 7,
+        "receives": [
+          "Lambent Helm"
+        ],
+        "text": "Turn in Mudwater Rune, Opoline Helm and Lambent Star Ruby to Cryssia Stardreamer for the Lambent Helm"
       },
       {
         "id": "a82f93f3",
@@ -172,7 +211,7 @@
           }
         ],
         "npc": "Solusek Champion",
-        "order": 6,
+        "order": 8,
         "part": "Lambent Vambraces",
         "text": "Fiery Vambraces - Solusek Champion (lvl 28-30) in Solusek's Eye",
         "zone": "Solusek's Eye"
@@ -186,7 +225,7 @@
           }
         ],
         "npc": "Choon",
-        "order": 7,
+        "order": 9,
         "part": "Lambent Vambraces",
         "text": "Rune of the One Eye (Top) - Choon (lvl 30) in West Karana",
         "zone": "West Karana"
@@ -204,12 +243,33 @@
         "id": "26ca2311",
         "kind": "give",
         "npc": "Gardern",
-        "order": 8,
+        "order": 10,
         "part": "Lambent Vambraces",
         "receives": [
           "Lambent Sapphire"
         ],
         "text": "Lambent Sapphire - Lambent Stone and two Sapphires to Gardern"
+      },
+      {
+        "gives": [
+          {
+            "item": "Fiery Vambraces"
+          },
+          {
+            "item": "Rune of the One Eye"
+          },
+          {
+            "item": "Lambent Sapphire"
+          }
+        ],
+        "id": "f0ae1f40",
+        "kind": "give",
+        "npc": "Cryssia Stardreamer",
+        "order": 11,
+        "receives": [
+          "Lambent Vambraces"
+        ],
+        "text": "Turn in Fiery Vambraces, Rune of the One Eye and Lambent Sapphire to Cryssia Stardreamer for the Lambent Vambraces"
       },
       {
         "id": "948375d3",
@@ -220,7 +280,7 @@
           }
         ],
         "npc": "A Greater Dark Bone",
-        "order": 9,
+        "order": 12,
         "part": "Lambent Bracers",
         "text": "Dark-boned Bracelet - A Greater Dark Bone (lvl 26-30) in Unrest",
         "zone": "Unrest"
@@ -234,7 +294,7 @@
           }
         ],
         "npc": "a griffenne",
-        "order": 10,
+        "order": 13,
         "part": "Lambent Bracers",
         "text": "Griffenne Charm - a griffenne (lvl 23) in North Karana",
         "zone": "North Karana"
@@ -252,12 +312,33 @@
         "id": "4293c44b",
         "kind": "give",
         "npc": "Ostorm",
-        "order": 11,
+        "order": 14,
         "part": "Lambent Bracers",
         "receives": [
           "Lambent Fire Opal"
         ],
         "text": "Lambent Fire Opal - Lambent Stone and two Fire Opals to Ostorm"
+      },
+      {
+        "gives": [
+          {
+            "item": "Dark-boned Bracelet"
+          },
+          {
+            "item": "Griffenne Charm"
+          },
+          {
+            "item": "Lambent Fire Opal"
+          }
+        ],
+        "id": "98fd642d",
+        "kind": "give",
+        "npc": "Cryssia Stardreamer",
+        "order": 15,
+        "receives": [
+          "Lambent Bracers"
+        ],
+        "text": "Turn in Dark-boned Bracelet, Griffenne Charm and Lambent Fire Opal to Cryssia Stardreamer for the Lambent Bracers"
       },
       {
         "id": "53cd15c0",
@@ -268,7 +349,7 @@
           }
         ],
         "npc": "an elite goblin guard",
-        "order": 12,
+        "order": 16,
         "part": "Lambent Greaves",
         "text": "Icy Greaves from an elite goblin guard (lvl 24-30) in Permafrost",
         "zone": "Permafrost"
@@ -282,7 +363,7 @@
           }
         ],
         "npc": "a shin ghoul knight",
-        "order": 13,
+        "order": 17,
         "part": "Lambent Greaves",
         "text": "Shin Greaves from a shin ghoul knight and a froglok shin warrior (lvl 28) in Upper Guk or Lower Guk",
         "zone": "Upper Guk"
@@ -300,12 +381,33 @@
         "id": "331f5352",
         "kind": "give",
         "npc": "Ostorm",
-        "order": 14,
+        "order": 18,
         "part": "Lambent Greaves",
         "receives": [
           "Lambent Fire Opal"
         ],
         "text": "Lambent Stone and two Fire Opals to Ostorm for a Lambent Fire Opal"
+      },
+      {
+        "gives": [
+          {
+            "item": "Icy Greaves"
+          },
+          {
+            "item": "Shin Greaves"
+          },
+          {
+            "item": "Lambent Fire Opal"
+          }
+        ],
+        "id": "b8a70beb",
+        "kind": "give",
+        "npc": "Walthin Fireweaver",
+        "order": 19,
+        "receives": [
+          "Lambent Greaves"
+        ],
+        "text": "Turn in Icy Greaves, Shin Greaves and Lambent Fire Opal to Walthin Fireweaver for the Lambent Greaves"
       },
       {
         "id": "28346c8c",
@@ -316,7 +418,7 @@
           }
         ],
         "npc": "Solusek Mage",
-        "order": 15,
+        "order": 20,
         "part": "Lambent Boots",
         "text": "Firewalker Boots from Solusek Mage (lvl 30) in Solusek's Eye",
         "zone": "Solusek's Eye"
@@ -330,7 +432,7 @@
           }
         ],
         "npc": "Froon",
-        "order": 16,
+        "order": 21,
         "part": "Lambent Boots",
         "text": "Rune of the One Eye (Middle) from Froon (lvl 30) in West Karana",
         "zone": "West Karana"
@@ -348,12 +450,33 @@
         "id": "9e25d7e2",
         "kind": "give",
         "npc": "Gardern",
-        "order": 17,
+        "order": 22,
         "part": "Lambent Boots",
         "receives": [
           "Lambent Sapphire"
         ],
         "text": "Lambent Stone and two Sapphires to Gardern for a Lambent Sapphire"
+      },
+      {
+        "gives": [
+          {
+            "item": "Firewalker Boots"
+          },
+          {
+            "item": "Rune of the One Eye"
+          },
+          {
+            "item": "Lambent Sapphire"
+          }
+        ],
+        "id": "10276cbd",
+        "kind": "give",
+        "npc": "Walthin Fireweaver",
+        "order": 23,
+        "receives": [
+          "Lambent Boots"
+        ],
+        "text": "Turn in Firewalker Boots, Rune of the One Eye and Lambent Sapphire to Walthin Fireweaver for the Lambent Boots"
       },
       {
         "id": "4b9ac0bd",
@@ -364,7 +487,7 @@
           }
         ],
         "npc": "a froglok shin knight",
-        "order": 18,
+        "order": 24,
         "part": "Lambent Gauntlets",
         "text": "Shin Gauntlets from a froglok shin knight, a froglok shin warrior, a shin ghoul knight (lvls 25-31) in Upper Guk or Lower Guk",
         "zone": "Upper Guk"
@@ -378,7 +501,7 @@
           }
         ],
         "npc": "a glyphed aegis",
-        "order": 19,
+        "order": 25,
         "part": "Lambent Gauntlets",
         "text": "Black Silk Gloves from a glyphed aegis, a deathly usher, or a will sapper (lvls 29-31) in Castle Mistmoore",
         "zone": "Castle Mistmoore"
@@ -396,412 +519,46 @@
         "id": "d1492726",
         "kind": "give",
         "npc": "Genni",
-        "order": 20,
+        "order": 26,
         "part": "Lambent Gauntlets",
         "receives": [
           "Lambent Star Ruby"
         ],
         "text": "Lambent Stone and two Star Rubies to Genni for a Lambent Star Ruby"
+      },
+      {
+        "gives": [
+          {
+            "item": "Shin Gauntlets"
+          },
+          {
+            "item": "Black Silk Gloves"
+          },
+          {
+            "item": "Lambent Star Ruby"
+          }
+        ],
+        "id": "bb6bae32",
+        "kind": "give",
+        "npc": "Walthin Fireweaver",
+        "order": 27,
+        "receives": [
+          "Lambent Gauntlets"
+        ],
+        "text": "Turn in Shin Gauntlets, Black Silk Gloves and Lambent Star Ruby to Walthin Fireweaver for the Lambent Gauntlets"
       }
     ]
   },
   "page": "Lambent Armor Quests",
   "pageRev": 157171,
   "pageid": 15090,
-  "reading": {
-    "factionGates": [
-      {
-        "standing": "Indifferent",
-        "text": "Please be at least Indifferent and when you hail she should give you the quest information. If below indifferent she will eat your quest items."
-      },
-      {
-        "standing": "Indifferent",
-        "text": "Please be at least Indifferent and when you hail he should give you the quest information. If below indifferent he will eat your quest items."
-      }
-    ],
-    "handIns": [
-      {
-        "item": "Gypsy Lute"
-      },
-      {
-        "item": "Basalt Carapace"
-      },
-      {
-        "item": "Lambent Ruby"
-      },
-      {
-        "item": "Mudwater Rune"
-      },
-      {
-        "item": "Opoline Helm"
-      },
-      {
-        "item": "Lambent Star Ruby"
-      },
-      {
-        "item": "Fiery Vambraces"
-      },
-      {
-        "item": "Rune of the One Eye"
-      },
-      {
-        "item": "Lambent Sapphire"
-      },
-      {
-        "item": "Dark-boned Bracelet"
-      },
-      {
-        "item": "Griffenne Charm"
-      },
-      {
-        "item": "Lambent Fire Opal"
-      },
-      {
-        "item": "Icy Greaves"
-      },
-      {
-        "item": "Shin Greaves"
-      },
-      {
-        "item": "Lambent Fire Opal"
-      },
-      {
-        "item": "Firewalker Boots"
-      },
-      {
-        "item": "Rune of the One Eye"
-      },
-      {
-        "item": "Lambent Sapphire"
-      },
-      {
-        "item": "Shin Gauntlets"
-      },
-      {
-        "item": "Black Silk Gloves"
-      },
-      {
-        "item": "Lambent Star Ruby"
-      }
-    ],
-    "page": "Lambent Armor Quests",
-    "pageRev": 157171,
-    "prereqQuests": [],
-    "problems": [
-      "Lambent Fire Opal, Lambent Sapphire, Lambent Star Ruby and Rune of the One Eye each appear under two pieces, and the page gives no total count across them.",
-      "Shin Greaves and Shin Gauntlets are found in Upper Guk or Lower Guk; the zone is set to Upper Guk only.",
-      "Mudwater Rune names two NPCs (A Lizard Zealot and A Lizard Fanatic); the npc is set to the first only."
-    ],
-    "steps": [
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Gypsy Lute"
-          }
-        ],
-        "npc": "a gypsy musician",
-        "part": "Lambent Breastplate",
-        "text": "Gypsy Lute from a gypsy musician (level 29)",
-        "zone": "Castle Mistmoore"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Basalt Carapace"
-          }
-        ],
-        "npc": "a basalt gargoyle",
-        "part": "Lambent Breastplate",
-        "text": "Basalt Carapace from a basalt gargoyle (level 33)",
-        "zone": "Lower Guk"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Ruby"
-          }
-        ],
-        "kind": "give",
-        "npc": "Vilissia",
-        "part": "Lambent Breastplate",
-        "receives": [
-          "Lambent Ruby"
-        ],
-        "text": "Lambent Stone and two Rubies to Vilissia for a Lambent Ruby"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Mudwater Rune"
-          }
-        ],
-        "npc": "A Lizard Zealot",
-        "part": "Lambent Helm",
-        "text": "Mudwater Rune from A Lizard Zealot and A Lizard Fanatic (levels 32-34)",
-        "zone": "Cazic Thule"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Opoline Helm"
-          }
-        ],
-        "npc": "a deepwater goblin",
-        "part": "Lambent Helm",
-        "text": "Opoline Helm from a deepwater goblin (level 36) in Oasis of Marr and Lake Rathetear",
-        "zone": "Oasis of Marr"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Star Ruby"
-          }
-        ],
-        "kind": "give",
-        "npc": "Genni",
-        "part": "Lambent Helm",
-        "receives": [
-          "Lambent Star Ruby"
-        ],
-        "text": "Lambent Stone and two Star Rubies to Genni for a Lambent Star Ruby"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Fiery Vambraces"
-          }
-        ],
-        "npc": "Solusek Champion",
-        "part": "Lambent Vambraces",
-        "text": "Fiery Vambraces from a Solusek Champion (levels 28-30)",
-        "zone": "Solusek's Eye"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Rune of the One Eye"
-          }
-        ],
-        "npc": "Choon",
-        "part": "Lambent Vambraces",
-        "text": "Rune of the One Eye (Top) from Choon (level 30)",
-        "zone": "West Karana"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Sapphire"
-          }
-        ],
-        "kind": "give",
-        "npc": "Gardern",
-        "part": "Lambent Vambraces",
-        "receives": [
-          "Lambent Sapphire"
-        ],
-        "text": "Lambent Stone and two Sapphires to Gardern for a Lambent Sapphire"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Dark-boned Bracelet"
-          }
-        ],
-        "npc": "A Greater Dark Bone",
-        "part": "Lambent Bracers",
-        "text": "Dark-boned Bracelet from A Greater Dark Bone (levels 26-30)",
-        "zone": "Unrest"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Griffenne Charm"
-          }
-        ],
-        "npc": "a griffenne",
-        "part": "Lambent Bracers",
-        "text": "Griffenne Charm from a griffenne (level 23)",
-        "zone": "North Karana"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Fire Opal"
-          }
-        ],
-        "kind": "give",
-        "npc": "Ostorm",
-        "part": "Lambent Bracers",
-        "receives": [
-          "Lambent Fire Opal"
-        ],
-        "text": "Lambent Stone and two Fire Opals to Ostorm for a Lambent Fire Opal"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Icy Greaves"
-          }
-        ],
-        "npc": "an elite goblin guard",
-        "part": "Lambent Greaves",
-        "text": "Icy Greaves from an elite goblin guard (levels 24-30)",
-        "zone": "Permafrost"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Shin Greaves"
-          }
-        ],
-        "npc": "a shin ghoul knight",
-        "part": "Lambent Greaves",
-        "text": "Shin Greaves from a shin ghoul knight and a froglok shin warrior (level 28) in Upper Guk or Lower Guk",
-        "zone": "Upper Guk"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Fire Opal"
-          }
-        ],
-        "kind": "give",
-        "npc": "Ostorm",
-        "part": "Lambent Greaves",
-        "receives": [
-          "Lambent Fire Opal"
-        ],
-        "text": "Lambent Stone and two Fire Opals to Ostorm for a Lambent Fire Opal"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Firewalker Boots"
-          }
-        ],
-        "npc": "Solusek Mage",
-        "part": "Lambent Boots",
-        "text": "Firewalker Boots from a Solusek Mage (level 30)",
-        "zone": "Solusek's Eye"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Rune of the One Eye"
-          }
-        ],
-        "npc": "Froon",
-        "part": "Lambent Boots",
-        "text": "Rune of the One Eye (Middle) from Froon (level 30)",
-        "zone": "West Karana"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Sapphire"
-          }
-        ],
-        "kind": "give",
-        "npc": "Gardern",
-        "part": "Lambent Boots",
-        "receives": [
-          "Lambent Sapphire"
-        ],
-        "text": "Lambent Stone and two Sapphires to Gardern for a Lambent Sapphire"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Shin Gauntlets"
-          }
-        ],
-        "npc": "a froglok shin knight",
-        "part": "Lambent Gauntlets",
-        "text": "Shin Gauntlets from a froglok shin knight, a froglok shin warrior and a shin ghoul knight (levels 25-31) in Upper Guk or Lower Guk",
-        "zone": "Upper Guk"
-      },
-      {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Black Silk Gloves"
-          }
-        ],
-        "npc": "a glyphed aegis",
-        "part": "Lambent Gauntlets",
-        "text": "Black Silk Gloves from a glyphed aegis, a deathly usher or a will sapper (levels 29-31)",
-        "zone": "Castle Mistmoore"
-      },
-      {
-        "gives": [
-          {
-            "item": "Lambent Stone"
-          },
-          {
-            "count": 2,
-            "item": "Star Ruby"
-          }
-        ],
-        "kind": "give",
-        "npc": "Genni",
-        "part": "Lambent Gauntlets",
-        "receives": [
-          "Lambent Star Ruby"
-        ],
-        "text": "Lambent Stone and two Star Rubies to Genni for a Lambent Star Ruby"
-      }
-    ]
-  },
-  "reason": "format",
-  "reviewedAt": "2026-12-03",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
   "rulesHash": "79a75ad19c08",
-  "signals": [
-    "unaccountedItems",
-    "factionWordNoGate",
-    "getNeverHandedIn"
-  ],
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": []
   },
-  "verdict": "override",
-  "wikiFix": "Add Give steps to the checklist lines for each gem turn-in and list the Walthin pieces in the same checklist as Cryssia's; say which of Upper Guk or Lower Guk drops Shin Greaves and Shin Gauntlets."
+  "verdict": "override"
 }

@@ -257,6 +257,8 @@ fn live_client_with(engine: &Engine, staged: &Staged, clock: Option<ClockHint>) 
             log_path: staged.log().to_string_lossy().into_owned(),
             state_dir: None,
             clock,
+            prior_logs: Vec::new(),
+            character_key: None,
         },
     ));
     let deadline = Instant::now() + PATIENCE;

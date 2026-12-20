@@ -163,6 +163,8 @@ long gap. How to refresh the app's copy of the wiki: `DATA_REFRESH.md`.
   parser fix is a re-parse of the cache, never a hand edit of a data file.
 - **1 request per second, honest User-Agent naming the fork.** No retries on permanent errors;
   50 pages per request where the API allows it.
+  The app's read client enforces it app-wide (since 2026-12-09, `src/main/wikiClient.ts`): every
+  client's requests share one 1000 ms turn and one 429/`maxlag`/`ratelimited` quiet period.
 - **Development, testing and validation send zero requests** (owner, 2026-10-10). A `--dry-run`
   that reads the wiki counts as a request. Real runs are the owner's call.
 - **Every request is in the ledger** (owner, 2026-10-23: "i want to track it all"):
@@ -177,6 +179,24 @@ long gap. How to refresh the app's copy of the wiki: `DATA_REFRESH.md`.
   Gaps copies structure and the player's own measurements (levels, rates, locations), never
   generated prose; the player finishes the page from a screenshot.
 - **Out-of-era content is not allowed on the wiki** (Help:Contents). Pages carry an era banner.
+
+## Handing wikitext to the owner
+
+The owner pastes our wikitext into the wiki by hand. Owner rulings (2026-10-24, 2026-11-17):
+
+- **An ask for wikitext is answered at once, as the last thing on screen.** One that lands mid-task
+  pauses the task: write the page, end the turn's visible answer with it, then resume (why: text
+  written between tool calls was not found, and one page took several asks).
+- **Look up how the wiki lays out that fact BEFORE the first version**: the cached pages under
+  `scripts/sources/cache/` (Conventions, below). An NPC who gave an item goes in `|dropsfrom` (zone
+  line, then `* [[NPC]] - Gives it to you when ...`), never in `|notes` prose.
+- **Change only what was asked.** No extra quest links, spelling fixes or reformatting riding along.
+  Facts only from the source the owner names (usually the owner's log).
+- **An edit link above each page's code**, labelled with the page name:
+  `https://eqlwiki.com/index.php?title=<Page_Title>&action=edit` (spaces as `_`); also for partial
+  edits ("replace the notes line"). One link per page.
+- **Coordinates in the template's order**: a mob's `|location` is `(y, x)`, the `/loc` order
+  (Conventions, "Location").
 
 ## Page types and their templates
 
@@ -195,6 +215,8 @@ A page is a mob page only if its OWN text opens the template (indirect transclus
 
 - **Era banner** first: `{{Classic Era}}` (also Kunark, Velious, Luclin, revamps, Epics). `{{Sky
   Era}}` was retired 2026-09. The banner decides a page's era (`mobs.json eraTag`).
+  A page the app writes opens `{{Kunark Era}}` when any zone it knows is a Kunark zone, else
+  `{{Classic Era}}`, no zone included (owner, 2026-12-08; `planner/era.ts pageEra`).
 - **Does Not Exist banner**: `{{:Does Not Exist}}` above an item's template (a transclusion of the
   main-namespace page, as `{{:Item}}` is) says no player can have the item; the Oakwynd page pairs it
   with "Obtained during a GM event." and `|gmitem`. 28 cached item pages, 2026-11-25 (27
@@ -260,7 +282,9 @@ A page is a mob page only if its OWN text opens the template (indirect transclus
   1,243 of 1,278 pages that fill it. A page with one seller written as a bare `[[Zone]]` /
   `* [[Vendor]]` list is left as it is: the vendor's loc belongs on the vendor's mob page, and
   reformatting the item page to carry it is cleanup, not a fact (owner, 2026-11-09, the Drogmor
-  drums and Stablehand Fleeb).
+  drums and Stablehand Fleeb). The other row template is `{{ItemWhereRowVel| ... }}` (941 rows: a
+  Velious-era row, read as `velious`); a struck vendor (`<s>[[Gralbug]]</s>`, "No longer sells") is no
+  seller. Parsed into items.json `soldBy` since 2026-12-07 (src/main/itemSoldByParse.ts).
 - **Merchant items_sold**: `<li> {{:Item}} <span class='ddp'>(5gp 2sp 4cp)</span>`. A scroll has no item
   page: `<li> [[Animate Dead|Spell: Animate Dead]]` links the spell page under the scroll's name (10,297
   `Spell:` and 115 `Song:` lines on 1,415 cached merchant pages, 2026-11-10; none transclude `{{:Spell: X}}`).
@@ -278,6 +302,11 @@ A page is a mob page only if its OWN text opens the template (indirect transclus
   text never states it. Measured on the cache: 231 pages take the default, 15 state their own;
   `wikiDefaultBackstab` agrees with the template on every cached page. The same box also generates
   `DMG Bonus: N @ lvl 50` (see DATA_REFRESH.md).
+- **Replaced items** (item cache, 2026-12-15): no template field; a sentence in `|notes` or the page head,
+  "Replaces [[X]]." on the new page, "Replaced by [[X]]" / "Replaced with [[X]]" on the old one, "Replaced the
+  [[X]]" / "This item replaced the no longer dropping [[X]]", and `{{Delete}} Replaced with X in EQL` (unlinked) on
+  the pre-upgrade Plane of Sky rewards. 37 item pages; often only one end says it. Parser
+  `main/itemReplacedParse.ts` (items.json `replaces` / `replacedBy`), joined both ways by `main/itemReplaced.ts`.
 - **statsblock flag line** (first line, measured 2026-10-20 on 11,594 cached pages): mostly classic
   caps, `MAGIC ITEM` 4,988, `LORE ITEM` 4,070, `NO DROP` 2,920; newer pages copy the Legends
   tooltip as-is (`Lore Equipped, No Trade, Quest`: No Trade 612, Lore Equipped 423, Quest 617).
@@ -318,6 +347,10 @@ A page is a mob page only if its OWN text opens the template (indirect transclus
 - Never from the log: stats, slot, icon, race, HP, damage, respawn time (death-to-death floors at
   the fight length), summons or immunities (Legends prints none), a merchant's stock (vendor stock
   and player resells cannot be told apart; owner, 2026-10-18).
+  Spells are the exception the owner asked for (2026-12-08): a scroll the log saw a merchant quote or
+  sell is kept (`spellVendors`) and offered as a `{{SpellWhereRow` to add, marked "from your log, check
+  before saving" (BRANCH_NOTES "Spell sources"); a pair with no stock evidence (seen once, no class vendor)
+  is held back as a possible player resell (`spellVendorStock.ts`, 2026-12-08).
 
 ## The caches (where each wiki text lives)
 

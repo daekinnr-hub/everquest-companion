@@ -41,6 +41,7 @@ import { registerOutputsIpc } from './outputs'
 import { registerPerfIpc } from './perf'
 import { registerPlannerIpc } from './planner'
 import { registerCollectionsIpc } from './collections'
+import { registerClassPoolsIpc } from './classPools'
 // After planner.ts on purpose: it reads the item index and the era memo that module already loads.
 import { registerTradeskillsIpc } from './tradeskills'
 import { registerMacrosIpc } from './macros'
@@ -55,15 +56,20 @@ import { registerSoundsIpc } from './sounds'
 import { registerSpeechIpc } from './speech'
 import { registerUiScaleIpc } from './uiScale'
 import { registerOverviewLayoutIpc } from './overviewLayout'
+import { registerRaidNotesIpc } from './raidNotes'
+import { registerCrawlMarksIpc } from './crawlMarks'
+import { registerLoadoutGearIpc } from './loadoutGear'
 import { registerGapVerdictsIpc } from './gapVerdicts'
 import { registerGapsCharactersIpc } from '../gapsCharacters'
 import { registerShotIpc } from './shotIpc'
+import { registerMoteScreenIpc } from './moteScreen'
 import { registerShotCaptureIpc } from './shotCapture'
 import { registerOverlayRecoverIpc } from '../overlayRecover'
 import { registerHotkeysIpc } from '../hotkeys'
 import { registerInstalledFontsIpc } from '../installedFonts'
 import { registerWhoWatchIpc } from '../whoWatch'
 import { registerQuestLootWatchIpc } from '../questLootWatch'
+import { registerSpellOfferWatch } from '../spellOfferWatch'
 import { registerGapQuestLiveIpc } from '../gapQuestLive'
 import { registerGapCopyLookupIpc } from '../gapCopyLookup'
 // The celebration toast's producer channel. It lives beside the window it feeds (src/main/toast.ts)
@@ -115,6 +121,7 @@ export function registerIpc(): void {
   registerKnowledgeIpc()
   registerPlannerIpc()
   registerCollectionsIpc()
+  registerClassPoolsIpc()
   registerTradeskillsIpc()
   registerMacrosIpc()
   registerSpellSetFilesIpc()
@@ -146,15 +153,20 @@ export function registerIpc(): void {
   registerWikiDropsIpc()
   registerUiScaleIpc()
   registerOverviewLayoutIpc()
+  registerRaidNotesIpc()
+  registerCrawlMarksIpc()
+  registerLoadoutGearIpc()
   registerGapVerdictsIpc()
   registerGapsCharactersIpc()
   registerShotIpc()
   registerShotCaptureIpc()
+  registerMoteScreenIpc()
   registerOverlayRecoverIpc()
   registerHotkeysIpc()
   registerInstalledFontsIpc()
   registerWhoWatchIpc()
   registerQuestLootWatchIpc()
+  registerSpellOfferWatch()
   registerGapQuestLiveIpc()
   registerGapCopyLookupIpc()
   registerReleaseNotesIpc()

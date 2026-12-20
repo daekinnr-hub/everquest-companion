@@ -642,8 +642,13 @@ mod tests {
     #[test]
     fn the_column_consts_are_the_shared_tables() {
         let cols: serde_json::Value =
-            serde_json::from_str(include_str!("../../../../src/shared/spellsUsColumns.json")).expect("parses");
-        let f = |name: &str| cols["fields"][name].as_u64().unwrap_or_else(|| panic!("{name}")) as usize;
+            serde_json::from_str(include_str!("../../../../src/shared/spellsUsColumns.json"))
+                .expect("parses");
+        let f = |name: &str| {
+            cols["fields"][name]
+                .as_u64()
+                .unwrap_or_else(|| panic!("{name}")) as usize
+        };
         assert_eq!(F_ID, f("id"));
         assert_eq!(F_NAME, f("name"));
         assert_eq!(F_CAST_MS, f("castMs"));
@@ -668,7 +673,11 @@ mod tests {
         assert_eq!(CLASS_ORDER.as_slice(), order.as_slice());
         assert_eq!(F_CLASS_COUNT, order.len());
         assert_eq!(CLASS_ORDER[CLASS_BARD], "BRD");
-        let l = |name: &str| cols["layout"][name].as_u64().unwrap_or_else(|| panic!("{name}")) as usize;
+        let l = |name: &str| {
+            cols["layout"][name]
+                .as_u64()
+                .unwrap_or_else(|| panic!("{name}")) as usize
+        };
         assert_eq!(layout::INSERTED_COLUMN, l("insertedColumn"));
         assert_eq!(layout::EXTRA_COLUMNS_AT, l("extraColumnsAt"));
         assert_eq!(layout::SAMPLE_ROWS, l("sampleRows"));

@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The Honey Mush Bread merchant is in the left building 'when leaving Cabilis into the swamp'; no zone is named. Sewer Catfish is fishable in two zones (Cabilis and Firiona Vie), so the step names no one zone. The page asks for two sandwiches but states no count for each ingredient; the 4 Thin Sliced Froglok Meat received is not tied to the two-sandwich count. Klok Foob's dialogue calls the reward 'Foobscale'; the infobox reward is Foobscale Coif, which the step uses. The sharpening stone has no source on the page.",
+  "note": "The page's Ephmir talk needs two says (froglok, then sharpen disk, which gives the Dull Cutting Disk); the froglok meat, ingredient gathering and sandwich hand-in to Klok Foob are in prose. The reward is only named 'Foobscale' in the dialogue, so no receipt is written.",
   "override": {
     "handIns": [
       {
@@ -15,26 +16,33 @@
     ],
     "steps": [
       {
-        "id": "ccd64cbd",
+        "id": "19917911",
         "kind": "talk",
         "npc": "Klok Foob",
         "order": 0,
-        "part": "Walkthrough",
         "say": "I will fetch the catfish croak sandwich.",
-        "text": "Hail Klok Foob and agree to fetch the catfish croak sandwich",
+        "text": "Say \"I will fetch the catfish croak sandwich.\" to Klok Foob",
         "zone": "Lake of Ill Omen"
       },
       {
-        "id": "26804e5e",
+        "id": "497d7014",
         "kind": "talk",
         "npc": "Klok Ephmir",
         "order": 1,
-        "part": "Walkthrough",
+        "say": "I need thinly sliced froglok.",
+        "text": "Say \"I need thinly sliced froglok.\" to Klok Ephmir",
+        "zone": "East Cabilis"
+      },
+      {
+        "id": "1de26ca9",
+        "kind": "talk",
+        "npc": "Klok Ephmir",
+        "order": 2,
         "receives": [
           "Dull Cutting Disk"
         ],
-        "say": "I need thinly sliced froglok.",
-        "text": "Hail Klok Ephmir and say 'I need thinly sliced froglok.'",
+        "say": "I can sharpen the dull cutting disk.",
+        "text": "Say \"I can sharpen the dull cutting disk.\" to Klok Ephmir",
         "zone": "East Cabilis"
       },
       {
@@ -42,10 +50,14 @@
         "kind": "craft",
         "needs": [
           {
+            "item": "Dull Cutting Disk"
+          },
+          {
             "item": "sharpening stone"
           }
         ],
-        "order": 2,
+        "note": "trivial 26",
+        "order": 3,
         "receives": [
           "Sharp Cutting Disk"
         ],
@@ -60,7 +72,7 @@
         "id": "6d9fe88b",
         "kind": "give",
         "npc": "Klok Ephmir",
-        "order": 3,
+        "order": 4,
         "receives": [
           "Thin Sliced Froglok Meat"
         ],
@@ -68,53 +80,58 @@
         "zone": "East Cabilis"
       },
       {
-        "id": "39fd2dd1",
+        "id": "42034575",
         "kind": "loot",
-        "needs": [
-          {
-            "item": "Shrub Lettuce"
-          }
-        ],
         "npc": "man eating shrub",
-        "order": 4,
-        "part": "Walkthrough",
-        "text": "Obtain Shrub Lettuce from a man eating shrub",
+        "order": 5,
+        "receives": [
+          "Shrub Lettuce"
+        ],
+        "text": "Get Shrub Lettuce from a man eating shrub",
         "zone": "Swamp of No Hope"
       },
       {
-        "id": "3649255f",
+        "id": "d9d4c877",
         "kind": "buy",
-        "needs": [
-          {
-            "item": "Honey Mush Bread"
-          }
-        ],
+        "note": "in the left building when leaving Cabilis into the swamp",
         "npc": "Klok Bygle",
-        "order": 5,
-        "part": "Walkthrough",
+        "order": 6,
+        "receives": [
+          "Honey Mush Bread"
+        ],
         "text": "Buy Honey Mush Bread from Klok Bygle"
       },
       {
-        "id": "26c6ebcb",
+        "id": "a6debfc6",
         "kind": "get",
+        "order": 7,
+        "receives": [
+          "Sewer Catfish"
+        ],
+        "text": "Fish up a Sewer Catfish in Cabilis or Firiona Vie"
+      },
+      {
+        "id": "636553f9",
+        "kind": "craft",
         "needs": [
+          {
+            "item": "Thin Sliced Froglok Meat"
+          },
+          {
+            "item": "Shrub Lettuce"
+          },
+          {
+            "item": "Honey Mush Bread"
+          },
           {
             "item": "Sewer Catfish"
           }
         ],
-        "order": 6,
-        "part": "Walkthrough",
-        "text": "Obtain Sewer Catfish by fishing in Cabilis or Firiona Vie"
-      },
-      {
-        "id": "a8ab5c8d",
-        "kind": "craft",
-        "order": 7,
-        "part": "Walkthrough",
+        "order": 8,
         "receives": [
           "Catfish Croak Sandwich"
         ],
-        "text": "Put Thin Sliced Froglok Meat, Shrub Lettuce, Honey Mush Bread and Sewer Catfish in the oven to make a Catfish Croak Sandwich"
+        "text": "Combine the four items into a Catfish Croak Sandwich"
       },
       {
         "factions": [
@@ -132,14 +149,10 @@
             "item": "Catfish Croak Sandwich"
           }
         ],
-        "id": "3a1527e7",
+        "id": "81894b02",
         "kind": "give",
         "npc": "Klok Foob",
-        "order": 8,
-        "part": "Walkthrough",
-        "receives": [
-          "Foobscale Coif"
-        ],
+        "order": 9,
         "text": "Give two Catfish Croak Sandwiches to Klok Foob",
         "zone": "Lake of Ill Omen"
       }
@@ -286,8 +299,8 @@
     "wikiFix": "Add a Checklist with one line per ingredient and its source (Shrub Lettuce from man eating shrubs in Swamp of No Hope, Honey Mush Bread from Klok Bygle, Sewer Catfish from fishing in Cabilis or Firiona Vie), then one line to combine two sandwiches in the oven and give them to Klok Foob."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "d017c7949c35",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "17de21156955",
   "signals": [
     "unaccountedItems"
   ],
@@ -296,9 +309,10 @@
     "unmatched": [],
     "unresolved": [
       "item \"Thin Sliced Froglok Meat\": not in our data",
-      "item \"Catfish Croak Sandwich\": not in our data"
+      "item \"Catfish Croak Sandwich\": not in our data",
+      "count 2 of \"Catfish Croak Sandwich\": not stated with it on the page, dropped"
     ]
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist with one line per ingredient and its source (Shrub Lettuce from man eating shrubs in Swamp of No Hope, Honey Mush Bread from Klok Bygle, Sewer Catfish from fishing in Cabilis or Firiona Vie), then one line to combine two sandwiches in the oven and give them to Klok Foob."
+  "wikiFix": "Add a Checklist section: one line per ingredient with its source, a Combine line for the sandwich (two needed), and Give two [[Catfish Croak Sandwich]] to [[Klok Foob]] (to receive the named reward item)."
 }

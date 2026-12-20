@@ -16,6 +16,7 @@ export type LogReadStep = 'connect' | 'attach' | 'health' | 'fold'
 export type LogReadWait =
   | 'noCharacter'
   | 'engineMissing'
+  | 'engineOutdated'
   | 'engineFailing'
   | 'engineStarting'
   | 'connecting'
@@ -124,7 +125,13 @@ export interface LogReadFacts {
   readonly home: string
   /** The supervisor's status word (`ready`, `starting`, `backoff`, `absent`, ...). */
   readonly supervisor: string | null
-  readonly fault: { readonly kind: string; readonly attempts: number; readonly detail: string | null } | null
+  readonly fault: {
+    readonly kind: string
+    readonly attempts: number
+    readonly detail: string | null
+    /** The engine speaks another protocol version (shared/engineLaunch.ts `EngineFaultSay`). */
+    readonly outdated?: boolean
+  } | null
   /** The client's connection state, or null when there is no client. */
   readonly connection: string | null
   /** `ok`, or the read path's reason for not serving. */
@@ -212,6 +219,7 @@ export interface LogReadReport {
 /** The waits that show at the first check: something has failed, not merely run long. */
 const SHOW_AT_ONCE: ReadonlySet<LogReadWait> = new Set<LogReadWait>([
   'engineMissing',
+  'engineOutdated',
   'engineFailing',
   'notConnected',
   'replyTooLarge',
@@ -323,12 +331,25 @@ interface Verdict {
  */
 function engineWait(f: LogReadFacts): LogReadWait | null {
   if (f.supervisor === 'absent' || f.fault?.kind === 'no-binary') return 'engineMissing'
+  if (f.fault?.outdated === true) return 'engineOutdated'
   if (f.fault !== null) return 'engineFailing'
   if (f.logPath === null) return 'noCharacter'
   if (f.supervisor !== 'ready') return 'engineStarting'
   // The connection is reopened by itself (linkKeeper.ts) until its keeper gives up.
-  if (f.connection !== 'ready') return f.link?.gaveUp === true ? 'notConnected' : 'connecting'
+  if (f.connection !== 'ready') {
+    if (f.link?.gaveUp !== true) return 'connecting'
+    return linkRefusedVersion(f.link) ? 'engineOutdated' : 'notConnected'
+  }
   return null
+}
+
+/**
+ * Main's connection gave up on a hello that named another protocol version: the engine is from
+ * another build of the app. The keeper writes a reason as `<code>: <message>` (linkKeeper.ts
+ * `reasonOf`), and `protocolMismatch` is the client's code for it (shared/dataServer/client.ts).
+ */
+function linkRefusedVersion(link: LogReadLink): boolean {
+  return link.lastReason?.startsWith('protocolMismatch:') === true
 }
 
 /**
@@ -487,7 +508,7 @@ function tooLargeText(reply: LogReadReplySize): string {
 }
 
 function lastErrorText(f: LogReadFacts, wait: LogReadWait): string | null {
-  const text = wait === 'connecting' || wait === 'notConnected' ? linkErrorText(f) : null
+  const text = wait === 'connecting' || wait === 'notConnected' || wait === 'engineOutdated' ? linkErrorText(f) : null
   if (text !== null) return text
   // With the connection up, a connect error is about one that has since been made.
   if (f.error !== null && !(f.connection === 'ready' && f.error.step === 'connect')) {

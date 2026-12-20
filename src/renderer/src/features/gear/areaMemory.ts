@@ -85,6 +85,8 @@ import {
   type GearWeaponPick
 } from './gearFilter'
 import { GEAR_ZONE_STEMS } from './gearZones'
+import { savedName, type AliasAware } from '../../../../shared/characterAliases'
+import { sameClasses } from '../planner/plannerClasses'
 
 // ---- the tier table ---------------------------------------------------------------------------
 
@@ -160,6 +162,22 @@ export const AREA_FORM_TIER = {
    * silently re-filter the other. The SHAPE is shared (`useFollowingClasses`) - the state is not.
    */
   'eq.spells.classes': 'restart',
+  // ---- the Pet Den ----
+  /**
+   * The Pet Den's classes SET BY HAND per character, or absent while it follows detection (Malkil,
+   * 2026-12-18: "allow the user to override their character's classes by selecting them manually").
+   * Its own key: the Pet Den's slot count, class rule and pet spells read it, and nothing else does,
+   * so a pick here never re-filters Gear or the Spellbook. The SHAPE is `useFollowingClasses`'.
+   * SESSION-SCOPED (owner, 2026-12-18: "manually set values should override for that session"): a
+   * restart comes back to the detected loadout.
+   */
+  'eq.pets.classes': 'session',
+  /**
+   * The DETECTED loadout per character at the moment the classes were set by hand, or last kept by
+   * "Keep mine": the Pet Den asks again when detection moves off it (owner, 2026-12-18: "always prompt
+   * if we detect something different after that point"). Same shape as the pins; same session.
+   */
+  'eq.pets.classesSeen': 'session',
   // ---- the Alt. Advancement tab ----
   /**
    * The class combo the tab is PLANNING for, or absent while it follows detection. Session-scoped:
@@ -267,7 +285,7 @@ function sanitizeSlot(raw: unknown, fallback: EquipSlot | null): EquipSlot | nul
  */
 export type GearFormMemory = Pick<
   GearFilters,
-  'slots' | 'weaponTypes' | 'zones' | 'effect' | 'eraOnly' | 'ownedOnly' | 'ignoreHaste'
+  'slots' | 'weaponTypes' | 'zones' | 'effect' | 'eraOnly' | 'ownedOnly' | 'ignoreHaste' | 'deityOn'
 >
 
 /** What the bar opens on when nothing is stored — the shipped defaults, projected. */
@@ -278,7 +296,8 @@ export const DEFAULT_GEAR_FORM: GearFormMemory = {
   effect: DEFAULT_GEAR_FILTERS.effect,
   eraOnly: DEFAULT_GEAR_FILTERS.eraOnly,
   ownedOnly: DEFAULT_GEAR_FILTERS.ownedOnly,
-  ignoreHaste: DEFAULT_GEAR_FILTERS.ignoreHaste
+  ignoreHaste: DEFAULT_GEAR_FILTERS.ignoreHaste,
+  deityOn: DEFAULT_GEAR_FILTERS.deityOn
 }
 
 const EFFECT_FILTERS: readonly EffectFilter[] = ['any', 'has', 'proc', 'worn', 'focus', 'click']
@@ -303,12 +322,14 @@ export function sanitizeGearForm(raw: unknown): GearFormMemory {
     // bare `=== true`, which would silently turn the default filter off for a corrupted store.
     eraOnly: sanitizeFlag(o.eraOnly, DEFAULT_GEAR_FORM.eraOnly),
     ownedOnly: sanitizeFlag(o.ownedOnly, DEFAULT_GEAR_FORM.ownedOnly),
-    ignoreHaste: sanitizeFlag(o.ignoreHaste, DEFAULT_GEAR_FORM.ignoreHaste)
+    ignoreHaste: sanitizeFlag(o.ignoreHaste, DEFAULT_GEAR_FORM.ignoreHaste),
+    // Ships ON, so an unreadable value comes back ON, as Era does.
+    deityOn: sanitizeFlag(o.deityOn, DEFAULT_GEAR_FORM.deityOn)
   }
 }
 
 /** Every axis the table can sort on: the item column, the drop trio, the identity columns, plus every pickable column. */
-const SORT_KEYS: readonly GearSortKey[] = ['name', 'zone', 'zoneLevel', 'mob', 'wish', 'slot', 'classes', 'owned', ...PICKABLE_COLUMNS]
+const SORT_KEYS: readonly GearSortKey[] = ['name', 'zone', 'zoneLevel', 'mob', 'wish', 'source', 'slot', 'classes', 'owned', ...PICKABLE_COLUMNS]
 
 /**
  * The stored sort. Both halves are checked independently, so a build that renamed a stat key gives
@@ -405,6 +426,47 @@ export function readClassPins(
   return sanitizeGearClassPins(raw)
 }
 
+/** What one surface's class pick reads for one character (`useFollowingClasses`). */
+export interface ClassPinRead {
+  /** the classes the surface reads for: the pin, else detection */
+  classes: ClassAbbr[]
+  /** true while no pin applies, so detection is read live */
+  following: boolean
+  /** the detected classes, when pinned to a different list and detection knows any */
+  offer: ClassAbbr[] | null
+}
+
+/**
+ * THE RESOLUTION, PURE: the character's own pin (read under `savedName`, so an alias's older pin
+ * still reads), else the `'*'` every-character fallback, else detection. A pinned EMPTY list is a
+ * pin (the absent-is-not-empty rule above); `who` null reads the `'*'` entry only.
+ */
+export function readClassPin(pins: GearClassPins | null, who: AliasAware | null, detected: ClassAbbr[]): ClassPinRead {
+  const pinned = pins === null ? null : (pins[who === null ? '*' : savedName(pins, who)] ?? pins['*'] ?? null)
+  const classes = pinned ?? detected
+  const offer = pinned !== null && detected.length > 0 && !sameClasses(pinned, detected) ? detected : null
+  return { classes, following: pinned === null, offer }
+}
+
+/** The pins with one character's list set; `me` is the name pins are written under (`primaryName`, or `'*'`). */
+export function withClassPin(pins: GearClassPins | null, me: string, next: ClassAbbr[]): GearClassPins {
+  return { ...(pins ?? {}), [me]: next }
+}
+
+/**
+ * The pins with this character's own list gone, so it follows detection again: the entry under its
+ * primary and the one an alias saved under its own name. `who` null drops the `'*'` entry. Another
+ * character's pin is kept; `null` (the key removed) when nothing is left. A `'*'` fallback still
+ * applies to a named character after this, which is why the Pet Den writes no pin without a name.
+ */
+export function withoutClassPin(pins: GearClassPins | null, who: AliasAware | null, me: string): GearClassPins | null {
+  if (pins === null) return null
+  const drop = new Set(who === null ? ['*'] : [me, who.name])
+  const out: GearClassPins = {}
+  for (const [k, v] of Object.entries(pins)) if (!drop.has(k)) out[k] = v
+  return Object.keys(out).length > 0 ? out : null
+}
+
 /**
  * THE SIMULATE-UPGRADE SLIDER — AND THE LAW THIS OVERRULES.
  *
@@ -433,7 +495,9 @@ export function sanitizeUpgrade(raw: unknown): ItemUpgradeState {
   const o = asRecord(raw)
   if (o === null || typeof o.full !== 'number' || typeof o.fraction !== 'number') return ITEM_UPGRADE_BASE
   if (!Number.isFinite(o.full) || !Number.isFinite(o.fraction)) return ITEM_UPGRADE_BASE
-  return normalizeUpgradeState({ full: o.full, fraction: o.fraction })
+  const state = normalizeUpgradeState({ full: o.full, fraction: o.fraction })
+  // The slider's Amplified box (UpgradeSlider.tsx) is kept at any tier so it comes back ticked; it counts at +11 only.
+  return o.amplified === true ? { ...state, amplified: true } : state
 }
 
 // ---- the Recommended tab (view id `plan`) ------------------------------------------------------

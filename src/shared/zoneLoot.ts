@@ -50,10 +50,16 @@ export interface ZoneLootDrop {
   guess?: boolean
   /** The item has no record in the committed data. */
   missing?: boolean
+  /** Plain merchant-quality gear (shared/junkItem.ts): the Maps mob card and zone lists hide it under "Hide junk". */
+  junk?: true
+  /** From the page's `|common_loot` (a shared table, often ultra rare), not its known loot. */
+  common?: true
+  /** That common loot line's rarity and chance as the page states them ("Ultra Rare · 1%"). */
+  rarity?: string
 }
 
 export interface ZoneLootMob {
-  /** `mobKey(name)`: article and case folded. The hidden and pinned lists, and the event match. */
+  /** `mobKey(name)`: article, case and quotes folded. The hidden and pinned lists, and the event match. */
   key: string
   name: string
   /** Other keys a log line may name it by (the catalog's other names). */
@@ -75,6 +81,10 @@ export interface ZoneLootMob {
   merchant?: boolean
   /** A con of the player's called it "a rare creature" in this zone (shared/zoneLootRare.ts): shown in Rare / Named with a "rare" tag. */
   rareSpawn?: true
+  /** The placeholders its own wiki page names (mobs.json `placeholders`): the wiki calls it a rare spawn (the Dungeon Crawl's Rares list, shared/crawlRares.ts). */
+  placeholders?: string[]
+  /** The shared spawn line's words (shared/mobSpawnNote.ts), when its page draws one. */
+  spawn?: string
   drops: ZoneLootDrop[]
 }
 
@@ -140,11 +150,16 @@ export const DEFAULT_ZONE_LOOT_CONFIG: ZoneLootConfig = {
   levelAsc: false
 }
 
-/** A list of mob keys, made safe: strings only, each once, at most 500. */
+/** A list of mob keys, made safe: strings only, quotes folded as `mobKey` folds them (a list saved before the fold
+ *  holds `innoruuk`s chosen`), each once, at most 500. */
 function keyList(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []
   const out: string[] = []
-  for (const v of raw) if (typeof v === 'string' && v !== '' && v.length <= 128 && !out.includes(v)) out.push(v)
+  for (const v of raw) {
+    if (typeof v !== 'string' || v === '' || v.length > 128) continue
+    const k = v.replace(/[`’´]/g, "'")
+    if (!out.includes(k)) out.push(k)
+  }
   return out.slice(0, 500)
 }
 

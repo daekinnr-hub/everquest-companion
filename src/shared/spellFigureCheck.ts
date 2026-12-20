@@ -34,8 +34,7 @@
 //
 // Pure: no Electron, no file reads. Tests: tests/spellFigureCheck.test.mts.
 
-import type { SpellResistInfo, SpellResistTable } from './resistTypes'
-import { spellCanonKey } from './spellKey'
+import { clientSpellRow, type SpellResistInfo, type SpellResistTable } from './resistTypes'
 import { clientDurationTicks, clientHpMagnitudeAt, ticksOf, type ClientHpSlot } from './spellMetrics'
 import { maxHpFillLines, parseHpLine, parseHpWhenCastLine, type HpLine } from './spellPoolLine'
 
@@ -85,7 +84,7 @@ export function spellFigureDisagreements(
 ): SpellFigureDisagreement[] {
   const out: SpellFigureDisagreement[] = []
   for (const spell of spells) {
-    const row = client[spellCanonKey(spell.name)]
+    const row = clientSpellRow(client, spell.name)
     if (row?.hp === undefined || row.hp.length === 0 || !readable(row)) continue
     const top = Math.max(spell.level, maxLevel)
     for (const field of FIELDS) {

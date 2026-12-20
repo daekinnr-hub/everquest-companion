@@ -9,12 +9,15 @@ import PictureInPictureAltIcon from '@mui/icons-material/PictureInPictureAlt'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import type { CharacterRef, OverlayKind } from '@shared/types'
 import { OVERLAY_KINDS } from '@shared/types'
+import { shownCharacterName } from '@shared/characterAliases'
 // The on/off rows under their group headers and the action rows below them, shared with
 // Preferences and the sidebar's Overlays page (owner, 2026-11-28).
 import { overlayActionItems, overlayToggleItems, useCloseToTrayMirror } from './OverlayToggleList'
+import { useOverlayList } from './useOverlayList'
 import { OverlayResetDialog, useOverlayReset } from './OverlayResetDialog'
 import PerfChip from './PerfChip'
 import LootSendChip from './LootSendChip'
+import ExportsMenu from './ExportsMenu'
 import { isDragSurfaceDoubleClick } from './titleBarDrag'
 import NavRailToggle from './NavRailToggle'
 import { formatAge } from '../lib/formatDate'
@@ -91,6 +94,7 @@ function OverlayMenu({ overlayState }: { overlayState: Record<OverlayKind, boole
   const btnRef = useRef<HTMLButtonElement>(null)
   const anyOverlayOpen = Object.values(overlayState).some(Boolean)
   const [tray, setTray] = useCloseToTrayMirror()
+  const list = useOverlayList('menu')
   const reset = useOverlayReset(() => {
     setAnchor(null)
   })
@@ -146,8 +150,9 @@ function OverlayMenu({ overlayState }: { overlayState: Record<OverlayKind, boole
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ paper: { sx: { width: 'min(540px, calc(100vw - 16px))' } } }}
       >
-        {overlayToggleItems({ overlayState, onToggle: toggle, reset, testid: 'overlay-menu' })}
+        {overlayToggleItems({ overlayState, onToggle: toggle, reset, testid: 'overlay-menu', list })}
         {overlayActionItems({ tray, setTray, reset, testid: 'overlay-menu' })}
       </Menu>
       <OverlayResetDialog reset={reset} />
@@ -180,7 +185,7 @@ function CharacterPicker({
           sx={{ minWidth: 200, fontSize: 14 }}
           renderValue={(v) => {
             const c = characters.find((x) => x.logPath === v)
-            return c ? `${c.name} · ${c.server}` : 'Select character'
+            return c ? `${shownCharacterName(c)} · ${c.server}` : 'Select character'
           }}
         >
           <ListSubheader>Characters - most recently played</ListSubheader>
@@ -188,7 +193,7 @@ function CharacterPicker({
             <MenuItem key={c.logPath} value={c.logPath}>
               <Box>
                 <Typography variant="body2">
-                  {c.name} · {c.server}
+                  {shownCharacterName(c)} · {c.server}
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   last played {formatAge(c.lastPlayed)}
@@ -230,6 +235,8 @@ export interface TitleBarProps {
   onOpenPicker?: () => void
   /** The loot-to-the-wiki item was clicked: open its Preferences section. */
   onOpenLootPrefs: () => void
+  /** The Exports menu's "Add as in-game buttons": open the Macros tab. */
+  onOpenMacros?: () => void
 }
 
 export default function TitleBar({
@@ -238,7 +245,8 @@ export default function TitleBar({
   characters,
   onSelectCharacter,
   onOpenPicker,
-  onOpenLootPrefs
+  onOpenLootPrefs,
+  onOpenMacros
 }: TitleBarProps): JSX.Element {
   const [maximized, setMaximized] = useState(false)
   // Per-kind overlay open-state (Task #52; kinds in Task #54/#59): reflected on the compact
@@ -312,6 +320,10 @@ export default function TitleBar({
       {/* Sending loot to the wiki (requirements/drop-db-submit.md, 2026-11-28): nothing unless the
           player turned it on in Preferences → Loot to the wiki and loot is being sent. */}
       <LootSendChip onOpen={onOpenLootPrefs} />
+
+      {/* The /outputfile commands the app reads, with a dot when the inventory export is stale (owner, 2026-12-06:
+          "maybe a button to some sort of 'extraction commands' up top?"). */}
+      <ExportsMenu onOpenMacros={onOpenMacros} />
 
       <OverlayMenu overlayState={overlayState} />
 

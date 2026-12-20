@@ -5,13 +5,14 @@
 // The owner's own examples are tests by name (plans/DONE/2026-11-19-void-mote-ranking.md).
 
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { buildSourceIndex, sourceItemKey } from '../src/shared/itemSources'
 import type { MobEntry } from '../src/shared/mobTypes'
+import type { BossData } from '../src/shared/types'
 import type { GearRow } from '../src/shared/planner/gear'
 import type { PlannerInventoryHost } from '../src/shared/planner/inventorySlots'
 import { SUPPLY, itemSupply, mobKey, raidFactsOf, type ItemSupply } from '../src/shared/planner/itemSupply'
-import { setEraClock } from '../src/shared/eraScope'
 import { procSeatSwings } from '../src/shared/planner/rules'
 import { supplyContextOf } from '../src/shared/planner/supplyContext'
 import type { EquipSlot, PlanSlotId } from '../src/shared/planner/types'
@@ -24,6 +25,7 @@ import {
   motePlan,
   moteUnranked,
   planMotesOn,
+  planTierOf,
   sortMoteAdvice
 } from '../src/shared/planner/voidMotes'
 import {
@@ -32,9 +34,11 @@ import {
   moteGainHint,
   moteGainText,
   moteGateText,
+  moteHand,
   moteHoursText,
   moteHoursTitle,
   motePlanLine,
+  motePlanReasons,
   moteSourceText,
   moteSourceTitle,
   moteTargetLabel,
@@ -89,7 +93,7 @@ const CTX = supplyContextOf(
       { name: 'Innoruuk', category: 'Plane of Hate', match: ['Innoruuk, the Prince of Hate', 'Innoruuk'], zone: 'Plane of Hate' },
       ...['Dread', 'Fright', 'Terror', 'Cazic Thule'].map((name) => ({ name, category: 'Plane of Fear', match: [name], zone: 'Plane of Fear' })),
       { name: 'Eye of Veeshan', category: 'Plane of Sky', match: ['Eye of Veeshan'], zone: 'Plane of Sky — Island 8' },
-      { name: 'Lord Nagafen', category: 'Open World', match: ['Lord Nagafen'], zone: "Nagafen's Lair" }
+      { name: 'Lord Nagafen', category: "Nagafen's Lair", match: ['Lord Nagafen'], zone: "Nagafen's Lair" }
     ],
     quests: [{ name: 'This Means Warrr', rewards: [{ name: 'Talisman of Kejaar Kerrath' }], requiredItems: ['Heretic Insurrection Orders', 'Desecrated Kejaar Totem'] }],
     sky: [
@@ -150,11 +154,19 @@ const perWeek = (name: string): number => supplyOf(name).perWeek ?? Number.NaN
 test('raidFactsOf and mobKey: match names and a page suffix fold, and only a zone the roster names a category after is a raid zone', () => {
   const raid = raidFactsOf([
     { name: 'Thunder Spirit Princess', category: 'Plane of Sky', match: ['a thunder spirit princess'], zone: 'Plane of Sky — Island 1' },
-    { name: 'Lord Nagafen', category: 'Open World', match: ['Lord Nagafen'], zone: "Nagafen's Lair" }
+    { name: 'Lord Nagafen', category: "Nagafen's Lair", match: ['Lord Nagafen'], zone: "Nagafen's Lair" }
   ])
   assert.ok(raid.mobs.has('thunder spirit princess'), 'the leading article is folded')
   assert.deepEqual([...raid.zones], ['plane of sky'], 'the island suffix is cut; a dragon lair is not a raid zone')
   assert.equal(mobKey('Cazic Thule (God)'), 'cazic thule', 'the item page writes the god with a suffix the roster lacks')
+})
+
+test('raidFactsOf on the committed roster: the three planes are the raid zones, and nothing else', () => {
+  // The Kunark rows file category == zone (Lake of Ill Omen, Chardok, Karnor's Castle); none of those is a whole raid zone.
+  const roster = JSON.parse(readFileSync(new URL('../src/renderer/src/data/eqlegends/bosses.json', import.meta.url), 'utf8')) as BossData
+  const zones = raidFactsOf(roster.targets).zones
+  assert.deepEqual([...zones].sort(), ['plane of fear', 'plane of hate', 'plane of sky'])
+  for (const open of ['lake of ill omen', 'chardok', "karnor's castle"]) assert.equal(zones.has(open), false, `${open} is not a raid zone`)
 })
 
 test('itemSupply: a raid target is its full-loot weekly kill, its chance its loot list, and it is marked hard', () => {
@@ -181,20 +193,10 @@ test('itemSupply: what a page does not state is assumed at its default and liste
 test('itemSupply: a mob far over the level cap, and one with a hand-listed mechanic, is slower to farm (Lord Rick)', () => {
   const s = supplyOf("Blood's Unity")
   assert.deepEqual(s.hard, ['level', 'mechanics'])
-  // 1 in 5 over 80 kills a week at +4 is 256; level 65 divides by 4 and the mechanic by 2.
-  assert.equal(s.perWeek, 32)
-})
-
-test('itemSupply: the level cap follows the date, so from Rulers of Kunark a level 65 mob is 10 over 55, not 15 over 50', () => {
-  assert.equal(SUPPLY.levelCap, 50, 'the unit tests stand on 2026-11-28 (eraScope TEST_DAY)')
-  setEraClock(() => new Date(2026, 11, 8))
-  try {
-    assert.equal(SUPPLY.levelCap, 55)
-    // 256 a week, level 65 now divides by 3 and the mechanic by 2.
-    assert.equal(supplyOf("Blood's Unity").perWeek, 42.667)
-  } finally {
-    setEraClock(null)
-  }
+  // The cap is 55 (Rulers of Kunark): 1 in 5 over 80 kills a week at +4 is 256; level 65, 10 over 55,
+  // divides by 3 and the mechanic by 2.
+  assert.equal(SUPPLY.levelCap, 55)
+  assert.equal(s.perWeek, 42.667)
 })
 
 test('itemSupply: a quest reward is as fast as its slowest part, and each copy is +0', () => {
@@ -252,12 +254,12 @@ test("THE OWNER'S EXCEPTION: the Plane of Sky ranger bow is allowed at +5 or +6,
 
 // ---- the advice ---------------------------------------------------------------------------------
 
-test('moteAdvice: one row per worn item below +10, read at the tier its name states', () => {
+test('moteAdvice: one row per worn item below +11, read at the tier its name states', () => {
   const plate = gear('Plate', { stats: { AC: 30, STR: 20 } })
-  const { hosts, byKey } = worn([plate, gear('Capped'), gear('Unknown To Corpus')], [3, 10, 2])
+  const { hosts, byKey } = worn([plate, gear('Capped'), gear('Unknown To Corpus')], [3, 11, 2])
   byKey.delete('unknown to corpus')
   const list = moteAdvice(hosts, byKey, OPTS)
-  assert.equal(list.length, 1, 'a +10 item and an item the corpus does not know are left out')
+  assert.equal(list.length, 1, 'a +11 item and an item the corpus does not know are left out')
   const [a] = list
   assert.ok(a)
   // Worn on the chest: the +4 Proc socket is not named there (the Proc test below).
@@ -303,7 +305,7 @@ test('moteAdvice: a Proc socket is named only where a proc can fire (the Exaltat
 })
 
 test('moteUnranked: a worn item the item data does not know is named, not dropped in silence', () => {
-  const { hosts, byKey } = worn([gear('Plate'), gear('Capped'), gear('Unknown To Corpus')], [3, 10, 8])
+  const { hosts, byKey } = worn([gear('Plate'), gear('Capped'), gear('Unknown To Corpus')], [3, 11, 8])
   assert.deepEqual(moteUnranked(hosts, byKey), [], 'every worn item has its row')
   byKey.delete('unknown to corpus')
   assert.deepEqual(
@@ -312,7 +314,7 @@ test('moteUnranked: a worn item the item data does not know is named, not droppe
   )
   assert.equal(moteAdvice(hosts, byKey, OPTS).length, 1, 'the ranked list still leaves it out')
   byKey.delete('capped')
-  assert.equal(moteUnranked(hosts, byKey).length, 1, 'an unknown item at +10 can take no mote, so it is not listed')
+  assert.equal(moteUnranked(hosts, byKey).length, 1, 'an unknown item at +11 can take no mote, so it is not listed')
   assert.deepEqual(moteUnranked(hosts, new Map()), [], 'item data with nothing in it is unread, not a list of unknown items')
 })
 
@@ -408,6 +410,62 @@ test("THE OWNER'S WORDS: \"I wouldn't use it on a crushbone belt\": a common pie
   const none = worn([gear('Crushbone Belt')], [3])
   assert.deepEqual(motePlan(none.hosts, none.byKey, OPTS), [])
   assert.equal(motePlanLine([]), 'Nothing you wear is ready for a mote yet: hold them')
+})
+
+// ---- +10 to +11, the Fragment of the Beyond (owner, 2026-12-16) -----------------------------------
+
+const hand = (touched: number, beyond: number): { touched: number; beyond: number } => ({ touched, beyond })
+
+test('a +10 piece is ready only with a Fragment and one more void mote', () => {
+  const { hosts, byKey } = worn([gear('Bloodstar Pendant')], [10])
+  const gateWith = (h?: { touched: number; beyond: number }): string | undefined => moteAdvice(hosts, byKey, { ...OPTS, hand: h })[0]?.gate
+  assert.deepEqual([gateWith(), gateWith(hand(3, 0)), gateWith(hand(0, 1)), gateWith(hand(1, 1)), gateWith(hand(0, 2))], ['noFragment', 'noFragment', 'noFragment', 'cross', 'cross'])
+  const [ten] = moteAdvice(hosts, byKey, OPTS)
+  assert.ok(ten !== undefined && ten.gain > 0)
+  assert.equal(moteHoursText(ten), 'no other way')
+  assert.equal(isMoteReady({ gain: 3, gate: 'noFragment' }), false)
+  assert.match(moteGateText({ gate: 'noFragment', gain: 3 }), /takes a Void Fragment of the Beyond and one more void mote/)
+})
+
+test('+10 pieces rank by what +11 gains alone: copies and ordinary motes buy none of it', () => {
+  // the belt is common, the pendant a weekly raid drop: below +10 that puts the pendant first
+  const { hosts, byKey } = worn([gear('Crushbone Belt', { stats: { AC: 60 } }), gear('Bloodstar Pendant', { stats: { AC: 20 } })], [10, 10])
+  const [a, b] = sortMoteAdvice(moteAdvice(hosts, byKey, { ...OPTS, hand: hand(1, 1) }), 'recommended')
+  assert.deepEqual([a?.name, b?.name], ['Crushbone Belt', 'Bloodstar Pendant'])
+  assert.equal(a?.hours, b?.hours)
+})
+
+test('motePlan: a pair of a Potential and a Fragment takes a +10 piece to +11, the rest go on as before', () => {
+  const { hosts, byKey } = worn([gear('Bloodstar Pendant', { stats: { AC: 60 } }), gear('Shield of Rainbow Hues', { stats: { AC: 10 } })], [10, 8])
+  const plan = motePlan(hosts, byKey, OPTS, hand(2, 1))
+  assert.deepEqual(plan.map((s) => [s.name, s.tier, s.uses]), [
+    ['Bloodstar Pendant', 10, hand(1, 1)],
+    ['Shield of Rainbow Hues', 8, hand(1, 0)]
+  ])
+  assert.deepEqual([planMotesOn(plan, 'CHEST'), planTierOf(plan, { cell: 'CHEST', tier: 10 })], [2, 11])
+  assert.equal(motePlanLine(plan, hand(2, 1)), 'This week: Bloodstar Pendant +10→+11 (2 motes, 1 a Fragment) · Shield of Rainbow Hues +8→+9 (1 mote)')
+  assert.match(motePlanReasons(plan, 'AC', hand(2, 1))[0] ?? '', /^2 motes, 1 a Fragment on Bloodstar Pendant, \+10 to \+11: .*the biggest gain for AC of the \+10 pieces left \(\+\d+\), and only a Fragment crosses to \+11/)
+})
+
+test('motePlan: one item can go +9 to +11, and a Fragment alone waits for a +10 piece', () => {
+  const one = worn([gear('Bloodstar Pendant')], [9])
+  const climb = motePlan(one.hosts, one.byKey, OPTS, hand(2, 1))
+  assert.equal(motePlanLine(climb, hand(2, 1)), 'This week: Bloodstar Pendant +9→+11 (3 motes, 1 a Fragment)')
+  const two = worn([gear('Bloodstar Pendant'), gear('Shield of Rainbow Hues')], [10, 8])
+  const alone = motePlan(two.hosts, two.byKey, OPTS, hand(0, 1))
+  assert.deepEqual(alone, [], 'it is not spent on the +8 while a +10 piece is worn')
+  assert.equal(motePlanLine(alone, hand(0, 1)), 'Nothing you wear is ready for a mote yet: hold them')
+  const low = worn([gear('Shield of Rainbow Hues')], [8])
+  assert.deepEqual(motePlan(low.hosts, low.byKey, OPTS, hand(0, 1)).map((s) => s.uses), [hand(0, 1)], 'with nothing at +10 it does what a Potential does')
+})
+
+test('the Fragments on hand: the pick, else what the export holds, and an old saved choice is kept', () => {
+  assert.deepEqual(moteHand({ onHand: 1 }, { beyond: 2 }), hand(1, 2))
+  assert.deepEqual(moteHand({ onHand: 1, beyond: 0 }, { beyond: 2 }), hand(1, 0))
+  assert.deepEqual(moteHand({ onHand: 1 }, { beyond: null }), hand(1, 0))
+  assert.deepEqual(sanitizeMotePrefs({ target: 'tank', order: 'gain', onHand: 2 }), { target: 'tank', order: 'gain', onHand: 2 })
+  assert.equal(sanitizeMotePrefs({ beyond: 2 }).beyond, 2)
+  assert.equal(sanitizeMotePrefs({ beyond: 9 }).beyond, undefined)
 })
 
 // ---- the stored choice and the words ------------------------------------------------------------

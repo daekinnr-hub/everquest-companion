@@ -55,12 +55,18 @@ import { StatTile } from '../../lib/StatTile'
 import { dropZoneTarget } from '../gear/dropLinks'
 import { useMetVersion } from '../../lib/useMetInLog'
 import { outOfEraLabel } from './dropEra'
+import { useEraView } from '../../lib/useEraFilter'
 import { ItemDrillDown, type OpenItem } from './MobDropRow'
 // The two DROP BLOCKS and the derivation behind them, split out at the 400-line ceiling when the
 // era fold landed (JOS-377). `Quiet` comes with them: the honest-empty-state vocabulary belongs to
 // the sections that had to invent it, and the quest/kill sections below borrow the one definition.
 import { AlsoLootedSection, DropsSection, dropSections, Quiet } from './MobDropsSection'
 import { knowledgeFromEntry } from './mobSearch'
+import { MobSpawnLine } from './MobSpawnLine'
+// "Show on map ›" and the zone's minimap with the mob's spawns (owner, 2026-12-16); the map itself loads lazily.
+import { MobMapSlot, useMobMapDoor, zoneLineShow } from './MobMapDoor'
+import type { MapFocus } from '../maps/mapFocus'
+import { zoneLabel } from '../maps/zoneOptions'
 // The wiki drop database's figures beside our own (requirements/drop-db-submit.md, 2026-11-29).
 import { useWikiDrops, WikiDropsCaption, WikiOnlySection } from './MobWikiDrops'
 // The Resists card (JOS-382). Its own feature directory, not this one, because the con-tooltip
@@ -255,28 +261,51 @@ function MobStats({
 function WikiLevelZone({
   zone,
   levelText,
-  onOpenMapZone
+  onOpenMapZone,
+  onShowOnMap
 }: {
   zone?: string
   levelText?: string
   onOpenMapZone?: ((zone: ZoneShort) => void) | undefined
+  /** "Show on map ›" after the line (MobMapDoor.tsx): the mob's pin, or its zone */
+  onShowOnMap?: (() => void) | undefined
 }): JSX.Element | null {
   // Deliberately falsiness, not nullishness: an empty string from the page says nothing, so a
   // blank zone AND a blank level renders no line at all (what `zone || levelText` always meant).
-  if (!zone && !levelText) return null
+  if (!zone && !levelText && onShowOnMap === undefined) return null
   const stem = zone ? dropZoneTarget(zone) : null
+  // The zone table's name, the one the minimap's "Where ·" says (review 2026-12-16: "Cazic Thule" here, "Cazic-Thule" there).
+  const named = stem === null ? zone : zoneLabel(stem)
   return (
     <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
-      {zone &&
+      {named &&
         (stem !== null && onOpenMapZone !== undefined ? (
-          <CellLink text={zone} onOpen={() => { onOpenMapZone(stem) }} />
+          <CellLink text={named} onOpen={() => { onOpenMapZone(stem) }} />
         ) : (
-          zone
+          named
         ))}
       {zone && levelText && ' · '}
       {levelText && `level ${levelText}`}
+      <ShowOnMapLink after={!!zone || !!levelText} onShow={onShowOnMap} />
     </Typography>
   )
+}
+
+/** "Show on map ›" at the end of the zone line (owner, 2026-12-16); nothing when the host routes no map. */
+function ShowOnMapLink({ after, onShow }: { after: boolean; onShow: (() => void) | undefined }): JSX.Element | null {
+  if (onShow === undefined) return null
+  return (
+    <Box component="span" data-testid="mob-show-on-map" title="Opens the Maps tab at this mob's spawn (or its zone, when the page states no spawn).">
+      {after && ' · '}
+      <CellLink text="Show on map ›" onOpen={onShow} />
+    </Box>
+  )
+}
+
+/** The spawn line under the zone line (owner, 2026-12-08): a placeholder opens its own page here. */
+function PageSpawnLine({ mob, entry, data, onOpenMob }: { mob: string; entry: MobEntry | undefined; data: MobKnowledge | null | undefined; onOpenMob: ((t: MobTarget) => void) | undefined }): JSX.Element | null {
+  const open = onOpenMob === undefined ? undefined : (name: string, e?: MobEntry): void => onOpenMob({ mob: name, ...(e === undefined ? {} : { entry: e }) })
+  return <MobSpawnLine name={mob} entry={entry} page={data?.page} onOpenMob={open} sx={{ mt: -1, mb: 1.5 }} />
 }
 
 /** ---- 3. QUESTS ---- */
@@ -391,7 +420,10 @@ export function MobPage({
   target,
   kills,
   onOpenLoot,
-  onOpenMapZone
+  onOpenMapZone,
+  onOpenMapAt,
+  onOpenMob,
+  miniMap
 }: {
   target: MobTarget
   kills: KillMap
@@ -399,6 +431,12 @@ export function MobPage({
   onOpenLoot?: (item: string) => void
   /** the zone line's route to the Maps tab; absent, the zone stays the plain caption it was */
   onOpenMapZone?: (zone: ZoneShort) => void
+  /** "Show on map ›": the Zone map with this mob's pin ringed (appRouting `openMapAt`); absent, the zone alone */
+  onOpenMapAt?: (focus: MapFocus) => void
+  /** the zone's minimap with the mob's spawns; off where the host draws its own (the Faction Planner's card) */
+  miniMap?: boolean
+  /** the spawn line's placeholder links to their own page; absent, they stay plain names */
+  onOpenMob?: (t: MobTarget) => void
 }): JSX.Element {
   const { mob, seed, entry, con } = target
   const kill = target.kill ?? killsFor(kills, mob)
@@ -410,10 +448,12 @@ export function MobPage({
 
   // The era split reads the player's own log too (lib/useMetInLog): redraw when it meets more.
   useMetVersion()
-  const { wiki, outOfEra, lines, byKey, extra, listed } = dropSections(data)
+  const era = useEraView('mobs', false)
+  const { wiki, outOfEra, lines, byKey, extra, listed } = dropSections(data, era)
   const wikiDb = useWikiDrops(mob, data?.page, data?.zone, !loading)
   const quests = data?.quests ?? []
   const wikiUrl = wikiPageUrl(data?.page)
+  const mapDoor = useMobMapDoor(mob, entry, data, { onOpenMapZone, onOpenMapAt })
 
   return (
     <>
@@ -427,7 +467,9 @@ export function MobPage({
         con={con}
         kill={kill}
       />
-      <WikiLevelZone zone={data?.zone} levelText={data?.levelText} onOpenMapZone={onOpenMapZone} />
+      <WikiLevelZone zone={data?.zone} levelText={data?.levelText} onOpenMapZone={onOpenMapZone} onShowOnMap={zoneLineShow(mapDoor, miniMap !== false)} />
+      <PageSpawnLine mob={mob} entry={entry} data={data} onOpenMob={onOpenMob} />
+      <MobMapSlot door={mapDoor} shown={miniMap !== false} />
       <DropsSection
         wiki={wiki}
         outOfEra={outOfEra}

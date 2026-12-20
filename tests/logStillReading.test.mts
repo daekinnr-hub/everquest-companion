@@ -189,9 +189,12 @@ test('WIRING, from source: each screen hands the note what it knows, and the bar
   const served = evidence.slice(evidence.indexOf('export function useQuestEvidenceServed'))
   assert.doesNotMatch(served, /\?\?/)
   assert.match(read('src/renderer/src/components/EngineLaunchBanner.tsx'), /bannerFor\(report, say, readout !== null, logReadUnderWay\(report\)\)/)
-  // No "0 of N steps done" over ticks still coming: both counts read the step view's flag.
-  assert.match(quests, /const logPending = !evidenceServed/)
-  assert.match(quests, /items, logPending \}/)
+  // No "0 of N steps done" over ticks still coming: both counts read the step view's flag. The step view is built in
+  // questContexts.tsx (one copy for the Quests tab and the Faction Planner's quest page), from the served flag.
+  const contexts = read('src/renderer/src/features/quests/questContexts.tsx')
+  assert.match(quests, /useQuestPageContexts\(\{[^}]*evidenceServed \}\)/)
+  assert.match(contexts, /const logPending = !evidenceServed/)
+  assert.match(contexts, /items, logPending \}/)
   for (const file of ['QuestWhatToDo.tsx', 'QuestPlanParts.tsx']) {
     const src = read(`src/renderer/src/features/quests/${file}`)
     assert.match(src, /useQuestStepView\(\)\.logPending === true/, file)

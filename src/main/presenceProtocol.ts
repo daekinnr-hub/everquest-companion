@@ -651,8 +651,7 @@ export const FOREGROUND_EVERY_TICKS = 10
 
 /**
  * The cursor sampler's period (presenceEffects.ts's `setInterval`). It lives HERE, next to the
- * watcher's cadence, because neither number means anything without the other — see
- * `unguardedSamplesPerHiddenCursor`.
+ * watcher's cadence, because neither number means anything without the other.
  *
  * Ask for 8 ms, i.e. "as fast as the platform will give us". MEASURED (Electron, 3x 30 s windows
  * on this machine): a `setInterval(8)` in Electron's main process actually fires ~64 times a
@@ -730,23 +729,6 @@ export const HOVER_POLL_MS = 30
  * read ONCE per tick and shared (presenceWorker.ts `tick`), never sampled twice for two consumers.
  */
 export const HOVER_EVERY_FAST_TICKS = 2
-
-/** Worst-case latency of the cursor-visibility gate: one tick that overran its quantum. */
-export const CURSOR_GATE_LATENCY_MS = WATCHER_TICK_FLOOR_MS * 2
-
-/**
- * THE DEFECT, AS A NUMBER. How many cursor samples the ring can still paint from a pointer the
- * game has already hidden and started re-centering — the gate's observation latency over the
- * sampler's period. Pure so `tests/presence.test.mts` can pin it instead of anyone re-deriving
- * it from two constants in two files.
- */
-export function unguardedSamplesPerHiddenCursor(
-  gateLatencyMs: number,
-  samplerMs: number = CURSOR_POLL_MS
-): number {
-  if (samplerMs <= 0) return 0
-  return Math.ceil(gateLatencyMs / samplerMs)
-}
 
 // ------------------------------------------------------------------- watcher health
 //

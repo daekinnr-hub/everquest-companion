@@ -1,9 +1,6 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku"
-  ],
-  "note": "The Apprehensive note ends with '(Will dubious work?)'; the page does not answer whether Dubious is enough. The Fading and Crystallized Shadow items are only said to come from Velious drops; the page does not say where they come from in EQ Legends. The page says the Spirit Powder quest is needed, but the Spiritling stones Saemey asks for are not in any step. The page ends in a Notice that the quest is broken or its further steps were never found, so no steps follow the combines.",
+  "by": "owner",
+  "note": "The forge combines need the Soulforge Hammer (and the Fading/Crystallized item), so the hammer is a tool the later hand-ins follow from (owner 2026-12-11).",
   "override": {
     "factionGates": [
       {
@@ -127,7 +124,7 @@
           "Soulforge Hammer"
         ],
         "text": "Give Giang Yin the Kejekan Smithy Hammer",
-        "warn": "tested with Prowler and ate the hammer and Ghostback also ate it"
+        "warn": "Do not trust that any of avatars can be used: Prowler and Ghostback ate the hammer; Giang Yin does work"
       },
       {
         "id": "d4f70cbf",
@@ -140,6 +137,11 @@
       {
         "id": "96a5e36d",
         "kind": "craft",
+        "needs": [
+          {
+            "item": "Soulforge Hammer"
+          }
+        ],
         "order": 7,
         "part": "Walkthrough",
         "text": "Place the Soulforge Hammer and one Crystallized or Fading Shadow item into the forge in Kejek Village and combine (trivial 15, no-fail; the hammer returns)",
@@ -148,6 +150,14 @@
       {
         "id": "3559e081",
         "kind": "craft",
+        "needs": [
+          {
+            "item": "Soulforge Hammer"
+          },
+          {
+            "item": "Fading Shadow Weapon"
+          }
+        ],
         "order": 8,
         "part": "Walkthrough",
         "receives": [
@@ -159,6 +169,11 @@
       {
         "id": "4e71a1f3",
         "kind": "craft",
+        "needs": [
+          {
+            "item": "Soulforge Hammer"
+          }
+        ],
         "order": 9,
         "part": "Walkthrough",
         "receives": [
@@ -170,6 +185,14 @@
       {
         "id": "79daeb5c",
         "kind": "craft",
+        "needs": [
+          {
+            "item": "Soulforge Hammer"
+          },
+          {
+            "item": "Crystallized Shadow Armor"
+          }
+        ],
         "order": 10,
         "part": "Walkthrough",
         "receives": [
@@ -257,254 +280,19 @@
   "page": "Spirit Aid",
   "pageRev": 166374,
   "pageid": 15493,
-  "reading": {
-    "factionGates": [
-      {
-        "standing": "Apprehensive",
-        "text": "Apprehensive is high enough for both hand-ins needed to acquire the soulforge hammer"
-      }
-    ],
-    "handIns": [
-      {
-        "item": "Large Brick of High Quality Ore"
-      },
-      {
-        "item": "Oak Shaft"
-      },
-      {
-        "item": "Kejekan Smithy Hammer"
-      },
-      {
-        "item": "Kejek Spirit Powder"
-      },
-      {
-        "item": "Soul Orb"
-      },
-      {
-        "item": "Fading Soul Orb"
-      }
-    ],
-    "page": "Spirit Aid",
-    "pageRev": 166374,
-    "prereqQuests": [
-      "Spirit Powder"
-    ],
-    "problems": [
-      "The Apprehensive note ends with '(Will dubious work?)'; the page does not answer whether Dubious is enough.",
-      "The Fading and Crystallized Shadow items are only said to come from Velious drops; the page does not say where they come from in EQ Legends.",
-      "The page says the Spirit Powder quest is needed, but the Spiritling stones Saemey asks for are not in any step.",
-      "The page ends in a Notice that the quest is broken or its further steps were never found, so no steps follow the combines."
-    ],
-    "steps": [
-      {
-        "kind": "other",
-        "part": "WARNING",
-        "role": "advice",
-        "text": "Tower of Frozen Shadow is in Velious and is not accessible in EQ Legends"
-      },
-      {
-        "kind": "travel",
-        "npc": "Saemey Wirewhisker",
-        "part": "Walkthrough",
-        "text": "Travel to Kejek Village in Stonebrunt Mountains through the Warrens (not Steamfont Mountains) and find Saemey Wirewhisker",
-        "zone": "Stonebrunt Mountains"
-      },
-      {
-        "kind": "talk",
-        "npc": "Emylie Steelclaws",
-        "part": "Walkthrough",
-        "text": "Approach Emylie Steelclaws in the same fort",
-        "zone": "Stonebrunt Mountains"
-      },
-      {
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Kejek Village",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Peace Keepers",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Large Brick of High Quality Ore"
-          },
-          {
-            "item": "Oak Shaft"
-          }
-        ],
-        "kind": "give",
-        "npc": "Emylie Steelclaws",
-        "part": "Walkthrough",
-        "receives": [
-          "Kejekan Smithy Hammer"
-        ],
-        "text": "Give Emylie Steelclaws a Large Brick of High Quality Ore and an Oak Shaft; she makes the Kejekan Smithy Hammer",
-        "zone": "Stonebrunt Mountains"
-      },
-      {
-        "kind": "talk",
-        "npc": "Giang Yin",
-        "part": "Walkthrough",
-        "text": "Find Giang Yin, a giant panda, in Stonebrunt Mountains and say Hail",
-        "warn": "he is possibly contentested and killed on sight by incentivized players",
-        "zone": "Stonebrunt Mountains"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Kejek Village",
-            "up": true
-          },
-          {
-            "faction": "Peace Keepers",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Kejekan Smithy Hammer"
-          }
-        ],
-        "kind": "give",
-        "npc": "Giang Yin",
-        "part": "Walkthrough",
-        "receives": [
-          "Soulforge Hammer"
-        ],
-        "text": "Give Giang Yin the Kejekan Smithy Hammer",
-        "warn": "tested with Prowler and ate the hammer and Ghostback also ate it"
-      },
-      {
-        "kind": "other",
-        "part": "Walkthrough",
-        "role": "advice",
-        "text": "The next steps need drops from Velious, so they cannot be completed in EQ Legends"
-      },
-      {
-        "kind": "craft",
-        "part": "Walkthrough",
-        "text": "Place the Soulforge Hammer and one Crystallized or Fading Shadow item into the forge in Kejek Village and combine (trivial 15, no-fail; the hammer returns)",
-        "zone": "Stonebrunt Mountains"
-      },
-      {
-        "kind": "craft",
-        "part": "Walkthrough",
-        "receives": [
-          "Purified Weapons",
-          "Fading Soul Orb"
-        ],
-        "text": "A Fading Shadow weapon combined gives a Purified weapon and a Fading Soul Orb"
-      },
-      {
-        "kind": "craft",
-        "part": "Walkthrough",
-        "receives": [
-          "Purified Crystal Weapons",
-          "Soul Orb"
-        ],
-        "text": "A Crystallized Shadow weapon combined gives a Purified Crystal weapon and a Soul Orb"
-      },
-      {
-        "kind": "craft",
-        "part": "Walkthrough",
-        "receives": [
-          "Purified Spirit Armor",
-          "Soul Orb"
-        ],
-        "text": "A Crystallized Shadow armor piece combined gives a Purified Spirit armor piece and a Soul Orb"
-      },
-      {
-        "kind": "other",
-        "part": "Walkthrough",
-        "text": "The page says the quest may be broken here; you could stop and keep purifying with the Soulforge Hammer"
-      },
-      {
-        "kind": "other",
-        "part": "Walkthrough",
-        "role": "advice",
-        "text": "Complete the Spirit Powder quest before the next step"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Kejek Village",
-            "up": true
-          },
-          {
-            "faction": "Peace Keepers",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Kejek Spirit Powder"
-          },
-          {
-            "item": "Soul Orb"
-          }
-        ],
-        "kind": "give",
-        "npc": "Saemey Wirewhisker",
-        "part": "Walkthrough",
-        "receives": [
-          "Shattered Soul Orb"
-        ],
-        "text": "Give one Kejek Spirit Powder and a Soul Orb to Saemey Wirewhisker",
-        "zone": "Stonebrunt Mountains"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Kejek Village",
-            "up": true
-          },
-          {
-            "faction": "Peace Keepers",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Kejek Spirit Powder"
-          },
-          {
-            "item": "Fading Soul Orb"
-          }
-        ],
-        "kind": "give",
-        "npc": "Mrowro Wirewhisker",
-        "part": "Walkthrough",
-        "receives": [
-          "Shattered Fading Soul Orb"
-        ],
-        "text": "Give one Kejek Spirit Powder and a Fading Soul Orb to Mrowro Wirewhisker",
-        "zone": "Stonebrunt Mountains"
-      }
-    ],
-    "wikiFix": "Add a Checklist section for the Kejek steps, and state where the Fading and Crystallized Shadow items come from in EQ Legends."
-  },
-  "reason": "missing",
-  "reviewedAt": "2026-12-05",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
   "rulesHash": "6b4964f6486f",
-  "signals": [
-    "uncoveredHandIn",
-    "unaccountedItems",
-    "stepsPartial"
-  ],
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": [
+      "item \"Fading Shadow Weapon\": not in our data",
       "item \"Purified Weapons\": not in our data",
       "item \"Purified Crystal Weapons\": not in our data",
+      "item \"Crystallized Shadow Armor\": not in our data",
       "item \"Purified Spirit Armor\": not in our data"
     ]
   },
-  "verdict": "override",
-  "wikiFix": "Add a Checklist section for the Kejek steps, and state where the Fading and Crystallized Shadow items come from in EQ Legends."
+  "verdict": "override"
 }

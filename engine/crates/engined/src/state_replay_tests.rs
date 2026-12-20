@@ -123,6 +123,7 @@ fn attach(log: &Path, out: &Path) -> (eqlog::parse::Parser, FoldSink, f64) {
         clock: parser.clock(),
         attached_at_ms: 1_800_000_000_000,
         state_dir: Some(out),
+        key: None,
     });
     let attach_ms = ms_since(attach);
     (parser, sink, attach_ms)

@@ -38,10 +38,7 @@ fn segment_agg<'a>(st: &'a EngineState, id: &str) -> Option<(&'a Agg, f64)> {
         Some(cur) if cur.id == id => Some(cur),
         _ => st.history.iter().find(|h| h.id == id),
     }?;
-    Some((
-        &e.agg,
-        f64::max(1.0, (e.last_ts - e.start_ts) as f64 / 1000.0),
-    ))
+    Some((&e.agg, f64::max(1.0, e.span_ms() as f64 / 1000.0)))
 }
 
 /// The selected segment's outgoing rows, numbered and ranked exactly as `build_selected(..)`'s

@@ -30,7 +30,8 @@ function ZoneBox({ value, onChange }: Props): JSX.Element {
       onClose={() => setOpen(false)}
       options={open && history ? lootZonesOf(history) : NO_ZONES}
       inputValue={value.zone}
-      onInputChange={(_e, v) => onChange({ ...value, zone: v })}
+      // The names listed here are exact, so another zone typed or picked drops the pin's every-tier match.
+      onInputChange={(_e, v) => { if (v !== value.zone) onChange({ ...value, zone: v, everyTier: undefined }) }}
       renderInput={(params) => <TextField {...params} label="Zone" placeholder="Any zone" />}
     />
   )

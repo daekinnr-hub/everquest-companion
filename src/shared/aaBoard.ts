@@ -14,10 +14,11 @@ import { aaEffect, type AaEffect } from './aaEffects'
 import { aaCostSum, aaRowCost, type AaCostSum, type AaRowCost } from './aaCost'
 import { ARCHETYPE_BY_CLASS, IN_EVERY_RUN, archetypeFit, type ArchetypeFit } from './aaArchetypeClasses'
 import { aaRequirements } from './aaGranted'
+import { aaRowClasses } from './aaOfficial'
 import type { AaRanked } from './aaRanks'
 import type { AaSection } from './aaTable.generated'
 import type { ClassAbbr } from './classCombo'
-import { classAbbrForDisplayName, classDisplayName } from './spellLevels'
+import { classDisplayName } from './spellLevels'
 import { compareSortValues, type SortValue } from './tableSort'
 
 export type AaFit = ArchetypeFit
@@ -51,7 +52,9 @@ export interface AaCombo {
  */
 const CLASS_TOPS: Readonly<Record<string, { by: readonly [readonly ClassAbbr[], number][]; rest: number }>> = {
   'Steadfast Will': { by: [[['WAR', 'PAL', 'SHD'], 8], [['RNG', 'MNK'], 7]], rest: 6 },
-  Rampage: { by: [[['WAR', 'BER'], 2]], rest: 1 },
+  // Rank 2 for WAR and BER (Daybreak's 2026-10-22 notes); 4 since the Kunark patch (the owner's WAR
+  // window, 2026-12-08: 2/4, rank 3 at level 50, rank 4 at 55). A Berserker's 4 is not measured.
+  Rampage: { by: [[['WAR', 'BER'], 4]], rest: 1 },
   'Fear Resistance': { by: [[['WAR', 'MNK'], 4]], rest: 3 }
 }
 
@@ -62,8 +65,12 @@ export function aaFit(r: AaRanked, combo: AaCombo): AaFit {
   // No classes known: nothing tells another loadout's rank from this one's, so the log's counts.
   if (combo.classes.length === 0) return combo.own && r.rank > 0 ? 'mine' : 'mayApply'
   if (section === 'archetype') return archetypeFit(r.row.name, combo.classes)
-  const abbr = classAbbrForDisplayName(r.row.class ?? '')
-  return abbr !== undefined && combo.classes.includes(abbr) ? 'mine' : 'other'
+  // An unsplit row (`Warrior/Monk/Shaman`, aaOfficial.ts KUNARK_UNSPLIT_CLASS) is one of its classes':
+  // the combo's own when it has them all, maybe when it has some.
+  const own = aaRowClasses(r.row.class)
+  const has = own.filter((c) => combo.classes.includes(c))
+  if (has.length === 0) return 'other'
+  return has.length === own.length ? 'mine' : 'mayApply'
 }
 
 /** The row's top rank for these classes: a class-decided top where the row has one, never below the held rank. */
@@ -103,7 +110,9 @@ export type AaScope = 'usable' | 'all'
 /** The level a row's first rank asks for, as the wiki's text states it; null when that text cannot be read. */
 export function aaStartLevel(b: AaBoardRow): number | null {
   const req = aaRequirements(b.r.row)
-  return req === null ? null : req.levels[0]
+  const first = req?.levels[0]
+  // A `?` (a rank whose level no source states, the Kunark AAs' past rank 1) is unknown, never 0 or 1.
+  return first === undefined || Number.isNaN(first) ? null : first
 }
 
 /**
@@ -193,7 +202,10 @@ function classGroups(rows: readonly AaBoardRow[], classes: readonly ClassAbbr[],
     if (own.includes(cls)) continue
     const held = list.filter((b) => b.usable)
     if (held.length > 0) out.push({ title: cls, kind: 'mine', rows: held })
-    const rest = list.filter((b) => !b.usable)
+    // An unsplit row only some of the classes list: shown, not counted, as the Archetype tab's.
+    const may = list.filter((b) => !b.usable && b.fit === 'mayApply' && classes.length > 0)
+    if (may.length > 0) out.push({ title: `${cls} · may apply, not confirmed for your classes`, kind: 'may', rows: may })
+    const rest = list.filter((b) => !b.usable && !may.includes(b))
     if (scope === 'all' && rest.length > 0) out.push({ title: `${cls} · ${aaNotFor(classes)}`, kind: 'other', rows: rest })
   }
   return out
@@ -205,7 +217,7 @@ export function aaTabGroups(board: readonly AaBoardRow[], section: AaSection, cl
   if (section === 'class') return classGroups(rows, classes, view.scope).filter((g) => g.rows.length > 0)
   const groups: AaListGroup[] = [
     { title: null, kind: 'mine', rows: rows.filter((b) => b.usable) },
-    { title: 'May apply · measured only beside Warrior and Monk', kind: 'may', rows: rows.filter((b) => b.fit === 'mayApply') },
+    { title: 'May apply · not confirmed for your classes', kind: 'may', rows: rows.filter((b) => b.fit === 'mayApply') },
     { title: `${aaNotFor(classes)} · shown to read, not counted`, kind: 'other', rows: view.scope === 'all' ? rows.filter((b) => b.fit === 'other') : [] }
   ]
   return groups.filter((g) => g.rows.length > 0)
@@ -227,6 +239,18 @@ export function aaSearchGroups(board: readonly AaBoardRow[], scope: AaScope, que
 /** How many rows a search across every tab finds. */
 export function aaSearchCount(board: readonly AaBoardRow[], scope: AaScope, query: string, maxLevel: number | null = null): number {
   return aaSearchGroups(board, scope, query, maxLevel).reduce((n, g) => n + g.rows.length, 0)
+}
+
+/**
+ * How many rows "Usable by these classes" keeps off a sub-tab's list (`section`), or with no section off the
+ * search across every tab: the rows All AAs would add under the same search and level filter, for the list's
+ * "N hidden: not for <classes> · Show" line (owner, 2026-12-15: nothing hidden without a way back). 0 with All.
+ */
+export function aaScopeHidden(board: readonly AaBoardRow[], classes: readonly ClassAbbr[], view: AaFilter, section?: AaSection): number {
+  if (view.scope === 'all') return 0
+  const count = (scope: AaScope): number =>
+    section === undefined ? aaSearchCount(board, scope, view.query, view.maxLevel ?? null) : aaTabGroups(board, section, classes, { ...view, scope }).reduce((n, g) => n + g.rows.length, 0)
+  return count('all') - count('usable')
 }
 
 export interface AaTabCount {

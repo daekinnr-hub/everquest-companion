@@ -39,16 +39,15 @@
         "text": "Find Snowflake at +2020, -1160 and follow him east to the tower pillars at (+2045, +3835)"
       },
       {
-        "id": "c74ea7f3",
+        "id": "86956d32",
         "kind": "talk",
         "npc": "Megan OReilly",
         "order": 3,
-        "part": "Walkthrough",
         "receives": [
           "Empty Box"
         ],
         "say": "I will dive for the remains.",
-        "text": "Ask Megan OReilly where Ivan's remains are and agree to dive for them"
+        "text": "Say \"I will dive for the remains.\" to Megan OReilly"
       },
       {
         "id": "8d413f28",
@@ -64,18 +63,17 @@
         "warn": "Under the ice are various goblins who are KoS"
       },
       {
-        "id": "cffc7369",
+        "id": "4642c1ed",
         "kind": "kill",
         "npc": "goblin diver",
         "order": 5,
-        "part": "Walkthrough",
         "receives": [
           "Barbarian Rib"
         ],
-        "text": "Kill goblin diver spawns until a goblin diver drops the Barbarian Rib"
+        "text": "Kill goblin diver"
       },
       {
-        "id": "7fd1091d",
+        "id": "34340c2a",
         "kind": "craft",
         "needs": [
           {
@@ -92,11 +90,10 @@
           }
         ],
         "order": 6,
-        "part": "Walkthrough",
         "receives": [
           "Box of Remains"
         ],
-        "text": "Combine the four items in the Empty Box to craft a Box of Remains"
+        "text": "Make Box of Remains"
       },
       {
         "factions": [
@@ -281,8 +278,8 @@
     "wikiFix": "Make the box return one explicit step (the Box of Remains to Renth McLanis in Halas) and name the zone of the frozen river dive."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "d4faaefc0337",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "dacd5a549f96",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

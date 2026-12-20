@@ -1,81 +1,23 @@
 {
   "by": "ai",
+  "minor": [
+    "a hail to a known NPC: a step the rules lack: talk Margyn McCann (\"Hail Margyn McCann, say you will apprehend the fugitives, th\")",
+    "a warn: step \"Kill Granin O'Gill\": warn \"He hits for a max of 20 and is a spell caster\" the rules lack",
+    "a reward on a step: step \"Give Barbarian Head to Margyn McCann\": receives Spirit o' the Bear the rules lack",
+    "the giver position: giver at 333, 482 the rules lack"
+  ],
   "models": [
     "haiku"
   ],
   "note": "The spell is written 'Spirit o' the Bear' in the dialogue and 'Spirit of Bear' in the link list. The reward is one random shaman spell scroll, which the page does not name. The other reply, 'standin' member of the court', is not followed; only the young shaman path is written.",
   "override": {
-    "giverLoc": {
-      "x": 482,
-      "y": 333
-    },
-    "handIns": [
+    "stepFacts": [
       {
-        "item": "Barbarian Head"
-      }
-    ],
-    "steps": [
-      {
-        "id": "a519978e",
-        "kind": "talk",
-        "npc": "Margyn McCann",
-        "order": 0,
-        "part": "Walkthrough",
-        "say": "I am a young shaman",
-        "text": "Hail Margyn McCann, say you will apprehend the fugitives, then say you are a young shaman",
-        "zone": "Halas"
-      },
-      {
-        "id": "13d23a3b",
-        "kind": "kill",
-        "npc": "Granin O'Gill",
-        "order": 1,
-        "part": "Walkthrough",
+        "id": "d85756cd",
         "receives": [
           "Barbarian Head"
         ],
-        "text": "Kill Granin O'Gill, wandering the eastern half of Everfrost Peaks near the giant statue, and loot the Barbarian Head",
-        "warn": "He hits for a max of 20 and is a spell caster",
-        "zone": "Everfrost Peaks"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Shamen of Justice",
-            "up": true
-          },
-          {
-            "faction": "Merchants of Halas",
-            "up": true
-          },
-          {
-            "faction": "Circle Of Unseen Hands",
-            "up": false
-          },
-          {
-            "faction": "Coalition of Tradefolk Underground",
-            "up": false
-          },
-          {
-            "faction": "Ebon Mask",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Barbarian Head"
-          }
-        ],
-        "id": "6e05f9f6",
-        "kind": "give",
-        "npc": "Margyn McCann",
-        "order": 2,
-        "part": "Walkthrough",
-        "receives": [
-          "Spirit o' the Bear"
-        ],
-        "text": "Turn in the Barbarian Head to Margyn McCann",
-        "zone": "Halas"
+        "warn": "He hits for a max of 20 and is a spell caster"
       }
     ]
   },
@@ -162,8 +104,8 @@
     "wikiFix": "Add a Checklist section: kill Granin O'Gill for the Barbarian Head, turn it in to Margyn McCann, and name the spell as the link target."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "2bd796e35830",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "9677a6810fce",
   "validation": {
     "ok": true,
     "unmatched": [],

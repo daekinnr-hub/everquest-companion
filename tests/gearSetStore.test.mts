@@ -158,7 +158,7 @@ test('a plus-state is CLAMPED to one the game can be in — phase 0`s normalizer
     {
       id: 'set-3',
       slots: {
-        HEAD: { key: 'a', name: 'A', state: { full: 99, fraction: 99 } }, // tier caps at 10, which banks nothing
+        HEAD: { key: 'a', name: 'A', state: { full: 99, fraction: 99 } }, // tier caps at 11 (Rulers of Kunark), which banks nothing
         CHEST: { key: 'b', name: 'B', state: { full: -4, fraction: 3 } }, // tier 0 banks nothing either
         LEGS: { key: 'c', name: 'C', state: { full: 3, fraction: 99 } }, // 2^3 - 1 = 7
         FEET: { key: 'd', name: 'D', state: 'nonsense' }, // unreadable ⇒ base
@@ -167,7 +167,7 @@ test('a plus-state is CLAMPED to one the game can be in — phase 0`s normalizer
     }
   ])[0].slots
 
-  assert.deepEqual(states.HEAD?.state, { full: 10, fraction: 0 })
+  assert.deepEqual(states.HEAD?.state, { full: 11, fraction: 0 })
   assert.deepEqual(states.CHEST?.state, { full: 0, fraction: 0 })
   assert.deepEqual(states.LEGS?.state, { full: 3, fraction: 7 })
   assert.deepEqual(states.FEET?.state, { full: 0, fraction: 0 })

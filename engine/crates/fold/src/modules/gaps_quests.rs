@@ -46,9 +46,21 @@ pub const REFUSAL: &str = "I have no need for this";
 pub const TRADE_MS: i64 = 300_000;
 
 /// `You have cancelled the trade.` or `<Someone> has cancelled the trade.`: its offers are no turn-in
-/// (owner, 2026-10-23: "if i cancel the trade ... it shouldn't [count]").
+/// (owner, 2026-10-23: "if i cancel the trade ... it shouldn't [count]"). A banker's greeting
+/// (`Chest told you, 'Welcome to my bank!'`) closes the trade window the same way, with no cancel line:
+/// the owner's log, 2026-09-16, offered a Wind Rune Caza to Wizard Schrock, opened the bank, offered
+/// the same rune again and completed, and his currency window held the rune the first offer seemed to
+/// give (MEASURED.md "The ledger against the currency window"). Every fold that pairs offers reads this.
 pub fn trade_cancelled(text: &str) -> bool {
-    text == "You have cancelled the trade." || text.ends_with(" has cancelled the trade.")
+    text == "You have cancelled the trade."
+        || text.ends_with(" has cancelled the trade.")
+        || bank_opened(text)
+}
+
+/// A banker's greeting (`Chest told you, 'Welcome to my bank!'`), the one window-closing line of
+/// `trade_cancelled` that is not a cancel. `turnins.rs` does not let it close a trade with a player.
+pub fn bank_opened(text: &str) -> bool {
+    text.ends_with(" told you, 'Welcome to my bank!'")
 }
 
 /// A refusal is the player's when it names the player, or names no one, or the player is unknown:
@@ -127,7 +139,7 @@ pub struct QuestFacts {
 }
 
 /// `Your task 'Q' has been updated.` / `You have been assigned the task 'Q'.` → `Q`.
-pub(super) fn task_of(text: &str) -> Option<&str> {
+pub(in crate::modules) fn task_of(text: &str) -> Option<&str> {
     let q = text
         .strip_prefix("Your task '")
         .and_then(|r| r.split_once("' has been "))
@@ -239,10 +251,19 @@ impl QuestFacts {
     /// turn-in was taken back.
     fn refused(&mut self, npc: &str, ts: i64) -> bool {
         // Case-blind: a line opens `A fallen froglok says` for an offer to `a fallen froglok`.
-        let Some(i) = self.offers.iter().rposition(|(_, n, at)| n.eq_ignore_ascii_case(npc) && ts - at <= REFUSE_MS) else {
+        let Some(i) = self
+            .offers
+            .iter()
+            .rposition(|(_, n, at)| n.eq_ignore_ascii_case(npc) && ts - at <= REFUSE_MS)
+        else {
             return false;
         };
         self.take_back(i)
+    }
+
+    /// A zone change: the trade window closed, as `turnins.rs` reads it (every open offer goes back).
+    pub(super) fn zoned(&mut self) -> bool {
+        self.cancelled()
     }
 
     /// A cancelled trade: every open offer goes back (8 trades on the owner's log, 2026-10-23).
@@ -258,10 +279,19 @@ impl QuestFacts {
     /// turn-ins, the only ones the log proves (review E4; owner's log: 404 offers completed, 96 of
     /// them handed back first, 2 never completed). True when an item's facts changed.
     pub fn trade_done(&mut self, npc: &str) -> bool {
-        let (done, open): (Vec<_>, Vec<_>) = self.offers.drain(..).partition(|(_, n, _)| n.eq_ignore_ascii_case(npc));
+        let (done, open): (Vec<_>, Vec<_>) = self
+            .offers
+            .drain(..)
+            .partition(|(_, n, _)| n.eq_ignore_ascii_case(npc));
         self.offers = open;
         for (key, to, _) in &done {
-            *self.by_item.entry(key.clone()).or_default().turned_in.entry(to.clone()).or_default() += 1;
+            *self
+                .by_item
+                .entry(key.clone())
+                .or_default()
+                .turned_in
+                .entry(to.clone())
+                .or_default() += 1;
         }
         !done.is_empty()
     }
@@ -271,7 +301,11 @@ impl QuestFacts {
     fn take_back(&mut self, i: usize) -> bool {
         let (key, npc, at) = self.offers.remove(i);
         self.pending.retain(|(k, t)| !(*k == key && *t == at));
-        if self.last_offer.as_ref().is_some_and(|(n, t)| *n == npc && *t == at) {
+        if self
+            .last_offer
+            .as_ref()
+            .is_some_and(|(n, t)| *n == npc && *t == at)
+        {
             self.last_offer = None;
         }
         true
@@ -389,7 +423,8 @@ impl GapsModule {
         if !self.quests.offered(item, npc, ev.ts()) {
             return false;
         }
-        self.quest_log.offered(item, npc, ev.ts(), self.zone.as_deref());
+        self.quest_log
+            .offered(item, npc, ev.ts(), self.zone.as_deref());
         // Handed over, taken or handed back: the item exists either way.
         self.item_named(item, "offered", ev);
         true

@@ -36,7 +36,7 @@
 // carry is a ledger of things; a slot is not a thing.
 //
 // ---------------------------------------------------------------------------
-// THE LANES ARE THE FILTER CHIPS, AND FOUR OF THE SIX ARE MEASURED
+// THE LANES ARE THE FILTER CHIPS
 // ---------------------------------------------------------------------------
 // `worn` / `bags` / `bank` / `depot` are read straight off `InventoryPlace`, which is itself a
 // closed, measured classification of the client's own base tokens. `keyring` is every row of
@@ -45,25 +45,29 @@
 // a different and weaker question. `Activated` therefore appears here while it stays out of
 // `heldCountsFromDump`, and that is not a contradiction.
 //
-// THE DRAGON'S HOARD, AND WHY THERE IS NO CHIP NAMED AFTER IT. `/outputfile inventory` is
-// documented to export "Dragon's Hoard items if the Dragon's Hoard window is open"
-// (eqlwiki.com/Commands, quoted in shared/outputs/inventory.ts) — but NO dump in this repo or
-// anywhere on the internet contains one, so nobody knows what the hoard's rows look like: a
-// section of their own, or base tokens inside the `Location` table. Hard-coding a `Dragon Hoard`
-// chip would be a claim about a table nobody has seen, which is exactly the awaiting-sample law's
-// subject. Both shapes are handled instead, and both SAY WHAT THE FILE SAID:
+// THE DRAGON'S HOARD HAS A LANE SINCE 2026-12-16. `/outputfile inventory` writes it only while its
+// window is open, as `Hoard <n>` rows inside the `Location` table (two real exports of the owner's
+// folder: 149 and 212 rows), the base token `storageSnapshots.storageOf` already reads by name. Any
+// other shape still SAYS WHAT THE FILE SAID:
 //
 //   * a second item-shaped section becomes a lane of its OWN, labelled with the section's name
-//     verbatim — so the day a hoard dump arrives, the chip reads whatever the client called it;
+//     verbatim;
 //   * a base token in the `Location` table that `parsePlace` cannot classify lands in
 //     `elsewhere`, visible and searchable rather than dropped.
 //
-// Neither lane exists in the owner's dump today, so neither chip is drawn — a chip for an empty
-// lane is a dead control. When the evidence arrives the surface grows a chip with no code change,
-// and if the hoard turns out to want a name of its own, THAT is the edit a real dump earns.
+// A lane with no rows draws no chip: a chip for an empty lane is a dead control.
+//
+// ---------------------------------------------------------------------------
+// A SOCKET'S CONTENT IS NOT A LOOSE ITEM
+// ---------------------------------------------------------------------------
+// An exaltation or ornament sitting IN an item is a row of its own in the file (`Ear-Slot7`). Such a
+// row carries `socketOf`, the name of the item it sits in, read off the tree by the ownership index's
+// own rule (`containmentOf`) plus the client's ` (Ornamentation)` marker. Its lane is unchanged (where
+// the item is); a screen that asks what can be thrown away (the Inventory tab) reads the field.
 
 import {
   PRIMARY_ITEM_SECTION,
+  splitLocationPath,
   walkEntries,
   type ContainerKind,
   type InventoryDump,
@@ -71,6 +75,8 @@ import {
   type InventoryPlace,
   type KeyRingEntry
 } from './outputs/inventory'
+import { HELD_STORAGE_LABEL } from './outputs/storageSnapshots'
+import { containmentOf } from './planner/ownership'
 
 // ---- the lanes -------------------------------------------------------------------------
 
@@ -82,19 +88,20 @@ export const SECTION_LANE_PREFIX = 'section:'
  * order a player would reach for it, then the key rings (a registry rather than a container),
  * then the honest catch-all.
  */
-export const FIXED_LANES = ['worn', 'bags', 'bank', 'depot', 'keyring', 'elsewhere'] as const
+export const FIXED_LANES = ['worn', 'bags', 'bank', 'depot', 'hoard', 'keyring', 'elsewhere'] as const
 
 export type FixedLaneId = (typeof FIXED_LANES)[number]
 
 /**
- * What each fixed lane is CALLED on screen. `Depot` is the client's own word (`Personal-Depot1`);
+ * What each fixed lane is CALLED on screen. The two storages read as `HELD_STORAGE_LABEL` has them;
  * `Key rings` is plural because the file's category column says there is more than one.
  */
 export const LANE_LABELS: Record<FixedLaneId, string> = {
   worn: 'Worn',
   bags: 'Bags',
   bank: 'Bank',
-  depot: 'Depot',
+  depot: HELD_STORAGE_LABEL.personalDepot,
+  hoard: HELD_STORAGE_LABEL.hoard,
   keyring: 'Key rings',
   elsewhere: 'Elsewhere'
 }
@@ -114,11 +121,14 @@ const CONTAINER_LANES: Record<ContainerKind, FixedLaneId> = {
   personalDepot: 'depot'
 }
 
+/** The hoard's base token, `Hoard 12` (`parsePlace` has no container kind for it). */
+const HOARD_TOKEN = /^hoard\b/i
+
 /** Which lane a classified place belongs to. Total over `InventoryPlace`, by construction. */
 function laneOfPlace(place: InventoryPlace): FixedLaneId {
   if (place.kind === 'equip') return 'worn'
   if (place.kind === 'container') return CONTAINER_LANES[place.container]
-  return 'elsewhere'
+  return HOARD_TOKEN.test(place.raw) ? 'hoard' : 'elsewhere'
 }
 
 /** Which lane an item row belongs to — its section first, then its place. */
@@ -162,6 +172,20 @@ export interface CarryRow {
   lane: string
   /** 1-based line number in the dump: a stable key, and the first thing to look at when a row surprises */
   line: number
+  /** a `collection` lane row only (shared/owned.ts): the older export its ` +N` is from; absent: +N unknown */
+  tierSeenAt?: string
+  /** a `collection` lane row only: its ` +N` is the log's (`collectionLog`), `tierSeenAt` the line's time */
+  tierFromLog?: true
+  /** set when the row sits in a SOCKET: the Name column of the item it sits in (see the header) */
+  socketOf?: string
+}
+
+/** A row's location in words, for a list to walk along: `Bank4-Slot44` is "Bank 4, slot 44" (the tables keep the file's
+ *  own spelling, see the header). */
+export function slotText(location: string): string {
+  const { base, path } = splitLocationPath(location)
+  const at = base.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Za-z])(\d)/g, '$1 $2')
+  return [at, ...path.map((n) => `slot ${String(n)}`)].join(', ')
 }
 
 /** One filter chip: what it is called, and how many rows it holds. */
@@ -184,14 +208,23 @@ function locationText(section: string, within: string): string {
   return section === PRIMARY_ITEM_SECTION ? within : `${section} / ${within}`
 }
 
-function rowOfEntry(entry: InventoryEntry): CarryRow {
+/** The client's other socket marker, beside ` (Exaltation)`: an ornament in an item. */
+const ORNAMENT_SUFFIX = ' (Ornamentation)'
+
+/** Is this row what sits in a socket, rather than a thing in a bag or a slot? */
+function inSocket(entry: InventoryEntry): boolean {
+  return containmentOf(entry) === 'socket' || (entry.path.length > 0 && entry.name.endsWith(ORNAMENT_SUFFIX))
+}
+
+function rowOfEntry(entry: InventoryEntry, parent: InventoryEntry | undefined): CarryRow {
   return {
     name: entry.name,
     searchKey: entry.name.toLowerCase(),
     location: locationText(entry.section, entry.location),
     count: entry.count > 0 ? entry.count : 1,
     lane: laneOfEntry(entry),
-    line: entry.line
+    line: entry.line,
+    ...(parent !== undefined && inSocket(entry) ? { socketOf: parent.name } : {})
   }
 }
 
@@ -253,9 +286,12 @@ function lanesOf(rows: readonly CarryRow[], sections: readonly string[]): CarryL
  */
 export function carryAll(dump: InventoryDump): CarryAll {
   const rows: CarryRow[] = []
+  // `walkEntries` yields a parent before its children, so each child finds its parent noted.
+  const parents = new Map<InventoryEntry, InventoryEntry>()
   for (const entry of walkEntries(dump.items)) {
+    for (const child of entry.children) parents.set(child, entry)
     if (entry.empty || !namesAThing(entry.name)) continue
-    rows.push(rowOfEntry(entry))
+    rows.push(rowOfEntry(entry, parents.get(entry)))
   }
   for (const entry of dump.keyRing) {
     if (!namesAThing(entry.name)) continue

@@ -153,7 +153,7 @@ test("the real files: the owner's examples are no notes; facts and the only poin
   assert.doesNotMatch(realStep('Terrorantula Quest', 'Hand the legs off Terrorantula').note ?? '', /author/)
   assert.doesNotMatch(realStep('Telescope Lenses', 'Ask Tindo Frugrin').note ?? '', /has none|brother/)
   assert.match(realStep('Telescope Lenses', 'Ask Bidl Frugrin').note ?? '', /tavern.*\bat night\b/)
-  assert.deepEqual(realStep('Telescope Lenses', 'Ask Phiz Frugrin').receives, ['Filthy Towel'], '"he gives a Filthy Towel" is the Reward')
+  assert.deepEqual(realStep('Telescope Lenses', 'Say "Do you have a spare lens?" to Phiz Frugrin').receives, ['Filthy Towel'], '"he gives a Filthy Towel" is the Reward')
   assert.equal(realStep('Mammoth Tusks Quest', 'Ask Noxhil V`Sek what about the dead').note, 'He sends you to Loveal S`Nez')
   assert.equal(realStep('The Bloody Shank', 'Hand Bronin Higginsbot').note, 'He attacks')
   assert.equal(realStep('The Torrid Corruptor', 'Loot Pestilence Scythe').note, 'The one with charges')

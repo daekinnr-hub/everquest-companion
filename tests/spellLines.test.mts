@@ -114,8 +114,9 @@ test('L4 ranking favours the MOST RECENTLY CAST rank, not the highest', () => {
     'cast ranks first (newest first), then never-cast ranks by descending rank'
   )
   // A line nobody has cast falls back to the highest known rank rather than to nothing.
-  const unused = buildSpellLine('rune', ['Rune I', 'Rune V'], {})
-  assert.equal(preferredRank(unused.ranks)?.name, 'Rune V')
+  // (MOVED 2026-12-11 from `Rune I` / `Rune V`: those are two spells of their own, both rank 1.)
+  const unused = buildSpellLine('allure', ['Allure I', 'Allure V'], {})
+  assert.equal(preferredRank(unused.ranks)?.name, 'Allure V')
   assert.equal(preferredRank([]), null)
 })
 
@@ -282,4 +283,29 @@ test('U5 offer ids are stable and content-derived (the per-offer dismissal key)'
   const b = detectRankUpgrades([rankAlert('a1', 'Allure III')], lines)[0]
   assert.equal(a.id, b.id)
   assert.equal(a.id, 'upgrade:allure:allure iii>allure vi')
+})
+
+test('U6 a spell whose own name ends in a numeral is not a rank of its family (BRANCH_NOTES 2026-12-06)', () => {
+  // Cannibalize III is a spell; Cannibalize V is Cannibalize at upgrade V. Not an upgrade of III.
+  const canni = [buildSpellLine('cannibalize', ['Cannibalize', 'Cannibalize III', 'Cannibalize V'], { 'Cannibalize V': 5000 })]
+  assert.deepEqual(detectRankUpgrades([rankAlert('a1', 'Cannibalize III')], canni), [])
+  // Burnout III II is Burnout III at II, and Burnout III X its upgrade; Burnout V is Burnout's.
+  const burnout = [
+    buildSpellLine('burnout', ['Burnout', 'Burnout III', 'Burnout III X', 'Burnout V'], {
+      'Burnout III X': 900,
+      'Burnout V': 950
+    })
+  ]
+  const offers = detectRankUpgrades([rankAlert('b1', 'Burnout III II')], burnout)
+  assert.deepEqual(offers.map((o) => [o.from, o.to]), [['Burnout III II', 'Burnout III X']])
+  // The line reads each name's own upgrade: Clarity II is a spell (unsuffixed, rank 1).
+  const line = buildSpellLine('burnout', ['Burnout III', 'Burnout III X', 'Clarity II'])
+  assert.deepEqual(
+    line.ranks.map((r) => [r.name, r.rank, r.suffixed]),
+    [
+      ['Burnout III', 1, false],
+      ['Clarity II', 1, false],
+      ['Burnout III X', 10, true]
+    ]
+  )
 })

@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reincarnationClimbs } from '../src/shared/reincarnationClimbs'
 import { rangeStats, wallMs } from '../src/shared/progressionStats'
+import { KUNARK_LAUNCH } from '../src/shared/planner/statCaps'
 import type { AASpendEvent, LevelEvent } from '../src/shared/types'
 import type { ProgressionSnap } from '../src/shared/progressionTypes'
 
@@ -197,7 +198,7 @@ test('a climb the next reincarnation overtook with no 50 on record is unfinished
 test('from Rulers of Kunark a climb ends at 55; one that reached 50 before the cap moved stays reached (Kunark plan item 6)', () => {
   const before = Date.parse('2026-11-20T18:00:00')
   const old = climb(before)
-  const kunark = new Date(2026, 11, 8).getTime()
+  const kunark = KUNARK_LAUNCH.getTime() // 2026-12-08 14:00 UTC, the launch downtime's start
   const after = kunark + 2 * HOUR
   const fresh = climb(after, 55)
   const levels = [...old, ...fresh]

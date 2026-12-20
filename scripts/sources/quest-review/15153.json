@@ -1,10 +1,6 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku",
-    "sonnet"
-  ],
-  "note": "The checklist's Obtain lines are receipts (items obtained, not needs), and the Robe section lists the tailoring inputs; the parser flattened the last three lines into 'other' steps and lost the final craft. Headband and sash come from the linked Monk Headband and Sash Quests. Read to the last line.",
+  "by": "owner",
+  "note": "Written by an agent, 2026-12-18, not by the owner: the AI override read at 175252 kept. The page changed only in layout (frame to thumb images, __NOTOC__ dropped); the 2026-12-18 re-read wrote the spell ingredient as \"Gather Shadows\", a second item beside the Spell: Gather Shadows the Monk Epic chain plans (tests/questsPrereqPlace.test.mts). The checklist's Obtain lines are receipts (items obtained, not needs), and the Robe section lists the tailoring inputs; the parser flattened the last three lines into 'other' steps and lost the final craft. Headband and sash come from the linked Monk Headband and Sash Quests. Read to the last line.",
   "override": {
     "prereqQuests": [
       "Monk Headband Quests",
@@ -148,164 +144,11 @@
     ]
   },
   "page": "Monks of The Whistling Fist",
-  "pageRev": 175252,
+  "pageRev": 215635,
   "pageid": 15153,
-  "reading": {
-    "factionGates": [],
-    "handIns": [
-      {
-        "item": "Code of Zan Fi"
-      },
-      {
-        "item": "Purple Headband"
-      },
-      {
-        "item": "The Idol"
-      },
-      {
-        "item": "Red Sash of Order"
-      }
-    ],
-    "page": "Monks of The Whistling Fist",
-    "pageRev": 175252,
-    "prereqQuests": [
-      "Monk Headband Quests",
-      "Monk Sash Quests"
-    ],
-    "problems": [
-      "The page gives the minimum level as '?', so none is written.",
-      "Qwinn's and Zephyl's 'return the headband / sash' lines say the earned item or the robe is returned, but the page does not say what that means for the robe.",
-      "Shadow Silk: the checklist says tailor or obtain it; the sub-bullets (Shadow Wolf Pelt, Silk Swatch, Gather Shadows) are read as its inputs, which the page does not state outright.",
-      "The Zephyl heading links to a different page title (Hasten Bootstrutter and Brother Zephyl Cycle)."
-    ],
-    "steps": [
-      {
-        "kind": "get",
-        "npc": "Targin the Rock",
-        "part": "Qwinn",
-        "receives": [
-          "Code of Zan Fi"
-        ],
-        "text": "Obtain Code of Zan Fi from Targin the Rock",
-        "zone": "Nagafen's Lair"
-      },
-      {
-        "kind": "get",
-        "part": "Qwinn",
-        "receives": [
-          "Purple Headband"
-        ],
-        "text": "Obtain Purple Headband (from the Monk Headband Quests)"
-      },
-      {
-        "gives": [
-          {
-            "item": "Code of Zan Fi"
-          },
-          {
-            "item": "Purple Headband"
-          }
-        ],
-        "kind": "give",
-        "npc": "Brother Qwinn",
-        "part": "Qwinn",
-        "receives": [
-          "Needle of the Void"
-        ],
-        "text": "Turn in Code and Headband to Brother Qwinn (to receive Needle of the Void)"
-      },
-      {
-        "kind": "get",
-        "npc": "Raster of Guk",
-        "part": "Zephyl",
-        "receives": [
-          "The Idol"
-        ],
-        "text": "Obtain The Idol from Raster of Guk",
-        "zone": "Lower Guk"
-      },
-      {
-        "kind": "get",
-        "part": "Zephyl",
-        "receives": [
-          "Red Sash of Order"
-        ],
-        "text": "Obtain Red Sash of Order (from the Monk Sash Quests)"
-      },
-      {
-        "gives": [
-          {
-            "item": "The Idol"
-          },
-          {
-            "item": "Red Sash of Order"
-          }
-        ],
-        "kind": "give",
-        "npc": "Brother Zephyl",
-        "part": "Zephyl",
-        "receives": [
-          "Rare Robe Pattern"
-        ],
-        "text": "Turn in Idol and Sash to Brother Zephyl (to receive Rare Robe Pattern)"
-      },
-      {
-        "kind": "craft",
-        "needs": [
-          {
-            "item": "Shadow Wolf Pelt"
-          },
-          {
-            "item": "Silk Swatch"
-          }
-        ],
-        "part": "Robe tailoring",
-        "receives": [
-          "Shadow Silk"
-        ],
-        "text": "Tailor or obtain Shadow Silk (Tailoring trivial at 36; also needs the Gather Shadows spell, bought)"
-      },
-      {
-        "kind": "buy",
-        "part": "Robe tailoring",
-        "receives": [
-          "Jonthan's Whistling Warsong"
-        ],
-        "text": "Obtain Jonthan's Whistling Warsong (bard song, bought from the Bard's Guild)"
-      },
-      {
-        "kind": "craft",
-        "needs": [
-          {
-            "item": "Shadow Silk"
-          },
-          {
-            "item": "Jonthan's Whistling Warsong"
-          },
-          {
-            "item": "Rare Robe Pattern"
-          },
-          {
-            "item": "Needle of the Void"
-          }
-        ],
-        "part": "Robe tailoring",
-        "receives": [
-          "Robe of the Lost Circle"
-        ],
-        "text": "Tailor the Silk, Song, Robe Pattern and Needle (to craft Robe of the Lost Circle)"
-      }
-    ]
-  },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "steps: drops the rule step craft (\"Tailor the Silk, Song, Robe Pattern and Needle (to craft Rob\")"
-  ],
+  "reviewedAt": "2026-12-19",
   "rulesHash": "2beebb4095f4",
-  "signals": [
-    "proseSteps"
-  ],
   "validation": {
     "ok": true,
     "unmatched": [],

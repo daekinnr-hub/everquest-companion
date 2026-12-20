@@ -13,12 +13,16 @@
  * "Add giver to page" row, its giver in the details. The row's Copy reads the wiki, so it is not clicked
  * here (tests/gapGiftUpdates.test.mts pins the merge and the diff).
  *
+ * And the Drops tab's door to Loot to the wiki (fork issue #41, 2026-12-17): its line is there and its link opens that
+ * Preferences section.
+ *
  * Run: `npm run test:e2e -- npc-gifts` (or node --import tsx this file).
  */
 import type { Page } from 'playwright-core'
 import { buildIfStale, check, countOf, dumpArtifacts, failures, reportRun, settle, waitHydrated } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture, stageFixture } from './logFixture.mjs'
+import { shootWindow } from './windowShot.mjs'
 
 const GIFT = '[data-testid="gaps-npc-gift"]'
 
@@ -91,6 +95,19 @@ async function stepKnownGiver(page: Page): Promise<void> {
   check('…marked as read from the log, with Remove', line.includes('From your log, check before saving.') && (await countOf(page, '[data-testid="gaps-npc-gift-remove"]')) === 1, line)
 }
 
+/** Fork issue #41: the Drops tab says Loot to the wiki sends this loot for you, and its link opens that section. */
+async function stepLootToWiki(app: Parameters<typeof shootWindow>[0], page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await page.fill('[data-testid="gaps-search"]', '')
+  const line = await settle(() => textOf(page, '[data-testid="gaps-loot-to-wiki"]'), (t) => t !== '', { timeoutMs: 10_000 })
+  check('the Drops tab points at Loot to the wiki', line.includes("drop database") && line.includes('Preferences > Loot to the wiki'), line)
+  await shootWindow(app, page, 'gaps-drops-loot-to-wiki')
+  await page.click('[data-testid="gaps-loot-to-wiki-open"]')
+  const card = await page.waitForSelector('[data-testid="drop-obs-user"]', { timeout: 15_000 }).then(() => true, () => false)
+  check('…and its link opens Preferences at Loot to the wiki', card)
+  await shootWindow(app, page, 'prefs-loot-to-wiki')
+}
+
 async function main(): Promise<void> {
   buildIfStale()
   const log = stageFixture('e2e-toast.log')
@@ -110,6 +127,7 @@ async function main(): Promise<void> {
     check('the append driver wrote the conversation and the offers', wrote === FOLIO_LINES.length)
     if (await openBook(page)) await stepGiver(page)
     await stepKnownGiver(page)
+    await stepLootToWiki(app, page)
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
   } catch (err) {
     check('the spec ran to completion', false, String(err))

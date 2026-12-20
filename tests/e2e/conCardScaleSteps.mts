@@ -90,6 +90,9 @@ function payload(id: string, count: number): unknown {
             npcOnly: false,
             n: 43,
             nTotal: 43,
+            // on the wire since 2026-12-13 (resist labels, option A); the card reads it on every
+            // chip, so a payload without it is not one main can send
+            levelUnknown: { total: 0, resisted: 0 },
             fit: { R: 106, lo: 92, hi: 126 }
           }
         : {
@@ -101,6 +104,7 @@ function payload(id: string, count: number): unknown {
             npcOnly: false,
             n: 0,
             nTotal: 0,
+            levelUnknown: { total: 0, resisted: 0 },
             fit: null
           }
     )

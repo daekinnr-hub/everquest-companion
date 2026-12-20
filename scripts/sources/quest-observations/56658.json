@@ -1,0 +1,12 @@
+{
+  "pageId": 56658,
+  "page": "Shadow Knight Epic Quest",
+  "observations": [
+    {
+      "step": { "npc": "Marl Kastane", "kind": "hand", "item": "Innoruuk's Curse" },
+      "note": "Missed Marl? Since the 2026-12-14 patch, return the token to Lhranc to resume the final steps.",
+      "source": "game patch notes 2026-12-14, relayed by the owner: \"Players who missed Marl can now return the token to Lhranc to resume the final steps of the Shadowknight Epic quest.\"",
+      "retireWhen": "/(return|give|hand)\\b[^.]{0,40}\\btoken\\b[^.]{0,20}\\bto\\s+(\\[\\[)?Lhranc\\b/i"
+    }
+  ]
+}

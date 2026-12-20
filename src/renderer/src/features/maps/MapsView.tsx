@@ -49,17 +49,18 @@ import MapIcon from '@mui/icons-material/Map'
 import type { CharacterSnap } from '@shared/types'
 import type { MapBounds, MapData, MapPackPrefs, ZoneShort } from '@shared/maps'
 import { zoneShortName } from '@shared/zones'
+import { hiddenZoneStems } from '../../../../shared/clientZones'
 import type { MobTarget } from '../mobs/mobTarget'
 import type { NavBack } from '../../appRouting'
 import { useModule } from '../../lib/useModule'
 import MapBody, { useSearchJump } from './MapBody'
 import { useZonePane } from './useMapPane'
 import { DEFAULT_LAYERS, type LayerMask } from './mapGeometry'
-import { floorBands } from './floorSlice'
+import { mapFloorBands } from './floorSlice'
 import { useMapViewport } from './useMapViewport'
 import MapToolbar from './MapToolbar'
 import { zoneLabel } from './zoneOptions'
-import { loadPackPrefs, savePackPrefs, useMapData, useMapPacks } from './useMapData'
+import { loadAllMaps, loadPackPrefs, saveAllMaps, savePackPrefs, useMapData, useEraHiddenZones, useMapPacks, useOfferedZones } from './useMapData'
 import { useLocMarker } from './useLocMarker'
 import MapTravelCard from './MapTravelCard'
 import MapsTabs from './MapsTabs'
@@ -383,12 +384,14 @@ function MapTab({
   raw,
   sel,
   onOpenMob,
-  onOpenLoot
+  onOpenLoot,
+  onOpenBis
 }: {
   raw: string | undefined
   sel: ReturnType<typeof useZoneSelection>
   onOpenMob: (t: MobTarget) => void
   onOpenLoot: (name: string) => void
+  onOpenBis?: (() => void) | undefined
 }): JSX.Element {
   const { zone, auto, mode, pick, followCurrent } = sel
   const [prefs, setPrefs] = useState<MapPackPrefs>(loadPackPrefs)
@@ -398,7 +401,20 @@ function MapTab({
     savePackPrefs(p)
   }, [])
 
-  const { packs, zones, ready } = useMapPacks()
+  const { packs, zones, clientZones, ready } = useMapPacks()
+  const offered = useOfferedZones(zones, zone)
+  // Only zones the game client has, until "Show all maps"; the zone on screen and the one the log
+  // says you are in always stay (owner 2026-12-13).
+  const [showAllMaps, setShowAllMaps] = useState(loadAllMaps)
+  const onShowAllMaps = useCallback((on: boolean) => {
+    setShowAllMaps(on)
+    saveAllMaps(on)
+  }, [])
+  const hiddenZones = useMemo(
+    () => new Set<ZoneShort>(hiddenZoneStems(offered, clientZones, [zone, auto])),
+    [offered, clientZones, zone, auto]
+  )
+  const eraHiddenZones = useEraHiddenZones(zones, offered, clientZones, showAllMaps)
   const { data, error, loading } = useMapData(zone, prefs)
 
   // Does the chrome that describes a map hold its space? See `mapPossible` above (JOS-205).
@@ -407,10 +423,7 @@ function MapTab({
   // THE FLOORS. `zLevels` is the raw distinct set (measured: 10,694 values in the default set's
   // crystallos.txt), so it is clustered once per loaded map and stepped through by hand — there
   // is no character z to auto-select with, and pretending otherwise would be law 1's exact sin.
-  const bands = useMemo(
-    () => (data ? floorBands(data.zLevels, data.heightHint ? { hint: data.heightHint } : {}) : []),
-    [data]
-  )
+  const bands = useMemo(() => (data ? mapFloorBands(data) : []), [data])
   const [floor, setFloor] = useState<number | null>(null)
   // A new zone starts on All levels — a floor index means nothing across two different maps. The
   // same holds for a different map pack of the same zone, whose geometry can cluster into fewer
@@ -441,7 +454,7 @@ function MapTab({
   // drawn, its height fixed by the fold alone so the facts arriving late never move the map
   // (JOS-205; MapTravelCard `fixed`). With no map files at all, the no-map panel carries the card in
   // its own scroll box instead. Draws nothing when nothing is known.
-  const travelAt = travelSlots(reserve, <TravelMemo travel={travel} onPick={pick} onOpenItem={onOpenLoot} fixed={reserve} />)
+  const travelAt = travelSlots(reserve, <TravelMemo travel={travel} zone={zone} onPick={pick} onOpenItem={onOpenLoot} fixed={reserve} />)
 
   return (
     <>
@@ -449,7 +462,11 @@ function MapTab({
         {/* ALWAYS RENDERED, because the Zone selector inside it is how you leave the map you are
             on. Everything else in the bar is gated on `hasMap`. */}
         <ToolbarMemo
-          zones={zones}
+          zones={offered}
+          hiddenZones={hiddenZones}
+          showAllMaps={showAllMaps}
+          onShowAllMaps={onShowAllMaps}
+          eraHiddenZones={eraHiddenZones}
           zone={zone}
           onPick={pick}
           mode={mode}
@@ -499,6 +516,7 @@ function MapTab({
           zones={zones}
           onOpenMob={onOpenMob}
           onOpenLoot={onOpenLoot}
+          onOpenBis={onOpenBis}
         />
         {/* Reserved for the same reason and on the same condition as the toolbar's row (JOS-205). */}
         <CreditsMemo data={data} reserve={reserve} />
@@ -510,6 +528,7 @@ export default function MapsView({
   nav,
   onOpenMob,
   onOpenLoot,
+  onOpenBis,
   onOpenLeveling,
   onOpenStep
 }: {
@@ -517,6 +536,8 @@ export default function MapsView({
   nav: NavBack
   onOpenMob: (t: MobTarget) => void
   onOpenLoot: (name: string) => void
+  /** the Gear area's Best in slot tab, with a Back to Maps (the Loot here upgrades note) */
+  onOpenBis?: (() => void) | undefined
   /** the Leveling tab, bare (the "Moved to Leveling > Guide" link) */
   onOpenLeveling: () => void
   /** the Quests tab's plan with one step's panel open (the World map's steps) */
@@ -535,7 +556,7 @@ export default function MapsView({
           zone on the map, so it is the map's). The advice list is the other tab. `MapsTabs` owns
           the tab so this view stays under its complexity ceiling. */}
       <MapsTabs onPick={sel.pick} onOpenLeveling={onOpenLeveling} onOpenStep={onOpenStep} onOpenLoot={onOpenLoot}>
-        <MapTab raw={raw} sel={sel} onOpenMob={onOpenMob} onOpenLoot={onOpenLoot} />
+        <MapTab raw={raw} sel={sel} onOpenMob={onOpenMob} onOpenLoot={onOpenLoot} onOpenBis={onOpenBis} />
       </MapsTabs>
     </Stack>
   )

@@ -36,6 +36,23 @@ pub struct OverlayMining {
     /// announce cursor, is never reset: the state writer compares it against the reading it last
     /// wrote at, and a reset world must not repeat a reading.
     revision: u64,
+    /// `revision` right after the last `begin_source`: the seeds' share of it. A checkpoint restore
+    /// counts what was fed since from here, on top of the seeds as they are then
+    /// ([`OverlayMining::adopt_seeds`]), so the reading is the one a full read reaches.
+    #[serde(default)]
+    base: u64,
+    /// The announce cursor's moves since the last `begin_source`, applied from zero: with the
+    /// count of them (`revision - base`) it is what the cursor would read from any start, so a
+    /// checkpoint restore can put the cursor where a full read over today's seeds puts it.
+    #[serde(default)]
+    fed: crate::announce::Announce,
+}
+
+/// What [`OverlayMining::take_seeds`] holds across a checkpoint restore.
+pub struct OverlaySeeds {
+    sources: crate::message_overlay::SeededSources,
+    revision: u64,
+    cursor: i64,
 }
 
 /// An empty miner over no catalog: `BuffsCore`'s `Default`, for the same placeholder.
@@ -59,6 +76,8 @@ impl OverlayMining {
             announce: crate::announce::Announce::default(),
             built: RefCell::new(None),
             revision: 0,
+            base: 0,
+            fed: crate::announce::Announce::default(),
         }
     }
 
@@ -83,6 +102,8 @@ impl OverlayMining {
         self.revision += 1;
         let at = self.announce.cursor();
         self.announce.changed(at);
+        let fed = self.fed.cursor();
+        self.fed.changed(fed);
     }
 
     /// A log is about to be folded from its first byte — file what it teaches under `key` and drop
@@ -90,6 +111,30 @@ impl OverlayMining {
     pub fn begin_source(&mut self, key: &str) {
         self.miner.begin_source(key);
         self.moved();
+        self.base = self.revision;
+        self.fed = crate::announce::Announce::default();
+    }
+
+    /// The seeded buckets and revision of a fold built for a checkpoint restore, before the restore
+    /// replaces them.
+    pub fn take_seeds(&mut self) -> OverlaySeeds {
+        OverlaySeeds {
+            sources: self.miner.take_sources(),
+            revision: self.revision,
+            cursor: self.announce.cursor(),
+        }
+    }
+
+    /// After a checkpoint restore: the seeds back with `own`'s bucket the checkpoint's, and the
+    /// revision the seeds' share now plus what the checkpoint's fold was fed since its own seeds.
+    pub fn adopt_seeds(&mut self, seeds: OverlaySeeds, own: &str) {
+        self.miner.adopt_sources(seeds.sources, own);
+        let moves = self.revision.saturating_sub(self.base);
+        let cursor = seeds.cursor + i64::try_from(moves).unwrap_or(i64::MAX);
+        self.announce.set(cursor.max(self.fed.cursor()));
+        self.revision = seeds.revision + moves;
+        self.base = seeds.revision;
+        *self.built.borrow_mut() = None;
     }
 
     /// Offer one event to the miner. A cast is the association ANCHOR; the message-bearing events
@@ -102,6 +147,7 @@ impl OverlayMining {
         if self.feed(ev) {
             self.revision += 1;
             self.announce.changed(ev.seq());
+            self.fed.changed(ev.seq());
         }
     }
 

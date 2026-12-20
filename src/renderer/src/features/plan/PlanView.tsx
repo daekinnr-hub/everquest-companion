@@ -74,17 +74,22 @@ import {
   type GearCompareData
 } from '../gear/gearData'
 import { GearRowCompare } from '../gear/GearCompareCard'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
+import { Tooltip } from '../../lib/Tooltip'
 import type { OwnedUpgrade } from './planOwned'
+import { useManaSide } from '../gear/manaSide'
 import { useRemembered } from '../gear/useAreaMemory'
 import { EMPTY_PROGRESSION } from '../leveling/progressionDelta'
 import { useStatedLevel, type StatedLevel } from '../leveling/useStatedLevel'
-import { currentEraLabel, useEraOnly } from '../planner/plannerData'
+import { useEraOnly } from '../planner/plannerData'
 import type { MobTarget } from '../mobs/mobTarget'
 import PlanBracketCard from './PlanBracketCard'
-import { useOwnedUpgrades, usePlanCorpora, usePlanRoute, usePlanWishes } from './planData'
+import { useOwnedUpgrades, usePlanCorpora, usePlanDeity, usePlanDeityHidden, usePlanEraHidden, usePlanRoute, usePlanWishes } from './planData'
+import { PlanHiddenLine } from './PlanHiddenLine'
 import { ROLE_LABEL, planBlurb } from './planBlurb'
-import { EraWarning } from '../../components/EraWarning'
+import { EraFilterChip } from '../../components/EraFilterChip'
+import { useEraShowAll, useEraView } from '../../lib/useEraFilter'
 
 /** …and the two reaches, whose words are the gate they open (`progressionPlan` SOLO/GROUP_GATE). */
 const REACH_LABEL: Record<PlanReach, string> = {
@@ -256,19 +261,7 @@ function PlanHeader(props: HeaderProps): JSX.Element {
         />
       )}
 
-      <Chip
-        size="small"
-        label="Current era"
-        data-testid="plan-era-toggle"
-        title={`Keep the route inside ${currentEraLabel()}`}
-        color={eraOnly ? 'primary' : 'default'}
-        variant={eraOnly ? 'filled' : 'outlined'}
-        onClick={() => {
-          setEraOnly(!eraOnly)
-        }}
-        sx={{ flexShrink: 0 }}
-      />
-      <EraWarning />
+      <EraFilterChip tab="plan" later={!eraOnly} onLater={(later) => setEraOnly(!later)} />
 
       <LevelChip stated={stated} />
     </Stack>
@@ -297,7 +290,12 @@ function emptyText(level: number | null, ready: boolean): string {
  *  index has the row, the item card when it does not (owner ask, 2026-10-03: no bare item names). */
 function OwnedUpgradeName({ up, compare }: { up: OwnedUpgrade; compare: GearCompareData }): JSX.Element {
   const row = compare.byKey.get(up.key)
-  const label = <span>{up.name}</span>
+  const label = (
+    <span>
+      <ItemIcon name={up.name} size={16} inline hold={false} sx={{ mr: 0.5 }} />
+      {up.name}
+    </span>
+  )
   if (row === undefined) {
     return (
       <KnownItemTooltip name={up.name} clickThrough>
@@ -331,9 +329,13 @@ export interface PlanViewProps {
 export default function PlanView({ onOpenLoot, onOpenMapZone, onOpenMob }: PlanViewProps = {}): JSX.Element {
   const { rows, ready } = useGearIndex()
   const classes = useGearClasses()
+  // Classes that cast from both INT and WIS: the one that gives the mana, as the Best in slot sheet found it.
+  const manaStat = useManaSide(classes.classes)
   const ownership = useGearOwnership()
   const wishes = usePlanWishes()
   const [eraOnly, setEraOnly] = useEraOnly()
+  const era = useEraView('plan', !eraOnly)
+  const showAllEras = useEraShowAll('plan')
   const [role, setRole] = useRemembered<GearRole>('eq.plan.role', sanitizePlanRole, 'plan')
   const [reach, setReach] = useRemembered<PlanReach>('eq.plan.reach', sanitizePlanReach, 'plan')
   const [survival, setSurvival] = useRemembered('eq.plan.survivability', sanitizePlanSurvivability, 'plan')
@@ -354,13 +356,17 @@ export default function PlanView({ onOpenLoot, onOpenMapZone, onOpenMob }: PlanV
   // switching role re-reads what you have rather than merely re-sorting what you might get. The
   // wish list goes to the ROUTE and not the corpora (planData's header): a wish click re-cuts the
   // brackets, never re-scores the corpus.
-  const corpora = usePlanCorpora(rows, ownership.map, { role, classes: classes.classes, survivability, eraOnly })
-  const ownedUps = useOwnedUpgrades(rows, ownership.map, { role, classes: classes.classes, survivability })
+  const corpora = usePlanCorpora(rows, ownership.map, { role, classes: classes.classes, manaStat, survivability, era })
+  const god = usePlanDeity()
+  const deity = god.deity
+  const ownedUps = useOwnedUpgrades(rows, ownership.map, { role, classes: classes.classes, manaStat, survivability, deity })
   const picks = useMemo(
-    () => ({ classes: classes.classes, role, reach, eraOnly, survivability }),
-    [classes.classes, role, reach, eraOnly, survivability]
+    () => ({ classes: classes.classes, manaStat, role, reach, era, survivability, deity }),
+    [classes.classes, manaStat, role, reach, era, survivability, deity]
   )
   const route = usePlanRoute(stated.level, picks, corpora, wishes.list)
+  const deityHidden = usePlanDeityHidden(picks, corpora)
+  const eraHidden = usePlanEraHidden(picks, corpora)
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }} data-testid="plan-view">
@@ -386,8 +392,9 @@ export default function PlanView({ onOpenLoot, onOpenMapZone, onOpenMob }: PlanV
         data-testid="plan-blurb"
         sx={{ color: 'text.secondary', mb: 1, px: 0.5, flexShrink: 0 }}
       >
-        {planBlurb(role, classes.classes)}
+        {planBlurb(role, classes.classes, manaStat)}
       </Typography>
+      <PlanHiddenLine god={god} deityHidden={deityHidden} era={eraHidden} setEraOnly={setEraOnly} onShowReleases={showAllEras} />
 
       {/* THE EQUIP ADVISORY (fork ruling, kaltinril 2026-09-05: "if i have it in a bank slot and
           i'm an idiot it needs to tell me to equip it"): what your own bags and bank hold that
@@ -404,6 +411,11 @@ export default function PlanView({ onOpenLoot, onOpenMapZone, onOpenMob }: PlanV
             <span key={u.key}>
               {i > 0 && ' · '}
               <OwnedUpgradeName up={u} compare={compare} /> ({u.slot.charAt(0) + u.slot.slice(1).toLowerCase()})
+              {u.note && (
+                <Tooltip title={u.note.why}>
+                  <span data-testid="plan-owned-collection">{` ${u.note.source}: ${u.note.action}`}</span>
+                </Tooltip>
+              )}
             </span>
           ))}
           {ownedUps.length > 5 ? ` · +${String(ownedUps.length - 5)} more` : ''}

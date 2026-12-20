@@ -99,6 +99,9 @@ export interface EngineFaultSay {
   readonly lookedIn: readonly string[]
   /** The engine's own last word, already bounded and token-redacted by `engineProtocol.ts`. */
   readonly detail: string | null
+  /** The engine speaks another protocol version than this app: a binary from another build (a
+   *  source checkout whose engine was not rebuilt). Absent reads as no. */
+  readonly outdated?: boolean
 }
 
 /**
@@ -388,6 +391,15 @@ const QUARANTINE_REMEDY =
   'Antivirus quarantine is the most common cause. Check your antivirus quarantine list and restore ' +
   'EQ Companion, add it to your exclusions, then reinstall if it is still missing.'
 
+/** The card for an engine from another version of the app (`EngineFaultSay.outdated`). */
+const OUTDATED_WORDS: FailureWords = {
+  headline: 'The data engine is from a different version than the app',
+  body: 'The program that reads your log file was built for another version of EQ Companion.',
+  remedy:
+    'If you build the app from source, run npm run build:engine, then start the app again. ' +
+    'Otherwise reinstall the app.'
+}
+
 /**
  * The card's prose for one fault. Exhaustive over `EngineFaultKind` by the TYPE, so a new class
  * cannot ship without words — `tests/engineLaunch.test.mts` reads this table and fails on a member
@@ -422,7 +434,7 @@ export function failureWords(fault: EngineFaultSay): FailureWords {
         'recognise, which usually means a partial or damaged installation.',
       remedy: 'Reinstalling EQ Companion replaces it.'
     },
-    unhealthy: {
+    unhealthy: fault.outdated === true ? OUTDATED_WORDS : {
       headline: 'The data engine stopped responding',
       body: `It starts, and then stops answering.${tries}`,
       remedy: null

@@ -107,7 +107,8 @@ fn longest_by_key(rows: &[Row], pick: fn(&Row) -> Option<i64>) -> HashMap<String
 fn summon_pet_effect(line: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(r"(?i)^summon (?:pet|spectre pet|skeleton pet)(?-u:\b)").unwrap()
+        Regex::new(r"(?i)^summons? (?:a )?(?:pet|spectre pet|skeleton pet|warder pet)(?-u:\b)")
+            .unwrap()
     });
     re.is_match(js_trim(line))
 }
@@ -398,6 +399,10 @@ mod tests {
         assert!(is_pet_only_spell("Burnout III"));
         assert!(!is_pet_only_spell("Charm"));
         assert!(is_pet_summon_spell("Kintaz's Animation"));
+        // `Summons a Warder Pet`, the beastlord's from 54; `Summon Horse` (`Summons a horse
+        // mount`) is no pet.
+        assert!(is_pet_summon_spell("Spirit of Omakin IV"));
+        assert!(!is_pet_summon_spell("Summon Horse"));
         assert!(!is_pet_summon_spell("Burnout III"));
     }
 

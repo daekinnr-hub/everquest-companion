@@ -4,12 +4,12 @@
 
 import { useDeferredValue, useMemo } from 'react'
 import { metVersion } from '@shared/metInLog'
-import { filterWorld, worldBandsByStem, worldFilterOn, worldKindsPresent, worldZoneKinds, type WorldFilter, type WorldFiltered, type ZoneType } from '@shared/worldMap/filters'
+import { filterWorld, worldBandsByStem, worldFilterOn, worldKindsPresent, worldZoneTypes, type WorldFilter, type WorldFiltered, type ZoneType } from '@shared/worldMap/filters'
 import type { LevelHere, WishHere } from '@shared/worldMap/layers'
 import type { PortsHere } from '@shared/worldMap/ports'
 import { worldStepCounts, type WorldStep, type WorldStepKind } from '@shared/worldMap/steps'
-import type { ZoneEra } from '@shared/zones'
-import { useTravelEra } from '../useMapData'
+import { zoneHiddenHere } from '@shared/eraView'
+import { useMapsEra } from '../useMapData'
 import { zoneBands } from '../zoneBands'
 import type { WorldData } from './useWorldData'
 
@@ -22,8 +22,10 @@ export interface WorldFilterView extends WorldFiltered {
   all: Map<string, { n: number; ready: number }>
   /** the step kinds the plan has */
   kinds: WorldStepKind[]
-  /** the zone types and eras the drawn zones have */
-  zoneKinds: { types: ZoneType[]; eras: ZoneEra[] }
+  /** one of the map's own filters is on, so Clear filters has something to clear (the Era chip is not one) */
+  own: boolean
+  /** the zone types the drawn zones have */
+  zoneTypes: ZoneType[]
 }
 
 export interface FilterLayers {
@@ -34,7 +36,8 @@ export interface FilterLayers {
 
 export function useWorldFilter(d: WorldData, filter: WorldFilter, layers: FilterLayers, planOn: boolean): WorldFilterView {
   const q = useDeferredValue(filter.q)
-  const eraOnly = useTravelEra()
+  const eraOnly = useMapsEra()
+  const leftOut = useMemo(() => (eraOnly.off.size === 0 ? undefined : (zone: string) => zoneHiddenHere(zone, eraOnly)), [eraOnly])
   const met = metVersion()
   const ranged = filter.lo !== null || filter.hi !== null
   const bands = useMemo(
@@ -46,13 +49,14 @@ export function useWorldFilter(d: WorldData, filter: WorldFilter, layers: Filter
   const f = useMemo(() => ({ ...filter, q }), [filter, q])
   const { wish, level, ports } = layers
   const out = useMemo(
-    () => filterWorld(steps, f, { plan: d.plan, questName: d.questName, zones: d.net.zones, ...(bands === undefined ? {} : { bands }), ...(wish === undefined ? {} : { wish }), ...(level === undefined ? {} : { levels: level }), ...(ports === undefined ? {} : { ports }) }),
-    [steps, d.plan, d.questName, d.net, f, bands, wish, level, ports]
+    () => filterWorld(steps, f, { plan: d.plan, questName: d.questName, zones: d.net.zones, ...(bands === undefined ? {} : { bands }), ...(wish === undefined ? {} : { wish }), ...(level === undefined ? {} : { levels: level }), ...(ports === undefined ? {} : { ports }), ...(leftOut === undefined ? {} : { leftOut }) }),
+    [steps, d.plan, d.questName, d.net, f, bands, wish, level, ports, leftOut]
   )
   const counts = useMemo(() => worldStepCounts(out.steps), [out.steps])
   const all = useMemo(() => worldStepCounts(steps), [steps])
   const kinds = useMemo(() => worldKindsPresent(steps), [steps])
-  const zoneKinds = useMemo(() => worldZoneKinds(d.net.zones), [d.net])
-  const on = out.on && worldFilterOn(f, d.plan, planOn)
-  return { ...out, on, counts, all, kinds, zoneKinds }
+  const zoneTypes = useMemo(() => worldZoneTypes(d.net.zones), [d.net])
+  const own = worldFilterOn(f, d.plan, planOn)
+  const on = out.on && (leftOut !== undefined || own)
+  return { ...out, on, own, counts, all, kinds, zoneTypes }
 }

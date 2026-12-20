@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The faction level for the Rebby hand-in is not named; the page says it is reportedly completable at Dubious.",
+  "note": "Rebby's turn-in returns Rebby's Rat Whiskers, which go back to Nestral TGaza; the parser stopped at the Rebby hand-in. The Dubious standing is only 'reportedly' on the page.",
   "override": {
     "giverLoc": {
       "x": -835,
@@ -19,15 +20,15 @@
     ],
     "steps": [
       {
-        "id": "35c59c6e",
+        "id": "10223f05",
         "kind": "talk",
         "npc": "Nestral TGaza",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Message to Rebby"
         ],
-        "text": "Agree to run the note to Rebby",
+        "say": "I can run to Janam and Rebby's",
+        "text": "Say \"I can run to Janam and Rebby's\" to Nestral TGaza",
         "zone": "East Freeport"
       },
       {
@@ -83,11 +84,10 @@
             "item": "Rebby's Rat Whiskers"
           }
         ],
-        "id": "e8cab3b8",
+        "id": "227915a0",
         "kind": "give",
         "npc": "Nestral TGaza",
         "order": 2,
-        "part": "Walkthrough",
         "text": "Hand Rebby's Rat Whiskers to Nestral TGaza",
         "zone": "East Freeport"
       }
@@ -189,11 +189,12 @@
     "wikiFix": "Name the faction level the Rebby hand-in needs in that turn-in's own line, in place of the 'reportedly' note."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "4ad328e4733c",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "7992b296d503",
   "signals": [
     "uncoveredHandIn",
-    "unaccountedItems"
+    "unaccountedItems",
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -201,5 +202,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Name the faction level the Rebby hand-in needs in that turn-in's own line, in place of the 'reportedly' note."
+  "wikiFix": "Add a Checklist: Say \"I can run to Janam and Rebby's\" to [[Nestral TGaza]] (to receive [[Message to Rebby]]); Give [[Message to Rebby]] to [[Rebby Willend]] (to receive [[Rebby's Rat Whiskers]]); Give [[Rebby's Rat Whiskers]] to [[Nestral TGaza]]. Name the standing for the Rebby turn-in instead of 'reportedly'."
 }

@@ -28,6 +28,7 @@ import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/mate
 import { itemDisplayName } from '@shared/itemDisplayName'
 import type { QuestProgress } from './useProgress'
 import { DropperCell } from './DropperCell'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { SkyItemCard } from './SkyItemCard'
 import { dropperLabel, type ItemDropRow } from './poskyDroppers'
 import type { MobTarget } from '../mobs/mobTarget'
@@ -111,6 +112,7 @@ export function ItemNameLink({
             : undefined
         }
       >
+        <ItemIcon name={name} size={16} inline hold={false} sx={{ mr: 0.5 }} />
         {label ?? itemDisplayName(name)}
       </Box>
     </SkyItemCard>

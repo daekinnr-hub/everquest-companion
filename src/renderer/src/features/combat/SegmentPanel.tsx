@@ -24,8 +24,9 @@ import { healHeadline, healPanel } from './healRows'
 import { DrillCrumb, MeterRows, crumbOf } from './MeterRows'
 import { SegmentHeader } from './SegmentHeader'
 import { groupedPanel, meterPanel, panelRate, panelTotals, type MeterPanel } from './petRows'
-import { scopeHealing, scopeRate, scopeSources, scopeTotals } from './meterScope'
-import { usePetLayout, usePetPack } from './useCombatPrefs'
+import { scopeHealing, scopeModeRate, scopeSources, scopeTotals, scopedOutCount } from './meterScope'
+import { ScopeHiddenNote } from './ScopeStatus'
+import { useDpsMode, usePetLayout, usePetPack } from './useCombatPrefs'
 import { useModule } from '../../lib/useModule'
 import { selfMeterLabel, withSelfLabel } from './selfMeterLabel'
 import { useShowSelfName } from './useSelfMeterName'
@@ -37,6 +38,7 @@ import type { HealingView, SegmentView, SourceView, TimelineView } from '@shared
 import type { HealHeadline } from '@shared/healHeadline'
 import type { ProcSkillTag } from '@shared/procAnalytics'
 import type { MeterScope, RosterSnap } from '@shared/roster'
+import { DPS_ROWS_TAG, dpsClock, type DpsClock, type DpsMode } from '../../../../shared/meterDpsMode'
 
 function IncomingHeals({ seg }: { seg: SegmentView }): React.JSX.Element | null {
   if (seg.incomingHealTotal <= 0) return null
@@ -257,14 +259,16 @@ interface Dimension {
   activeDps: number
   /** the Healing dimension's SCOPED model (`meterScope.scopeHealing`); absent in the damage two. */
   healing?: HealingView
+  /** rows the scope kept off this dimension's list (`meterScope.scopedOutCount`); 0 where it scopes nothing. */
+  scopedOut: number
 }
 
 function dimension(seg: SegmentView, mode: MeterMode): Dimension {
   if (mode === 'heal') {
-    return { rows: [], total: seg.healing.total, dps: seg.healing.hps, activeDps: seg.healing.hps }
+    return { rows: [], total: seg.healing.total, dps: seg.healing.hps, activeDps: seg.healing.hps, scopedOut: 0 }
   }
-  if (mode === 'in') return { rows: seg.incoming, total: seg.inTotal, dps: seg.inDps, activeDps: seg.inDps }
-  return { rows: seg.entities, total: seg.outTotal, dps: seg.outDps, activeDps: seg.activeDps }
+  if (mode === 'in') return { rows: seg.incoming, total: seg.inTotal, dps: seg.inDps, activeDps: seg.inDps, scopedOut: 0 }
+  return { rows: seg.entities, total: seg.outTotal, dps: seg.outDps, activeDps: seg.activeDps, scopedOut: 0 }
 }
 
 /**
@@ -280,17 +284,22 @@ function dimension(seg: SegmentView, mode: MeterMode): Dimension {
  * belongs to (`outDps` divides by elapsed time, `activeDps` by active seconds) — the same pair of
  * calls DpsCard's `scopedView` makes, so the glance card and this panel scale identically.
  */
-function scopedDimension(seg: SegmentView, mode: MeterMode, scope: MeterScope, roster: RosterSnap): Dimension {
+function scopedDimension(seg: SegmentView, mode: MeterMode, view: { scope: MeterScope; roster: RosterSnap; dpsMode: DpsMode }): Dimension {
+  const { scope, roster } = view
   const base = dimension(seg, mode)
-  if (mode === 'heal') return { ...base, healing: scopeHealing(seg.healing, scope, roster) }
+  if (mode === 'heal') {
+    const healing = scopeHealing(seg.healing, scope, roster)
+    return { ...base, healing, scopedOut: scopedOutCount(seg.healing.healers, healing?.healers ?? []) }
+  }
   if (mode !== 'out') return base
   const rows = scopeSources(base.rows, scope, roster)
   const share = scopeTotals(base.rows, rows, base.total, base.dps)
   return {
     rows,
+    scopedOut: scopedOutCount(base.rows, rows),
     total: share.total,
-    // Under You the rate is over your own clock, as your row's is (meterScope.scopeRate).
-    dps: scopeRate(seg, scope, roster, share),
+    // Under You the rate is over your own clock in Active, as your row's is (meterScope.scopeRate).
+    dps: scopeModeRate(view.dpsMode, seg, view, share),
     activeDps: scopeTotals(base.rows, rows, base.total, base.activeDps).dps
   }
 }
@@ -311,6 +320,12 @@ function headline(
   if (healing) return { total: healing.total, dps: healing.hps, activeDps: healing.hps }
   const { total } = panelTotals(panel, dim.total, dim.dps)
   return { total, dps: panelRate(panel, dim.dps), activeDps: panelTotals(panel, dim.total, dim.activeDps).dps }
+}
+
+/** The DPS mode's clock for the damage direction on screen (shared/meterDpsMode.ts); the Healing
+ *  dimension has no damage rows, so whichever direction it names builds nothing. */
+function meterClock(seg: SegmentView, mode: MeterMode, dpsMode: DpsMode): DpsClock {
+  return dpsClock(dpsMode, seg, mode === 'in' ? 'in' : 'out')
 }
 
 /**
@@ -351,7 +366,8 @@ export function SegmentBody({
   // persist because they are answers a user would have to re-derive; a tab is one click.)
   // Opens on Damage breakdown (the ruling above); only a Back to the tab puts back the one left (lib/viewHistory.ts).
   const [tab, setTab] = useHistoryState<MeterTab>('combat', 'segmentTab', 'damage')
-  const dim = scopedDimension(seg, mode, scope, roster)
+  const [dpsMode] = useDpsMode()
+  const dim = scopedDimension(seg, mode, { scope, roster, dpsMode })
   const [petLayout] = usePetLayout()
   // Show the self row as the tailed character's own name — `Primitive (You)` — when the user
   // asked for it (features/combat/selfMeterLabel.ts). Off by default: `withSelfLabel` hands back
@@ -372,7 +388,8 @@ export function SegmentBody({
   const pack = usePetPack(selfName)
   const out = mode === 'out'
   const panel = groupedPanel(
-    meterPanel(scoped, out && petLayout === 'nested', meterDrill(drill), pack),
+    // The DPS mode rides into the builder, so rows, sums, order and the drill follow it.
+    meterPanel(scoped, out && petLayout === 'nested', meterDrill(drill), { pack, activeSec: seg.activeSec, clock: meterClock(seg, mode, dpsMode) }),
     out && petLayout === 'grouped'
   )
   // …and the SAME panel decides the header's figures, so the number over the rows can never
@@ -406,13 +423,13 @@ export function SegmentBody({
       // row regardless of the subject's `.name`, keeping `copyText` a pure function of its args.
       // The SAME pets the body nests into this list — `MeterPanel.pets` IS what was nested, so the
       // clipboard can no longer drop a row the reader can see on screen.
-      return formatDrillText(seg, panel.subject, panel.pets, { selfLabel, total: head.total, dps: head.dps, members: panel.members })
+      return formatDrillText(seg, panel.subject, panel.pets, { selfLabel, total: head.total, dps: head.dps, members: panel.members, clock: meterClock(seg, mode, dpsMode) })
     }
     return d.targetDetail && d.targetName
       ? formatTargetText(seg, d.targetName, d.targetDetail)
       : // The rows and headline ON SCREEN: scoped, the pet folded in when the layout nests it, and
         // each pet under its owner when the layout groups them.
-        formatSegmentText(seg, mode === 'in' ? 'in' : 'out', selfLabel, { rows: panel.sources, groups: panel.groups, ...head })
+        formatSegmentText(seg, mode === 'in' ? 'in' : 'out', selfLabel, { rows: panel.sources, groups: panel.groups, ...head, dpsMode })
   }
 
   return (
@@ -438,6 +455,7 @@ export function SegmentBody({
         total={head.total}
         dps={head.dps}
         activeDps={head.activeDps}
+        dpsTag={DPS_ROWS_TAG[dpsMode]}
         healing={healing}
         copyView={heal ? null : copyView}
       />
@@ -454,6 +472,8 @@ export function SegmentBody({
       {/* The card's own tabs, at the top of its CONTENT and outside the scroll box below — a tab
           strip that scrolls away with the rows it switches is not a tab strip. */}
       {tabbed && <MeterTabs mode={mode} tab={shownTab} setTab={setTab} died={died} />}
+      {/* What the You / Group scope keeps off the list at its top level, with Show = Everyone. */}
+      <ScopeHiddenNote count={dim.scopedOut} top={drill === null} scope={scope} roster={roster} />
       <SegmentContent
         seg={seg}
         sources={scoped}

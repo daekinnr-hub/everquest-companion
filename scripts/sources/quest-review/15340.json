@@ -524,14 +524,11 @@
     "wikiFix": "Name the K`Ryn heart item on its loot line and say which hand-in completes the quest."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
-    "steps: step \"Give A Cracked Stein to Lork\": faction Clurg up 1 against the rules' Clurg up 3",
-    "steps: step \"Give A Cracked Stein to Lork\": faction Craknek Warriors up 10 against the rules' Craknek Warriors up 25",
-    "steps: step \"Give A Cracked Stein to Lork\": faction Green Blood Knights down -1 against the rules' Green Blood Knights down -3",
     "steps: step \"Give A Cracked Stein to Lork\": gives drops A Cracked Stein"
   ],
-  "rulesHash": "cc4b6c2d5114",
+  "rulesHash": "a8c7c2d734b1",
   "signals": [
     "unaccountedItems",
     "stepsPartial",

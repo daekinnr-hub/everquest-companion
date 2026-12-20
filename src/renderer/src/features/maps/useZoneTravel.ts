@@ -30,7 +30,7 @@
 // labelled the shared seam still reaches it. Map packs vary; 93 of the default 213 label theirs.
 
 import { useEffect, useMemo, useState } from 'react'
-import { saveTravelEra, useMapsRevision, useTravelEra } from './useMapData'
+import { useMapsEra, useMapsRevision } from './useMapData'
 import type { MapData } from '@shared/maps'
 import {
   landings,
@@ -43,6 +43,8 @@ import {
   type ZonePort
 } from '@shared/zoneTravel'
 import { metVersion } from '@shared/metInLog'
+import { landingEstimate } from '@shared/routeTime'
+import { useSuccorTricks } from './travelSuccorTricks'
 import type { ZoneLevelBand } from '@shared/zoneLevels'
 import { zoneBandOf } from './zoneBands'
 import { watchZonePorts } from './zonePortsPull'
@@ -69,9 +71,6 @@ export interface ZoneTravel {
   landings: Landing[]
   /** false until the port table has crossed from main; the card draws nothing rather than "none" */
   ready: boolean
-  /** the era gate, on by default (`zoneTravel.zoneInEra`), and the card's switch for it */
-  eraOnly: boolean
-  setEraOnly: (on: boolean) => void
 }
 
 /**
@@ -129,7 +128,7 @@ export function useZoneGraph(): ZoneGraph | null {
 export function useZoneTravel(stem: string | null, zoneName: string | null, data: MapData | null): ZoneTravel {
   const [ports, setPorts] = useState<ZonePort[] | null>(null)
   const [graph, setGraph] = useState<ZoneGraph | null>(null)
-  const eraOnly = useTravelEra()
+  const eraOnly = useMapsEra()
   const revision = useMapsRevision()
   useEffect(() => {
     let alive = true
@@ -156,19 +155,24 @@ export function useZoneTravel(stem: string | null, zoneName: string | null, data
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `met` keys the era verdicts `zoneBandOf` reads through mobOutOfEra
   }, [zoneName, eraOnly, met])
 
+  // "Succor tricks" (travelSuccorTricks.ts): Pick Difficulty and the character's succor spells, or nothing when off.
+  const tricks = useSuccorTricks()
   const landed = useMemo(() => {
     if (ports === null || stem === null) return []
     // The map on screen is the seed graph until the full one lands; either way, one search.
     const seed: ZoneGraph = graph ?? new Map([[stem, exits]])
-    return landings(nearestPorts(seed, ports, stem, { eraOnly }))
-  }, [stem, exits, ports, graph, eraOnly])
+    // Each route's walk measured on the maps (owner, 2026-12-16: the Dreadlands route into Chardok is as few zones as
+    // Skyfire's and far longer), so the list ranks the quicker one first (`shared/routeTime.ts`). A leg may start with
+    // Pick Difficulty at the zone's succor point when that saves running (fork issue #42, `shared/succor.ts`).
+    return landings(nearestPorts(seed, ports, stem, { eraOnly })).map((l) => ({ ...l, estimate: landingEstimate(l, seed, tricks) }))
+  }, [stem, exits, ports, graph, eraOnly, tricks])
 
   const rides = useMemo(() => travelSeams(exits, eraOnly), [exits, eraOnly])
 
   // One object per change, not per render: the memoized travel card would redraw every map frame.
   const ready = ports !== null
   return useMemo(
-    () => ({ band, exits, rides, landings: landed, ready, eraOnly, setEraOnly: saveTravelEra }),
-    [band, exits, rides, landed, ready, eraOnly]
+    () => ({ band, exits, rides, landings: landed, ready }),
+    [band, exits, rides, landed, ready]
   )
 }

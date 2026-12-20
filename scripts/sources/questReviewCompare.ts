@@ -528,6 +528,8 @@ function comparePair(cx: Cx, s: Step, r: Step): void {
   compareWarn(label, s, r, out)
   const opt = s.optional === true
   if (opt !== (r.optional === true)) add(out, { field: 'steps', change: 'different', additive: opt, what: `${label}optional ${String(opt)}` }, ['fact', 'optional'])
+  // an any-order group: counted so an owner override can state it (Call for Aid), MINOR so it alone makes no AI override
+  if (s.group !== r.group) add(out, { field: 'steps', change: 'different', additive: r.group === undefined, what: `${label}group ${String(s.group)}` }, ['minor', 'an any-order group'])
 }
 
 function compareSteps(cx: Cx, read: readonly Step[], rules: readonly Step[]): Map<number, number> {
@@ -599,13 +601,19 @@ export function rulesHash(detail: QuestDetail): string {
   // `wikiDeleted` (the wiki's {{Delete}} tag) is no reading of the quest: outside it like `pageRev`, so adding it moved no hash.
   // `spellings` (build time, questResolve.ts's spelling step) is how the rules resolve names in our data, like an
   // item's `page`, not a reading of the page: outside it too, so adding it moved no stored hash (2026-12-05).
-  const { pageRev: _p, reviewRev: _r, pageId: _i, wikiDeleted: _d, spellings: _sp, steps, ...rest } = detail
+  // A say line's `gave` and `lead` (the hand-in before it and the bold lines after that, questSay.ts, 2026-12-08) are
+  // display for the hand-in step, not a reading the review compares: outside it, so adding them moved no stored hash.
+  // The owner's observations (questObservations.ts, 2026-12-08) are his log's, not a reading of the page: outside it too.
+  const { pageRev: _p, reviewRev: _r, pageId: _i, wikiDeleted: _d, spellings: _sp, observed: _ob, steps, ...said } = detail
+  // So are its `go`, `warn`, `giveWarn`, `near`, `wait`, `left`, `greet` (travel, warnings, timed waits; questSay.ts, 2026-12-08).
+  const rest = said.sayLines ? { ...said, sayLines: said.sayLines.map(({ gave: _g, lead: _l, go: _o, warn: _w, giveWarn: _gw, near: _n, wait: _wt, left: _lf, greet: _gr, ...l }) => l) } : said
   // A step's `factions` and `warn` are settled on the final steps whoever read them (questStepFacts.ts),
   // so they never make an override stale: outside the hash (2026-12-02; the hash of every page without them is unchanged).
   // A step's `note` is a `warn` the triage moved (questWarnTriage.ts): outside it the same way.
   // A step's `role` (an AI reading's action / advice label, 2026-12-03) is no reading of the rules: outside
   // it too. No rule-read step states one, so leaving it out moved no stored hash (no `rehash`).
-  const read = steps ? { ...rest, steps: steps.map(({ id: _id, order: _o, factions: _f, warn: _w, note: _n, role: _ro, ...s }) => s) } : rest
+  // A step's `era` (a part's own `{{X Era Inline}}`, questPartEra.ts, 2026-12-18) is set on the final steps: outside it too.
+  const read = steps ? { ...rest, steps: steps.map(({ id: _id, order: _o, factions: _f, warn: _w, note: _n, role: _ro, era: _e, ...s }) => s) } : rest
   return createHash('sha1').update(JSON.stringify(stable(read))).digest('hex').slice(0, 12)
 }
 

@@ -1,33 +1,11 @@
 {
   "by": "ai",
+  "minor": [
+    "a hail to a known NPC: a step the rules lack: talk Tonmerk Plorsin (\"Hail Tonmerk Plorsin and ask for healing\")"
+  ],
   "models": [
     "haiku"
   ],
-  "note": "The infobox leaves related zones and related NPCs blank, and classes is '?'.",
-  "override": {
-    "steps": [
-      {
-        "id": "65e3df2d",
-        "kind": "talk",
-        "npc": "Tonmerk Plorsin",
-        "order": 0,
-        "part": "Walkthrough",
-        "say": "I need healing.",
-        "text": "Hail Tonmerk Plorsin and ask for healing",
-        "zone": "North Qeynos"
-      },
-      {
-        "coin": "5 gold",
-        "id": "2075e925",
-        "kind": "give",
-        "npc": "Tonmerk Plorsin",
-        "order": 1,
-        "part": "Walkthrough",
-        "text": "Give Tonmerk Plorsin 5 gold for the healing",
-        "zone": "North Qeynos"
-      }
-    ]
-  },
   "page": "Heal Yourself",
   "pageRev": 31335,
   "pageid": 15643,
@@ -63,14 +41,7 @@
       }
     ]
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "9b2be509c73d",
-  "validation": {
-    "ok": true,
-    "unmatched": [],
-    "unresolved": []
-  },
-  "verdict": "override",
-  "wikiFix": "Add a Checklist section ({{CheckboxList}}): one line per step, each naming its NPC and the items handed over (\"Give [[Item]] to [[NPC]]\")."
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "0f2ef20647c8",
+  "verdict": "agrees"
 }

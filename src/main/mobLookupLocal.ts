@@ -91,6 +91,14 @@ export function knowledgeFromCatalog(display: string, e: MobEntry): MobKnowledge
   if (e.level) out.levelText = e.level
   if (e.zones?.length) out.zone = e.zones.join(', ')
   if (e.drops?.length) out.dropsWiki = e.drops.map((item): MobDrop => ({ item }))
+  // Common loot keeps the page's rarity and chance (the catalog's `commonRarity`, by position), the table above does not.
+  const known = new Set((e.drops ?? []).map((d) => d.toLowerCase()))
+  const common = (e.commonDrops ?? []).flatMap((item, i): MobDrop[] => {
+    if (known.has(item.toLowerCase())) return []
+    const rarity = e.commonRarity?.[i] ?? ''
+    return [rarity === '' ? { item } : { item, rarity }]
+  })
+  if (common.length) out.dropsCommon = common
   return out
 }
 

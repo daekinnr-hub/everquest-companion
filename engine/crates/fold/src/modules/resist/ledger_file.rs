@@ -537,14 +537,20 @@ mod tests {
         let mut store = ResistLedgerStore::new();
         store.begin_source("me");
         let start = store.revision();
-        let spec = primitive(&read_ledger(APP_FILE)).rows[0].clone().into_row().spec;
+        let spec = primitive(&read_ledger(APP_FILE)).rows[0]
+            .clone()
+            .into_row()
+            .spec;
         let slot = store.bucket_mut("me").slot_of(spec, 1_000);
         let minted = store.revision();
         assert_ne!(minted, start, "a minted row");
         store.bucket_mut("me").row_at(slot, 2_000).resist += 1;
         let counted = store.revision();
         assert_ne!(counted, minted, "a row handed out for writing");
-        let _ = (store.counts(), store.bucket("me").map(ResistBucket::rows_in_key_order));
+        let _ = (
+            store.counts(),
+            store.bucket("me").map(ResistBucket::rows_in_key_order),
+        );
         assert_eq!(store.revision(), counted, "a read");
         let row = store.bucket("me").and_then(|b| b.rows().next()).cloned();
         store.bucket_mut("other").seed_row(row.expect("a row"));

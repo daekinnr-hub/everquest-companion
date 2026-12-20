@@ -66,7 +66,7 @@ export interface ScopedStats {
   /**
    * How the scope is WORDED wherever a number has to say which stretch it covers. One spelling
    * per scope, so the AA pace caption and the range panel can never describe the same instants
-   * differently — the mistake `HEADLINE_WINDOW_LABEL` exists to prevent on the Overview card.
+   * differently.
    */
   label: string
   /** The instants the numbers cover — always `stats.t0`/`stats.t1`, restated for callers that

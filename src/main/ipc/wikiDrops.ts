@@ -10,8 +10,9 @@ import { createWikiDrops } from '../wikiDrops'
 import { getWikiDropsOn, setWikiDropsOn } from '../storeWikiDrops'
 
 export function registerWikiDropsIpc(): void {
-  // Its own client, queue spaced 1 s: the wiki's one request per second (agent/WIKI.md).
-  const wiki = createWikiClient('wiki drops', { spacingMs: 1000 })
+  // Its own client and queue; every request waits its turn on the app's shared one-per-second budget
+  // (wikiClient.ts WIKI_REQUEST_GAP_MS, agent/WIKI.md).
+  const wiki = createWikiClient('wiki drops')
   const drops = createWikiDrops({
     file: join(app.getPath('userData'), 'wiki-drops-cache.json'),
     isOn: getWikiDropsOn,

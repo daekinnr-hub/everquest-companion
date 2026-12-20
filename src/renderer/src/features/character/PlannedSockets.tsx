@@ -8,6 +8,7 @@ import { Chip, Typography } from '@mui/material'
 import LockIcon from '@mui/icons-material/Lock'
 import LockOpenIcon from '@mui/icons-material/LockOpen'
 import { ownershipKey } from '@shared/planner/ownership'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import type { SocketAdvice } from './SlotGrid'
 import type { SeatChange } from './socketDiff'
@@ -27,13 +28,13 @@ const SMALL_CHIP = {
 export function lockProps(
   advice: SocketAdvice | undefined,
   seat: { cellId: string; type: string },
-  gem: string
+  exaltation: string
 ): { onDelete?: (e: MouseEvent) => void; deleteIcon?: JSX.Element; sx?: object } {
   const toggle = advice?.toggleLock
   if (toggle === undefined) return {}
   const locked = advice?.lockedAt(seat.cellId, seat.type) === true
   return {
-    onDelete: () => toggle(seat.cellId, seat.type, ownershipKey(gem)),
+    onDelete: () => toggle(seat.cellId, seat.type, ownershipKey(exaltation)),
     deleteIcon: locked ? (
       <LockIcon data-testid="exalt-lock-on" aria-label="Unlock" />
     ) : (
@@ -46,36 +47,41 @@ export function lockProps(
   }
 }
 
-/** The words a locked chip's hover adds, and whether the gem helps you at all. */
-export function lockWords(advice: SocketAdvice | undefined, seat: { cellId: string; type: string }, gem: string): string {
+/** The words a locked chip's hover adds, and whether the exaltation helps you at all. */
+export function lockWords(advice: SocketAdvice | undefined, seat: { cellId: string; type: string }, exaltation: string): string {
   if (advice?.lockedAt(seat.cellId, seat.type) !== true) return advice?.toggleLock === undefined ? '' : ' Click the padlock to lock it here.'
-  const needs = advice.uselessNeeds(ownershipKey(gem), seat.type)
+  const needs = advice.uselessNeeds(ownershipKey(exaltation), seat.type)
   return ` Locked: the layout keeps it here.${needs === undefined ? '' : ` It only helps ${needs}.`}`
 }
 
-/** One coloured chip of a change: the gem going (red) or the gem coming (green). */
+/** One coloured chip of a change: the exaltation going (red) or the exaltation coming (green). */
 function ChangeChip({
-  gem,
+  exaltation,
   label,
   hover,
   added,
   lock = {}
 }: {
-  gem: string
+  exaltation: string
   label: string
   hover: string
   added: boolean
-  /** a removed gem keeps its padlock: lock it to keep it (`lockProps`) */
+  /** a removed exaltation keeps its padlock: lock it to keep it (`lockProps`) */
   lock?: ReturnType<typeof lockProps>
 }): JSX.Element {
   return (
     <KnownItemTooltip
-      name={gem}
+      name={exaltation}
       clickThrough
       extra={<Typography component="div" sx={{ fontSize: 11, mt: 0.5 }}>{hover}</Typography>}
     >
       <Chip
-        label={label}
+        label={
+          <>
+            <ItemIcon name={exaltation} size={14} inline hold={false} sx={{ mr: 0.5 }} />
+            {label}
+          </>
+        }
         size="small"
         variant="outlined"
         color={added ? 'success' : 'error'}
@@ -89,7 +95,7 @@ function ChangeChip({
 }
 
 /**
- * A seat the Recommended view changes: the gem that comes out in red, the gem that goes in in green,
+ * A seat the Recommended view changes: the exaltation that comes out in red, the exaltation that goes in in green,
  * each labelled by the effect it grants (the filled chip's own spelling), the reason on the hover.
  */
 export function ChangedSeat({
@@ -100,12 +106,12 @@ export function ChangedSeat({
   advice: SocketAdvice
 }): JSX.Element {
   const { type, current, target } = change
-  const effectOf = (gem: string): string => advice.effectOf(ownershipKey(gem), type)?.effect ?? gem
+  const effectOf = (exaltation: string): string => advice.effectOf(ownershipKey(exaltation), type)?.effect ?? exaltation
   return (
     <>
       {current !== null && (
         <ChangeChip
-          gem={current}
+          exaltation={current}
           label={`${type}: ${effectOf(current)}`}
           hover={`Take out ${current}.${target === null ? ` ${change.why ?? ''}` : ''}${advice.toggleLock === undefined ? '' : ' Click the padlock to keep it here.'}`}
           added={false}
@@ -114,7 +120,7 @@ export function ChangedSeat({
       )}
       {target !== null && (
         <ChangeChip
-          gem={target}
+          exaltation={target}
           label={`${type}: ${change.targetEffect ?? effectOf(target)}`}
           hover={`Put in ${target}${change.targetFrom === undefined ? '' : ` from ${change.targetFrom}`}.`}
           added

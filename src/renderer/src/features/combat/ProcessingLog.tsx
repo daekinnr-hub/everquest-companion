@@ -2,12 +2,13 @@
 // bottom of the view. Split out of CombatView.tsx.
 
 import { memo, useEffect, useMemo, useRef } from 'react'
-import { Box, FormControlLabel, Switch, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { DashCard, QuietNote } from './combatShared'
 import { formatTime } from '../../lib/formatDate'
 import { isAtBottom } from './followScroll'
 import { occurrenceKeys } from '../../lib/rowKeys'
 import type { ClassifiedLine } from '@shared/combat'
+import { FilterChip } from '../../components/FilterChip'
 
 const ROLE_COLOR: Record<string, string> = {
   you: '#d9b25f',
@@ -68,11 +69,7 @@ export function ProcessingLog({
     <DashCard
       title="Combat log"
       right={
-        <FormControlLabel
-          control={<Switch size="small" checked={showUnparsed} onChange={(e) => setShowUnparsed(e.target.checked)} />}
-          label={<Typography variant="caption">show unparsed</Typography>}
-          sx={{ m: 0 }}
-        />
+        <FilterChip label="Show unparsed" on={showUnparsed} onChange={setShowUnparsed} testId="combat-log-unparsed" />
       }
       height={220}
       shrinkTo={110}
@@ -93,7 +90,8 @@ export function ProcessingLog({
           color: 'text.primary'
         }}
       >
-        {lines.length === 0 && <QuietNote>Waiting for combat…</QuietNote>}
+        {/* true under a finished fight too (the visual review, 2026-12-12): the card shows lines as they are written */}
+        {lines.length === 0 && <QuietNote>No new combat lines yet. They show here as your log writes them.</QuietNote>}
         {lines.map((l, i) => (
           <LogLine key={keys[i]} l={l} />
         ))}

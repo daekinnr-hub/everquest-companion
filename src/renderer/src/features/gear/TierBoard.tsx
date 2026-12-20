@@ -11,8 +11,10 @@ import {
   TIERS,
   TIER_STEPS,
   activeChips,
+  boardStat,
   boardToText,
   chipLabel,
+  isManaChip,
   isRatioChip,
   tierWeight,
   type Tier,
@@ -20,13 +22,17 @@ import {
   type TierSetup,
   type TierStep
 } from '@shared/planner/tierChips'
-import { chipUnit, type TierModel } from '@shared/planner/tierWeights'
+import { chipUnit, modelOffHand, type TierModel } from '@shared/planner/tierWeights'
 import { LANE_COLOUR, LANE_INK, LANE_TRAY, chipFamily, chipHint, unitText } from './bisText'
+import type { ManaVerdict } from '@shared/planner/bisMana'
+import { manaBoardNote, noManaText } from './bisManaText'
 
 export interface TierBoardProps {
   setup: TierSetup
   model: TierModel
   level: number
+  /** classes that cast from both INT and WIS: which one gives the sheet's mana */
+  mana?: ManaVerdict
   /** chips some item the player could wear states; the rest are drawn faded */
   stated: ReadonlySet<TierChip>
   onLane: (chip: TierChip, tier: Tier) => void
@@ -46,9 +52,9 @@ function laneTitle(t: Tier): string {
   return t === 'Off' ? 'Unassigned' : t
 }
 
-function BoardChip({ chip, setup, faded, onOpen }: { chip: TierChip; setup: TierSetup; faded: boolean; onOpen: (el: HTMLElement, chip: TierChip) => void }): JSX.Element {
+function BoardChip({ chip, setup, faded, note, onOpen }: { chip: TierChip; setup: TierSetup; faded: boolean; note?: string; onOpen: (el: HTMLElement, chip: TierChip) => void }): JSX.Element {
   const off = setup.board[chip] === 'Off'
-  const cap = setup.caps[chip]
+  const cap = setup.caps[boardStat(chip)]
   return (
     <Box
       component="span"
@@ -56,7 +62,7 @@ function BoardChip({ chip, setup, faded, onOpen }: { chip: TierChip; setup: Tier
       tabIndex={0}
       draggable
       data-testid={`bis-chip-${chip}`}
-      title={faded ? 'No item you could wear states this' : undefined}
+      title={note ?? (faded ? 'No item you could wear states this' : undefined)}
       onDragStart={(e: DragEvent) => e.dataTransfer.setData(DRAG_TYPE, chip)}
       onClick={(e) => onOpen(e.currentTarget, chip)}
       onKeyDown={(e) => {
@@ -114,7 +120,7 @@ function Lane({ tier, props, onOpen }: { tier: Tier; props: TierBoardProps; onOp
         sx={{ bgcolor: over ? '#24261e' : LANE_TRAY, boxShadow: over ? 'inset 0 0 0 2px #d9b25f' : 'none', display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 0.5, p: 0.75, minWidth: 0 }}
       >
         {chips.map((c) => (
-          <BoardChip key={c} chip={c} setup={setup} faded={!props.stated.has(c)} onOpen={onOpen} />
+          <BoardChip key={c} chip={c} setup={setup} faded={!props.stated.has(c)} note={noManaText(c, props.model.conv)} onOpen={onOpen} />
         ))}
       </Box>
     </Box>
@@ -122,8 +128,9 @@ function Lane({ tier, props, onOpen }: { tier: Tier; props: TierBoardProps; onOp
 }
 
 function ChipMenu({ chip, anchor, props, onClose }: { chip: TierChip; anchor: HTMLElement; props: TierBoardProps; onClose: () => void }): JSX.Element {
-  const [cap, setCap] = useState(props.setup.caps[chip] === undefined ? '' : String(props.setup.caps[chip]))
-  const hint = chipHint(chip, props.model.conv, props.level)
+  const own = props.setup.caps[boardStat(chip)]
+  const [cap, setCap] = useState(own === undefined ? '' : String(own))
+  const hint = chipHint(chip, props.model.conv, props.level, modelOffHand(props.model))
   const applyCap = (): void => {
     const n = Number(cap)
     props.onCap(chip, cap.trim() === '' || !Number.isFinite(n) ? undefined : n)
@@ -151,11 +158,11 @@ function ChipMenu({ chip, anchor, props, onClose }: { chip: TierChip; anchor: HT
         </Stack>
         {hint !== undefined && <Typography variant="caption" sx={{ color: 'text.secondary' }}>{hint}</Typography>}
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>{unitText(chip, chipUnit(props.model.units, chip))}</Typography>
-        {!isRatioChip(chip) && (
+        {!isRatioChip(chip) && chip !== 'SKILL_MOD' && (
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <TextField
               size="small"
-              label="Cap the loadout at"
+              label={isManaChip(chip) ? 'Cap all Mana at' : 'Cap the loadout at'}
               placeholder="none"
               value={cap}
               onChange={(e) => setCap(e.target.value)}
@@ -196,8 +203,12 @@ export default function TierBoard(props: TierBoardProps): JSX.Element {
   const [menu, setMenu] = useState<{ chip: TierChip; anchor: HTMLElement } | null>(null)
   const open = (anchor: HTMLElement, chip: TierChip): void => setMenu({ chip, anchor })
   const { setup } = props
+  const mana = manaBoardNote(setup.board, props.mana)
   return (
     <Stack spacing={1} data-testid="bis-board">
+      {mana !== undefined && (
+        <Typography variant="caption" title={mana.why} data-testid="bis-mana-note" sx={{ color: mana.warn ? 'warning.main' : 'text.secondary' }}>{mana.text}</Typography>
+      )}
       <Box sx={{ border: '2px solid #000', bgcolor: '#000', display: 'flex', flexDirection: 'column', gap: '2px' }}>
         {TIERS.map((t) => (
           <Lane key={t} tier={t} props={props} onOpen={open} />

@@ -3,7 +3,7 @@
 # the quest-review skill). No stage calls a model or the network: between the stages the agent
 # running the refresh spawns the Haiku readers and the Sonnet judges this script names.
 #
-#   bash scripts/community/quest-review.sh prepare [--era=classic|nektropos|kunark|current] [--pages="A,B"] [--limit=N] [--audit=N] [--seed=S] [--fresh]
+#   bash scripts/community/quest-review.sh prepare [--era=classic|nektropos|kunark|current] [--pages="A,B"] [--limit=N] [--audit=N] [--seed=S] [--fresh] [--recheck]
 #   bash scripts/community/quest-review.sh compare     # after the readers
 #   bash scripts/community/quest-review.sh collect     # after the judges: writes the review files
 #   bash scripts/community/quest-review.sh finish      # collect, pack build, validate-data, focused tests, what to commit

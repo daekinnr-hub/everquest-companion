@@ -6,7 +6,8 @@ import { type ReactNode } from 'react'
 import { Box, Collapse, Paper, Stack, Typography } from '@mui/material'
 import type { DamageCategory } from '@shared/combat'
 import { CATEGORY_LABEL } from '@shared/combat'
-import { formatNum as fmt, formatRate } from '../../lib/formatRate'
+import { bothCells, formatNum as fmt, formatRate } from '../../lib/formatRate'
+import { BothCols } from './BothCols'
 import { laneDps } from './petRows'
 import type { ProcAnnotation } from './procRows'
 import { landEvidence } from './landEvidence'
@@ -71,7 +72,8 @@ export function Bar({
   pct: number
   rank?: number
   name: ReactNode
-  right: string
+  /** the row's figures: a string, or in Both the columns (BothCols.tsx). */
+  right: ReactNode
   /** A small RIGHT-ALIGNED annotation between the name and the total — it never shrinks and
    *  never competes with the total for the row's right edge. The proc-rate tag uses it. */
   adorn?: ReactNode
@@ -333,12 +335,15 @@ function ProcTag({ proc }: { proc: ProcAnnotation }): React.JSX.Element {
 
 /**
  * A row's RIGHT END: `rate · total` inside a drill, the total alone outside one and in the glance
- * card, where a bar a third of the width cannot carry two numbers and a name.
+ * card, where a bar a third of the width cannot carry two numbers and a name. In Both, the lane's
+ * fight figure in the FIGHT column, ACTIVE blank (a lane has no clock of its own), its total in TOTAL.
  * Its own function so `SkillBar` stays inside the complexity budget.
  */
-function skillRight(s: SkillRow, a: string, activeSec: number | undefined, compact?: boolean): string {
-  if (activeSec === undefined || compact) return `${a}${fmt(s.total)}`
-  return `${a}${formatRate(laneDps(s.total, activeSec))} · ${a}${fmt(s.total)}`
+function skillRight(s: SkillRow, a: string, o: { activeSec?: number; compact?: boolean; both?: boolean }): ReactNode {
+  if (o.activeSec === undefined || o.compact) return `${a}${fmt(s.total)}`
+  const rate = s.dps ?? laneDps(s.total, o.activeSec)
+  if (o.both) return <BothCols cells={bothCells(rate, null, s.total, a)} />
+  return `${a}${formatRate(rate)} · ${a}${fmt(s.total)}`
 }
 
 /**
@@ -375,6 +380,7 @@ export function SkillBar({
   nested,
   activeSec,
   compact,
+  both,
   proc
 }: {
   s: SkillRow
@@ -394,6 +400,8 @@ export function SkillBar({
    * (an incoming source's inline expansion) has no honest divisor for.
    */
   activeSec?: number
+  /** Both: the figures print as columns under the panel's header line (BothCols.tsx). */
+  both?: boolean
   /** The proc-rate annotation, when the ledger has a lane for this skill. Absent otherwise —
    *  the row simply says nothing rather than guessing. */
   proc?: ProcAnnotation
@@ -452,7 +460,7 @@ export function SkillBar({
           </>
         }
         adorn={proc ? <ProcTag proc={proc} /> : undefined}
-        right={skillRight(s, a, activeSec, compact)}
+        right={skillRight(s, a, { activeSec, compact, both })}
       />
       {expandable && (
         <Collapse in={open} unmountOnExit>

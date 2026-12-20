@@ -210,6 +210,13 @@ Motes of Potential are new items added to Everquest Legends.  These are used to 
 * Because they bypass the points normally required, they are most valuable when used for higher-tier upgrades.
 * '''Only three Void-Touched Potential can be held at a time.'''
 
+=== Upgrading gear from +10 to +11 ===
+
+# Open the upgrade window for your '''+10 item''' and merge one '''[[Void-Touched Potential]]''' (black). If the bar was empty, this fills it '''halfway toward +11''', to '''512/1,024 upgrade XP'''. The item is still +10.
+# Place one '''[[Void Fragment of the Beyond]]''' (red) in the upgrade slot. Make sure the preview shows the item at '''+11''', then confirm the merge to finish the upgrade.
+
+This method was tested on gear. [https://www.everquestlegends.com/patch-notes/eql-update-notes-12-10-2026 Daybreak's Dec. 10 patch notes] confirm that the red fragment can cross the +11 threshold, and [https://siorthoir.com/kunark/epics-upgrades-and-iksar-home-cities#upgrading-from-10-to-11 Geilt's gear test] confirms the sequence and XP values.
+
 == Condensing Motes and Fragments ==
 
 Motes and Fragments can be combined by giving them to a [[Constructed Potential]] found in cities around Norrath. Two motes or fragments of the same tier will be combined into one mote or fragment of the next tier up. The Construct will accept up to [[Mote of Grand Potential]] or [[Fragment of Grand Potential]] to condense into a [[Mote of Ascendant Potential]] or [[Fragment of Ascendant Potential]] ('''Needs Confirmed'''). You can give the Construct a stack of 100 motes or fragments and it will condense all of them and give you back 50 of the next tier up.

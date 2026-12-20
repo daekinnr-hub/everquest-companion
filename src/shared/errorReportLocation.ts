@@ -142,8 +142,8 @@ export function parseExternalFrames(stack: unknown, max = MAX_EXTERNAL_FRAMES): 
 
 // ---------------------------------------------------------------- the nested error
 
-/** The four fields anything thrown might carry. Structurally `CaughtError` in
- *  `main/telemetry/errorReports.ts`, which is where it is consumed. */
+/** The four fields anything thrown might carry. `main/telemetry/errorReports.ts` is where they
+ *  are consumed. */
 export interface CaughtFields {
   name?: unknown
   message?: unknown

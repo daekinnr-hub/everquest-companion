@@ -81,13 +81,51 @@ export function pageTabs(library: MacroLibrary, set: MacroSet, fileMacros: reado
   })
 }
 
-/** Move a button's macro onto another button; when that one is filled the two swap. */
+/** One button of one layout. */
+export interface ButtonAt {
+  setId: string
+  slot: string
+}
+
+export interface ButtonMove {
+  from: ButtonAt
+  to: ButtonAt
+  /** The macro also stays where it was. */
+  copy: boolean
+}
+
+/** The macro a button holds; null when it is empty or the library no longer has it. */
+export function macroAt(library: MacroLibrary, at: ButtonAt): Macro | null {
+  const set = findSet(library, at.setId)
+  return set === null || !(at.slot in set.slots) ? null : findMacro(library, set.slots[at.slot])
+}
+
+export function sameButton(a: ButtonAt, b: ButtonAt): boolean {
+  return a.setId === b.setId && a.slot === b.slot
+}
+
+/**
+ * A macro taken from one button to another, on one layout or across two, as one change and so one Undo step
+ * (owner, 2026-12-16, fork #32: "dragging and dropping should move", "holding CTRL while dragging should
+ * copy", "draging onto of another should swap"). A move empties the first button, or gives it the macro it
+ * lands on (a swap). A copy replaces what it lands on; the old macro stays in the library. A copy on the
+ * same loadout is a macro of its own, so an edit of it leaves the first alone; one on another loadout is the
+ * same library macro, as the Select bar's "Copy to..." places it (groups.ts). Nothing to do returns the same
+ * library.
+ */
+export function moveButton(library: MacroLibrary, move: ButtonMove, mint: Mint = systemMint): MacroLibrary {
+  const { from, to, copy } = move
+  const macro = macroAt(library, from)
+  const holder = macroAt(library, to)
+  if (macro === null || findSet(library, to.setId) === null || sameButton(from, to) || holder?.id === macro.id) return library
+  const landed = assignSlot(library, to.setId, to.slot, macro.id)
+  if (!copy) return assignSlot(landed, from.setId, from.slot, holder?.id ?? null)
+  return from.setId === to.setId ? ownCopyAt(landed, to.setId, to.slot, mint).library : landed
+}
+
+/** Move a button's macro onto another button of the layout; when that one is filled the two swap. */
 export function moveSlot(library: MacroLibrary, setId: string, from: string, to: string): MacroLibrary {
-  const set = findSet(library, setId)
-  if (set === null || from === to || !(from in set.slots)) return library
-  const moved = set.slots[from]
-  const displaced = to in set.slots ? set.slots[to] : null
-  return assignSlot(assignSlot(library, setId, from, displaced), setId, to, moved)
+  return moveButton(library, { from: { setId, slot: from }, to: { setId, slot: to }, copy: false })
 }
 
 /** A new library macro put straight on a button. `macro` is null for an unknown layout. */

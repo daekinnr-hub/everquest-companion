@@ -1,12 +1,10 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku"
-  ],
-  "note": "Two receipts name Gnoll Slayer, the plain one and the intermediate version; the reader wrote the first as Gnoll Slayer and the second as the same item. The Dubious note's merchant clause names no faction, so the faction the note means is not stated. The blockquote markup is not closed around several of Marton's lines, so the dialogue boundaries are unclear.",
+  "by": "owner",
+  "note": "The page has two turn-ins to Marton (the baby, then eye, journal and intermediate Gnoll Slayer); the second is a checklist the parser read as a loot step.",
   "override": {
     "factionGates": [
       {
+        "faction": "Merchants of Qeynos",
         "standing": "Dubious",
         "text": "This quest may be completed at Dubious faction."
       }
@@ -46,15 +44,14 @@
         "zone": "Qeynos Hills"
       },
       {
-        "id": "3e92dc45",
+        "id": "a0492ab0",
         "kind": "kill",
         "npc": "Lord Elgnub",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Baby Joseph Sayer"
         ],
-        "text": "Kill Lord Elgnub in the skull room of Blackburrow and loot Baby Joseph Sayer",
+        "text": "Kill Lord Elgnub and loot Baby Joseph Sayer",
         "zone": "Blackburrow"
       },
       {
@@ -111,27 +108,25 @@
         "zone": "Splitpaw Lair"
       },
       {
-        "id": "b1690805",
+        "id": "e7bcbcb1",
         "kind": "kill",
         "npc": "a one-eyed gnoll",
         "order": 5,
-        "part": "Walkthrough",
         "receives": [
           "Gnoll's Eye"
         ],
-        "text": "Kill a one-eyed gnoll and loot its eye",
+        "text": "Kill a one-eyed gnoll",
         "zone": "Splitpaw Lair"
       },
       {
-        "id": "47237145",
+        "id": "fa2f0699",
         "kind": "kill",
         "npc": "a Lteth Val Scribe",
         "order": 6,
-        "part": "Walkthrough",
         "receives": [
           "Journal of Greater Enchantment"
         ],
-        "text": "Kill a Lteth Val Scribe and loot its journal",
+        "text": "Kill a Lteth Val Scribe",
         "zone": "Splitpaw Lair"
       },
       {
@@ -173,15 +168,14 @@
             "item": "Gnoll Slayer"
           }
         ],
-        "id": "c8ff27d1",
+        "id": "92fce32f",
         "kind": "give",
         "npc": "Marton Sayer",
         "order": 7,
-        "part": "Walkthrough",
         "receives": [
           "Gnoll Slayer (final)"
         ],
-        "text": "Give the eye, journal, and intermediate Gnoll Slayer to Marton Sayer",
+        "text": "Loot Journal of Greater Enchantment",
         "zone": "Qeynos Hills"
       }
     ]
@@ -189,198 +183,14 @@
   "page": "The Gnoll Slayer",
   "pageRev": 176285,
   "pageid": 15293,
-  "reading": {
-    "factionGates": [
-      {
-        "standing": "Dubious",
-        "text": "This quest may be completed at Dubious faction."
-      }
-    ],
-    "giverLoc": {
-      "x": 278,
-      "y": 1381
-    },
-    "handIns": [
-      {
-        "item": "Baby Joseph Sayer"
-      },
-      {
-        "item": "Gnoll's Eye"
-      },
-      {
-        "item": "Journal of Greater Enchantment"
-      },
-      {
-        "item": "Gnoll Slayer"
-      }
-    ],
-    "page": "The Gnoll Slayer",
-    "pageRev": 176285,
-    "prereqQuests": [],
-    "problems": [
-      "Two receipts name Gnoll Slayer, the plain one and the intermediate version; the reader wrote the first as Gnoll Slayer and the second as the same item.",
-      "The Dubious note's merchant clause names no faction, so the faction the note means is not stated.",
-      "The blockquote markup is not closed around several of Marton's lines, so the dialogue boundaries are unclear."
-    ],
-    "steps": [
-      {
-        "kind": "travel",
-        "npc": "Marton Sayer",
-        "part": "Walkthrough",
-        "text": "Find Marton Sayer in a cottage in Qeynos Hills",
-        "zone": "Qeynos Hills"
-      },
-      {
-        "kind": "talk",
-        "npc": "Marton Sayer",
-        "part": "Walkthrough",
-        "say": "What is Gnoll Slayer?",
-        "text": "Ask Marton Sayer what Gnoll Slayer is",
-        "zone": "Qeynos Hills"
-      },
-      {
-        "kind": "kill",
-        "npc": "Lord Elgnub",
-        "part": "Walkthrough",
-        "receives": [
-          "Baby Joseph Sayer"
-        ],
-        "text": "Kill Lord Elgnub in the skull room of Blackburrow and loot Baby Joseph Sayer",
-        "zone": "Blackburrow"
-      },
-      {
-        "factions": [
-          {
-            "amount": 20,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -4,
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          },
-          {
-            "amount": 5,
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Baby Joseph Sayer"
-          }
-        ],
-        "kind": "give",
-        "npc": "Marton Sayer",
-        "part": "Walkthrough",
-        "receives": [
-          "Gnoll Slayer"
-        ],
-        "text": "Give Baby Joseph Sayer to Marton Sayer",
-        "zone": "Qeynos Hills"
-      },
-      {
-        "kind": "travel",
-        "part": "Walkthrough",
-        "role": "action",
-        "text": "Head to Splitpaw Lair",
-        "zone": "Splitpaw Lair"
-      },
-      {
-        "kind": "kill",
-        "npc": "a one-eyed gnoll",
-        "part": "Walkthrough",
-        "receives": [
-          "Gnoll's Eye"
-        ],
-        "text": "Kill a one-eyed gnoll and loot its eye",
-        "zone": "Splitpaw Lair"
-      },
-      {
-        "kind": "kill",
-        "npc": "a Lteth Val Scribe",
-        "part": "Walkthrough",
-        "receives": [
-          "Journal of Greater Enchantment"
-        ],
-        "text": "Kill a Lteth Val Scribe and loot its journal",
-        "zone": "Splitpaw Lair"
-      },
-      {
-        "factions": [
-          {
-            "amount": 125,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -40,
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          },
-          {
-            "amount": 30,
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "amount": 20,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 40,
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Gnoll's Eye"
-          },
-          {
-            "item": "Journal of Greater Enchantment"
-          },
-          {
-            "item": "Gnoll Slayer"
-          }
-        ],
-        "kind": "give",
-        "npc": "Marton Sayer",
-        "part": "Walkthrough",
-        "receives": [
-          "Gnoll Slayer (final)"
-        ],
-        "text": "Give the eye, journal, and intermediate Gnoll Slayer to Marton Sayer",
-        "zone": "Qeynos Hills"
-      }
-    ],
-    "wikiFix": "Close the blockquote tags and write each Gnoll Slayer receipt as its own line with its version."
-  },
-  "reason": "ambiguous",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "7ea1153710de",
-  "signals": [
-    "unaccountedItems",
-    "walkthroughNoSteps",
-    "factionWordNoGate"
-  ],
+  "reason": "format",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "b365788556bc",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Close the blockquote tags and write each Gnoll Slayer receipt as its own line with its version."
+  "wikiFix": "Close the unclosed blockquote/bold tags around Marton's lines and add 'Give [[Baby Joseph Sayer]] to [[Marton Sayer]]' as a checklist line."
 }

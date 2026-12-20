@@ -10,6 +10,7 @@ import { wishedByZone, zoneBandOf, zoneBands, zoneBandsOf } from '../src/rendere
 import { mobRows } from '../src/renderer/src/features/maps/mobPins'
 import { metVersion, setMet } from '../src/shared/metInLog'
 import { mobOutOfEra } from '../src/shared/mobEra'
+import { mobIsTownsfolk } from '../src/shared/zoneLevels'
 import { rankZones } from '../src/shared/zoneAdvice'
 import { MOB_CATALOG } from '../src/renderer/src/features/mobs/mobSearch'
 import { mobsInZone } from '../src/renderer/src/features/mobs/mobZone'
@@ -27,6 +28,19 @@ test('a zone the catalog spells several ways is one row, under the zone table`s 
   }
 })
 
+/** The mobs a band counts: levelled, in era, not a townsperson, one name at one level once (2026-12-09). */
+function bandMobs(rows: readonly MobEntry[]): MobEntry[] {
+  const seen = new Set<string>()
+  return rows.filter((m) => {
+    const level = /\d+/.exec(m.level ?? '')?.[0]
+    if (level === undefined || mobOutOfEra(m) || mobIsTownsfolk(m)) return false
+    const key = `${m.name.trim().toLowerCase()}|${level}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 test('a row counts every levelled mob of the zone, "~19" included', () => {
   const resolves = (stem: string) => (m: MobEntry) => m.zones?.some((z) => zoneShortNameFromCatalog(z) === stem)
   // Bloodgurgler ~19, Bonefire ~18 and Chokehold ~20 were dropped by parseInt; "??" has no level.
@@ -34,11 +48,11 @@ test('a row counts every levelled mob of the zone, "~19" included', () => {
   for (const level of ['~19', '~18', '~20']) assert.ok(crushbone.some((m) => m.level === level), level)
   for (const [name, stem] of [['Clan Crushbone', 'crushbone'], ['Clan RunnyEye', 'runnyeye']] as const) {
     // The bands count only in-era mobs while Current era only is on (the default).
-    const levelled = MOB_CATALOG.filter(resolves(stem)).filter((m) => /\d/.test(m.level ?? '') && !mobOutOfEra(m))
+    const levelled = bandMobs(MOB_CATALOG.filter(resolves(stem)))
     assert.equal(zoneBands().get(name)?.n, levelled.length, `${name}: one row, every levelled mob`)
   }
   // Where the catalog's spellings are all reached by the caption's join, the two agree exactly.
-  const caption = mobsInZone('Cazic-Thule', MOB_CATALOG).filter((m) => /\d/.test(m.level ?? '') && !mobOutOfEra(m))
+  const caption = bandMobs(mobsInZone('Cazic-Thule', MOB_CATALOG))
   assert.equal(zoneBands().get('Cazic-Thule')?.n, caption.length)
 })
 

@@ -99,3 +99,6 @@ scripts/sandbox/results/*
 
 # Other players' game logs dropped here by the owner for local checks (2026-12-05). Real logs never go in the repo.
 player-logs/
+
+# e2e screenshots and output
+test-results/

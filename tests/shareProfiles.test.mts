@@ -394,6 +394,7 @@ test('WHITELIST: the exportable UI keys are exactly the documented list', () => 
     UI_PREF_SPECS.map((s) => s.key).sort(),
     [
       'eq.bossDensity',
+      'eq.bossView',
       'eq.combat.scope',
       'eq.combat.selfMeterName',
       'eq.countSource',

@@ -29,16 +29,15 @@
         "zone": "South Qeynos"
       },
       {
-        "id": "508b66d0",
+        "id": "115929e3",
         "kind": "talk",
         "npc": "Vicus Nonad",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Tax Collection Box"
         ],
         "say": "I'll help with today's collections",
-        "text": "Accept today's collections from Vicus Nonad",
+        "text": "Say \"I'll help with today's collections\" to Vicus Nonad",
         "zone": "South Qeynos"
       },
       {
@@ -626,8 +625,8 @@
     "wikiFix": "Name Vicus's brother and what he gives, or cut the line; label the list coordinates as x, y, z."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "84a208794870",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "fbf7e7787827",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

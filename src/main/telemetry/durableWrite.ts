@@ -141,7 +141,7 @@ export function writeFileDurableFinal(dir: string, path: string, data: string, i
   writeVia({ dir, path, tmp: tempPathFor(path, FINAL_TEMP_TAG) }, data, io)
 }
 
-/** The tag the two shutdown finals in this app write under. */
+/** The tag every shutdown final in this app writes under. */
 export const FINAL_TEMP_TAG = 'quit'
 
 /** Where one durable write puts its bytes: the directory to ensure, the live path to publish, and

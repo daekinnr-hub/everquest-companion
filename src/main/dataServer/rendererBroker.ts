@@ -97,6 +97,10 @@ const relays = new Map<number, Relay>()
  */
 const turns = new Map<number, number>()
 
+/** The windows whose 'destroyed' listener is already on: one per window, not one per connect
+ *  (every engine relaunch and renderer reload connects again, and the listeners piled up). */
+const watched = new Set<number>()
+
 /** The launch a renderer would be connected to, or null when there is no engine. Set only by
  *  `engineHost.ts`, which is where this feature's one flag is read. */
 let launch: ReadyEngine | null = null
@@ -194,12 +198,16 @@ async function onConnect(event: IpcMainInvokeEvent, nonce: unknown): Promise<Eng
   const { port1, port2 } = new MessageChannelMain()
   const close = relayBytes(channel, port1)
   relays.set(id, { close })
-  sender.once('destroyed', () => {
-    dropRelay(id, 'the window was destroyed')
-    // The turn goes with it. Ids are not reused while a window lives, but a map that only ever
-    // grows is a leak with a slow fuse, and this is the one moment it can be emptied honestly.
-    turns.delete(id)
-  })
+  if (!watched.has(id)) {
+    watched.add(id)
+    sender.once('destroyed', () => {
+      dropRelay(id, 'the window was destroyed')
+      // The turn goes with it. Ids are not reused while a window lives, but a map that only ever
+      // grows is a leak with a slow fuse, and this is the one moment it can be emptied honestly.
+      turns.delete(id)
+      watched.delete(id)
+    })
+  }
   // THE TOKEN RIDES THE PORT. One delivery, and it lands in the preload's closure — see the header.
   sender.postMessage(IPC.onEnginePort, { nonce, token: info.token }, [port2])
   debug(`data-server broker: window ${String(id)} is connected to the engine on port ${String(info.port)}`)

@@ -129,15 +129,15 @@
             "item": "Patched Gnoll Fur Bundle"
           }
         ],
-        "id": "089722fd",
+        "id": "007080c4",
         "kind": "give",
         "npc": "Ysanna MacGibbon",
         "order": 7,
-        "part": "Walkthrough",
+        "part": "At \"indifferent\" (or better) faction...",
         "receives": [
           "Fang of the Wolf"
         ],
-        "text": "Give the Patched Gnoll Fur Bundle to Ysanna MacGibbon"
+        "text": "Give Patched Gnoll Fur Bundle to Ysanna MacGibbon"
       }
     ]
   },
@@ -278,8 +278,8 @@
     "wikiFix": "Add a checklist line for the four mammoth calf hides, name the NPC who takes them, and state the low-faction donation branch as its own line."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "24823ebae18f",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "6042e41bc771",
   "signals": [
     "uncoveredHandIn",
     "factionWordNoGate"

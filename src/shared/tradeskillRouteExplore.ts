@@ -194,6 +194,21 @@ export function explore(ctx: RouteCtx): Explored {
   return out
 }
 
+/** The recipes Explore lists, those past a group's cap included. */
+function listedOf(found: Explored): number {
+  return found.groups.reduce((sum, group) => sum + group.steps.length + group.more, 0)
+}
+
+/**
+ * How many recipes the Recipes tab's Hide trivial alone keeps off Explore: the never-made ones at or
+ * a little under the level that a group would list (owner, 2026-12-15: nothing is hidden without a
+ * way back). 0 with the switch off.
+ */
+export function exploreTrivialHidden(ctx: RouteCtx): number {
+  if (ctx.hideTrivial !== true) return 0
+  return listedOf(explore({ ...ctx, hideTrivial: false })) - listedOf(explore(ctx))
+}
+
 // ---- the community route --------------------------------------------------------------------------
 
 /** What the app could join to a guide's step: a wiki recipe, only a wiki item, or nothing. */

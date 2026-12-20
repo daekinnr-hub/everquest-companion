@@ -57,12 +57,14 @@ const EVERY_OP: RequestOp[] = [
   'roster.define',
   'sessionMarks.add',
   'respawn.confirmSighting',
+  'respawn.history',
   'combat.snapshot',
   'combat.searchFights',
   'knowledge.item',
   'knowledge.mob',
   'knowledge.spell',
   'knowledge.search',
+  'knowledge.trade',
   'knowledge.define',
   'resist.levels',
   'resist.spell',
@@ -164,6 +166,8 @@ test('EVERY GUARD IS DISCRIMINATING — no two ops accept each other’s result'
       found: false,
       record: { queried: 'Spell Of Nothing', found: false, illusion: false }
     },
+    // Empty for `resist.levels`'s reason: a message that offers nothing is an answer.
+    'knowledge.trade': { scrolls: [] },
     'knowledge.search': {
       query: 'rune',
       total: 41,
@@ -178,6 +182,8 @@ test('EVERY GUARD IS DISCRIMINATING — no two ops accept each other’s result'
     // fold this ticket exists to stop reading. Same trap as the refused mark and the un-confirmed
     // sighting above, sprung a third way.
     'resist.levels': { levels: [] },
+    // Empty for `resist.levels`'s reason: no remembered mob of the keys asked about is an answer.
+    'respawn.history': { respawnHistory: [] },
     // THE MISSING-FILE ANSWER, which is the shape worth putting in the matrix for the same reason
     // the refused mark is: an `EQ_INSTALL_DIR` pointed at a folder of logs with no EverQuest behind
     // it is a SUPPORTED state, it carries no `spell`, and a guard reading `spell` would call the

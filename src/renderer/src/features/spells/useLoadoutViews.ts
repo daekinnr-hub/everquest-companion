@@ -25,6 +25,9 @@ export type LoadoutViews = ReadonlyMap<string, StackSpellView>
 
 const EMPTY: LoadoutViews = new Map()
 
+/** The last answer and the names it answered, for the next mount's first render. */
+let LAST: { key: string; views: LoadoutViews } | null = null
+
 /**
  * Fetch the client rows for these spell names.
  *
@@ -34,7 +37,9 @@ const EMPTY: LoadoutViews = new Map()
  */
 export function useLoadoutViews(names: readonly string[]): LoadoutViews {
   const key = useMemo(() => [...names].sort((a, b) => a.localeCompare(b)).join('\u0000'), [names])
-  const [views, setViews] = useState<LoadoutViews>(EMPTY)
+  // A remount starts from the last answer for the same names while it asks again (owner, 2026-12-15: "best in slot page
+  // loads REALLY slow": Best in slot's buffs searched the sheet once without the rows and once with them on every visit).
+  const [views, setViews] = useState<LoadoutViews>(() => (LAST !== null && LAST.key === key ? LAST.views : EMPTY))
   // The rows come from the game's own file, so a changed EverQuest folder asks again.
   const [folder, setFolder] = useState(0)
   useEffect(() => window.eq.onEqConfigChanged(() => setFolder((n) => n + 1)), [])
@@ -50,6 +55,7 @@ export function useLoadoutViews(names: readonly string[]): LoadoutViews {
         if (!live) return
         const out = new Map<string, StackSpellView>()
         for (const [name, row] of Object.entries(rows)) out.set(name, stackView(row))
+        LAST = { key, views: out }
         setViews(out)
       })
       // A FAILED PULL IS EMPTY, NEVER A THROW - `useLevelUnlocks`' own rule. The panel then reports

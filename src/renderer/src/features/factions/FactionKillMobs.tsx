@@ -12,7 +12,9 @@ import { CellLink } from '../../lib/CellLink'
 import { SortHeadCell } from '../../lib/SortHeadCell'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
 import { HitList } from './FactionReceipt'
-import { ShowAllButton, ZoneLink, type WorkPanelLinks } from './FactionWorkPanel'
+import { ShowAllButton } from '../../components/ShowAllButton'
+import { ZoneLink, type WorkPanelLinks } from './FactionWorkPanel'
+import { LogSeenChip, LogSeenNote } from './FactionLogSeen'
 
 /** How many mobs a family shows before "Show all N". */
 export const MOB_CAP = 10
@@ -39,14 +41,16 @@ export function levelText(lo: number | null, hi: number | null): string {
 
 const CELL = { py: 0.25, px: 0.5, fontSize: 13, verticalAlign: 'top' } as const
 
-function MobRow({ k, links }: { k: FactionKill; links: WorkPanelLinks }): JSX.Element {
+function MobRow({ k, links, faction }: { k: FactionKill; links: WorkPanelLinks; faction?: string }): JSX.Element {
   const open = links.onOpenMob
   const zone = k.zone
   return (
     <TableRow data-testid="factions-kill-mob">
       <TableCell sx={{ ...CELL, color: 'success.main', fontWeight: 600, whiteSpace: 'nowrap', textAlign: 'right' }}>{k.gain}</TableCell>
       <TableCell sx={CELL}>
+        {k.logOnly === true && k.seen !== undefined && <LogSeenChip seen={k.seen} {...(faction === undefined ? {} : { faction })} />}
         {open === undefined ? k.mob : <CellLink text={k.mob} onOpen={() => open({ mob: k.mob })} />}
+        {k.seen !== undefined && <LogSeenNote seen={k.seen} />}
       </TableCell>
       <TableCell sx={{ ...CELL, whiteSpace: 'nowrap', color: 'text.secondary' }}>
         {levelText(k.lo === Number.MAX_SAFE_INTEGER ? null : k.lo, k.hi)}
@@ -69,7 +73,7 @@ function MobRow({ k, links }: { k: FactionKill; links: WorkPanelLinks }): JSX.El
 }
 
 /** One family's mobs, best first until a header is clicked; the best 10, then "Show all N". */
-export default function FactionKillMobs({ kills, links }: { kills: readonly FactionKill[]; links: WorkPanelLinks }): JSX.Element {
+export default function FactionKillMobs({ kills, links, faction }: { kills: readonly FactionKill[]; links: WorkPanelLinks; faction?: string }): JSX.Element {
   const state = useColumnSort(TABLE_SORT_KEYS.factionKillMobs, MOB_SORT)
   const [all, setAll] = useState(false)
   const sorted = useMemo(() => sortByColumn(kills, state.sort, killSortValue, (k) => k.mob), [kills, state.sort])
@@ -89,7 +93,7 @@ export default function FactionKillMobs({ kills, links }: { kills: readonly Fact
         </TableHead>
         <TableBody>
           {(all ? sorted : sorted.slice(0, MOB_CAP)).map((k) => (
-            <MobRow key={k.page} k={k} links={links} />
+            <MobRow key={`${k.page}:${k.mob}`} k={k} links={links} {...(faction === undefined ? {} : { faction })} />
           ))}
         </TableBody>
       </Table>

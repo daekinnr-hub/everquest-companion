@@ -173,6 +173,13 @@ import { POLARITY_CORRECTIONS } from './spellCorrectionsPolarity'
 // corrections — live in their own file, split at this file's measured 400-code-line ceiling along
 // the polarity precedent: a non-sentence drift class gets its own file.
 import { COLUMN_CORRECTIONS } from './spellCorrectionsColumns'
+// THE WORDING SWEEP (2026-12-12, after issue #30), appended below: sentences the client's own string
+// table words differently from the wiki, each admitted only on logged lines of its own spell. Next
+// door for the code-mass ceiling; that file's header says which logs and how a line was attributed.
+import { WORDING_CORRECTIONS } from './spellCorrectionsWording'
+// THE AC LINES (2026-12-14): effect lines rewritten in the numbers the game's spell window prints (the client value
+// / 4), generated from the client file; that file's header says why and how.
+import { AC_UNIT_CORRECTIONS } from './spellCorrectionsAcUnits'
 
 /**
  * The hand-derived overlay. Ordered by the drift it fixes, not by spell name, because the drifts
@@ -251,7 +258,7 @@ const HAND_DERIVED_CORRECTIONS: readonly SpellCorrection[] = [
   // level-51 song it cannot have does not. Pinned in `tests/largoBinding.test.mts`.
   //
   // The RESIST module used to carry this same correction locally, as a two-name pooling table in
-  // `src/main/resist/songIdentity.ts`. Owner ruling 2026-08-16: an override on wiki data is
+  // its TypeScript fold (deleted). Owner ruling 2026-08-16: an override on wiki data is
   // APP-WIDE or it is nothing, because a module-local one means the buff overlay, the alerts and
   // the timers keep reading a catalog the resist page has already decided is wrong.
   {
@@ -263,12 +270,8 @@ const HAND_DERIVED_CORRECTIONS: readonly SpellCorrection[] = [
     evidence:
       "Owner log, 2,013,844 lines (whole-log, read-only, measured 2026-08-16): `<T> is bound in strands of solid music.` occurs ZERO times, `<T> is bound by strands of solid music.` 4,152 times. The attribution is the RESIST line rather than a cast line, because the aura prints no cast line at all — `You begin singing` occurs 0 times for either song in the whole log — and `<T> resisted your Largo's Melodic Binding!` is first-person, names the spell outright, and occurs 570 times against 0 for the Assonant form; the two shapes interleave on one six-second grid while the character is level 21-24, and a level-21 bard cannot have a level-51 song. Corroborated the `db` way as well: Assonant carries this exact replacement text verbatim, so the DB is its own witness for the wording. Purely additive at the suffix table — Assonant has owned `is bound by strands of solid music.` since the scrape, so this adds a second candidate to a sentence the cast anchor already resolves and mints no new tail."
   },
-  // STILL NOT CORRECTED, and for the reason the entry above has now outgrown: Selo's Chords of
-  // Cessation says `in chords` in the wiki against 7 log lines of `by chords` with no DB owner.
-  // The shape is real, the SPELL is not established — no resist line, no cast line, nothing that
-  // names it the way 570 lines name Melodic — so it waits for a bard's log rather than being
-  // guessed. This is the awaiting-sample law, still applied, against a correction that would
-  // otherwise look obvious by analogy.
+  // Selo's Chords of Cessation, the same `in`/`by`, waited here for a line that names the spell.
+  // Two logs' damage lines do since 2026-12-12: `spellCorrectionsWording.ts`.
   {
     spells: ['Resist Magic', 'Resistance to Magic'],
     field: 'msgCastOnYou',
@@ -289,6 +292,17 @@ const HAND_DERIVED_CORRECTIONS: readonly SpellCorrection[] = [
     attribution: 'cast',
     evidence:
       'Owner logs (live and archive, measured 2026-12-04): `You are enveloped by lava.` 74 lines, the wiki form 0. A groupmate casts Shield of Lava 27 times (`<Name> begins casting Shield of Lava VI.`), and 9 of those casts are followed within 12 s by `You are enveloped by lava.`, and 15 more by `<T> is enveloped by flame.`. The contributor log in `tests/fixtures/shield-lava-cast.log` shows the same sentence 2 s after `You begin casting Shield of Lava V.`. No other spell owns the `by lava` sentence, so this mints one new tail.'
+  },
+  // A shaman's Pox of Bertoxxulous (issue #30, 2026-12-12): the wiki's third-person landing says
+  // `pock marks` where its own first-person half, and the game, say `pustules`.
+  {
+    spells: ['Pox of Bertoxxulous'],
+    field: 'msgCastOnOther',
+    from: "Someone 's skin erupts in purulent pock marks.",
+    to: "Someone 's skin erupts in purulent pustules.",
+    attribution: 'cast',
+    evidence:
+      'Owner logs (live and archive, measured 2026-12-12): `<T>`s skin erupts in purulent pustules.` 6 lines, the wiki form 0. All 6 follow an NPC`s `begins casting Pox of Bertoxxulous.` by 2-3 s, and all 6 share their second with `<NPC> hit <T> for N points of disease damage by Pox of Bertoxxulous.`. The client`s own table agrees: spells_us_str.txt id 1591 (Pox of Bertoxxulous) reads ``s skin erupts in purulent pustules.`. No other spell in the DB owns the sentence, so this mints one new tail.'
   },
   // --- the root line: the wiki names the feet, the game names the target ------------------------
   {
@@ -585,16 +599,16 @@ const HAND_DERIVED_CORRECTIONS: readonly SpellCorrection[] = [
     to: 'Someone is struck by a sudden force.',
     attribution: 'cast',
     evidence:
-      '15/20 casts (0-2 s), and NONE of the 20 had another stun-family cast of ours in the prior 20 s, so it is not the neighbouring Cease/Desist. `<T> is stunned.` occurs 0 times whole-log. Left alone for Holy Might and Sound of Force, which share the wiki text and which the log cannot separate.'
+      '15/20 casts (0-2 s), and NONE of the 20 had another stun-family cast of ours in the prior 20 s, so it is not the neighbouring Cease/Desist. `<T> is stunned.` occurs 0 times whole-log. Left alone for Sound of Force, which shares the wiki text and which no log names; Holy Might has its own entry since 2026-12-12 (`spellCorrectionsWording.ts`).'
   },
   // --- the symbol line: the wiki writes one generic sentence, the game names the symbol ----------
   //
   // `messageOverlay.baseline.json` already LEARNED the Pinzarn form from the log (spellDb.ts
   // `applyOverlayCorrections`); that path is per-user, mined and revocable. These two are the same
   // fact stated once, for everybody, at the source. The other three spells sharing the wiki
-  // sentence (Naltron`s Mark, Symbol of Marzin, Symbol of Naltron) are NOT corrected: the log has
-  // never printed their landings, and inventing `The symbol of Marzin …` is exactly the guess this
-  // file refuses.
+  // sentence were left out, as the log had never printed their landings, and inventing `The symbol
+  // of Marzin …` is exactly the guess this file refuses. Symbol of Naltron has its lines since
+  // 2026-12-12 (`spellCorrectionsWording.ts`); Naltron`s Mark and Symbol of Marzin still do not.
   {
     spells: ['Symbol of Transal'],
     field: 'msgCastOnYou',
@@ -748,5 +762,7 @@ export const SPELL_CORRECTIONS: readonly SpellCorrection[] = [
   ...SUBJECT_PLACEHOLDER_CORRECTIONS,
   ...HEALING_LADDER_CORRECTIONS,
   ...RESIST_FAMILY_CORRECTIONS,
-  ...POLARITY_CORRECTIONS
+  ...WORDING_CORRECTIONS,
+  ...POLARITY_CORRECTIONS,
+  ...AC_UNIT_CORRECTIONS
 ]

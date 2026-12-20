@@ -12,12 +12,15 @@
 // there are at least three to judge by. The tab's "Ignore outliers" switch turns that off
 // (`BazaarQuery.ignoreOutliers`), and every price counts.
 
+import type { OwnDir } from './auctionHouse'
 import { averageNow, predictNow } from './bazaarForecast'
 import { asBaseTier, tierRate, type BaseTierRow } from './bazaarTiers'
 
 export const BAZAAR_MODULE_ID = 'bazaar'
 
 export type BazaarDir = 'sell' | 'buy' | 'trade'
+/** What a trade did: a chat offer's direction, or what the player's own Auction House trade was. */
+export type TradeDir = BazaarDir | OwnDir
 
 /** One day's offers for one item, tier and direction, as the engine serves it. Prices in platinum. */
 export interface BazaarRow {
@@ -128,6 +131,31 @@ export interface BazaarItem {
   quotes: DayQuote[]
   /** With "All tiers as one": every tier read as +0 (shared/bazaarTiers.ts), and each tier's own line. */
   combined?: CombinedTiers
+  /** The player's own Auction House trades of it (shared/auctionItems.ts); absent while only trade chat is read. */
+  own?: OwnTrades
+}
+
+/** One of the player's own sales or purchases of an item. */
+export interface OwnTrade {
+  day: string
+  at: string
+  count: number
+  /** Platinum for one at the tier it was, and read at the entry's tier ("All tiers as one"). */
+  each: number
+  price: number
+  /** The whole price, and what a sale paid after the commission. */
+  gross: number
+  net: number
+}
+
+/** The player's own side of an entry, newest first. */
+export interface OwnTrades {
+  sold: OwnTrade[]
+  paid: OwnTrade[]
+  /** How many listings of it were taken down. */
+  down: number
+  /** Platinum a merchant last said it pays for one at this tier; null when the log has no offer. */
+  merchant: number | null
 }
 
 /** One tier of a combined item: what it was asked and offered at, and what the estimate says. */
@@ -138,6 +166,9 @@ export interface TierLine {
   offers: number
   /** The combined asking price moved to this tier by the item's tier rate. */
   estimate: number | null
+  /** The player's own last sale and purchase at this tier, for one. */
+  sold?: number | null
+  paid?: number | null
 }
 
 export interface CombinedTiers {
@@ -162,6 +193,10 @@ export type BazaarSortKey =
   | 'offers'
   | 'volume'
   | 'lastDay'
+  | 'src'
+  | 'sold'
+  | 'paid'
+  | 'merchant'
 
 export interface BazaarSort {
   key: BazaarSortKey
@@ -171,19 +206,22 @@ export interface BazaarSort {
 export interface BazaarQuery {
   /** Part of an item name, any case. */
   text: string
-  /** Keep items with offers in this direction. */
-  dir: BazaarDir | 'all'
+  /** Keep items with offers, or trades of the player's own, in this direction. */
+  dir: TradeDir | 'all'
   sort: BazaarSort
   /** Keep only these items and tiers (the wish list, the watchlist). */
   keep?: (item: string, tier: number) => boolean
-  /** Keep only items whose price now (asking, else offered) is at least this, in platinum. */
+  /** Keep only items whose price now (asking, else offered, else the player's own last) is at least this, in platinum. */
   minPrice?: number
   /** One entry per item, every tier read as one tier (shared/bazaarTiers.ts). */
   combineTiers?: boolean
   /** With combineTiers, the tier the prices are read at; +0 unless named. */
   priceTier?: number
-  /** Only offers from the last this-many days, counted back from the log's newest day. */
+  /** Only offers from the last this-many days, counted back from `today`, else the log's newest day. */
   sinceDays?: number
+  today?: string
+  /** Items traded above +0 elsewhere (the player's own trades), so All tiers as one reads them at `priceTier` too. */
+  upgraded?: ReadonlySet<string>
   /** Leave out prices far from the item's median (the header); on unless false. */
   ignoreOutliers?: boolean
 }
@@ -265,6 +303,7 @@ function forecast(points: readonly BazaarPoint[], dir: 'sell' | 'buy', endDay: s
 interface Fold {
   endDay: string
   outliers: boolean
+  upgraded?: ReadonlySet<string>
 }
 
 function itemOf(key: string, rows: readonly BazaarRow[], f: Fold): BazaarItem {
@@ -320,7 +359,7 @@ function quotesOf(rows: readonly BazaarRow[]): DayQuote[] {
 function combinedOf(key: string, rows: readonly BazaarRow[], f: Fold, asked: number): BazaarItem {
   // An item nobody offered above +0 (a quest item, a gem, a tradeskill part) is not upgraded:
   // read at its own price, never grown to the slider's tier by a rate it has no tiers to show.
-  const at = rows.some((r) => r.tier > 0) ? asked : 0
+  const at = rows.some((r) => r.tier > 0) || f.upgraded?.has(rows[0].item) === true ? asked : 0
   const rate = tierRate(rows)
   const x = itemOf(key, asBaseTier(rows, rate, at), f)
   const perTier = [...new Set(rows.map((r) => r.tier))].sort((a, b) => a - b).map((tier) => itemOf(`${key}|${tier}`, rows.filter((r) => r.tier === tier), f))
@@ -349,6 +388,16 @@ function within(rows: readonly BazaarRow[], endDay: string, days: number | undef
   return rows.filter((r) => (end - Date.parse(r.day)) / 86_400_000 < days)
 }
 
+/** Every chat offer of an entry. */
+export function offersIn(x: BazaarItem): number {
+  return x.sellOffers + x.buyOffers + x.trades
+}
+
+/** The player traded it himself at the Auction House. */
+export function isOwn(x: BazaarItem): boolean {
+  return x.own !== undefined && x.own.sold.length + x.own.paid.length + x.own.down > 0
+}
+
 /** Each column's value; null sorts last whichever way the column is turned. */
 const COLUMN: Record<BazaarSortKey, (x: BazaarItem) => number | string | null> = {
   item: (x) => `${x.item.toLowerCase()} ${String(x.tier).padStart(2, '0')}`,
@@ -358,9 +407,14 @@ const COLUMN: Record<BazaarSortKey, (x: BazaarItem) => number | string | null> =
   askingPredicted: (x) => x.askingPredicted,
   move: (x) => x.askingMove,
   offered: (x) => x.offered,
-  offers: (x) => x.sellOffers + x.buyOffers + x.trades,
+  offers: offersIn,
   volume: (x) => x.volume,
-  lastDay: (x) => x.lastDay
+  lastDay: (x) => x.lastDay,
+  // The ones the player traded first, then by whether trade chat has it too.
+  src: (x) => `${x.own !== undefined && isOwn(x) ? 'a' : 'b'}${offersIn(x) > 0 ? 'a' : 'b'}`,
+  sold: (x) => x.own?.sold[0]?.price ?? null,
+  paid: (x) => x.own?.paid[0]?.price ?? null,
+  merchant: (x) => x.own?.merchant ?? null
 }
 
 function byValue(a: number | string, b: number | string): number {
@@ -380,9 +434,16 @@ function compare(sort: BazaarSort): (a: BazaarItem, b: BazaarItem) => number {
 }
 
 /** Offers an entry has in a direction: a direction filter keeps entries with any. */
-const DIR_OFFERS: Record<BazaarDir, (x: BazaarItem) => number> = { sell: (x) => x.sellOffers, buy: (x) => x.buyOffers, trade: (x) => x.trades }
+const DIR_OFFERS: Record<TradeDir, (x: BazaarItem) => number> = {
+  sell: (x) => x.sellOffers,
+  buy: (x) => x.buyOffers,
+  trade: (x) => x.trades,
+  sold: (x) => x.own?.sold.length ?? 0,
+  bought: (x) => x.own?.paid.length ?? 0,
+  down: (x) => x.own?.down ?? 0
+}
 
-function matches(x: BazaarItem, q: BazaarQuery, text: string): boolean {
+function matches(x: BazaarItem, q: Pick<BazaarQuery, 'keep' | 'dir'>, text: string): boolean {
   if (text !== '' && !x.item.toLowerCase().includes(text)) return false
   const keep = q.keep
   const tiers = x.combined === undefined ? [x.tier] : x.combined.tiers.map((t) => t.tier)
@@ -392,12 +453,12 @@ function matches(x: BazaarItem, q: BazaarQuery, text: string): boolean {
 
 function pricedEnough(x: BazaarItem, min: number | undefined): boolean {
   if (min === undefined || min <= 0) return true
-  const ref = x.asking ?? x.offered
+  const ref = x.asking ?? x.offered ?? x.own?.sold[0]?.price ?? x.own?.paid[0]?.price ?? null
   return ref !== null && ref >= min
 }
 
 /** The query fields that change an entry's numbers; the rest only pick and order entries. */
-export type BazaarShape = Pick<BazaarQuery, 'combineTiers' | 'priceTier' | 'sinceDays' | 'ignoreOutliers'>
+export type BazaarShape = Pick<BazaarQuery, 'combineTiers' | 'priceTier' | 'sinceDays' | 'ignoreOutliers' | 'today' | 'upgraded'>
 
 /** Every entry the shape gives, in no order, with the log's totals: computed once, then picked from. */
 export interface BazaarItems extends Omit<BazaarSummary, 'items'> {
@@ -413,13 +474,13 @@ export function summarizeBazaarItems(snap: BazaarSnap | null, s: BazaarShape): B
   const days = [...new Set(rows.map((r) => r.day))].sort()
   const endDay = days.length > 0 ? days[days.length - 1] : ''
   const groups = new Map<string, BazaarRow[]>()
-  for (const r of within(rows, endDay, s.sinceDays)) {
+  for (const r of within(rows, s.today ?? endDay, s.sinceDays)) {
     const key = s.combineTiers === true ? r.item : `${r.item}|${r.tier}`
     const g = groups.get(key)
     if (g === undefined) groups.set(key, [r])
     else g.push(r)
   }
-  const f: Fold = { endDay, outliers: s.ignoreOutliers !== false }
+  const f: Fold = { endDay, outliers: s.ignoreOutliers !== false, ...(s.upgraded === undefined ? {} : { upgraded: s.upgraded }) }
   return {
     items: [...groups].map(([key, g]) => (s.combineTiers === true ? combinedOf(key, g, f, s.priceTier ?? 0) : itemOf(key, g, f))),
     days: days.length,
@@ -432,6 +493,15 @@ export function summarizeBazaarItems(snap: BazaarSnap | null, s: BazaarShape): B
 export function selectBazaarItems(all: BazaarItems, q: BazaarQuery): BazaarSummary {
   const text = q.text.trim().toLowerCase()
   return { ...all, items: all.items.filter((x) => matches(x, q, text) && pricedEnough(x, q.minPrice)).sort(compare(q.sort)) }
+}
+
+/**
+ * How many entries the query lists that `also` picks out, in no order: what one filter alone keeps off the list,
+ * counted with that filter left out of `q` (Hide No Drop's count, owner 2026-12-15: nothing is hidden without a way back).
+ */
+export function countBazaarItems(all: BazaarItems, q: Omit<BazaarQuery, 'sort'>, also: (x: BazaarItem) => boolean): number {
+  const text = q.text.trim().toLowerCase()
+  return all.items.filter((x) => also(x) && matches(x, q, text) && pricedEnough(x, q.minPrice)).length
 }
 
 /** The tab: one entry per item and tier that matches, in the asked order, with the log's totals. Both halves at once. */

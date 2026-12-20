@@ -1,6 +1,6 @@
 // mobArt.ts — the portrait a hovered pin can show, from art the app already ships.
 //
-// The only mob art bundled is the raid roster's (bosses.json, 29 targets with an `image`, served
+// The only mob art bundled is the raid roster's (bosses.json, every target with an `image`, served
 // via the `eqimg://` cache). Everyone else gets no portrait — there is no corpus for ordinary
 // mobs, and scraping one would be new wiki traffic, which the repo's rule forbids (AGENTS.md:
 // the wiki art ships in the box) and the fork adds none of (kaltinril, 2026-08-16).
@@ -42,7 +42,7 @@ export function portraitIndex(targets: readonly RaidTarget[]): ReadonlyMap<strin
   return m
 }
 
-/** The `eqimg://` URL for this mob's portrait, or null — which is the answer for all but the 29. */
+/** The `eqimg://` URL for this mob's portrait, or null — which is the answer for every mob not on that roster. */
 export function mobPortraitUrl(name: string, targets: readonly RaidTarget[]): string | null {
   const url = portraitIndex(targets).get(foldMobName(name))
   return url == null ? null : cachedImageUrl(url)

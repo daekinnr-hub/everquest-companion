@@ -1,7 +1,7 @@
 // The Tradeskills section's recipe book: the pure folds (src/shared/tradeskillBook.ts) on a
 // fixture, and the builder (src/main/tradeskillBook.ts) on the committed item database.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { buildItemDbIndex, type ItemDbEntry, type ItemDbFile } from '../src/main/itemsDb'
@@ -44,6 +44,13 @@ import {
 } from '../src/shared/tradeskillBook'
 import { TRADESKILLS } from '../src/shared/tradeskills'
 import { assertCorpusFloor } from './corpusFloor.mts'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const NO_ERA = new Map()
 
@@ -487,4 +494,8 @@ test('the committed data builds a book: every tradeskill has recipes, in ladder 
   assert.ok(book.recipes.every((r) => r.ingredients.every((i) => i.key !== '')), 'a material with no key')
   assert.equal(new Set(book.recipes.map((r) => r.id)).size, book.recipes.length, 'two recipes share an id')
   assert.ok(Object.keys(book.materials).length > 100, 'materials carry where they come from')
+  // the Rebreather's bought materials carry the merchants their own pages list (owner, 2026-12-07)
+  for (const key of ['lime coated meshing', 'metal fastening', 'sharkskin tubing', 'platemail helm']) {
+    assert.ok((book.materials[key]?.soldBy ?? []).length > 0, `${key} carries no merchant`)
+  }
 })

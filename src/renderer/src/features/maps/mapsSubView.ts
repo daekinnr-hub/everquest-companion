@@ -3,7 +3,7 @@
 // lands on World; a link that names a zone parks 'map' (zoneArrival.ts, behind `openMapZone` and `openMapAt`)
 // so it lands on that zone's map. One slot, taken once as the tab mounts (`mapFocus.ts`'s way).
 
-export type MapsTab = 'world' | 'map' | 'advice' | 'guide'
+export type MapsTab = 'world' | 'map' | 'advice' | 'voidlings'
 
 let pending: MapsTab | null = null
 

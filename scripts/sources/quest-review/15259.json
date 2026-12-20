@@ -382,8 +382,8 @@
     "wikiFix": "Name the rib bones in the combine line as Diseased Bone Marrow, or name the item meant, and add a Checklist with the rat and Evah hand-ins."
   },
   "reason": "ambiguous",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "97c17d999af7",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "a4517ee2bbbe",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

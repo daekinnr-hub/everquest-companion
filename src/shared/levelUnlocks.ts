@@ -25,13 +25,26 @@
 
 import { CLASS_ABBRS, resolvedClasses, type ClassAbbr, type ComboInterval } from './classCombo'
 import { comboAt } from './comboIndex'
+import { spellLevelWords } from './spellRankLevel'
 import type { ResistAxis } from './resistTypes'
 import type { ClientHpFacts, SpellMetrics } from './spellMetrics'
+import type { SpellObtain } from './spellSource'
 import type { SpellStatGrant } from './spellStats'
 import type { UpgradeCategory } from './spellUpgrade'
 
 /** What kind of thing unlocked. `skill`/`disc`/`innate` are classes.json's own words. */
 export type UnlockKind = 'spell' | 'skill' | 'disc' | 'innate' | 'aa'
+
+/**
+ * One class's level for a spell. From Rulers of Kunark a spell's upgrades lower it
+ * (`spellRankLevel.ts rankLoweredUnlocks`): `level` is then the level the player needs and `baseLevel`
+ * the level the catalog states. `baseLevel` is present only when a rank lowered the pair.
+ */
+export interface SpellClassLevel {
+  cls: ClassAbbr
+  level: number
+  baseLevel?: number
+}
 
 /** One spell, with every (class, level) statement the DB makes about it and its card fields. */
 export interface UnlockSpell {
@@ -85,8 +98,9 @@ export interface UnlockSpell {
    * `true` or ABSENT, never false - law 1, like every other verdict on this row.
    */
   roots?: true
-  /** the (class, level) pairs `shared/spellLevels.ts` read out of the wiki's bullet list */
-  at: { cls: ClassAbbr; level: number }[]
+  /** the (class, level) pairs `shared/spellLevels.ts` read out of the wiki's bullet list (lowered by
+   *  the player's rank from Rulers of Kunark, `spellRankLevel.ts`) */
+  at: SpellClassLevel[]
   /** cast time in ms, when the page states one */
   castTimeMs?: number
   mana?: number
@@ -241,12 +255,20 @@ export interface UnlockSpell {
   /** The page's era banner token (`Kunark`), absent when it states none: what lets the renderer lift
    *  `outOfEra` at today's era (`shared/spellEra.ts`; the mark is the build era's, 2026-11-29). */
   eraTag?: string
+  /** Where the wiki's spell page says to get it (`SpellEntry.obtain`): vendor rows, a drop, a quest. The
+   *  Spellbook's Source column joins it with the log's `spellVendors` (`shared/spellSource.ts`). */
+  obtain?: SpellObtain
+  /** The game took it out of play (`spellRemovals.ts ownersKeep`): no player can learn it, one who has it keeps it.
+   *  Only rows of `LevelUnlockData.withdrawn` carry it; its source reads "No longer obtainable". */
+  withdrawn?: true
 }
 
 /** One skill / discipline / innate / AA rank, as classes.json states it for ONE class. */
 export interface UnlockSkill {
   name: string
   level: number
+  /** A discipline lowered by the player's rank (`spellRankLevel.ts`): the level classes.json states. */
+  baseLevel?: number
   kind: 'skill' | 'disc' | 'innate' | 'aa'
   /**
    * A source that DISPUTES this row, quoted verbatim from classes.json's `disputed[]`.
@@ -263,6 +285,9 @@ export interface UnlockSkill {
 export interface LevelUnlockData {
   /** every spell the DB places for at least one class at a stated level */
   spells: UnlockSpell[]
+  /** spells the game took out of play (`withdrawn`): never offered, never counted missing; the Spellbook tab shows
+   *  one only to a player whose book has it (`spellbookOwnership.ts spellbookSpells`) */
+  withdrawn?: UnlockSpell[]
   /** skills + discs + innates, keyed by /who class code */
   skills: Partial<Record<ClassAbbr, UnlockSkill[]>>
   /** the General AAs, one row per rank: every class can buy them, so they are keyed by no class */
@@ -345,7 +370,7 @@ export interface UnlockRow {
    * Classes IN THE QUERIED SET that gain this spell EARLIER than this row's level (JOS-391),
    * ascending — the `already yours` claim. Empty/absent when no class in the loadout has it yet.
    */
-  earlier?: { cls: ClassAbbr; level: number }[]
+  earlier?: SpellClassLevel[]
   /**
    * EVERY class the DB places this spell for, with the level each gets it at (JOS-392) — present
    * only on SEARCH rows, where the answer is about the game rather than about one level.
@@ -354,7 +379,7 @@ export interface UnlockRow {
    * whole row. A search row is drawn at no level at all, so a bare `CLR` chip would be a fact
    * withheld — `CLR 24 · PAL 30` is the `spellClassLine` shape the spell card already prints.
    */
-  levels?: { cls: ClassAbbr; level: number }[]
+  levels?: SpellClassLevel[]
 }
 
 /** Everything a level gives a loadout, split the way the panel draws it. */
@@ -431,15 +456,15 @@ function earlierClasses(
   spell: UnlockSpell,
   want: ReadonlySet<string>,
   level: number
-): { cls: ClassAbbr; level: number }[] {
-  const lowest = new Map<ClassAbbr, number>()
+): SpellClassLevel[] {
+  const lowest = new Map<ClassAbbr, SpellClassLevel>()
   for (const p of spell.at) {
     if (p.level >= level || !want.has(p.cls)) continue
     const seen = lowest.get(p.cls)
-    if (seen === undefined || p.level < seen) lowest.set(p.cls, p.level)
+    if (seen === undefined || p.level < seen.level) lowest.set(p.cls, p)
   }
-  return [...lowest]
-    .map(([cls, at]) => ({ cls, level: at }))
+  return [...lowest.values()]
+    .map((p): SpellClassLevel => (p.baseLevel === undefined ? { cls: p.cls, level: p.level } : { cls: p.cls, level: p.level, baseLevel: p.baseLevel }))
     .sort((a, b) => a.level - b.level || a.cls.localeCompare(b.cls))
 }
 
@@ -467,7 +492,7 @@ export function ownershipPhrase(row: UnlockRow, resolved: ReadonlySet<string>): 
   const earlier = row.earlier ?? []
   if (earlier.length > 0) {
     const uncertain = earlier.every((e) => !resolved.has(e.cls))
-    const parts = earlier.map((e) => `${e.cls} ${String(e.level)}`)
+    const parts = earlier.map((e) => `${e.cls} ${spellLevelWords(e)}`)
     return `${uncertain ? '~' : ''}already yours (${parts.join(', ')})`
   }
   if (row.levels !== undefined || row.classes.length < 2) return null

@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { clientBuffDurations } from '../src/main/buffClientDurations'
+import { clientBuffDurations, durationsForPush } from '../src/main/buffClientDurations'
 import type { SpellResistInfo, SpellResistTable } from '../src/shared/resistTypes'
 
 /** A table row with only the fields this reads; the rest of the shape is the resist estimator's. */
@@ -37,4 +37,15 @@ test('only the catalog decides what is sent: a row the catalog lacks stays home'
 
 test('no file, or no table yet, sends nothing and the engine keeps the wiki durations', () => {
   assert.deepEqual(clientBuffDurations(null, ['shield of lava']), {})
+})
+
+// The push before an attach carries no formulas whether or not the table has loaded yet, so two
+// launches with nothing changed key the engine's fold checkpoint the same (2026-12-15: the dev
+// app's consecutive launches keyed differently when the table landed before one attach and after
+// the other). The formulas go in every later push.
+test('the push before an attach is the same with the table loaded or not', () => {
+  const keys = ['shield of lava', 'kilvas skin of flame']
+  assert.deepEqual(durationsForPush(TABLE, keys, true), durationsForPush(null, keys, true))
+  assert.deepEqual(durationsForPush(TABLE, keys, true), {})
+  assert.deepEqual(durationsForPush(TABLE, keys, false), clientBuffDurations(TABLE, keys))
 })

@@ -15,6 +15,7 @@ import { logConsoleError, logError, logInfo, logWarn } from './errorLog'
 import { storeThenSignal } from './sessionTail'
 import {
   characterId,
+  withAliases,
   eqLogsDir,
   invalidateEqDiscovery,
   listCharacters,
@@ -25,6 +26,7 @@ import {
   tailSurvivesRootChange
 } from './log/config'
 import { launchCharacter, savedLogHonoured } from './log/discovery'
+import { forgetAliasGroups } from './log/characterAliases'
 // THE SERVED ARM (JOS-496): `mirroredModuleState` answers the `/outputfile` baseline seam from the
 // engine when it is the world answering this app's reads, and `null` — no engine, not yet live, a
 // world just replaced — is every caller's cue to ask this process's own fold instead.
@@ -38,7 +40,9 @@ import { serveCharacterList } from './dataServer/serveLogs'
 import { pushAppKnowledge, pushLogDir } from './dataServer/definePush'
 import { baseName } from '../shared/outputs/baseline'
 import { loadInventory } from './inventory/parseInventory'
+import { movedRuleFor } from './inventory/logOutflow'
 import { loadAchievements, loadFactions, watchOutputKind, type OutputKindWatch } from './outputs'
+import { followSpellbook } from './outputs/spellbookWatch'
 import { sendWorldRebuilt } from './worldRebuilt'
 import {
   clearActiveLogPath,
@@ -59,10 +63,12 @@ import { setFactions } from './storeFactions'
 // "Another character's log is active — switch?" (JOS-432). Three touch points in this file and
 // nothing else: stamp every tailed line, follow the character we just attached, let go on the way
 // out. The decision (and the reason it cannot nag) is src/main/log/quietSwitch.ts.
-import { stopWatchingForQuietSwitch, watchForQuietSwitch } from './switchNudge'
+import { setAliasFollow, stopWatchingForQuietSwitch, watchForQuietSwitch } from './switchNudge'
 // The achievements dump's Slayer counters: their own read and their own store write.
 import { loadSlayer } from './outputs/slayer'
 import { setSlayer } from './storeSlayer'
+import { storagesBeforeRead } from './logArchive/exportKeepNow'
+import { noteInventoryGear } from './loadoutGear'
 // WHO OWNS THE WORLD RIGHT NOW (JOS-457). Every switch takes a turn and re-asks `owns()` after
 // every point it could have been suspended; a turn that has lost touches nothing shared and
 // returns. The whole argument — why a generation and not a queue or a mutex — is in that file.
@@ -211,6 +217,7 @@ export async function applyEqDirChange(): Promise<EqConfig> {
     achievementsWatch = null
     factionsWatch?.close()
     factionsWatch = null
+    followSpellbook(null, () => false)
     character = null
     // The saved pick goes with it, or the next launch would start from the log just left behind.
     clearActiveLogPath()
@@ -399,8 +406,12 @@ function preempted(ref: CharacterRef, turn: SwitchTurn): null {
  * surviving switch replays its whole log from byte zero and hands its own frozen-EOF `endOffset`
  * to its own tailer, exactly as a lone switch always did.
  */
-export async function tailCharacter(ref: CharacterRef): Promise<boolean> {
+export async function tailCharacter(picked: CharacterRef): Promise<boolean> {
   const turn = beginSwitch()
+  // THE ALIAS GROUP IS READ AFRESH AT EVERY ATTACH (Rulers of Kunark, shared/characterAliases.ts): a
+  // log a new alias wrote a second ago must join its character before anything is stored under it.
+  forgetAliasGroups()
+  const ref = withAliases(picked)
   // We have a log; the idle rescan (if it was running) has nothing left to look for.
   stopWatchingForFirstLog()
   // THE ONE SUSPENSION POINT LEFT, and it is kept deliberately rather than removed with the rest.
@@ -457,6 +468,17 @@ export async function tailCharacter(ref: CharacterRef): Promise<boolean> {
   return true
 }
 
+// ANOTHER NAME OF THE SAME CHARACTER IS IN PLAY (Rulers of Kunark aliases): follow it with an
+// ordinary switch, no card (switchNudge.ts, log/aliasFollow.ts). The engine folds every log of the
+// character either way (`priorLogs`); the switch moves which one is tailed live and remembered.
+setAliasFollow((logPath) => {
+  const next = parseLogName(logPath)
+  if (next === null) return
+  tailCharacter(next).catch((err: unknown) => {
+    logError('main:aliasFollow', err)
+  })
+})
+
 /** The synchronous half of the attach: remember the log, start the quiet clock, read and follow
  *  the three dumps. Runs inside `batchStore`, so its store writes reach the file once. */
 function attachCharacter(ref: CharacterRef): void {
@@ -485,6 +507,9 @@ function attachCharacter(ref: CharacterRef): void {
   // The third graduated kind (factions), same two steps.
   loadFactionsNow(ref, 'startup')
   startFactionsWatch(ref)
+
+  // The spellbook export is read by its readers on demand (lib/useSpellbookDump.ts); main only follows it and says so.
+  followSpellbook({ name: ref.name, server: ref.server }, () => character?.logPath === ref.logPath)
 }
 
 /**
@@ -565,9 +590,11 @@ function outputFileKey(pathOrName: string): string {
 function loadInventoryNow(ref: CharacterRef, why: 'startup' | 'watch'): void {
   const who = character
   if (who?.logPath !== ref.logPath) return
-  const res = loadInventory(who.name, who.server, inventoryWrittenAt)
+  // field exports: the storages this dump leaves out keep the newest dump that saw them (owner, 2026-12-06)
+  // …and a storage no export has shown since is filled from the archived exports (owner 2026-12-06; exportKeep.ts)
+  const res = loadInventory(who.name, who.server, inventoryWrittenAt, { prev: storagesBeforeRead(activeCharId()), movedRule: (from, to) => movedRuleFor(who.logPath, from, to) })
   if (!res) return
-  setInventory(activeCharId(), res.counts, res.source)
+  setInventory(activeCharId(), res.counts, res.source, res.storages)
   // A dump is the ONLY evidence that a cast-less firing was a click you made (JOS-438). The set
   // used to be re-derived here and pushed into this process's combat engine; it is an ENGINE
   // construction input now and reaches it on the next attach. NAMED GAP: a dump read mid-session
@@ -576,6 +603,9 @@ function loadInventoryNow(ref: CharacterRef, why: 'startup' | 'watch'): void {
   // The buff engine's proc gate (upstream issue #69) reads the same dump through `buffTrust.define`
   // and has no such gap: the push goes out the moment the counts do.
   pushAppKnowledge('buffTrust.define')
+  // …and the export's worn slots, kept for the player to file under a loadout (fork #43, main/loadoutGear.ts). Not pushed
+  // on the startup read: it runs before `onCharacter`, while the window still shows the last character.
+  noteInventoryGear(activeCharId(), res.worn, why === 'watch', who)
   logInfo(
     `[everquest-companion] Inventory ${why === 'startup' ? 'loaded at startup' : 'auto-reloaded'}: ${res.path}`
   )
@@ -707,6 +737,7 @@ export function stopSession(): void {
   inventoryWatch?.close()
   achievementsWatch?.close()
   factionsWatch?.close()
+  followSpellbook(null, () => false)
   stopWatchingForFirstLog()
   stopWatchingForQuietSwitch()
 }

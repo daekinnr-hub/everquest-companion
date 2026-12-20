@@ -157,13 +157,17 @@ test('a weapon`s haste prices at NOTHING, so weapons compete on damage alone', (
   // was NOT an upgrade, which was only ever true because a flat-priced 36% set a bar no hasteless
   // weapon could clear; that is the exact distortion the ruling removed.
   assert.deepEqual(names(route), ['Quickblade', 'Keen Sword'])
-  assert.equal(route[0].targets[0].score, roleValue(QUICKBLADE.stats, 'dps'))
+  // The route scores the row with its skill, so the main hand's wiki damage bonus rides in it (2026-12-12).
+  const ctx = { classes: inputs().classes, skill: QUICKBLADE.skill }
+  assert.equal(route[0].targets[0].score, roleValue(QUICKBLADE.stats, 'dps', ctx))
 
-  // AND THE SLOT NO LONGER CHANGES THE ANSWER for a weapon: offered as an OFFHAND the same blade
-  // scores identically, because there is no haste term to credit above what the sword carries.
+  // AND HASTE NO LONGER CHANGES THE ANSWER in the off hand either: offered as an OFFHAND the same
+  // blade scores its off-hand ratio (plain ratio x the off hand's weight, the wiki's model since
+  // 2026-12-12) and nothing for the haste the sword carries.
   const offhand = row({ ...QUICKBLADE, key: 'offhand quickblade', name: 'Offhand Quickblade', slots: ['SECONDARY'] })
   const asOffhand = buildProgressionPlan(inputs(), corpora({ gear: [offhand], ownedHaste: sources }))
-  assert.equal(asOffhand[0].targets[0].score, roleValue(QUICKBLADE.stats, 'dps'))
+  assert.equal(asOffhand[0].targets[0].score, roleValue(QUICKBLADE.stats, 'dps', { ...ctx, slot: 'SECONDARY' }))
+  assert.equal(asOffhand[0].targets[0].score, roleValue(QUICKBLADE.stats, 'dps', { ...ctx, slot: 'SECONDARY', ownedHaste: 36 }))
 })
 
 test('a stated haste PENALTY scores as one, whatever is owned — only the positive margin is clamped', () => {

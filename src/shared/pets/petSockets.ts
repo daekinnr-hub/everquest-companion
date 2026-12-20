@@ -5,7 +5,7 @@
 //
 // 1. THE BAG READOUT. The player takes the pet's items back into one empty bag, types /outputfile
 //    inventory, gives them back, types /pet inventory check. The items in that bag are matched by
-//    name and +N against the pet's last check, and each match's socket rows (the dump writes a gem
+//    name and +N against the pet's last check, and each match's socket rows (the dump writes an exaltation
 //    under its host as `<bag>-Slot<n>-Slot7..10`, an Empty row for an empty socket, which carryAll
 //    drops) are recorded as the pet's, stamped with the export's time. Other items in the bag are
 //    ignored; a pet item not found stays unknown. A readout replaces the whole record.
@@ -19,7 +19,7 @@
 // The record is kept per character by the renderer (`eq.pets.sockets.<server>.<name>`). petPlan's
 // `petWornRows` puts it on the pet's copies, so Exaltations and Best gear's proc lines use it. Until
 // the next export, the readout's export still shows the pet's items in the bag: `withoutPetCopies`
-// keeps them out of storage and the gems you own, so the pet's own gem is never offered to itself.
+// keeps them out of storage and the exaltations you own, so the pet's own exaltation is never offered to itself.
 
 import type { CarryRow } from '../carryAll'
 import type { PetGearRead } from '../characterTypes'
@@ -40,7 +40,10 @@ export interface PetSocketEntry {
   /** which copy of that name in the check, 0 for the first (two of one ring) */
   nth: number
   kind: PetSocketKind
-  /** the exaltation's donor name ("Earthen Blade"), or null: the socket is empty */
+  /**
+   * the exaltation's donor name ("Earthen Blade"), or null: the socket is empty. STORED NAME, kept as `exaltation`: saved
+   * records (`eq.pets.sockets.<server>.<name>`) carry it, so the 2026-12-18 rename to "exaltation" left it alone.
+   */
   gem: string | null
   by: SocketSource
   /** the readout's export time, or when the note was made (ms) */
@@ -80,6 +83,9 @@ function sanitizeEntry(raw: unknown): PetSocketEntry | null {
 
 const isTook = (t: unknown): t is TookCopy => typeof t === 'object' && t !== null && typeof (t as TookCopy).location === 'string' && typeof (t as TookCopy).item === 'string'
 
+/** Where one character's socket record is kept (renderer localStorage): `eq.pets.sockets.<server>.<name>`, the name the primary's (characterAliases `aliasKeys`). */
+export const petSocketsKey = (server: string, name: string): string => `eq.pets.sockets.${server}.${name}`
+
 /** A stored record, or null when it is missing or not one. */
 export function sanitizePetSockets(raw: unknown): PetSocketRecord | null {
   if (raw === null || typeof raw !== 'object') return null
@@ -113,7 +119,7 @@ export function bagWords(bag: string): string {
   return `${m[1] === 'General ' ? 'Bag' : m[1] === 'Bank' ? 'Bank' : 'Shared bank'} ${m[2]}`
 }
 
-/** Each bag's items (not gems), in dump order. */
+/** Each bag's items (not exaltations), in dump order. */
 function bagItems(carry: readonly CarryRow[]): Map<string, CarryRow[]> {
   const out = new Map<string, CarryRow[]>()
   for (const c of carry) {
@@ -166,8 +172,8 @@ function pickBag(copies: readonly CheckCopy[], bags: ReadonlyMap<string, CarryRo
   return best
 }
 
-/** The gems under one bag item, by socket kind (a socket with no row is empty). */
-function gemsUnder(host: CarryRow, carry: readonly CarryRow[]): Map<PetSocketKind, string> {
+/** The exaltations under one bag item, by socket kind (a socket with no row is empty). */
+function exaltationsUnder(host: CarryRow, carry: readonly CarryRow[]): Map<PetSocketKind, string> {
   const out = new Map<PetSocketKind, string>()
   for (const c of carry) {
     const m = SOCKET_UNDER.exec(c.location)
@@ -195,7 +201,7 @@ export interface BagReadout {
 
 /**
  * Match the pet's last check against the bags of the newest inventory export (`at`: the export's
- * time). Every open socket of a matched item is recorded: its gem, or empty. A closed socket (the
+ * time). Every open socket of a matched item is recorded: its exaltation, or empty. A closed socket (the
  * item's +N below it) is left out: its effect is built in.
  */
 export function bagReadout(check: PetGearRead | null, carry: readonly CarryRow[], at: number): BagReadout {
@@ -205,8 +211,8 @@ export function bagReadout(check: PetGearRead | null, carry: readonly CarryRow[]
   const entries: PetSocketEntry[] = []
   for (const [copy, host] of got.hits) {
     const tier = parseItemName(host.name).tier ?? 0
-    const gems = gemsUnder(host, carry)
-    for (const kind of KINDS) if (tier >= opensAt(kind)) entries.push({ item: copy.item, nth: copy.nth, kind, gem: gems.get(kind) ?? null, by: 'bag', at })
+    const exaltations = exaltationsUnder(host, carry)
+    for (const kind of KINDS) if (tier >= opensAt(kind)) entries.push({ item: copy.item, nth: copy.nth, kind, gem: exaltations.get(kind) ?? null, by: 'bag', at })
   }
   const took = [...got.hits].map(([copy, host]) => ({ location: host.location, item: copy.item }))
   return { bag: got.bag, found: copies.filter((c) => got.hits.has(c)).map((c) => c.item), missing: copies.filter((c) => !got.hits.has(c)).map((c) => c.item), took, entries, others: got.others }
@@ -256,10 +262,10 @@ export interface SocketRef {
 
 const sameSocket = (e: SocketRef, r: SocketRef): boolean => e.kind === r.kind && e.nth === r.nth && copyKey(e.item) === copyKey(r.item)
 
-/** Note what sits in one socket (`gem` null: empty), in place of what the record said there. */
-export function noteSocket(rec: PetSocketRecord | null, ref: SocketRef, gem: string | null, at: number): PetSocketRecord {
+/** Note what sits in one socket (`exaltation` null: empty), in place of what the record said there. */
+export function noteSocket(rec: PetSocketRecord | null, ref: SocketRef, exaltation: string | null, at: number): PetSocketRecord {
   const base = rec ?? { readAt: null, bag: null, missing: [], took: [], entries: [] }
-  const name = gem === null ? null : gem.replace(/\s*\(Exaltation\)\s*$/i, '').trim()
+  const name = exaltation === null ? null : exaltation.replace(/\s*\(Exaltation\)\s*$/i, '').trim()
   return { ...base, entries: [...base.entries.filter((e) => !sameSocket(e, ref)), { ...ref, gem: name === '' ? null : name, by: 'you', at }] }
 }
 
@@ -271,9 +277,9 @@ export function forgetSocket(rec: PetSocketRecord | null, ref: SocketRef): PetSo
 
 // ---- the record on a pet copy ------------------------------------------------------------------
 
-/** One socket the record knows, with the gem's item data when ours has it. */
+/** One socket the record knows, with the exaltation's item data when ours has it. */
 export interface NotedSocket {
-  gem: string | null
+  exaltation: string | null
   row: GearRow | undefined
   by: SocketSource
   at: number
@@ -294,21 +300,21 @@ export function notedSocketsFor(rec: PetSocketRecord | null, item: string, nth: 
   const key = copyKey(item)
   for (const e of rec.entries) {
     if (e.nth !== nth || copyKey(e.item) !== key) continue
-    out[e.kind] = { gem: e.gem, row: e.gem === null ? undefined : byKey.get(itemBaseName(e.gem).toLowerCase()), by: e.by, at: e.at }
+    out[e.kind] = { exaltation: e.gem, row: e.gem === null ? undefined : byKey.get(itemBaseName(e.gem).toLowerCase()), by: e.by, at: e.at }
   }
   return out
 }
 
 /**
- * The proc a pet copy fires when the record knows its Proc socket: the gem's, none when the socket
+ * The proc a pet copy fires when the record knows its Proc socket: the exaltation's, none when the socket
  * is empty, or a name ours does not know. Undefined when the record says nothing of it.
  */
 export function notedProc(row: GearRow, noted: NotedSockets | undefined, byKey: ReadonlyMap<string, GearRow>): PetProc | null | undefined {
   const s = noted?.Proc
   if (s === undefined) return undefined
-  if (s.gem === null) return null
+  if (s.exaltation === null) return null
   const fires = s.row?.effects.some((e) => e.kind === 'combat') ?? false
-  return fires ? procOfCopy(row, s.gem, byKey) : { gem: s.gem, effect: 'not in the item data', reqLevel: undefined, socketed: true }
+  return fires ? procOfCopy(row, s.exaltation, byKey) : { exaltation: s.exaltation, effect: 'not in the item data', reqLevel: undefined, socketed: true }
 }
 
 /**
@@ -317,7 +323,7 @@ export function notedProc(row: GearRow, noted: NotedSockets | undefined, byKey: 
  * says nothing (a shoulder's empty Proc socket is no news).
  */
 export function procEmptied(cand: { row: GearRow; sockets?: PetCopySockets }): boolean {
-  return cand.sockets?.noted.Proc?.gem === null && cand.row.effects.some((e) => e.kind === 'combat')
+  return cand.sockets?.noted.Proc?.exaltation === null && cand.row.effects.some((e) => e.kind === 'combat')
 }
 
 /** The donor names our item data has for one socket kind, for the note's pick list. */

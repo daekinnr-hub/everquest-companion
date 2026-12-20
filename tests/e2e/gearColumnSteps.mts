@@ -46,7 +46,7 @@ const ROW_HEIGHT = 37
 
 /**
  * What the picker is asked for. Fourteen keys on top of the core four, which is eighteen numeric
- * columns — comfortably past the ten a percentage budget can serve at a legible floor, and that is
+ * columns — comfortably wider than the pane at its fitted widths, and that is
  * the whole point of the list.
  *
  * The seven attributes lead it because they are what the owner named: *ALL stats should be there
@@ -83,13 +83,36 @@ async function shownCount(page: Page): Promise<number> {
   return Number((/[\d,]+/.exec(text)?.[0] ?? '0').replace(/,/g, ''))
 }
 
-/** Type into the search box and let the DEFERRED filter land — the count settling IS the condition. */
-async function typeAndSettle(page: Page, value: string): Promise<number> {
+/** What the table shows: its count and the keys of the rows drawn. Two filters with the same count
+ *  still draw different rows, so the keys are what tell the old result from the new one. */
+function tableReading(page: Page): Promise<string> {
+  return page.evaluate(
+    (s) =>
+      `${(document.querySelector(s.count) as HTMLElement | null)?.innerText ?? ''}|${[...document.querySelectorAll(s.row)]
+        .slice(0, 25)
+        .map((r) => r.getAttribute('data-item-key') ?? '')
+        .join(',')}`,
+    { count: COUNT, row: ROW }
+  )
+}
+
+/**
+ * Type into the Gear search box and let the DEFERRED filter land; returns the shown count. ONE copy
+ * for the gear steps (it was four).
+ *
+ * THE CONDITION IS THE TABLE LEAVING ITS OLD READING (audit 2026-12-14, row 3). The search is
+ * deferred, so equal reads right after the fill can be the result from BEFORE it: under load the
+ * old filter's count of 1 was taken for the new search's 7,048, and `gear` failed in parallel
+ * (`stepOwnedFilter`). So when the box changes, it waits for the count or the drawn rows to move
+ * off what they were; a value the box already holds re-filters nothing and skips that wait. Then
+ * a THREE-POLL STREAK as before (flake, 2026-08-15, the AGENTS.md ledger). A filter whose rows are
+ * exactly the old ones cannot be told apart and waits out the timeout, which the wait line names.
+ */
+export async function typeAndSettle(page: Page, value: string): Promise<number> {
+  const had = await page.inputValue(SEARCH, { timeout: 15_000 })
+  const before = await tableReading(page)
   await page.fill(SEARCH, value, { timeout: 15_000 })
-  // A THREE-POLL STREAK, not two equal samples (flake, 2026-08-15 — the AGENTS.md ledger has the
-  // row): the search is DEFERRED, so two polls can both read the count from BEFORE the fill
-  // flushed and report the old answer as "settled". Three consecutive equal reads spans the
-  // deferral in practice; the timeout stays the honest bound when it does not.
+  if (had !== value) await settle(() => tableReading(page), (r) => r !== before, { timeoutMs: 15_000 })
   let last = -1
   let streak = 0
   await settle(
@@ -186,7 +209,7 @@ export async function resetColumns(page: Page): Promise<void> {
   await page.click(COLUMNS_TOGGLE, { timeout: 15_000 })
   await page.click(COLUMNS_RESET, { timeout: 15_000 })
   await page.keyboard.press('Escape')
-  await until(async () => (await page.getAttribute(TABLE, 'data-layout')) === 'percent', 15_000)
+  await until(async () => (await page.getAttribute(TABLE, 'data-layout')) === 'fit', 15_000)
 }
 
 // =================================================================================
@@ -221,9 +244,12 @@ async function stepPick(page: Page): Promise<boolean> {
   // The chip says the choice is now the user's, not the app's. The drop trio's headers are
   // sortable too (2026-08-18) but they are the Drop-columns chip's, not this one's — so they, the
   // name header and the identity headers (Wish list, Slot, Classes, Owned: sortable since
-  // 2026-12-03) come off the sortable-header count before it must match the chip.
+  // 2026-12-03; Source since 2026-12-09) come off the sortable-header count before it must match the chip.
   const trio = (await countOf(page, '[data-testid="gear-sort-zone"]')) * 3
-  const identity = await countOf(page, '[data-testid="gear-sort-wish"], [data-testid="gear-sort-slot"], [data-testid="gear-sort-classes"], [data-testid="gear-sort-owned"]')
+  const identity = await countOf(
+    page,
+    '[data-testid="gear-sort-wish"], [data-testid="gear-sort-slot"], [data-testid="gear-sort-classes"], [data-testid="gear-sort-owned"], [data-testid="gear-sort-source"]'
+  )
   check(
     'the Columns chip counts what is drawn',
     (await textOf(page, COLUMNS_TOGGLE)).includes(String(after - 1 - trio - identity)),
@@ -235,14 +261,14 @@ async function stepPick(page: Page): Promise<boolean> {
 /**
  * 2. A SET WIDER THAN THE PANE SCROLLS INSIDE THE TABLE'S OWN BOX — never sideways on the page.
  *
- * This is JOS-260's law at width. The percentage budget cannot make a `tableLayout: fixed` table
- * wider than its container, so past ten numeric columns the layout states PIXELS and a table
- * minimum; the list box, which was already `overflow: auto` for the vertical case, is what absorbs
- * it. Both halves are measured, because either one alone would pass while the feature was broken.
+ * This is JOS-260's law at width. Every column states its fit to its content (gearFit.ts, owner
+ * 2026-12-12) and the table states their sum as its minimum; the list box, which was already
+ * `overflow: auto` for the vertical case, is what absorbs it. Both halves are measured, because
+ * either one alone would pass while the feature was broken.
  */
 async function stepWidth(page: Page): Promise<void> {
   const mode = await page.getAttribute(TABLE, 'data-layout', { timeout: 15_000 })
-  check('a column set past the percentage floor switches the table to stated pixel widths', mode === 'pixel', String(mode))
+  check('a wide column set keeps every column at its fit, with no stored width', mode === 'fit', String(mode))
 
   const over = await overflowX(page)
   check(
@@ -268,21 +294,21 @@ async function stepWidth(page: Page): Promise<void> {
 /**
  * 3. RESET GOES BACK TO THE DERIVED SEED — the state that has no stored key, made reachable.
  *
- * And with it the width law reverses: the derived set has always fitted the percentage budget, so
- * the list stops overflowing. That is the continuity claim in `gearColumns.ts`, measured.
+ * The page still never scrolls sideways; the list may, when the derived set's fitted columns are wider
+ * than the pane (owner, 2026-12-12: columns grow to their content rather than being cut).
  */
 async function stepReset(page: Page): Promise<void> {
   await typeAndSettle(page, '')
   await resetColumns(page)
 
-  const back = (await page.getAttribute(TABLE, 'data-layout')) === 'percent'
+  const back = (await page.getAttribute(TABLE, 'data-layout')) === 'fit'
   check('resetting the picker returns the columns to following the sort', back)
   const gone = await until(async () => (await countOf(page, '[data-testid="gear-sort-CHA"]')) === 0, 10_000)
   check('…so a stat nothing is sorting on stops drawing a column', gone)
   const over = await overflowX(page)
   check(
-    '…and the derived set fits the pane again, with no sideways scroll anywhere',
-    over.list <= 1 && over.doc === 0 && over.content === 0,
+    '…and the page never scrolls sideways for the derived set',
+    over.doc === 0 && over.content === 0,
     `list +${String(over.list)}px · document +${String(over.doc)}px`
   )
 }

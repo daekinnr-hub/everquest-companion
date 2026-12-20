@@ -14,8 +14,10 @@
 import type { QuestGraph, QuestGraphNode } from './questGraphTypes'
 import { graphNeeds, needState, NO_IGNORED, questNodeMarks, type QuestNodeMarks } from './questMarks'
 import { questGateSure, questGateYou } from './questFactionCon'
+import { questEnoughFor, questKidAsks, questNeedLeft } from './questHeld'
 import { standingFor } from './questPageView'
 import { questSpawnersOf, questSpawnWords } from './questSpawn'
+import { questOtherWayKeys } from './questState'
 
 export type QuestLackKind = 'item' | 'standing' | 'coin' | 'step' | 'spawn'
 
@@ -57,7 +59,8 @@ export function questKidLack(kid: QuestGraphNode, standings: Readonly<Record<str
  *  of its own (a hand-in, an action line) keeps its short line as the label and carries its verb as `first`. */
 function itemLack(kid: QuestGraphNode): QuestLack {
   if (kid.item === undefined) return { kind: 'item', label: kid.lines[1], ...(kid.verb === '' ? {} : { first: kid.verb }) }
-  return { kind: 'item', label: `${kid.item} ${String(Math.min(kid.have, kid.need))} / ${String(kid.need)}` }
+  const need = questNeedLeft(kid)
+  return { kind: 'item', label: `${kid.item} ${String(Math.min(kid.have, need))} / ${String(need)}` }
 }
 
 /** "Deepwater Knights Warmly (you: 760 points (≈ Warmly before race/deity))", "... (your /con: indifferent)". */
@@ -77,13 +80,20 @@ export const questSpawnFirstLine = (label: string): string => `Spawn first: ${la
 
 /** What an open step still lacks before it can be done; [] when it lacks nothing (or is done). A spawn step
  *  among its kids is its spawn lack (once), not a plain "do first". */
-export function questStepLacks(n: Pick<QuestGraphNode, 'state' | 'kids'> & Partial<Pick<QuestGraphNode, 'spawnedBy'>>, g: Pick<QuestGraph, 'byKey'>, standings: Readonly<Record<string, string>>): QuestLack[] {
+export function questStepLacks(
+  n: Pick<QuestGraphNode, 'state' | 'kids'> & Partial<Pick<QuestGraphNode, 'spawnedBy' | 'kidCounts' | 'need' | 'needLeft'>>,
+  g: Pick<QuestGraph, 'byKey'>,
+  standings: Readonly<Record<string, string>>
+): QuestLack[] {
   if (SATISFIED.has(n.state)) return []
   const out: QuestLack[] = []
   const spawners = new Set(n.spawnedBy ?? [])
-  for (const k of n.kids) {
+  // another way to an item a sibling gives ("Or kill ...") is never a lack
+  const other = questOtherWayKeys(n, (key) => g.byKey.get(key))
+  for (const [i, k] of n.kids.entries()) {
     const kid = g.byKey.get(k)
-    const lack = kid === undefined || spawners.has(k) ? null : questKidLack(kid, standings)
+    const enough = kid !== undefined && questEnoughFor(kid, questKidAsks(n, i))
+    const lack = kid === undefined || enough || spawners.has(k) || other.has(k) ? null : questKidLack(kid, standings)
     if (lack !== null) out.push(lack)
   }
   return [...out, ...questSpawnLacks(n, g.byKey)]

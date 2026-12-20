@@ -1,10 +1,10 @@
-// BossSections — the roster's CARDS and the two ways of sectioning them. Split out of BossView
-// so that view is the toolbar + the filtering it owns, and so a second grouping could be added
-// without the file growing past the factoring ceiling.
+// BossSections — the two ways of sectioning the roster, and the one Section that draws a header and its
+// entries in either LAYOUT (List rows, BossListRow.tsx; Tile portraits, BossTile.tsx; owner-approved
+// redesign, 2026-12-11). Split out of BossView so that view is the toolbar + the filtering it owns.
 //
-// TWO GROUPINGS, ONE GRID. `CategorySection` is EQ raid progression order (Open World → Fear →
-// Hate → Sky) and stays the default: it is what the roster is FOR. `LoadoutSections` answers the
-// other question this app can now ask — "which classes was I running when I killed these?" — by
+// TWO GROUPINGS, ONE GRID. `CategorySection` is EQ raid progression order, one section per zone
+// (Nagafen's Lair → Permafrost → The Hole → Kedge Keep → Fear → Hate → Sky) and stays the default:
+// it is what the roster is FOR. `LoadoutSections` answers the other question this app can now ask — "which classes was I running when I killed these?" — by
 // TIME-JOINING each kill run against the class-combo intervals (loadoutGroups.ts, which owns
 // the pure half of that join, over shared/comboIndex).
 //
@@ -38,399 +38,150 @@
 // the `Loadout not known` header, because it is the same kind of sentence (a fact about our
 // knowledge, not about the classes) and the surface should not grow a third dialect for it.
 
-import { type JSX, useMemo, useState } from 'react'
-import { Box, Chip, Paper, Stack, Typography } from '@mui/material'
-import { HideTargetButton, TargetKilledBadge } from './cardCorners'
-import type { RaidTarget } from '@shared/types'
+import { type JSX, memo, useMemo } from 'react'
+import { Box, Stack, Typography } from '@mui/material'
 import type { TargetStatus } from './bossStatus'
-import { tierLadder, type LadderRung, type TierLock } from './lockout'
-import DifficultyLadder, { type BaseRungMark } from './DifficultyLadder'
+import { tierLadder, type TierLock } from './lockout'
 import { loadoutGroups, type LoadoutCard, type LoadoutGrouping } from './loadoutGroups'
 import type { MobTarget } from '../mobs/mobTarget'
-import { tierStyle, type TierStyle } from '../../lib/tierChip'
-import { formatDate, formatDateTime } from '../../lib/formatDate'
-import { cachedImageUrl } from '../../lib/imageUrl'
 import { useComboIntervals } from '../profiles/ClassComboData'
 import { ProvenanceChip, SlotChips } from '../profiles/ClassComboChips'
 import { spanText, spansText } from '../profiles/ClassComboLabels'
 import { Tooltip } from '../../lib/Tooltip'
+import { mobTargetForStatus, type EntryProps } from './bossCard'
+import { BossTile } from './BossTile'
+import { BossListRow } from './BossListRow'
+import { zoneCount, type BossDensity, type BossLayout } from './raidBoard'
+import { readingOf, type BossReading } from './bossReadings'
+import { useBoardReadings } from './useBossFacts'
 
-function BossImage({
-  target,
-  height,
-  dim
-}: {
-  target: RaidTarget
-  height: number
-  dim?: boolean
-}): JSX.Element {
-  const [failed, setFailed] = useState(false)
-  if (target.image && !failed) {
-    return (
-      <Box
-        component="img"
-        // NEVER the raw `target.image`. `bosses.json` carries real wiki.project1999.com URLs
-        // (scraped data stays honest), but a portrait must be downloaded at most ONCE ever —
-        // so it is served from the app's permanent cache instead. A URL the main process
-        // refuses, or a portrait that 404s, falls through to the initials tile below via
-        // onError, exactly as before.
-        src={cachedImageUrl(target.image)}
-        alt={target.name}
-        onError={() => setFailed(true)}
-        sx={{
-          width: '100%',
-          height,
-          objectFit: 'cover',
-          objectPosition: 'top',
-          display: 'block',
-          filter: dim ? 'grayscale(1) brightness(0.5)' : 'none'
-        }}
-      />
-    )
-  }
-  const initials = target.name
-    .replace(/[^A-Za-z ]/g, '')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-  return (
-    <Box
-      sx={{
-        width: '100%',
-        height,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: 'action.hover',
-        color: 'text.disabled',
-        fontSize: height > 90 ? 26 : 18,
-        fontWeight: 700
-      }}
-    >
-      {initials}
-    </Box>
-  )
-}
+/** The space between a zone box's tiles, per size (MUI spacing units). */
+const TILE_GAP: Record<BossDensity, number> = { compact: 0.75, medium: 1, comfortable: 1.25, large: 1.5 }
 
-// The little tier-coloured tick in the card's top-left corner: "you have this one".
-
-/**
- * What the corner chip says, and whether the card reads as "you have this one".
- *
- * TWO READINGS, ONE CARD (JOS-74). Without a `lock` this is the OVERALL roster, unchanged since
- * before the week view existed: the chip is the highest tier you have ever killed the target at,
- * and an undefeated target greys out under a neutral "not defeated" scrim. WITH a `lock` — the
- * THIS WEEK view — the same slot reports the difficulties you are on lockout at, so the card
- * lights up for what you have already taken this week and greys out for what is still open.
- * An empty `lock` array is "open", which is not the same statement as "never killed".
- */
-function chipFacts(
-  s: TargetStatus,
-  tier: TierStyle,
-  lock?: TierLock[]
-): { on: boolean; label: string; style: TierStyle } {
-  if (!lock) {
-    return {
-      on: s.killed,
-      label: s.killed ? tier.label : 'not defeated',
-      style: tier
-    }
-  }
-  const top = lock[lock.length - 1]
-  if (!top) return { on: false, label: 'open', style: tier }
-  const style = tierStyle(top.tier)
-  // The chip states the highest tier and nothing else (owner ruling 2026-08-09) — the
-  // difficulty ladder on the weekly card already carries the full per-tier picture.
-  return { on: true, label: style.label, style }
-}
-
-type ChipFacts = ReturnType<typeof chipFacts>
-
-// Portrait + the tier chip that overlays its top-right corner. An undefeated target is
-// greyed out and its chip reads "not defeated" on a neutral scrim instead of a tier colour.
-function TargetCardMedia({
-  s,
-  chip,
-  height
-}: {
-  s: TargetStatus
-  chip: ChipFacts
-  height: number
-}): JSX.Element {
-  return (
-    <Box sx={{ position: 'relative' }}>
-      <BossImage target={s.target} height={height} dim={!chip.on} />
-      <Chip
-        size="small"
-        label={chip.label}
-        sx={{
-          position: 'absolute',
-          top: 4,
-          right: 4,
-          height: 20,
-          bgcolor: chip.on ? chip.style.bg : 'rgba(0,0,0,0.65)',
-          color: chip.on ? chip.style.fg : '#fff',
-          fontWeight: 700,
-          fontSize: 11,
-          '& .MuiChip-label': { px: 0.75 }
-        }}
-      />
-    </Box>
-  )
-}
-
-// The date line under a DEFEATED target's name. A single kill states one date; repeats
-// spell out first and last in the tooltip. The comfortable density also shows the count.
-function TargetKillDate({ s, compact }: { s: TargetStatus; compact: boolean }): JSX.Element {
-  return (
-    <Tooltip
-      title={
-        s.firstTs && s.firstTs !== s.lastTs
-          ? `First ${formatDateTime(s.firstTs)} · Last ${formatDateTime(s.lastTs)}`
-          : `Defeated ${formatDateTime(s.lastTs || s.firstTs)}`
-      }
-    >
-      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }} noWrap>
-        {formatDate(s.lastTs || s.firstTs)}
-        {!compact && ` · ${s.count} kill${s.count === 1 ? '' : 's'}`}
-      </Typography>
-    </Tooltip>
-  )
-}
-
-// Everything below the portrait: name, zone (comfortable only) and — depending on the view — the
-// difficulty ladder or the kill/no-kill line.
-//
-// THE WEEK CARD ENDS IN THE LADDER (JOS-171, owner ruling 2026-08-09). It used to end in a
-// `LockLine` under the rungs: `Locked · Sat 8/8` when any difficulty was taken, `open` when none
-// was, with a tooltip spelling out each lock. Every word of that is now either drawn by the rungs
-// themselves or one hover away (`rungTitle` — lockout.ts), so the line was the card saying the
-// same thing twice in less detail: it could name only the HIGHEST lock, while five chips name all
-// five. The same ruling that stripped the tier chip back to its label (JOS-169) applies here — the
-// ladder tells the whole per-tier story, so nothing is written underneath it.
-//
-// The OVERALL view is untouched: it has no ladder, so its date line is the only thing that ever
-// stated when the kill landed and it stays exactly as it was.
-function TargetCardCaption({
-  s,
-  compact,
-  ladder,
-  baseMark
-}: {
-  s: TargetStatus
-  compact: boolean
-  ladder?: LadderRung[]
-  /** the d0 hand-mark affordance (week view only), forwarded straight to DifficultyLadder. */
-  baseMark?: BaseRungMark
-}): JSX.Element {
-  return (
-    <Box sx={{ p: compact ? 0.75 : 1 }}>
-      <Typography
-        variant={compact ? 'caption' : 'body2'}
-        noWrap
-        title={s.target.name}
-        sx={{ fontWeight: 600, color: s.killed ? 'text.primary' : 'text.secondary' }}
-      >
-        {s.target.name}
-      </Typography>
-      {!compact && (
-        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }} noWrap>
-          {s.target.zone ?? ''}
-        </Typography>
-      )}
-      {/* The five difficulties, every week, whether or not any of them is taken (JOS-152) — and
-          since JOS-171 the last thing on the card. Its presence IS the view: a ladder is derived
-          exactly when the week's lock function is (see `Section`), so it is the discriminator the
-          removed `lock` prop used to be. */}
-      {ladder ? (
-        <DifficultyLadder rungs={ladder} compact={compact} baseMark={baseMark} />
-      ) : s.killed ? (
-        <TargetKillDate s={s} compact={compact} />
-      ) : (
-        !compact && (
-          <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block' }}>
-            not defeated
-          </Typography>
-        )
-      )}
-    </Box>
-  )
-}
-
-/**
- * What a roster card hands the app-wide mob page. A roster card carries no consider (you may
- * never have conned it), so the page simply renders without the con block — never with an
- * invented one. The kill facts come from the status the roster already computed, which is
- * article-insensitive matching the log's `match` names (bossStatus.ts).
- */
-function mobTargetForStatus(t: TargetStatus): MobTarget {
-  return {
-    mob: t.target.name,
-    kill:
-      t.count > 0
-        ? { count: t.count, bestTier: t.bestTier, firstTs: t.firstTs, lastTs: t.lastTs }
-        : undefined
-  }
-}
-
-function TargetCard({
-  s,
-  compact,
-  flash,
-  lock,
-  ladder,
-  baseMark,
-  onOpen,
-  hidden = false,
-  onToggleHidden
-}: {
-  s: TargetStatus
-  compact: boolean
-  flash?: boolean
-  /** present ⇒ THIS WEEK view; the difficulties this card is locked at (empty = open). */
-  lock?: TierLock[]
-  /**
-   * The five-rung difficulty ladder (JOS-152), derived from the WHOLE target rather than from
-   * this card's slice — see `Section`, which is where the two inputs part company.
-   */
-  ladder?: LadderRung[]
-  /** the d0 hand-mark affordance (week view only), forwarded to the ladder. */
-  baseMark?: BaseRungMark
-  onOpen: () => void
-  /** This target is hidden (issue #32) — the card only renders under the toolbar's peek, DIMMED,
-   *  so a peeked roster reads as two populations rather than quietly merging them back. */
-  hidden?: boolean
-  onToggleHidden?: () => void
-}): JSX.Element {
-  const imgH = compact ? 70 : 120
-  const chip = chipFacts(s, tierStyle(s.bestTier), lock)
-  const tier = chip.style
-  const tierColor = tier.bg
-  return (
-    <Paper
-      data-testid="boss-card"
-      variant="outlined"
-      // A raid target IS a mob, so it opens the same mob PAGE everything else does (Task #64).
-      onClick={onOpen}
-      title={`${s.target.name} - drops, quests, your kills`}
-      sx={{
-        overflow: 'hidden',
-        position: 'relative',
-        cursor: 'pointer',
-        borderWidth: 2,
-        borderColor: flash ? tierColor : chip.on ? tierColor : 'divider',
-        boxShadow: flash
-          ? `0 0 22px ${tierColor}, 0 0 8px ${tierColor}`
-          : chip.on
-            ? `0 0 10px ${tierColor}55`
-            : 'none',
-        transform: flash ? 'scale(1.04)' : 'none',
-        transition: 'transform 200ms, box-shadow 200ms, border-color 200ms',
-        '&:hover': { transform: flash ? 'scale(1.04)' : 'translateY(-2px)' },
-        opacity: hidden ? 0.45 : 1
-      }}
-    >
-      {chip.on && <TargetKilledBadge tier={tier} />}
-      {onToggleHidden && <HideTargetButton name={s.target.name} hidden={hidden} onToggle={onToggleHidden} />}
-      <TargetCardMedia s={s} chip={chip} height={imgH} />
-      <TargetCardCaption s={s} compact={compact} ladder={ladder} baseMark={baseMark} />
-    </Paper>
-  )
-}
-
-/** The grid's presentation knobs — everything a section needs except its rows. */
+/** The board's presentation knobs - everything a section needs except its rows. */
 interface GridProps {
-  compact: boolean
-  minCol: number
+  /** LIST rows or TILE portraits (the toolbar's remembered choice) */
+  layout: BossLayout
+  /** the toolbar's size, smallest to biggest: compact | medium | comfortable | large */
+  density: BossDensity
   flashing: Set<string>
   onOpenMob: (t: MobTarget) => void
   /**
-   * THE VIEW MODE, and the only thing that distinguishes the two (JOS-74). Absent ⇒ OVERALL, the
-   * roster exactly as it has always rendered. Present ⇒ THIS WEEK: it answers, per card, which
-   * difficulties that card's kills have you on loot lockout at. It takes the CARD's status, so a
-   * loadout section's per-tier cards each report their own tier and never the target's whole
-   * record.
+   * THE VIEW MODE, and the only thing that distinguishes the two (JOS-74). Absent = OVERALL. Present =
+   * THIS WEEK: it answers, per entry, which difficulties that entry's kills have you on loot lockout at.
+   * It takes the ENTRY's status, so a loadout section's per-tier entries each report their own tier.
    */
   lockOf?: (s: TargetStatus) => TierLock[]
   /**
-   * WEEK VIEW ONLY, absent on OVERALL. `baseTs(s)` is the live manual d0-clear timestamp (or
-   * undefined) and goes straight into `tierLadder`; `canMarkBase(s)` is the gate (a credited
-   * open-world/unknown kill this week); `onToggleBase(s)` flips the mark.
+   * WEEK VIEW ONLY. `baseTs(s)` is the live manual d0-clear timestamp (or undefined) and goes straight
+   * into `tierLadder`; `canMarkBase(s)` is the gate (a credited open-world/unknown kill this week);
+   * `onToggleBase(s)` flips the mark.
    */
   manualClear?: { baseTs: (s: TargetStatus) => number | undefined; canMarkBase: (s: TargetStatus) => boolean; onToggleBase: (s: TargetStatus) => void }
-  /** Is this target hidden (issue #32)? A hidden card renders only under the toolbar's peek. */
+  /** Is this target hidden (issue #32)? A hidden entry renders only under the toolbar's peek. */
   hiddenOf?: (name: string) => boolean
-  /** The card's own hide/unhide control writes through this — the one writer of the set. */
+  /** The entry's own hide/unhide control writes through this - the one writer of the set. */
   onToggleHidden?: (name: string) => void
 }
 
-/** Everything a section needs to draw its grid — identical for both groupings. */
+/** Everything a section needs to draw - identical for both groupings. */
 export interface SectionProps extends GridProps {
   list: TargetStatus[]
 }
 
 /**
- * One card. `s` is what the card DRAWS (for a loadout section, the target seen through one
- * tier run); `whole` is the target's complete kill record, which is what the mob page opens
- * with — clicking the d4 card must not tell the mob page you killed it once. Defined by the
- * loadout grouping, which is the only producer that makes the two differ.
+ * One entry. `s` is what the entry DRAWS (for a loadout section, the target seen through one tier run);
+ * `whole` is the target's complete kill record, which is what the mob page opens with - clicking the d4
+ * entry must not tell the mob page you killed it once. Defined by the loadout grouping, the only producer
+ * that makes the two differ.
  */
 type CardRow = LoadoutCard
 
-/** The identity rows: a card that is its own whole target (both category sections + undefeated). */
+/** The identity rows: an entry that is its own whole target (zone sections + undefeated). */
 function wholeRows(list: TargetStatus[]): CardRow[] {
   return list.map((s) => ({ s, whole: s }))
 }
 
-/** A header plus the grid under it. The ONE grid in this feature; both groupings use it. */
-function Section({ header, rows, compact, minCol, flashing, onOpenMob, lockOf, manualClear, hiddenOf, onToggleHidden }: GridProps & { header: JSX.Element; rows: CardRow[] }): JSX.Element {
+/** What one entry is drawn from: its own flags, and knobs whose identity holds while nothing of theirs moves. */
+interface EntryInputs extends CardRow, Omit<GridProps, 'flashing' | 'hiddenOf'> {
+  reading: BossReading
+  flash: boolean
+  hidden: boolean
+}
+
+/** One row's entry props, from the grid knobs. */
+function entryOf(row: EntryInputs): EntryProps {
+  const { lockOf, manualClear, onToggleHidden } = row
+  return {
+    s: row.s,
+    density: row.density,
+    reading: row.reading,
+    flash: row.flash,
+    lock: lockOf?.(row.s),
+    // THE LADDER READS `whole`, NOT `s` (JOS-152). "Which of this boss's difficulties has my week taken"
+    // is a question about the BOSS: the chip and date describe one tier run under the loadout grouping,
+    // but a ladder built from a d4-only slice would grey out four rungs a d0 entry two sections down is
+    // showing green. The hand mark rides the same `whole`. Under the zone grouping `whole` IS `s`.
+    ladder: lockOf && tierLadder(lockOf(row.whole), manualClear?.baseTs(row.whole)),
+    baseMark: manualClear && { canMark: manualClear.canMarkBase(row.whole), onToggle: () => manualClear.onToggleBase(row.whole) },
+    onOpen: () => row.onOpenMob(mobTargetForStatus(row.whole)),
+    hidden: row.hidden,
+    onToggleHidden: onToggleHidden && (() => onToggleHidden(row.s.target.name))
+  }
+}
+
+/**
+ * One entry in the layout's drawing, MEMOIZED: a kill, a keystroke or a cast redraws the entries it changed
+ * and no other (2026-12-12). So its props are the inputs, never closures made here per render, and a status
+ * keeps its object until its own kills move (bossStatus.keptStatuses).
+ */
+const Entry = memo(function Entry(props: EntryInputs): JSX.Element {
+  return props.layout === 'list' ? <BossListRow {...entryOf(props)} /> : <BossTile {...entryOf(props)} />
+})
+
+/**
+ * A header and its entries - the ONE section in this feature; both groupings use it. LIST: a block that
+ * never splits across the era's columns, the header ruled under. TILE: a box that packs beside its
+ * neighbours, so single-boss zones share a row.
+ */
+function Section({ header, rows, flashing, hiddenOf, ...g }: GridProps & { header: JSX.Element; rows: CardRow[] }): JSX.Element {
+  const readings = useBoardReadings()
+  const entries = rows.map(({ s, whole }) => {
+    const { name } = s.target
+    return <Entry key={`${name}:${String(s.bestTier)}`} {...g} s={s} whole={whole} reading={readingOf(readings, name)} flash={flashing.has(name)} hidden={hiddenOf?.(name) ?? false} />
+  })
+  if (g.layout === 'list') {
+    return (
+      <Box data-testid="boss-section" sx={{ breakInside: 'avoid', mb: 1.25, display: 'block' }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', px: 0.5, pb: 0.25, mb: 0.25 }}>{header}</Box>
+        {entries}
+      </Box>
+    )
+  }
   return (
-    <Box sx={{ mb: compact ? 1.5 : 2.5 }}>
-      {header}
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(auto-fill, minmax(${minCol}px, 1fr))`,
-          gap: compact ? 1 : 1.5
-        }}
-      >
-        {rows.map((row) => (
-          <TargetCard
-            key={row.s.target.name}
-            s={row.s}
-            compact={compact}
-            flash={flashing.has(row.s.target.name)}
-            lock={lockOf?.(row.s)}
-            // THE LADDER READS `whole`, NOT `s` (JOS-152). "Which of this boss's difficulties has
-            // my week taken" is a question about the BOSS: the chip and date line describe one
-            // tier run under the loadout grouping, but a ladder built from a d4-only slice would
-            // grey out four rungs a d0 card two sections down is showing green. `manualClear`'s
-            // hand-mark rides the same `whole`. Under the category grouping `whole` IS `s`.
-            ladder={lockOf && tierLadder(lockOf(row.whole), manualClear?.baseTs(row.whole))}
-            baseMark={manualClear && { canMark: manualClear.canMarkBase(row.whole), onToggle: () => manualClear.onToggleBase(row.whole) }}
-            onOpen={() => onOpenMob(mobTargetForStatus(row.whole))}
-            hidden={hiddenOf?.(row.s.target.name) ?? false}
-            onToggleHidden={onToggleHidden && (() => onToggleHidden(row.s.target.name))}
-          />
-        ))}
+    <Box data-testid="boss-section" sx={{ minWidth: 0, maxWidth: '100%' }}>
+      <Box sx={{ mb: 0.5 }}>{header}</Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: TILE_GAP[g.density], maxWidth: g.density === 'compact' ? 760 : 'none' }}>
+        {entries}
       </Box>
     </Box>
   )
 }
 
-/** One progression category (Open World, Fear, Hate, Sky) and its grid of target cards. */
+/**
+ * One progression zone (Nagafen's Lair, Permafrost, The Hole, Kedge Keep, the Planes; the Kunark raids) and its entries. The count follows
+ * the mode (owner-approved mockup decision, 2026-12-11): defeated on Overall, locked this week on This Week.
+ */
 export function CategorySection({ category, list, ...grid }: SectionProps & { category: string }): JSX.Element {
   return (
     <Section
       {...grid}
       rows={wholeRows(list)}
       header={
-        <Typography variant="subtitle2" sx={{ mb: 0.75, color: 'primary.main' }}>
+        <Typography variant="subtitle2" sx={{ color: 'primary.main', fontSize: 13 }}>
           {category}{' '}
-          <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
-            ({list.filter((s) => s.killed).length}/{list.length})
+          <Typography component="span" data-testid="boss-zone-count" variant="caption" sx={{ color: 'text.secondary' }}>
+            ({zoneCount(list, grid.lockOf)})
           </Typography>
         </Typography>
       }
@@ -471,7 +222,7 @@ function LoadoutHeader({ group }: { group: LoadoutGrouping }): JSX.Element {
         direction="row"
         spacing={0.75}
         useFlexGap
-        sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 0.75 }}
+        sx={{ alignItems: 'center', flexWrap: 'wrap' }}
       >
         {interval ? (
           <>
@@ -523,26 +274,35 @@ export function LoadoutSections({
   ...grid
 }: SectionProps & { keep?: (card: TargetStatus) => boolean }): JSX.Element {
   const groups = useLoadoutGroups(list, keep)
-  const undefeated = list.filter((s) => !s.killed || s.lastTs === 0)
+  // A kill only the achievements export states has no time to join on either, but it is a kill: its own section.
+  const undefeated = list.filter((s) => !s.fromList && (!s.killed || s.lastTs === 0))
+  const listOnly = list.filter((s) => s.fromList)
   return (
     <>
       {groups.map((group) => (
         <Section key={group.key} {...grid} rows={group.rows} header={<LoadoutHeader group={group} />} />
       ))}
-      {undefeated.length > 0 && (
-        <Section
-          {...grid}
-          rows={wholeRows(undefeated)}
-          header={
-            <Typography variant="subtitle2" sx={{ color: 'text.secondary', mb: 0.75 }}>
-              Not defeated{' '}
-              <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
-                ({undefeated.length})
-              </Typography>
-            </Typography>
-          }
-        />
-      )}
+      <TrailingSection {...grid} list={listOnly} title="Killed, no date (achievements export)" />
+      <TrailingSection {...grid} list={undefeated} title="Not defeated" />
     </>
+  )
+}
+
+/** A section of whole targets after the loadouts, under a plain title and its count; nothing when empty. */
+function TrailingSection({ list, title, ...grid }: SectionProps & { title: string }): JSX.Element | null {
+  if (list.length === 0) return null
+  return (
+    <Section
+      {...grid}
+      rows={wholeRows(list)}
+      header={
+        <Typography variant="subtitle2" sx={{ color: 'text.secondary' }}>
+          {title}{' '}
+          <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
+            ({list.length})
+          </Typography>
+        </Typography>
+      }
+    />
   )
 }

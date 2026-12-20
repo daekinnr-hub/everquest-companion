@@ -41,6 +41,11 @@ export interface DropObsStatus {
   signedInAs: string
   /** The newest reports the wiki did not take (at most KEPT_SHOWN), newest first, with its code. */
   keptItems: DropObsKeptItem[]
+  /** The player's consent to send their character's name with each report (`characterName`); off
+   *  by default (owner, 2026-12-17). */
+  creditName: boolean
+  /** The name that switch sends: the attached log's character; '' while no log is attached. */
+  creditAs: string
 }
 
 export interface DropObsKeptItem {
@@ -85,12 +90,16 @@ export const DROP_OBS_SENT: readonly DropObsSentLine[] = [
   { words: "The wiki's page names for that zone, mob and item, when the app knows them", fields: ['zoneTitle', 'npcTitle', 'itemTitle'] },
   { words: "The app's version, its wiki data version and the report format", fields: ['clientVersion', 'catalogVersion', 'schemaVersion'] },
   { words: 'Report and batch IDs: codes made from the report, so a resend is not counted twice', fields: ['id', 'batchId'] },
-  { words: 'Your wiki account name, from the sign-in (the Bot password goes only to the wiki sign-in)', fields: ['lgname', 'lgpassword'] }
+  { words: 'Your wiki account name, from the sign-in (the Bot password goes only to the wiki sign-in)', fields: ['lgname', 'lgpassword'] },
+  { words: 'Your character name, if you turn this on', fields: ['characterName'] }
 ]
+
+/** The credit switch's one sentence (owner, 2026-12-17: "sure" to an opt-in switch). */
+export const CREDIT_NAME_SAID = "Send your character's name with your reports so the wiki can credit you"
 
 /** What is never sent, said under the list. */
 export const DROP_OBS_NEVER_SENT =
-  'Never sent: your character name, chat, other log lines, file paths or your location (coordinates). Corpses and kills of your own characters and your group are left out.'
+  'Never sent: chat, other log lines, file paths or your location (coordinates). Corpses and kills of your own characters and your group are left out.'
 
 export const BOT_PASSWORDS_URL = 'https://eqlwiki.com/Special:BotPasswords'
 export const DROP_DATABASE_URL = 'https://eqlwiki.com/Special:DropDatabase'

@@ -6,24 +6,24 @@
 // shared/worldMap/filters.ts.
 
 import { useState, type JSX } from 'react'
-import { Badge, Box, Button, Chip, IconButton, InputAdornment, Popover, Stack, TextField, Typography } from '@mui/material'
+import { Badge, Box, Button, IconButton, InputAdornment, Popover, Stack, TextField, Typography } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import ClearIcon from '@mui/icons-material/Clear'
 import FilterListIcon from '@mui/icons-material/FilterList'
-import { NO_WORLD_FILTER, STEP_KIND_LABEL, ZONE_ERA_LABEL, ZONE_TYPE_LABEL, aroundLevel, levelEnd, worldFilterCount, type WorldFilter, type ZoneType } from '@shared/worldMap/filters'
+import { NO_WORLD_FILTER, STEP_KIND_LABEL, ZONE_TYPE_LABEL, aroundLevel, levelEnd, worldFilterCount, type WorldFilter, type ZoneType } from '@shared/worldMap/filters'
 import { PORT_CLASSES, PORT_CLASS_LABEL } from '@shared/worldMap/ports'
 import type { WorldStepKind } from '@shared/worldMap/steps'
-import type { ZoneEra } from '@shared/zones'
 import { setWorldPrefs, useWorldPrefs } from './worldPrefs'
 import { PLAN_COLORS } from './WorldPanel'
+import { FilterChip } from '../../../components/FilterChip'
 
 export interface FiltersProps {
   plan: readonly string[]
   questName: (page: string) => string
   /** the step kinds the plan has (only those get a chip) */
   kinds: readonly WorldStepKind[]
-  /** the zone types and eras the drawn zones have (only those get a chip) */
-  zoneKinds: { types: readonly ZoneType[]; eras: readonly ZoneEra[] }
+  /** the zone types the drawn zones have (only those get a chip) */
+  zoneTypes: readonly ZoneType[]
   /** the character's level, null when the log has not said */
   levelOf: number | null
 }
@@ -36,7 +36,7 @@ const caption = { display: 'block', color: 'text.secondary', mt: 1.5, mb: 0.5 } 
 const chips = { display: 'flex', flexWrap: 'wrap', gap: 0.75 } as const
 
 function Pick({ label, on, onClick, testId, icon, title }: { label: string; on: boolean; onClick: () => void; testId: string; icon?: JSX.Element; title?: string }): JSX.Element {
-  return <Chip label={label} size="small" variant={on ? 'filled' : 'outlined'} color={on ? 'secondary' : 'default'} onClick={onClick} aria-pressed={on} data-testid={testId} {...(icon === undefined ? {} : { icon })} {...(title === undefined ? {} : { title })} />
+  return <FilterChip label={label} on={on} onChange={onClick} testId={testId} title={title} icon={icon} />
 }
 
 function GroupHead({ children, testId }: { children: string; testId: string }): JSX.Element {
@@ -79,7 +79,7 @@ function LevelFields({ f, levelOf }: { f: WorldFilter; levelOf: number | null })
 
 /** The zone filters: they work with no plan at all. */
 function ZoneGroup({ f, p }: { f: WorldFilter; p: FiltersProps }): JSX.Element {
-  const { types, eras } = p.zoneKinds
+  const types = p.zoneTypes
   return (
     <Box data-testid="world-filter-zones">
       <GroupHead testId="world-filter-zones-head">Zones</GroupHead>
@@ -102,18 +102,6 @@ function ZoneGroup({ f, p }: { f: WorldFilter; p: FiltersProps }): JSX.Element {
           <Box sx={chips}>
             {types.map((t) => (
               <Pick key={t} label={ZONE_TYPE_LABEL[t]} on={f.types.includes(t)} onClick={() => setFilter(f, { types: flip(f.types, t) })} testId={`world-filter-type-${t}`} />
-            ))}
-          </Box>
-        </>
-      )}
-      {eras.length > 1 && (
-        <>
-          <Typography variant="caption" sx={caption}>
-            Expansion
-          </Typography>
-          <Box sx={chips}>
-            {eras.map((e) => (
-              <Pick key={e} label={ZONE_ERA_LABEL[e]} on={f.eras.includes(e)} onClick={() => setFilter(f, { eras: flip(f.eras, e) })} testId={`world-filter-era-${e}`} />
             ))}
           </Box>
         </>

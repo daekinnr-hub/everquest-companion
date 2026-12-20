@@ -66,7 +66,7 @@
 // for a ranked spell they understate; src/main/modules/observedSpellRanks.ts carries that
 // statement in full, and it stays off the screen (the caveat diet).
 
-import { type JSX, memo, useState } from 'react'
+import { type JSX, type ReactNode, memo, useState } from 'react'
 import { Box, Chip, Collapse, Stack, Typography } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import type { ClassAbbr } from '@shared/classCombo'
@@ -74,7 +74,7 @@ import { ownershipPhrase, replacesEntries, replacesPhrase, type UnlockRow } from
 import { spellMetricsParts } from '@shared/spellMetrics'
 import { memorizedClause, type SpellSetsSnap } from '@shared/spellSets'
 import { observedRankLabel, type ObservedSpellRanksSnap } from '@shared/spellRanks'
-import { classLevelLabel } from '@shared/unlockSearch'
+import { ClassLevelText } from '../../lib/SpellLevelText'
 import { Tooltip } from '../../lib/Tooltip'
 import { SpellTooltip } from '../../lib/SpellCard'
 // ONE PHRASE FOR "+N out of era", owned by the surface that first drew it (JOS-377) and imported
@@ -114,10 +114,10 @@ const ClassChips = memo(function ClassChips({
   row: UnlockRow
   resolved: ReadonlySet<string>
 }): JSX.Element {
-  const chips: { cls: ClassAbbr; label: string }[] =
+  const chips: { cls: ClassAbbr; label: ReactNode }[] =
     row.levels === undefined
       ? row.classes.map((c) => ({ cls: c, label: c }))
-      : row.levels.map((p) => ({ cls: p.cls, label: classLevelLabel(p) }))
+      : row.levels.map((p) => ({ cls: p.cls, label: <ClassLevelText pair={p} /> }))
   return (
     <>
       {chips.map((c) => (

@@ -1,67 +1,27 @@
 {
   "by": "ai",
-  "models": [
-    "haiku"
+  "minor": [
+    "a hail to a known NPC: a step the rules lack: talk Isolde Winterveil (\"Say I will take this shard to Isolde Winterveil\")",
+    "a hail to a known NPC: a step the rules lack: talk Guard Lammel (\"Hail Guard Lammel and say Who mattered?\")",
+    "a reward on a step: step \"Give Frosted Broach to Isolde Winterveil\": receives Chapter V, Ashes in the Margins the rules lack",
+    "a reward on a step: step \"Give Frosted Broach to Isolde Winterveil\": receives Holiday Gift the rules lack"
   ],
-  "note": "Guard Lammel's location is only given in Isolde's dialogue ('a guard in the hills that surround Qeynos'); Qeynos Hills is read from Related Zones. The Classes line reads '??' and the walkthrough has no checklist; the steps are read from the dialogue and the bracketed turn-ins.",
+  "models": [
+    "haiku",
+    "sonnet"
+  ],
+  "note": "The page tells the quest in dialogue with no checklist: two says to Isolde, the shard, Lammel's say and broach, and the broach turn-in; the parser kept only part of it.",
   "override": {
-    "steps": [
+    "stepFacts": [
       {
-        "id": "232f930d",
-        "kind": "talk",
-        "npc": "Isolde Winterveil",
-        "order": 0,
-        "part": "Walkthrough",
-        "receives": [
-          "Frosted Memory Shard"
-        ],
-        "say": "I will take this shard.",
-        "text": "Hail Isolde Winterveil and take the memory shard",
-        "zone": "Eastern Wastes"
-      },
-      {
-        "id": "f8cad3af",
-        "kind": "talk",
-        "npc": "Guard Lammel",
-        "order": 1,
-        "part": "Walkthrough",
-        "say": "Who mattered?",
-        "text": "Hail Guard Lammel and ask who mattered",
-        "zone": "Qeynos Hills"
-      },
-      {
-        "gives": [
-          {
-            "item": "Frosted Memory Shard"
-          }
-        ],
         "id": "9bdb1cd9",
-        "kind": "give",
-        "npc": "Guard Lammel",
-        "order": 2,
         "receives": [
           "Frosted Broach"
-        ],
-        "text": "Give Frosted Memory Shard to Guard Lammel",
-        "zone": "Qeynos Hills"
+        ]
       },
       {
-        "gives": [
-          {
-            "item": "Frosted Broach"
-          }
-        ],
         "id": "f9775c93",
-        "kind": "give",
-        "npc": "Isolde Winterveil",
-        "order": 3,
-        "receives": [
-          "Chapter V, Ashes in the Margins",
-          "Holiday Gift"
-        ],
-        "text": "Give Frosted Broach to Isolde Winterveil",
-        "warn": "NOTE: You will only receive the Holiday Gift from this quest the first time you complete it.",
-        "zone": "Eastern Wastes"
+        "note": "You will only receive the Holiday Gift from this quest the first time you complete it."
       }
     ]
   },
@@ -141,13 +101,13 @@
     "wikiFix": "Add a Checklist section: talk to Isolde Winterveil for the shard; talk to Guard Lammel; give Lammel the Frosted Memory Shard; turn the Frosted Broach in to Isolde Winterveil."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "b7b9b0623bad",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "18db69f4c5f2",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section: talk to Isolde Winterveil for the shard; talk to Guard Lammel; give Lammel the Frosted Memory Shard; turn the Frosted Broach in to Isolde Winterveil."
+  "wikiFix": "Add a Checklist section: Say 'I will take this shard.' and 'Find who?' to [[Isolde Winterveil]] (receive [[Frosted Memory Shard]]); say 'Who mattered?' to [[Guard Lammel]]; Give [[Frosted Memory Shard]] to [[Guard Lammel]] (receive [[Frosted Broach]]); Give [[Frosted Broach]] to [[Isolde Winterveil]] (receive [[Chapter V, Ashes in the Margins]] and [[Holiday Gift]])."
 }

@@ -5,15 +5,23 @@
 
 import { app, globalShortcut, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc'
-import { type HotkeyAction, type HotkeyPorts, isHotkeyAction, makeHotkeyBoard } from '../shared/overlayHotkey'
+import {
+  HIDE_ALL_OFF,
+  type HotkeyAction,
+  type HotkeyPorts,
+  hideAllStoredKey,
+  isHotkeyAction,
+  makeHotkeyBoard,
+  pressHideAll
+} from '../shared/overlayHotkey'
 import { logInfo } from './errorLog'
 import { toggleCursorOverlay } from './ipc/presence'
 import { recoverOverlays } from './overlayRecover'
 import { settingsStore } from './store'
-import { getOverlayWindow } from './windows'
+import { getOverlayWindow, overlaysUserHidden, setOverlaysUserHidden } from './windows'
 
 /** Where each action's key is saved, and what a press does. */
-const ACTIONS: Record<HotkeyAction, { storeKey: 'overlayRecoverHotkey' | 'cursorToggleHotkey' | 'zoneInteractHotkey'; run: () => void }> = {
+const ACTIONS: Record<HotkeyAction, { storeKey: 'overlayRecoverHotkey' | 'cursorToggleHotkey' | 'zoneInteractHotkey' | 'hideAllHotkey'; run: () => void }> = {
   recover: { storeKey: 'overlayRecoverHotkey', run: recoverOverlays },
   cursorToggle: {
     storeKey: 'cursorToggleHotkey',
@@ -30,6 +38,14 @@ const ACTIONS: Record<HotkeyAction, { storeKey: 'overlayRecoverHotkey' | 'cursor
       const w = getOverlayWindow('zoneLoot')
       if (w && !w.isDestroyed()) w.webContents.send(IPC.onZoneLootInteract)
     }
+  },
+  // Hide / show every open overlay (owner, 2026-12-10): opacity only, so which overlays are open,
+  // enabled and where they sit never changes; per session. Defaults to Shift+F10 (hideAllStoredKey).
+  hideAll: {
+    storeKey: 'hideAllHotkey',
+    run: () => {
+      pressHideAll({ hidden: overlaysUserHidden, apply: setOverlaysUserHidden })
+    }
   }
 }
 
@@ -39,16 +55,19 @@ function portsFor(action: HotkeyAction): HotkeyPorts {
   return {
     register: (accel) => globalShortcut.register(accel, run),
     unregister: (accel) => globalShortcut.unregister(accel),
-    load: () => settingsStore.get(storeKey),
+    // The hide-all key alone has a default while its store key is absent; off is saved as ''.
+    load: () => (action === 'hideAll' ? hideAllStoredKey(settingsStore.get(storeKey)) : settingsStore.get(storeKey)),
     save: (accel) => {
       settingsStore.set(storeKey, accel)
       logInfo('[everquest-companion]', `${action} hotkey: ${accel}`)
     },
-    clear: () => settingsStore.delete(storeKey)
+    clear: () => (action === 'hideAll' ? settingsStore.set(storeKey, HIDE_ALL_OFF) : settingsStore.delete(storeKey))
   }
 }
 
-const board = makeHotkeyBoard({ recover: portsFor('recover'), cursorToggle: portsFor('cursorToggle'), zoneInteract: portsFor('zoneInteract') })
+const board = makeHotkeyBoard({ recover: portsFor('recover'), cursorToggle: portsFor('cursorToggle'), zoneInteract: portsFor('zoneInteract'),
+  hideAll: portsFor('hideAll')
+})
 
 export function registerHotkeysIpc(): void {
   // The keys the player set last time, taken again at start. A key now held elsewhere stays off and

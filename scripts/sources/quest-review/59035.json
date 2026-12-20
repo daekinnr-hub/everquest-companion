@@ -1,0 +1,869 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku",
+    "sonnet"
+  ],
+  "note": "The Details lines are prose bullets with kills, loots and hand-ins in sentences; the parser kept them all as 'other' (and lost Fish Oil/Beetle Leg loot). Page says Ulkath in the Details and Urkath Greyface in the checklist; the page's own spelling is kept.",
+  "override": {
+    "handIns": [
+      {
+        "item": "Emissary Head"
+      },
+      {
+        "item": "Razortooth's remains"
+      },
+      {
+        "count": 3,
+        "item": "Scrrrumptious Fish Meat"
+      },
+      {
+        "item": "Skunk Scent Gland"
+      },
+      {
+        "item": "Desecrated Kejaar Totem"
+      },
+      {
+        "item": "Ajrah Leaf"
+      }
+    ],
+    "steps": [
+      {
+        "id": "776d91a7",
+        "kind": "other",
+        "note": "'The Luck of Allix'",
+        "npc": "Allix",
+        "order": 0,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Allix on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "e21232cf",
+        "kind": "other",
+        "note": "'Health Potion'",
+        "npc": "Errrak Thickshank",
+        "order": 1,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Errrak Thickshank on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "0ef9fe4b",
+        "kind": "other",
+        "note": "'Razortooth'",
+        "npc": "Feren",
+        "order": 2,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Feren on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "d7d8d1a2",
+        "kind": "other",
+        "note": "'Feskr's Supplies'",
+        "npc": "Feskr Drinkmaker",
+        "order": 3,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Feskr Drinkmaker on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "fbba8f7b",
+        "kind": "other",
+        "note": "'Heretic's Toy'",
+        "npc": "Kerran tseq",
+        "order": 4,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Kerran tseq on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "36369b26",
+        "kind": "other",
+        "note": "'Fish Dinner'",
+        "npc": "Roary Fishpouncer",
+        "order": 5,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Roary Fishpouncer on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "861ae920",
+        "kind": "other",
+        "note": "'First Test of Kejaar' & 'Second Test of Kejaar'",
+        "npc": "Shazda Asad",
+        "order": 6,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Shazda Asad on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "c0a200ba",
+        "kind": "other",
+        "note": "'Fang Tooth (quest)'",
+        "npc": "Thalith Mamluk",
+        "order": 7,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Thalith Mamluk on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "c6d61b0a",
+        "kind": "other",
+        "note": "'Something is Wrrrong' & 'This Means Warrr'",
+        "npc": "The Kerran Sha`rr",
+        "order": 8,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid The Kerran Sha`rr on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "ce14b54f",
+        "kind": "other",
+        "note": "'Skunk Scent Gland (quest)'",
+        "npc": "Urkath Greyface",
+        "order": 9,
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Urkath Greyface on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "56c4eca9",
+        "kind": "kill",
+        "order": 10,
+        "part": "Task: Fang Tooth",
+        "text": "Kill 2 wharf rats",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "283a2327",
+        "kind": "kill",
+        "npc": "Fang Tooth",
+        "order": 11,
+        "part": "Task: Fang Tooth",
+        "text": "Kill Fang Tooth"
+      },
+      {
+        "id": "948d7eed",
+        "kind": "loot",
+        "order": 12,
+        "part": "Task: Fang Tooth",
+        "receives": [
+          "Sharp Tooth"
+        ],
+        "text": "Collect Sharp Tooth"
+      },
+      {
+        "id": "e4b90b1b",
+        "kind": "give",
+        "npc": "Thalith Mamluk",
+        "order": 13,
+        "part": "Details",
+        "text": "Give Thalith the Tooth"
+      },
+      {
+        "id": "a7e25169",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Backpack"
+          }
+        ],
+        "order": 14,
+        "part": "Task: Feskr's Supplies",
+        "text": "Acquire a Backpack"
+      },
+      {
+        "id": "0087e955",
+        "kind": "loot",
+        "order": 15,
+        "part": "Task: Feskr's Supplies",
+        "receives": [
+          "Kerran Fish Oil"
+        ],
+        "text": "Loot Kerran Fish Oil"
+      },
+      {
+        "id": "5cc4d3d0",
+        "kind": "loot",
+        "order": 16,
+        "part": "Task: Feskr's Supplies",
+        "receives": [
+          "Fire Beetle Leg"
+        ],
+        "text": "Loot a Fire Beetle Leg"
+      },
+      {
+        "id": "7cfc0b69",
+        "kind": "give",
+        "npc": "Feskr Drinkmaker",
+        "order": 17,
+        "part": "Details",
+        "text": "Deliver the components to Feskr Drinkmaker"
+      },
+      {
+        "id": "2041d96b",
+        "kind": "kill",
+        "npc": "Erudin Emissary",
+        "order": 18,
+        "part": "Task: First Test of Kejaar",
+        "text": "Claim the head of the Erudin Emissary",
+        "zone": "Toxxulia Forest"
+      },
+      {
+        "gives": [
+          {
+            "item": "Emissary Head"
+          }
+        ],
+        "id": "f4dfdec2",
+        "kind": "give",
+        "note": "Grants follow-up Quest (Second Test of Kejaar)",
+        "npc": "Shazda Asad",
+        "order": 19,
+        "part": "Details",
+        "text": "Deliver Emissary Head to Shazda"
+      },
+      {
+        "id": "ce23bd84",
+        "kind": "kill",
+        "npc": "Sentinel Creot",
+        "order": 20,
+        "part": "Task: Second Test of Kejaar",
+        "text": "Claim the head of Sentinel Creot",
+        "zone": "Toxxulia Forest"
+      },
+      {
+        "id": "5e11df9f",
+        "kind": "give",
+        "npc": "Shazda Asad",
+        "order": 21,
+        "part": "Details",
+        "text": "Deliver the head of Sentinel Creot to Shazda"
+      },
+      {
+        "id": "441d3704",
+        "kind": "loot",
+        "order": 22,
+        "part": "Task: Fish Dinner",
+        "receives": [
+          "Raw Darkwater Piranha"
+        ],
+        "text": "Collect Raw Darkwater Piranha"
+      },
+      {
+        "id": "a452353b",
+        "kind": "give",
+        "npc": "Roary Fishpouncer",
+        "order": 23,
+        "part": "Details",
+        "text": "Deliver the piranha meat to Roary"
+      },
+      {
+        "id": "4328ab46",
+        "kind": "loot",
+        "order": 24,
+        "part": "Task: Health Potion",
+        "receives": [
+          "Tiger Skin"
+        ],
+        "text": "Collect Tiger Skin"
+      },
+      {
+        "id": "9287815d",
+        "kind": "loot",
+        "order": 25,
+        "part": "Task: Health Potion",
+        "receives": [
+          "Odd Kobold Paw"
+        ],
+        "text": "Collect Odd Kobold Paw"
+      },
+      {
+        "id": "1b95f092",
+        "kind": "loot",
+        "order": 26,
+        "part": "Task: Health Potion",
+        "receives": [
+          "Snake Fang"
+        ],
+        "text": "Collect Snake Fang"
+      },
+      {
+        "id": "17b2f377",
+        "kind": "give",
+        "npc": "Errrak Thickshank",
+        "order": 27,
+        "part": "Details",
+        "text": "Deliver the ingredients to Errrak"
+      },
+      {
+        "id": "7bc4b0da",
+        "kind": "kill",
+        "order": 28,
+        "part": "Task: Heretic's Toy",
+        "text": "Smash a heretic's pet and gather up the remains"
+      },
+      {
+        "id": "557ac06f",
+        "kind": "give",
+        "npc": "Kerran tseq",
+        "order": 29,
+        "part": "Task: Heretic's Toy",
+        "text": "Deliver the heretic's toy to the kerran tseq"
+      },
+      {
+        "id": "9f104382",
+        "kind": "kill",
+        "note": "the meanest fish in Kerra Isle",
+        "npc": "Razortooth",
+        "order": 30,
+        "part": "Details",
+        "text": "Kill Razortooth, the meanest fish in Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "2c149da0",
+        "kind": "loot",
+        "order": 31,
+        "part": "Task: Razortooth",
+        "receives": [
+          "Razortooth's remains"
+        ],
+        "text": "Collect Razortooth's remains"
+      },
+      {
+        "id": "a808c273",
+        "kind": "get",
+        "needs": [
+          {
+            "count": 3,
+            "item": "Scrrrumptious Fish Meat"
+          }
+        ],
+        "order": 32,
+        "part": "Task: Razortooth",
+        "text": "Collect Scrrrumptious Fish Meat"
+      },
+      {
+        "gives": [
+          {
+            "item": "Razortooth's remains"
+          },
+          {
+            "count": 3,
+            "item": "Scrrrumptious Fish Meat"
+          }
+        ],
+        "id": "bf548ba2",
+        "kind": "give",
+        "npc": "Feren",
+        "order": 33,
+        "part": "Details",
+        "text": "Deliver the remains of Razortooth, along with 3 Scrrrumptious Fish Meat, to Feren in Kerra Isle.",
+        "zone": "Kerra Isle"
+      },
+      {
+        "id": "2cd0b4be",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Skunk Scent Gland"
+          }
+        ],
+        "note": "Many of these creatures can be found in Toxxulia Forest",
+        "order": 34,
+        "part": "Task: Skunk Scent Gland",
+        "text": "Acquire a Skunk Scent Gland"
+      },
+      {
+        "gives": [
+          {
+            "item": "Skunk Scent Gland"
+          }
+        ],
+        "id": "b9e2b6a1",
+        "kind": "give",
+        "npc": "Ulkath",
+        "order": 35,
+        "part": "Task: Skunk Scent Gland",
+        "text": "Deliver gland to Ulkath"
+      },
+      {
+        "id": "97b540ed",
+        "kind": "other",
+        "order": 36,
+        "role": "action",
+        "text": "Aid Allix on Kerra Isle: 'The Luck of Allix'"
+      },
+      {
+        "gives": [
+          {
+            "item": "Desecrated Kejaar Totem"
+          }
+        ],
+        "id": "34b4d226",
+        "kind": "give",
+        "note": "Grants follow-up Quest (This Means Warrr)",
+        "npc": "The Kerran Sha`rr",
+        "order": 37,
+        "part": "Details",
+        "text": "Deliver the Desecrated Kejaar Totem to The Kerran Sha`rr"
+      },
+      {
+        "id": "53628984",
+        "kind": "kill",
+        "note": "and collect their orders",
+        "order": 38,
+        "part": "Task: This Means Warrr",
+        "receives": [
+          "Heretics orders"
+        ],
+        "text": "Slay one of the Heretics at the Tiger Training Pits"
+      },
+      {
+        "id": "fe8d1cbd",
+        "kind": "talk",
+        "npc": "The Kerran Sha`rr",
+        "order": 39,
+        "part": "Task: This Means Warrr",
+        "text": "Show the Heretics orders to The Kerran Sha`rr"
+      },
+      {
+        "id": "b75c705a",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Ajrah Leaf"
+          }
+        ],
+        "order": 40,
+        "part": "Details",
+        "text": "Collect 1 Ajrah Leaf(s)"
+      },
+      {
+        "gives": [
+          {
+            "item": "Ajrah Leaf"
+          }
+        ],
+        "id": "1a4b6f56",
+        "kind": "give",
+        "npc": "Allix",
+        "order": 41,
+        "part": "Details",
+        "text": "Deliver the Ajrah Leaf to Allix"
+      }
+    ]
+  },
+  "page": "Aid the Kerrans of Kerra Isle",
+  "pageRev": 169147,
+  "pageid": 59035,
+  "reading": {
+    "factionGates": [],
+    "handIns": [
+      {
+        "item": "Emissary Head"
+      },
+      {
+        "item": "Razortooth's remains"
+      },
+      {
+        "count": 3,
+        "item": "Scrrrumptious Fish Meat"
+      },
+      {
+        "item": "Skunk Scent Gland"
+      },
+      {
+        "item": "Desecrated Kejaar Totem"
+      },
+      {
+        "item": "Ajrah Leaf"
+      }
+    ],
+    "page": "Aid the Kerrans of Kerra Isle",
+    "pageRev": 169147,
+    "prereqQuests": [],
+    "problems": [
+      "Hand-in lines name no item: Give Thalith the Tooth (Sharp Tooth), Deliver the components to Feskr (Kerran Fish Oil, Fire Beetle Leg), Deliver the piranha meat to Roary, Deliver the ingredients to Errrak (Tiger Skin, Odd Kobold Paw, Snake Fang), Deliver the heretic's toy, Deliver the head of Sentinel Creot.",
+      "Deliver gland to Ulkath: the NPC is not linked; the checklist names Urkath Greyface, so this is probably the same NPC.",
+      "Claim the head of the Erudin Emissary: no drop line; Emissary Head is named only in the delivery step.",
+      "Show the Heretics orders is a show, not a hand-in; read as a talk step.",
+      "Task header 'Somethng is Wrrrong' differs from the checklist link 'Something is Wrrrong'.",
+      "Zone is 'Kerra Isle' in the text and 'Kerra Island' as the linked start zone.",
+      "Kill and collect lines for Fang Tooth, Health Potion and Razortooth sit under separate lines; the kill-loot link between them is not stated."
+    ],
+    "steps": [
+      {
+        "kind": "other",
+        "note": "'The Luck of Allix'",
+        "npc": "Allix",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Allix on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Health Potion'",
+        "npc": "Errrak Thickshank",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Errrak Thickshank on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Razortooth'",
+        "npc": "Feren",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Feren on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Feskr's Supplies'",
+        "npc": "Feskr Drinkmaker",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Feskr Drinkmaker on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Heretic's Toy'",
+        "npc": "Kerran tseq",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Kerran tseq on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Fish Dinner'",
+        "npc": "Roary Fishpouncer",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Roary Fishpouncer on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'First Test of Kejaar' & 'Second Test of Kejaar'",
+        "npc": "Shazda Asad",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Shazda Asad on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Fang Tooth (quest)'",
+        "npc": "Thalith Mamluk",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Thalith Mamluk on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Something is Wrrrong' & 'This Means Warrr'",
+        "npc": "The Kerran Sha`rr",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid The Kerran Sha`rr on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "other",
+        "note": "'Skunk Scent Gland (quest)'",
+        "npc": "Urkath Greyface",
+        "part": "Sub-Quests to Complete",
+        "text": "Aid Urkath Greyface on Kerra Isle",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "kill",
+        "part": "Task: Fang Tooth",
+        "text": "Kill 2 wharf rats",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "kill",
+        "npc": "Fang Tooth",
+        "part": "Task: Fang Tooth",
+        "text": "Kill Fang Tooth"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Fang Tooth",
+        "receives": [
+          "Sharp Tooth"
+        ],
+        "text": "Collect Sharp Tooth"
+      },
+      {
+        "kind": "give",
+        "npc": "Thalith Mamluk",
+        "part": "Task: Fang Tooth",
+        "text": "Give Thalith the Tooth"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Backpack"
+          }
+        ],
+        "part": "Task: Feskr's Supplies",
+        "text": "Acquire a Backpack"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Feskr's Supplies",
+        "receives": [
+          "Kerran Fish Oil"
+        ],
+        "text": "Loot Kerran Fish Oil"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Feskr's Supplies",
+        "receives": [
+          "Fire Beetle Leg"
+        ],
+        "text": "Loot a Fire Beetle Leg"
+      },
+      {
+        "kind": "give",
+        "npc": "Feskr Drinkmaker",
+        "part": "Task: Feskr's Supplies",
+        "text": "Deliver the components to Feskr Drinkmaker"
+      },
+      {
+        "kind": "kill",
+        "npc": "Erudin Emissary",
+        "part": "Task: First Test of Kejaar",
+        "text": "Claim the head of the Erudin Emissary",
+        "zone": "Toxxulia Forest"
+      },
+      {
+        "gives": [
+          {
+            "item": "Emissary Head"
+          }
+        ],
+        "kind": "give",
+        "note": "Grants follow-up Quest (Second Test of Kejaar)",
+        "npc": "Shazda Asad",
+        "part": "Task: First Test of Kejaar",
+        "text": "Deliver Emissary Head to Shazda"
+      },
+      {
+        "kind": "kill",
+        "npc": "Sentinel Creot",
+        "part": "Task: Second Test of Kejaar",
+        "text": "Claim the head of Sentinel Creot",
+        "zone": "Toxxulia Forest"
+      },
+      {
+        "kind": "give",
+        "npc": "Shazda Asad",
+        "part": "Task: Second Test of Kejaar",
+        "text": "Deliver the head of Sentinel Creot to Shazda"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Fish Dinner",
+        "receives": [
+          "Raw Darkwater Piranha"
+        ],
+        "text": "Collect Raw Darkwater Piranha"
+      },
+      {
+        "kind": "give",
+        "npc": "Roary Fishpouncer",
+        "part": "Task: Fish Dinner",
+        "text": "Deliver the piranha meat to Roary"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Health Potion",
+        "receives": [
+          "Tiger Skin"
+        ],
+        "text": "Collect Tiger Skin"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Health Potion",
+        "receives": [
+          "Odd Kobold Paw"
+        ],
+        "text": "Collect Odd Kobold Paw"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Health Potion",
+        "receives": [
+          "Snake Fang"
+        ],
+        "text": "Collect Snake Fang"
+      },
+      {
+        "kind": "give",
+        "npc": "Errrak Thickshank",
+        "part": "Task: Health Potion",
+        "text": "Deliver the ingredients to Errrak"
+      },
+      {
+        "kind": "kill",
+        "part": "Task: Heretic's Toy",
+        "text": "Smash a heretic's pet and gather up the remains"
+      },
+      {
+        "kind": "give",
+        "npc": "Kerran tseq",
+        "part": "Task: Heretic's Toy",
+        "text": "Deliver the heretic's toy to the kerran tseq"
+      },
+      {
+        "kind": "kill",
+        "note": "the meanest fish in Kerra Isle",
+        "npc": "Razortooth",
+        "part": "Task: Razortooth",
+        "text": "Kill Razortooth",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "loot",
+        "part": "Task: Razortooth",
+        "receives": [
+          "Razortooth's remains"
+        ],
+        "text": "Collect Razortooth's remains"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "count": 3,
+            "item": "Scrrrumptious Fish Meat"
+          }
+        ],
+        "part": "Task: Razortooth",
+        "text": "Collect Scrrrumptious Fish Meat"
+      },
+      {
+        "gives": [
+          {
+            "item": "Razortooth's remains"
+          },
+          {
+            "count": 3,
+            "item": "Scrrrumptious Fish Meat"
+          }
+        ],
+        "kind": "give",
+        "npc": "Feren",
+        "part": "Task: Razortooth",
+        "text": "Deliver the remains of Razortooth and the fish meat to Feren",
+        "zone": "Kerra Isle"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Skunk Scent Gland"
+          }
+        ],
+        "note": "Many of these creatures can be found in Toxxulia Forest",
+        "part": "Task: Skunk Scent Gland",
+        "text": "Acquire a Skunk Scent Gland"
+      },
+      {
+        "gives": [
+          {
+            "item": "Skunk Scent Gland"
+          }
+        ],
+        "kind": "give",
+        "npc": "Ulkath",
+        "part": "Task: Skunk Scent Gland",
+        "text": "Deliver gland to Ulkath"
+      },
+      {
+        "kind": "other",
+        "part": "Task: Somethng is Wrrrong",
+        "role": "action",
+        "text": "Search the north side of the island for clues"
+      },
+      {
+        "gives": [
+          {
+            "item": "Desecrated Kejaar Totem"
+          }
+        ],
+        "kind": "give",
+        "note": "Grants follow-up Quest (This Means Warrr)",
+        "npc": "The Kerran Sha`rr",
+        "part": "Task: Somethng is Wrrrong",
+        "text": "Deliver the Desecrated Kejaar Totem to The Kerran Sha`rr"
+      },
+      {
+        "kind": "kill",
+        "note": "and collect their orders",
+        "part": "Task: This Means Warrr",
+        "receives": [
+          "Heretics orders"
+        ],
+        "text": "Slay one of the Heretics at the Tiger Training Pits"
+      },
+      {
+        "kind": "talk",
+        "npc": "The Kerran Sha`rr",
+        "part": "Task: This Means Warrr",
+        "text": "Show the Heretics orders to The Kerran Sha`rr"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Ajrah Leaf"
+          }
+        ],
+        "part": "Task: The Luck of Allix",
+        "text": "Collect Ajrah Leaf"
+      },
+      {
+        "gives": [
+          {
+            "item": "Ajrah Leaf"
+          }
+        ],
+        "kind": "give",
+        "npc": "Allix",
+        "part": "Task: The Luck of Allix",
+        "text": "Deliver the Ajrah Leaf to Allix"
+      }
+    ],
+    "wikiFix": "Link Ulkath to [[Urkath Greyface]] and name the item in each hand-in line (for example 'Deliver the Sharp Tooth to Thalith Mamluk')."
+  },
+  "reason": "prose",
+  "reviewedAt": "2026-12-18",
+  "ruled": [
+    "steps: drops the rule step loot (\"Loot Kerran Fish Oil\")",
+    "steps: drops the rule step loot (\"Loot a Fire Beetle Leg\")"
+  ],
+  "rulesHash": "1030bd472fd3",
+  "signals": [
+    "proseSteps",
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": [
+      "item \"Kerran Fish Oil\": not in our data",
+      "item \"Razortooth's remains\": not in our data",
+      "item \"Heretics orders\": not in our data",
+      "npc \"Ulkath\": not in our data"
+    ]
+  },
+  "verdict": "override",
+  "wikiFix": "Link Ulkath to [[Urkath Greyface]], name the item in each hand-in line (e.g. 'Deliver the Sharp Tooth to [[Thalith Mamluk]]'), and fix the 'Somethng is Wrrrong' header."
+}

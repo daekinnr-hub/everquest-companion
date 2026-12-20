@@ -7,8 +7,12 @@
 //! Every optional field is omitted when absent, never written as `null`: the published shape came
 //! through `JSON.stringify`, which drops a key whose value is `undefined`. `zone` is the module's
 //! own state (the last zone line seen) and is absent for rows folded before the scan reached one.
+//! `place` and `stay` say whether that zone line was the open world, a private instance or a raid
+//! instance, and which stay (`loot_place.rs`); absent with `zone`.
 
+use super::loot_place::PlaceTrack;
 use crate::event::{Event, Kind};
+use crate::message_overlay::message_text_of;
 use crate::EqModule;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -27,6 +31,12 @@ pub struct LootRow {
     count: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     created: Option<String>,
+    /// `open`, `instance` or `raid` (`loot_place.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::persist::static_str_opt")]
+    place: Option<crate::persist::Static>,
+    /// The zone line's time that place began at: an instance's is its crawl run's `startTs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stay: Option<i64>,
 }
 
 /// Read-only accessors, for the view layer and nothing else.
@@ -73,12 +83,19 @@ impl LootRow {
     pub fn created(&self) -> Option<&str> {
         self.created.as_deref()
     }
+    /// `open`, `instance` or `raid`: where the row was looted (`loot_place.rs`).
+    #[must_use]
+    pub fn place(&self) -> Option<&str> {
+        self.place
+    }
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct LootModule {
     loot: Vec<LootRow>,
     zone: Option<String>,
+    /// Open world, private instance or raid instance, for the next row. World state, as `zone` is.
+    place: PlaceTrack,
     seq: i64,
     /// How a reader knows the ledger moved, without reading it. Bumped on every push and clear, and
     /// absent from `snapshot()`, so nothing published can see it.
@@ -95,6 +112,14 @@ pub struct LootModule {
 impl LootModule {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// `me` is the log's character name: only your own removal from an instance ends it (`loot_place.rs`).
+    pub fn with_me(me: Option<&str>) -> Self {
+        LootModule {
+            place: PlaceTrack::new(me),
+            ..Self::default()
+        }
     }
 
     /// The ledger, oldest first — the order the rows were folded in. See [`LootRow`]'s accessors.
@@ -120,6 +145,7 @@ impl EqModule for LootModule {
     fn reset(&mut self) {
         self.loot.clear();
         self.zone = None;
+        self.place.clear();
         self.seq = 0;
         self.revision += 1;
         self.announce.reset();
@@ -137,8 +163,24 @@ impl EqModule for LootModule {
             }
             // Not a change to published state: `zone` is the label the NEXT row will carry, and
             // `snapshot()` publishes `self.loot` alone.
-            Kind::Zone => self.zone = ev.str("zone").map(str::to_string),
+            Kind::Zone => {
+                self.zone = ev.str("zone").map(str::to_string);
+                self.place.on_zone(ev.ts(), ev.str("zone").unwrap_or_default());
+            }
+            Kind::InstanceCreate => {
+                self.place
+                    .on_create(ev.ts(), ev.str("zone").unwrap_or_default(), ev.int("instance"));
+            }
+            Kind::SessionStart => self.place.on_login(),
+            Kind::CastBegin | Kind::OtherCastBegin => {
+                self.place.on_cast(ev.ts(), ev.str("spell").unwrap_or_default());
+            }
+            Kind::CrawlDone => self.place.on_done(),
+            Kind::Unknown | Kind::SelfWho => {
+                self.place.on_line(ev.ts(), message_text_of(ev.raw()));
+            }
             Kind::Loot => {
+                let here = self.place.here().filter(|_| self.zone.is_some());
                 self.loot.push(LootRow {
                     ts: ev.ts(),
                     item: ev.str("item").unwrap_or_default().to_string(),
@@ -147,6 +189,8 @@ impl EqModule for LootModule {
                     disposition: ev.str("disposition").map(str::to_string),
                     count: ev.int("count"),
                     created: ev.str("created").map(str::to_string),
+                    place: here.map(|h| h.place),
+                    stay: here.map(|h| h.stay),
                 });
                 self.revision += 1;
                 self.announce.changed(self.seq);

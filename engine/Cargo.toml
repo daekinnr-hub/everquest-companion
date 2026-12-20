@@ -37,3 +37,17 @@ serde_json = "1"
 # worktree. For full debug info on one run: CARGO_PROFILE_DEV_DEBUG=true cargo test ...
 [profile.dev]
 debug = "line-tables-only"
+
+# `cargo test` only (2026-12-14, audit 2026-12-14-test-efficiency section 5): the cargo lane is
+# test RUN time in an unoptimised build, not compile. Our crates at opt-level 1, dependencies at
+# 2 (sccache keeps them). `cargo build` (dev) and every release build (`npm run dev`, the e2e
+# engine, the installer, CI's budget step) are untouched. Assertions and overflow checks stay on:
+# the tests rely on them, and `engined/tests/budget.rs` judges a number only when
+# `debug_assertions` is off.
+[profile.test]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package."*"]
+opt-level = 2

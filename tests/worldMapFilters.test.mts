@@ -6,7 +6,9 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_WORLD_FILTER, aroundLevel, filterWorld, goodToLevel, levelEnd, readWorldFilter, worldBandsByStem, worldFilterCount, worldFilterOn, worldKindsPresent, worldZoneKinds, type FilterCtx, type WorldFilter } from '../src/shared/worldMap/filters'
+import { eraView, zoneHiddenHere } from '../src/shared/eraView'
+import type { ExpansionId } from '../src/shared/expansions'
+import { NO_WORLD_FILTER, aroundLevel, filterWorld, goodToLevel, levelEnd, readWorldFilter, worldBandsByStem, worldFilterCount, worldFilterOn, worldKindsPresent, worldZoneTypes, type FilterCtx, type WorldFilter } from '../src/shared/worldMap/filters'
 import type { LevelHere } from '../src/shared/worldMap/layers'
 import { zoneTypeOf } from '../src/shared/worldMap/net'
 import { worldPorts } from '../src/shared/worldMap/ports'
@@ -103,9 +105,9 @@ test('level range: zones whose typical band meets it; unknown zones and zoneless
 
 test('the badge counts the popover`s filters; the search shows itself; quest filters count only with Plan quests on', () => {
   assert.equal(worldFilterCount(NO_WORLD_FILTER, ['QA'], true), 0)
-  const all: WorldFilter = { ...NO_WORLD_FILTER, q: 'x', ready: true, kinds: ['kill'], quests: ['QA'], lo: 5, hi: null, types: ['city'], eras: ['classic'], wish: true, good: true, ports: ['druid'] }
-  assert.equal(worldFilterCount(all, ['QA'], true), 9)
-  assert.equal(worldFilterCount(all, ['QA'], false), 6, 'Plan quests off: the zone filters only')
+  const all: WorldFilter = { ...NO_WORLD_FILTER, q: 'x', ready: true, kinds: ['kill'], quests: ['QA'], lo: 5, hi: null, types: ['city'], wish: true, good: true, ports: ['druid'] }
+  assert.equal(worldFilterCount(all, ['QA'], true), 8)
+  assert.equal(worldFilterCount(all, ['QA'], false), 5, 'Plan quests off: the zone filters only')
   assert.equal(worldFilterCount({ ...NO_WORLD_FILTER, quests: ['Gone'] }, ['QA'], true), 0)
   assert.equal(worldFilterOn({ ...NO_WORLD_FILTER, q: '  ' }, [], true), false)
   assert.equal(worldFilterOn({ ...NO_WORLD_FILTER, q: 'x' }, [], false), true)
@@ -132,12 +134,14 @@ test('zone type: city, outdoor, dungeon, plane from the map`s own marks; steps i
   assert.deepEqual(keys({ types: ['city', 'dungeon'] }), ['give', 'anywhere'])
 })
 
-test('expansion: only zones of the eras picked', () => {
-  const r = run({ eras: ['kunark'] })
-  assert.ok(!r.dim.has('sebilis'))
-  assert.ok(r.dim.has('befallen') && r.dim.has('qeynos'))
-  assert.deepEqual(r.steps.map((s) => s.key), ['anywhere'])
-  assert.deepEqual(worldZoneKinds(ZONES), { types: ['city', 'outdoor', 'dungeon'], eras: ['classic', 'kunark'] })
+test("the Maps tab's Era chip: a zone of a release it leaves out is set aside, and its steps with it", () => {
+  const only = (off: ExpansionId[]): { leftOut: (zone: string) => boolean } => ({ leftOut: (zone) => zoneHiddenHere(zone, eraView(false, off)) })
+  assert.deepEqual([...run({}, { ...CTX, ...only(['kunark']) }).dim], ['sebilis'])
+  const kunark = run({}, { ...CTX, ...only(['classic', 'nektropos']) })
+  assert.ok(!kunark.dim.has('sebilis'))
+  assert.ok(kunark.dim.has('befallen') && kunark.dim.has('qeynos'))
+  assert.deepEqual(kunark.steps.map((s) => s.key), ['anywhere'])
+  assert.deepEqual(worldZoneTypes(ZONES), ['city', 'outdoor', 'dungeon'])
 })
 
 test('on my wish list: only zones where a wished item drops', () => {
@@ -201,7 +205,7 @@ test('read back: junk is off; unknown kinds drop; levels clamp; remembered with 
   assert.deepEqual(readWorldFilter(null), NO_WORLD_FILTER)
   assert.deepEqual(readWorldFilter('x'), NO_WORLD_FILTER)
   const f = readWorldFilter({ q: 'gnoll', kinds: ['kill', 'fly', 'kill'], ready: 'yes', quests: ['QA', 3], lo: -4, hi: 120.6, types: ['city', 'moon', 'city'], eras: ['kunark', 'luclin'], wish: true, good: 1, ports: ['wizard', 'cleric'] })
-  assert.deepEqual(f, { q: 'gnoll', kinds: ['kill'], ready: false, quests: ['QA'], lo: 1, hi: 70, types: ['city'], eras: ['kunark'], wish: true, good: false, ports: ['wizard'] })
+  assert.deepEqual(f, { q: 'gnoll', kinds: ['kill'], ready: false, quests: ['QA'], lo: 1, hi: 70, types: ['city'], wish: true, good: false, ports: ['wizard'] })
   assert.deepEqual(readWorldViewPrefs(null).filter, NO_WORLD_FILTER)
   assert.deepEqual(readWorldViewPrefs(JSON.stringify({ style: 'ink', filter: { ready: true } })).filter, { ...NO_WORLD_FILTER, ready: true })
 })

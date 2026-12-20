@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { doneSet, keptDoneMarks, toggledDoneMarks, withDoneMarks, type GapRow } from '@shared/gaps'
-import { playerNames, type PlayerNames } from '@shared/gapPlayers'
+import { playerNames, unmarkedPlayers, type PlayerNames } from '@shared/gapPlayers'
 import { loadDoneMarks as load, loadPlayers, PLAYERS_KEY, saveDoneMarks as save } from './doneMarksStore'
 import { useOwnCharacterNames } from './useOwnCharacters'
 
@@ -58,14 +58,25 @@ export interface PlayerList {
   /** Lower-cased names the player marked as players: never a Mobs row again; `own`, the player's own characters: never a row. */
   players: PlayerNames
   mark: (name: string) => void
+  /** Takes a name back off the list: its Mobs row returns (owner, 2026-12-15: nothing is hidden without a way back). */
+  unmark: (name: string) => void
+}
+
+/** The list kept where it is read; a blocked store keeps it for this session only. */
+function savePlayers(next: readonly string[]): void {
+  try {
+    localStorage.setItem(PLAYERS_KEY, JSON.stringify(next))
+  } catch {
+    // A blocked store keeps the list for this session only.
+  }
 }
 
 /**
  * Names the player marked as players (owner, 2026-10-19: "allow them to mark it as a player and we
- * add it to the permanent player list"). Per viewer, kept until cleared; nothing drops a name.
+ * add it to the permanent player list"). Per viewer, kept until the player unmarks the name.
  */
 export function usePlayerList(): PlayerList {
-  const [names, setNames] = useState<string[]>(() => {
+  const [names, setNames] = useState<readonly string[]>(() => {
     try {
       return loadPlayers(localStorage.getItem(PLAYERS_KEY))
     } catch {
@@ -76,16 +87,21 @@ export function usePlayerList(): PlayerList {
     (name: string) =>
       setNames((cur) => {
         const next = cur.includes(name.toLowerCase()) ? cur : [...cur, name.toLowerCase()]
-        try {
-          localStorage.setItem(PLAYERS_KEY, JSON.stringify(next))
-        } catch {
-          // A blocked store keeps the list for this session only.
-        }
+        savePlayers(next)
+        return next
+      }),
+    []
+  )
+  const unmark = useCallback(
+    (name: string) =>
+      setNames((cur) => {
+        const next = unmarkedPlayers(cur, name)
+        if (next !== cur) savePlayers(next)
         return next
       }),
     []
   )
   const own = useOwnCharacterNames()
   const players = useMemo(() => playerNames(names, own), [names, own])
-  return { players, mark }
+  return { players, mark, unmark }
 }

@@ -76,6 +76,7 @@ export function MeterCrumb({
   name,
   dur,
   total,
+  tag,
   onBack,
   children
 }: {
@@ -85,6 +86,11 @@ export function MeterCrumb({
   dur: string
   /** the segment's aggregate rate; null while there is no segment to state one for. */
   total?: CrumbTotal | null
+  /** which DPS the ROWS show (`meterDpsMode.DPS_ROWS_TAG`, "Rows: Fight DPS"), never the `all`
+   *  figure beside it (that is always the fight's own rate), so a screenshot says; absent on the
+   *  heal meters, and on an UNLOCKED damage meter, whose lit Fight | Active | Both button above
+   *  (meterDpsTools.tsx) says it instead. */
+  tag?: string | null
   /** null ⇒ locked, or already at the outermost level: the row renders inert. */
   onBack: (() => void) | null
   children: ReactNode
@@ -126,6 +132,22 @@ export function MeterCrumb({
             </>
           )}
         </div>
+
+        {tag && (
+          <span
+            data-testid="overlay-dps-mode"
+            style={{
+              flexShrink: 0,
+              fontSize: 8,
+              letterSpacing: 0.5,
+              textTransform: 'uppercase',
+              color: 'rgba(255,255,255,0.4)',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {tag}
+          </span>
+        )}
 
         {total && (
           <span

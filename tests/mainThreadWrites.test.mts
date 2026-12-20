@@ -165,6 +165,12 @@ test('THE FINALS ARE WIRED WHERE THE APP ACTUALLY ENDS', () => {
   assert.match(body, /flushErrorLogSync\(\)/)
   // The error log goes LAST, so a line any step above it just wrote is in the batch.
   assert.ok(body.lastIndexOf('flushErrorLogSync()') > body.indexOf('flushStoreForQuit()'))
+  // The item and mob wiki caches' pending debounced save, before the error log, through the quit
+  // final's own scratch file (project review, 2026-12-07: a quit dropped the timer and the lookups).
+  assert.match(body, /teardownStep\('main:flushKnowledgeCaches', flushKnowledgeCaches\)/)
+  assert.ok(body.lastIndexOf('flushErrorLogSync()') > body.indexOf('flushKnowledgeCaches'))
+  const cacheFlush = read('src/main/knowledgeCache.ts')
+  assert.match(cacheFlush.slice(cacheFlush.indexOf('function flush(): void')), /writeFileDurableFinal\(dirname\(path\), path, cacheJson\(\)\)/)
   // THE OVERLAY REGISTER HAS NO APP-SIDE FINAL ANY MORE (JOS-499, boundary verdict 4). Both its
   // writers lived here — the quit-time `saveUserOverlaySync` teardown step and the 60-tick
   // `saveUserOverlay` rider on session.ts's heartbeat — and both read the register off this

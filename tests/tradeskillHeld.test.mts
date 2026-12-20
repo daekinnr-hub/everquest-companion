@@ -299,7 +299,7 @@ test('NOTHING GUESSED on a held-only route: no chance, no forecast, no long dash
     }
     for (const line of [r.basis, ...r.caveats, r.empty, routeEndText(r, 'Jewelcrafting')]) assert.doesNotMatch(line, /%|\d+ (?:combines|raises) (?:to|per)|[–—]/, line)
     // The count of combines is named for what it is: what the materials allow, not what a level takes.
-    assert.ok(r.caveats.some((c) => c.includes('cannot say whether the combines you hold materials for reach')))
+    assert.ok(r.caveats.some((c) => c.includes('Fail chance unknown, so no combine count or total is shown')))
   }
 })
 

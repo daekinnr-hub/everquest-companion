@@ -39,6 +39,15 @@ Client data, not ruling: the live game wins. Re-read after each patch (dates abo
   collection chapter %1.`, 15872 `... the collection book %1.`; 7690 (older) `Right click on this
   item to add it to a collection. Collections are achievements and can be viewed in the achievement
   window.`
+- 2026-12-08: the three completion lines are READ from this text (branch `eqstr-pet-limit-1208`),
+  unconfirmed by a log line yet: each files `Collections: <title>` in the `achievementLog` ledger
+  (`fold/src/modules/achievement_log.rs`), and the Collections tab reads a chapter done from the dump's
+  `C` OR that ledger (`shared/collections/view.ts chapterDoneOf`). Pages and books show no done state
+  on the tab yet (owner question in the 2026-12-08 patch check). The client files of 2026-12-07 give
+  pages and books achievements too (`CollectionPages.txt` ACHIEVEMENT_ID 20001101.., 48 of 64 pages;
+  books 20001006-20001007, `Collections: EverQuest` / `Collections: Rulers of Kunark`); an epic page's
+  achievement is `Collections: <class> Epic` while its title is `<class>`, and the 16 Kunark Class
+  Armor pages have none.
 - `/outputfile achievements` (the owner's file of 2026-12-02 20:17) already lists `EverQuest:
   Collections` and `Rulers of Kunark: Collections` with one line per chapter, `I` (incomplete) or `C`
   (complete). Chapter level only: no page or item state.
@@ -107,6 +116,11 @@ all).
   allows %2.` (and the Bifurcation, spells-and-abilities and combined forms); 15795 `You cannot have
   more than one charmed pet at a time.`
 - The effects are not in the client text (server side).
+- 2026-12-08: the pet-limit lines (15785, 15786, 15790-15795) and the Arte lines (15638, 15642, 15644,
+  15646) are PARSED from this text (branch `eqstr-pet-limit-1208`), unconfirmed by a log line yet:
+  `petLimit` (`reason` pets/spell/combat/charmed; the pets form's `nowHave`, `allowed`, `via`, and the
+  combined forms' `viaAllows`, `abilitiesAllow`) and `arteChange` (`arte`, none on cease). Your own
+  limit line's `allowed` is your summoned-pet cap in the engine until a stance, invocation or Arte line.
 
 What can be built before launch (plan item 18): the arte and invocation lines as stance-like state
 (the app already reads stance lines), and Triumvirate / Summoner / Unyielding as evidence of the

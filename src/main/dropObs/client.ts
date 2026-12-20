@@ -58,6 +58,9 @@ export interface ObsLimits {
   bytes: number
   eventBytes: number
   hourlyBatches: number
+  /** The optional event fields the wiki takes (`limits.optionalEventFields`): `characterName` is sent
+   *  only when it is listed (the spec). Absent or none: nothing optional is sent. */
+  optionalEventFields?: readonly string[]
 }
 
 export interface StatusReply {
@@ -149,7 +152,8 @@ function asAccount(v: unknown): Account | null {
 function asLimits(v: unknown): ObsLimits {
   const l = obj(v)
   const n = (x: unknown, d: number): number => (typeof x === 'number' && x > 0 ? x : d)
-  return { events: n(l.events, 100), bytes: n(l.bytes, 262_144), eventBytes: n(l.eventBytes, 4096), hourlyBatches: n(l.hourlyBatches, 120) }
+  const optional = Array.isArray(l.optionalEventFields) ? l.optionalEventFields.filter((x): x is string => typeof x === 'string') : []
+  return { events: n(l.events, 100), bytes: n(l.bytes, 262_144), eventBytes: n(l.eventBytes, 4096), hourlyBatches: n(l.hourlyBatches, 120), optionalEventFields: optional }
 }
 
 /** The submit receipt, or null when it is not one (the caller then treats the answer as uncertain). */

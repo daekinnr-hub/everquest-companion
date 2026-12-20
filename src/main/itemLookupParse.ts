@@ -14,14 +14,17 @@
 //   |statsblock    = the in-game item window's text, <br>-separated (flags, Slot,
 //                    Class/Race, AC/HP/attributes, SV *, WT/Size, Skill/Atk Delay/DMG,
 //                    `Effect:` / `Combat Effect:` / `Click Effect:` lines)
-//   |focus_effect  = a focus effect name, OUTSIDE the stats block ("Spell Haste II")
+//   |focus_effect  = a focus effect name, OUTSIDE the stats block ("Spell Haste II"); kept
+//                    beside any `Focus Effect:` line the block states (a duplicate name once)
 //   |relatedquests = * [[Quest Page|Label]] …   (bulleted link list)
 //   |dropsfrom     = zone heading + * [[mob]] bullets (PARSED — see the census below)
 //   |notes         = freeform prose (lore, quirks) — our one-line summary
 //   |recipes       = recipes that CONSUME this item (see shapes below)
 //   |playercrafted = how this item is itself made (see shapes below)
 //   |foraged       = * [[Zone]] bullets (PARSED — see `parseForaged`)
-//   |merchant_value, |soldby, |bookcontents,
+//   |soldby        = {{ItemWhereTable}} rows (PARSED — itemSoldByParse.ts)
+//   |merchant_value = what a merchant pays for one, hand-typed (PARSED — itemMerchantValue.ts, copper)
+//   |bookcontents,
 //   |second_image / |third_image  (present in the template; not consumed here)
 //
 // One piece of knowledge lives OUTSIDE the template: the page-top `{{Velious Era}}` banner that
@@ -173,7 +176,8 @@ import type {
   ItemDropSource,
   ItemKnowledge,
   ItemQuestUse,
-  ItemRecipeUse
+  ItemRecipeUse,
+  ItemSoldBy
 } from '../shared/types'
 import { itemBaseName, parseStatsBlock, wikiDefaultBackstab, type ItemStatBlock } from '../shared/itemStats'
 // The ONE question this parser asks the era tables: "is this a token you name?" — the guard on the
@@ -183,6 +187,9 @@ import { stripFormatChars } from '../shared/wikiTitle'
 import { isUnfilledItemBlueprint } from './itemBlueprint'
 import { itemPageMarkers } from './itemPageCategories'
 import { readCraftRecipes } from './itemCraftParse'
+import { parseSoldBy } from './itemSoldByParse'
+import { replacementFields } from './itemReplacedParse'
+import { merchantValueCopper } from './itemMerchantValue'
 import { EXCLUDED_NS, TRIVIAL_RE, bulletLines, firstLink } from './itemWikiLines'
 
 // The namespace skip list lives in the shared leaf; its readers still import it from here.
@@ -489,6 +496,18 @@ export function parseForaged(block: string): { zones: string[]; note?: string } 
   return note ? { zones, note } : { zones }
 }
 
+/** `|soldby`: the merchants the page lists (itemSoldByParse.ts); undefined when it lists none. */
+/** `|merchant_value` in copper; absent when the page states none (itemMerchantValue.ts). */
+function merchantValueField(wikitext: string): number | undefined {
+  const raw = templateField(wikitext, 'merchant_value')
+  return raw === null ? undefined : merchantValueCopper(raw)
+}
+
+function soldByField(wikitext: string): ItemSoldBy[] | undefined {
+  const rows = parseSoldBy(templateField(wikitext.replace(HTML_COMMENT_RE, ''), 'soldby') ?? '')
+  return rows.length > 0 ? rows : undefined
+}
+
 /** The forage half of the result; every field `undefined` unless the page stated it. Its category: itemPageCategories.ts. */
 function foragedFields(wikitext: string): Pick<ItemKnowledge, 'foraged' | 'foragedNote'> {
   const page = wikitext.replace(HTML_COMMENT_RE, '')
@@ -771,9 +790,12 @@ function buildStats(statsBlock: string, focusRaw: string | null): ItemStatBlock 
   // The wiki draws a rogue-usable piercer's BACKSTAB from its DMG when the page states none.
   const stats = wikiDefaultBackstab(parseStatsBlock(statsBlock))
   // `|focus_effect` lives OUTSIDE the stats block (Djarn's Amethyst Ring, Golden
-  // Efreeti Boots) but the game window shows it as just another effect line.
+  // Efreeti Boots) but the game window shows it as just another effect line. It is a focus of
+  // its own, not a fallback: Thurible of Efficacy states `Focus Effect: Improved Damage III` in
+  // its block AND `|focus_effect = Mana Preservation III`, and both are kept. Only the same
+  // focus stated twice by name is folded to one line.
   const focus = focusRaw ? cleanSummary(focusRaw) : undefined
-  if (focus && !stats.effects.some((e) => e.kind === 'focus')) {
+  if (focus && !stats.effects.some((e) => e.kind === 'focus' && e.name === focus)) {
     stats.effects.push({ kind: 'focus', name: focus })
   }
   return stats
@@ -854,6 +876,10 @@ export function parseItemWikitext(
   | 'foraged'
   | 'foragedNote'
   | 'foragedCategory' | 'ingredientCategory' | 'doesNotExist'
+  | 'soldBy'
+  | 'replaces'
+  | 'replacedBy'
+  | 'merchantValue'
 > {
   if (isUnfilledItemBlueprint(wikitext)) return { lore: false, quest: false, questUses: [], dropsFrom: [] }
   const statsBlock = templateField(wikitext, 'statsblock') ?? undefined
@@ -891,6 +917,11 @@ export function parseItemWikitext(
     ...itemPageMarkers(wikitext),
     statsBlock: statsBlock
       ? statsBlock.replace(/<br\s*\/?>/gi, '\n').replace(/[ \t]{2,}/g, ' ').trim()
-      : undefined
+      : undefined,
+    // last, so a record re-derived with it (DATA_REFRESH.md, a new field) keeps its other keys in place
+    soldBy: soldByField(wikitext),
+    // after soldBy, the newest fields last (the same re-derive rule)
+    ...replacementFields(wikitext, notesRaw),
+    merchantValue: merchantValueField(wikitext)
   }
 }

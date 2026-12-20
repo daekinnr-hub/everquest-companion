@@ -4,16 +4,20 @@
 // "need optional wiki links") and the "View <name> on wiki" text link (owner, 2026-12-05): plain links the
 // system browser opens (index.ts's window-open handler), never a request of the app's own.
 
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { Box, ButtonBase, Link, Typography, type SxProps, type Theme } from '@mui/material'
-import type { QuestItemInfo } from '@shared/quests/types'
+import type { QuestItemInfo, QuestItemSourceRow } from '@shared/quests/types'
+import { questWitnessNote, questWitnessTitle } from '@shared/quests/questDropWitness'
 import { questItemCardName, questItemShownName } from '@shared/quests/questItemCard'
 import { itemDisplayName } from '@shared/itemDisplayName'
 import { QUEST_ITEM_TAG_LABEL, questItemTags, type QuestItemTag } from '@shared/quests/questItemTags'
 import { wikiPageUrl } from '@shared/wiki'
 import { viewOnWikiLabel } from '@shared/quests/questWikiPage'
+import { questZoneList, type QuestZoneNames } from '@shared/quests/questZoneWords'
 import { CellLink } from '../../lib/CellLink'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
 import { QuestItemCard } from './QuestItemText'
+import { ZoneRoutesTooltip } from '../maps/TravelRoutes'
 
 export type MiniTone = 'epic' | 'lock' | 'plain'
 
@@ -159,6 +163,8 @@ export interface QuestItemButtonProps {
   /** an earlier step of the quest on screen hands the player this item */
   fromThisQuest?: boolean
   onOpen: (name: string) => void
+  /** false: no source tags after the name (a list that says where the player's own copies are) */
+  tags?: boolean
   /** draw the item's wiki door beside the button: a quiet ↗, or the "No source data" chip as the link */
   wiki?: boolean
 }
@@ -179,13 +185,14 @@ export function QuestItemButton(p: QuestItemButtonProps): JSX.Element {
   )
 }
 
-function ItemButton({ name, count, info, fromThisQuest = false, onOpen, hide }: QuestItemButtonProps & { hide?: QuestItemTag }): JSX.Element {
+function ItemButton({ name, count, info, fromThisQuest = false, onOpen, hide, tags = true }: QuestItemButtonProps & { hide?: QuestItemTag }): JSX.Element {
   return (
     <ButtonBase
       onClick={() => onOpen(name)}
       data-testid="quests-item"
       sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mr: 0.75, my: 0.25, textAlign: 'left', justifyContent: 'flex-start', borderRadius: 0.5, '&:hover .qname': { textDecoration: 'underline' } }}
     >
+      <ItemIcon name={questItemCardName(name, info)} size={ITEM_ICON_DENSE_PX} />
       <QuestItemCard item={name} info={info}>
         <Typography component="span" variant="body2" className="qname">
           {itemDisplayName(questItemShownName(name, info), count)}
@@ -196,7 +203,7 @@ function ItemButton({ name, count, info, fromThisQuest = false, onOpen, hide }: 
           ×{count}
         </Typography>
       )}
-      {questItemTags(info, fromThisQuest)
+      {(tags ? questItemTags(info, fromThisQuest) : [])
         .filter((t) => t !== hide)
         .map((t) => (
           <ItemTag key={t} tag={t} />
@@ -206,9 +213,62 @@ function ItemButton({ name, count, info, fromThisQuest = false, onOpen, hide }: 
 }
 
 /** A name that opens something (an NPC, a zone, a quest); plain text when there is nothing to open. */
+/** " · listed only on the item page": a dropper only one wiki page names (questDropWitness.ts), its tooltip saying what
+ *  disagrees. Nothing for a confirmed or an unchallenged row. */
+export function WitnessNote({ row }: { row: Pick<QuestItemSourceRow, 'witness'> }): JSX.Element | null {
+  const note = questWitnessNote(row)
+  if (note === undefined) return null
+  return (
+    <Box component="span" data-testid="quest-source-witness" title={questWitnessTitle(row)} sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+      {` · ${note}`}
+    </Box>
+  )
+}
+
 export function NameLink({ text, onOpen }: { text: string; onOpen?: () => void }): JSX.Element {
   if (onOpen === undefined) return <>{text}</>
   return <CellLink text={text} onOpen={onOpen} />
+}
+
+/** A zone's name, as NameLink, with the "How to get there" card on hover: the top routes into the zone from the Maps
+ *  tab's Closest port search (owner, 2026-12-08: "somehow put it on the quests page ... when you hover over a zone name"). */
+export function ZoneNameLink({ zone, onOpen }: { zone: string; onOpen?: () => void }): JSX.Element {
+  return (
+    <ZoneRoutesTooltip zone={zone}>
+      <Box component="span" data-testid="quest-zone-name">
+        <NameLink text={zone} onOpen={onOpen} />
+      </Box>
+    </ZoneRoutesTooltip>
+  )
+}
+
+/** How many zones of several are named before "and N more", which a click opens. */
+const ZONES_LISTED = 4
+
+/** Every zone of a step or a source, each a `ZoneNameLink`: "Blackburrow, Qeynos Hills, ... and 3 more" (a click on the
+ *  count lists them all; "and more" where the data itself lists no more). */
+export function ZoneNameLinks({ at, onOpen }: { at: QuestZoneNames; onOpen: (zone: string) => void }): JSX.Element {
+  const [all, setAll] = useState(false)
+  const zones = questZoneList(at)
+  const shown = all ? zones : zones.slice(0, ZONES_LISTED)
+  const left = zones.length - shown.length
+  return (
+    <span data-testid="quest-zone-names">
+      {shown.map((z, i) => (
+        <span key={z}>
+          {i > 0 && ', '}
+          <ZoneNameLink zone={z} onOpen={() => onOpen(z)} />
+        </span>
+      ))}
+      {left > 0 && (
+        <>
+          {' and '}
+          <NameLink text={`${String(left)} more`} onOpen={() => setAll(true)} />
+        </>
+      )}
+      {left === 0 && at.zonesMore === true && ' and more'}
+    </span>
+  )
 }
 
 /** A titled card, as the quest page lays its facts out. */

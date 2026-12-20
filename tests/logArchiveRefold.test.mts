@@ -169,7 +169,7 @@ function refoldGiving(modules: Record<string, { seq: number; state: unknown }>):
   return async () => ({ ok: true, fold: { modules, foldMs: 1, events: 2 }, stageMs: 1, tables: 0 })
 }
 
-const NOW = { app: '1.0.0', engine: '1.0.0' }
+const NOW = { app: '1.0.0', engine: '1.0.0', rereadEpoch: 3 }
 
 const REFOLDED = {
   kills: { seq: 2, state: { mobs: { 'a gnoll': { count: 1 } } } },
@@ -186,11 +186,11 @@ test('refresh: an older segment gains the event kind its build did not read', as
   assert.deepEqual(back.modules.loot.state, [{ ts: 1, item: 'Rusty Dagger' }])
   assert.deepEqual(back.producedBy, NOW)
   assert.equal((back.modules.character.state as { character: { logPath: string } }).character.logPath, STORED_LOG)
-  assert.equal(back.extrasTriedBy, NOW.app)
-  assert.equal(back.learnedTriedBy, NOW.app)
+  assert.equal(back.extrasTriedEpoch, NOW.rereadEpoch)
+  assert.equal(back.learnedTriedEpoch, NOW.rereadEpoch)
   assert.deepEqual(
-    { ...back, modules: {}, producedBy: segment.producedBy, extrasTriedBy: undefined, learnedTriedBy: undefined },
-    { ...segment, modules: {}, extrasTriedBy: undefined, learnedTriedBy: undefined }
+    { ...back, modules: {}, producedBy: segment.producedBy, extrasTriedEpoch: undefined, learnedTriedEpoch: undefined },
+    { ...segment, modules: {}, extrasTriedEpoch: undefined, learnedTriedEpoch: undefined }
   )
   // The old file is kept beside it until the next launch, and only the swapped one is listed.
   const old = JSON.parse(readFileSync(`${segmentPath(dir, segment.id)}.old`, 'utf8')) as Segment
@@ -200,19 +200,19 @@ test('refresh: an older segment gains the event kind its build did not read', as
   assert.equal(existsSync(`${segmentPath(dir, segment.id)}.old`), false)
 })
 
-test('refresh: a respawn state without learned evidence asks once per version, even when the refresh could not add it', async () => {
+test('refresh: a respawn state without learned evidence asks once per re-read epoch, even when the refresh could not add it', async () => {
   const { dir, segment } = olderSegment()
   const respawn = (state: object) => ({ ...REFOLDED, respawn: { seq: 2, state } })
   const without = { ...segment, modules: { ...segment.modules, respawn: { seq: 1, state: { v: 4, rows: [] } } } }
   writeSegment(dir, without)
-  assert.equal(lacksLearned(without, NOW.app), true)
-  assert.equal(lacksLearned({ ...without, modules: respawn({ v: 4, rows: [], learned: [] }) }, NOW.app), false, 'the field, even empty')
-  assert.equal(lacksLearned(segment, NOW.app), false, 'no respawn module, nothing to ask for')
+  assert.equal(lacksLearned(without, NOW.rereadEpoch), true)
+  assert.equal(lacksLearned({ ...without, modules: respawn({ v: 4, rows: [], learned: [] }) }, NOW.rereadEpoch), false, 'the field, even empty')
+  assert.equal(lacksLearned(segment, NOW.rereadEpoch), false, 'no respawn module, nothing to ask for')
   // The refold still gives no `learned`: the stamp keeps the next launch from refolding it again.
   await refreshSegment(dir, segment.id, { refold: refoldGiving(respawn({ v: 4, rows: [] })), producedBy: () => NOW })
   const back = listSegments(dir).segments[0]
-  assert.equal(lacksLearned(back, NOW.app), false)
-  assert.equal(lacksLearned(back, '1.0.1'), true, 'the next version tries once more')
+  assert.equal(lacksLearned(back, NOW.rereadEpoch), false)
+  assert.equal(lacksLearned(back, NOW.rereadEpoch + 1), true, 'the next raise tries once more')
 })
 
 test('refresh: allowed for a segment this version produced, refused with no archive', async () => {

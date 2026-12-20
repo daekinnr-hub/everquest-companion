@@ -101,10 +101,11 @@ docker build -f scripts/docker/Dockerfile -t everquest-companion-installer-test 
 docker run --rm everquest-companion-installer-test
 ```
 
-## CI (`.github/workflows/build.yml`)
+## CI (`.github/workflows/community-release.yml`)
 
-- **push to `main`** → publishes a GitHub **prerelease** on the `main` update channel,
-  version stamped `<pkg>-main.<run_number>` (CI-only edit).
-- **push tag `v*`** → publishes a full GitHub **release** on the `latest` channel.
+- **push tag `community-<version>`** → checks, builds and publishes a GitHub **release**, not
+  marked Latest (docs/community/RELEASING.md). Nothing else starts a release; pushing a branch
+  runs no workflow.
+- `community-cache-seed.yml` refreshes the npm and cargo caches on `main_community` on a schedule.
 
-Both use `GITHUB_TOKEN` (no extra secrets). The app is unsigned.
+The original's `build.yml` (push to `main`, `v*` tags) and `pages.yml` were removed on 2026-12-15.

@@ -4,15 +4,8 @@
     "haiku",
     "sonnet"
   ],
-  "note": "The page shows the Di`Zok Signet of Service to the traitor (he hands it back), has the spy give the Forged Note in the same exchange, and the Report goes to the angry goblin; the parser dropped item names and steps.",
+  "note": "The checklist says 'Signet ring' while the walkthrough names it Di'Zok Signet of Service (ring #1); the talk lines, the Skargus kill and the Herald Telcha give with the Ally faction are only in prose or one long line.",
   "override": {
-    "factionGates": [
-      {
-        "faction": "Di`Zok",
-        "standing": "Ally",
-        "text": "Faction needed is ally to do final turn-in?"
-      }
-    ],
     "handIns": [
       {
         "item": "Di'Zok Signet of Service"
@@ -53,6 +46,7 @@
             "item": "Di'Zok Signet of Service"
           }
         ],
+        "note": "You will need to obtain the Di'Zok Signet of Service (ring #1) before proceeding with this quest",
         "order": 0,
         "text": "Obtain Di'Zok Signet of Service (warmly faction)"
       },
@@ -64,7 +58,7 @@
         ],
         "id": "6f80d86c",
         "kind": "give",
-        "note": "He hands it right back to you",
+        "note": "2-3 hour spawn, on the northwest wall of the dining room, /location:(0, -115)",
         "npc": "a goblin traitor",
         "order": 1,
         "text": "Give a goblin traitor your Signet ring (to receive quest text)",
@@ -78,6 +72,7 @@
         "receives": [
           "Traitor's note"
         ],
+        "say": "What evidence?",
         "text": "Speak to the Traitor to receive Traitor's note",
         "zone": "Temple of Droga"
       },
@@ -89,24 +84,33 @@
         ],
         "id": "ed3107c7",
         "kind": "give",
+        "note": "at 1880, 3600",
         "npc": "a sarnak spy",
         "order": 3,
+        "text": "Give Traitor's note to a sarnak spy (to receive quest text)",
+        "zone": "Frontier Mountains"
+      },
+      {
+        "id": "d46929c2",
+        "kind": "talk",
+        "npc": "a sarnak spy",
+        "order": 4,
         "receives": [
           "Forged Note to Courier"
         ],
-        "text": "Give Traitor's note to a sarnak spy (to receive quest text)",
+        "say": "I will get the report",
+        "text": "Speak to the Spy to receive Forged Note to Courier",
         "zone": "Frontier Mountains"
       },
       {
         "id": "e8890f1c",
         "kind": "loot",
         "note": "random drop in Nurga and Droga",
-        "order": 4,
+        "order": 5,
         "receives": [
           "Drogan Warlord's Insignia"
         ],
-        "text": "Loot Drogan Warlord's Insignia from various Drogan goblins",
-        "zone": "Temple of Droga"
+        "text": "Loot Drogan Warlord's Insignia from various Drogan goblins"
       },
       {
         "gives": [
@@ -119,8 +123,9 @@
         ],
         "id": "4e695bf1",
         "kind": "give",
+        "note": "24 hour spawn; near Cabilis at -1650, -1135 on the 2nd floor",
         "npc": "a shady goblin",
-        "order": 5,
+        "order": 6,
         "receives": [
           "Report to Skargus"
         ],
@@ -135,27 +140,46 @@
         ],
         "id": "9315db23",
         "kind": "give",
+        "note": "3 day spawn with a 10% variance; location 150, 1950",
         "npc": "an angry goblin",
-        "order": 6,
+        "order": 7,
         "text": "Give an angry goblin the Report to spawn Warlord Skargus",
         "zone": "Temple of Droga"
+      },
+      {
+        "id": "823ae028",
+        "kind": "kill",
+        "note": "level 56 SK with a 561 HT",
+        "npc": "Warlord Skargus",
+        "order": 8,
+        "part": "Checklist",
+        "text": "Kill Warlord Skargus"
       },
       {
         "id": "bd9dab53",
         "kind": "loot",
         "npc": "Warlord Skargus",
-        "order": 7,
+        "order": 9,
         "receives": [
           "Head of Skargus"
         ],
-        "text": "Loot Head of Skargus from the corpse of Skargus",
-        "zone": "Temple of Droga"
+        "text": "Loot Head of Skargus from the corpse of Skargus"
       },
       {
         "gate": {
           "faction": "Di`Zok",
           "standing": "Ally",
           "text": "Obtain Ally faction with Di`Zok"
+        },
+        "id": "6ba8cf27",
+        "kind": "faction",
+        "order": 10,
+        "text": "Obtain Ally faction with Di`Zok"
+      },
+      {
+        "gate": {
+          "standing": "Ally",
+          "text": "Once allied"
         },
         "gives": [
           {
@@ -167,9 +191,8 @@
         ],
         "id": "87f0f28a",
         "kind": "give",
-        "note": "The ring comes with 5 charges and is rechargable by giving it back to Herald Telcha",
         "npc": "Herald Telcha",
-        "order": 8,
+        "order": 11,
         "receives": [
           "Regal Band of Bathezid"
         ],
@@ -179,16 +202,10 @@
     ]
   },
   "page": "Regal Band of Bathezid Quest",
-  "pageRev": 125123,
+  "pageRev": 204813,
   "pageid": 15790,
   "reading": {
-    "factionGates": [
-      {
-        "faction": "Di`Zok",
-        "standing": "Ally",
-        "text": "Faction needed is ally to do final turn-in?"
-      }
-    ],
+    "factionGates": [],
     "handIns": [
       {
         "item": "Di'Zok Signet of Service"
@@ -210,16 +227,16 @@
       }
     ],
     "page": "Regal Band of Bathezid Quest",
-    "pageRev": 125123,
+    "pageRev": 204813,
     "prereqQuests": [],
     "problems": [
-      "The walkthrough says the Di'Zok Signet of Service (ring #1) must be obtained before this quest; no quest or source for it is named on the page.",
-      "The traitor hands the Signet ring back at once, so the first give is a show, not a hand-in; the ring is listed in handIns once, for the final turn-in.",
-      "The faction is written Di`Zok (backtick) in the checklist and Di'Zok elsewhere; each place keeps its own spelling.",
-      "The walkthrough names the reward only as 'the second ring' with a blank name; the checklist names Regal Band of Bathezid, which is used as receives.",
-      "Warsilik Woods (steps) and Warsliks Woods (infobox) are spelled differently on the page; the step keeps its spelling.",
-      "The page gives no zone for the Skargus spawn or the angry goblin; Temple of Droga is taken from the dining room and Droga lines.",
-      "The ally requirement for the final turn-in is written as a question with an archive link; read as a requirement."
+      "The ring is named 'Signet ring' in the checklist and 'Di'Zok Signet of Service' in the walkthrough; the item name is used throughout.",
+      "The link after 'You receive the second ring:' is empty; the effect line names Aegis of Bathezid, while the checklist names the reward Regal Band of Bathezid.",
+      "The Ally faction is written 'Di`Zok' here; the Di'Zok page writes 'Brood of Di`Zok'.",
+      "Whether Ally is the final turn-in requirement is a question on the page with an archive link; the Ally gate is taken from the checklist line.",
+      "The prerequisite ring has no linked quest page on this page, so prereqQuests is left empty.",
+      "The Drogan Warlord's Insignia line names Droga and Nurga as drop places; the zone is set to Temple of Droga.",
+      "The Warsilik Woods zone is written as the page writes it; the infobox writes Warsliks Woods."
     ],
     "spellings": [
       {
@@ -240,6 +257,7 @@
             "item": "Di'Zok Signet of Service"
           }
         ],
+        "note": "You will need to obtain the Di'Zok Signet of Service (ring #1) before proceeding with this quest",
         "part": "Checklist",
         "text": "Obtain Di'Zok Signet of Service"
       },
@@ -250,10 +268,10 @@
           }
         ],
         "kind": "give",
-        "note": "2-3 hour spawn, northwest wall of the dining room, /location:(0, -115)",
+        "note": "2-3 hour spawn, on the northwest wall of the dining room, /location:(0, -115)",
         "npc": "a goblin traitor",
         "part": "Checklist",
-        "text": "Give a goblin traitor your Signet ring",
+        "text": "Give a goblin traitor your Di'Zok Signet of Service",
         "zone": "Temple of Droga"
       },
       {
@@ -263,7 +281,8 @@
         "receives": [
           "Traitor's note"
         ],
-        "text": "Speak to the Traitor to receive Traitor's note",
+        "say": "What evidence?",
+        "text": "Speak to the goblin traitor to receive Traitor's note",
         "zone": "Temple of Droga"
       },
       {
@@ -286,7 +305,8 @@
         "receives": [
           "Forged Note to Courier"
         ],
-        "text": "Speak to the Spy to receive Forged Note to Courier",
+        "say": "I will get the report",
+        "text": "Speak to the sarnak spy to receive Forged Note to Courier",
         "zone": "Frontier Mountains"
       },
       {
@@ -309,7 +329,7 @@
           }
         ],
         "kind": "give",
-        "note": "24 hour spawn, near Cabilis at -1650, -1135 on the 2nd floor",
+        "note": "24 hour spawn; near Cabilis at -1650, -1135 on the 2nd floor",
         "npc": "a shady goblin",
         "part": "Checklist",
         "receives": [
@@ -325,22 +345,27 @@
           }
         ],
         "kind": "give",
-        "note": "3 day spawn with a 10% variance, location 150, 1950",
+        "note": "3 day spawn with a 10% variance; location 150, 1950",
         "npc": "an angry goblin",
         "part": "Checklist",
-        "text": "Give an angry goblin the Report",
+        "text": "Give an angry goblin the Report to spawn Warlord Skargus",
         "zone": "Temple of Droga"
       },
       {
-        "kind": "loot",
+        "kind": "kill",
         "note": "level 56 SK with a 561 HT",
+        "npc": "Warlord Skargus",
+        "part": "Checklist",
+        "text": "Kill Warlord Skargus"
+      },
+      {
+        "kind": "loot",
         "npc": "Warlord Skargus",
         "part": "Checklist",
         "receives": [
           "Head of Skargus"
         ],
-        "text": "Loot Head of Skargus from the corpse of Skargus",
-        "zone": "Temple of Droga"
+        "text": "Loot Head of Skargus from the corpse of Skargus"
       },
       {
         "gate": {
@@ -353,6 +378,10 @@
         "text": "Obtain Ally faction with Di`Zok"
       },
       {
+        "gate": {
+          "standing": "Ally",
+          "text": "Once allied"
+        },
         "gives": [
           {
             "item": "Di'Zok Signet of Service"
@@ -362,32 +391,22 @@
           }
         ],
         "kind": "give",
-        "note": "The ring comes with 5 charges and is rechargable by giving it back to Herald Telcha",
         "npc": "Herald Telcha",
         "part": "Checklist",
         "receives": [
           "Regal Band of Bathezid"
         ],
-        "text": "Give Herald Telcha your Signet ring and Skargus's head",
-        "zone": "Chardok"
-      },
-      {
-        "kind": "other",
-        "note": "He is on Di'Zok faction so he is a good way to test your faction standing",
-        "optional": true,
-        "part": "Walkthrough",
-        "role": "advice",
-        "text": "Test your faction standing on the goblin traitor"
+        "text": "Give Herald Telcha your Signet ring and Skargus's head"
       }
     ],
-    "wikiFix": "Name the reward ring in the 'You receive the second ring' line and use one spelling each for the Warsilik(s) Woods zone and the Di'Zok faction."
+    "wikiFix": "Name the faction on the Ally step as Brood of Di`Zok, and fill the empty link in 'You receive the second ring:'."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-14",
   "ruled": [
     "handIns: hand-in drops Signet Ring",
-    "steps: drops the rule step faction (\"Obtain Ally faction with Di`Zok\")",
-    "steps: step \"Give a goblin traitor your Signet ring (to receive\": gives drops Signet Ring"
+    "steps: step \"Give a goblin traitor your Signet ring (to receive\": gives drops Signet Ring",
+    "steps: step \"Obtain Ally faction with Di`Zok\": gate Ally with Di`Zok against the rules' Ally"
   ],
   "rulesHash": "b6dd38b4af40",
   "signals": [
@@ -402,5 +421,5 @@
     ]
   },
   "verdict": "override",
-  "wikiFix": "Name the ring in the traitor line (Give [[Di'Zok Signet of Service]] to [[a goblin traitor]]), add the Forged Note to the spy step, name the reward in 'You receive the second ring', and use one spelling each for Warsilik/Warslik's Woods and Di`Zok/Di'Zok."
+  "wikiFix": "Use [[Di'Zok Signet of Service]] instead of 'Signet ring' in the checklist, add a Kill [[Warlord Skargus]] line, and write the last step as: Give [[Herald Telcha]] [[Di'Zok Signet of Service]] and [[Head of Skargus]] (Ally with Brood of Di`Zok) to receive [[Regal Band of Bathezid]]."
 }

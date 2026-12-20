@@ -35,25 +35,12 @@ import {
   caughtFields,
   fingerprintFallback,
   parseExternalFrames,
-  stampedMessage,
-  type CaughtFields
+  stampedMessage
 } from '../../shared/errorReportLocation'
 
 /** The verdict for an occurrence that never reached the budget at all — see `noteError`'s two
  *  named fail-open cases. It says "write it as you always did", and never carries a notice. */
 const UNBUDGETED: BudgetVerdict = { report: true, notice: null }
-
-/**
- * What `logError` hands over. Deliberately NOT `Error`: the renderer's IPC report is a plain
- * object, `unhandledRejection` can carry anything at all, and `throw 42` is legal JavaScript.
- * Every field is read defensively and every one has an honest fallback.
- *
- * The read itself lives in `shared/errorReportLocation.ts` (`caughtFields`), because since
- * JOS-111 it also FOLLOWS NESTED ERRORS — `logError('main:preload-error', { preloadPath, error })`
- * carries a real stack one property down — and that unwrap is pure, adversarial, and worth
- * driving from a test with no Electron in the process.
- */
-export type CaughtError = CaughtFields
 
 /**
  * WHERE THIS ERROR HAPPENED, in the order that prefers the truest answer (JOS-111).

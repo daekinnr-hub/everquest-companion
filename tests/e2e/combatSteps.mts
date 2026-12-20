@@ -506,10 +506,12 @@ export async function stepMeterScope(page: Page): Promise<void> {
     note('the log left real members on the roster — the empty-state wording was not exercised')
   }
 
-  // Close the popover and put the preference back on its default, so nothing downstream inherits
-  // a narrowed meter.
+  // Escape closes it, as it closes the app's other popovers (ScopeStatus.tsx, a window key
+  // listener while it is open: focus stays on the trigger, outside the portalled popover). Until
+  // 2026-12-14 it had no Escape at all and this step closed it with its own trigger.
   await page.keyboard.press('Escape')
-  await settleGone(page, '[data-testid="roster-popover"]', { timeoutMs: 8_000 })
+  check('Escape closes the roster popover', await settleGone(page, '[data-testid="roster-popover"]', { timeoutMs: 8_000 }))
+  // …then put the preference back on its default, so nothing downstream inherits a narrowed meter.
   await setMeterScope(page, 'everyone', 'nav-combat')
   await settleCount(page, '[data-testid="combat-dashboard"]', 1, { timeoutMs: 20_000 })
   check(
@@ -564,10 +566,11 @@ export async function stepPetNeverAsked(page: Page, log: FixtureLog): Promise<vo
     timeoutMs: 10_000
   })
   check('the unbound pet gets NO row — the blind spot is accepted, not papered over', settled === 'null', settled)
-  check(
-    '…and the meter asks no question about it, on any surface',
-    (await settleCount(page, OFFER, { timeoutMs: 5_000 })) === 0
-  )
+  // The absence is read once the DOM has stopped changing, at most 5 s. It was
+  // `settleCount(page, OFFER, { timeoutMs })`, which handed the options to `min`, so it waited out
+  // the default 15 s on every run (audit 2026-12-14, row 4).
+  const offers = await settleStable(() => countOf(page, OFFER), { timeoutMs: 5_000 })
+  check('…and the meter asks no question about it, on any surface', offers === 0, `${String(offers)} offer(s)`)
   check(
     '…nor is there a question in the snapshot for a surface to render',
     !('petClaims' in (await snapshot(page))),

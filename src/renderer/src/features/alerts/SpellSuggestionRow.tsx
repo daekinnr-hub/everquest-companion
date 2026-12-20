@@ -43,6 +43,8 @@ import { formatAge } from '../../lib/formatDate'
 // the name states what the spell IS - the effect list, the cost, the duration, the rank it
 // replaces - which is the other half of "is this one worth an alert at all".
 import { SpellTooltip } from '../../lib/SpellCard'
+import { ClassLevelText, useOwnSpellLevels } from '../../lib/SpellLevelText'
+import { spellLevelWords } from '@shared/spellRankLevel'
 
 /** Everything a row needs beyond the catalog entry itself (line + loadout context). */
 export interface RowContext {
@@ -125,15 +127,16 @@ export const SUGGEST_ROW_ACTIONS_SX = {
   minWidth: 0
 } as const
 
-/** "ENC 16" — one class's entry level for this LINE. Yours is coloured; the DB fact is the same. */
-function LevelChip({ chip }: { chip: ClassLevelChip }): JSX.Element {
-  const title = `${chip.cls} learns this spell line at level ${chip.level}${chip.yours ? ' - one of your classes' : ''}`
+/** "ENC 16" — one class's entry level for this LINE. Yours is coloured; the DB fact is the same.
+ *  From Rulers of Kunark "ENC 16 (14)" when your rank of the spell lowered it (`spellRankLevel.ts`). */
+function LevelChip({ chip }: { chip: ClassLevelChip & { baseLevel?: number } }): JSX.Element {
+  const title = `${chip.cls} learns this spell line at level ${spellLevelWords(chip)}${chip.yours ? ' - one of your classes' : ''}`
   return (
     <Tooltip title={title}>
       <TagChip
         variant="outlined"
         color={chip.yours ? 'primary' : 'default'}
-        label={`${chip.cls} ${chip.level}`}
+        label={<ClassLevelText pair={chip} />}
       />
     </Tooltip>
   )
@@ -141,7 +144,8 @@ function LevelChip({ chip }: { chip: ClassLevelChip }): JSX.Element {
 
 /** The class-level chips, resolved-first, with the overflow named in a "+N" tooltip. */
 function LevelChips({ entry, resolved }: { entry: SpellCatalogEntry; resolved: ClassAbbr[] }): JSX.Element | null {
-  const chips = useMemo(() => classLevelChips(entry, resolved), [entry, resolved])
+  const listed = useMemo(() => classLevelChips(entry, resolved), [entry, resolved])
+  const chips = useOwnSpellLevels(entry.name, listed)
   if (chips.length === 0) return null
   const shown = chips.slice(0, MAX_LEVEL_CHIPS)
   const hidden = chips.slice(MAX_LEVEL_CHIPS)
@@ -151,7 +155,7 @@ function LevelChips({ entry, resolved }: { entry: SpellCatalogEntry; resolved: C
         <LevelChip key={c.cls} chip={c} />
       ))}
       {hidden.length > 0 && (
-        <Tooltip title={hidden.map((c) => `${c.cls} ${c.level}`).join(' · ')}>
+        <Tooltip title={hidden.map((c) => `${c.cls} ${spellLevelWords(c)}`).join(' · ')}>
           <TagChip variant="outlined" label={`+${hidden.length}`} />
         </Tooltip>
       )}
@@ -268,7 +272,7 @@ function SpellRow({
             <TagChip
               variant="outlined"
               color="primary"
-              label={rank.suffixed ? rank.name : 'recent'}
+              label={rank.name.toLowerCase() !== entry.name.toLowerCase() ? rank.name : 'recent'}
             />
           </Tooltip>
         )}

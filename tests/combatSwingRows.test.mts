@@ -50,7 +50,7 @@ test('a spell-only source has no physical accuracy denominator', () => {
   const actor = source(['member:spells', 'Caster', 'other'], [category('spell', 8)])
   const row = swingRow(actor)
   assert.equal(row.swings, 0)
-  assert.equal(row.hitRate, '—')
+  assert.equal(row.hitRate, '-')
   assert.equal(row.role, 'Other combatant')
 })
 

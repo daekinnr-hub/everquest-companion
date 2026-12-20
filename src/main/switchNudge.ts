@@ -27,6 +27,7 @@ import {
   type SiblingSample
 } from './log/quietSwitch'
 import { sendToMain } from './windows'
+import { ALIAS_QUIET_MS, AliasFollower, isGroupSibling } from './log/aliasFollow'
 
 /**
  * THE E2E-ONLY TIME COMPRESSION. A spec cannot wait five real minutes for a nudge, and a knob that
@@ -49,6 +50,20 @@ const pollMs = tuned('EQ_QUIET_SWITCH_POLL_MS', POLL_MS)
  * what bounds two-account alternation to one nudge per log (quietSwitch.ts's header).
  */
 const watcher = new QuietSwitchWatcher(quietMs, enteredQuietMs)
+
+/**
+ * ANOTHER NAME OF THE SAME CHARACTER (Rulers of Kunark aliases, log/aliasFollow.ts): followed
+ * silently, and never offered on the card. The follow itself is session.ts's `tailCharacter`,
+ * registered here (`setAliasFollow`) because session.ts imports this file.
+ */
+const aliasQuietMs = tuned('EQ_ALIAS_FOLLOW_MS', ALIAS_QUIET_MS)
+const aliases = new AliasFollower(aliasQuietMs)
+let followAlias: ((logPath: string) => void) | null = null
+
+/** session.ts hands over the switch an alias follow makes. */
+export function setAliasFollow(follow: (logPath: string) => void): void {
+  followAlias = follow
+}
 
 let attached: CharacterRef | null = null
 let lastLineAt = 0
@@ -131,11 +146,27 @@ function poll(): void {
   const ref = attached
   if (!ref) return
   const now = Date.now()
-  // The directory read is bought only by silence — see the header.
-  const logs = logIsQuiet(lastLineAt, now, watcher.samplingQuietMs) ? sampleLogs() : []
-  hearFromFile(ref, logs, now)
+  // The directory read is bought only by silence — see the header. A character with several names
+  // buys it sooner: the name in play is followed after ALIAS_QUIET_MS (log/aliasFollow.ts).
+  const sampleAfter = ref.aliases ? Math.min(aliasQuietMs, watcher.samplingQuietMs) : watcher.samplingQuietMs
+  const all = logIsQuiet(lastLineAt, now, sampleAfter) ? sampleLogs() : []
+  hearFromFile(ref, all, now)
+  const sibling = (log: SiblingSample): boolean => isGroupSibling(ref, log.path, parseLogName)
+  if (ref.aliases && followGroup(ref, all.filter(sibling), now)) return
+  // The card never asks about a name of the attached character's own group.
+  const logs = all.filter((log) => !sibling(log))
   const outcome = watcher.observe({ now, activeLogPath: ref.logPath, lastLineAt, logs })
   if (outcome.kind === 'nudge') offerSwitch(outcome.logPath, outcome.quietMs)
+}
+
+/** Follow the group's name in play, when one is (log/aliasFollow.ts). True when a follow was made. */
+function followGroup(ref: CharacterRef, siblings: SiblingSample[], now: number): boolean {
+  const next = aliases.observe({ now, activeLogPath: ref.logPath, lastLineAt, logs: siblings })
+  if (next === null || followAlias === null) return false
+  const to = parseLogName(next)
+  logInfo(`[everquest-companion] ${ref.name}'s log went quiet while ${to?.name ?? next}'s grew: the same character on ${ref.server}, following it (no card for a name of one character).`)
+  followAlias(next)
+  return true
 }
 
 /**

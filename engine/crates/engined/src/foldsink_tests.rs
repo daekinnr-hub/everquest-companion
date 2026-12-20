@@ -15,6 +15,7 @@ fn inputs<'a>(log: &'a Path, clock: &'a eqlog::Clock) -> SinkInputs<'a> {
         // No state directory, which is what makes these tests describe the same fold the
         // equivalence oracle describes: nothing read, nothing seeded, nothing written.
         state_dir: None,
+        key: None,
     }
 }
 
@@ -26,6 +27,7 @@ fn inputs_with_state<'a>(
 ) -> SinkInputs<'a> {
     SinkInputs {
         state_dir: Some(state_dir),
+        key: None,
         ..inputs(log, clock)
     }
 }

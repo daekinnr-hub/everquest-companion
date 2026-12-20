@@ -427,8 +427,8 @@
     "wikiFix": "Name the skull item in the Urako section, for example as a checklist line 'Give 4 [[skull item]] to Urako'."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "a2d2e66c4550",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "cf277b4d6252",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

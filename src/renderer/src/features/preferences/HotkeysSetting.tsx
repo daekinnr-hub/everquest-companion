@@ -37,6 +37,18 @@ function ZoneInteractSetting(): JSX.Element {
   )
 }
 
+/** Hide / show every overlay (owner, 2026-12-10); on by default as Shift+F10. */
+function HideAllSetting(): JSX.Element {
+  return (
+    <HotkeyField
+      action="hideAll"
+      label="Hide / show all overlays hotkey"
+      caption="Hides every open overlay; press again to show them. Bring overlays back shows them too. Default Shift+F10."
+      testid="pref-hotkey-hideAll"
+    />
+  )
+}
+
 export function hotkeysSection(): PrefSection {
   return {
     id: 'hotkeys',
@@ -60,6 +72,12 @@ export function hotkeysSection(): PrefSection {
         label: HOTKEY_LABELS.zoneInteract,
         keywords: 'hotkey shortcut key keyboard zone loot overlay interact click pinned locked',
         content: <ZoneInteractSetting />
+      },
+      {
+        id: 'hotkey-hide-all',
+        label: HOTKEY_LABELS.hideAll,
+        keywords: 'hotkey shortcut key keyboard hide show all overlays toggle shift f10',
+        content: <HideAllSetting />
       }
     ]
   }

@@ -4,7 +4,7 @@
 
 import type { LevelEvent } from './types'
 import type { ProgressionSnap } from './progressionTypes'
-import { maxCharacterLevel } from './planner/statCaps'
+import { levelCapOn } from './planner/statCaps'
 
 /** Index of the last value <= t in an ascending array, or -1. */
 export function lastAtOrBefore(xs: readonly number[], t: number): number {
@@ -33,7 +33,7 @@ export interface LevelSpan {
  * The split of a stretch between two dings that are not one level apart (a loadout swap or a
  * reincarnation): a reincarnation in it, else, from the cap, the latest of the three moments below,
  * else (below the cap) `swapBetween`; null when nothing says when the level changed. The cap is the
- * one on the day of the stretch's starting ding (50, 55 from Rulers of Kunark: `maxCharacterLevel`).
+ * one on the day of the stretch's starting ding (50, 55 from Rulers of Kunark: `levelCapOn`).
  *
  * A LOADOUT SWAP PRINTS NOTHING (owner's log, 2026-11-25: dings 10 then 2 in New Sebilis, no line
  * between), and THE CAP CAN STATE A PERCENT: on 2026-11-22 the owner dinged 50, farmed The Plane of
@@ -50,7 +50,7 @@ export interface LevelSpan {
 function splitAt(o: { t0: number; t1: number; from: number; reinc: readonly number[]; snap: ProgressionSnap }): number | null {
   const r = [...o.reinc].reverse().find((t) => t > o.t0 && t < o.t1)
   if (r !== undefined) return r
-  if (o.from < maxCharacterLevel(new Date(o.t0))) return swapBetween(o)
+  if (o.from < levelCapOn(o.t0)) return swapBetween(o)
   const { expTs, offlineEnd } = o.snap
   const stated = statedOf(o.snap)
   const lo = lastAtOrBefore(expTs, o.t0) + 1
@@ -177,7 +177,7 @@ function percentShift(stated: (i: number) => number, lo: number, hi: number, ran
  * above the day's cap.
  */
 function swapUpAt(o: { t0: number; t1: number; level: number; snap: ProgressionSnap }): number | null {
-  if (o.level >= maxCharacterLevel(new Date(o.t0))) return null
+  if (o.level >= levelCapOn(o.t0)) return null
   const { expTs, expFlag, expPct, offlineEnd } = o.snap
   const at: number[] = []
   let sum = 0
@@ -197,7 +197,7 @@ function swapUpAt(o: { t0: number; t1: number; level: number; snap: ProgressionS
 /** The stretch from a ding at `level` to the reincarnation at `t1`: at the cap from a swap up on. */
 function toReincarnation(t0: number, t1: number, level: number, snap: ProgressionSnap): LevelSpan[] {
   const s = swapUpAt({ t0, t1, level, snap })
-  return s === null ? [{ t0, t1, level }] : [{ t0, t1: s, level }, { t0: s, t1, level: maxCharacterLevel(new Date(t0)) }]
+  return s === null ? [{ t0, t1, level }] : [{ t0, t1: s, level }, { t0: s, t1, level: levelCapOn(t0) }]
 }
 
 /** The level the player was at, stretch by stretch; time at no known level is absent. */

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { AA_SPELL_NAMES, aaBlockRank, aaListRead, aaRowListRank, aaUseCounts, type AaActivation, type AaListBlock, type AaListRun } from '../src/shared/aaList'
 import { aaKey, aaPickHeard, rankAasFrom, type AaLogInput, type AaPicks, type AaRanked } from '../src/shared/aaRanks'
-import { withGranted } from '../src/shared/aaGranted'
+import { aaRequirements, withGranted } from '../src/shared/aaGranted'
 import { aaBoard, aaCantTell, aaLeft } from '../src/shared/aaBoard'
 import { aaRecommend } from '../src/shared/aaRecommend'
 import { AA_CORRECTIONS, AA_ROWS, applyAaCorrections } from '../src/shared/aaOfficial'
@@ -71,6 +71,61 @@ test('a block reads its rank off the text, and off the cost when the text cannot
   assert.equal(aaRowListRank(bane, [b(10)]), 4)
 })
 
+test('KUNARK NEW RANKS: a maxed row printing its top rank and a rank the table lacks keeps its top rank (owner, 2026-12-08 10:05)', () => {
+  const blk = (name: string, id: number, description: string, cost: number): AaListBlock => ({ id, name, description, cost })
+  const nd = AA_ROWS.find((r) => r.name === 'Natural Durability')
+  const dr = AA_ROWS.find((r) => r.name === 'Double Riposte')
+  const bp = AA_ROWS.find((r) => r.name === 'Burst of Power')
+  assert.ok(nd !== undefined && dr !== undefined && bp !== undefined)
+  // The game's own lines; the new rank's cost fits a low rank of the table (2, 1), its text none.
+  const ndNew = blk('Natural Durability', 315, 'This passive ability increases your maximum base health (derived from your stamina) by 13.25%.', 4)
+  const ndTop = blk('Natural Durability', 315, 'This passive ability increases your maximum base health (derived from your stamina) by 12%.', 2)
+  // Since the window's top ranks (aaOfficial.ts KUNARK_RAISES) its cost 4 fits ranks 2 and 5: no rank alone.
+  assert.equal(aaBlockRank(nd, ndNew), null, 'read alone, the cost fits two ranks')
+  assert.equal(aaRowListRank(nd, [ndNew, ndTop]), 4)
+  const drTop = blk('Double Riposte', 104, 'This passive ability grants you a 15% chance to perform a double riposte.', 9)
+  const drNew = blk('Double Riposte', 104, 'This passive ability grants you a 20% chance to perform a double riposte.', 3)
+  assert.equal(aaRowListRank(dr, [drTop, drNew]), 3)
+  // Both read as one rank (the new rank still states 15%): that rank, as before.
+  const bpTop = blk('Burst of Power', 189, 'This passive ability increases your flurry chance (up to two extra attacks after a primary slot triple attack) by 15%.', 9)
+  const bpNew = blk('Burst of Power', 189, 'This passive ability increases your double attack chance by 3% and your flurry chance (up to two extra attacks after a primary slot triple attack) by 15%.', 11)
+  assert.equal(aaRowListRank(bp, [bpTop, bpNew]), 3)
+})
+
+test("KUNARK LIST (the owner's 10:05:24 run, 2026-12-08): every rank the AA window shows, and no top short of its Max", () => {
+  const run = runOf('owner-kunark-war-shm-mnk-2026-12-08.txt', Date.parse('2026-12-08T10:05:24'))
+  assert.equal(run.blocks.length, 150)
+  // Rampage's two blocks print the same text and cost: its rank comes from the cast (`Rampage II`).
+  const board = aaBoard(ranks({ list: run, activations: [{ ...act('Rampage'), rank: 2 }] }, {}, WSM), { classes: WSM, own: true })
+  const at = (key: string): string => {
+    const b = board.find((x) => x.r.key === key)
+    assert.ok(b !== undefined, key)
+    return `${String(b.r.rank)}/${String(b.max)}${b.buyable ? ` next ${String(b.cost?.next ?? '?')}` : ''}`
+  }
+  // The window's Cur/Max and Cost (General, Archetype, Class tabs; screenshots, owner, 2026-12-08). The Unbound rows'
+  // rank 4 is next 0, not the window's 5: the game granted it at the level-55 ding for 0 (the owner's log,
+  // 2026-12-09 00:52:45), as the page states since rev 207093.
+  // prettier-ignore
+  const window: [string, string][] = [
+    ['First Aid', '6/8 next 12'], ['Combat Agility', '3/8 next 8'], ['Combat Stability', '3/8 next 8'], ['Combat Fury', '4/6 next 6'],
+    ['Circular Breathing', '4/8 next 6'], ['Energetic Attunement', '0/10 next 5'], ['Natural Durability', '4/7 next 4'],
+    ['Innate Eminence', '5/15 next 3'], ['Innate Spell Resistance', '5/15 next 2'], ['Planar Power', '0/5 next 2'],
+    ['Innate Metabolism', '3/3'], ['Fear Resistance', '4/4'],
+    ['Ambidexterity', '1/2 next 12'], ['Healing Boon', '3/6 next 12'], ['Quick Damage', '3/4 next 12'], ['Burst of Power', '3/12 next 11'],
+    ['Finishing Blow', '3/6 next 8'], ['Healing Adept', '3/6 next 8'], ['Healing Gift', '3/6 next 8'], ['Mastery of the Past', '3/6 next 8'],
+    ['Fury of Magic', '4/6 next 6'], ['Mental Clarity', '4/8 next 6'], ['Innate Enlightenment', '0/5 next 5'], ['Rampage', '2/4 next 5'],
+    ['Double Riposte', '3/6 next 3'], ['Radiant Cure', '0/3 next 2'], ['Strikethrough', '0/3 next 2'], ['Acrobatics', '3/3'],
+    ['Improved Mend', '3/6 next 9'], ['Rabid Bear', '0/4 next 5'], ['Unbound Cascade', '3/4 next 0'], ['Unbound Wrath', '3/4 next 0'],
+    ['Unbound Alacrity', '3/4 next 0'], ['Virulent Paralysis', '0/3 next 3'], ['Living Shield', '0/2 next 2'], ['Technique of Master Wu', '0/5 next 2']
+  ]
+  for (const [key, shown] of window) assert.equal(at(key), shown, key)
+  // A one-block row or a pair of like blocks the list cannot read stays can't-tell, never maxed.
+  for (const key of ['Purify Body', 'Area Taunt', 'Distant Strike']) {
+    const b = board.find((x) => x.r.key === key)
+    assert.deepEqual([b?.r.unknown, b?.max], [true, key === 'Distant Strike' ? 1 : 4], key)
+  }
+})
+
 test("OWNER'S MAXED LIST: Combat Fury 4/4 from the list; Quick Buff and Improved Bash can't be told", () => {
   const ranked = ranks({ list: OWNER })
   assert.deepEqual([row(ranked, 'Combat Fury').rank, row(ranked, 'Combat Fury').source], [4, 'list'])
@@ -98,11 +153,18 @@ test("A STALE LIST says nothing of the row it printed three times: the purchase 
   assert.deepEqual([row(ranked, 'Pottery Mastery').rank, row(ranked, 'Pottery Mastery').source], [3, 'log'])
 })
 
-test("OWNER'S MAXED LIST: nothing is left to buy and nothing is recommended", () => {
+test("OWNER'S MAXED LIST (2026-11-25): only the Kunark patch's new ranks and rows are left to buy", () => {
   const board = aaBoard(ranks({ list: OWNER }), { classes: WSM, own: true })
-  const recs = aaRecommend(board, 20)
-  assert.deepEqual(recs.items.map((i) => `${i.b.r.key} ${String(i.b.r.rank)}/${String(i.b.max)}`), [])
-  assert.equal(aaLeft(board).count, 0)
+  const recs = aaRecommend(board, 50)
+  // The patch's rows and ranks: a 2026-12-08 correction, a rank the page leaves unvalued (`?`), a rank past the old cap
+  // of 50 (the page states Unbound Cascade's rank 4 at 55 since rev 215559, so no correction or `?` names it), or a top
+  // the page raised in its prices only (Critical Affliction, rev 215559: 6 prices, its effect list still 3/6/9).
+  const lists = (t: string): number => Math.max(1, ...[...t.replace(/Requirements:.*$/, '').matchAll(/\d+(?:\/[\d?]+)+/g)].map((m) => m[0].split('/').length))
+  const pricedPast = (r: (typeof AA_ROWS)[number]): boolean => lists(r.text) > 1 && r.cost.split('/').length > lists(r.text)
+  const kunark = new Set(AA_ROWS.filter((r) => (r.marks ?? []).some((m) => m.date === '2026-12-08') || /\?/.test(`${r.cost} ${r.text}`) || (aaRequirements(r)?.levels ?? []).some((l) => l > 50) || pricedPast(r)).map((r) => r.name))
+  assert.ok(recs.items.length > 0)
+  for (const i of recs.items) assert.ok(kunark.has(i.b.r.row.name), i.b.r.key)
+  assert.ok(aaLeft(board).count > 0)
   const unsure = aaCantTell(board).map((b) => b.r.key)
   assert.ok(unsure.includes('Quick Buff') && unsure.includes('Improved Bash'), unsure.join(', '))
 })
@@ -195,7 +257,7 @@ test('RUNG 4, purchase lines, with no list read at all: today behaviour, nothing
 
 test('the list maps its names onto the rows: apostrophes and race rows', () => {
   const read = aaListRead(OWNER, AA_ROWS, aaKey)
-  // The game writes `Warriors Endurance`, the wiki `Warrior's Endurance`; the race lines `Race Reincarnation: Iksar`.
+  // The game writes `Warriors Endurance` (the wiki too since rev 207093, `Warrior's Endurance` before); the race lines `Race Reincarnation: Iksar`.
   assert.ok(read.printed.has('warriors endurance'))
   assert.ok([...read.printed].some((f) => f.endsWith('reincarnation: iksar')))
   assert.equal(read.ts, T)
@@ -270,18 +332,20 @@ test("A SPELL TIER IS NO AA RANK: a Shaman's `Stoicism VI` makes no sixth Stoici
   }
 })
 
-test('A SPELL TIER past the AA rank count is the spell (Divine Aura IV, Rampage V); the AA casts Divine Aura I and Rampage II still count', () => {
+test('A SPELL TIER past the AA rank count is the spell (Divine Aura V, Rampage V); the AA casts Divine Aura I and Rampage II still count', () => {
   const rampage = AA_ROWS.find((r) => r.name === 'Rampage')?.ranks
-  assert.equal(rampage, 2)
-  const spells = ranks({ activations: [tier('Divine Aura', 4), tier('Rampage', 5)] }, {}, ['CLR', 'ENC', 'WAR'])
-  assert.deepEqual([row(spells, 'Divine Aura').source, row(spells, 'Divine Aura').max], ['none', 1])
-  assert.deepEqual([row(spells, 'Rampage').source, row(spells, 'Rampage').max], ['none', 2])
+  assert.equal(rampage, 4, "four ranks since the Kunark patch (the owner's window)")
+  // The Cleric AA's count is the page's (4 since rev 205653); the tier one past it is the spell.
+  const aura = AA_ROWS.find((r) => r.name === 'Divine Aura')?.ranks ?? 0
+  const spells = ranks({ activations: [tier('Divine Aura', aura + 1), tier('Rampage', 5)] }, {}, ['CLR', 'ENC', 'WAR'])
+  assert.deepEqual([row(spells, 'Divine Aura').source, row(spells, 'Divine Aura').max], ['none', aura])
+  assert.deepEqual([row(spells, 'Rampage').source, row(spells, 'Rampage').max], ['none', 4])
   const own = ranks({ activations: [tier('Divine Aura', 1), tier('Rampage', 2)] }, {}, ['CLR', 'WAR'])
   assert.deepEqual([row(own, 'Divine Aura').rank, row(own, 'Divine Aura').source], [1, 'activated'])
   assert.deepEqual([row(own, 'Rampage').rank, row(own, 'Rampage').source], [2, 'activated'])
   // A name no spell shares keeps THE LOG WINS: a numeral past the wiki's count raises the top.
-  const fury = row(ranks({ activations: [tier('Combat Fury', 5)] }), 'Combat Fury')
-  assert.deepEqual([fury.rank, fury.max, fury.source], [5, 5, 'activated'])
+  const fury = row(ranks({ activations: [tier('Combat Fury', 7)] }), 'Combat Fury')
+  assert.deepEqual([fury.rank, fury.max, fury.source], [7, 7, 'activated'])
 })
 
 test("AA_SPELL_CAST_TOPS: each shared name's top is its row's (rank count, 0 passive), and the engine's copy is the same", () => {
@@ -295,7 +359,7 @@ test("AA_SPELL_CAST_TOPS: each shared name's top is its row's (rank count, 0 pas
   const body = /const AA_SPELL_CAST_TOPS: \[\(&str, i64\); \d+\] = \[([^\]]*)\];/.exec(rust)?.[1] ?? ''
   const copy = Object.fromEntries([...body.matchAll(/\("([^"]+)",\s*(\d+)\)/g)].map((m) => [m[1], Number(m[2])]))
   assert.deepEqual(copy, AA_SPELL_CAST_TOPS)
-  assert.deepEqual([aaMayHaveCast('rampage', 0), aaMayHaveCast('rampage', 2), aaMayHaveCast('rampage', 3), aaMayHaveCast('stoicism', 1), aaMayHaveCast('combat fury', 1)], [false, true, false, false, false])
+  assert.deepEqual([aaMayHaveCast('rampage', 0), aaMayHaveCast('rampage', 2), aaMayHaveCast('rampage', 5), aaMayHaveCast('stoicism', 1), aaMayHaveCast('combat fury', 1)], [false, true, false, false, false])
 })
 
 test('A STORED PICK from before the fix (Stoicism 6, picked while the top read 6) reads as 5 of 5', () => {
@@ -312,8 +376,9 @@ test('aaUseCounts: a passive AA a spell shares the name with takes no use line; 
     return r
   }
   assert.deepEqual([1, 5].map((n) => aaUseCounts(at('Stoicism'), n)), [false, false])
-  assert.deepEqual([1, 2].map((n) => aaUseCounts(at('Divine Aura'), n)), [true, false])
-  assert.deepEqual([2, 3].map((n) => aaUseCounts(at('Rampage'), n)), [true, false])
+  const aura = at('Divine Aura').ranks
+  assert.deepEqual([1, aura, aura + 1].map((n) => aaUseCounts(at('Divine Aura'), n)), [true, true, false])
+  assert.deepEqual([4, 5].map((n) => aaUseCounts(at('Rampage'), n)), [true, false])
   assert.deepEqual([1, 9].map((n) => aaUseCounts(at('Combat Fury'), n)), [true, true])
 })
 

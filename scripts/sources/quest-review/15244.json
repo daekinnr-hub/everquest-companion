@@ -4,7 +4,7 @@
     "haiku",
     "sonnet"
   ],
-  "note": "The token handed to Fenn is the Useless Token from Laren, not Geeda's Scout Coin; the talk, token and kill steps are in prose and the parser kept only two.",
+  "note": "The page names the token Useless Token (the parser had Geeda's Scout Coin) and adds the Maryl and Rodrick questions and the Xentil Herkanon kill for the Half Elf Head. It says the quest follows [[Scouts Cape]], a name our data lacks.",
   "override": {
     "giverLoc": {
       "x": -333,
@@ -24,15 +24,15 @@
     ],
     "steps": [
       {
-        "id": "85ae2fe9",
+        "id": "3398b7db",
         "kind": "talk",
         "npc": "Laren",
         "order": 0,
         "receives": [
           "Useless Token"
         ],
-        "say": "The Scout Blade",
-        "text": "Ask Laren for the Scout Blade and receive the Useless Token",
+        "say": "How do I avenge the craftsman",
+        "text": "Say \"How do I avenge the craftsman\" to Laren",
         "zone": "Greater Faydark"
       },
       {
@@ -40,6 +40,7 @@
         "kind": "talk",
         "npc": "Jail Clerk Maryl",
         "order": 1,
+        "say": "Where is Fenn Kaedrick",
         "text": "Ask Jail Clerk Maryl where Fenn Kaedrick is",
         "zone": "High Keep"
       },
@@ -48,6 +49,7 @@
         "kind": "talk",
         "npc": "Rodrick Marslett",
         "order": 2,
+        "say": "Where is Fenn Kaedrick",
         "text": "Ask Rodrick Marslett where Fenn Kaedrick is",
         "zone": "High Keep"
       },
@@ -238,12 +240,13 @@
     "wikiFix": "Link the start item to its quest page: 'This quest follows [[Scouts Cape]]' should point to Scouts Cape Quest."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
     "handIns: hand-in drops Geeda's Scout Coin",
-    "steps: step \"Give Useless Token to Fenn Kaedrick\": gives drops Geeda's Scout Coin"
+    "steps: step \"Give Useless Token to Fenn Kaedrick\": gives drops Geeda's Scout Coin",
+    "steps: step \"Say \"How do I avenge the craftsman\" to Laren\": receives drops Geeda's Scout Coin"
   ],
-  "rulesHash": "b4929b966070",
+  "rulesHash": "cbfda3ad07ab",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"
@@ -256,5 +259,5 @@
     ]
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist: Ask [[Laren]] (receive [[Useless Token]]); Give [[Useless Token]] to [[Fenn Kaedrick]]; Kill [[Xentil Herkanon]] (loot [[Half Elf Head]]); Give [[Half Elf Head]] to [[Laren]]. Link the start quest to its page."
+  "wikiFix": "Add a Checklist section: Say \"How do I avenge the craftsman\" to [[Laren]] (to receive [[Useless Token]]); ask [[Jail Clerk Maryl]] and [[Rodrick Marslett]] where Fenn Kaedrick is; Give [[Useless Token]] to [[Fenn Kaedrick]]; Kill [[Xentil Herkanon]] (to receive [[Half Elf Head]]); Give [[Half Elf Head]] to [[Laren]]. Link the prerequisite to the Scouts Cape Quest page."
 }

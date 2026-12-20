@@ -7,7 +7,7 @@
 // (`src/main/outputs/`) now parses the dump into the deep model, and this file derives the
 // same flat map from it.
 //
-// `parseInventoryText` returns the `HeldCounts` map the old reader returned — the derivation
+// `loadInventory` returns the `HeldCounts` map the old reader returned — the derivation
 // rule is written out on `heldCountsFromDump` (shared/outputs/inventory.ts) and pinned against
 // the real 295-line dump in tests/outputsInventory.test.mts, which replays the OLD algorithm
 // and diffs it key-for-key. The refactor that created this facade changed nothing; JOS-66 then
@@ -20,35 +20,25 @@
 // `loadInventoryDump` from `../outputs` instead. This flat view is not the substrate; it is
 // one derived projection of it.
 
-import { findOutputFile, inventoryHeldCounts, loadInventoryDump } from '../outputs'
-import { heldCountsFromDump } from '../../shared/outputs/inventory'
+import { loadInventoryDump } from '../outputs'
+import { flattenStorageSnapshots, mergeStorageSnapshots, type MovedRule, type StorageSnapshots } from '../../shared/outputs/storageSnapshots'
 import { resolveInventoryBaseline, storagesCoveredBy } from '../../shared/outputs/baseline'
 import type { InventorySource } from '../../shared/outputs/baseline'
 import type { HeldCounts } from '../../shared/types'
-
-/**
- * EQ's `/outputfile inventory` writes a tab-separated `<Character>_<server>-Inventory.txt`
- * whose first table is `Location \t Name \t ID \t Count \t Slots` (equipped, bag contents,
- * bank, depot, and every item's slots), followed by a `KeyRing` table.
- *
- * Held counts fold the ITEM table only, keyed by the raw lowercased name; `+N` variants are
- * folded onto the counting key downstream by `reconcile`.
- */
-export function parseInventoryText(text: string): HeldCounts {
-  return inventoryHeldCounts(text)
-}
+import { wornSnapshot, type GearSnapshot } from '../../shared/loadoutGear'
 
 export interface InventoryLoadResult {
   path: string
+  /** every storage's counts summed: this dump's storages, plus the ones it left out from the newest dump that saw
+   *  them (field exports, owner 2026-12-06; shared/outputs/storageSnapshots.ts) */
   counts: HeldCounts
+  /** the per-storage counts behind `counts`, persisted as `ProgressState.inventoryStorages` */
+  storages: StorageSnapshots
   loadedAt: string
   /** Exactly what gets persisted as `ProgressState.inventorySource` — path, mtime, baseline. */
   source: InventorySource
-}
-
-/** Find the newest `*-Inventory.txt` for the given character (or any). */
-export function findInventoryFile(characterName?: string, server?: string): string | null {
-  return findOutputFile('inventory', characterName, server)
+  /** the dump's worn slots at the file's time, for what each loadout has equipped (fork #43, shared/loadoutGear.ts) */
+  worn: GearSnapshot
 }
 
 /**
@@ -81,8 +71,10 @@ export function loadInventory(
   characterName?: string,
   server?: string,
   writtenAt: (file: string) => number | null = () => null,
-  now: () => number = Date.now
+  opts: { now?: () => number; prev?: StorageSnapshots; movedRule?: (from: number, to: number) => MovedRule | undefined } = {}
 ): InventoryLoadResult | null {
+  const now = opts.now ?? Date.now
+  const prev = opts.prev
   const loaded = loadInventoryDump(characterName, server)
   if (!loaded) return null
   const baseline = resolveInventoryBaseline(loaded.path, loaded.loadedAt, writtenAt)
@@ -100,10 +92,21 @@ export function loadInventory(
     // that later sank the reset, JOS-141).
     storagesCovered: storagesCoveredBy(loaded.dump)
   }
+  // FIELD EXPORTS (owner, 2026-12-06: "if someone does outputfile inventory without their bank open, we should not
+  // penalize them and REMOVE items from their possession that are in their bank"): the storages this dump has rows for
+  // replace the stored ones, every other storage keeps the newest dump that saw it.
+  const at = source.generatedAt ?? source.readAt ?? now()
+  // …and quest items gone from the bags with no log line saying where, while this dump has no Hoard or Depot rows, stay
+  // as "probably moved" (AO1, owner 2026-12-07; storageSnapshots.ts)
+  const from = prev?.carried?.at
+  const rule = from !== undefined && opts.movedRule ? opts.movedRule(from, at) : undefined
+  const storages = mergeStorageSnapshots(prev, loaded.dump, at, rule)
   return {
     path: loaded.path,
-    counts: heldCountsFromDump(loaded.dump),
+    counts: flattenStorageSnapshots(storages),
+    storages,
     loadedAt: loaded.loadedAt,
-    source
+    source,
+    worn: wornSnapshot(loaded.dump, Date.parse(loaded.loadedAt))
   }
 }

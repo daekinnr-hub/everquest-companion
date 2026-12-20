@@ -5,7 +5,7 @@
 // player's own log, how levels/hr are shown: base rate or as recorded.
 
 import type { JSX } from 'react'
-import { FormControlLabel, MenuItem, Stack, Switch, TextField, Tooltip } from '@mui/material'
+import { MenuItem, Stack, TextField } from '@mui/material'
 import {
   LEVEL_RATES,
   MIN_DROPS_CHOICES,
@@ -14,6 +14,7 @@ import {
   type GuidePrefs,
   type LevelRate
 } from '@shared/levelingGuide'
+import { FilterChip } from '../../../components/FilterChip'
 
 const RATE_LABEL: Record<LevelRate, string> = {
   base: 'base rate (reincarnation penalty and XP events removed)',
@@ -70,40 +71,26 @@ export default function GuideFilters({
     <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
       {/* The path alone (owner, 2026-11-28: "hide worse or hide not as good ... so i can focus on the
           leveling path only"): each range keeps only its fastest zone, by the view's own rate. */}
-      <Tooltip title="Hide every zone that is not the fastest in its level range (with Show 2nd and 3rd best on, those stay too)">
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={prefs.bestOnly}
-              onChange={(e) => {
-                set({ bestOnly: e.target.checked })
-              }}
-              slotProps={{ input: { 'aria-label': 'Best only' } }}
-              data-testid="guide-best-only"
-            />
-          }
-          label="Best only"
-        />
-      </Tooltip>
+      <FilterChip
+        label="Best only"
+        on={prefs.bestOnly}
+        onChange={(bestOnly) => {
+          set({ bestOnly })
+        }}
+        title="Hide every zone that is not the fastest in its level range (with Show 2nd and 3rd best on, those stay too)"
+        testId="guide-best-only"
+      />
       {/* the runners-up (owner, 2026-11-29: "if I don't want to go to new seb it shows me the 2nd and
           3rd runner up"): same ranking and minimums as the star; Best only keeps them too */}
-      <Tooltip title="Mark the 2nd and 3rd fastest zone in each level range, for when you would rather not go to the best one. Best only keeps them on screen too.">
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={prefs.alternates}
-              onChange={(e) => {
-                set({ alternates: e.target.checked })
-              }}
-              slotProps={{ input: { 'aria-label': 'Show 2nd and 3rd best' } }}
-              data-testid="guide-alternates"
-            />
-          }
-          label="Show 2nd and 3rd best"
-        />
-      </Tooltip>
+      <FilterChip
+        label="Show 2nd and 3rd best"
+        on={prefs.alternates}
+        onChange={(alternates) => {
+          set({ alternates })
+        }}
+        title="Mark the 2nd and 3rd fastest zone in each level range, for when you would rather not go to the best one. Best only keeps them on screen too."
+        testId="guide-alternates"
+      />
       <Pick
         label="Time in zone"
         value={prefs.minMinutes}

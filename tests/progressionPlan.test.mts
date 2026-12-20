@@ -25,7 +25,7 @@
 // because this one sits at the 400-code-line factoring ceiling and that is a subject of its own,
 // not more of this one's — the `gearEffectiveHp.test.mts` precedent.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { ConBand } from '../src/shared/conBands'
 import type { GearRow } from '../src/shared/planner/gear'
@@ -37,6 +37,13 @@ import {
   type PlanInputs
 } from '../src/shared/planner/progressionPlan'
 import { zoneLevelKey, type ZoneLevels } from '../src/shared/planner/zoneLevels'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 // =================================================================================================
 // FIXTURES — synthetic, see the header
@@ -573,6 +580,6 @@ test('the route stops when the corpus runs out of things to state, and trims tra
   // reach forever runs a level-1 route to the level cap and no further.
   const forever = corpora({ gear: [], profiles: PROFILES, con: () => 'even' })
   const route = buildProgressionPlan(inputs({ level: 1, bracketSize: 6 }), forever)
-  assert.equal(route[route.length - 1].to, 50)
-  assert.equal(route.length, 9)
+  assert.equal(route[route.length - 1].to, 55, 'the cap: 55 (Rulers of Kunark)')
+  assert.equal(route.length, 10)
 })

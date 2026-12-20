@@ -24,7 +24,7 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
-import { ENGINE_BIN, MAIN_ENTRY, ROOT, electronBinary, sleep } from './appHarness.mjs'
+import { ENGINE_BIN, MAIN_ENTRY, ROOT, electronBinary, settle, sleep } from './appHarness.mjs'
 import { settleRealLogFold } from './engineSteps.mjs'
 
 /** The MAIN application window. Never `app.firstWindow()` — see the header. */
@@ -48,6 +48,40 @@ export async function mainWindow(app: ElectronApplication, timeoutMs = 60_000): 
     await sleep(200)
   }
   throw new Error('e2e: the MAIN window never appeared (no page exposes window.eq)')
+}
+
+/** Part of a window rectangle, in DIP, as `BrowserWindow.setBounds` takes it. */
+export interface WindowRect {
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+}
+
+/**
+ * SET THE MAIN WINDOW'S BOUNDS AND WAIT UNTIL THE PAGE LAYS OUT AT THEM: main's bounds are what was asked, and the
+ * page's viewport (`innerWidth` x `innerHeight`, CSS px) times the zoom is main's content size, to the pixel. True
+ * when both hold before `timeoutMs`.
+ *
+ * NEVER `window.outerWidth`. On Windows a frameless window's outer size counts the invisible resize border, 8 px left,
+ * right and bottom, which `getBounds` leaves out: measured 2026-12-14, bounds and content 900 x 600, outer 916 x 608.
+ * The two specs that waited for `outerWidth` to reach the width they set waited out 10 s every run.
+ */
+export async function resizeMainWindow(app: ElectronApplication, page: Page, rect: WindowRect, timeoutMs = 10_000): Promise<boolean> {
+  const win = await app.browserWindow(page)
+  const got = await win.evaluate((w, r) => {
+    w.setBounds({ ...w.getBounds(), ...r })
+    const b = w.getBounds()
+    const c = w.getContentBounds()
+    return { width: b.width, height: b.height, contentW: c.width, contentH: c.height, zoom: w.webContents.getZoomFactor() }
+  }, rect)
+  const asked = (rect.width === undefined || got.width === rect.width) && (rect.height === undefined || got.height === rect.height)
+  const laid = await settle(
+    () => page.evaluate(() => [window.innerWidth, window.innerHeight]),
+    ([w, h]) => Math.abs(w - got.contentW / got.zoom) <= 1 && Math.abs(h - got.contentH / got.zoom) <= 1,
+    { timeoutMs }
+  )
+  return asked && Math.abs(laid[0] - got.contentW / got.zoom) <= 1 && Math.abs(laid[1] - got.contentH / got.zoom) <= 1
 }
 
 /**

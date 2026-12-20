@@ -42,7 +42,9 @@ export function UnlockSearchField({
       ariaLabel="search spells"
       clearTestid="new-at-level-search-clear"
       clearLabel="clear search"
-      sx={{ width: '100%', maxWidth: 380, mb: 0.75, '& .MuiInputBase-input': { fontSize: 12, py: 0.5 } }}
+      // `display: flex`: on a line of its own. The TextField root is inline-flex, so the note under it ("Your class
+      // loadout isn't known yet ...") flowed up beside the box and touched it (review 2026-12-16, 1280 px).
+      sx={{ display: 'flex', width: '100%', maxWidth: 380, mb: 0.75, '& .MuiInputBase-input': { fontSize: 12, py: 0.5 } }}
       iconSizes={{ search: 15, clear: 14 }}
     />
   )

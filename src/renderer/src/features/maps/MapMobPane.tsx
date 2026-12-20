@@ -41,7 +41,7 @@
 // MapBody floats over the map, because a control that hides a panel has to live somewhere the
 // panel is not.
 
-import { memo, useRef, type JSX, type RefObject } from 'react'
+import { memo, useContext, useMemo, useRef, type JSX, type ReactNode, type RefObject } from 'react'
 import {
   Box,
   Chip,
@@ -55,11 +55,13 @@ import {
   Typography
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
-import PlaceIcon from '@mui/icons-material/Place'
 import { mobKey } from '@shared/mobKey'
-import { jumpTarget, type CrossZoneRow, type JumpTarget } from './crossZone'
+import type { CrossZoneRow, JumpTarget } from './crossZone'
 // A row's caption and its page door live next door (the file is at the line ceiling).
-import { PANE_ROW_HEIGHT, WithPageDoor, WithRowActions, rowCaption, type RowActions } from './MapMobPaneRow'
+import { PANE_ROW_HEIGHT, PinMark, SectionHead, WithRowActions, captionSlot, nameSlot, rowCaption, rowNote, type RowActions } from './MapMobPaneRow'
+import { HitSection } from './MapPaneHits'
+import type { FitColumn, FitMetrics } from '../../lib/columnFit'
+import { useColumnFit } from '../../lib/useColumnFit'
 import { MapTrackedSection } from './MapTrackedSection'
 import type { ZoneTrack } from './useZoneTrack'
 import type { CrawlMode } from './useCrawlMode'
@@ -74,10 +76,47 @@ import {
 import type { MobTarget } from '../mobs/mobTarget'
 import { Tooltip } from '../../lib/Tooltip'
 import { useWindowedRows } from '../../lib/useWindowedRows'
-import { MobEraChip } from '../planner/PlannerChips'
+// The Zone page's mob card and Loot here (owner, 2026-12-14; requirements/map-improvements.md).
+import { CARD_DOOR, MobRowName, PinnedMobCard, UpgradeMark, cardAt, type PinnedCard } from './MapMobCard'
+import { MapLootHere, PaneViewToggle } from './MapLootHere'
+import { MapZoneDrops } from './MapZoneDrops'
+import { HideJunkChip, NamedOnlyChip, PlaceModeNote, PlaceUnknownMark, ZonePlaceContext } from './zonePlace'
+import { HideUnnamedChip, PaneHiddenNotes } from './MapPaneHidden'
+import { MapsClearFilters } from './MapsClearFilters'
+import { RowPortrait } from './MobPortrait'
+import type { PaneView } from './useMapData'
+import { FilterChip } from '../../components/FilterChip'
 
-/** The pane's width. Fixed and `flexShrink:0` so the map, not the list, absorbs a window resize. */
+/** The pane's narrowest width. `flexShrink:0` so the map, not the list, absorbs a window resize. */
 export const PANE_WIDTH = 268
+/**
+ * …AND IT GROWS TO ITS NAMES, up to `PANE_MAX_WIDTH` (owner, 2026-12-12: "just allow things to increase to
+ * maximums if they need to (set some max)"). At a fixed 268 px a row's four buttons left a name about 100 px
+ * ("Forager Gri…", "giant water…"); now the pane is as wide as the zone's longest name and level (or its
+ * caption, the line under it) plus a row's fixed parts, measured in the app's font (`lib/columnFit.ts`),
+ * and the map takes what is left. The bound grew by the row's 42 px picture when the picture came (review 2026-12-16:
+ * six Chardok names cut, "Royal Sarnak H…", once the picture took its room); a name past it ellipsises and its card
+ * says it whole.
+ */
+export const PANE_MAX_WIDTH = 360 + 42
+/** A row's fixed parts: the button's padding (16 a side), the pin (18) and the gaps (6, 6), the four action
+ *  buttons (25 each, 4 after), the pane's border and scrollbar, and a mob's 36 px picture with its gap (MobPortrait.tsx). */
+const ROW_CHROME = 32 + 18 + 12 + 104 + 14 + 42
+/** Text only: the gaps are in `ROW_CHROME`. */
+const PANE_METRICS: FitMetrics = { size: 14, headSize: 14, headWeight: 400, pad: 0, headPad: 0 }
+const PANE_FIT: readonly FitColumn<MapPaneRow>[] = [
+  { id: 'name', label: '', kind: 'name', cell: (r) => r.name },
+  { id: 'level', label: '', kind: 'number', size: 12, cell: (r) => (r.kind === 'mob' ? (r.level ?? '') : '') },
+  { id: 'note', label: '', kind: 'text', size: 12, cell: (r) => rowNote(r) ?? '' }
+]
+
+/** The pane's width for a zone's rows: its widest line plus the row's fixed parts, between the two bounds. */
+function usePaneWidth(mobs: readonly MapPaneRow[], labels: readonly MapPaneRow[]): number {
+  const rows = useMemo(() => [...mobs, ...labels], [mobs, labels])
+  const { widths: w } = useColumnFit(PANE_FIT, rows, PANE_METRICS)
+  const line = Math.max((w.name ?? 0) + (w.level ?? 0) + 6, w.note ?? 0)
+  return Math.min(PANE_MAX_WIDTH, Math.max(PANE_WIDTH, line + ROW_CHROME))
+}
 
 export interface MapMobPaneProps {
   /** Null ⇒ no zone is open, which the mob section states rather than showing an empty list. */
@@ -102,6 +141,8 @@ export interface MapMobPaneProps {
   onOpenMob?: (target: MobTarget) => void
   /** Open an item's Loot drill-down. Absent ⇒ a wished drop's name is plain text, no affordance. */
   onOpenLoot?: (name: string) => void
+  /** The Gear area's Best in slot tab (the Loot here upgrades note's link). */
+  onOpenBis?: (() => void) | undefined
   /** The drawn pin set hit its ceiling — said out loud rather than quietly trimmed. */
   pinsCapped: boolean
   /** The track list for this map, the /waypoint copy, and the centring a tracked row's click does. */
@@ -111,26 +152,15 @@ export interface MapMobPaneProps {
   onCopy: RowActions['onCopy']
   onCenter: (x: number, y: number) => void
   onClose: () => void
-}
-
-/** The pin affordance: present exactly when the row has a real coordinate behind it. `wished`
- *  swaps it into the wish lane (`success.main`) — the same rule the surface's pins paint by,
- *  and its own tone because the /loc crosshair owns `info` (MapMobPins.tsx header). */
-function PinMark({ locatable, wished }: { locatable: boolean; wished?: boolean }): JSX.Element {
-  return (
-    <Box sx={{ width: 18, display: 'flex', justifyContent: 'center', flexShrink: 0, pt: 0.25 }}>
-      {locatable ? (
-        <PlaceIcon
-          data-testid="maps-pane-pin"
-          sx={{ fontSize: 15, color: wished === true ? 'success.main' : 'warning.main' }}
-        />
-      ) : (
-        // Deliberately EMPTY, not a greyed pin: a dimmed marker still reads as "there is a
-        // position here, somewhere", and there is not.
-        <Box sx={{ width: 15 }} />
-      )}
-    </Box>
-  )
+  /** Every mob row of the zone, unfiltered: Loot here names its mobs from these. */
+  allMobs: readonly MobPaneRow[]
+  /** The mob list or Loot here, and the toggle between them. */
+  view: PaneView
+  onView: (view: PaneView) => void
+  /** The mob card pinned open (one at a time), and the doors that open and close it. */
+  card: PinnedCard | null
+  onCard: (card: PinnedCard) => void
+  onCloseCard: () => void
 }
 
 /** What one row renders from, every entry a primitive or a held reference, so `memo` holds. */
@@ -150,13 +180,19 @@ interface RowProps {
   onSelect: (row: MapPaneRow) => void
   onOpenMob?: ((target: MobTarget) => void) | undefined
   onOpenLoot?: ((name: string) => void) | undefined
+  /** This row's card is the pinned one: its quick card stays shut. */
+  pinned: boolean
+  onCard: (card: PinnedCard) => void
 }
+
+/** A mob row is a card door (MapMobCard.tsx `CARD_DOOR`): its click pins its card, never closes the pinned one. */
+const cardDoor = (row: MapPaneRow): Record<string, string> => (row.kind === 'mob' ? { [CARD_DOOR]: '' } : {})
 
 // Memoized on its primitives: a zone's few hundred rows used to rebuild their action object and
 // re-render on every pane render (a keystroke, a selection, a track toggle); now a row redraws
 // only when something it shows moved. Fixed height (PANE_ROW_HEIGHT) so the section can window.
 const Row = memo(function Row(p: RowProps): JSX.Element {
-  const { row, selected, wished, crawled, onSelect, onOpenMob, onOpenLoot } = p
+  const { row, selected, wished, crawled, onSelect, onOpenMob, onOpenLoot, pinned, onCard } = p
   const locatable = isLocatable(row)
   const level = row.kind === 'mob' ? row.level : undefined
   const button = (
@@ -166,18 +202,31 @@ const Row = memo(function Row(p: RowProps): JSX.Element {
       selected={selected}
       data-testid={row.kind === 'mob' ? 'maps-pane-mob' : 'maps-pane-label'}
       data-crawled={crawled ? 'true' : undefined}
-      onClick={() => {
+      {...cardDoor(row)}
+      onClick={(e) => {
         onSelect(row)
+        // A mob row's click also pins its card (MapMobCard.tsx): ring the pin, read the card.
+        const c = cardAt(row, e.currentTarget)
+        if (c !== null) onCard(c)
       }}
       sx={{ gap: 0.75, alignItems: 'center', height: PANE_ROW_HEIGHT, py: 0, ...(crawled ? { opacity: 0.4 } : {}) }}
     >
       <PinMark locatable={locatable} wished={wished != null && wished.length > 0} />
+      <RowPortrait row={row} />
       <ListItemText
-        primary={row.name}
+        primary={<MobRowName row={row} locatable={locatable} pinned={pinned} onCard={onCard} />}
         secondary={rowCaption(row, wished, onOpenLoot)}
+        // A mob's name is its card's anchor, which says all this; a label keeps the plain hover.
+        title={row.kind === 'mob' ? undefined : [row.name, rowNote(row)].filter((t) => t != null && t !== '').join(': ')}
         sx={{ my: 0 }}
-        slotProps={{ primary: { variant: 'body2', noWrap: true }, secondary: { variant: 'caption', noWrap: true } }}
+        slotProps={{ primary: nameSlot(row), secondary: captionSlot(row) }}
       />
+      {row.kind === 'mob' && (
+        <>
+          <UpgradeMark mob={row.name} />
+          <PlaceUnknownMark id={row.id} />
+        </>
+      )}
       {level !== undefined && level !== '' && (
         <Typography variant="caption" sx={{ color: 'text.disabled', flexShrink: 0 }}>
           {level}
@@ -203,31 +252,7 @@ const Row = memo(function Row(p: RowProps): JSX.Element {
 /** Crawl mode's switch (competitor-quick-wins, 2026-10-29): off by default, useCrawlMode.ts. */
 function CrawlChip({ crawl }: { crawl: CrawlMode }): JSX.Element {
   return (
-    <Tooltip title="Dim the mobs you killed here until you leave the zone.">
-      <Chip
-        size="small"
-        variant={crawl.on ? 'filled' : 'outlined'}
-        color={crawl.on ? 'primary' : 'default'}
-        data-testid="maps-pane-crawl"
-        aria-pressed={crawl.on}
-        label="Crawl mode"
-        onClick={crawl.toggle}
-      />
-    </Tooltip>
-  )
-}
-
-/** The heading that names an AUTHORITY. Every list in this pane sits under exactly one. */
-function SectionHead({ title, note }: { title: string; note: string }): JSX.Element {
-  return (
-    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline', px: 1 }}>
-      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-        {title}
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.disabled' }} noWrap>
-        {note}
-      </Typography>
-    </Stack>
+    <FilterChip label="Crawl mode" on={crawl.on} onChange={crawl.toggle} title="Dim the mobs you killed here until you leave the zone." testId="maps-pane-crawl" />
   )
 }
 
@@ -253,8 +278,16 @@ function Section({
   onCopy,
   scrollRef,
   crawled,
-  empty
+  empty,
+  cardId,
+  onCard,
+  under
 }: {
+  /** Under the heading: what the list's rules keep off it (the mob section's PaneHiddenNotes). */
+  under?: ReactNode
+  /** The pinned card's row id, and the door that pins one. */
+  cardId: string | null
+  onCard: (card: PinnedCard) => void
   title: string
   note: string
   rows: readonly MapPaneRow[]
@@ -277,6 +310,7 @@ function Section({
   return (
     <Stack spacing={0.5} sx={{ mb: 1 }}>
       <SectionHead title={title} note={note} />
+      {under}
       {rows.length > 0 ? (
         <div ref={anchorRef}>
           <div style={{ height: win.topPad }} />
@@ -297,6 +331,8 @@ function Section({
                 onSelect={onSelect}
                 onOpenMob={onOpenMob}
                 onOpenLoot={onOpenLoot}
+                pinned={r.id === cardId}
+                onCard={onCard}
               />
             ))}
           </List>
@@ -311,121 +347,77 @@ function Section({
   )
 }
 
-/**
- * ONE cross-zone row: what it is, which zone it is in, and what that zone can tell you.
- *
- * The second line is the ZONE FIRST, always, because the zone is the answer this section exists to
- * give (JOS-135: "which zone is Tarn Visilin in?"). The row's own note follows it when there is
- * one, so a row that cannot take you anywhere says why on the same line rather than by being
- * mysteriously dead.
- */
-function HitRow({
-  row,
-  onHit,
-  onOpenMob
-}: {
-  row: CrossZoneRow
-  onHit: (to: JumpTarget) => void
-  onOpenMob?: ((target: MobTarget) => void) | undefined
-}): JSX.Element {
-  const to = jumpTarget(row)
-  const button = (
-    <ListItemButton
-      dense
-      disabled={to == null}
-      data-testid="maps-pane-hit"
-      data-kind={row.kind}
-      data-zone={row.zone ?? ''}
-      onClick={() => {
-        if (to) onHit(to)
-      }}
-      sx={{ gap: 0.75, alignItems: 'flex-start' }}
-    >
-      {/* The pin column states whether this row lands on a SPOT. A map label always does; a wiki
-          mob does only when its page stated a position it can attribute to that one zone. */}
-      <PinMark locatable={row.at != null} />
-      <ListItemText
-        primary={row.name}
-        secondary={row.note == null ? row.zoneName : `${row.zoneName} · ${row.note}`}
-        slotProps={{
-          primary: { variant: 'body2', noWrap: true },
-          secondary: { variant: 'caption' }
-        }}
-      />
-      {/* A search is a lookup: an out-of-era mob stays in the list and says so (crossZone.ts). */}
-      <MobEraChip mob={row} />
-      {row.level !== undefined && row.level !== '' && (
-        <Typography variant="caption" sx={{ color: 'text.disabled', flexShrink: 0, pt: 0.25 }}>
-          {row.level}
-        </Typography>
-      )}
-    </ListItemButton>
-  )
-  if (row.kind !== 'mob' || row.entry == null || onOpenMob == null) return button
-  // The same page door the this-zone rows carry: a mob in a zone with no installed map has a
-  // dead jump but a live page.
-  const entry = row.entry
+/** The mob list's sections: what you track, the zone's named mobs, its map labels, and the other zones' matches. */
+function MobLists({ props, scrollRef }: { props: MapMobPaneProps; scrollRef: RefObject<HTMLDivElement | null> }): JSX.Element {
+  const { zoneName, hasMap, mobs, labels, hits, counts, query } = props
+  const { selectedId, onSelect, onHit, wishes, onOpenMob, onOpenLoot } = props
+  const hid = useContext(ZonePlaceContext).paneHidden
+  const allHidden = hid !== undefined && hid.unnamed + hid.notOut + hid.releases > 0
   return (
-    <WithPageDoor onOpen={() => { onOpenMob({ mob: row.name, entry }) }}>{button}</WithPageDoor>
-  )
-}
-
-/**
- * THE CROSS-ZONE SECTION — an answer from a DIFFERENT map, so every row names its zone.
- *
- * TWO AUTHORITIES, ONE RANKED LIST (JOS-135). It used to be map-label text only, which is why
- * searching a High Keep NPC from High Pass answered nothing: no pack labels him. The wiki's
- * bestiary answers that question and the map corpus answers "what is that place called", so both
- * feed one list scored by the same scorer — see crossZone.ts for why merging them is honest and
- * why the zone tokens are kept out of the query side.
- *
- * Absent until the box has something in it, because with no query it would be the whole corpus and
- * a scroll bar to nowhere. Clicking one loads that zone, so the row is a doorway out of this map
- * rather than a thing to select on it: it carries no selection ring. A pick here PINS the map
- * (JOS-97) — an explicit choice, which is exactly the case that rule exists to honour.
- */
-function HitSection({
-  query,
-  hits,
-  onHit,
-  onOpenMob
-}: {
-  query: string
-  hits: readonly CrossZoneRow[]
-  onHit: (to: JumpTarget) => void
-  onOpenMob?: ((target: MobTarget) => void) | undefined
-}): JSX.Element | null {
-  if (query.trim().length === 0) return null
-  return (
-    <Stack spacing={0.5} sx={{ mb: 1 }}>
-      <SectionHead title="Other zones" note="every map + the wiki" />
-      {hits.length > 0 ? (
-        <List dense disablePadding>
-          {hits.map((row) => (
-            <HitRow key={row.id} row={row} onHit={onHit} onOpenMob={onOpenMob} />
-          ))}
-        </List>
-      ) : (
-        <Typography variant="caption" sx={{ color: 'text.disabled', px: 1, pb: 0.5 }}>
-          Nothing anywhere else answers to that.
-        </Typography>
-      )}
-    </Stack>
+    <>
+        <MapTrackedSection track={props.track} onCopy={props.onCopy} onCenter={props.onCenter} />
+        <PlaceModeNote />
+        <Section
+          title="Named mobs"
+          note="wiki"
+          under={<PaneHiddenNotes />}
+          rows={mobs}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          track={props.track}
+          onCopy={props.onCopy}
+          scrollRef={scrollRef}
+          wishes={wishes}
+          crawled={props.crawl.killed}
+          onOpenMob={onOpenMob}
+          onOpenLoot={onOpenLoot}
+          cardId={props.card?.row.id ?? null}
+          onCard={props.onCard}
+          empty={
+            zoneName == null
+              ? 'No zone is open.'
+              : counts.mobs === 0
+                ? allHidden ? 'Every mob here is hidden: Show above lists them.' : 'The mob catalog has no rows for this zone.'
+                : 'No mob matches.'
+          }
+        />
+        <Section
+          title="Map labels"
+          note="this map"
+          rows={labels}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          track={props.track}
+          onCopy={props.onCopy}
+          scrollRef={scrollRef}
+          cardId={null}
+          onCard={props.onCard}
+          empty={
+            !hasMap
+              ? 'No map is open.'
+              : counts.labels === 0
+                ? 'This map has no label points.'
+                : 'No label matches.'
+          }
+        />
+        <HitSection query={query} hits={hits} onHit={onHit} onOpenMob={onOpenMob} />
+    </>
   )
 }
 
 // Memoized: the map's pan and zoom re-render everything above it every frame, and a zone's few
 // hundred rows of buttons must not redraw with them (owner, 2026-10-13: dragging was unusable).
 export default memo(function MapMobPane(props: MapMobPaneProps): JSX.Element {
-  const { zoneName, hasMap, mobs, labels, hits, counts, query, onQuery } = props
-  const { selectedId, onSelect, onHit, wishes, onOpenMob, onOpenLoot, pinsCapped, onClose } = props
+  const { mobs, labels, counts, query, onQuery } = props
+  const { onSelect, onOpenLoot, pinsCapped, onClose } = props
   const scrollRef = useRef<HTMLDivElement>(null)
+  const width = usePaneWidth(mobs, labels)
   return (
     <Paper
       variant="outlined"
       data-testid="maps-pane"
       sx={{
-        width: PANE_WIDTH,
+        width,
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
@@ -438,7 +430,7 @@ export default memo(function MapMobPane(props: MapMobPaneProps): JSX.Element {
           <TextField
             size="small"
             fullWidth
-            placeholder="Find a mob or label…"
+            placeholder={props.view === 'mobs' ? 'Find a mob or label…' : 'Find an item or mob…'}
             value={query}
             onChange={(e) => {
               onQuery(e.target.value)
@@ -453,7 +445,7 @@ export default memo(function MapMobPane(props: MapMobPaneProps): JSX.Element {
         </Stack>
         <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', mt: 0.75 }} useFlexGap>
           <Tooltip
-            title={`${String(counts.located)} of ${String(counts.mobs)} named mobs here state a position`}
+            title={`${String(counts.located)} of ${String(counts.mobs)} mobs here state a position`}
           >
             <Chip
               size="small"
@@ -464,6 +456,11 @@ export default memo(function MapMobPane(props: MapMobPaneProps): JSX.Element {
           </Tooltip>
           <Chip size="small" variant="outlined" label={`${String(counts.labels)} labels`} />
           <CrawlChip crawl={props.crawl} />
+          <PaneViewToggle view={props.view} onView={props.onView} />
+          <HideJunkChip />
+          <NamedOnlyChip />
+          <HideUnnamedChip />
+          <MapsClearFilters />
           {pinsCapped && (
             <Tooltip title="Narrow the search to see the rest">
               <Chip
@@ -479,47 +476,15 @@ export default memo(function MapMobPane(props: MapMobPaneProps): JSX.Element {
       </Box>
 
       <Box ref={scrollRef} sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }} data-testid="maps-pane-scroll">
-        <MapTrackedSection track={props.track} onCopy={props.onCopy} onCenter={props.onCenter} />
-        <Section
-          title="Named mobs"
-          note="wiki"
-          rows={mobs}
-          selectedId={selectedId}
-          onSelect={onSelect}
-          track={props.track}
-          onCopy={props.onCopy}
-          scrollRef={scrollRef}
-          wishes={wishes}
-          crawled={props.crawl.killed}
-          onOpenMob={onOpenMob}
-          onOpenLoot={onOpenLoot}
-          empty={
-            zoneName == null
-              ? 'No zone is open.'
-              : counts.mobs === 0
-                ? 'The mob catalog has no rows for this zone.'
-                : 'No mob matches.'
-          }
-        />
-        <Section
-          title="Map labels"
-          note="this map"
-          rows={labels}
-          selectedId={selectedId}
-          onSelect={onSelect}
-          track={props.track}
-          onCopy={props.onCopy}
-          scrollRef={scrollRef}
-          empty={
-            !hasMap
-              ? 'No map is open.'
-              : counts.labels === 0
-                ? 'This map has no label points.'
-                : 'No label matches.'
-          }
-        />
-        <HitSection query={query} hits={hits} onHit={onHit} onOpenMob={onOpenMob} />
+        {props.view === 'loot' ? (
+          <MapLootHere query={query} mobs={props.allMobs} onMob={(row, el) => { onSelect(row); const c = cardAt(row, el); if (c !== null) props.onCard(c) }} onOpenLoot={onOpenLoot} onOpenBis={props.onOpenBis} />
+        ) : props.view === 'drops' ? (
+          <MapZoneDrops query={query} mobs={props.allMobs} wishes={props.wishes} onMob={(row, el) => { onSelect(row); const c = cardAt(row, el); if (c !== null) props.onCard(c) }} onOpenLoot={onOpenLoot} />
+        ) : (
+          <MobLists props={props} scrollRef={scrollRef} />
+        )}
       </Box>
+      {props.card !== null && <PinnedMobCard card={props.card} onClose={props.onCloseCard} onOpenLoot={onOpenLoot} />}
     </Paper>
   )
 })

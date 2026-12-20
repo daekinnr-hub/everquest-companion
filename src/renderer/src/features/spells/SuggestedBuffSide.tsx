@@ -22,6 +22,8 @@ import BuffStatsPanel from './BuffStatsPanel'
 import LoadoutParty from './LoadoutParty'
 import { RejectRow, TINY_CHIP } from './LoadoutRows'
 import SpellTierSlider from './SpellTierSlider'
+import InfoTip from '../../lib/InfoTip'
+import { sourceCreditText } from '@shared/sourceCredits'
 import type { LoadoutGroup } from './useLoadoutGroup'
 import { setSpellSetsView, useSpellSetsView } from './spellSetsViewPicks'
 
@@ -77,6 +79,9 @@ export function WithTotals({
   )
 }
 
+/** The stacking check's credit: EQEmu's rules, read beside EQL Info's port (shared/sourceCredits.ts). */
+const STACK_CREDIT = `${sourceCreditText('eqemu')} ${sourceCreditText('eql-info')}`
+
 /**
  * HOW SURE THE STACKING IS. `exact`: the player's own spell file answered for every buff, and the
  * verdicts are the game's rules. `flagged`: it answered for none, so two buffs that state the same
@@ -114,6 +119,8 @@ function StackingLine({ side }: { side: SuggestedBuffSide }): JSX.Element {
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         {sentence}
       </Typography>
+      {/* Whose stacking rules these are (owner, 2026-12-14: credit outside sources on the page, behind an (i)). */}
+      <InfoTip title={STACK_CREDIT} label={STACK_CREDIT} testId="spell-suggest-stack-credit" />
     </Stack>
   )
 }

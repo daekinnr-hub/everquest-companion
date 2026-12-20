@@ -19,6 +19,8 @@ export interface QuestNextListProps {
   byPage: ReadonlyMap<string, QuestEntry>
   onOpenQuest: (page: string) => void
   onExpand: (via: string) => void
+  /** what each source quest ends in (`QuestGraph.questFinals`): the reward "is used by" names */
+  finals?: Readonly<Record<string, readonly string[]>>
   /** a heading ("Next in chain"); none inside "All done" */
   title?: string
 }
@@ -37,8 +39,8 @@ function RewardName({ item, text }: { item: string | undefined; text: string }):
   )
 }
 
-export function QuestNextList({ links, byPage, onOpenQuest, onExpand, title }: QuestNextListProps): JSX.Element | null {
-  const groups = questNextGroups(links, byPage)
+export function QuestNextList({ links, byPage, onOpenQuest, onExpand, finals, title }: QuestNextListProps): JSX.Element | null {
+  const groups = questNextGroups(links, byPage, finals)
   if (groups.length === 0) return null
   return (
     <Box data-testid="quest-next-list" sx={{ mt: 1, fontSize: 13 }}>
@@ -50,7 +52,7 @@ export function QuestNextList({ links, byPage, onOpenQuest, onExpand, title }: Q
       {groups.map((g) => (
         <Box key={g.page} data-testid="quest-next-group" data-page={g.page} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px', my: 0.5 }}>
           <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
-            <RewardName item={questRewardItem(byPage.get(g.page))} text={g.reward} />
+            <RewardName item={finals?.[g.page]?.[0] ?? questRewardItem(byPage.get(g.page))} text={g.reward} />
             {' is used by:'}
           </Box>
           {g.links.map((l) =>

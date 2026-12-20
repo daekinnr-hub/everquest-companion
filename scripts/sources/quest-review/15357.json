@@ -11,16 +11,15 @@
     },
     "steps": [
       {
-        "id": "ca52414d",
+        "id": "1d4efcd5",
         "kind": "talk",
         "npc": "Tonmerk Plorsin",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Inert Potion"
         ],
         "say": "I will pick up a reagent",
-        "text": "Ask Tonmerk Plorsin to pick up a reagent; receive the Inert Potion",
+        "text": "Say \"I will pick up a reagent\" to Tonmerk Plorsin",
         "zone": "North Qeynos"
       },
       {
@@ -202,8 +201,8 @@
     "wikiFix": "Add a Checklist section: Inert Potion and 10 gold to Serna Tasknon (North Freeport) for Shark Powder; Shark Powder to Tonmerk Plorsin (North Qeynos) for Smite; and say whether the three shark bones are needed."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "b7a9201bd1dd",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "5a347d0c5812",
   "validation": {
     "ok": true,
     "unmatched": [],

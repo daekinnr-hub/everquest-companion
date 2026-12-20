@@ -23,15 +23,23 @@ import { useMetVersion } from '../../lib/useMetInLog'
 import { MOB_CATALOG } from '../mobs/mobSearch'
 import { useWishlist } from '../wishlist/useWishlist'
 import { CROSS_ZONE_LIMIT, crossZoneRows, type CrossZoneRow } from './crossZone'
-import { loadPaneOpen, savePaneOpen, useTravelEra } from './useMapData'
+import { loadPaneOpen, loadPaneView, savePaneOpen, savePaneView, useMapsEra, type PaneView } from './useMapData'
 import type { MapViewport } from './useMapViewport'
 import { useZoneTrack, type ZoneTrack } from './useZoneTrack'
 import { useCrawlMode, type CrawlMode } from './useCrawlMode'
+import { namedOnlyRows, placeMobRows } from '@shared/zonePlace'
+import { useMobPlaces } from '../../lib/mobPlaces'
+import { useNamedOnly, usePlaceMode, type ZonePlace } from './zonePlace'
+import type { PinnedCard } from './MapMobCard'
+import { paneHiddenCounts, useHideUnnamed, type PaneHiddenCounts } from './paneHidden'
+import type { PlaceMode } from '@shared/zonePlace'
+import type { MobPlaces } from '@shared/mobPlace'
 import {
   filterPaneRows,
   labelRows,
-  mobRows,
   paneCounts,
+  paneHiddenRows,
+  paneMobRows,
   paneGestures,
   pinsForRows,
   wishedDrops,
@@ -39,6 +47,7 @@ import {
   type MapPaneRow,
   type MobPaneRow,
   type PaneCounts,
+  type PaneGate,
   type PaneSelection,
   type PlacedPin
 } from './mobPins'
@@ -54,6 +63,8 @@ export interface MapPaneArgs {
   mapId: string
   /** Centre the viewport on a map coordinate — `vp.centerOn`, curried by the caller. */
   onCenter: (x: number, y: number) => void
+  /** The sidebar's view: on "Loot here" or "Drops by mob" the box searches the loot, so the mobs (and their pins) are not filtered. */
+  view?: PaneView
 }
 
 export interface MapPaneState {
@@ -61,6 +72,10 @@ export interface MapPaneState {
   setQuery: (q: string) => void
   /** The mobs currently listed AND pinned. */
   mobs: MobPaneRow[]
+  /** Every mob row of the zone, unfiltered (Loot here names its mobs from these). */
+  allMobs: MobPaneRow[]
+  /** The Raid / Normal choice's verdicts for the rows (zonePlace.tsx), read by the rows through `ZonePlaceContext`. */
+  place: ZonePlace
   labels: LabelPaneRow[]
   counts: PaneCounts
   /** The pins the surface draws — computed HERE so the list and the map share one walk. */
@@ -79,7 +94,7 @@ export interface MapPaneState {
   mark: (row: MapPaneRow, at?: { x: number; y: number }) => void
 }
 
-export function useMapPane({ zoneName, points, catalog, mapId, onCenter }: MapPaneArgs): MapPaneState {
+export function useMapPane({ zoneName, points, catalog, mapId, onCenter, view = 'mobs' }: MapPaneArgs): MapPaneState {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<PaneSelection | null>(null)
   // The box echoes every keystroke; only the filtering waits for the paint to settle.
@@ -92,14 +107,17 @@ export function useMapPane({ zoneName, points, catalog, mapId, onCenter }: MapPa
   // the player met is back once the evidence arrives.
   const wishlist = useWishlist().list
   const wishedKeys = useMemo(() => new Set(wishlist.entries.map((e) => e.itemKey)), [wishlist.entries])
-  const eraOnly = useTravelEra()
+  const eraOnly = useMapsEra()
+  // "Hide unnamed" (paneHidden.ts): off, the "a"/"an" commons are listed and pinned too.
+  const hideUnnamed = useHideUnnamed()
+  const gate = useMemo<PaneGate>(() => ({ wished: wishedKeys, era: eraOnly, commons: !hideUnnamed }), [wishedKeys, eraOnly, hideUnnamed])
   // The subscription (lib/useMetInLog): this view re-renders when the log meets more.
   useMetVersion()
   const met = metVersion()
   const allMobs = useMemo<MobPaneRow[]>(
-    () => (zoneName == null ? [] : mobRows(zoneName, catalog, wishedKeys, eraOnly)),
+    () => (zoneName == null ? [] : paneMobRows(zoneName, catalog, gate)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `met` keys the era verdicts mobRows reads through mobOutOfEra
-    [zoneName, catalog, wishedKeys, eraOnly, met]
+    [zoneName, catalog, gate, met]
   )
   // The wish-list join — walks the zone's rows, not the catalog, so an edit re-derives cheaply.
   // Only the listed rows are walked, so a wished drop pins only through an in-era mob.
@@ -113,7 +131,16 @@ export function useMapPane({ zoneName, points, catalog, mapId, onCenter }: MapPa
     return m
   }, [allMobs, wishedKeys])
   const allLabels = useMemo<LabelPaneRow[]>(() => labelRows(points), [points])
-  const mobs = useMemo(() => filterPaneRows(allMobs, q), [allMobs, q])
+  // The Raid / Normal choice (shared/zonePlace.ts): the list and its pins show the view's mobs only.
+  const mode = usePlaceMode()
+  const placesOf = useMobPlaces()
+  const placed = useMemo(() => placeMobRows(allMobs, mode, (name) => placesOf(name).places), [allMobs, mode, placesOf])
+  // Named only (zonePlace.tsx): common mobs off the list and the map; a wish-list dropper stays.
+  const namedOnly = useNamedOnly()
+  const named = useMemo(() => (namedOnly ? namedOnlyRows(placed.rows, (name) => placesOf(name).places, new Set(wishes.keys())) : { rows: placed.rows, hidden: 0 }), [namedOnly, placed, placesOf, wishes])
+  const paneHidden = usePaneHidden({ zoneName, catalog, gate, met }, { mode, namedOnly, placesOf, query: view === 'mobs' ? q : '' })
+  const place = useMemo<ZonePlace>(() => ({ mode, unplaced: placed.unplaced, raidData: placed.raidData, hidden: placed.hidden, namedHidden: named.hidden, paneHidden }), [mode, placed, named.hidden, paneHidden])
+  const mobs = useMemo(() => (view !== 'mobs' ? named.rows : filterPaneRows(named.rows, q)), [named, q, view])
   const labels = useMemo(() => filterPaneRows(allLabels, q), [allLabels, q])
   const counts = useMemo(() => paneCounts(allMobs, allLabels), [allMobs, allLabels])
   const drawn = useMemo(() => pinsForRows(mobs), [mobs])
@@ -130,6 +157,8 @@ export function useMapPane({ zoneName, points, catalog, mapId, onCenter }: MapPa
     query,
     setQuery,
     mobs,
+    allMobs,
+    place,
     labels,
     counts,
     pins: drawn.pins,
@@ -140,6 +169,35 @@ export function useMapPane({ zoneName, points, catalog, mapId, onCenter }: MapPa
     select,
     mark
   }
+}
+
+/**
+ * What the mob list's own rules keep off it (paneHidden.ts), counted on the rows the Raid / Normal view, Named only and
+ * the search box would show: the "N hidden: <reason> · Show" lines under its heading. Walks the zone once more only
+ * when the zone, the gate or the log's evidence move; the narrowing is cheap.
+ */
+function usePaneHidden(
+  zone: { zoneName: string | null; catalog: MobEntry[]; gate: PaneGate; met: number },
+  narrow: { mode: PlaceMode; namedOnly: boolean; placesOf: (name: string) => MobPlaces; query: string }
+): PaneHiddenCounts {
+  const { zoneName, catalog, gate, met } = zone
+  const rows = useMemo(
+    () => (zoneName == null ? { commons: [], notOut: [], releases: [] } : paneHiddenRows(zoneName, catalog, gate)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `met` keys the era verdicts, as `allMobs` above
+    [zoneName, catalog, gate, met]
+  )
+  const { mode, namedOnly, placesOf, query } = narrow
+  const wished = gate.wished
+  return useMemo(() => {
+    const places = (name: string): MobPlaces['places'] => placesOf(name).places
+    const narrowed = (r: MobPaneRow[]): MobPaneRow[] => {
+      const placed = placeMobRows(r, mode, places).rows
+      if (!namedOnly) return placed
+      const keep = new Set(placed.filter((x) => wished !== undefined && wishedDrops(x.entry, wished).length > 0).map((x) => x.id))
+      return namedOnlyRows(placed, places, keep).rows
+    }
+    return paneHiddenCounts(rows, narrowed, query)
+  }, [rows, mode, namedOnly, placesOf, query, wished])
 }
 
 // ---- the SOMEWHERE ELSE half ---------------------------------------------------------------
@@ -218,11 +276,12 @@ export function useCrossZoneRows(args: {
   const installed = useMemo(() => new Set(zones), [zones])
   // Each row carries its mob's era verdict, which the player's own log can overrule.
   const met = useMetVersion()
+  const era = useMapsEra()
   return useMemo(() => {
     void met
     if (query.length === 0) return NO_ROWS
-    return crossZoneRows({ query, catalog: MOB_CATALOG, hits, here, installed })
-  }, [query, hits, here, installed, met])
+    return crossZoneRows({ query, catalog: MOB_CATALOG, hits, here, installed, era })
+  }, [query, hits, here, installed, met, era])
 }
 
 // ---- the view's whole pane wiring, in one call ------------------------------------------
@@ -252,6 +311,25 @@ export interface ZonePaneState extends MapPaneState {
   center: (x: number, y: number) => void
   /** Crawl mode: its switch, and the mobs killed this visit that the rows and pins dim. */
   crawl: CrawlMode
+  /** The sidebar's view, the mob list or Loot here (remembered, `eq.maps.paneView`). */
+  view: PaneView
+  setView: (view: PaneView) => void
+  /** The mob card pinned open (MapMobCard.tsx), one at a time; a row's click or a pin's opens it, a zone change closes it. */
+  card: PinnedCard | null
+  openCard: (card: PinnedCard) => void
+  closeCard: () => void
+}
+
+/** The pinned mob card's state: one card, closed when the map changes (a row of another zone means nothing here). */
+function usePinnedCard(mapId: string): Pick<ZonePaneState, 'card' | 'openCard' | 'closeCard'> {
+  const [card, setCard] = useState<PinnedCard | null>(null)
+  const closeCard = useCallback(() => {
+    setCard(null)
+  }, [])
+  useEffect(() => {
+    setCard(null)
+  }, [mapId])
+  return { card, openCard: setCard, closeCard }
 }
 
 /**
@@ -282,6 +360,11 @@ export function useZonePane(args: {
   const reveal = useCallback(() => {
     setOpenState(true)
   }, [])
+  const [paneView, setViewState] = useState<PaneView>(loadPaneView)
+  const setView = useCallback((next: PaneView) => {
+    setViewState(next)
+    savePaneView(next)
+  }, [])
 
   const { centerOn, zoomedIn, view } = vp
   // The view read through a ref, so `onCenter` (and the pane's `select` built on it) keeps one
@@ -303,11 +386,13 @@ export function useZonePane(args: {
     points: data?.points ?? NO_POINTS,
     catalog: MOB_CATALOG,
     mapId: data?.zone ?? '',
-    onCenter
+    onCenter,
+    view: paneView
   })
   // The box echoes every keystroke; only what reaches the IPC and the catalog scan waits for the
   // paint to settle.
-  const query = useDeferredValue(pane.query).trim()
+  // On Loot here the box searches the loot, not every map: no cross-zone search runs.
+  const query = useDeferredValue(paneView !== 'mobs' ? '' : pane.query).trim()
   const hits = useCrossZoneRows({
     query,
     hits: useCorpusHits({ query, prefs }),
@@ -316,7 +401,8 @@ export function useZonePane(args: {
   })
   const track = useZoneTrack(data)
   const crawl = useCrawlMode(data?.zone ?? null)
-  return { ...pane, open, setOpen, reveal, hits, track, center: onCenter, crawl }
+  const card = usePinnedCard(data?.zone ?? '')
+  return { ...pane, open, setOpen, reveal, hits, track, center: onCenter, crawl, view: paneView, setView, ...card }
 }
 
 /** What the surface needs from the pane: the pins, the selection, the wish-list join, and the
@@ -333,6 +419,10 @@ export interface PaneOverlay {
   toggleTrack: (row: MapPaneRow) => void
   /** Crawl mode's killed-this-visit mobs (`mobKey`s), drawn dimmed. */
   crawled: ReadonlySet<string>
+  /** A pin's click also pins its mob's card beside it (MapMobCard.tsx). */
+  openCard: (card: PinnedCard) => void
+  /** A card is pinned open: the pins drop their browser tooltip (MapMobPins.tsx). */
+  cardOpen: boolean
 }
 
 export function paneOverlay(pane: ZonePaneState): PaneOverlay | null {
@@ -345,6 +435,8 @@ export function paneOverlay(pane: ZonePaneState): PaneOverlay | null {
     mark: pane.mark,
     tracked: pane.track.ids,
     toggleTrack: pane.track.toggle,
-    crawled: pane.crawl.killed
+    crawled: pane.crawl.killed,
+    openCard: pane.openCard,
+    cardOpen: pane.card !== null
   }
 }

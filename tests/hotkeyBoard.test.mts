@@ -44,12 +44,12 @@ function fakeBoard(opts: { saved?: Partial<Record<HotkeyAction, unknown>>; taken
       store.delete(action)
     }
   })
-  const board = makeHotkeyBoard({ recover: portsFor('recover'), cursorToggle: portsFor('cursorToggle'), zoneInteract: portsFor('zoneInteract') })
+  const board = makeHotkeyBoard({ recover: portsFor('recover'), cursorToggle: portsFor('cursorToggle'), zoneInteract: portsFor('zoneInteract'), hideAll: portsFor('hideAll') })
   return { board, store, held }
 }
 
 test('both actions are listed, recover first, and a stray name is no action', () => {
-  assert.deepEqual([...HOTKEY_ACTIONS], ['recover', 'cursorToggle', 'zoneInteract'])
+  assert.deepEqual([...HOTKEY_ACTIONS], ['recover', 'cursorToggle', 'zoneInteract', 'hideAll'])
   assert.equal(isHotkeyAction('cursorToggle'), true)
   assert.equal(isHotkeyAction('toString'), false)
   assert.equal(isHotkeyAction(undefined), false)
@@ -58,7 +58,7 @@ test('both actions are listed, recover first, and a stray name is no action', ()
 test('each action has its own key, saved under its own store key, both off until set', () => {
   const { board, store, held } = fakeBoard()
   board.start()
-  assert.deepEqual(board.get(), { recover: { hotkey: null }, cursorToggle: { hotkey: null }, zoneInteract: { hotkey: null } })
+  assert.deepEqual(board.get(), { recover: { hotkey: null }, cursorToggle: { hotkey: null }, zoneInteract: { hotkey: null }, hideAll: { hotkey: null } })
   assert.deepEqual(board.set('cursorToggle', 'Ctrl+Alt+M').answer, { hotkey: 'Ctrl+Alt+M' })
   assert.deepEqual(board.set('recover', 'Ctrl+Alt+R').answer, { hotkey: 'Ctrl+Alt+R' })
   assert.equal(store.get('cursorToggle'), 'Ctrl+Alt+M')
@@ -66,7 +66,7 @@ test('each action has its own key, saved under its own store key, both off until
   assert.equal(held.get('Ctrl+Alt+M'), 'cursorToggle', 'the press runs the cursor action')
   // Turning one off leaves the other alone.
   const reply = board.set('recover', null)
-  assert.deepEqual(reply.hotkeys, { recover: { hotkey: null }, cursorToggle: { hotkey: 'Ctrl+Alt+M' }, zoneInteract: { hotkey: null } })
+  assert.deepEqual(reply.hotkeys, { recover: { hotkey: null }, cursorToggle: { hotkey: 'Ctrl+Alt+M' }, zoneInteract: { hotkey: null }, hideAll: { hotkey: null } })
   assert.equal(store.has('recover'), false)
   assert.equal(store.get('cursorToggle'), 'Ctrl+Alt+M')
 })
@@ -74,7 +74,7 @@ test('each action has its own key, saved under its own store key, both off until
 test('both saved keys are taken again at start', () => {
   const { board } = fakeBoard({ saved: { recover: 'Ctrl+Alt+R', cursorToggle: 'Ctrl+Alt+M' } })
   board.start()
-  assert.deepEqual(board.get(), { recover: { hotkey: 'Ctrl+Alt+R' }, cursorToggle: { hotkey: 'Ctrl+Alt+M' }, zoneInteract: { hotkey: null } })
+  assert.deepEqual(board.get(), { recover: { hotkey: 'Ctrl+Alt+R' }, cursorToggle: { hotkey: 'Ctrl+Alt+M' }, zoneInteract: { hotkey: null }, hideAll: { hotkey: null } })
 })
 
 test('a key the other action holds is refused, with that action named, and nothing changes', () => {

@@ -54,8 +54,21 @@ impl GapsModule {
         // notice of its own here too (`handed_over`, `noticed`), and still owes its forage proof.
         let named = self.item_named(item, "foraged", ev);
         let unknown = named && self.rows.contains_key(&(Domain::Item, item_gap_key(item)));
-        let domain = if unknown { Domain::Item } else { Domain::Forage };
-        let filed = unknown || self.note(domain, item_gap_key(item), &item_base_name(item), false, "foraged", ev) || named;
+        let domain = if unknown {
+            Domain::Item
+        } else {
+            Domain::Forage
+        };
+        let filed = unknown
+            || self.note(
+                domain,
+                item_gap_key(item),
+                &item_base_name(item),
+                false,
+                "foraged",
+                ev,
+            )
+            || named;
         let row = self.rows.get_mut(&(domain, item_gap_key(item)));
         if let (true, Some(row), Some(zone)) = (filed, row, self.zone.as_deref()) {
             row.details.foraged(zone);
@@ -68,13 +81,23 @@ impl GapsModule {
     /// the game files only tradeskill items there). An unknown item is an Items row already, and a
     /// name known only through a redirect is a redirect row; neither is filed here.
     pub(super) fn stored(&mut self, ev: &Event) -> bool {
-        let Some(item) = ev.str("item").filter(|_| ev.str("disposition") == Some("depot")) else {
+        let Some(item) = ev
+            .str("item")
+            .filter(|_| ev.str("disposition") == Some("depot"))
+        else {
             return false;
         };
         if !self.installed.items.known(item) || self.installed.items.via_redirect(item).is_some() {
             return false;
         }
-        self.note(Domain::Depot, item_gap_key(item), &item_base_name(item), false, "looted", ev)
+        self.note(
+            Domain::Depot,
+            item_gap_key(item),
+            &item_base_name(item),
+            false,
+            "looted",
+            ev,
+        )
     }
 
     /// A combine of `name`, made or failed, filed under `kind`; a tradeskill tick of the same
@@ -142,7 +165,9 @@ pub fn alternate_product_of(text: &str) -> Option<&str> {
 /// `You lacked the skills to fashion Silver Malachite Ring.` → the item: a failed combine, which
 /// still names a recipe's product.
 pub fn failed_combine_of(text: &str) -> Option<&str> {
-    let item = text.strip_prefix("You lacked the skills to fashion ")?.strip_suffix('.')?;
+    let item = text
+        .strip_prefix("You lacked the skills to fashion ")?
+        .strip_suffix('.')?;
     (!item.is_empty()).then_some(item)
 }
 
@@ -189,7 +214,10 @@ mod tests {
     fn a_tick_pairs_with_the_combine_of_its_second_in_either_order() {
         let mut c = Combines::default();
         assert_eq!(c.skill_up(1000, "Jewelry Making"), None);
-        assert_eq!(c.combined(1000, "ring".into()).as_deref(), Some("Jewelry Making"));
+        assert_eq!(
+            c.combined(1000, "ring".into()).as_deref(),
+            Some("Jewelry Making")
+        );
         // A failure prints its tick after the line.
         assert_eq!(c.combined(5000, "ring".into()), None);
         assert_eq!(c.skill_up(5000, "Jewelry Making").as_deref(), Some("ring"));
@@ -214,23 +242,47 @@ mod tests {
             assert!(parser.parse_event(&format!("[Sat Aug 15 00:15:14 2026] {text}"), 1, &mut ev));
             ev.payload().kind()
         };
-        assert_eq!(kind("You lacked the skills to fashion Silver Malachite Ring."), Kind::Unknown);
-        assert_eq!(kind("You have fashioned the items together to create an alternate product: Bottle."), Kind::Unknown);
+        assert_eq!(
+            kind("You lacked the skills to fashion Silver Malachite Ring."),
+            Kind::Unknown
+        );
+        assert_eq!(
+            kind("You have fashioned the items together to create an alternate product: Bottle."),
+            Kind::Unknown
+        );
         assert_eq!(kind("You have fashioned the items together to create something new: Silver Malachite Ring."), Kind::ItemReceived);
-        assert_eq!(kind("You have become better at Jewelry Making! (4)"), Kind::SkillUp);
+        assert_eq!(
+            kind("You have become better at Jewelry Making! (4)"),
+            Kind::SkillUp
+        );
     }
 
     #[test]
     fn the_two_combine_shapes_the_parser_leaves() {
         assert_eq!(
-            alternate_product_of("You have fashioned the items together to create an alternate product: Bottle."),
+            alternate_product_of(
+                "You have fashioned the items together to create an alternate product: Bottle."
+            ),
             Some("Bottle")
         );
         // The spelling without `an` is not the game's.
-        assert_eq!(alternate_product_of("You have fashioned the items together to create alternate product: Bottle."), None);
+        assert_eq!(
+            alternate_product_of(
+                "You have fashioned the items together to create alternate product: Bottle."
+            ),
+            None
+        );
         // The success line is the parser's, never a by-product.
-        assert_eq!(alternate_product_of("You have fashioned the items together to create something new: Bottle."), None);
-        assert_eq!(failed_combine_of("You lacked the skills to fashion Silver Malachite Ring."), Some("Silver Malachite Ring"));
+        assert_eq!(
+            alternate_product_of(
+                "You have fashioned the items together to create something new: Bottle."
+            ),
+            None
+        );
+        assert_eq!(
+            failed_combine_of("You lacked the skills to fashion Silver Malachite Ring."),
+            Some("Silver Malachite Ring")
+        );
         assert!(is_tradeskill("Jewelry Making") && !is_tradeskill("Kick"));
     }
 }

@@ -75,6 +75,8 @@ function parseClockMs(t: string): number | null {
  *   "6:00:00" / "0:00:24" / "0:30"        → the CLOCK form, see `parseClockMs` (JOS-189)
  *   "4.4 minutes @L44 to 6.0 minutes @L60"→ a LEVEL FORMULA: take the MAX component
  *      (per the user directive — DB duration is the prior, "more or less the max seen").
+ *   "60 minutes (1 hour)" / "6 ticks (36 seconds)" → a trailing parenthetical RESTATES the
+ *      duration, so it is dropped before the components are summed (it once doubled three rows).
  *   "instant" / "permanent" / "unlimited" / "" / a pure per-tick effect → null (retain the text).
  * A per-tick regen line ("4 per tick") is NOT a duration and yields null.
  */
@@ -89,17 +91,20 @@ export function parseDurationMs(text: string | undefined): number | null {
   // level formula ("4.4 minutes … to 6.0 minutes …") takes the max — we distinguish by
   // the presence of a range separator ("to"/"@L"/"@ L"). The single letters come LAST in the
   // alternation so "2 min 30 sec" still matches "min"/"sec" rather than "m"/"s".
+  // A trailing "(…)" restates the duration in other units ("60 minutes (1 hour)"); summing it
+  // would double the spell. The clock form below already reads only its first group.
+  const core = t.replace(/\s*\([^)]*\)\s*$/, '') || t
   const comps: number[] = []
   const re = /(\d+(?:\.\d+)?)\s*(hours?|hrs?|hr|minutes?|mins?|min|seconds?|secs?|sec|ticks?|h|m|s)\b/g
   let m: RegExpExecArray | null
-  while ((m = re.exec(t)) !== null) {
+  while ((m = re.exec(core)) !== null) {
     const ms = unitMs(parseFloat(m[1]), m[2])
     if (ms != null) comps.push(ms)
   }
   // No unit words anywhere: the wiki wrote a clock instead. Tried SECOND so an explicit unit is
   // never overruled by a colon somewhere else in the string.
   if (comps.length === 0) return parseClockMs(t)
-  const isFormula = /\bto\b|@\s*l\d|@l\d/.test(t)
+  const isFormula = /\bto\b|@\s*l\d|@l\d/.test(core)
   if (isFormula) return Math.max(...comps)
   // Compound sum (e.g. "2 Min 30 Sec") — but a single component is just itself.
   return comps.reduce((a, b) => a + b, 0)

@@ -7,16 +7,15 @@
   "override": {
     "steps": [
       {
-        "id": "ac933bda",
+        "id": "8901d110",
         "kind": "talk",
         "npc": "Klok Mugruk",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Empty Curskin Bag"
         ],
         "say": "I will perform a small service",
-        "text": "Hail Klok Mugruk and agree to perform the small service",
+        "text": "Say \"I will perform a small service\" to Klok Mugruk",
         "zone": "East Cabilis"
       },
       {
@@ -137,8 +136,8 @@
     "wikiFix": "Add a Checklist: one line to get the Empty Curskin Bag from Klok Mugruk, one to fill it in Field of Bone with 8 scaled curskin and combine, one to return the Full Curskin Bag to Klok Mugruk."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "c614f5921394",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "355c7e70d2e2",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

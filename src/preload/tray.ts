@@ -28,6 +28,4 @@ const trayApi = {
   acknowledge: (): void => ipcRenderer.send(IPC.trayNoticeAcknowledge)
 }
 
-export type EqTrayApi = typeof trayApi
-
 contextBridge.exposeInMainWorld('eqTray', trayApi)

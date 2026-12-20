@@ -9,7 +9,8 @@ import { memo } from 'react'
 import { Box, Chip, Stack, Typography } from '@mui/material'
 import { KIND_COLOR } from './combatShared'
 import { KindChip, StatBadges } from './EntityRow'
-import { formatNum as fmt, formatRate } from '../../lib/formatRate'
+import { bothCells, formatNum as fmt, formatRate, rowBothCells } from '../../lib/formatRate'
+import { BothCols, BothHead, rateTotal } from './BothCols'
 import { Tooltip } from '../../lib/Tooltip'
 import type { Drill } from './dashboardData'
 import type { PetGroupLine, PetGroupRow } from '@shared/combatPetGroups'
@@ -39,6 +40,36 @@ function AmbiguousChip({ e }: { e: SourceView }): React.JSX.Element {
 }
 
 /**
+ * A line's right end: in a pair `total · rate · crit`, alone the crit rate only (the box holds its
+ * figures). In Both a pair line's figures are columns (BothCols.tsx) with the crit rate left of them.
+ */
+function LineFigures({ e, pair }: { e: SourceView; pair: boolean }): React.JSX.Element | null {
+  const crit = e.critPct >= 1 ? `${Math.round(e.critPct)}% crit` : ''
+  const cells = pair ? rowBothCells(e) : null
+  if (cells) {
+    return (
+      <>
+        {crit && (
+          <Typography variant="caption" sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}>
+            {crit}
+          </Typography>
+        )}
+        <Typography variant="caption">
+          <BothCols cells={cells} />
+        </Typography>
+      </>
+    )
+  }
+  const right = pair ? `${fmt(e.total)} · ${formatRate(e.dps)}${crit ? ` · ${crit}` : ''}` : crit
+  if (!right) return null
+  return (
+    <Typography variant="caption" sx={{ whiteSpace: 'nowrap' }}>
+      {right}
+    </Typography>
+  )
+}
+
+/**
  * One line: its own fill, its name, and (in a pair) its own figures. The first line carries the
  * rank, the kind chip and the hit/resist badges; a paired pet shows its name only (Malkil: "we
  * already know it's a pet when it's on the same line as a player").
@@ -57,8 +88,6 @@ function GroupLine({
 }): React.JSX.Element {
   const e = line.source
   const lead = rank !== null
-  const crit = e.critPct >= 1 ? `${Math.round(e.critPct)}% crit` : ''
-  const right = pair ? `${fmt(e.total)} · ${formatRate(e.dps)}${crit ? ` · ${crit}` : ''}` : crit
   return (
     <Box
       data-testid="meter-group-line"
@@ -88,18 +117,17 @@ function GroupLine({
           {e.ambiguousHits > 0 && <AmbiguousChip e={e} />}
           {lead && <StatBadges e={e} />}
         </Typography>
-        {right && (
-          <Typography variant="caption" sx={{ whiteSpace: 'nowrap' }}>
-            {right}
-          </Typography>
-        )}
+        <LineFigures e={e} pair={pair} />
       </Stack>
     </Box>
   )
 }
 
-/** The box every row ends in: a pair's dps over its damage, a lone row's on one line. */
+/** The box every row ends in: a pair's dps over its damage, a lone row's on one line. In Both a pair's
+ *  two rates sit in the FIGHT and ACTIVE columns over its total in the TOTAL column, so every box
+ *  lines up under the one header line (BothCols.tsx). */
 function TotalBox({ row, pair }: { row: PetGroupRow; pair: boolean }): React.JSX.Element {
+  const both = row.activeDps !== undefined
   return (
     <Box
       data-testid="meter-group-total"
@@ -117,15 +145,15 @@ function TotalBox({ row, pair }: { row: PetGroupRow; pair: boolean }): React.JSX
       {pair ? (
         <>
           <Typography variant="caption" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
-            {formatRate(row.dps)}
+            {both ? <BothCols cells={bothCells(row.dps, row.activeDps ?? row.dps, null)} /> : formatRate(row.dps)}
           </Typography>
           <Typography variant="caption" sx={{ lineHeight: 1.3, color: 'rgba(255,255,255,0.75)' }}>
-            {fmt(row.total)}
+            {both ? <BothCols cells={bothCells(null, null, row.total)} /> : fmt(row.total)}
           </Typography>
         </>
       ) : (
         <Typography variant="caption" noWrap sx={{ ml: 'auto' }}>
-          {`${formatRate(row.dps)} · ${fmt(row.total)}`}
+          {rateTotal(row)}
         </Typography>
       )}
     </Box>
@@ -187,14 +215,23 @@ const GroupRow = memo(
 /** Level 1 in the grouped layout: every row, ranked. A line drills its own source. */
 export function PetGroupRows({
   groups,
+  both,
   setDrill
 }: {
   groups: PetGroupRow[]
+  /** Both: one header line over the total boxes' columns (BothCols.tsx). */
+  both: boolean
   setDrill: ((d: Drill | null) => void) | null
 }): React.JSX.Element {
   const onDrill = setDrill ? (e: SourceView) => setDrill({ kind: 'entity', entityId: e.id, name: e.name }) : undefined
   return (
     <Box data-testid="meter-group-list" sx={{ display: 'grid', gridTemplateColumns: COLUMNS, columnGap: '2px' }}>
+      {both && (
+        <>
+          <Box />
+          <BothHead />
+        </>
+      )}
       {groups.map((g, i) => (
         <GroupRow key={g.id} row={g} rank={i + 1} onDrill={onDrill} />
       ))}

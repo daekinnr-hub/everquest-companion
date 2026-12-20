@@ -22,6 +22,7 @@
 // PURE, relative value imports (the shared/planner house rule).
 
 import { sourceItemKey } from '../itemSources'
+import { mobOutOfEra } from '../mobEra'
 import type { MobEntry } from '../mobTypes'
 import { mobKey } from './itemSupply'
 
@@ -39,7 +40,7 @@ export interface SoleDropItem {
   dropsFrom: readonly { mob: string }[]
 }
 
-export type SoleDropMob = Pick<MobEntry, 'name' | 'page' | 'otherNames' | 'drops' | 'outOfEra'>
+export type SoleDropMob = Pick<MobEntry, 'name' | 'page' | 'otherNames' | 'drops' | 'outOfEra' | 'eraTag'>
 
 const ARTICLE = /^an? /i
 
@@ -62,7 +63,7 @@ function indexMobs(mobs: readonly SoleDropMob[]): MobIndex {
       entry.keys.add(mobKey(n))
     }
     entry.article ||= ARTICLE.test(m.name.trim()) || ARTICLE.test(m.page.trim())
-    entry.outOfEra &&= m.outOfEra === true
+    entry.outOfEra &&= mobOutOfEra(m)
     index.spellings.set(m.page, entry)
     for (const drop of m.drops ?? []) {
       const key = sourceItemKey(drop)

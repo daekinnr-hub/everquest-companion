@@ -39,8 +39,9 @@ files:
   # `map` IN THIS LIST IS LOAD-BEARING SINCE JOS-100, and was incidental before it. The build
   # now EMITS sourcemaps (electron.vite.config.ts turns `sourcemap` on for all three bundles, so
   # `scripts/symbolicate.mts` can read an error report's frames), and this exclusion is the only
-  # thing keeping ~6 MB of them out of every installer. They are kept as a private CI artifact
-  # instead; `tests/symbolicate.test.mts` pins this line so it cannot be tidied away.
+  # thing keeping ~6 MB of them out of every installer. No workflow keeps them; a release's maps
+  # come from building its tagged commit. `tests/symbolicate.test.mts` pins this line so it cannot
+  # be tidied away.
   - '!**/*.{o,obj,map,ts,tsx}'
   # THE NATURAL VOICE'S ENGINE DOES NOT SHIP (2026-11-27). onnxruntime-node (with
   # onnxruntime-common) and phonemizer are devDependencies: electron-builder leaves devDependencies

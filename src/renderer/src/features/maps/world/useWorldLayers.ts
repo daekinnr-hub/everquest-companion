@@ -12,7 +12,7 @@ import { EMPTY_PROGRESSION } from '../../leveling/progressionDelta'
 import { useStatedLevel } from '../../leveling/useStatedLevel'
 import { MOB_CATALOG } from '../../mobs/mobSearch'
 import { useWishlist } from '../../wishlist/useWishlist'
-import { useTravelEra } from '../useMapData'
+import { useMapsEra } from '../useMapData'
 import { zoneBands } from '../zoneBands'
 
 export interface WorldLayers {
@@ -23,7 +23,7 @@ export interface WorldLayers {
 }
 
 export function useWorldLayers(on: { wish: boolean; level: boolean }): WorldLayers {
-  const eraOnly = useTravelEra()
+  const eraOnly = useMapsEra()
   const entries = useWishlist().list.entries
   const stated = useStatedLevel(useModule<ProgressionSnap>('progression') ?? EMPTY_PROGRESSION).level
   const met = metVersion()

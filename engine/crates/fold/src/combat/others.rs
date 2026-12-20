@@ -17,6 +17,7 @@
 
 use crate::combat::spellfacts::is_player_shaped_name;
 use crate::jsmap::JsMap;
+use crate::modules::combo::evidence::skill_classes;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -139,10 +140,25 @@ impl OtherCombatants {
 ///
 /// SELF ONLY. The state line has no third-person grammar, so nothing here can ever be known about a
 /// mob, a pet or another player; the caller gates on the attacker being You.
+///
+/// HELD TO THE STATED LOADOUT (2026-12-13). A loadout swap prints nothing, so a lane set on a monk
+/// outlived the monk: after a swap to Cleric/Ranger/Shadow Knight every `You kick` still read Round
+/// Kick (the owner's log, Dec 6: 301 kicks, 528 strikes as Tail Rake, from state set the day
+/// before), and a player saw Flying Kick when no longer on a monk. The last self `/who` row's
+/// classes are the one statement of the loadout this fold gets, so a lane answers only while that
+/// row holds a class classes.json `skills` gives its special. The lane is SUSPENDED, not dropped:
+/// the game keeps the choice across a swap (the same log, Dec 8: back on Warrior/Monk/Shaman with
+/// no new state line, and a Flying Kick skill-up two hours on), so a later `/who` with the monk
+/// back answers it again. Before any `/who`, and for a special the table does not list, the lane
+/// answers as it always did.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct SpecialAttacks {
     /// verb lane → the special the log last SAID was active there.
     active: HashMap<String, String>,
+    /// The classes the last self `/who` row stated, or `None` before any. Absent in a checkpoint
+    /// written before the field existed, which reads as `None`: the old behaviour.
+    #[serde(default)]
+    held: Option<Vec<String>>,
 }
 
 /// verb → the specials that print with it. The order is the observed progression, but nothing reads
@@ -174,6 +190,25 @@ impl SpecialAttacks {
 
     pub fn reset(&mut self) {
         self.active.clear();
+        self.held = None;
+    }
+
+    /// A self `/who` row stated the loadout. A row that named no class (an anonymous `/who`) says
+    /// nothing about it and is ignored.
+    pub fn note_loadout(&mut self, classes: &[&str]) {
+        if !classes.is_empty() {
+            self.held = Some(classes.iter().map(|c| (*c).to_string()).collect());
+        }
+    }
+
+    /// Can the stated loadout use `special`? Yes before any `/who`, and yes for a special the
+    /// class table does not list: only a stated loadout and a known class set can say no.
+    fn usable(&self, special: &str) -> bool {
+        let Some(held) = &self.held else {
+            return true;
+        };
+        let classes = skill_classes(special);
+        classes.is_empty() || classes.iter().any(|c| held.iter().any(|h| h == c))
     }
 
     /// Fold one `You will now use …` line in. Returns the lane it moved, or `None` when the named
@@ -189,9 +224,11 @@ impl SpecialAttacks {
     }
 
     /// The lane label for a swing that printed `verb`, or `None` to leave the parser's ordinary
-    /// skill name alone — for a verb with no lane, and for a lane the log has not spoken about.
+    /// skill name alone — for a verb with no lane, for a lane the log has not spoken about, and for
+    /// a lane whose special the stated loadout cannot use.
     pub fn lane_skill(&self, verb: Option<&str>) -> Option<&str> {
-        self.active.get(verb?).map(String::as_str)
+        let special = self.active.get(verb?)?;
+        self.usable(special).then_some(special.as_str())
     }
 }
 
@@ -243,5 +280,56 @@ mod tests {
         // Slam belongs to no lane the evidence supports.
         assert_eq!(s.note("Slam"), None);
         assert_eq!(s.lane_skill(Some("bash")), None);
+    }
+
+    /// A monk special set before a swap does not label a later loadout's kicks: a `/who` without a
+    /// monk holds the lane back, and the swing keeps the parser's own name.
+    #[test]
+    fn a_loadout_without_the_specials_class_holds_its_lane_back() {
+        let mut s = SpecialAttacks::new();
+        s.note("Flying Kick");
+        s.note("Dragon Punch");
+        assert_eq!(s.lane_skill(Some("kick")), Some("Flying Kick"));
+        s.note_loadout(&["WAR", "SHM", "CLR"]);
+        assert_eq!(s.lane_skill(Some("kick")), None);
+        assert_eq!(s.lane_skill(Some("strike")), None);
+        // Tail Rake is a monk skill too (classes.json `skills`), so it is held back the same way.
+        s.note("Tail Rake");
+        assert_eq!(s.lane_skill(Some("strike")), None);
+    }
+
+    /// A swap that keeps the monk keeps the lane, and the lane is suspended rather than dropped: the
+    /// game keeps the choice, so a later `/who` with the monk back answers it again.
+    #[test]
+    fn a_loadout_that_keeps_the_monk_keeps_the_lane_and_a_return_restores_it() {
+        let mut s = SpecialAttacks::new();
+        s.note_loadout(&["WAR", "MNK", "SHM"]);
+        s.note("Round Kick");
+        s.note_loadout(&["WAR", "MNK", "ENC"]);
+        assert_eq!(s.lane_skill(Some("kick")), Some("Round Kick"));
+        s.note_loadout(&["CLR", "RNG", "SHD"]);
+        assert_eq!(s.lane_skill(Some("kick")), None);
+        s.note_loadout(&["WAR", "MNK", "SHM"]);
+        assert_eq!(s.lane_skill(Some("kick")), Some("Round Kick"));
+    }
+
+    /// Plain Kick is a Warrior skill too, an anonymous `/who` states nothing, and a rebirth forgets
+    /// the loadout with the lanes.
+    #[test]
+    fn plain_kick_stays_and_an_empty_row_or_a_rebirth_states_no_loadout() {
+        let mut s = SpecialAttacks::new();
+        s.note("Kick");
+        s.note_loadout(&["WAR", "SHM", "CLR"]);
+        assert_eq!(s.lane_skill(Some("kick")), Some("Kick"));
+        s.note("Round Kick");
+        s.note_loadout(&[]);
+        assert_eq!(
+            s.lane_skill(Some("kick")),
+            None,
+            "the empty row kept WAR/SHM/CLR"
+        );
+        s.reset();
+        s.note("Round Kick");
+        assert_eq!(s.lane_skill(Some("kick")), Some("Round Kick"));
     }
 }

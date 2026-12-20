@@ -235,13 +235,3 @@ export function aaPaceLine(stats: RangeStats, eta: AaEta, basis: RateBasis = RAT
   const next = aaNextText(eta)
   return next === null ? rates : `${rates} · ${next}`
 }
-
-/**
- * The potion chip's own line: how many bottles the log has seen, and where this one stands.
- * Null when the character has never quaffed one — no potion word appears anywhere then.
- */
-export function potionText(potion: AaPotionState): string | null {
-  if (potion.activations === 0) return null
-  if (potion.charges === 0) return `no potion charges left · ${potion.activations} quaffed`
-  return `${potion.charges} of ${AA_POTION_CHARGES} charges · ${potion.activations} quaffed`
-}

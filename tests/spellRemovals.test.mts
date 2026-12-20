@@ -46,7 +46,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { applySpellRemovals, SPELL_REMOVALS } from '../src/main/data/spellRemovals.ts'
+import { applySpellRemovals, SPELL_REMOVALS, SPELL_REMOVALS_ROWS, SPELLS_OUT_OF_PLAY } from '../src/main/data/spellRemovals.ts'
 import { spellPagePreferenceReport } from '../src/main/data/spellPagePreference.ts'
 import { SPELL_CORRECTIONS } from '../src/main/data/spellCorrections.ts'
 import {
@@ -79,7 +79,7 @@ test('THE REPORTED DEFECT: Invigor is in the scrape and is NOT in the effective 
   // duplicate page), so this counts the LIST rather than restating a literal that would have to be
   // bumped by every future removal. `every removal removes something…` is where the per-entry
   // accounting is asserted.
-  assert.equal(report.removed, SPELL_REMOVALS.length, 'one row per entry, counted')
+  assert.equal(report.removed, SPELL_REMOVALS_ROWS.length, 'one row per entry, counted')
   assert.deepEqual(report.satisfied, [], 'and nothing was already gone')
 })
 
@@ -169,7 +169,7 @@ test('every removal removes something in the committed DB, or is a stated tombst
     [],
     'a removal matching no row is a typo until somebody records that the wiki dropped the page'
   )
-  assert.equal(report.removed, SPELL_REMOVALS.length, 'one row per entry, on the committed scrape')
+  assert.equal(report.removed, SPELL_REMOVALS_ROWS.length, 'one row per entry, on the committed scrape')
 })
 
 test('a removal that names a spell nobody looked for cannot hide in the list', () => {
@@ -260,7 +260,7 @@ test('applying the layer twice is applying it once, and the second pass is all t
   assert.equal(second.report.removed, 0, 'nothing left to remove')
   assert.deepEqual(
     second.report.satisfied,
-    SPELL_REMOVALS.map((r) => r.spell),
+    SPELL_REMOVALS_ROWS.map((r) => r.spell),
     'every entry reports satisfied, which is the SAME answer a natural upstream drop produces'
   )
 })
@@ -291,7 +291,7 @@ test('a removal takes EVERY row of its name, the way a NAME correction does', ()
   assert.equal(twinned.filter((s) => s.name === 'Invigor').length, 2)
   const { spells, report } = applySpellRemovals(twinned)
   assert.equal(spells.filter((s) => s.name === 'Invigor').length, 0, 'both rows, or the row is still there')
-  assert.equal(report.removed, SPELL_REMOVALS.length + 1, 'counted per ROW, not per entry — the synthetic twin is the +1')
+  assert.equal(report.removed, SPELL_REMOVALS_ROWS.length + 1, 'counted per ROW, not per entry — the synthetic twin is the +1')
 })
 
 test('the layer never writes through the imported JSON module', () => {
@@ -347,7 +347,7 @@ test('loadSpellDb builds its tables from the list the removals left behind', () 
   const db = loadSpellDb()
   const removals = spellRemovalsReport()
   assert.ok(removals, 'the load path reports what it removed')
-  assert.equal(removals.removed, SPELL_REMOVALS.length)
+  assert.equal(removals.removed, SPELL_REMOVALS_ROWS.length)
   assert.deepEqual(removals.satisfied, [])
 
   assert.equal(db.byKey.get('invigor'), undefined, 'the join key a cast line would fold to is gone')
@@ -541,4 +541,35 @@ test('the exemption list names only files that really exist and really import th
     assert.match(src, /^import\s+\w+\s+from\s+'[^']*spells\.json'/m, `${rel} no longer imports the scrape`)
     assert.ok(reason.length > 20, `${rel}: an exemption states why`)
   }
+})
+
+// ---------------------------------------------------------------------------------------------
+// 6 — TAKEN OUT OF PLAY, KEPT BY WHOEVER HAS IT (ownersKeep; Conjure Corpse, 2026-12-15 patch)
+// ---------------------------------------------------------------------------------------------
+
+test('Conjure Corpse (2026-12-15): never offered, never missing, still owned by a necromancer who has it', async () => {
+  const { spellbookOwnedKeys, spellbookSpells, admitsSpellOwnership } = await import('../src/shared/spellbookOwnership.ts')
+  const { spellSourceOfSpell, spellSourceText, findUnlockSpell } = await import('../src/shared/spellSource.ts')
+  assert.ok(SPELLS_OUT_OF_PLAY.has('Conjure Corpse'))
+  assert.ok(!SPELL_REMOVALS_ROWS.some((r) => r.spell === 'Conjure Corpse'), 'its row is not dropped')
+  // The DB and the parser keep it: a necromancer who has it still casts it.
+  assert.ok(loadSpellDb().spells.some((s) => s.name === 'Conjure Corpse'), 'the spell DB keeps the row')
+  const overlay = JSON.parse(readFileSync(new URL('../engine/crates/eqlog/data/spell-overlay.json', import.meta.url), 'utf8')) as { removals: string[] }
+  assert.ok(!overlay.removals.includes('Conjure Corpse'), 'and so does the engine')
+  // The offers do not.
+  const data = buildLevelUnlocks()
+  assert.ok(!data.spells.some((s) => s.name === 'Conjure Corpse'), 'New at this level and the Spellbook offers never name it')
+  assert.equal(data.withdrawn?.find((s) => s.name === 'Conjure Corpse')?.withdrawn, true, 'it waits apart, marked')
+  // A book without it (or no export): not listed, so "I don't have" can never count it.
+  assert.ok(!spellbookSpells(data, spellbookOwnedKeys({ names: ['Gate'] })).some((s) => s.name === 'Conjure Corpse'))
+  assert.ok(!spellbookSpells(data, null).some((s) => s.name === 'Conjure Corpse'))
+  // A book with it: listed once, and "I have" admits it.
+  const necro = spellbookOwnedKeys({ names: ['Conjure Corpse'] })
+  const listed = spellbookSpells(data, necro).filter((s) => s.name === 'Conjure Corpse')
+  assert.equal(listed.length, 1)
+  assert.equal(admitsSpellOwnership('Conjure Corpse', 'owned', necro), true)
+  // Its source is ours to word: no longer obtainable, never the page's "Drop only"; the spell card finds it too.
+  assert.equal(spellSourceText(spellSourceOfSpell(listed[0])), 'No longer obtainable')
+  assert.equal(findUnlockSpell(data, 'conjure corpse')?.withdrawn, true)
+  assert.notEqual(spellSourceOfSpell(findUnlockSpell(data, 'Gate')).kind, 'gone')
 })

@@ -30,6 +30,8 @@
 // toward. All four are dropped rather than mis-filed; `axisFromResistType` returns null for
 // them, and the estimator skips any row whose spell has no axis.
 
+import { spellCanonKey, spellUpgrade } from './spellKey'
+
 /** The five axes the game prints, the app shows, and the estimator models. */
 export type ResistAxis = 'magic' | 'fire' | 'cold' | 'poison' | 'disease'
 
@@ -173,8 +175,8 @@ export interface ResistRow {
   /**
    * Casts the game refused because the creature is IMMUNE to the spell's effect (`Your target is
    * immune to root spells.`, `This NPC cannot be charmed.`), not because it rolled a resist. Counted
-   * on the row the resist would have used and never read by the estimate (owner, 2026-10-28; see
-   * `shared/resistImmunity.ts`). Absent means none, and every row from before then has none.
+   * on the row the resist would have used and never read by the estimate (owner, 2026-10-28; the
+   * engine's `is_immunity_sentence`). Absent means none, and every row from before then has none.
    */
   immune?: number
   /** damage value -> count. Keys are the decimal number as written. */
@@ -446,6 +448,18 @@ export interface SpellResistInfo {
 
 export type SpellResistTable = Record<string, SpellResistInfo>
 
+/**
+ * THE CLIENT ROW FOR A SPELL NAME (2026-12-11). The table holds every row under the family key
+ * (`spellCanonKey`, first playable row wins) and, for a spell whose own name ends in a numeral
+ * (`Cannibalize II`, spellNumeralNames.json), that row under its own key as well, which the family
+ * fold would have given to the base spell. A reader asking BY NAME asks for the spell's own row
+ * first; a reader holding a family key (resist ledger rows, the buff catalog keys) reads the table
+ * directly, unchanged. A cache without the own-name keys answers from the family row, as before.
+ */
+export function clientSpellRow(table: SpellResistTable, name: string): SpellResistInfo | undefined {
+  return table[spellUpgrade(name).key] ?? table[spellCanonKey(name)]
+}
+
 /** Per-spell evidence, the drilldown line: "Chaos Flux: 155 casts, 17 resisted, 61 partial". */
 export interface ResistSpellEvidence {
   spellKey: string
@@ -539,11 +553,19 @@ export interface ResistEstimate extends ResistFit {
   /**
    * Observations dropped because no level was known for both sides of `levelMod`. Mostly ANOTHER
    * PLAYER'S casts, whose level nothing in this app's inputs states — by design, and not
-   * recoverable (main/resist/fold.ts's header argues it). It is NOT where a mob the catalog knows
-   * under another spelling belongs: that was JOS-422, and the fold resolves the alias now
-   * (main/resist/world.ts `catalogLevelOf`).
+   * recoverable. It is NOT where a mob the catalog knows under another spelling belongs: that was
+   * JOS-422, and the engine's fold resolves the alias now.
    */
   droppedNoLevel: number
+  /**
+   * LEVEL UNKNOWN, AND STILL SAID (owner, 2026-12-13, review queue section 2 option A). Your own
+   * and creatures' casts of spells that could have been resisted, held out of the fit because the
+   * mob's or the caster's level was not known: how many, and how many the game answered with a
+   * resist message. Another player's casts are not in it (the game never prints their resists, so
+   * their rows are landings only and would read as a mob that resists nothing). When nothing else
+   * reached the fit, the surfaces print `level unknown` and this count instead of nothing.
+   */
+  levelUnknown: { total: number; resisted: number }
   /** Observations held out because their spell's landings are not observable (resistModel.ts). */
   droppedUnobservable: number
   /**
@@ -672,7 +694,7 @@ export interface MobResistProfile {
   /**
    * The spells (canonical keys, sorted) the game said this creature is IMMUNE to, from rows with
    * `immune` counts. A separate fact from every axis above: an immunity never reaches the estimate
-   * (owner, 2026-10-28; `shared/resistImmunity.ts`).
+   * (owner, 2026-10-28; the engine's `is_immunity_sentence`).
    */
   immuneTo: string[]
 }
@@ -698,6 +720,16 @@ export interface MobResistProfile {
  * wearing a fat number, which is the exact thing this threshold exists to catch.
  */
 export const LOW_SAMPLE_BELOW = 10
+
+/**
+ * UNDER THIS MANY INFORMATIVE CASTS THE WORD IS PROVISIONAL (owner, 2026-12-13, review queue
+ * section 2 option B): `likely resistant · 5 of 6 resisted`. Measured on the owner's log (the
+ * review's replay), the tag at the first cast already finds the mobs that end up resistant (6 of
+ * 6), and 8 to 13% of the mobs that end up not resistant are tagged in the first casts too. So the
+ * label shows from the first cast, says `likely` until 8, and carries its count either way. It
+ * replaces the `low samples` caveat on both surfaces (the count says how thin a cell is).
+ */
+export const PROVISIONAL_BELOW = 8
 
 /**
  * The drilldown behind ONE axis row: the estimate, and the rows it was computed from. Lives here

@@ -1,5 +1,5 @@
 <!-- Magician spells, levels 1-50 as of 2026-08-05 -->
-=== All Spells ===
+=== Levels 1–50 ===
 * Damage listed @ Rank 0 and L50
 <div style="overflow-x:auto;">
 {| class="wikitable sortable"
@@ -342,3 +342,96 @@
 | 2232 || [[Summon Golden Choker]] || 50 || 160 || 6.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Focuses mana into the form of a gold choker that sometimes allows you to cast a spell without consuming any reagents.  This item works on spells up to level sixty.
 |}
 </div>
+
+=== Rulers of Kunark (base levels 51–60) ===
+
+* This table lists spells introduced during original EverQuest's Ruins of Kunark era, using EverQuest Legends levels, spell values and acquisition sources.
+* Levels and spell values are for unupgraded spells (rank 0). Damage is per target with no focus effects or invocations. DPS for direct hits is damage divided by cast time.
+* The Rulers of Kunark character cap is 55. At level 55, a spell with a base requirement of 56, 57, 58, 59 or 60 needs rank 2, 4, 6, 8 or 10, respectively. See [[Spell Upgrade System]] for details.
+* In game, the '''Source''' column under '''Actions → Spells''' shows how each spell is acquired.
+
+<div style="overflow-x:auto;">
+{| class="wikitable sortable"
+! ID !! Spell !! Lvl !! Mana !! Cast !! Resist !! RA !! Target !! Damage !! Duration !! DPM !! DPS !! Effect !! Source
+|-
+| 1680 || [[Gift of Xev]] || 51 || 60 || 4.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a backpack containing food, water and bandages. || Kunark drop
+|-
+| 112 || [[Malosi]] || 51 || 175 || 5.0s || Unresistable || 0 || Single || &mdash; || 12 min || &mdash; || &mdash; || Lowers fire, cold, magic and poison resists by 60. || Matranak
+|-
+| 1659 || [[Scintillation]] || 51 || 361 || 3.0s || Fire || 0 || PB AE || 608 || &mdash; || 1.68 || 202.7 || Fire damage to up to eight nearby enemies. || Hiptal exchange
+|-
+| 1671 || [[Vocarate: Earth]] || 51 || 300 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons an earth elemental. Requires a malachite. || Matranak
+|-
+| 1681 || [[Bristlebane's Bundle]] || 52 || 50 || 4.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons ale, cake, a spinning bottle and a firework. || Kunark drop
+|-
+| 1660 || [[Char]] || 52 || 291 || 6.0s || Fire || 0 || Single || 974 || &mdash; || 3.35 || 162.3 || Direct fire damage. || Matranak
+|-
+| 1666 || [[Phantom Armor]] || 52 || 225 || 5.0s || &mdash; || 0 || Self || &mdash; || Permanent || &mdash; || &mdash; || Increases armor class and HP regeneration. Requires four cat's eye agates. || Matranak
+|-
+| 1673 || [[Vocarate: Fire]] || 52 || 300 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a fire elemental. Requires a malachite. || Hiptal exchange
+|-
+| 1526 || [[Annul Magic]] || 53 || 75 || 4.0s || &mdash; || 0 || Single || &mdash; || &mdash; || &mdash; || &mdash; || Applies two dispel effects to the target. || Matranak
+|-
+| 1668 || [[Boon of Immolation]] || 53 || 360 || 5.0s || &mdash; || 0 || Group || &mdash; || 15 min || &mdash; || &mdash; || Grants a 25-point damage shield and 25 fire resist to the group. || Hiptal exchange
+|-
+| 1682 || [[Quiver of Marr]] || 53 || 60 || 4.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a quiver filled with Arrows of Marr. || Kunark drop
+|-
+| 1674 || [[Vocarate: Air]] || 53 || 300 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons an air elemental. Requires a malachite. || Hiptal exchange
+|-
+| 1683 || [[Bandolier of Luclin]] || 54 || 60 || 4.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a bandolier filled with throwing knives. || Kunark drop
+|-
+| 1661 || [[Scars of Sigil]] || 54 || 186 || 3.0s || Fire || 0 || Line of Sight || 622 || &mdash; || 3.34 || 207.3 || Launches a fire bolt. || Kunark drop
+|-
+| 1610 || [[Shield of the Magi]] || 54 || 300 || 12.0s || &mdash; || 0 || Self || &mdash; || Permanent || &mdash; || &mdash; || Increases maximum HP, armor class and magic resist. || Matranak
+|-
+| 1672 || [[Vocarate: Water]] || 54 || 300 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a water elemental. Requires a malachite. || Kunark drop
+|-
+| 1771 || [[Call of the Hero]] || 55 || 500 || 12.0s || &mdash; || 0 || Group member || &mdash; || &mdash; || &mdash; || &mdash; || Summons a group member to the caster. Requires a pearl. || Kunark drop
+|-
+| 1684 || [[Pouch of Quellious]] || 55 || 60 || 4.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a pouch filled with shuriken. || Kunark drop
+|-
+| 1770 || [[Rage of Zomm]] || 55 || 725 || 3.0s || &mdash; || 0 || Single || &mdash; || 18s || &mdash; || &mdash; || Summons a temporary earth elemental to attack the target. || Kunark drop
+|-
+| 1662 || [[Sirocco]] || 55 || 399 || 5.5s || Fire || 0 || Targeted AE || 630 per wave || 7.5s || &mdash; || &mdash; || Fire rain with up to three waves and four hits total across all targets. || Matranak
+|-
+| 1667 || [[Cadeau of Flame]] || 56 || 155 || 4.5s || &mdash; || 0 || Friendly || &mdash; || 15 min || &mdash; || &mdash; || Grants a 35-point damage shield and 33 fire resist. || Matranak
+|-
+| 1679 || [[Dyzil's Deafening Decoy]] || 56 || 350 || 3.0s || &mdash; || 0 || Single || &mdash; || 30s || &mdash; || &mdash; || Summons a temporary elemental that draws enemy attention. || Kunark drop
+|-
+| 1529 || [[Exile Summoned]] || 56 || 185 || 4.5s || Magic || 0 || Summoned || 798 || &mdash; || 4.31 || 177.3 || Direct magic damage to a summoned enemy. || Matranak
+|-
+| 1685 || [[Muzzle of Mardu]] || 56 || 100 || 4.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a pet item that increases attack speed. || Kunark drop
+|-
+| 1720 || [[Eye of Tallon]] || 57 || 65 || 6.0s || &mdash; || 0 || Self || &mdash; || 1 min || &mdash; || &mdash; || Creates a scouting eye with invisibility, magnified vision and see invisibility. || Kunark drop
+|-
+| 1675 || [[Greater Vocaration: Earth]] || 57 || 400 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons an earth elemental. || Matranak
+|-
+| 1663 || [[Shock of Steel]] || 57 || 293 || 6.25s || Magic || 0 || Single || 1193 || &mdash; || 4.07 || 190.9 || Direct magic damage. || Matranak
+|-
+| 1677 || [[Greater Vocaration: Fire]] || 58 || 400 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a fire elemental. || Kunark drop
+|-
+| 1577 || [[Malosini]] || 58 || 200 || 3.0s || Magic || 0 || Single || &mdash; || Up to 20.5 min || &mdash; || &mdash; || Lowers fire, cold, magic and poison resists by 60. || Matranak
+|-
+| 1670 || [[Velocity]] || 58 || 60 || 5.0s || &mdash; || 0 || Pet || &mdash; || 36 min || &mdash; || &mdash; || Increases pet movement speed. || Kunark drop
+|-
+| 1678 || [[Greater Vocaration: Air]] || 59 || 400 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons an air elemental. || Kunark drop
+|-
+| 1665 || [[Manastorm]] || 59 || 427 || 6.0s || Magic || 0 || Targeted AE || 675 per wave || 7.5s || &mdash; || &mdash; || Magic rain. Each hit also drains 50 mana. || Kunark drop
+|-
+| 1664 || [[Seeking Flame of Seukor]] || 59 || 413 || 6.5s || Fire || 0 || Line of Sight || 1607 || &mdash; || 3.89 || 247.2 || Launches a fire bolt. || Matranak
+|-
+| 1669 || [[Aegis of Ro]] || 60 || 450 || 9.0s || &mdash; || 0 || Group || &mdash; || 15 min || &mdash; || &mdash; || Grants a 35-point damage shield and 33 fire resist to the group. || Kunark drop
+|-
+| 1531 || [[Banishment]] || 60 || 500 || 4.0s || Magic || 0 || Summoned || &mdash; || &mdash; || &mdash; || &mdash; || Banishes a summoned enemy. Requires a star ruby. || Kunark drop
+|-
+| 1676 || [[Greater Vocaration: Water]] || 60 || 400 || 10.0s || &mdash; || 0 || Self || &mdash; || &mdash; || &mdash; || &mdash; || Summons a water elemental. || Kunark drop
+|-
+| 1772 || [[Mala]] || 60 || 350 || 5.0s || Unresistable || 0 || Single || &mdash; || Up to 14 min || &mdash; || &mdash; || Lowers fire, cold, magic and poison resists by 35. || Kunark drop
+|}
+</div>
+
+* '''Matranak''' — [[Conjuror Matranak]] in [[New Sebilis Expedition]]. [https://eqlegendsruby.org/zone/new-sebilis-expedition/conjuror-matranak.html Observed merchant stock]
+* '''Hiptal exchange''' — [[Hiptal Frizzleboth]] in [[Cabilis]] gives a random reward in exchange for Gift of Xev, Bristlebane's Bundle, Quiver of Marr or Scars of Sigil. See [[Magician Spells (Good)|Kunark Magician spell exchange]].
+* '''Kunark drop''' — [https://www.everquestlegends.com/patch-notes/eql-hotfix-notes-12-10-2026 Kunark spell-drop hotfix]. Examples include [https://eqlegendsruby.org/zone/howling-stones.html Gift of Xev and Bristlebane's Bundle in Howling Stones], [https://eqlegendsruby.org/zone/chardok-raid/grand-advisor-zum-uul.html Scars of Sigil in Chardok], and [https://eqlegendsruby.org/zone/the-ruins-of-sebilis.html Call of the Hero, Pouch of Quellious and Rage of Zomm in the Ruins of Sebilis].
+
+''References: [https://www.eqarchives.com/spells/list/13 EQ Archives expansion data], [https://eqc.wikidot.com/magician-spells classic-era Magician spell list], [https://eqlegendsruby.org/class/mag.html Ruby's observed Magician scrolls], and the [https://www.everquestlegends.com/patch-notes/eql-update-notes-12-15-2026 December 15 patch notes].''

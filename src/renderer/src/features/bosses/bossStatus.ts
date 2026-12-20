@@ -2,7 +2,7 @@
 // app-wide "raid target defeated" snackbar), so both agree on exactly what counts
 // as a defeat and when a NEW defeat happened.
 
-import type { KillMap, KillTierRun, RaidTarget } from '@shared/types'
+import type { KillInfo, KillMap, KillTierRun, RaidTarget } from '@shared/types'
 // RELATIVE value import: this module is unit-tested under node/tsx, which has no `@shared`
 // alias (the mobSearch.ts precedent — AGENTS.md, Toolchain gotchas).
 import { addTierRun, killTotals } from '../../../../shared/kills'
@@ -27,6 +27,11 @@ export interface TargetStatus {
    * the tier it badges and the timestamp it joins on come from the same kills (shared/kills.ts).
    */
   tiers: Record<number, KillTierRun>
+  /**
+   * Killed by the game's own raid list only (`/outputfile achievements`; raidListKills.ts): the log never saw
+   * the kill, so `tiers` is empty, the chip reads D? and there is no date or count. Overall only.
+   */
+  fromList?: true
 }
 
 /**
@@ -37,7 +42,7 @@ export interface TargetStatus {
  * be article-insensitive or the princess (killed by a charmed pet, hence a
  * slain-by line) reads as undefeated.
  */
-function matchKey(name: string): string {
+export function matchKey(name: string): string {
   return name.toLowerCase().replace(/^(?:an?|the) /, '').trim()
 }
 
@@ -56,6 +61,16 @@ export function lowerKillMap(kills: KillMap): KillMap {
   return m
 }
 
+/**
+ * Does a kill record hold a kill in the target's own zone? Only asked for an `onlyInZone` target. The zone
+ * is the zone line's name, which may carry more after the place (the engine's `kills_leaving.rs` test).
+ */
+function killedInZone(target: RaidTarget, info: KillInfo): boolean {
+  const place = target.zone?.toLowerCase()
+  if (!place || !info.zones) return false
+  return Object.entries(info.zones).some(([zone, n]) => n > 0 && zone.toLowerCase().startsWith(place))
+}
+
 /** Fold a target's roster `match` names against the (article-insensitive) kill map. */
 export function statusFor(target: RaidTarget, killByLower: KillMap): TargetStatus {
   const tiers: Record<number, KillTierRun> = {}
@@ -63,6 +78,7 @@ export function statusFor(target: RaidTarget, killByLower: KillMap): TargetStatu
   for (const name of target.match) {
     const info = killByLower[matchKey(name)]
     if (!info) continue
+    if (target.onlyInZone && !killedInZone(target, info)) continue
     killed = true
     for (const [tier, run] of Object.entries(info.tiers)) addTierRun(tiers, Number(tier), run)
   }
@@ -83,6 +99,28 @@ export function projectStatus(s: TargetStatus, tiers: Record<number, KillTierRun
 export function allStatuses(targets: RaidTarget[], kills: KillMap): TargetStatus[] {
   const lower = lowerKillMap(kills)
   return targets.map((t) => statusFor(t, lower))
+}
+
+function sameRun(a: KillTierRun, b: KillTierRun): boolean {
+  const keys = Object.keys(b) as (keyof KillTierRun)[]
+  return Object.keys(a).length === keys.length && keys.every((k) => Object.is(a[k], b[k]))
+}
+
+/** Do two statuses of one target state the same kills? Every scalar but `killed` is folded from `tiers`. */
+function sameStatus(a: TargetStatus, b: TargetStatus): boolean {
+  const tiers = Object.keys(b.tiers).map(Number)
+  if (a.target !== b.target || a.killed !== b.killed || Object.keys(a.tiers).length !== tiers.length) return false
+  return tiers.every((t) => t in a.tiers && sameRun(a.tiers[t], b.tiers[t]))
+}
+
+/**
+ * `next` with every status that says what it said before kept as the SAME OBJECT, and the same list when
+ * nothing on the roster moved. The kill map is a new object on every kill of anything, and most kills are
+ * no raid target's: a memoized row redraws for its own kill alone (BossSections.tsx).
+ */
+export function keptStatuses(prev: TargetStatus[], next: TargetStatus[]): TargetStatus[] {
+  const out = next.map((s, i) => (i < prev.length && sameStatus(prev[i], s) ? prev[i] : s))
+  return out.length === prev.length && out.every((s, i) => s === prev[i]) ? prev : out
 }
 
 /**

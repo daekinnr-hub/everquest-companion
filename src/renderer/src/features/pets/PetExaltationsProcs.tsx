@@ -7,7 +7,7 @@
 import { createContext, useContext, type JSX } from 'react'
 import { Box, Paper, Stack, Typography } from '@mui/material'
 import { socketEffect, socketText, socketVerdict, type PetSocket, type SocketTone } from '@shared/pets/petExalt'
-import type { GemOffer, ProcAdvice } from '@shared/pets/petExaltAdvice'
+import type { ExaltationOffer, ProcAdvice } from '@shared/pets/petExaltAdvice'
 import { worthWords, type ProcWorthOf } from '@shared/pets/petProcWorth'
 import { CellLink } from '../../lib/CellLink'
 import { CopyPlace, ItemName, stamp } from './petsBits'
@@ -31,7 +31,7 @@ export const PROC_ORDER_WORDS = 'Proc Exaltations you own that the pet can fire,
 /** Colour tokens only, so the colorblind look swaps them. */
 export const TONE_COLOR: Record<SocketTone, string> = { good: 'success.main', bad: 'error.main', muted: 'text.secondary' }
 
-const need = (o: GemOffer): string => (o.effect.reqLevel === undefined ? '' : `, needs ${String(o.effect.reqLevel)}`)
+const need = (o: ExaltationOffer): string => (o.effect.reqLevel === undefined ? '' : `, needs ${String(o.effect.reqLevel)}`)
 
 function Verdict({ s, petLevel }: { s: PetSocket; petLevel: number | null }): JSX.Element | null {
   const v = socketVerdict('Proc', socketEffect(s).effect, petLevel)
@@ -53,13 +53,13 @@ function NowLine({ p, petLevel }: { p: ProcAdvice; petLevel: number | null }): J
 }
 
 /** One offer, with what the proc does for the pet beside its name. */
-function Offer({ o, lead, worthOf }: { o: GemOffer; lead: string; worthOf: ProcWorthOf }): JSX.Element {
+function Offer({ o, lead, worthOf }: { o: ExaltationOffer; lead: string; worthOf: ProcWorthOf }): JSX.Element {
   const does = worthWords(worthOf(o.effect.name))
-  const from = o.gem.host === null ? '' : o.gem.host.worn ? ' (you wear it: taking it out costs you that effect)' : ` (take it out of ${o.gem.host.item})`
+  const from = o.exaltation.host === null ? '' : o.exaltation.host.worn ? ' (you wear it: taking it out costs you that effect)' : ` (take it out of ${o.exaltation.host.item})`
   return (
     <Typography variant="body2" sx={{ display: 'block' }} data-testid="pets-exalt-offer">
-      {`${lead}${o.gem.name} (Exaltation): ${o.effect.name}${does}${need(o)}. `}
-      <CopyPlace label={`${o.gem.name} (Exaltation)`} where={o.gem.where} />
+      {`${lead}${o.exaltation.name} (Exaltation): ${o.effect.name}${does}${need(o)}. `}
+      <CopyPlace label={`${o.exaltation.name} (Exaltation)`} where={o.exaltation.where} />
       {from}
     </Typography>
   )
@@ -82,7 +82,7 @@ function Advice({ p, petLevel, worthOf }: { p: ProcAdvice; petLevel: number | nu
         </Typography>
       )}
       {p.best && p.others.length > 0 && <Typography variant="caption" color="text.secondary">Also fits:</Typography>}
-      {p.others.map((o) => <Offer key={o.gem.id} o={o} lead="" worthOf={worthOf} />)}
+      {p.others.map((o) => <Offer key={o.exaltation.id} o={o} lead="" worthOf={worthOf} />)}
     </Box>
   )
 }

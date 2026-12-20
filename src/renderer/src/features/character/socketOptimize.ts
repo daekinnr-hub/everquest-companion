@@ -20,11 +20,19 @@
 // gives a Proc family's spare copy the other hand — only a seat the matching left free, so a
 // second Lifebite never costs a distinct family its seat. Socketed copies
 // COUNT AS OWNED: the plan is a target layout for everything you have, and the MOVES list is the
-// diff from where things sit today. Whether prying a socketed gem out is free, lossy, or
+// diff from where things sit today. Whether prying a socketed exaltation out is free, lossy, or
 // impossible is a game rule this corpus does not state — the panel says so once.
 //
-// SINCE 2026-10-26 (Malkil via the owner): a gem that helps no class of the loadout claims nothing
+// SINCE 2026-10-26 (Malkil via the owner): an exaltation that helps no class of the loadout claims nothing
 // (`exaltationAudit.helps`), and a LOCKED seat is fixed before the matching (socketFixed.ts).
+//
+// SINCE 2026-12-17, WANTED FAMILIES (a player relayed by the owner: "I would like these X different
+// focus effects, take a look at what I have available, and tell me what to equip where"). The
+// player's ordered list of wanted families goes to the matching FIRST, in their order; the rest
+// follow in today's order. Kuhn's algorithm never unseats a claim it has seated (an augmenting path
+// only moves it), so an earlier wanted family keeps a seat whenever one exists, and the matching is
+// still MAXIMUM: wanting costs no other family a seat it could have had. A family benched only by
+// wanted holders is settled, not "your call". An empty list is today's plan exactly.
 //
 // Pure and node-tested (tests/socketOptimize.test.mts, tests/exaltRecommend.test.mts).
 
@@ -35,15 +43,16 @@ import { bestEffectFor, helps, usable, type KindEffect, type Loadout } from './e
 // are the recommender's"; until now it said so while carrying its own copy of them.
 import { inForcePerSeat, narrowedHost, seatFits, seatIsLive, type SocketHostCell } from './socketRecommend'
 import { idleOf, lockedPlacements, lockedSeated, lockedSeats, type PlanIdle } from './socketFixed'
+import { SOCKET_TYPES as TYPES, wantedOutcomes, type WantedWhy } from './socketWanted'
 
-/** A donor gem and the socket type it serves. */
+/** A donor exaltation and the socket type it serves. */
 interface Donor {
   key: string
   row: GearRow
   type: string
 }
 
-/** One family's claim: its best owned tier and the donor gems that carry it. How many copies
+/** One family's claim: its best owned tier and the donor exaltations that carry it. How many copies
  *  each donor has is the ledger's business (`PlanContext.left`), not the claim's. */
 interface FamilyClaim {
   family: string
@@ -53,7 +62,7 @@ interface FamilyClaim {
   /** the family's donors BELOW the best tier, each with its own effect: only the second hand
    *  reads them, since a proc fires per weapon whatever tier the other hand holds */
   lower: (Donor & { eff: KindEffect })[]
-  gemName: string
+  exaltationName: string
 }
 
 /** One seat of the plan: which family the matching placed in which socket. */
@@ -65,7 +74,7 @@ export interface Placement {
   family: string
   effect: string
   tier: number
-  gemName: string
+  exaltationName: string
 }
 
 /** A move the plan implies: the seat's target differs from what sits there today. */
@@ -73,7 +82,7 @@ export interface PlanMove {
   cellLabel: string
   item: string
   type: string
-  gemName: string
+  exaltationName: string
   effect: string
   /** what currently occupies the seat, or null when it is empty */
   replacesName: string | null
@@ -83,14 +92,35 @@ export interface PlanMove {
 /** A family the matching could not seat — with the contest spelled out. */
 export interface ContestedFamily {
   effect: string
-  gemName: string
+  exaltationName: string
   /** the seats it could legally take, and the effect the plan put there instead */
   options: { cellLabel: string; type: string; heldBy: string }[]
   /** true when it has NO legal seat at all on the current board */
   noSeat: boolean
+  /** the family key (`KindEffect.family`) */
+  family: string
+  /** every seat it could take holds a family the player WANTS: the player's list decided it */
+  settled: boolean
 }
 
-/** A seat the plan VACATES: its gem's family now lives elsewhere, so leaving it would keep a
+/** What became of one wanted family, in the player's order. */
+export interface WantedOutcome {
+  /** the family key, lower case */
+  family: string
+  /** seated: the plan holds it (the placement says where); benched: every seat it fits went to a
+   *  family wanted earlier; noSeat: nothing worn has a socket it fits; unusable: owned, but no copy
+   *  this character can use or that helps a class it plays; none: no copy owned */
+  status: 'seated' | 'benched' | 'noSeat' | 'unusable' | 'none'
+  placement?: Placement
+  /** the best owned exaltation of it, when one is owned */
+  exaltationName?: string
+  effect?: string
+  /** the ONE reason it is not seated (socketWanted.wantedWarning words it); absent when seated, and
+   *  for a family owned by no copy that some donor would let this character use */
+  why?: WantedWhy
+}
+
+/** A seat the plan VACATES: its exaltation's family now lives elsewhere, so leaving it would keep a
  *  duplicate in force (user catch 2026-09-10 — the plan seated a family at a new spot and said
  *  nothing about the old copy still sitting where it was). */
 export interface PlanClear {
@@ -98,7 +128,7 @@ export interface PlanClear {
   type: string
   cellLabel: string
   item: string
-  gemName: string
+  exaltationName: string
   effect: string
   movedTo: string
 }
@@ -111,6 +141,8 @@ export interface BoardPlan {
   clears: PlanClear[]
   contested: ContestedFamily[]
   idle: PlanIdle[]
+  /** the player's wanted families, in their order (empty when none are picked) */
+  wanted: WantedOutcome[]
 }
 
 /** Copies per donor key, socketed and loose alike — the plan reseats everything owned — less the
@@ -159,14 +191,14 @@ function familyClaims(
     if (n === 0 || row === undefined || !usable(row, loadout)) continue
     for (const type of types) {
       const eff = bestEffectFor(row, type)
-      // A gem that helps no class you play claims nothing (owner, 2026-10-26).
+      // An exaltation that helps no class you play claims nothing (owner, 2026-10-26).
       if (eff === null || !helps(eff, loadout)) continue
       const held = best.get(eff.family)
       const donor = { key, row, type }
       if (held === undefined || eff.tier > held.eff.tier) {
         // The superseded tier is not dropped: it is the second hand's fallback.
         const lower = held === undefined ? [] : [...held.lower, ...held.donors.map((d) => ({ ...d, eff: held.eff }))]
-        best.set(eff.family, { family: eff.family, eff, donors: [donor], lower, gemName: row.name })
+        best.set(eff.family, { family: eff.family, eff, donors: [donor], lower, exaltationName: row.name })
       } else if (eff.tier === held.eff.tier) {
         held.donors.push(donor)
       } else {
@@ -314,7 +346,7 @@ function secondHand(
 function lowerTiers(c: FamilyClaim): FamilyClaim[] {
   return [...c.lower]
     .sort((a, b) => b.eff.tier - a.eff.tier)
-    .map(({ eff, ...d }) => ({ ...c, eff, donors: [d], lower: [], gemName: d.row.name }))
+    .map(({ eff, ...d }) => ({ ...c, eff, donors: [d], lower: [], exaltationName: d.row.name }))
 }
 
 /** A claim whose donors serve the one kind `socketRecommend` holds in force per seat. */
@@ -324,19 +356,19 @@ function isProcClaim(c: FamilyClaim): boolean {
 
 /** The seat's placement names the donor that actually FITS it (user catch 2026-09-10: a claim
  *  carried by several donors printed its FIRST donor's name, which read as a SECONDARY-only
- *  shield gem being sent to the neck - the matching had legally seated a different, neck-slot
+ *  shield exaltation being sent to the neck - the matching had legally seated a different, neck-slot
  *  donor of the same effect, and the label lied about which).
  *
  *  AND, AMONG THE DONORS THAT FIT, THE SEAT'S OWN OCCUPANT FIRST (validator catch 2026-09-25).
- *  Two gems of one effect at one tier are two donors of one claim, and `find` took whichever the
- *  dump listed first - so with Gem A socketed and Gem B loose, a dump that listed B first made
- *  the plan say "socket Gem B replacing Gem A": a swap that buys nothing, and one that came and
+ *  Two exaltations of one effect at one tier are two donors of one claim, and `find` took whichever the
+ *  dump listed first - so with Exaltation A socketed and Exaltation B loose, a dump that listed B first made
+ *  the plan say "socket Exaltation B replacing Exaltation A": a swap that buys nothing, and one that came and
  *  went with the ORDER of the dump. The incumbent is a fit like any other; it is simply the fit
  *  that costs no move.
  *
  *  A donor with no copy LEFT in the ledger does not fit, and a seat no donor fits gets NO
  *  placement (null) rather than the claim's name over a copy that is already spoken for. The
- *  host is judged as the donors already named into its other sockets leave it: two gems that
+ *  host is judged as the donors already named into its other sockets leave it: two exaltations that
  *  each pass alone may together make an item nobody in the loadout can wear. */
 function placementOf(
   claim: FamilyClaim,
@@ -360,7 +392,7 @@ function placementOf(
     family: claim.family,
     effect: claim.eff.effect,
     tier: claim.eff.tier,
-    gemName: donor.row.name
+    exaltationName: donor.row.name
   }
 }
 
@@ -375,13 +407,13 @@ function movesOf(
   for (const s of sockets) {
     const p = byCell.get(`${s.cellId}|${s.type}`)
     if (p === undefined) continue
-    if (s.currentName !== null && p.gemName.toLowerCase() === s.currentName.toLowerCase()) continue
+    if (s.currentName !== null && p.exaltationName.toLowerCase() === s.currentName.toLowerCase()) continue
     const curEff = s.currentKey === null ? null : bestEffectFor(rowByKey.get(s.currentKey), s.type)
     out.push({
       cellLabel: s.cellLabel,
       item: s.item,
       type: s.type,
-      gemName: p.gemName,
+      exaltationName: p.exaltationName,
       effect: p.effect,
       replacesName: s.currentName,
       replacesEffect: curEff?.effect ?? null
@@ -390,7 +422,7 @@ function movesOf(
   return out
 }
 
-/** Seats holding a gem whose family the plan put SOMEWHERE ELSE: pull these, or the family is
+/** Seats holding an exaltation whose family the plan put SOMEWHERE ELSE: pull these, or the family is
  *  in force twice and the seat is dead. A seat whose family the plan left in place, or whose
  *  family went unseated entirely, is not a clear - and neither is a seat a placement takes (its
  *  move already says what it replaces) or any Proc seat: a proc fires on its own weapon, so
@@ -419,7 +451,7 @@ function clearsOf(
       type: s.type,
       cellLabel: s.cellLabel,
       item: s.item,
-      gemName: s.currentName,
+      exaltationName: s.currentName,
       effect: occ.effect,
       // The item disambiguates the paired cells: 'Ear (Earring of Bashing)', not 'Ear' twice.
       movedTo: `${seat.cellLabel} (${seat.item})`
@@ -443,19 +475,23 @@ interface MatchOutcome {
 
 /** Who holds seat `v` in the plan, as the contest line reads it. A legal seat a maximum
  *  matching left free was refused at naming: either every copy of the claim's donors is seated
- *  elsewhere, or the gems planned into the item's other sockets narrow it past the loadout. */
+ *  elsewhere, or the exaltations planned into the item's other sockets narrow it past the loadout. */
 function heldByOf(m: MatchOutcome, u: number, v: number, byCell: ReadonlyMap<string, Placement>): string {
   const s = m.sockets[v]
   const held = byCell.get(`${s.cellId}|${s.type}`)
   if (held !== undefined) return s.locked === true ? `${held.effect} (locked)` : held.effect
   const loose = m.claims[u].donors.some((d) => d.type === s.type && (m.left.get(d.key) ?? 0) > 0)
   return loose
-    ? 'nothing (beside the gems planned for its other sockets, the item would fit no class you play)'
+    ? 'nothing (beside the exaltations planned for its other sockets, the item would fit no class you play)'
     : 'nothing (its only copy is seated elsewhere)'
 }
 
-function contestedOf(m: MatchOutcome, placements: readonly Placement[]): ContestedFamily[] {
+function contestedOf(m: MatchOutcome, placements: readonly Placement[], wanted: ReadonlySet<string>): ContestedFamily[] {
   const byCell = new Map(placements.map((p) => [`${p.cellId}|${p.type}`, p]))
+  const wantedHolds = (v: number): boolean => {
+    const held = byCell.get(`${m.sockets[v].cellId}|${m.sockets[v].type}`)
+    return held !== undefined && wanted.has(held.family)
+  }
   const out: ContestedFamily[] = []
   for (let u = 0; u < m.claims.length; u++) {
     if (m.placed[u] !== -1) continue
@@ -464,11 +500,14 @@ function contestedOf(m: MatchOutcome, placements: readonly Placement[]): Contest
       type: m.sockets[v].type,
       heldBy: heldByOf(m, u, v, byCell)
     }))
+    const seats = [...m.adj[u], ...m.lockedAdj[u]]
     out.push({
       effect: m.claims[u].eff.effect,
-      gemName: m.claims[u].gemName,
+      exaltationName: m.claims[u].exaltationName,
       options,
-      noSeat: options.length === 0
+      noSeat: options.length === 0,
+      family: m.claims[u].family,
+      settled: seats.length > 0 && !wanted.has(m.claims[u].family) && seats.every(wantedHolds)
     })
   }
   return out
@@ -491,6 +530,8 @@ interface SeatingInput {
   sockets: readonly SocketHostCell[]
   base: PlanContext
   owned: readonly OwnedExaltation[]
+  /** the player's wanted families: a run that seats more of them wins before one that seats more */
+  wanted: ReadonlySet<string>
 }
 
 /** Runs past this many refusals stop branching and simply drop the refused edge. */
@@ -510,34 +551,34 @@ function seatOnce(input: SeatingInput, adj: readonly number[][]): { seating: Sea
   const seatOf = match(input.order.length, adj, input.sockets.length)
   const placed = placedOf(seatOf, input.order.length)
   const seating: Seating = { seatOf, placed, placements: [], ctx }
-  const named: { edge: Edge; gem: string; cellId: string }[] = []
+  const named: { edge: Edge; exaltation: string; cellId: string }[] = []
   for (let u = 0; u < input.order.length; u++) {
     const v = placed[u]
     if (v === -1) continue
     const socket = input.sockets[v]
     const p = placementOf(input.order[u], socket, ctx)
     if (p === null) {
-      const gems = new Set(
+      const exaltations = new Set(
         input.order[u].donors.filter((d) => d.type === socket.type).map((d) => d.row.name.toLowerCase())
       )
-      const rivals = named.filter((n) => gems.has(n.gem) || n.cellId === socket.cellId)
+      const rivals = named.filter((n) => exaltations.has(n.exaltation) || n.cellId === socket.cellId)
       return { seating, refused: [[u, v], ...rivals.map((n) => n.edge)] }
     }
-    named.push({ edge: [u, v], gem: p.gemName.toLowerCase(), cellId: p.cellId })
+    named.push({ edge: [u, v], exaltation: p.exaltationName.toLowerCase(), cellId: p.cellId })
     seating.placements.push(p)
   }
   return { seating, refused: null }
 }
 
 /**
- * ONE COPY, TWO FAMILIES (validator catch 2026-10-01). A gem with a Focus of one family and a
+ * ONE COPY, TWO FAMILIES (validator catch 2026-10-01). An exaltation with a Focus of one family and a
  * Click of another is two claims, and the matching may seat both - one copy in two places. The
  * ledger names it once and the second seat used to be dropped in silence, AFTER the matching had
  * denied that seat to every other family: one ring with Focus and Click, g x1 granting Alpha
  * (focus) and Beta (click), h granting Gamma (focus) - the plan was "Focus: g" alone and h was
  * reported benched, where g in the Click and h in the Focus seats two families.
  *
- * The same refusal covers the item's classes: two gems that each fit a host alone can together
+ * The same refusal covers the item's classes: two exaltations that each fit a host alone can together
  * narrow it past every class of the loadout, and the second one named is refused.
  *
  * So a refused edge is removed and the matching runs again, until every matched claim places.
@@ -557,16 +598,25 @@ function bestSeating(input: SeatingInput, adj: readonly number[][], budget: { ru
   for (const [u, v] of tries) {
     const next = adj.map((a, i) => (i === u ? a.filter((x) => x !== v) : a))
     const run = bestSeating(input, next, budget)
-    if (run.placements.length > bestCount) {
+    // Wanted families first, then the count; with nothing wanted this is the count alone.
+    const score = run.placements.filter((p) => input.wanted.has(p.family)).length * 1000 + run.placements.length
+    if (score > bestCount) {
       best = run
-      bestCount = run.placements.length
+      bestCount = score
     }
   }
   return best
 }
 
-/** The four transferable socket types, as the sheet spells them. */
-const TYPES = ['Focus', 'Click', 'Worn', 'Proc']
+
+/** One plan's inputs. `wanted` is the player's ordered list of family keys; absent = none. */
+export interface PlanInput {
+  owned: readonly OwnedExaltation[]
+  rows: readonly GearRow[]
+  loadout: Loadout
+  sockets: readonly SocketHostCell[]
+  wanted?: readonly string[]
+}
 
 /**
  * The whole plan: the matching, the diff from today, and the contests only a player can judge.
@@ -578,32 +628,43 @@ export function planBoard(
   loadout: Loadout,
   sockets: readonly SocketHostCell[]
 ): BoardPlan {
+  return planBoardFor({ owned, rows, loadout, sockets })
+}
+
+/** `planBoard` with the player's wanted families seated first (header, "SINCE 2026-12-17"). */
+export function planBoardFor({ owned, rows, loadout, sockets, wanted = [] }: PlanInput): BoardPlan {
+  const want = [...new Set(wanted.map((f) => f.trim().toLowerCase()).filter((f) => f !== ''))]
+  const wantRank = new Map(want.map((f, i) => [f, i]))
+  const rankOf = (c: FamilyClaim): number => wantRank.get(c.family) ?? want.length
   const rowByKey = new Map(rows.map((r) => [r.key, r]))
   const ctx: PlanContext = { rowByKey, loadout, left: copyCounts(owned, sockets), seated: lockedSeated(sockets, rowByKey) }
   const locked = lockedPlacements(sockets, rowByKey, loadout)
   // THE INCUMBENT TIEBREAK, third and final form (user reports 2026-09-10, the belt three
   // times). A claim is incumbent only when ITS OWN best-tier donors can KEEP a seat the family
   // already holds — "the family is socketed somewhere" was too coarse: Summoning Haste counted
-  // as incumbent through the tier-I gem in a ring that its belt-only tier-III donor cannot use,
+  // as incumbent through the tier-I exaltation in a ring that its belt-only tier-III donor cannot use,
   // and outmuscled the belt's true incumbent on a tie. Incumbents-that-can-stay are seated
   // first at equal tier, so a claim can only take a contested seat by OUTRANKING its holder.
   const claims = familyClaims(ctx.left, rowByKey, loadout, TYPES).filter((c) => c.eff.tier > (locked.families.get(c.family) ?? -1))
   const keeps = claims.map((c) => currentSeatExists(c, sockets, ctx))
   const order = claims
     .map((c, i) => ({ c, i }))
-    .sort((a, b) => b.c.eff.tier - a.c.eff.tier || Number(keeps[b.i]) - Number(keeps[a.i]))
+    .sort((a, b) => rankOf(a.c) - rankOf(b.c) || b.c.eff.tier - a.c.eff.tier || Number(keeps[b.i]) - Number(keeps[a.i]))
     .map((x) => x.c)
   const adj = edges(order, sockets, ctx)
+  const wantedSet = new Set(want)
   // The contests are the MATCHING's: a spare proc copy going unseated is not one.
-  const run = bestSeating({ order, sockets, base: ctx, owned }, adj, { runs: SEARCH_BUDGET })
+  const run = bestSeating({ order, sockets, base: ctx, owned, wanted: wantedSet }, adj, { runs: SEARCH_BUDGET })
   const placements = [...locked.placements, ...run.placements]
   placements.push(...secondHand(order, sockets, run.seatOf, (c, v) => placementOf(c, sockets[v], run.ctx)))
   const lockedAdj = edges(order, sockets, ctx, true)
+  const contested = contestedOf({ claims: order, placed: run.placed, adj, sockets, left: run.ctx.left, lockedAdj }, placements, wantedSet)
   return {
     placements,
     moves: movesOf(placements, sockets, rowByKey),
     clears: clearsOf(placements, sockets, rowByKey),
-    contested: contestedOf({ claims: order, placed: run.placed, adj, sockets, left: run.ctx.left, lockedAdj }, placements),
-    idle: idleOf(placements, sockets, rowByKey, loadout)
+    contested,
+    idle: idleOf(placements, sockets, rowByKey, loadout),
+    wanted: wantedOutcomes(want, placements, contested, { list: owned, rowByKey, loadout })
   }
 }

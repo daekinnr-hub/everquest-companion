@@ -257,7 +257,7 @@
     "wikiFix": "Name the jasper seller in the Neriak 3rd Gate step and the weapon Brohan Ironforge gives."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "rulesHash": "bf21a9e8fbc5",
   "signals": [
     "uncoveredHandIn",
@@ -267,9 +267,7 @@
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": [
-      "zone \"Cabilis\": not in our data"
-    ]
+    "unresolved": []
   },
   "verdict": "override",
   "wikiFix": "Name the jasper seller in the Neriak 3rd Gate step and the weapon Brohan Ironforge gives."

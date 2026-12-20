@@ -1,7 +1,7 @@
 /**
  * petsSwitchProbe.mts — A DIAGNOSTIC PROBE, NOT A SPEC (owner, 2026-12-06: "The pet den tab is
  * RIDICULOUSLY slow switching between tabs"). It asserts nothing; it times the Pet Den's section
- * switches (Gear, Pet facts, Exaltations) in the hidden e2e app on an isolated profile and prints
+ * switches (Gear, Best in slot, Pet facts, Exaltations) in the hidden e2e app on an isolated profile and prints
  * the milliseconds. No `.e2e.` in the name, so `run-all.mts` never sweeps it.
  *
  *   node --import tsx tests/e2e/petsSwitchProbe.mts
@@ -18,6 +18,7 @@
  *     lookups included.
  *   - script, layout, style: the renderer's own ScriptDuration, LayoutDuration and RecalcStyleDuration
  *     over the switch and its 3 s tail (CDP `Performance.getMetrics`), to say where the time went.
+ * The warmup round's line is each section's FIRST opening (Best in slot searches the item data then).
  * Each switch runs ROUNDS times after a warmup round; the median is printed per target section.
  */
 import { copyFileSync, utimesSync } from 'node:fs'
@@ -31,6 +32,7 @@ import { waitHydrated } from './appHarness.mjs'
 const NAV = '[data-testid="nav-pets"]'
 const ROUNDS = Number(process.env.EQ_PROBE_ROUNDS ?? 5)
 const SECTIONS = [
+  ['bis', '[data-testid="pets-bis"] [data-testid="bis-cell"]'],
   ['facts', '[data-testid="pets-facts-section"]'],
   ['exalt', '[data-testid="pets-exaltations"]'],
   ['gear', '[data-testid="pets-best"]']
@@ -123,7 +125,7 @@ async function main(): Promise<void> {
     await page.evaluate(() => new Promise((r) => setTimeout(r, 3_000)))
     const rows = await page.$$eval('[data-testid="pets-storage-row"]', (els) => els.length)
     console.log(`probe: storage rows ${String(rows)}, inventory ${real ? 'EQ_PROBE_INVENTORY' : 'fixture'}`)
-    const out: Record<string, Switch[]> = { facts: [], exalt: [], gear: [] }
+    const out: Record<string, Switch[]> = { bis: [], facts: [], exalt: [], gear: [] }
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Performance.enable')
     for (let round = 0; round <= ROUNDS; round++) await timeRound(page, cdp, round, out)

@@ -34,6 +34,7 @@ import { countersIn, type PlanZone } from '@shared/slayer/slayerPlan'
 import { zoneShortName } from '@shared/zones'
 import { useModule } from '../../lib/useModule'
 import type { AchievementBook } from '@shared/outputs/achievementBook'
+import { ACHIEVEMENT_LOG_MODULE, withLoggedAchievements, type AchievementLogSnap } from '@shared/achievementLog'
 import { MOB_CATALOG } from '../mobs/mobSearch'
 import type { MobTarget } from '../mobs/mobTarget'
 import { loadFlag, savePref } from '../slayer/slayerRows'
@@ -188,7 +189,11 @@ function shownIn(book: AchievementBook | null, scope: Scope): Scope {
 }
 
 export function useAchievementsController(props: SlayerViewProps): AchievementsController {
-  const { book, readAt, ready } = useAchievementBook()
+  const { book: dumped, readAt, ready } = useAchievementBook()
+  // THE DUMP'S C OR THE LOG'S `You have completed achievement:` line (shared/achievementLog.ts): an
+  // achievement finished after the export reads done without another `/outputfile achievements`.
+  const logged = useModule<AchievementLogSnap>(ACHIEVEMENT_LOG_MODULE)
+  const book = useMemo(() => (dumped === null ? null : withLoggedAchievements(dumped, logged)), [dumped, logged])
   const finished = useMemo(() => (book === null ? [] : finishedCounters(book)), [book])
   const slayer = useSlayerController(props, finished)
   const choices = useChoices()
@@ -224,7 +229,9 @@ export function useAchievementsController(props: SlayerViewProps): AchievementsC
     [book, index, scope, query, open, complete, sort, here, picked]
   )
   const rows = useMemo(() => listRows(sections), [sections])
-  const hasComplete = total.done > 0
+  // Whether the FILE printed completed achievements (a tally says what the file can say,
+  // CategoryRail.tsx): a few the log completed do not make a dump that hid them countable.
+  const hasComplete = useMemo(() => dumped !== null && bookTally(bookIndex(dumped)).done > 0, [dumped])
   // ONE OBJECT FOR AS LONG AS NOTHING IN IT CHANGES: the rows are memoized on it (AchievementRow).
   const { onOpenMob } = props
   const ctx = useMemo(

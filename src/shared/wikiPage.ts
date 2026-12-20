@@ -14,7 +14,7 @@
 // game's to show and the player's to type, so `statsblock` opens with the blueprint's last lines,
 // empty, to type into (STATS_SKELETON; owner, 2026-10-20).
 
-import { pageEra } from './planner/era'
+import { eraBanner, firstSeenOf, itemPageEra, npcPageEra, pickPageEra, type PageEraPick } from './wikiPageEra'
 import type { KillMap } from './kills'
 import { killsFor } from './kills'
 import { derivedPrices, factionMob, factionOf, npcOnlySpell, type ClientSpellFacts, type GapDomain, type GapRow, type GapTally, type MobCoin } from './gaps'
@@ -55,21 +55,12 @@ import { giftFacts, type GiftSeen } from './gapNpcGifts'
 export type ZoneNamer = (raw: string) => string
 const asPrinted: ZoneNamer = (z) => z
 
-export { STATS_SKELETON, wikiCoin, type ItemPageShot } from './itemPageShot'
+export { NO_VALUE, STATS_SKELETON, wikiCoin, type ItemPageShot } from './itemPageShot'
 
 // ---- the parts ---------------------------------------------------------------------------------
 
-/** `{{Classic Era}}`: the PAGE's own era (owner, 2026-11-28: after Kunark opens, a classic page must
- *  not be stamped Kunark): the earliest era the page's zones state (`planner/era.ts pageEra`), or the
- *  current era when none does. */
-export function eraBanner(era: string = pageEra([])): string {
-  return `{{${era.charAt(0).toUpperCase()}${era.slice(1)} Era}}`
-}
-
-/** The banner for a page about these zones. */
-export function eraBannerFor(zones: readonly string[]): string {
-  return eraBanner(pageEra(zones))
-}
+/** The banner for a page about these zones, by when it was first seen when none states an era (wikiPageEra.ts). */
+export { eraBannerFor } from './wikiPageEra'
 
 export const wikiLink = (page: string): string => `[[${page}]]`
 
@@ -115,9 +106,9 @@ export function categoryLines(names: readonly string[]): string {
   return [...new Set(names)].map((n) => `[[Category:${n}]]`).join('\n')
 }
 
-/** The page: the banner, the template, then the categories when there are any. */
-function page(template: string, cats: readonly string[], zones: readonly string[] = []): string {
-  return [eraBannerFor(zones), template, ...(cats.length > 0 ? ['', categoryLines(cats)] : [])].join('\n') + '\n'
+/** The page: the banner of its era, the template, then the categories when there are any. */
+function page(template: string, cats: readonly string[], era: PageEraPick): string {
+  return [eraBanner(era.era), template, ...(cats.length > 0 ? ['', categoryLines(cats)] : [])].join('\n') + '\n'
 }
 
 // ---- what the log saw ---------------------------------------------------------------------------
@@ -153,6 +144,8 @@ export interface ItemFacts {
   relatedQuests?: string
   /** An NPC that handed it over for a keyword, as the log suggests (shared/gapNpcGifts.ts): `dropsfrom` lines. */
   gifts?: GiftSeen[]
+  /** When the app first saw it (the row's First): the era banner's evidence when no zone states one (wikiPageEra.ts). */
+  firstSeen?: string
 }
 
 /** A faction a kill moved: the amount most lines stated, and whether the kill raised it. */
@@ -192,6 +185,8 @@ export interface MobFacts {
   description?: string
   /** What it quoted or sold the player, a merchant page's `items_sold` (gaps_stock.rs, shared/gapItemsSold.ts). */
   itemsSold?: SoldSeen[]
+  /** When the app first saw it (the row's First): the era banner's evidence when no zone states one (wikiPageEra.ts). */
+  firstSeen?: string
 }
 
 /** What the log saw of mobs beyond the rows: each kill's factions and each mob's `/loc` points. */
@@ -215,6 +210,8 @@ export interface SpellFacts {
   shot?: SpellPageShot
   /** `Cast by [[X]].` (spellCastBy.ts), added to an NPC-only page's description. */
   castBy?: string
+  /** When the app first saw it (the row's First): a spell page's only era evidence (wikiPageEra.ts). */
+  firstSeen?: string
 }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
@@ -273,8 +270,9 @@ export function itemFacts(row: GapRow, loot: readonly LootEvent[], zoneName: Zon
   // A merchant's offer heard at ally wins over the instant-sale estimate; any other never stands in
   // for it (shared/gapOffers.ts `merchantValueOf`, owner ask 2026-10-20).
   const merchantValue = merchantValueOf(row.details, derivedPrices(row.details)?.vendorValue)
-  return { name: row.name, drops, soldBy, ...madeAndForaged(row, zoneName), ...(merchantValue === undefined ? {} : { merchantValue }), ...giftFacts(row, zoneName) }
+  return { name: row.name, drops, soldBy, ...madeAndForaged(row, zoneName), ...(merchantValue === undefined ? {} : { merchantValue }), ...giftFacts(row, zoneName), ...firstSeenOf(row) }
 }
+
 
 /**
  * How the player came by it besides a drop or a merchant (owner, 2026-10-20, every fact the game
@@ -325,7 +323,8 @@ export function mobFacts(row: GapRow, loot: readonly LootEvent[], kills: KillMap
     quests: questFactsOf(row)?.quests ?? [],
     ...roleField(row),
     ...itemsSoldField(row),
-    factions: factions.here
+    factions: factions.here,
+    ...firstSeenOf(row)
   }
 }
 
@@ -413,10 +412,9 @@ export function itemPage(f: ItemFacts, shot: ItemPageShot = {}): string {
   if (foragedIn.length > 0) fields.push(['foraged', bullets(foragedIn.map(wikiZoneLink))])
   // The blueprint's groups: classes, slots, skill, kinds, zones (itemCategories.ts).
   const groups = itemCategoryGroups(baseStatsblock(shot), categoryFacts(f, shot, [...byZone.keys(), ...foragedIn]))
-  // A giver's zone dates the page but adds no zone category (the wiki's Sealed Sack page has none).
-  const zones = [...byZone.keys(), ...foragedIn, ...f.soldBy.map((v) => v.zone), ...(f.gifts ?? []).map((g) => g.zone)]
-  return pageGroups(templateBlock('Itempage', withQuestFields(fields, f)), groups, zones)
+  return pageGroups(templateBlock('Itempage', withQuestFields(fields, f)), groups, itemPageEra(f))
 }
+
 
 /** What the categories read: the window's focus, how it came, where, and how it is gathered (a zone in both, once). */
 function categoryFacts(f: ItemFacts, shot: ItemPageShot, zones: readonly string[]): Parameters<typeof itemCategoryGroups>[1] {
@@ -430,8 +428,8 @@ function categoryFacts(f: ItemFacts, shot: ItemPageShot, zones: readonly string[
 }
 
 /** The page with its categories in groups, a blank line between, as the Werewolf page writes them. */
-function pageGroups(template: string, groups: readonly (readonly string[])[], zones: readonly string[]): string {
-  return [eraBannerFor(zones), template, ...groups.flatMap((g) => ['', categoryLines(g)])].join('\n') + '\n'
+function pageGroups(template: string, groups: readonly (readonly string[])[], era: PageEraPick): string {
+  return [eraBanner(era.era), template, ...groups.flatMap((g) => ['', categoryLines(g)])].join('\n') + '\n'
 }
 
 // ---- NPC and merchant pages: the blueprints' full layout ------------------------------------------
@@ -497,7 +495,7 @@ function factionBlocks(factions: readonly FactionSeen[], credited: number): Reco
 }
 
 /** `description`: a new merchant page's, from its nameplate, its items and its hail answer (gapMerchantDescription.ts). */
-type NpcFacts = Pick<MobFacts, 'name' | 'zones' | 'levels' | 'points' | 'factions' | 'credited' | 'specials' | 'quests' | 'role' | 'itemsSold'> & { description?: string; stated?: PageStated }
+type NpcFacts = Pick<MobFacts, 'name' | 'zones' | 'levels' | 'points' | 'factions' | 'credited' | 'specials' | 'quests' | 'role' | 'itemsSold' | 'firstSeen'> & { description?: string; stated?: PageStated }
 
 /** The values both NPC layouts share: image, name, level, zone, location, factions, quests. */
 function npcValues(f: NpcFacts): Record<string, string> {
@@ -558,7 +556,7 @@ export function mobPage(facts: MobFacts, commonLoot: ReadonlySet<string> = new S
   const loot = f.loot.length === 0 && f.ownKills >= LOOT_NONE_KILLS ? '* None' : lootList(f.loot.filter((l) => !isCommon(l)), f.kills)
   const own = [loot, f.coin === undefined ? '' : moneyBlock(f.coin)].filter((s) => s !== '').join('\n')
   const shared = lootList(f.loot.filter(isCommon), f.kills)
-  return page(layoutBlock('Namedmobpage', NPC_LAYOUT, { ...npcValues(f), description: f.description ?? '', known_loot: own, common_loot: shared }), f.zones, f.zones)
+  return page(layoutBlock('Namedmobpage', NPC_LAYOUT, { ...npcValues(f), description: f.description ?? '', known_loot: own, common_loot: shared }), f.zones, npcPageEra(f))
 }
 
 /** The files' facts and the spell window's as Spell Page Blueprint fields (shared/spellWindow.ts), in its order. */
@@ -589,13 +587,13 @@ export function spellPage(f: SpellFacts): string {
   if (description !== undefined) stated.set('description', description)
   const fields = [`| spellname = ${f.name}`, ...SPELL_FIELDS.map((k) => stated.get(k) ?? `| ${k} =`)]
   const body = `{{Spellpage|\n\n${fields.join('\n\n')}\n\n}}`
-  return page(`\n${body}`, npcOnly ? ['NPC Only Spells'] : [])
+  return page(`\n${body}`, npcOnly ? ['NPC Only Spells'] : [], pickPageEra([], f.firstSeen))
 }
 
 /** A trader the wiki lacks as a merchant, in the Merchant Page Blueprint's layout; `items_sold` from its quotes
  *  (gapItemsSold.ts; owner reversed 2026-10-18's open field on 2026-10-23, resells may appear to prune). */
 export function merchantPage(f: NpcFacts): string {
-  return pageOrAdd(f, { ...npcValues(f), class: '[[Merchant]]', description: f.description ?? '', items_sold: itemsSoldBlock(f.itemsSold ?? []) }, (v) => page(layoutBlock('MerchantPage', MERCHANT_LAYOUT, v), f.zones, f.zones))
+  return pageOrAdd(f, { ...npcValues(f), class: '[[Merchant]]', description: f.description ?? '', items_sold: itemsSoldBlock(f.itemsSold ?? []) }, (v) => page(layoutBlock('MerchantPage', MERCHANT_LAYOUT, v), f.zones, npcPageEra(f)))
 }
 
 /** What the tab knows beside the row and the ledgers: the wiki's zone spellings and its mobs. */
@@ -629,10 +627,13 @@ export interface PageExtras extends QuestExtras, MerchantExtras {
  */
 export function wikiPageText(row: GapRow, loot: readonly LootEvent[], kills: KillMap, seen: MobSightings & PageExtras = {}): string {
   if (row.suggest !== undefined && (row.domain === 'item' || row.domain === 'spell' || row.domain === 'zone')) return `#REDIRECT [[${row.suggest.page}]]\n`
-  return PAGE_OF[row.domain](row, { ...seen, loot, kills, seen, zoneName: seen.zoneName ?? asPrinted })
+  return PAGE_OF[row.domain](row, pageContext(loot, kills, seen))
 }
 
-interface PageContext extends Omit<PageExtras, 'zoneName'> {
+/** What every page builder reads: the ledgers, the sightings, and the wiki's zone spellings. */
+export const pageContext = (loot: readonly LootEvent[], kills: KillMap, seen: MobSightings & PageExtras): PageContext => ({ ...seen, loot, kills, seen, zoneName: seen.zoneName ?? asPrinted })
+
+export interface PageContext extends Omit<PageExtras, 'zoneName'> {
   loot: readonly LootEvent[]
   kills: KillMap
   seen: MobSightings
@@ -640,7 +641,7 @@ interface PageContext extends Omit<PageExtras, 'zoneName'> {
 }
 
 /** An item page's facts: rows (a vendor placed by the log's `/loc` when the catalog cannot) and quest parts. */
-function itemPageParts(row: GapRow, c: PageContext): Parameters<typeof itemPage>[0] {
+export function itemPageParts(row: GapRow, c: PageContext): Parameters<typeof itemPage>[0] {
   const locOf = locFinder(c.seen.mobLocs)
   const facts = withPageTitles(itemFacts(row, c.loot, c.zoneName, { vendorAt: c.vendorAt, locOf, sellersOf: c.sellersOf }), c.mobPage)
   return { ...facts, ...withFishedNote(questPageParts(questFactsOf(row), { mobPage: c.mobPage }), row, c.zoneName) }
@@ -661,7 +662,7 @@ const PAGE_OF: Record<GapDomain, (row: GapRow, c: PageContext) => string> = {
   // a new mob page takes its fight estimates in its blank fields (shared/gapFight.ts).
   mob: (row, c) => pageFieldDraft(row, levelBlock('Namedmobpage')) ?? (row.questGaps ? questGiverAddText(row.questGaps) : roleOf(row) === 'Merchant' ? merchantPage(withDescription(mobFacts(row, [], c.kills, { ...c.seen, zoneName: c.zoneName }), row, c)) : withRespawnField(withFightFields(mobPage(withDescription(mobFacts(row, c.loot, c.kills, { ...c.seen, zoneName: c.zoneName, dropGroups: c.dropGroups }), row, c), c.commonLoot), row), row)),
   merchant: (row, c) => pageFieldDraft(row, levelBlock('MerchantPage')) ?? (row.questGaps ? questGiverAddText(row.questGaps) : merchantPage(withDescription(mobFacts(row, [], c.kills, { ...c.seen, zoneName: c.zoneName }), row, c))),
-  spell: (row, c) => spellPage({ name: row.name, npcOnly: npcOnlySpell(row, c.isMob), client: c.spellFacts?.[row.name], shot: c.spellShots?.[row.name], castBy: castBySentence(row, c.isMob) }),
+  spell: (row, c) => spellPage({ name: row.name, npcOnly: npcOnlySpell(row, c.isMob), client: c.spellFacts?.[row.name], shot: c.spellShots?.[row.name], castBy: castBySentence(row, c.isMob), ...firstSeenOf(row) }),
   faction: (row) => `${factionLine({ faction: factionOf(row), adjust: row.adjust, raised: row.raised })}\n`,
   image: (row) => `| ${'imagefilename'.padEnd(17)} = ${row.image ?? ''}\n`,
   // The time the player's kills agree on (gapRespawns.ts), as the page's field line; a page's words kept in a comment.
@@ -698,16 +699,23 @@ function sourceNeed(row: GapRow): string[] {
   return unsourced ? ['where it comes from (loot it, buy it, or a quest hands it over)'] : []
 }
 
+/**
+ * A +N window was pasted: the page wants the +0 item's stats. The Gaps card says so in its own +N line
+ * (ShotNotes.tsx), so the details pane leaves this one out of its "Still needed" line (owner, 2026-12-13).
+ */
+export const UPGRADED_STATS_NEED = 'stats at +0 (the window pasted is upgraded)'
+
 const NEEDED_OF: Partial<Record<GapDomain, (row: GapRow, seen: PageExtras) => string[]>> = {
   item: (row, seen) => {
-    if (row.forageUpdate) return []
+    // A forage update, or a page that exists whose window the player captured (itemWindowDiff.ts): its sources are the page's already.
+    if (row.forageUpdate || row.windowUpdate) return []
     // A page that exists lacks only its recipe; a crafted new page needs it beside its stats.
     if (row.recipeUpdate) return recipeNeed(row)
     const shot = seen.itemShots?.[row.name]
     // The window showed a Lore tab: the page wants its text (owner, 2026-10-21: "item data and/or lore").
     const lore = shot?.loreTab === true && !shot.lore ? ['lore (paste the Lore tab below)'] : []
     const source = sourceNeed(row)
-    if ((shot?.tier ?? 0) > 0) return ['stats at +0 (the window pasted is upgraded)', ...lore, ...source, ...recipeNeed(row)]
+    if ((shot?.tier ?? 0) > 0) return [UPGRADED_STATS_NEED, ...lore, ...source, ...recipeNeed(row)]
     return [...(shot?.statsblock ? [] : ['stats (paste a screenshot of the item window below)']), ...lore, ...source, ...recipeNeed(row)]
   },
   spell: (row, seen) => (spellPageValues(seen.spellFacts?.[row.name], seen.spellShots?.[row.name]).description === undefined ? ['description (paste the spell display window below)'] : []),

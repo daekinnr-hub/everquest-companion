@@ -161,7 +161,7 @@ export function conCardSuppressed(closedAt: number | undefined, now: number): bo
  * two lines are the same shape on the same rung. A faction rung is about STANDING, not species, so
  * nothing the con line prints answers this.
  *
- * What does answer it is the pair `CasterIndex.judge` (main/resist/world.ts) already uses, and this
+ * What does answer it is the pair the resist fold's caster index judges by, and this
  * is deliberately the same two tests in the same order: EQ gives PLAYERS one capitalized word with
  * no space and gives MOBS an article plus a noun phrase (`shared/playerShape.ts` carries the
  * measurement), and the committed catalog knows the proper-named NPCs that shape would otherwise
@@ -230,6 +230,12 @@ export interface ConCardChip {
   n: number
   /** Everything the fit saw, informative or not. Printed beside `n` when they differ. */
   nTotal: number
+  /**
+   * Casts seen with no level known for the mob or the caster, and how many were resisted
+   * (`ResistEstimate.levelUnknown`, option A of 2026-12-13). When nothing reached the fit the card
+   * prints `level unknown · 19 of 19 resisted` off this instead of dropping the axis.
+   */
+  levelUnknown: { total: number; resisted: number }
   /** The estimate and its interval, present exactly when `tag` is. Wide at a low `n`, which is the
    *  honest display of a thin cell rather than a reason to withhold it. */
   fit: { R: number; lo: number; hi: number } | null
@@ -280,6 +286,12 @@ export interface ConCardPayload {
   spellData: boolean
   /** The factions a kill of this mob moves, as its wiki page states them (owner, 2026-10-23). */
   killHits?: ConCardKillHit[]
+  /** The line ended ` (loot locked)`, the game's tail on a starred named mob's con (`*Deep`). */
+  lootLocked?: true
+  /** The app's mob catalog holds no page for this name (owner, 2026-12-17: "we should show the con
+   *  card with just 'unknown mob' or something so the user knows"). The card still draws what the
+   *  line said and says so in one quiet line. Absent for a mob the catalog knows. */
+  unknown?: true
 }
 
 /** One faction a kill moves: `+10`, `-30..-10`, or `-`/`+` when the page states no amount. */
@@ -313,6 +325,11 @@ function hitAmount(stored: string | undefined): Pick<ConCardKillHit, 'amount' | 
 }
 
 /** What killing this mob does to the player's factions, off its catalog entry; absent when the page names none. */
+/** What the catalog's entry (or its absence) puts on the card: the kill hits, or the unknown mark. */
+export function conCardCatalogFacts(found: object | null | undefined): Pick<ConCardPayload, 'killHits' | 'unknown'> {
+  return found === null || found === undefined ? { unknown: true } : conCardKillHits(found)
+}
+
 export function conCardKillHits(found: object | null | undefined): Pick<ConCardPayload, 'killHits'> {
   const entry = found as KillHitSource | null | undefined
   const names = entry?.factions ?? []
@@ -343,6 +360,7 @@ function blankChip(axis: ResistAxis): ConCardChip {
     npcOnly: false,
     n: 0,
     nTotal: 0,
+    levelUnknown: { total: 0, resisted: 0 },
     fit: null
   }
 }
@@ -364,6 +382,7 @@ function chipFor(axis: ResistAxis, row: MobResistAxis | undefined): ConCardChip 
     // surfaces disagreeing about how much this app knows (JOS-385).
     n: row.nInformative,
     nTotal: row.n,
+    levelUnknown: est.levelUnknown,
     fit: row.tag === null ? null : { R: est.R, lo: est.lo, hi: est.hi }
   }
 }

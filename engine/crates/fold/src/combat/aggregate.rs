@@ -203,7 +203,8 @@ pub struct CategoryStat {
 ///
 /// The log prints 14 compound modifier forms which decompose over 8 bases (Critical, Riposte, Slay
 /// Undead, Finishing Blow, Flurry, Rampage, Crippling Blow, Strikethrough). The parser decomposes;
-/// this tallies the components.
+/// this tallies the components. A `Riposte` beside `Strikethrough` never arrives: the parser drops
+/// it, since that swing struck through the defender's riposte (`taxonomy::parse_modifiers`).
 ///
 /// `total` is an index, not a second accumulation — `add_to_source` already booked the amount into
 /// the source, the category and the lane. Avoided swings carry no amount and contribute 0.
@@ -377,6 +378,15 @@ pub struct Agg {
     pub self_clock: OwnClock,
     /// Outgoing damage outside any fight of ours. Only a stay's aggregate ever stamps it.
     pub loose: LooseClock,
+    /// First and last instant of an outgoing row's action: a hit, a miss or a resist aimed at a mob,
+    /// by anyone the rows count (you, pets, members, their pets, strangers). Stamped where the rows'
+    /// own clocks are (`out_row`), so it is the union of those clocks. A fight's Fight DPS clock
+    /// (`Encounter::fight_clock_ms`; owner, 2026-12-13, "yes like EQL Parser", whose raid time is the
+    /// hits and misses aimed at the NPCs): a mob's hits on you before anyone attacks it, or after the
+    /// last attack on it, are not in it. `None` until a row is written, and in a checkpoint written
+    /// before it.
+    #[serde(default)]
+    pub out_span: Option<(i64, i64)>,
     /// The instant and the fight (encounter counter, 0 for none) of the line being folded, set by
     /// `at` (ownclock.rs) before a row is written so every row door stamps its clock the same way.
     pub(crate) cur: (i64, u64),
@@ -432,6 +442,10 @@ impl Agg {
 
     fn out_row(&mut self, r: &SourceRef) -> &mut SourceStat {
         let cur = self.stamp_self(r.kind);
+        self.out_span = Some(match self.out_span {
+            Some((first, last)) => (first.min(cur.0), last.max(cur.0)),
+            None => (cur.0, cur.0),
+        });
         let s = self
             .out
             .get_or_insert_with(&r.id, || new_source(&r.name, r.kind));

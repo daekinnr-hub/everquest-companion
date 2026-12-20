@@ -289,3 +289,19 @@ test('an empty corpus folds to no groups and no rows, on every axis', () => {
     assert.deepEqual(browserRows([], new Set()), [])
   }
 })
+
+test('a focus family whose ranks differ only by level cap states what it does, cap left out (2026-12-17)', () => {
+  // The owner, "sure": a collapsed family header shows "Spell damage +20%, DoTs only" without the
+  // per-rank "spells to L20 / L60". Each rank keeps its own whole line, cap included.
+  const ranks = [
+    focus('Runed Bolster Belt', 'Burning Affliction I', ['Burning Affliction', 1], { facts: { spellDoes: 'Spell damage +20%, DoTs only (24s+), spells to L20' } }),
+    focus('Shissar Focus Ring', 'Burning Affliction III', ['Burning Affliction', 3], { facts: { spellDoes: 'Spell damage +20%, DoTs only (24s+), spells to L60' } })
+  ]
+  const [family] = groupDonors(ranks, 'family', eraOf)
+  assert.equal(family.says, 'Spell damage +20%, DoTs only (24s+)')
+  const rows = browserRows([family], new Set([family.id]))
+  assert.ok(rows.every((r) => r.kind === 'header' || r.namesSays), 'each rank still draws its line with its cap')
+  // Ranks that differ in more than the cap still say nothing at the header.
+  const odd = focus('Odd Trinket', 'Burning Affliction II', ['Burning Affliction', 2], { facts: { spellDoes: 'Spell damage +10%, spells to L44' } })
+  assert.equal(groupDonors([...ranks, odd], 'family', eraOf)[0].says, '')
+})

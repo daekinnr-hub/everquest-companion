@@ -26,7 +26,7 @@
 // the numbers in the SAME commit.
 
 import { useCallback } from 'react'
-import { RATE_BASIS_OPENING, toggleRateBasis, type RateBasis } from '@shared/rateBasis'
+import { toggleRateBasis, type RateBasis } from '@shared/rateBasis'
 import { resetScopeSelection, useScopeSelection } from './useScopeSelection'
 
 /** Reset to the ruled opening. Exported for tests, exactly like `resetTimeslice` — and now the same
@@ -34,10 +34,6 @@ import { resetScopeSelection, useScopeSelection } from './useScopeSelection'
 export function resetRateBasis(): void {
   resetScopeSelection()
 }
-
-/** The opening this hook comes up on, re-exported so a caller does not have to know that the
- *  app-wide selection is where it now comes from. */
-export const RATE_BASIS_INITIAL: RateBasis = RATE_BASIS_OPENING
 
 export interface RateBasisState {
   /** The hour in force. Every rate on the surface divides by this one. */

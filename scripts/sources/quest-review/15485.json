@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The location line reads 'Your Location is' with no NPC name; it is taken here as the giver's spot. Items appear under identify names: the Claim Check is 'Vesteri's Claim Check' and the Wooden Statue is 'Statue of Tunare'. The page spells the giver Vesteri Namanoi in dialogue and Vesteri Nomanoi in its link, and Nesiff Talaherd in dialogue and Nesiff Tallaherd in its link.",
+  "note": "The page has Nesiff return a Wooden Statue for the Claim Check, and Vesteri takes the statue back; the parser kept only the first two steps and no statue hand-in.",
   "override": {
     "handIns": [
       {
@@ -15,15 +16,15 @@
     ],
     "steps": [
       {
-        "id": "8ff61fa9",
+        "id": "316988a7",
         "kind": "talk",
         "npc": "Vesteri Nomanoi",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Claim Check"
         ],
-        "text": "Ask Vesteri Nomanoi about the favor",
+        "say": "What favor?",
+        "text": "Say \"What favor?\" to Vesteri Nomanoi",
         "zone": "Surefall Glade"
       },
       {
@@ -102,11 +103,10 @@
             "item": "Wooden Statue"
           }
         ],
-        "id": "ded2d219",
+        "id": "c0b5a8f4",
         "kind": "give",
         "npc": "Vesteri Nomanoi",
         "order": 2,
-        "part": "Walkthrough",
         "text": "Take the Wooden Statue back to Vesteri Nomanoi",
         "zone": "Surefall Glade"
       }
@@ -233,8 +233,8 @@
     "wikiFix": "Name the NPC that the 'Your Location is' line marks."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "ff2523c70403",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "1a4e650642c7",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"
@@ -245,5 +245,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Name the NPC that the 'Your Location is' line marks."
+  "wikiFix": "Add a Checklist section: Say \"What favor?\" to [[Vesteri Nomanoi]] (to receive [[Claim Check]]); Give [[Claim Check]] to [[Nesiff Tallaherd]] (to receive [[Wooden Statue]]); Give [[Wooden Statue]] to [[Vesteri Nomanoi]]."
 }

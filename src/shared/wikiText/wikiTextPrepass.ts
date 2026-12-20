@@ -138,9 +138,19 @@ export function dropTables(s: string, skip: RegExp | undefined): string {
   return out.join('\n')
 }
 
+/** The page's own checkbox list (`{{CheckboxList}}` ... `{{End}}`: the wiki draws its lines as boxes to tick)
+ *  kept as a line of one private-use character each, open and close, which every later pass leaves alone,
+ *  so the block reader can mark what lies between (WikiBlock `check`). Outside the literal stand-ins' range. */
+export const CHECK_OPEN = ''
+export const CHECK_CLOSE = ''
+
+function checkMarks(s: string): string {
+  return s.replace(/\{\{\s*checkbox\s*list\s*\}\}/gi, `\n${CHECK_OPEN}\n`).replace(/\{\{\s*end\s*\}\}/gi, `\n${CHECK_CLOSE}\n`)
+}
+
 /** The page's text as the block reader takes it (header comment above). Idempotent. */
 export function wikiTextSource(text: string, opts: WikiTextOptions = {}): string {
-  const s = dropHidden(text.replace(/\r\n?/g, '\n'))
+  const s = checkMarks(dropHidden(text.replace(/\r\n?/g, '\n')))
   return dropTables(htmlBlocks(dropMedia(expandTemplates(s))), opts.skipTable)
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')

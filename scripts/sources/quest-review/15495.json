@@ -1,64 +1,19 @@
 {
   "by": "ai",
+  "minor": [
+    "where a handed item comes from: a step the rules lack: buy [Brandy] (\"Give Brandy to Captain Rohand\")",
+    "a count left unstated: hand-in Brandy: count unstated against the rules' 20"
+  ],
   "models": [
     "haiku",
     "sonnet"
   ],
   "note": "The page gives Brandy once; the 20 is only an estimate in a faction note, and the buy line is in prose. The parser doubled the give step and made 20 a count.",
   "override": {
-    "handIns": [
-      {
-        "item": "Brandy"
-      }
-    ],
-    "steps": [
+    "stepFacts": [
       {
         "id": "349c5c13",
-        "kind": "buy",
-        "needs": [
-          {
-            "item": "Brandy"
-          }
-        ],
-        "order": 0,
-        "text": "Give Brandy to Captain Rohand"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -30,
-            "faction": "Circle Of Unseen Hands",
-            "up": false
-          },
-          {
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Brandy"
-          }
-        ],
-        "id": "f02c9136",
-        "kind": "give",
-        "npc": "Captain Rohand",
-        "order": 1,
-        "text": "Give 20x Brandy to Captain Rohand",
-        "warn": "Be VERY careful of the roaming Wizard lady, Nostahla Westfend outside",
-        "zone": "Qeynos"
+        "warn": "Be VERY careful of the roaming Wizard lady, Nostahla Westfend outside"
       }
     ]
   },
@@ -134,14 +89,8 @@
     "wikiFix": "State the Brandy count in the give line (one, or roughly 20 at apprehensive) so it is not only in the note."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "steps: step \"Give 20x Brandy to Captain Rohand\": gate (none) against the rules' Apprehensive",
-    "steps: step \"Give Brandy to Captain Rohand\": gives drops Brandy",
-    "steps: step \"Give Brandy to Captain Rohand\": kind buy against the rules' give",
-    "steps: step \"Give Brandy to Captain Rohand\": npc (none) against the rules' Captain Rohand"
-  ],
-  "rulesHash": "9315437dc05a",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "2d12178bae35",
   "signals": [
     "factionHitNoStep"
   ],

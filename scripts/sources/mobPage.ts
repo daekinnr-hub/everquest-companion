@@ -18,8 +18,9 @@
  */
 import { parsePageEraTag, templateField } from '../../src/main/itemLookupParse'
 import { DATA_BUILD_ERA, eraBadgeOverrides } from '../../src/shared/planner/era'
-import { parseMobLoot, parseMobWikitext } from '../../src/main/mobLookupParse'
+import { parseCommonLoot, parseMobWikitext } from '../../src/main/mobLookupParse'
 import { factionNames } from './mobFaction'
+import { spawnFacts } from './mobSpawnFacts'
 import { encodeFactionAmount, type MobFactionHit } from '../../src/shared/mobFactionAmounts'
 import type { MobEntry } from '../../src/shared/types'
 import { pageNotices, type PageNotice } from '../../src/shared/pageNotices'
@@ -64,6 +65,15 @@ export function splitZones(zone: string | undefined): string[] {
   // A long "zone" is usually prose or a glued list: kept, but said out loud for the next refresh.
   for (const z of zones) if (z.length >= 60) console.warn(`[mobs] long |zone value kept: ${z}`)
   return zones
+}
+
+/**
+ * Mob pages whose `|zone` the wiki still states from before the revamp, corrected by the owner's own log
+ * (2026-12-11). Keyed by page title; remove a row once the wiki page agrees. Report each to the owner as a wiki fix.
+ */
+export const MOB_ZONE_FIXES: Readonly<Record<string, string[]>> = {
+  // Log 2026-12-09: "You have entered Karnor's Castle - Group." 19:04:02, "Drusella Sathir has been slain by Malkil!" 19:31:54.
+  'Drusella Sathir': ["Karnor's Castle"]
 }
 
 /** A stated amount, `(-10)` or `(-5?)`; a `?` after the number marks a guess. */
@@ -128,13 +138,16 @@ export function factionAmountList(wikitext: string): string[] {
 }
 
 /** For the Gaps tab (owner ask, 2026-10-18): whether the page is a vendor's, and the factions a kill moves. */
-function gapsFacts(wikitext: string): Pick<MobEntry, 'merchant' | 'sells' | 'factions' | 'factionAmounts' | 'image' | 'commonDrops'> & { notices?: PageNotice[] } {
+function gapsFacts(wikitext: string): Pick<MobEntry, 'merchant' | 'sells' | 'factions' | 'factionAmounts' | 'image' | 'commonDrops' | 'commonRarity'> & { notices?: PageNotice[] } {
   // `{{DNE}}` / `{{delete}}`: the page says the mob may not be in Legends (owner, 2026-10-22).
   const notices = pageNotices(wikitext)
   const factions = factionNames(wikitext)
   // `|common_loot` lists drops as surely as `|known_loot`: on 195 pages, mostly shared tables (Classic
   // Raid Tier Treasures) and a zone's set loot (owner, 2026-10-19: Gaps read them as missing).
-  const common = [...new Set(parseMobLoot(templateField(wikitext, 'common_loot') ?? '').map((d) => d.item))]
+  const commonLoot = parseCommonLoot(templateField(wikitext, 'common_loot') ?? '')
+  const common = commonLoot.map((d) => d.item)
+  // Each line's rarity and chance ("Ultra Rare · 1%"), by position; '' where the line states none.
+  const rarity = commonLoot.map((d) => d.rarity ?? '')
   // A bidi mark pasted after the name is not part of it: the wiki drops it from the title.
   const image = stripFormatChars(/\|\s*imagefilename\s*=\s*([^\n|}]*)/i.exec(wikitext)?.[1] ?? '')
   const merchant = /\{\{\s*MerchantPage\b/i.test(wikitext)
@@ -143,6 +156,7 @@ function gapsFacts(wikitext: string): Pick<MobEntry, 'merchant' | 'sells' | 'fac
     ...(factions.length ? { factions, factionAmounts: factionAmountList(wikitext) } : {}),
     ...(image !== '' ? { image } : {}),
     ...(common.length ? { commonDrops: common } : {}),
+    ...(rarity.some((r) => r !== '') ? { commonRarity: rarity } : {}),
     ...(notices === undefined ? {} : { notices })
   }
 }
@@ -176,7 +190,7 @@ export function parseMobPage(title: string, wikitext: string): MobEntry | null {
   const eraTag = parsePageEraTag(wikitext)
   const entry: MobEntry = { page: title, ...(eraTag !== undefined && { eraTag }), name: stated.length > 0 ? stated : title }
   if (facts.levelText) entry.level = facts.levelText
-  const zones = splitZones(facts.zone)
+  const zones = MOB_ZONE_FIXES[title] ?? splitZones(facts.zone)
   if (zones.length) entry.zones = zones
   const drops = (facts.dropsWiki ?? []).map((d) => d.item)
   if (drops.length) entry.drops = drops
@@ -184,8 +198,18 @@ export function parseMobPage(title: string, wikitext: string): MobEntry | null {
   // for the map viewer to pin a zone's named mobs, and the ~20% that only say "Various" stay
   // absent rather than acquiring a guessed one.
   if (facts.locations?.length) entry.loc = facts.locations
+  // Placeholder, respawn and despawn, right after the points they qualify (owner, 2026-12-08: Brother Balatin).
+  Object.assign(entry, spawnFacts(title, entry.name, wikitext, entry.loc))
   if (mobOutOfEra(eraTag)) entry.outOfEra = true
-  return { ...entry, ...gapsFacts(wikitext), ...relatedQuestsOf(facts) }
+  return { ...entry, ...gapsFacts(wikitext), ...relatedQuestsOf(facts), ...raidTargetOf(wikitext) }
+}
+
+/** The wiki files the page under `[[Category:Raid Encounters]]` (owner Q50, 2026-12-08: a quest step whose mob needs a raid says so). */
+const RAID_CATEGORY_RE = /\[\[\s*Category\s*:\s*Raid[ _]Encounters\s*(?:\|[^\]]*)?\]\]/i
+
+/** `raidTarget` when the page's own wikitext puts it in the Raid Encounters category; after `relatedQuests`. */
+export function raidTargetOf(wikitext: string): Pick<MobEntry, 'raidTarget'> {
+  return RAID_CATEGORY_RE.test(wikitext) ? { raidTarget: true } : {}
 }
 
 /**

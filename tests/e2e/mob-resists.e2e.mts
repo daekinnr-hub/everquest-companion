@@ -17,7 +17,7 @@
 //
 // AND THE CARD NO LONGER WITHHOLDS AN ANSWER (owner ruling, 2026-08-16, landed with JOS-383). The
 // n >= 5 floor this spec was first written against is gone: an axis with any observation prints its
-// tag, its number, its interval and its count, with a quieter "low samples" caveat below ten, and
+// tag, its number, its interval and its count, marked `likely` below eight casts (2026-12-13), and
 // only an empty axis says "no data". `stepThinRow` is where that shows.
 //
 // AND THE THIRD EVIDENCE FAMILY HAS ITS OWN LINE (JOS-385). Charmed pets and NPC casters are
@@ -42,6 +42,7 @@ import {
 } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture } from './logFixture.mjs'
+import { expectNoBrokenWords } from './layoutGuards.mjs'
 
 const GRID = '[data-testid="overview-grid"]'
 const NAV_MOBS = '[data-testid="nav-mobs"]'
@@ -100,7 +101,9 @@ async function openMobPage(page: Page): Promise<boolean> {
   const first = await textOf(page, RESULT_ROW)
   if (!check(`the top hit is ${MOB}`, first.toLowerCase().startsWith(MOB), first)) return false
   await page.click(RESULT_ROW, { timeout: 15_000 })
-  return check('its page opens with a Resists card', await appears(page, CARD, 20_000))
+  const opened = check('its page opens with a Resists card', await appears(page, CARD, 20_000))
+  if (opened) await expectNoBrokenWords(page, '[data-testid="app-content"]', 'Mobs, a mob page')
+  return opened
 }
 
 /** The degraded branch: no client spell data, so the card says so and draws no rows. */
@@ -171,7 +174,7 @@ async function stepNumbers(page: Page): Promise<void> {
  *
  * The card used to refuse a number under five observations and print "not enough data (n=2)". It
  * does not any more: an axis with ANY observation reports its tag, its number, its interval and its
- * count, and merely wears a quieter "low samples" caveat below ten. So there are exactly two things
+ * count, and its word reads `likely` below eight casts (2026-12-13). So there are exactly two things
  * to check here, and both are about a row that is drawn rather than omitted:
  *   * an EMPTY axis (nothing ever cast at this mob on it) says "no data" — a real answer, printed
  *     as one, rather than a missing row or a zero;
@@ -186,20 +189,27 @@ async function stepThinRow(page: Page): Promise<void> {
     const text = await textOf(page, '[data-testid^="resist-empty-"]')
     check('an axis nothing was ever cast at says so, in two words', text === 'no data', text)
   }
-  const low = await countOf(page, '[data-testid^="resist-low-"]')
-  if (low === 0) {
-    note('no axis on this mob is under the low-sample line - nothing to caveat on this build')
+  // A THIN AXIS IS MARKED `likely` AND CARRIES ITS COUNT (owner, 2026-12-13, option B), in place
+  // of the old `low samples` caveat; every fitted row carries `N of M resisted`.
+  const counts = await countOf(page, '[data-testid^="resist-count-"]')
+  if (counts === 0) {
+    note('no fitted axis on this mob - nothing to check the count on, on this build')
     return
   }
-  const caveat = await textOf(page, '[data-testid^="resist-low-"]')
-  check('a thin axis is QUALIFIED, never replaced', /low samples/.test(caveat), caveat)
-  // …and the answer it qualifies is still on the row: the whole point of the ruling.
-  const axis = (await page.evaluate(
-    (sel) => document.querySelector(sel)?.getAttribute('data-testid') ?? '',
-    '[data-testid^="resist-low-"]'
-  )).replace('resist-low-', '')
+  const count = await textOf(page, '[data-testid^="resist-count-"]')
+  // textOf trims, so the span's leading space before the dot is gone here
+  check('a fitted axis carries its count', /^· \d+ of \d+ resisted$/.test(count), count)
+  const likely = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid^="resist-tag-"]')].find((el) => (el.textContent ?? '').startsWith('likely '))?.getAttribute('data-testid') ?? ''
+  )
+  if (likely === '') {
+    note('no axis on this mob is under eight casts - nothing marked `likely` on this build')
+    return
+  }
+  // …and the answer it qualifies is still on the row: the whole point of the 2026-08-16 ruling.
+  const axis = likely.replace('resist-tag-', '')
   const value = await textOf(page, `[data-testid="resist-value-${axis}"]`)
-  check(`…with its number and interval still printed (${axis})`, /^R \d+ \(\d+-\d+\)$/.test(value), value)
+  check(`a thin axis is QUALIFIED, never replaced: its number and interval still print (${axis})`, /^R \d+ \(\d+-\d+\)$/.test(value), value)
 }
 
 /**

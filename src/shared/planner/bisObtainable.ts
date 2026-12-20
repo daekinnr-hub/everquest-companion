@@ -40,7 +40,8 @@
 // catalog folds, the tests hand in synthetic ones.
 
 import type { GearRow } from './gear'
-import { maxCharacterLevel } from './statCaps'
+import { itemSourceOutOfEra, type ItemSource } from '../itemSources'
+import { levelCapOn } from './statCaps'
 import { statedLevel } from './zoneLevels'
 
 /** The margin a new player gets: how far above the reach level a source may sit (owner: 3 to 10). */
@@ -75,15 +76,12 @@ export interface LevelLookups {
 export type ObtainableRow = Pick<GearRow, 'key' | 'dropLevels' | 'dropZones' | 'playerCrafted'>
 
 /** A mob-catalog drop witness, as `itemSources.ItemSource` carries it. */
-export interface CatalogDrop {
-  levelText?: string
-  zones: readonly string[]
-  outOfEra?: true
-}
+export type CatalogDrop = Pick<ItemSource, 'mob' | 'mobPage' | 'levelText' | 'outOfEra' | 'eraTag'> & { zones: readonly string[] }
 
-/** A required item's mob-catalog witnesses as drop columns (out-of-era mobs left out under `eraOnly`); undefined when none. */
+/** A required item's mob-catalog witnesses as drop columns (out-of-era mobs left out under `eraOnly`: the build's flag
+ *  with its banner re-read, `itemSourceOutOfEra`); undefined when none. */
 export function catalogDrops(sources: readonly CatalogDrop[], eraOnly: boolean): ObtainableDrops | undefined {
-  const kept = sources.filter((s) => !eraOnly || s.outOfEra !== true)
+  const kept = sources.filter((s) => !eraOnly || !itemSourceOutOfEra(s))
   if (kept.length === 0) return undefined
   return { dropLevels: kept.map((s) => s.levelText ?? ''), dropZones: [...new Set(kept.flatMap((s) => s.zones))] }
 }
@@ -175,7 +173,7 @@ export interface LevelHistory {
 export function highestLevelReached({ dings, reincarnations, stated }: LevelHistory): number | null {
   let top = stated ?? -Infinity
   for (const d of dings) top = Math.max(top, d.level)
-  for (const ts of reincarnations) top = Math.max(top, maxCharacterLevel(new Date(ts)))
+  for (const ts of reincarnations) top = Math.max(top, levelCapOn(ts))
   return Number.isFinite(top) ? top : null
 }
 

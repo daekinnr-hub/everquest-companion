@@ -12,7 +12,7 @@
  * WHAT IT DOES, in order:
  *
  *   1. Launches on a staged fixture with `EQC_ENGINE=1`, lands on the Loot tab.
- *   2. Turns "Group by item" OFF. That is not incidental: `loot.ledger` serves the FLAT
+ *   2. Picks "Every loot" over "By item". That is not incidental: `loot.ledger` serves the FLAT
  *      chronological ledger — `FlatLootTable`'s four columns, newest first — so the flat table is
  *      the shape the two modes have in common. The grouped table is a different view and a
  *      different (unbuilt) source.
@@ -71,7 +71,7 @@ const GRID = '[data-testid="overview-grid"]'
 const LOOT_LIST = '[data-testid="loot-list"]'
 const LOOT_ROW = '[data-testid="loot-row"]'
 const LOOT_SORT = '[data-testid="loot-sort"]'
-const GROUP_SWITCH = '[data-testid="loot-group"] input'
+const EVERY_LOOT = '[data-testid="loot-group-each"]'
 const SOURCE = '[data-testid="loot-source"]'
 const SOURCE_APP = '[data-testid="loot-source-app"]'
 const SOURCE_ENGINE = '[data-testid="loot-source-engine"]'
@@ -144,12 +144,12 @@ async function stepFlatLedger(page: Page): Promise<boolean> {
   if (!check('hydration completes (the replay has filled the loot ledger)', !snap.hydrating)) return false
   await page.click('[data-testid="nav-loot"]', { timeout: 15_000 })
   if (!check('the Loot tab opens on its ledger', await appears(page, LOOT_LIST))) return false
-  await page.click(GROUP_SWITCH, { timeout: 15_000 })
+  await page.click(EVERY_LOOT, { timeout: 15_000 })
   // The order picker belongs to the GROUPED table only ("ungrouped, the ledger is already a
   // chronological one" — LootChrome), so its disappearance is the flat ledger's own signal.
   const flat = await settle(() => countOf(page, LOOT_SORT), (n) => n === 0, { timeoutMs: 10_000 })
   return check(
-    '"Group by item" off puts the tab on the FLAT chronological ledger — the shape loot.ledger serves',
+    '"Every loot" puts the tab on the FLAT chronological ledger — the shape loot.ledger serves',
     flat === 0,
     `sort controls still mounted: ${String(flat)}`
   )

@@ -35,8 +35,12 @@
 // stored the same way and behave completely differently, so the two keys are read and written
 // together, by pure functions a node test can drive without React.
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { MapData, MapPackInfo, MapPackPrefs, ZoneShort } from '@shared/maps'
+import { zoneHiddenHere, type EraView } from '../../../../shared/eraView'
+import { useEraShowAll, useEraView } from '../../lib/useEraFilter'
+import { hiddenZoneStems } from '../../../../shared/clientZones'
+import { eraHiddenZoneCount, zoneLabel } from './zoneOptions'
 
 /** Per-layer pack preference — `{geometry?, labels?}`, JSON. Absent/corrupt ⇒ `{}` (auto). */
 export const PACK_PREFS_KEY = 'eq.maps.packs'
@@ -61,6 +65,32 @@ export function loadPaneOpen(): boolean {
 export function savePaneOpen(open: boolean): void {
   if (open) localStorage.removeItem(PANE_OPEN_KEY)
   else localStorage.setItem(PANE_OPEN_KEY, '0')
+}
+
+/**
+ * Which view the sidebar shows: the mob list (the default), "Loot here" (2026-12-14, MapLootHere.tsx) or "Drops by mob"
+ * (2026-12-15, MapZoneDrops.tsx). A view, not a search, so it is remembered across restarts like the open state; only
+ * the two loot views are stored.
+ */
+export const PANE_VIEW_KEY = 'eq.maps.paneView'
+export type PaneView = 'mobs' | 'loot' | 'drops'
+
+export function loadPaneView(): PaneView {
+  try {
+    const v = localStorage.getItem(PANE_VIEW_KEY)
+    return v === 'loot' || v === 'drops' ? v : 'mobs'
+  } catch {
+    return 'mobs'
+  }
+}
+
+export function savePaneView(view: PaneView): void {
+  try {
+    if (view !== 'mobs') localStorage.setItem(PANE_VIEW_KEY, view)
+    else localStorage.removeItem(PANE_VIEW_KEY)
+  } catch {
+    // A refused write keeps this session's choice; the next launch opens on the mob list.
+  }
 }
 
 /**
@@ -123,13 +153,15 @@ export interface MapPacksState {
   packs: MapPackInfo[]
   /** Every zone stem any pack provides, ascending — the manual picker's corpus. */
   zones: ZoneShort[]
+  /** Of those, the stems the game client has a zone file for; null when that cannot be told (show all). */
+  clientZones: ZoneShort[] | null
   /** Prose from main when there is nothing to list (no EQ install, no `maps\` dir). */
   error: string | null
   /** The listing has answered. Before it does, the view says nothing rather than "no maps". */
   ready: boolean
 }
 
-const NO_PACKS: MapPacksState = { packs: [], zones: [], error: null, ready: false }
+const NO_PACKS: MapPacksState = { packs: [], zones: [], clientZones: null, error: null, ready: false }
 
 /** The held answers (file header): the pack listing, and the last zone's load under its key. */
 let heldPacks: MapPacksState | null = null
@@ -195,10 +227,10 @@ export function useMapPacks(): MapPacksState {
   useEffect(() => {
     if (heldPacks !== null) return
     let cancelled = false
-    void Promise.all([window.eq.listMapPacks(), window.eq.listMapZones()])
-      .then(([list, zones]) => {
+    void Promise.all([window.eq.listMapPacks(), window.eq.listMapZones(), window.eq.listClientMapZones()])
+      .then(([list, zones, clientZones]) => {
         if (cancelled) return
-        const next = { packs: list.packs, zones, error: list.error ?? null, ready: true }
+        const next = { packs: list.packs, zones, clientZones, error: list.error ?? null, ready: true }
         watchEqConfig()
         // An answer from before a change is shown until the re-ask lands, but never held.
         if (revision === mapsRevision) heldPacks = next
@@ -284,9 +316,11 @@ export function useMapData(zone: ZoneShort | null, prefs: MapPackPrefs): MapLoad
  * lifted state is stored, so a cleared key means the default.
  *
  * ONE LIVE VALUE, not a copy per surface. The Closest-port card's hook stays mounted above the
- * tabs while Where to level shows the same switch, and each used to copy the stored value into its
- * own state, so a flip in one left the other on the old value until restart. Both now read
- * `useTravelEra`, and a save tells every reader.
+ * tabs while the map's mob pane reads the same switch, and each used to copy the stored value into
+ * its own state, so a flip in one left the other on the old value until restart. All now read
+ * `useTravelEra`, and a save tells every reader. Where to level showed it too until 2026-12-09; it
+ * has an Era chip of its own (`lib/useEraFilter.ts`, tab `advice`). Since 2026-12-12 this switch is the last
+ * row of the Maps tab's Era chip, and the lists read both through `useMapsEra`.
  */
 export const TRAVEL_ERA_KEY = 'eq.maps.travelEra'
 
@@ -324,4 +358,41 @@ export function subscribeTravelEra(listener: () => void): () => void {
 /** The era switch, live: every surface that shows it reads this and writes `saveTravelEra`. */
 export function useTravelEra(): boolean {
   return useSyncExternalStore(subscribeTravelEra, loadTravelEra)
+}
+
+/** The Maps tab's Era choice (its chip beside the sub-tabs), for every surface of the tab and every link that asks whether a map pins a mob. */
+export function useMapsEra(): EraView {
+  return useEraView('maps', !useTravelEra())
+}
+
+/** The zones the Zone picker offers: not those of a release the Era choice leaves out, the one on screen aside. */
+export function useOfferedZones(zones: readonly ZoneShort[], zone: ZoneShort | null): readonly ZoneShort[] {
+  const era = useMapsEra()
+  return useMemo(() => (era.off.size === 0 ? zones : zones.filter((z) => z === zone || !zoneHiddenHere(zoneLabel(z), era))), [zones, zone, era])
+}
+
+/** The Zone picker's "N hidden: unticked releases · Show" (eraHiddenZoneCount); Show ticks every release on the tab. */
+export function useEraHiddenZones(zones: readonly ZoneShort[], offered: readonly ZoneShort[], clientZones: readonly string[] | null, showAll: boolean): { count: number; onShow: () => void } {
+  const onShow = useEraShowAll('maps')
+  const count = useMemo(() => {
+    if (offered.length >= zones.length) return 0
+    const missing = showAll ? new Set<string>() : hiddenZoneStems(zones, clientZones, [])
+    return eraHiddenZoneCount(zones, offered, (z) => !missing.has(z))
+  }, [zones, offered, clientZones, showAll])
+  return useMemo(() => ({ count, onShow }), [count, onShow])
+}
+
+/**
+ * "Show all maps" in the Zone picker: off by default (only zones the game client has), kept in
+ * `eq.maps.allMaps` like the sidebar's choices. Only the ON state is stored.
+ */
+export const ALL_MAPS_KEY = 'eq.maps.allMaps'
+
+export function loadAllMaps(): boolean {
+  return localStorage.getItem(ALL_MAPS_KEY) === '1'
+}
+
+export function saveAllMaps(on: boolean): void {
+  if (on) localStorage.setItem(ALL_MAPS_KEY, '1')
+  else localStorage.removeItem(ALL_MAPS_KEY)
 }

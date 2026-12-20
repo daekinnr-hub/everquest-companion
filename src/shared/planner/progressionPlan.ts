@@ -121,9 +121,12 @@
 import type { ClassAbbr } from '../classCombo'
 import type { ConBand } from '../conBands'
 import { isRecommendable, type GearRow } from './gear'
+import { unusableReasons } from './usability'
 import type { EquipSlot } from './types'
+import { statsWithWorn, wornSource, type WornSource } from './wornEffect'
 import { perObject } from '../gapMemo'
 import { layeredVerdict } from './era'
+import { eraViewOf, zoneHiddenHere, type EraAsk, type EraView } from '../eraView'
 import { LAST_BRACKET_ROOM, QUIET_BRACKETS, bracketsFrom, type Bracket } from './planHorizon'
 import {
   CLASS_FACTS,
@@ -133,8 +136,10 @@ import {
   readsSurvivability,
   roleValue,
   roleValuer,
+  skillModEstimate,
   type ClassFacts,
   type GearRole,
+  type ManaStat,
   type RoleContext,
   type WeaponSlotPolicy
 } from './roleWeights'
@@ -162,14 +167,19 @@ export interface PlanInputs {
   /** the class trio (detected or pinned). EMPTY means "no trio stated", which gates nothing. */
   classes: readonly ClassAbbr[]
   role: GearRole
+  /** the one of INT and WIS that gives the mana (`RoleContext.manaStat`) */
+  manaStat?: ManaStat
   /**
    * THE CEILING on how hard a target's fight may be: solo tops out at even ("blue and white" in the
    * ask), group at risky. Anything EASIER always qualifies — see `SOLO_GATE`.
    */
   reach: 'solo' | 'group'
-  eraOnly: boolean
+  /** the tab's Era choice: items and zones it leaves out are never suggested */
+  eraOnly: EraAsk
   /** the dps focuses' defense dial (`RoleContext.survivability`); absent is the 0.5 default */
   survivability?: number
+  /** the character's FOLDED deity key (`useDeity`); null or absent is unknown, which gates nothing (`wearable`) */
+  deity?: string | null
   /** plan §8 calls 6 a first guess, so it is an input and not a constant. Default 6. */
   bracketSize?: number
   /** the highest level a character can be - today's cap (`eraScope.levelCapNow`) is the default */
@@ -210,6 +220,9 @@ export interface GearTarget {
    * fine, because we can upgrade"* — see rule 6 in the header.
    */
   score: number
+  /** the hover's note when `score` holds skill-mod credit, which is an estimate (issue #27,
+   *  `roleWeights.skillModEstimate`); absent when the row's skill mods add nothing */
+  estimate?: string
   /**
    * ALREADY ON THE WISH LIST. Flagged, not filtered: the user declaring they want a thing is the
    * strongest statement about it in the whole corpus, so the route keeps ROUTING to it — it bypasses
@@ -291,6 +304,8 @@ export interface PlanCorpora {
    * I go after".
    */
   questSources?: (key: string) => readonly QuestSource[]
+  /** an item of a release the tab's Era menu leaves out (`plannerData.leftOutHere`); absent while every box is ticked */
+  leftOut?: (row: GearRow) => boolean
   /**
    * item keys already on the wish list — FLAGGED, not excluded (`GearTarget.wished`). The plan seeds
    * that document and then keeps routing to it; it never silently drops a thing the user asked for.
@@ -329,6 +344,33 @@ export interface PlanCorpora {
    * as none owned, full credit — exactly the answer the fold gave before the rule existed.
    */
   ownedHaste?: readonly OwnedHaste[]
+  /**
+   * THE WORN EFFECTS THE PLAYER ALREADY OWNS AND WHERE THEY SIT (owner, 2026-12-14: worn-effect stats
+   * count; one effect counts once, `wornEffect.ts` rule 3): one entry per owned row whose worn effect
+   * adds a stat. A candidate's worn effect counts nothing in a slot when an owned row outside that slot
+   * already gives it at the same rank or better (`wornHeldOutside`). Absent: none owned, full credit.
+   */
+  ownedWorn?: readonly OwnedWorn[]
+}
+
+/** One owned worn effect: its family and rank, and every slot its item could be worn in. */
+export interface OwnedWorn extends WornSource {
+  slots: readonly EquipSlot[]
+}
+
+/** The owned worn sources among these rows (each in every slot it fits, as `OwnedHaste` reads them). */
+export function ownedWornOf(rows: readonly Pick<GearRow, 'worn' | 'slots'>[]): OwnedWorn[] {
+  return rows.flatMap((row) => {
+    const source = wornSource(row.worn)
+    return source === undefined ? [] : [{ ...source, slots: row.slots }]
+  })
+}
+
+/** Does an owned row outside `slot` already give this row's worn effect, at its rank or better? Then it counts nothing there. */
+export function wornHeldOutside(sources: readonly OwnedWorn[] | undefined, row: Pick<GearRow, 'worn'>, slot: EquipSlot): boolean {
+  const mine = wornSource(row.worn)
+  if (mine === undefined) return false
+  return (sources ?? []).some((s) => s.family === mine.family && !s.slots.includes(slot) && (s.rank > mine.rank || (s.rank === mine.rank && s.size >= mine.size)))
 }
 
 /** One owned haste source: what it states, and every slot it could be worn in. */
@@ -425,6 +467,8 @@ export interface PlanCandidate {
   witnesses: Witness[]
   /** the score at its BEST home — what a target is ranked by */
   score: number
+  /** `GearTarget.estimate`'s source */
+  estimate?: string
   /** beats the bar somewhere the role is listening */
   upgrade: boolean
   /** the best slot it cleared in — `GearTarget.slot`'s source; absent when `upgrade` is false */
@@ -436,7 +480,7 @@ interface PlanCtx {
   corpora: PlanCorpora
   /** the reach CEILING — every band a target's fight may read (rule 5), not a window */
   gate: readonly ConBand[]
-  eraOnly: boolean
+  era: EraView
   candidates: readonly PlanCandidate[]
   /** what the user has asked for — the flag on every target (rule 9) */
   wished: ReadonlySet<string>
@@ -459,10 +503,14 @@ function byWorth(a: GearTarget, b: GearTarget): number {
  * An EMPTY `row.classes` is the wiki declining to say, not a claim that nobody can wear the item
  * (`gear.ts`: "UNKNOWN, never 'nobody'"), so it is KEPT. And an empty INPUT trio means the surface
  * has no class detection to gate with, which gates nothing rather than everything.
+ *
+ * AND CAN THIS CHARACTER'S DEITY WEAR IT (hunt 2026-12-11): an item stating `Dieties:` the character
+ * does not follow is out, as on the Character and Exaltations screens. A deity nothing has stated
+ * (null, the default) passes (`deity.deityFits`).
  */
-export function wearable(row: GearRow, classes: readonly ClassAbbr[]): boolean {
-  if (row.classes.length === 0 || classes.length === 0) return true
-  return row.classes.some((c) => classes.includes(c))
+export function wearable(row: GearRow, classes: readonly ClassAbbr[], deity: string | null = null): boolean {
+  // The Character and Exaltations screens' one rule (`usability.ts`), class and deity; level unchecked.
+  return unusableReasons({ classes: row.classes, deities: row.deities }, { classes, deity, level: null }).length === 0
 }
 
 /**
@@ -477,8 +525,8 @@ export function wearable(row: GearRow, classes: readonly ClassAbbr[]): boolean {
  * era purposes, and the zone table has never heard of the tiered spelling, so an unstripped name
  * would resolve to nothing and turn every tiered witness into an `unknown` the filter then hides.
  */
-function eraLegal(sources: readonly ParsedSource[], eraTag: string | undefined, eraOnly: boolean): boolean {
-  if (!eraOnly) return true
+function eraLegal(sources: readonly ParsedSource[], eraTag: string | undefined, era: EraView): boolean {
+  if (era.later) return true
   const zones = sources.flatMap((source) => (source.zone === '' ? [] : [source.zone]))
   return layeredVerdict(zones, eraTag) === 'in-era'
 }
@@ -614,6 +662,7 @@ function targetOf(candidate: PlanCandidate, bracket: Bracket, ctx: PlanCtx): Gea
       ...(witness.quest === undefined ? {} : { quest: witness.quest }),
       band: verdict.band,
       score: candidate.score,
+      ...(candidate.estimate === undefined ? {} : { estimate: candidate.estimate }),
       ...(candidate.slot === undefined ? {} : { slot: candidate.slot }),
       wished: ctx.wished.has(candidate.row.key)
     }
@@ -703,7 +752,7 @@ function bracketOf(ctx: PlanCtx, bracket: Bracket, used: Set<string>): PlanBrack
   return {
     from: bracket.from,
     to: bracket.to,
-    expZones: expZonesFor(ctx.corpora.profiles, midpoint, ctx.corpora.con, ctx.eraOnly),
+    expZones: expZonesFor(ctx.corpora.profiles, midpoint, ctx.corpora.con, ctx.era),
     runs,
     targets
   }
@@ -734,11 +783,11 @@ function expZonesFor(
   profiles: ReadonlyMap<string, ZoneLevels>,
   midpoint: number,
   con: (my: number, mob: number) => ConBand,
-  eraOnly: boolean
+  era: EraView
 ): ZonePick[] {
   const picks: ZonePick[] = []
   for (const profile of profiles.values()) {
-    if (eraOnly && layeredVerdict([profile.zone], undefined) === 'out-of-era') continue
+    if (zoneHiddenHere(profile.zone, era) || (!era.later && layeredVerdict([profile.zone], undefined) === 'out-of-era')) continue
     const band = con(midpoint, profile.median)
     if (band !== 'safe' && band !== 'even') continue
     picks.push({
@@ -801,7 +850,7 @@ function upgradeSlot(row: GearRow, gate: AdmitGate): EquipSlot | undefined {
 }
 
 /** The pool's inputs — everything in `PlanInputs` except the level and the reach. */
-export type PlanScope = Pick<PlanInputs, 'classes' | 'role' | 'eraOnly' | 'survivability'>
+export type PlanScope = Pick<PlanInputs, 'classes' | 'manaStat' | 'role' | 'eraOnly' | 'survivability' | 'deity'>
 
 /**
  * THE ROW'S SCORE IN EACH SLOT IT FITS, and the best of them (rule 12).
@@ -812,17 +861,41 @@ export type PlanScope = Pick<PlanInputs, 'classes' | 'role' | 'eraOnly' | 'survi
  * `best` is what a target is RANKED by: the slot where the item is worth most is the slot you
  * would wear it in.
  */
-function scoresOf(row: GearRow, value: RoleValuer, ownedHaste: readonly OwnedHaste[] | undefined): { best: number; bySlot: number[] } {
-  if ((row.stats.HASTE === undefined && row.stats.DMG === undefined) || row.slots.length === 0) {
-    const one = value(row.stats)
+function scoresOf(row: GearRow, value: RoleValuer, owned: Pick<PlanCorpora, 'ownedHaste' | 'ownedWorn'>): { best: number; bySlot: number[] } {
+  // The row's skill mods ride along, priced as an estimate (skillModWorth.ts, issue #27).
+  const skillMods = row.skillMods
+  // Its worn effect's stats count like its own, unless an owned item elsewhere gives the same effect (`OwnedWorn`).
+  const stats = statsWithWorn(row)
+  const statsIn = (slot: EquipSlot): GearRow['stats'] => (wornHeldOutside(owned.ownedWorn, row, slot) ? row.stats : stats)
+  const wornVaries = row.worn !== undefined && (owned.ownedWorn ?? []).length > 0
+  if ((stats.HASTE === undefined && stats.DMG === undefined && !wornVaries) || row.slots.length === 0) {
+    const one = value(stats, { skillMods })
     return { best: one, bySlot: row.slots.map(() => one) }
   }
-  const bySlot = row.slots.map((slot) => value(row.stats, { slot, ownedHaste: ownedHasteOutside(ownedHaste, slot) }))
+  // The skill says where the ratio swings (`roleWeights.slotRatio`, the BiS sheet's law).
+  const bySlot = row.slots.map((slot) => value(statsIn(slot), { slot, ownedHaste: ownedHasteOutside(owned.ownedHaste, slot), skillMods, skill: row.skill }))
   return { best: Math.max(...bySlot), bySlot }
+}
+
+/** The candidate's `estimate` field: the skill-mod note, or nothing when the mods add nothing. */
+function estimateOf(row: GearRow, role: GearRole, ctx: Pick<RoleContext, 'classes' | 'manaStat' | 'survivability'>): { estimate?: string } {
+  const estimate = skillModEstimate(row.skillMods, role, ctx)
+  return estimate === undefined ? {} : { estimate }
 }
 
 /** `roleValuer`'s scorer: the focus, the class gate and the stat keys resolved once per pool. */
 type RoleValuer = ReturnType<typeof roleValuer>
+
+/** The quest lane's witnesses for an item no page names a dropper of (`PlanCorpora.questSources`). */
+function questWitnesses(corpora: PlanCorpora, key: string): Witness[] {
+  return (corpora.questSources?.(key) ?? []).map((q) => ({ zone: q.zone, plus: null, mob: q.giver, mobLevel: null, quest: q.quest, ...(q.minLevel === undefined ? {} : { minLevel: q.minLevel }) }))
+}
+
+/** Could this player go and get the row at all: not owned, obtainable, wearable, and not a release the tab leaves out. */
+function eligible(row: GearRow, scope: PlanScope, corpora: PlanCorpora): boolean {
+  // `isRecommendable`: no player can obtain it, or it is gone at the next camp (owner, 2026-11-25): never a farm target.
+  return !corpora.owned.has(row.key) && isRecommendable(row) && wearable(row, scope.classes, scope.deity) && corpora.leftOut?.(row) !== true
+}
 
 /**
  * EVERY GEAR ROW THAT COULD EVER BE A TARGET, filtered once and scored once — not per bracket, and
@@ -837,26 +910,29 @@ type RoleValuer = ReturnType<typeof roleValuer>
 export function candidatePool(scope: PlanScope, corpora: PlanCorpora): PlanCandidate[] {
   const out: PlanCandidate[] = []
   const policy = ROLE_WEAPON_POLICY[scope.role]
-  const value = roleValuer(scope.role, { classes: scope.classes, survivability: scope.survivability })
+  const roleCtx = { classes: scope.classes, manaStat: scope.manaStat, survivability: scope.survivability }
+  const value = roleValuer(scope.role, roleCtx)
+  const era = eraViewOf(scope.eraOnly)
   for (const row of corpora.gear) {
-    if (corpora.owned.has(row.key)) continue
-    // No player can obtain it, or it is gone at the next camp (owner, 2026-11-25): never a farm target.
-    if (!isRecommendable(row)) continue
-    if (!wearable(row, scope.classes)) continue
+    if (!eligible(row, scope, corpora)) continue
     const sources = sourcesOf(row)
-    if (!eraLegal(sources, row.eraTag, scope.eraOnly)) continue
-    const witnesses = witnessesOf(sources, corpora.mobLevel)
+    if (!eraLegal(sources, row.eraTag, era)) continue
+    // An item that drops in two expansions sends you to the one the tab lists.
+    const dropped = witnessesOf(sources, corpora.mobLevel)
     // The quest lane fills in ONLY where no dropper is stated: a killable witness is the more
     // actionable pointer when the page states both.
-    if (witnesses.length === 0) {
-      for (const q of corpora.questSources?.(row.key) ?? []) {
-        witnesses.push({ zone: q.zone, plus: null, mob: q.giver, mobLevel: null, quest: q.quest, ...(q.minLevel === undefined ? {} : { minLevel: q.minLevel }) })
-      }
-    }
+    const witnesses = (dropped.length > 0 ? dropped : questWitnesses(corpora, row.key)).filter((w) => !zoneHiddenHere(w.zone, era))
     if (witnesses.length === 0) continue
-    const { best, bySlot } = scoresOf(row, value, corpora.ownedHaste)
+    const { best, bySlot } = scoresOf(row, value, corpora)
     const slot = upgradeSlot(row, { bySlot, bars: corpora.ownedBestBySlot, policy })
-    out.push({ row, witnesses, score: best, upgrade: slot !== undefined, ...(slot === undefined ? {} : { slot }) })
+    out.push({
+      row,
+      witnesses,
+      score: best,
+      ...estimateOf(row, scope.role, roleCtx),
+      upgrade: slot !== undefined,
+      ...(slot === undefined ? {} : { slot })
+    })
   }
   return out
 }
@@ -919,7 +995,7 @@ export function routeFromPool(
   const ctx: PlanCtx = {
     corpora,
     gate: inputs.reach === 'group' ? GROUP_GATE : SOLO_GATE,
-    eraOnly: inputs.eraOnly,
+    era: eraViewOf(inputs.eraOnly),
     candidates: pool.filter((c) => c.upgrade || wished.has(c.row.key)),
     wished
   }

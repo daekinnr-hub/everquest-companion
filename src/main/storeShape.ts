@@ -19,6 +19,8 @@ import type { ExpansionPrefs } from '../shared/expansions'
 import type { GraphicsPrefs } from '../shared/graphicsPrefs'
 import type { BuffTrustPrefs } from '../shared/buffTrust'
 import type { BuffAllowPrefs } from '../shared/buffAllow'
+import type { CastOnMap } from '../shared/buffCastOn'
+import type { LoadoutGearStore } from '../shared/loadoutGear'
 import type { LogArchivePrefs } from '../shared/logArchive/prefs'
 import type { RespawnPrefs } from '../shared/respawn'
 import type { RespawnAlertSetting } from '../shared/respawnAlert'
@@ -26,19 +28,8 @@ import type { BazaarWatchlist } from '../shared/bazaarWatch'
 import type { SoundPackPrefs } from '../shared/soundPacks'
 import type { SettingsRecoveryNotice } from '../shared/settingsRecovery'
 import type { OverviewLayout } from '../shared/overviewLayout'
+import type { RaidNotes } from '../shared/raidNotes'
 import type { WindowBounds } from './store'
-
-/**
- * One character's tail position at the last clean shutdown (JOS-57 scope addition). `at` is a wall
- * clock and exists for the reader rather than for the measurement — it is what lets a support
- * answer say "that mark is from three weeks ago"; nothing derived from it is ever transmitted.
- */
-export interface LogTailMark {
-  /** Byte offset the live tailer had consumed to. */
-  offset: number
-  /** When it was written, epoch ms. */
-  at: number
-}
 
 export interface StoreShape {
   /**
@@ -74,22 +65,6 @@ export interface StoreShape {
    * unchanged and vice versa.
    */
   eqDiscoveredRoot?: string
-  /**
-   * WHERE THE TAIL HAD READ TO WHEN THIS APP LAST SHUT DOWN CLEANLY, per character (JOS-57 scope
-   * addition). The next launch subtracts it from the log's size to learn how many bytes it had to
-   * read COLD — the discriminator the fleet's startup reading was missing, because every other
-   * number it carries scales with the whole log rather than with the part nobody has read yet.
-   *
-   * ONLY A CLEAN SHUTDOWN WRITES ONE (`stopSession`), which is the honest half of the design: a
-   * crash leaves the previous launch's mark, so the delta it produces is "since we last got out
-   * cleanly" rather than "since last launch", and the reading is dropped altogether when the log
-   * has shrunk under the mark (a rotation) rather than reported as a smaller number.
-   *
-   * ADDITIVE + OPTIONAL ⇒ no schema bump, no migration — the `eqDiscoveredRoot` precedent above.
-   * It is also DISPOSABLE: every reader treats an absent or stale entry as "unknown", so the key
-   * can be deleted by hand at any time and the only consequence is one unmeasured launch.
-   */
-  logTailMarks?: Record<string, LogTailMark>
   /** last window position + size */
   windowBounds?: WindowBounds
   /** alerts extension: the user's alert definitions (Task #18) */
@@ -115,8 +90,15 @@ export interface StoreShape {
   alertAaPointsSeed?: boolean
   /** True once the quest item warning's three alerts were seeded (src/main/alertQuestItemSeed.ts). */
   alertQuestItemSeed?: boolean
+  /** True once the spell offer alert was seeded (src/main/alertSpellOfferSeed.ts). */
+  alertSpellOfferSeed?: boolean
+  /** True once the Auction House sale alert was seeded (src/main/alertAuctionSoldSeed.ts). */
+  alertAuctionSoldSeed?: boolean
   /** True once the first build's quest item alerts were made silent (owner 2026-12-02: sound is opt-in). */
   alertQuestItemQuiet?: boolean
+  /** True once the quest item alerts still on their old default colours were moved (owner 2026-12-06: the loot
+   *  note orange, the loss red; src/main/alertQuestItemSeed.ts `recolorQuestItemAlertsOnce`). */
+  alertQuestItemRecolor?: boolean
   /**
    * WHICH SOUND PACK IS YOURS, AND WHICH SHIPPED ONES YOU THREW AWAY (JOS-273;
    * shared/soundPacks.ts). Two keys, both absent for almost everybody: the default-pack
@@ -181,6 +163,8 @@ export interface StoreShape {
   cursorToggleHotkey?: string
   /** The key that gives a pinned Zone & loot overlay the mouse, and takes it back (main/hotkeys.ts). Absent: off. */
   zoneInteractHotkey?: string
+  /** The key that hides / shows every open overlay. Absent: Shift+F10; '' : turned off (shared/overlayHotkey.ts hideAllStoredKey). */
+  hideAllHotkey?: string
   /**
    * The damaged-settings notice while the player has not closed it (shared/settingsRecovery.ts).
    * Additive and optional: absent means nothing to say, and an older build ignores the key.
@@ -299,6 +283,17 @@ export interface StoreShape {
    */
   buffAllow?: BuffAllowPrefs
   /**
+   * Where each checked buff was last cast, per character (main's `characterId`), for the Buffs
+   * overlay's missing reminder (owner, 2026-12-17; shared/buffCastOn.ts). Additive and optional
+   * like `buffAllow` above: absent reads as nothing remembered, which is the rule before it.
+   */
+  buffCastOn?: Record<string, CastOnMap>
+  /**
+   * What each class loadout has equipped, per character (fork #43; shared/loadoutGear.ts): the filed snapshots and the
+   * exports not filed yet. Additive and optional like `buffCastOn`: absent reads as nothing remembered.
+   */
+  loadoutGear?: LoadoutGearStore
+  /**
    * Which mobs get a respawn clock, and the numbers the user typed for them (JOS-194;
    * shared/respawn.ts). ABSENT MEANS THE SHIPPED DEFAULT — no watches at all, because tracking is
    * opt-in per mob and nothing clocks a mob you did not ask for — so it is another additive key
@@ -352,4 +347,10 @@ export interface StoreShape {
    * page before widgets existed. Not part of the shared settings profile.
    */
   overviewLayout?: OverviewLayout
+  /**
+   * The player's own note per raid boss (shared/raidNotes.ts), one per install and shared by every
+   * character (owner's default, 2026-12-11). Additive and optional: absent reads as no notes. Not part
+   * of the shared settings profile: it is the player's writing, not a setting.
+   */
+  raidNotes?: RaidNotes
 }

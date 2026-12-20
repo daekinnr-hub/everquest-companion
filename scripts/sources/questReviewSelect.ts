@@ -139,17 +139,26 @@ export interface Batch {
 export interface BatchCaps {
   maxPages: number
   maxBytes: number
+  /** Spread a small run over at least this many batches (one agent each, all at once), never more
+   *  pages to a batch than `maxPages`. A delta's 8 pages went to ONE reader at `maxPages: 10` and it
+   *  read them one after another for 8.7 minutes (2026-12-14); each page alone is read the same way. */
+  spread?: number
 }
 
-export const READER_CAPS: BatchCaps = { maxPages: 10, maxBytes: 120_000 }
-export const JUDGE_CAPS: BatchCaps = { maxPages: 6, maxBytes: 120_000 }
+// maxBytes 48,000 (was 120,000): a 111,005-byte batch hit the 128,000-token output cap on 2026-12-14 and lost
+// a page's Write; thinking and output run about 1.2 tokens per wikitext byte (audit 2026-12-14, part E).
+export const READER_CAPS: BatchCaps = { maxPages: 10, maxBytes: 48_000, spread: 8 }
+export const JUDGE_CAPS: BatchCaps = { maxPages: 6, maxBytes: 120_000, spread: 6 }
 
-/** In the given order: a batch closes at `maxPages` pages or `maxBytes` of wikitext; a bigger page goes alone. */
+/** In the given order: a batch closes at `maxPages` pages (fewer when `spread` asks for more batches)
+ *  or `maxBytes` of wikitext; a bigger page goes alone. */
 export function makeBatches(items: readonly BatchItem[], caps: BatchCaps): Batch[] {
   const out: Batch[] = []
   let cur: Batch | null = null
+  const spread = Math.min(items.length, Math.max(1, caps.spread ?? 1))
+  const perBatch = Math.max(1, Math.min(caps.maxPages, Math.ceil(items.length / spread)))
   for (const it of items) {
-    if (!cur || cur.files.length >= caps.maxPages || cur.wikitextBytes + it.bytes > caps.maxBytes) {
+    if (!cur || cur.files.length >= perBatch || cur.wikitextBytes + it.bytes > caps.maxBytes) {
       cur = { n: out.length + 1, files: [], pages: [], wikitextBytes: 0, fullWikitextBytes: 0, fileBytes: 0, tokens: 0 }
       out.push(cur)
     }

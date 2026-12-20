@@ -28,6 +28,7 @@ import { IPC } from '../shared/ipc'
 // The mouse's Back button (JOS-201). Its own module, and never installed per-overlay — the
 // scope argument (window-scoped, focused-only, no forward, no global hook) lives in its header.
 import { installBackButton } from './appBack'
+import { devRendererUrl } from './devRendererUrl'
 import { E2E } from './e2e'
 import { logError, logInfo } from './errorLog'
 import { OVERLAY_MIN_SIZE, OVERLAY_TITLE, isStripKind, opaqueStripRests, overlayDefaultSize, overlayMinHeight } from './overlayLayout'
@@ -61,7 +62,7 @@ import { allowedExternalUrl, isInternalPageUrl } from './security'
 // below: it answers whether this close is really a hide to the tray, and does the hiding itself.
 // The policy behind it is pure (shared/closeToTray.ts); the icon and the popover are tray.ts.
 import { hideMainWindowToTray } from './tray'
-import { captureMainWindowErrors, forwardConsoleMessages } from './windowErrors'
+import { captureMainWindowErrors, captureOverlayWindowErrors, forwardConsoleMessages } from './windowErrors'
 import { resolvedGraphics } from './graphics'
 // The z-order guard and its ONE exception (JOS-368). Every re-assert in this file goes through
 // `assertTopmost`; the cursor ring's four raises go through `raiseTopmost` and stay unconditional,
@@ -286,7 +287,7 @@ export function WEB_PREFERENCES(preload: string): Electron.WebPreferences {
  */
 export function hardenWebContents(wc: Electron.WebContents): void {
   const origins = {
-    devServerUrl: process.env.ELECTRON_RENDERER_URL,
+    devServerUrl: devRendererUrl(),
     rendererDir: join(__dirname, '../renderer')
   }
 
@@ -518,7 +519,7 @@ export function createMainWindow(): void {
   // `web-contents-created` catch-all (hardenWebContents) — never per window, so a window
   // added later can't miss it.
 
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL
+  const rendererUrl = devRendererUrl()
   if (rendererUrl) {
     void mainWindow.loadURL(rendererUrl)
   } else {
@@ -595,9 +596,14 @@ export function createMainWindow(): void {
  * See overlayPointerWatch.ts. It is the SAFETY NET under the hot-zone sensor rather than a
  * duplicate of it: the sensor knows a rectangle inside the window, this knows the window.
  */
-export function setOverlayIgnoreMouse(kind: OverlayKind, ignore: boolean): void {
+export function setOverlayIgnoreMouse(kind: OverlayKind, ignore: boolean, idle: boolean = ignore): void {
   const w = overlayWindows[kind]
   if (!w || w.isDestroyed()) return
+  // IDLE IS "DRAWING NOTHING", which for most strips is the same fact as click-through. The alert
+  // banner is the exception (owner, 2026-12-10): a line on screen is click-through everywhere but
+  // its × button, so it says ignore=true while NOT idle, and the opaque visibility and its × hot
+  // zone (overlayHover.ts) read this flag rather than the capture.
+  overlayDesiredIdle[kind] = idle
   // THE PARK IS A HARD GATE ON CAPTURE (JOS-427). A parked overlay is on screen at opacity 0 —
   // invisible, but still a real window in the topmost band — so any capture ask that lands while
   // parked (a strip whose card is still alive, a hover-pin flip in flight) would turn an invisible
@@ -606,10 +612,10 @@ export function setOverlayIgnoreMouse(kind: OverlayKind, ignore: boolean): void 
   // live card takes the mouse again the moment the user is back in the game. A parked overlay also
   // publishes no hot zones at all (`overlayWantsHoverZones`), so nothing can ask it to capture.
   overlayDesiredIgnore[kind] = ignore
-  const effective = overlaysParkedNow || ignore
+  const effective = overlaysInvisible() || ignore
   // ONE SHAPE, TWO VALUES, NO SECOND ARGUMENT — see the hook note above.
   w.setIgnoreMouseEvents(effective)
-  applyOpaqueStripVisibility(kind, ignore)
+  applyOpaqueStripVisibility(kind, idle)
   watchOverlayPointer(kind, w, effective)
   // The click-through state is an input to which rectangles are worth watching, and this is the one
   // place it changes — so it is the one place that has to say so (JOS-370).
@@ -663,7 +669,7 @@ function applyOpaqueStripVisibility(kind: OverlayKind, idle: boolean): void {
   // the game must not paint one over whatever they switched to. `parkOverlays` re-applies the
   // remembered capture state on the way back, which re-runs this with the same `idle` — so a card
   // still alive brings its strip up the moment the game is back.
-  if (idle || E2E || overlaysParkedNow || w.isVisible()) return
+  if (idle || E2E || overlaysInvisible() || w.isVisible()) return
   w.showInactive()
   assertTopmost(w)
   raiseCursorRing()
@@ -865,11 +871,8 @@ export function createOverlayWindow(kind: OverlayKind): void {
   assertTopmost(w)
   raiseCursorRing()
 
-  const wc = w.webContents
-  wc.on('preload-error', (_e, preloadPath, error) =>
-    logError('overlay:preload-error', { preloadPath, error })
-  )
-  forwardConsoleMessages(wc, 'overlay:console')
+  // A dead renderer or a failed load is logged and recovered like the main window's (windowErrors.ts).
+  captureOverlayWindowErrors(w.webContents, () => overlayWindows[kind], kind, (win) => loadOverlayPage(win, kind))
 
   // External links (the event log's wiki links, Task #59) open in the user's DEFAULT BROWSER —
   // the overlay window itself must NEVER navigate away from overlay.html. Both halves of that
@@ -927,7 +930,12 @@ export function createOverlayWindow(kind: OverlayKind): void {
     sendToMain(IPC.onOverlayState, { kind, open: false })
   })
 
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL
+  loadOverlayPage(w, kind)
+}
+
+/** An overlay's page: the dev server's, else the bundled file; at creation and on a failed load's retry. */
+function loadOverlayPage(w: Electron.BrowserWindow, kind: OverlayKind): void {
+  const rendererUrl = devRendererUrl()
   if (rendererUrl) {
     void w.loadURL(`${rendererUrl}/overlay.html?kind=${kind}`)
   } else {
@@ -997,17 +1005,54 @@ let parkedAt: number | null = null
 
 /** The opacity the park state implies for a window being shown or un-parked right now. */
 function parkedOpacity(): 0 | 1 {
-  return overlaysParkedNow ? 0 : 1
+  return overlaysInvisible() ? 0 : 1
+}
+
+// HIDDEN BY THE HIDE-ALL KEY (owner, 2026-12-10; main/hotkeys.ts). The park's own mechanism — opacity
+// 0, capture forced off — under a second flag, so presence's park and the player's hide never undo
+// each other: an overlay is seen only when neither holds. Per session; a window opened while hidden
+// is born at opacity 0 like a parked one.
+let overlaysUserHiddenNow = false
+
+/** Parked or hidden by the player: on screen at opacity 0, and never given the mouse. */
+function overlaysInvisible(): boolean {
+  return overlaysParkedNow || overlaysUserHiddenNow
+}
+
+/** Whether the hide-all key has the overlays hidden. */
+export function overlaysUserHidden(): boolean {
+  return overlaysUserHiddenNow
+}
+
+/** Hide or show every open overlay for the hide-all key; nothing about the overlays' config changes. */
+export function setOverlaysUserHidden(hidden: boolean): void {
+  if (overlaysUserHiddenNow === hidden) return
+  overlaysUserHiddenNow = hidden
+  logInfo('[everquest-companion]', `hide-all: overlays ${hidden ? 'hidden' : 'shown'}`)
+  for (const kind of OVERLAY_KINDS) {
+    const w = overlayWindows[kind]
+    if (!w || w.isDestroyed()) continue
+    w.setOpacity(parkedOpacity())
+    setOverlayIgnoreMouse(kind, overlayDesiredIgnore[kind] ?? getOverlayConfig(kind).locked)
+  }
+  if (!hidden) raiseCursorRing()
 }
 
 /** Are the overlays parked (on screen, opacity 0)? Asked by the hot-zone publisher, which must
  *  never hand an invisible rectangle the mouse — the same hard gate `setOverlayIgnoreMouse` keeps. */
 export function overlaysParked(): boolean {
-  return overlaysParkedNow
+  return overlaysInvisible()
 }
 
 /** What each kind last ASKED the mouse mode to be (its queue/hover truth), replayed on un-park. */
 const overlayDesiredIgnore: Partial<Record<OverlayKind, boolean>> = {}
+/** The idle half of the same ask (see `setOverlayIgnoreMouse`): replayed with it on unpark. */
+const overlayDesiredIdle: Partial<Record<OverlayKind, boolean>> = {}
+
+/** Is this kind's window drawing nothing, by its own last ask? Unknown reads idle. */
+export function overlayStripIdle(kind: OverlayKind): boolean {
+  return overlayDesiredIdle[kind] ?? true
+}
 
 /**
  * Park or un-park every open overlay (presence's auto-hide, JOS-427 — see the block above).
@@ -1035,7 +1080,8 @@ export function parkOverlays(parked: boolean): void {
     // kind that has never asked. No topmost re-assert after a quick alt-tab, on purpose: the window
     // never hid, and a raise on every refocus is what made alt-tabbing hitch. Only a long absence
     // raises (above), and then the ring is raised after the overlays, as every raise path ends.
-    setOverlayIgnoreMouse(kind, overlayDesiredIgnore[kind] ?? getOverlayConfig(kind).locked)
+    const ignore = overlayDesiredIgnore[kind] ?? getOverlayConfig(kind).locked
+    setOverlayIgnoreMouse(kind, ignore, overlayDesiredIdle[kind] ?? ignore)
   }
   if (raise) {
     raiseCursorRing()
@@ -1230,7 +1276,7 @@ export function createCursorRingWindow(bounds: ScreenRect): void {
     cursorRingWindow = null
   })
 
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL
+  const rendererUrl = devRendererUrl()
   if (rendererUrl) {
     void w.loadURL(`${rendererUrl}/cursor.html`)
   } else {

@@ -8,7 +8,9 @@ import type { JSX } from 'react'
 import { Stack, Typography } from '@mui/material'
 import type { OverlayKind } from '@shared/types'
 import { OVERLAY_KIND_LABEL } from '@shared/overlayLabels'
-import { OverlayToggleList, OVERLAY_MENU_ROWS } from '../../components/OverlayToggleList'
+import { OVERLAY_MENU_ROWS } from '../../components/OverlayToggleList'
+import { OverlayListPanel } from '../../components/OverlayListPanel'
+import { useOverlayList } from '../../components/useOverlayList'
 import { OverlayResetDialog, useOverlayReset } from '../../components/OverlayResetDialog'
 import { useOverlayOpenAll } from './OverlaysAppearanceSetting'
 import type { PrefItem } from './PreferencesView'
@@ -22,12 +24,13 @@ function OverlayListSetting(): JSX.Element {
   // title bar while this pane is up ticks here too.
   const open = useOverlayOpenAll()
   const reset = useOverlayReset(() => undefined)
+  const list = useOverlayList('page')
   return (
     <Stack spacing={0.5}>
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         Also in the title bar&apos;s Overlay menu.
       </Typography>
-      <OverlayToggleList overlayState={open} onToggle={toggle} reset={reset} testid="pref-overlay-list" />
+      <OverlayListPanel overlayState={open} onToggle={toggle} reset={reset} testid="pref-overlay-list" list={list} />
       <OverlayResetDialog reset={reset} />
     </Stack>
   )
@@ -37,6 +40,6 @@ function OverlayListSetting(): JSX.Element {
 export const overlayListItem: PrefItem = {
   id: 'overlay-list',
   label: 'Show overlays',
-  keywords: `overlay overlays list show hide open close turn on off toggle enable window menu ${OVERLAY_MENU_ROWS.map(([kind]) => OVERLAY_KIND_LABEL[kind]).join(' ')}`,
+  keywords: `overlay overlays list show hide open close turn on off toggle enable window menu favorite favorites star fold ${OVERLAY_MENU_ROWS.map(([kind]) => OVERLAY_KIND_LABEL[kind]).join(' ')}`,
   content: <OverlayListSetting />
 }

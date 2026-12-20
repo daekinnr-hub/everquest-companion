@@ -525,6 +525,40 @@ async function stepScopeParity(page: Page, overlay: Page): Promise<void> {
   await settle(() => tierButton(overlay), (s) => s === '', { timeoutMs: 15_000 })
 }
 
+/**
+ * THE `Instance` FILTER (a tester, relayed by the owner 2026-12-14): offered in the picker, and the
+ * title says where the instance stands. The fixture's last instance is a `Nagafen's Lair - Solo 3
+ * (Fused)` that printed no removal and the log ends outside it, so it opens PAUSED; then a live
+ * `creating instance` and its zone line make it active, a LOADING out pauses it, and the removal
+ * line ends it (shared/instanceSlice.ts; the engine's `crawlKills` live run).
+ */
+async function stepInstance(overlay: Page, log: FixtureLog): Promise<void> {
+  const body = (): Promise<string> => overlay.evaluate(() => document.body.innerText)
+  await setConfig(overlay, { xpSlice: 'instance' })
+  const paused = await settle(body, (t) => t.includes('Instance · paused'), { timeoutMs: 20_000 })
+  check('the Instance filter opens on the last instance, PAUSED while you stand outside it', paused.includes('Instance · paused'), paused.slice(0, 200))
+  const caption = await span(overlay)
+  check("…and its span names that instance and says so", /Nagafen's Lair - Solo 3 \(Fused\) instance, paused/.test(caption), caption)
+  const stored = await settle(() => getConfig(overlay), (c) => c.xpSlice === 'instance', { timeoutMs: 10_000 })
+  check('…and the pick is written to the window’s own config', stored.xpSlice === 'instance', JSON.stringify(stored.xpSlice))
+
+  log.append('Player Primitive creating instance Befallen 7777.', 'LOADING, PLEASE WAIT...', 'You have entered Befallen 4 (Refined).')
+  const active = await settle(() => span(overlay), (t) => t.includes('Befallen 4 (Refined) instance #7777'), { timeoutMs: 30_000 })
+  check('a live creating-instance line and its zone line start a new instance', /Befallen 4 \(Refined\) instance #7777( ·|$)/.test(active), active)
+  check('…which is not paused', !(await body()).includes('Instance · paused'), active)
+
+  log.append('LOADING, PLEASE WAIT...', 'You have entered Nektulos Forest.')
+  const out = await settle(body, (t) => t.includes('Instance · paused'), { timeoutMs: 30_000 })
+  check('a LOADING out of it pauses the tracking, and the title says so', out.includes('Instance · paused'), out.slice(0, 200))
+
+  log.append('Primitive has been removed from Befallen.')
+  const ended = await settle(body, (t) => t.includes('Instance · ended'), { timeoutMs: 30_000 })
+  check('your removal ends it, and the finished instance stays on screen', ended.includes('Instance · ended'), ended.slice(0, 200))
+
+  await setConfig(overlay, { xpSlice: 'all' })
+  await settle(() => span(overlay), (t) => t.includes('the whole log'), { timeoutMs: 15_000 })
+}
+
 /** Close it the way a user would — its own ✕ — and prove main recorded it. */
 async function stepClose(page: Page, app: ElectronApplication, overlay: Page | null): Promise<void> {
   if (overlay) {
@@ -573,6 +607,7 @@ async function main(): Promise<void> {
       await stepScopeParity(page, overlay)
       await stepLiveMote(overlay, log)
       await stepRowChecklist(overlay)
+      await stepInstance(overlay, log)
     } else {
       note('the XP window never opened, so every claim about its contents was skipped')
     }

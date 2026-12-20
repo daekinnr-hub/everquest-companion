@@ -21,6 +21,7 @@
 import {
   CRAFT_SPAN_CAP,
   CRAFT_SPAN_GAP_MS,
+  RECENT_COMBINES,
   type BoughtRow,
   type CraftedItemRow,
   type CraftingSnap,
@@ -86,7 +87,8 @@ const ITEMS: Join<CraftedItemRow> = {
       firstRaise: o.firstRaise ?? n.firstRaise,
       lastRaise: n.lastRaise ?? o.lastRaise,
       tradeskill: n.tradeskill ?? o.tradeskill,
-      firstTs: o.firstTs
+      firstTs: o.firstTs,
+      recent: `${o.recent ?? ''}${n.recent ?? ''}`.slice(-RECENT_COMBINES) || undefined
     }),
   carry: (o) => ({ ...o, sessionMade: 0, sessionFailed: 0, sessionRaises: 0 })
 }

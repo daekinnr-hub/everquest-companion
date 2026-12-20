@@ -88,20 +88,6 @@ export type PoisonEffect =
   | 'dot' // Blood Siphon / Blood Draw Strike (a real duration DoT)
   | 'damage' // Asp Venom / Cobra Venom Strike (instant direct damage)
 
-/** Human label for an effect class (one spelling, shared by every surface). */
-export const POISON_EFFECT_LABEL: Record<PoisonEffect, string> = {
-  slow: 'slow',
-  spellSlow: 'spell slow',
-  manaDrain: 'mana drain',
-  dispel: 'dispel',
-  stun: 'stun',
-  interrupt: 'interrupt',
-  root: 'root',
-  snare: 'snare',
-  dot: 'DoT',
-  damage: 'damage'
-}
-
 /** One coatable poison. `coatMsg` is the spell DB's msgCastOnYou, verbatim. */
 export interface PoisonDef {
   /** DB spell name — the display name and the catalog key. */
@@ -163,11 +149,6 @@ export const POISONS: readonly PoisonDef[] = [
   { name: 'Cobra Venom', group: 'combat', level: 46, coatMsg: 'You coat your blades in cobra venom.', strikes: ['Cobra Venom Strike'], line: 'asp' }
 ]
 
-/** coat line → poison, for the parser's O(1) exact-match lookup. */
-export const POISON_BY_COAT_MSG: ReadonlyMap<string, PoisonDef> = new Map(POISONS.map((p) => [p.coatMsg, p]))
-/** poison NAME → poison, for consumers holding only a name (engine, renderer). */
-export const POISON_BY_NAME: ReadonlyMap<string, PoisonDef> = new Map(POISONS.map((p) => [p.name, p]))
-
 /**
  * The three combat-venom LINES, in roster order. `MAX_COMBAT_COATS` is DERIVED from this — the
  * cap is a consequence of the roster's replacement rules, never a magic number typed in
@@ -176,22 +157,6 @@ export const POISON_BY_NAME: ReadonlyMap<string, PoisonDef> = new Map(POISONS.ma
 export const COMBAT_POISON_LINES: readonly string[] = [
   ...new Set(POISONS.filter((p) => p.group === 'combat').map((p) => p.line ?? p.name.toLowerCase()))
 ]
-
-/** Most combat venoms that can be on the blades at once = one per line. Three today. */
-export const MAX_COMBAT_COATS = COMBAT_POISON_LINES.length
-
-/**
- * The exclusivity key for a COATED poison — what the engine's combat stack and the state
- * timeline's `coat:combat:<line>` group are keyed on.
- *
- * Falls back to the lowercased name for anything not in the roster (an 'unknown' coat never
- * reaches here, and a future venom without a `line` is honestly treated as its own line rather
- * than silently folded onto someone else's).
- */
-export function coatLineKey(poison: string): string {
-  const def = POISON_BY_NAME.get(poison)
-  return def?.line ?? poison.toLowerCase()
-}
 
 /**
  * The two wears-off lines, split by group exactly as the DB records them. A utility poison
@@ -242,46 +207,3 @@ export const POISON_PROCS: readonly PoisonProcDef[] = [
  * time-to-land for. Named once, here, so the parser, the engine and the UI cannot drift.
  */
 export const SLOW_STRIKE = 'Weakening Strike'
-
-/**
- * THE DISPEL FAMILY — "the dispel variants and such" (the user), and the one non-poison
- * effect the Procs tab counts.
- *
- * These seven spells are the complete set in the committed spell DB whose landing message
- * contains the word "dispelled", and they land in exactly THREE message tiers:
- *   `feels a bit dispelled.`   → Cancel Magic | Phobocancel                 (968 in the log)
- *   `feels dispelled.`         → Neutralize Magic | Nullify Magic           ( 41)
- *   `feels very dispelled.`    → Beholder Dispel | Pillage Enchantment |
- *                                Strip Enchantment                          (257)
- * plus 120 incoming `You feel a bit dispelled.` lines. The message names no caster and each
- * tier is shared by 2–3 spells, so a lane is labeled with EVERY candidate and flagged
- * ambiguous — the count is exact, the name is not.
- *
- * NOT A ROGUE PROC, and the UI must never imply otherwise. eqlwiki lists Cancel Magic on
- * eleven classes and the log carries NPCs casting it (`a glare lord begins casting Beholder
- * Dispel.`); the rogue's own dispel proc (Banishing Strike, from Banishing / Antimagic / Mage
- * Bane poison) prints a completely different line — `<mob>'s blessings wither!` — which is in
- * POISON_PROCS above and is counted as a Strike. When this was first written the log had 1,386
- * dispel landings and ZERO `blessings wither` lines; re-swept 2026-08-04 it has NINETEEN (plus
- * 3 `resisted your Banishing Strike!`), because the player has since coated Mage Bane. The
- * conclusion is unchanged and now has both arms: the two families are separately counted and
- * the 19 that ARE the rogue's proc are in the Strike ledger, not in this one.
- *
- * This list is a CURATED gate on purpose. The raw message-driven landing stream is far too
- * broad to tabulate — a single lifetap landing message resolves to 36 candidate spells — so a
- * panel fed by all of it would be noise. Only this family is counted.
- */
-export const DISPEL_FAMILY: ReadonlySet<string> = new Set([
-  'Cancel Magic',
-  'Phobocancel',
-  'Neutralize Magic',
-  'Nullify Magic',
-  'Beholder Dispel',
-  'Pillage Enchantment',
-  'Strip Enchantment'
-])
-
-/** True when coating this poison gives you a chance at the slow proc (grants SLOW_STRIKE). */
-export function isSlowCapable(poison: string): boolean {
-  return POISON_BY_NAME.get(poison)?.strikes.includes(SLOW_STRIKE) ?? false
-}

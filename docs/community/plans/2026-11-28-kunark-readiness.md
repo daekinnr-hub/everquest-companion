@@ -5,7 +5,10 @@ Status (2026-12-01): P0 items 1-4 and P1 items 6, 7, 9 and 10 are MERGED on `mai
 `shared/expansions.ts`, `statCaps.maxItemTier`); none seen on screen. Item 8 (the token zone list),
 item 20's launch notice and the penalty-by-level rule (item 14's FAQ fact) built on branch
 `kunark-known` (2026-12-01, merged 2026-12-01). What is left waits on launch day: "Launch day (Dec 8)" below.
-The owner's answers to Q1-Q7 are under "Questions for the owner". Asked by the owner on 2026-11-28:
+The 2026-12-08 patch notes (read 2026-12-07) are checked bullet by bullet in
+[2026-12-08-patch-check.md](2026-12-08-patch-check.md), with what was built behind the Kunark flag and
+five new owner questions (Aliases, the 11am PT launch hour, item stat rounding, crawl counts, the
+compare tolerance). The owner's answers to Q1-Q7 are under "Questions for the owner". Asked by the owner on 2026-11-28:
 what to fix, add, remove, enhance or change because of the game changes since October and the
 Kunark expansion.
 
@@ -33,11 +36,18 @@ Kunark expansion.
 - 2026-11-17 Void-Touched and Dungeon Crawler's reincarnation tokens, fragment quest.
 - **2026-12-08 Kunark launch**: level cap 55, Artes, multi-pet, +11, Auction House replaces the
   Bazaar, Collections, Kunark dungeon crawl list, epics reworked and available.
+  - Downtime (official Discord notice, an EQ staff post pasted by the owner 2026-12-07: "Servers will
+    come down Tuesday, December 8, 2026 at 6:00 AM PT. Estimated Duration is 5 hours."): down 06:00 PT
+    (14:00 UTC), about 5 hours, so up around 11:00 PT (19:00 UTC), which matches the patch notes'
+    "live 12/8 at 11am PT".
+  - The Kunark flag is set to the outage start, 06:00 PT = 2026-12-08T14:00:00Z (owner, 2026-12-07:
+    "so at the start time of the outage forward we assume kunark settings"; branch
+    `kunark-flag-outage-start`).
 
 ## The app already half-knows about Kunark
 
 - A date switch: `KUNARK_LAUNCH` `src/shared/planner/statCaps.ts:40` (2026-12-08, local
-  midnight). It drives only `maxCharacterLevel()` (BIS sheet clamp 50/55) and the reincarnation
+  midnight; since 2026-12-07 the outage start, 14:00 UTC, see Dates). It drives only `maxCharacterLevel()` (BIS sheet clamp 50/55) and the reincarnation
   raise (+10/+11, `src/shared/reincarnationCap.ts:39`).
 - An era line: `CURRENT_ERA = 'classic'` `src/shared/planner/era.ts:125`, flipped by hand
   ("WHEN KUNARK LAUNCHES, FLIP THIS ONE LINE"). It does not follow the date. Replaced on branch
@@ -267,7 +277,8 @@ the same until launch and changes over by itself.
        - TODO: the raid item's name, for the "needs the Kunark raid item" line.
        - TODO: what stats read at +11. Until a +11 item window is read they show +10's
          (`ITEM_STATS_KNOWN_MAX_TIER`); once one is, raise that constant and write the +11 rules into
-         `itemUpgrade.ts`.
+         `itemUpgrade.ts`. One read (Thornstinger +11, 2026-12-08) does not settle it: the candidates and
+         the next window to read are in plans/2026-12-08-patch-check.md Q3.
        - Spells at +11 ("modify effect values", sources.md) are item 19's.
        - Not changed, tier-related: `itemDelevel.ts TIER_BAR` comment "at the cap `Tier: 10/10`" (a
          `Tier: 11/11` bar is not read for a fraction anyway); `D4_DROP_TIER`/extraction tiers in
@@ -290,9 +301,16 @@ the same until launch and changes over by itself.
      - Void motes unchanged: they already lift nothing past +10.
 10. **Change: Firiona Vie.** It is gone (Tomar's Terrorfields replaces it). MERGED (branch
     `expansions-era`, 2026-11-28): the zone row stays for old logs and gets `goneFrom: KUNARK_LAUNCH`
-    (`src/shared/zones.ts`); `zoneTravel.ts zoneInEra` refuses it from that date. Left: Tomar's
-    Terrorfields has no zone row yet (item 22: short name from the log or the map files).
+    (`src/shared/zones.ts`); `zoneTravel.ts zoneInEra` refused it from that date. REPLACED 2026-12-08
+    (owner: "sure rename if we know for sure"): Tomar's Terrorfields is the same stem `firiona`
+    (ZoneNames.txt id 84, registered by eqgame.exe as firiona; the default maps' zone lines say
+    `to_Tomar's_Terrorfields`). The row is named Tomar's Terrorfields and routable, no city;
+    `retiredName` keeps Firiona Vie as written in quest data and keeps its wiki mobs out of hunting
+    advice from launch (`zoneAdvice.ts huntable`).
 11. **Release before Dec 8** so players have the switches (owner's word only, RULES 10).
+- **Spell upgrades lower the level a spell needs** (2026-12-08 patch notes, section 11: 1 level per
+  2 ranks, +10 is 5 earlier). BUILT on branch `kunark-spell-level` (2026-12-07), not merged, not seen
+  on screen: `shared/spellRankLevel.ts` behind `kunarkLiveAt`; requirements/spell-upgrades.md, same date.
 
 ## P2: new features worth adding (owner picks; Q2-Q4)
 
@@ -380,8 +398,8 @@ the same until launch and changes over by itself.
       - The meter's "Group a player's pets in one bar" switch needed no change for 2 or 3 pets
         (`tests/combatPetPacks.test.mts`); the gathered row carries no kind chip (it read
         "Primitive's Pets · pet").
-      - Not built: the pet buff timers (`modules/buffs.rs` keeps one summoned-pet slot; "pet buffs
-        hit all pets" is not modelled); numbered-pet names; how pet commands print.
+      - The pet buff timers were built 2026-12-12 (fork issue #29, `PetEntities.summoned`). Still not
+        built: "pet buffs hit all pets" is not modelled; numbered-pet names; how pet commands print.
     - **Launch-day checklist (owner, with the first multi-pet log in hand):**
       1. Summon two pets (Bifurcation) or three (Summoner Arte), `/pet leader` each, fight. On the
          Combat tab under "Its own bar", every pet has its own `pet` row and none reads
@@ -466,9 +484,16 @@ Left on purpose (owner ruling 2026-12-01): each needs a line or data only the li
   `pets-several-summoned`): up to 3 summoned pets per owner from launch day. Check it against the
   first multi-pet log with item 17's launch-day checklist; how numbered pets print still waits.
 - Artes (item 18): the activation line; the wiki's Arte list for `classes.json`.
-- +11 (item 9 Left, item 19): a +11 item window (stats, the slot's name, the raid item's name) and a
-  +11 spell link (XI or `+11`?).
+- +11 (item 9 Left, item 19): a +11 item window (stats, the raid ingredient's name) and a +11 spell
+  link (XI or `+11`?). ANSWERED by the 12-08 notes: the +11 slot is an "amplification exaltation" that
+  adds heroic stats (row renamed `Amplification`, branch `kunark-patch-1208`); the +11 step takes an
+  ingredient from Kunark raids; rank 11 spells get every normal rank-up gain EXCEPT a further mana or
+  endurance cost cut (an earlier paraphrase of the notes had this backwards; the cut stops at +10,
+  branch `kunark-rank11-cost`).
 - Auction House (item 20): sale, purchase, parcel and Delivery Voucher lines; then the Bazaar rework.
+  The 12-08 notes state the rules (5% commission, no limit or 3/7/14 days, up to 200 slots per
+  account, No Drop / No Trade / temporary / No Storage cannot be listed); the app shows none of them,
+  so nothing to change before the lines are seen.
 - Collections (items 16, 21): how the game exposes them; one auto-collected loot line.
 - Zones (item 22): short names of Tomar's Terrorfields, the merged Cabilis / Vekin Palace, Veksar,
   Chardok B, from the zone lines and the map files; then the era banner tokens (`TAG_ERA`) and
@@ -485,6 +510,25 @@ Left on purpose (owner ruling 2026-12-01): each needs a line or data only the li
   raid boss dies there and that the tail is not a Dungeon Crawl's, and add their map stems with the
   measurement (MEASURED.md "Places of a zone"). Owner, 2026-12-04, asked about checking the Kunark
   raid zone names on Dec 8: "we'll need to do some investigative analysis when it comes out yes".
+- New from the 12-08 notes (details and what to look for in
+  [2026-12-08-patch-check.md](2026-12-08-patch-check.md)):
+  - Aliases: does an alias write its own `eqlog_<Alias>_<server>.txt`, and under which name are the
+    `/outputfile` exports and `UI_*.ini` written? Q1 answered 2026-12-07: aliases are one character
+    ("Yes but we don't know how that will show up in the games filenames and logs"), so the design
+    (linking, the name shown) is made from these launch-day logs and file names.
+  - Item windows: the "upgraded stats one point low" fix. From launch the app rounds a stat over ten
+    (branch `kunark-stat-rounding`, Q3). Capture Bloodsoaked Gauntlets +1 (0/2) and Pyrosilk Robe +5
+    (0/32) again (expected AC 19, Mana/End 105; AC and INT 20), plus one base whose exact value ends below
+    .5 (Bloodsoaked AC at +2 0/4 is 20.4: 20 confirms rounding, 21 means a ceiling) and one weapon's DMG
+    at a .5 (Thelvorn at 2 3/4 is 25.5: 25 keeps DMG's floor, 26 means DMG rounds too); a window with a
+    mote in the merge slot (the new preview); one bane-damage item.
+  - Plane of Hate crawl: its first finished run sets the new count (built: learned again from launch);
+    note any other crawl whose finishing count moves (each zone now sets its own percentage).
+  - A spell-blocked line with ranks (does the rank fold?), a Quick Buff with several pets and a grouped
+    pet class, a hand-in to a charmed NPC, an NPC pet kill (faction line or not), a task line naming an
+    item, `/outputfile achievements` after a Collections page (page achievements) and after a
+    reincarnation (Race Completionist), and whether `/outputfile inventory` gains a Collections location.
+  - Regrowth and Cantata of Replenishment: their endurance slot in the patched `spells_us.txt`.
 - A broad investigation pass after launch is expected, not item by item (owner, 2026-12-04:
   "probably LOTS of stuff needs to be figured out"): plan a session for it over the first Kunark logs
   and the post-launch wiki delta, against this list and P3.

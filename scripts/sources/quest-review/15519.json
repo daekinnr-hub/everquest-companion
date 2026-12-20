@@ -1,62 +1,21 @@
 {
   "by": "ai",
+  "minor": [
+    "the giver position: giver at 270.79, -1110.29 the rules lack"
+  ],
   "models": [
     "haiku"
   ],
   "note": "The amiable requirement sits in Notes rather than at the turn-in line, and names an NPC (Leraena Shelyrak) where a faction would be. A Notes item describes a player's invisibility and sneaking route to the turn-in; it is not a step and is left out. The giver position is three numbers with no /loc label; read as y, x, z in /loc order.",
   "override": {
-    "giverLoc": {
-      "x": -1110.29,
-      "y": 270.79
-    },
-    "steps": [
+    "stepFacts": [
       {
-        "id": "6668207f",
-        "kind": "talk",
-        "npc": "Aderius Rhenar",
-        "order": 0,
-        "part": "Walkthrough",
-        "receives": [
-          "Rolled Up Strip of Cloth"
-        ],
-        "say": "I am planning to return to Erudin",
-        "text": "Accept the message from Aderius Rhenar",
-        "zone": "The Warrens"
-      },
-      {
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Peace Keepers",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "High Council of Erudin",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Heretics",
-            "up": false
-          }
-        ],
         "gate": {
           "faction": "Leraena Shelyrak",
           "standing": "Amiable",
           "text": "Requires amiable or better faction with Leraena Shelyrak to turn in."
         },
-        "gives": [
-          {
-            "item": "Rolled Up Strip of Cloth"
-          }
-        ],
-        "id": "52c60307",
-        "kind": "give",
-        "npc": "Leraena Shelyrak",
-        "order": 1,
-        "text": "Give Rolled Up Strip of Cloth to Leraena Shelyrak",
-        "zone": "Erudin"
+        "id": "52c60307"
       }
     ]
   },
@@ -132,8 +91,8 @@
     "wikiFix": "Move the amiable line from Notes into the turn-in step as 'Requires Amiable with [[faction]]' and name the faction."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "1ce1925b5c17",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "fe0b82e49529",
   "signals": [
     "stepsPartial",
     "factionWordNoGate"

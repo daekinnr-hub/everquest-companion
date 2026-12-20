@@ -1,5 +1,5 @@
-// gear/GearCompareCard.tsx — HOVER AN ITEM AND SEE TWO CARDS: the item, and what you wear instead
-// (JOS-338, restructured and REPAIRED by JOS-344).
+// gear/GearCompareCard.tsx — HOVER AN ITEM AND SEE IT AGAINST WHAT YOU WEAR (JOS-338, JOS-344; one card in
+// Best in slot's look since 2026-12-12).
 //
 // THE ONE DOOR. Every compare card this app draws comes through `GearRowCompare` below — the gear
 // table's rows and, since JOS-344, the Exaltations browser's donor names — and that wrapper always
@@ -43,16 +43,16 @@
 //
 //   1. IT OPENS BELOW ITS ROW WHEN IT FITS, ABOVE WHEN IT DOES NOT, AND NEVER LEAVES THE WINDOW.
 //      `bottom-start` — which is JOS-181's own click-through placement, arrived at there for this
-//      same shape of defect — puts the pair's TOP-LEFT corner at the anchor's BOTTOM-LEFT corner.
+//      same shape of defect — puts the card's TOP-LEFT corner at the anchor's BOTTOM-LEFT corner.
 //      For a bottom-placed popper `mainAxis` is the HORIZONTAL axis and `altAxis` the vertical, so
-//      the pair is CLAMPED sideways to stay inside the window. Until 2026-12-03 `flip` was off and
-//      `altAxis` too, so the pair could never move up and a pair on the last rows ran off the
+//      the card is CLAMPED sideways to stay inside the window. Until 2026-12-03 `flip` was off and
+//      `altAxis` too, so the card could never move up and a card on the last rows ran off the
 //      window's bottom. The owner's standing rule of that day ("popup's should not be allowed to go
 //      off the screen, they should go up or at least be bound by the screen") replaced that: the
-//      mode now takes the app's popup modifiers (lib/popupBounds.ts), so the pair flips above its
+//      mode now takes the app's popup modifiers (lib/popupBounds.ts), so the card flips above its
 //      row when it does not fit below, slides on both axes, and scrolls when taller than the window.
 //      The JOS-127/JOS-143 guarantee (a toolbar above the list stays usable) is now carried by
-//      guarantees 2 and 3 alone: a pair over a toolbar takes no click and is gone on the press.
+//      guarantees 2 and 3 alone: a card over a toolbar takes no click and is gone on the press.
 //      THE BRIEF ASKED FOR THE NAME CELL OR THE POINTER AS THE ANCHOR; this is neither, and the
 //      reason is worth writing down. What made the card invisible was the row's RIGHT edge, and
 //      `bottom-start` does not read it — it reads the row's LEFT edge, which is the name cell's
@@ -60,325 +60,170 @@
 //      cell structure and no virtual-anchor plumbing to keep in step with two host surfaces. The
 //      donor rows get the identical treatment for free: their anchor is the NAME itself.
 //
-//      THE PRICE JOS-181 PAID, retired 2026-12-03: a pair anchored on a row near the window's
+//      THE PRICE JOS-181 PAID, retired 2026-12-03: a card anchored on a row near the window's
 //      BOTTOM used to be clipped by the bottom edge rather than flipping above its row. It flips
-//      now (the owner's popup rule above). The lists on these cards stay capped (`MAX_STATS`,
-//      `MAX_DELTAS`) so the pair stays short enough to fit on either side of a row.
+//      now (the owner's popup rule above).
 //
 //   2. IT HOLDS NO POINTER EVENTS. `disableInteractive` already leaves MUI's popper at
 //      `pointer-events: none`; it is written out as well, because a library default is somebody
 //      else's decision and this one IS the defect. It is also what makes the JOS-143 regression
 //      test meaningful: `document.elementFromPoint` skips a pointer-events-none node, so the
 //      toolbar, the wish heart (JOS-335), the name's Loot link and — since JOS-344 — the donor
-//      row's Add button all still answer for their own centres with the pair open.
+//      row's Add button all still answer for their own centres with the card open.
 //
-//   3. IT CLOSES ON POINTERDOWN, ANYWHERE, IN THE CAPTURE PHASE — so the pair is gone before the
+//   3. IT CLOSES ON POINTERDOWN, ANYWHERE, IN THE CAPTURE PHASE — so the card is gone before the
 //      Select the user just aimed at opens its own option list over the same band.
 //
 // Guarantees 1 to 3 are written once, in lib/clickThroughHover.ts (audit 2026-11-27, dup-ui-b-3):
-// KnownItemTooltip's click-through card is the same mode for the same reason. The cards stay two.
+// KnownItemTooltip's click-through card is the same mode for the same reason.
 //
 // Plus the SpellCard leave discipline (JOS-293): `enterDelay` so dragging the pointer across thirty
 // dense rows opens nothing, and a short `leaveDelay` so it goes with the pointer.
 //
 // ---------------------------------------------------------------------------
-// WHY IT IS TWO CARDS AND NOT ONE (owner ruling 2026-08-13, JOS-344)
+// ONE CARD, BEST IN SLOT'S (owner, 2026-12-12)
 // ---------------------------------------------------------------------------
 //
-// JOS-338 drew ONE card with an equipped PANEL stacked inside it, and the owner ruled the other
-// way: the hovered ITEM on the left, the CURRENTLY EQUIPPED on the right, side by side. The
-// argument is the reading — a comparison read top-to-bottom is a list, a comparison read
-// left-to-right is a comparison — and the layout is what makes the distinct treatment mean
-// something: two surfaces, two accents, two borders, and no chance of mistaking what you HAVE for
-// what you are READING ABOUT. The right card keeps everything the panel carried, including the
-// dump freshness line, because that line is a claim about the right card's contents and nowhere
-// else. When the first read has not settled there is NO right card — "we have not looked yet" is
-// not an empty comparison (law 1).
-//
-// THE DRAWING IS `hoverCards.tsx`'s VOCABULARY — the same palette, `CardSection` and `MoreLine`
-// that the mob card and the spell card use, so the hover cards in this app read as one family.
-// What it deliberately does NOT reuse is `KnownItemTooltip`'s BODY: that card fetches
-// `ItemKnowledge` over IPC to draw an EQ-style item window, and this one needs the numeric vector
-// instead — both halves of a comparison have to be in one vocabulary or the delta is a guess. The
-// renderer already holds the whole corpus (`useGearIndex`), so both sides are `GearRow`s joined by
-// `itemKey`, the comparison costs ZERO IPC calls per hover on either surface, and the plus-state
-// the table is simulating is already baked into the row this card is handed.
-//
-// EVERY WORD IS `gearCompare.ts`'s (pure, node-tested). This file owns where a line goes.
+// "lets conslidate and clean up this comparison page to use the same one we have built on the gear best in
+// slot": the two-card pair (item left, equipped right, gain/lose lines) became Best in slot's hover. Read top
+// to bottom it is Worn, then this item, then the table, whose columns read left to right Worn, This item,
+// Diff ("WORN -> Best order on things"): BisCompare's `WornPart` and `CompareLine`, BisParts' `CompareTable`.
+// A place per choice (`gearCompare.compareChoices`): a ring or a both-hands one-hander has one table per
+// place, a two-hander one table against both hands. When there are several places, each table is captioned
+// with the worn copy it replaces and the place ("In place of Wu's Fist of Mastery +11 (amplified) · Primary",
+// owner 2026-12-12: "why not just say the item directly at the spot, instead of saying primary and secondary")
+// and the Worn lines at the top go, since the captions carry them. Every word is gearCompare.ts's or bisText's.
+// The renderer holds the whole corpus (`useGearIndex`), so a hover costs no IPC; the card's body runs only
+// for the open hover (MUI mounts a title only while it is open), never per row.
 
-import { type JSX, type ReactElement } from 'react'
+import { cloneElement, useState, type JSX, type MouseEvent, type ReactElement } from 'react'
+import { Box, Stack, Typography } from '@mui/material'
+import { wornLine } from '@shared/planner/wornEffect'
 import type { GearRow } from '@shared/planner/gear'
-import { ITEM_MERGE_MAX_TIER, PLUS11_STATS_NOTE, statsHeldAtKnownMax } from '@shared/itemStats'
-import { percentLabel } from '@shared/itemUpgrade'
-import { goodBadVar } from '@shared/goodBad'
 import { outputKind } from '@shared/outputs/kinds'
-import { CARD_LABEL, CARD_MONO, CARD_TEXT, LABEL_STYLE, MoreLine, TEXT_STYLE } from '../../lib/hoverCards'
-import { Tooltip } from '../../lib/Tooltip'
+import { LootedByYou } from '../../lib/lootedByYou'
+import { CARD_TIP_SX, Tooltip } from '../../lib/Tooltip'
 import { CLICK_THROUGH_POPPER, useCloseOnPointerDown } from '../../lib/clickThroughHover'
-import {
-  NO_BASE_CHANGE,
-  arrowText,
-  baseStats,
-  compareDirection,
-  compareStats,
-  dumpFreshnessText,
-  equippedCells,
-  hostText,
-  statPairText,
-  swapSections,
-  type EquippedCell,
-  type StatCompare
-} from './gearCompare'
+import { CARD_MONO, CARD_TEXT } from '../../lib/hoverCards'
+import { WornNotes, WornPart } from './BisCompare'
+import { CompareLine, CompareTable } from './BisParts'
+import { IN_PLACE_OF, TWO_HAND_NOTE, TWO_HAND_TITLE, compareChoices, dumpFreshnessText, gearCompareRows, placeCaption, sliderText, sliderTitle, thisItemName, type CompareChoice } from './gearCompare'
+import { GearSourceCard } from './GearSourceCard'
 import type { GearCompareData } from './gearData'
 
-/** How many of the item's own stats the left card lists before collapsing to "+N more". */
-const MAX_STATS = 10
-/** …and how many CHANGES one equipped cell lists — 12 since the swap lines (each entry is shorter
- *  than the sentence form was, so the cap buys more stats for the same clipping budget). */
-const MAX_DELTAS = 12
-
-/** The hovered item's accent — the item green every card in this family gives an item name. */
-const ITEM_ACCENT = '#5fe08a'
-/**
- * THE DISTINCT TREATMENT the ticket asks for, and the reason the pair is legible at a glance: the
- * equipped card wears its own colour, its own tinted surface and its own border. Amber rather than
- * another green for exactly that reason — the two cards of this pair are the one place in the app
- * where two item names mean opposite things.
- */
-const EQUIPPED_ACCENT = '#e0b76a'
-
-/** Each card's ceiling. Two of them plus the gap is the pair's natural width (~690px). */
-const CARD_MAX_WIDTH = 340
-
-/**
- * THE PAIR IS ONE ROW THAT NEVER WRAPS AND NEVER OUTGROWS THE WINDOW.
- *
- * `nowrap` is the layout the owner asked for — item left, equipped right — so it is stated rather
- * than left to the default. The `maxWidth` is the second half of guarantee 1: `preventOverflow`
- * can only slide a popper that FITS, and a pair wider than the window would be clamped to the left
- * edge and still hang off the right. Below ~700px of window the two cards shrink together
- * (`flex: 1 1 auto` with `minWidth: 0` on each) instead of one of them leaving the screen.
- */
-const PAIR_STYLE: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'row',
-  flexWrap: 'nowrap',
-  alignItems: 'flex-start',
-  gap: 8,
-  maxWidth: 'calc(100vw - 24px)'
-}
-
-/** One card's surface. Same geometry both sides; only the accent and the tint differ. */
-function cardSurface(accent: string, tint: string): React.CSSProperties {
-  return {
-    flex: '1 1 auto',
-    minWidth: 0,
-    maxWidth: CARD_MAX_WIDTH,
-    background: tint,
-    border: `1px solid ${accent}`,
-    borderRadius: 6,
-    padding: 8,
-    fontFamily: CARD_MONO,
-    color: CARD_TEXT,
-    boxShadow: '0 6px 20px rgba(0,0,0,0.6)'
-  }
-}
-
-const ITEM_SURFACE = cardSurface(ITEM_ACCENT, 'rgba(15,16,23,0.98)')
-const EQUIPPED_SURFACE = cardSurface(EQUIPPED_ACCENT, 'rgba(28,23,14,0.98)')
+/** The item column's header: what the worn copy is compared against (Best in slot's is the pick's own label). */
+export const THIS_ITEM = 'This item'
 
 /** The command, from the registry that owns its spelling — never re-typed into a literal. */
 const INVENTORY_COMMAND = outputKind('inventory').command
 
-/**
- * WHAT THE TABLE IS SIMULATING, said on the card too (JOS-284's slider).
- *
- * The row this card is handed is the SCALED one, so at a non-base plus-state the item card states
- * numbers no copy in the world has yet — and the equipped card beside it is a real object off a
- * real dump. A comparison between a simulation and a fact has to say which is which; at base there
- * is nothing to say and the line is absent, which is also the whole of the Exaltations browser's
- * case (it hands this card `ITEM_UPGRADE_BASE` and simulates nothing).
- */
-function SimulatedLine({ data }: { data: GearCompareData }): JSX.Element | null {
-  const { full, fraction } = data.state
-  if (full === 0) return null
-  const denominator = full >= ITEM_MERGE_MAX_TIER ? 0 : 2 ** full
-  return (
-    <div style={{ ...LABEL_STYLE, marginTop: 2 }} data-testid="gear-compare-simulated">
-      simulated at Tier {full}
-      {denominator > 0 && ` · ${String(fraction)}/${String(denominator)}`} · {percentLabel(data.state)}
-      {statsHeldAtKnownMax(full) && ` (${PLUS11_STATS_NOTE})`}
-    </div>
-  )
+/** Best in slot's hover surface (BisParts' `TIP_SLOT`), drawn by the card since the tooltip itself stays transparent. */
+const CARD_SX = { ...CARD_TIP_SX, borderRadius: 1, px: 1, py: 0.75, minWidth: 260, maxWidth: 'min(400px, calc(100vw - 24px))' } as const
+
+/** The Source cell's card keeps the surface it was built with (owner, 2026-12-12). */
+const SOURCE_SURFACE: React.CSSProperties = {
+  maxWidth: 340,
+  background: 'rgba(15,16,23,0.98)',
+  border: '1px solid #5fe08a',
+  borderRadius: 6,
+  padding: 8,
+  fontFamily: CARD_MONO,
+  color: CARD_TEXT,
+  boxShadow: '0 6px 20px rgba(0,0,0,0.6)'
 }
 
-/** The hovered item's own numbers, in the corpus's key order. Absent keys draw nothing (law 1). */
-function ItemStats({ row }: { row: GearRow }): JSX.Element | null {
-  // `compareStats(…, null)` states every key the page states and nothing else, so the `flatMap` is
-  // the compiler's proof rather than a filter: an entry with no `item` cannot reach `statPairText`.
-  const stated = compareStats(row.stats, null).flatMap((s) => (s.item === undefined ? [] : [statPairText(s.key, s.item)]))
-  if (stated.length === 0) return null
+const NOTE_SX = { color: 'text.secondary' } as const
+
+/** The worn line(s) of one choice: one place, or a two-hander's two hands, named. Several places are captioned instead (`ChoicePlace`). */
+function ChoiceWorn({ choice, named }: { choice: CompareChoice; named: boolean }): JSX.Element {
   return (
     <>
-      <div style={{ ...TEXT_STYLE, marginTop: 3 }} data-testid="gear-compare-stats">
-        {stated.slice(0, MAX_STATS).join(' · ')}
-      </div>
-      <MoreLine total={stated.length} shown={MAX_STATS} />
+      {choice.places.map((p) => (
+        <Box key={p.cell} data-testid="gear-compare-worn" data-cell={p.cell} data-equipped={p.host?.key}>
+          <WornPart worn={p.worn} same={choice.same} label={named ? `Worn (${p.label}):` : 'Worn:'} fromHands={p.fromHands} />
+        </Box>
+      ))}
     </>
   )
 }
 
-/** The swap's two verdict colors — semantic, not accents: green is what equipping the hovered item
- *  GAINS you, red what it COSTS you. Distinct from the two card accents on purpose; the card
- *  borders say whose card it is, these say which way a number moves. Blue and orange with
- *  Colorblind-friendly colours on (shared/goodBad.ts). */
-const GAIN_COLOR = goodBadVar('good', '#6ee89a')
-const LOSS_COLOR = goodBadVar('bad', '#e8776a')
-
-/**
- * THE SWAP, GROUPED (fork, kaltinril 2026-09-05, replacing the sentence form): one green line of
- * what this item gains you, one red line of what it costs, each entry `KEY worn→this` with both
- * numbers kept (`arrowText`). Two wrapping lines rather than a row per stat, so a twenty-stat mask
- * costs the height his prose already cost — the bottom-anchored card's clipping budget is the
- * binding constraint (the header's guarantee-1 price).
- */
-function SwapLines({ changes }: { changes: StatCompare[] }): JSX.Element {
-  const shown = changes.slice(0, MAX_DELTAS)
-  const groups = [
-    { word: 'gain', color: GAIN_COLOR, entries: shown.filter((c) => compareDirection(c) === 'gain') },
-    { word: 'lose', color: LOSS_COLOR, entries: shown.filter((c) => compareDirection(c) === 'loss') }
-  ]
+/** One choice's table (none when the item is the one worn there, or the worn copy is unknown). */
+function ChoiceTable({ choice }: { choice: CompareChoice }): JSX.Element | null {
+  if (choice.rows.length === 0) return null
   return (
-    <div data-testid="gear-compare-delta">
-      {groups.map(({ word, color, entries }) =>
-        entries.length === 0 ? null : (
-          <div key={word} style={LABEL_STYLE}>
-            {word}: <span style={{ color }}>{entries.map(arrowText).join(' · ')}</span>
-          </div>
-        )
-      )}
-    </div>
+    <Box data-testid="gear-compare-table" data-cell={choice.places.map((p) => p.cell).join(' ')}>
+      <CompareTable rows={choice.rows} head={THIS_ITEM} />
+      {choice.twoHand && <Typography variant="caption" component="div" sx={NOTE_SX} title={TWO_HAND_TITLE} data-testid="gear-compare-twohand">{TWO_HAND_NOTE}</Typography>}
+    </Box>
   )
 }
 
 /**
- * ONE PLACE THIS ITEM WOULD GO, and what is in it. One of these per cell, STACKED inside the right
- * card — an earring is two answers and the pair stays two cards.
- *
- * THREE ANSWERS, AND THEY ARE THREE DIFFERENT STATEMENTS (law 1). The dump names a copy and the
- * corpus knows its numbers ⇒ the name and the changes. The dump names a copy the corpus has no page
- * for ⇒ the name, and the card says the numbers are missing rather than drawing an empty delta
- * line. The dump names nothing ⇒ that place is EMPTY, which is a fact the client's own file states
- * (gearCompare.ts, decision 2) and the best news a gear planner can give you.
+ * One place of several (a ring, a one-hander for either hand): captioned with the worn copy it replaces and the
+ * place (`placeCaption`, owner 2026-12-12), which stands in for that place's Worn line, then its table.
  */
-function EquippedRow({ cell, row, data }: { cell: EquippedCell; row: GearRow; data: GearCompareData }): JSX.Element {
-  const host = cell.host
-  const worn = host === null ? undefined : data.byKey.get(host.key)
-  // BASE AGAINST BASE, the same math the route admits by (`swapSections` argues the reversal); the
-  // section's label states the frame whenever the worn copy is merged past base. The hovered row is
-  // scaled to the slider, so its BASE numbers come back out of the corpus (`baseStats`).
-  const sections = swapSections(baseStats(row, data.byKey), host, worn)
+function ChoicePlace({ choice }: { choice: CompareChoice }): JSX.Element {
+  const p = choice.places[0]
+  const caption = placeCaption(p)
   return (
-    <div
-      style={{ marginTop: 3 }}
-      data-testid="gear-compare-slot"
-      data-cell={cell.cell}
-      data-equipped={host === null ? undefined : host.key}
-    >
-      <div style={TEXT_STYLE}>
-        <span style={{ color: CARD_LABEL }}>{cell.label}: </span>
-        {host === null ? (
-          <span style={{ color: CARD_LABEL }} data-testid="gear-compare-empty">
-            nothing equipped
-          </span>
+    <Box sx={{ pt: 0.5 }}>
+      <Stack data-testid="gear-compare-worn" data-cell={p.cell} data-equipped={p.host?.key}>
+        <CompareLine label={IN_PLACE_OF} name={caption.name} after={caption.slot} />
+        <WornNotes worn={p.worn} same={choice.same} />
+      </Stack>
+      <ChoiceTable choice={choice} />
+    </Box>
+  )
+}
+
+/** The dump's side of the card when it has nothing to compare: not read yet (silent), or never exported (the command). */
+function NoDump({ data }: { data: GearCompareData }): JSX.Element | null {
+  if (!data.ready || data.hasDump) return null
+  return (
+    <Typography variant="caption" data-testid="gear-compare-nodump">
+      No /outputfile inventory for this character yet: type <Box component="span" sx={{ fontWeight: 600 }}>{INVENTORY_COMMAND}</Box> in game to compare with what you wear.
+    </Typography>
+  )
+}
+
+/** The item's worn effect, when it adds a stat or is not known (`wornEffect.wornLine`): the table above shows the item's own stats. */
+function WornEffectLine({ row }: { row: GearRow }): JSX.Element | null {
+  const line = wornLine(row.worn)
+  return line === undefined ? null : <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="gear-compare-worn-effect">{`${line} (counts in Best)`}</Typography>
+}
+
+/** The hover: the item against what is worn where it would go, in Best in slot's look. */
+export function GearCompare({ row, data }: { row: GearRow; data: GearCompareData }): JSX.Element {
+  const choices = compareChoices(row, data)
+  const several = choices.length > 1
+  const { full } = data.state
+  return (
+    <Box data-testid="gear-compare-card" data-item-key={row.key} sx={CARD_SX}>
+      <Stack spacing={0.5}>
+        <NoDump data={data} />
+        {!several && choices.map((c) => <ChoiceWorn key={c.places[0].cell} choice={c} named={c.twoHand} />)}
+        <CompareLine label={`${THIS_ITEM}:`} name={thisItemName(row.name, data.state)} />
+        {choices.length === 0 ? (
+          <Box data-testid="gear-compare-table" data-cell="">
+            <CompareTable rows={gearCompareRows(row.stats, undefined)} head={THIS_ITEM} />
+          </Box>
+        ) : several ? (
+          choices.map((c) => <ChoicePlace key={c.places[0].cell} choice={c} />)
         ) : (
-          <span style={{ color: EQUIPPED_ACCENT }} data-testid="gear-compare-equipped-name">
-            {hostText(host)}
-          </span>
+          choices.map((c) => <ChoiceTable key={c.places[0].cell} choice={c} />)
         )}
-      </div>
-      {host !== null && worn === undefined && (
-        <div style={LABEL_STYLE}>the item database has no numbers for that one</div>
-      )}
-      {sections.map((s) => (
-        <div key={s.label ?? 'swap'}>
-          {s.label !== undefined && <div style={LABEL_STYLE}>{s.label}</div>}
-          {s.changes.length === 0 ? (
-            <div style={LABEL_STYLE} data-testid="gear-compare-delta">
-              {NO_BASE_CHANGE}
-            </div>
-          ) : (
-            <>
-              <SwapLines changes={s.changes} />
-              <MoreLine total={s.changes.length} shown={MAX_DELTAS} />
-            </>
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** The left card: the thing the pointer is on. */
-export function GearCompareCard({ row, data }: { row: GearRow; data: GearCompareData }): JSX.Element {
-  return (
-    <div data-testid="gear-compare-card" data-item-key={row.key} style={ITEM_SURFACE}>
-      <div style={{ color: ITEM_ACCENT, fontSize: 12, fontWeight: 700 }}>{row.name}</div>
-      <div style={LABEL_STYLE}>
-        {row.slots.join(' ')}
-        {row.classes.length > 0 && ` · ${row.classes.length >= 16 ? 'ALL' : row.classes.join(' ')}`}
-      </div>
-      <SimulatedLine data={data} />
-      <ItemStats row={row} />
-    </div>
-  )
-}
-
-/**
- * The right card, or the reason there is none.
- *
- * NO DUMP IS NOT AN EMPTY BODY (the ticket's own rule, and law 1's): "you are wearing nothing there"
- * and "this app has never seen your inventory" are different sentences, and only the second one has
- * a fix the player can type. Before the first read settles the pair is ONE card — a card that
- * flashed the command hint at somebody who exported an hour ago would be the JOS-253 failure again.
- *
- * THE FRESHNESS LINE LIVES HERE, not on the item card, and that is the JOS-344 layout saying
- * something true: the age is a property of the claim this card makes and of nothing on the other
- * one.
- */
-export function EquippedCompareCard({ row, data }: { row: GearRow; data: GearCompareData }): JSX.Element | null {
-  if (!data.ready) return null
-  const cells = data.hasDump ? equippedCells(data.equipped, row.slots) : []
-  return (
-    <div data-testid="gear-compare-equipped-card" style={EQUIPPED_SURFACE}>
-      <div style={{ color: EQUIPPED_ACCENT, fontSize: 12, fontWeight: 700 }}>Currently equipped</div>
-      {data.hasDump ? (
-        cells.map((cell) => <EquippedRow key={cell.cell} cell={cell} row={row} data={data} />)
-      ) : (
-        <div style={{ ...TEXT_STYLE, marginTop: 3 }} data-testid="gear-compare-nodump">
-          No inventory dump for this character yet. Type <span style={{ color: EQUIPPED_ACCENT }}>{INVENTORY_COMMAND}</span> in
-          game and this card fills itself.
-        </div>
-      )}
-      <div style={{ ...LABEL_STYLE, marginTop: 4 }} data-testid="gear-compare-freshness">
-        {dumpFreshnessText(data.exportedAt)}
-      </div>
-    </div>
-  )
-}
-
-/**
- * THE PAIR — the item, and what you wear instead of it, in that x-order.
- *
- * Exported for any surface that draws the comparison somewhere other than this tooltip, and it is
- * what `GearRowCompare` hands MUI as the tooltip's `title`.
- */
-export function GearComparePair({ row, data }: { row: GearRow; data: GearCompareData }): JSX.Element {
-  return (
-    <div data-testid="gear-compare-pair" style={PAIR_STYLE}>
-      <GearCompareCard row={row} data={data} />
-      <EquippedCompareCard row={row} data={data} />
-    </div>
+        <WornEffectLine row={row} />
+        <Typography variant="caption" sx={{ color: 'text.disabled' }} title={sliderTitle(data.state, choices)} data-testid="gear-compare-slider" data-simulated={full > 0 ? 'true' : undefined}>
+          {sliderText(data.state)}
+        </Typography>
+        {data.ready && data.hasDump && (
+          <Typography variant="caption" sx={{ color: 'text.disabled' }} data-testid="gear-compare-freshness">
+            {dumpFreshnessText(data.exportedAt)}
+          </Typography>
+        )}
+        <LootedByYou item={row.name} fontSize={12} />
+      </Stack>
+    </Box>
   )
 }
 
@@ -387,8 +232,8 @@ export function GearComparePair({ row, data }: { row: GearRow; data: GearCompare
  * full: a fresh `slotProps` with a nested `sx` per render is real reconciliation cost across a list
  * of anchors, and this card hangs off EVERY mounted row of a windowed 6,766-row table.
  *
- * The tooltip contributes no padding, no background and no width cap — the pair draws its own two
- * surfaces and states its own ceiling. The popper is the shared click-through mode
+ * The tooltip contributes no padding, no background and no width cap — the card draws its own
+ * surface and states its own ceiling. The popper is the shared click-through mode
  * (lib/clickThroughHover.ts, audit 2026-11-27): guarantees 1 and 2, the measured modifiers and
  * `pointerEvents: 'none'`, in one copy with KnownItemTooltip's click-through card.
  */
@@ -397,41 +242,58 @@ const COMPARE_SLOT_PROPS = {
   tooltip: { sx: { p: 0, bgcolor: 'transparent', maxWidth: 'none' } }
 } as const
 
+/** Marks the one cell of an anchor whose hover is the source card instead of the comparison (GearTable's Source cell). */
+export const SOURCE_CELL_PROPS = { 'data-source-cell': '' } as const
+
+/** The marked cell the pointer is in, or null for anywhere else on the anchor. */
+function sourceCellAt(e: MouseEvent): HTMLElement | null {
+  return e.target instanceof Element ? e.target.closest<HTMLElement>('[data-source-cell]') : null
+}
+
 export interface GearRowCompareProps {
   row: GearRow
   data: GearCompareData
   /**
    * THE ANCHOR, and since JOS-344 there are two shapes of it: the gear table's whole `<TableRow>`,
    * and the Exaltations browser's donor NAME. Only its bottom-LEFT corner is read (see guarantee
-   * 1), so a full-width row and a 120px name behave identically — both open the pair under the
+   * 1), so a full-width row and a 120px name behave identically — both open the card under the
    * name the pointer is on.
    */
   children: ReactElement
 }
 
 /**
- * Hover an item → the comparison pair. The ONE door (see the header).
+ * Hover an item → the comparison. The ONE door (see the header).
  *
  * `enterDelay` is longer than the spell card's 250ms on purpose: the anchors here are dense list
  * rows, so a pointer crossing the list on its way to the scrollbar passes over a dozen of them and
- * must open none. `enterNextDelay` keeps that true after the first pair has opened.
+ * must open none. `enterNextDelay` keeps that true after the first card has opened.
+ *
+ * ON THE SOURCE CELL THE SAME POPPER SAYS WHERE THE ITEM COMES FROM (owner, 2026-12-12), under that
+ * cell, and the comparison waits for the pointer to leave it: still one popper per row, in the same safe
+ * mode. The row re-renders only when the pointer enters or leaves the cell.
  */
 export function GearRowCompare({ row, data, children }: GearRowCompareProps): JSX.Element {
   // Guarantee 3: gone on the first pointerdown anywhere, capture phase (the shared mode's hook).
   // Controlled state is the only way to say that; MUI's own hover lifecycle still drives onOpen/onClose.
   const controlled = useCloseOnPointerDown()
+  const [sourceCell, setSourceCell] = useState<HTMLElement | null>(null)
   return (
     <Tooltip
       {...controlled}
-      title={<GearComparePair row={row} data={data} />}
+      title={sourceCell === null ? <GearCompare row={row} data={data} /> : <GearSourceCard row={row} surface={SOURCE_SURFACE} />}
       placement="bottom-start"
       disableInteractive
       enterDelay={350}
       enterNextDelay={350}
       leaveDelay={60}
-      slotProps={COMPARE_SLOT_PROPS}
+      slotProps={sourceCell === null ? COMPARE_SLOT_PROPS : { ...COMPARE_SLOT_PROPS, popper: { ...CLICK_THROUGH_POPPER, anchorEl: sourceCell } }}
     >
-      {children}
+      {cloneElement(children as ReactElement<{ onMouseOver?: (e: MouseEvent) => void }>, {
+        onMouseOver: (e) => {
+          setSourceCell(sourceCellAt(e))
+        }
+      })}
     </Tooltip>
   )
 }

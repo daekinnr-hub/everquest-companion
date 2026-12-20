@@ -6,6 +6,8 @@
 // section's standard item link; the last link opens the Gear tab searched for the same mods.
 // With no item for the tradeskill the panel draws nothing.
 
+import { eraLimited, type EraAsk } from '@shared/eraView'
+import { eraHides } from '../planner/plannerData'
 import { type JSX, useMemo } from 'react'
 import { Box, Paper, Stack, Typography } from '@mui/material'
 import { heldCount } from '@shared/tradeskillBook'
@@ -21,7 +23,7 @@ import {
 import type { Tradeskill } from '@shared/tradeskills'
 import { CellLink } from '../../lib/CellLink'
 import { Tooltip } from '../../lib/Tooltip'
-import { useEraHidden, useGearIndex, type GearViewRow } from '../gear/gearData'
+import { useGearIndex, type GearViewRow } from '../gear/gearData'
 import { EraChip } from '../planner/PlannerChips'
 import type { HeldState } from './tradeskillData'
 import { ItemLabel, useDoors } from './tradeskillLinks'
@@ -55,11 +57,10 @@ function GearEntry({ line, held }: { line: SkillGearLine<GearViewRow>; held: Hel
   )
 }
 
-export function SkillGearPanel({ tradeskill, held, eraOnly }: { tradeskill: Tradeskill; held: HeldState; eraOnly: boolean }): JSX.Element | null {
+export function SkillGearPanel({ tradeskill, held, eraOnly }: { tradeskill: Tradeskill; held: HeldState; eraOnly: EraAsk }): JSX.Element | null {
   const gear = useGearIndex()
-  const { eraHidden } = useEraHidden()
   const doors = useDoors()
-  const found = useMemo(() => skillGear(gear.rows, tradeskill, eraOnly ? eraHidden : undefined), [gear.rows, tradeskill, eraOnly, eraHidden])
+  const found = useMemo(() => skillGear(gear.rows, tradeskill, eraLimited(eraOnly) ? (row) => eraHides(row, eraOnly) : undefined), [gear.rows, tradeskill, eraOnly])
   if (found.lines.length === 0) return null
   const hidden = skillGearHiddenText(found.eraHidden)
   return (

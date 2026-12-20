@@ -47,24 +47,12 @@
 // folders, and that is where it is fixed. The TS fold keeps running regardless (the parity probe
 // compares it every rebuild), so the deltas cost nothing that was not already being spent.
 //
-// ── THE GATE, AND WHY IT IS ONE `process.env` READ HERE ─────────────────────────────────────────
+// ── THERE IS NO GATE (JOS-499 item 9) ──────────────────────────────────────────────────────────
 //
-// `serveShim.ts` spells the gate `engineEnabled() && engineFlagOn(EQC_ENGINE_SERVE)` and this file
-// spells only the second half — deliberately, and it is not a second gate. Every function below is
-// reached from ONE place, `engineClientHost.ts`, which exists only because `engineHost.ts` called
-// `installEngineClient` from inside its own `EQC_ENGINE` guard. The first half of the gate is
-// therefore structural: with no engine there is no client, with no client there is no
-// `moduleChanged` frame, and nothing here is ever called. Importing `engineEnabled()` to say it
-// again would buy a module-evaluation CYCLE for a boolean that is already true —
-// engineHost → engineClientHost → here → engineHost, with a top-level call in the middle of it.
-//
-// IT INVERTS WITH THE SHIM, AND IT HAS TO (JOS-495). The two halves of the read path are one
-// feature described by one flag: a launch whose SNAPSHOTS come from the engine and whose CURSORS
-// were still suppressed is the exact defect this file was written to fix (see above — engine seq 4
-// against app seq 3, and every surface frozen). So when the serve default flipped to ON, a gate
-// here still reading `=== '1'` would have shipped that defect to every ordinary launch. The
-// comparison is `engineFlagOn` for that reason: one predicate, five readers, no chance to invert
-// four of them (`shared/dataServer/engineFlags.ts`).
+// Every function below is reached from ONE place, `engineClientHost.ts`, which exists only once
+// `engineHost.ts` has an engine: with no engine there is no client, with no client there is no
+// `moduleChanged` frame, and nothing here is ever called. With one fold left there is no second
+// world for a cursor to be confused with, so the frame is simply pushed.
 //
 // ── AND IT IMPORTS THE PIPELINE, WHICH `serveShim.ts` REFUSES TO ───────────────────────────────
 //
@@ -81,14 +69,6 @@ import { sendToMain } from '../windows'
 import { getOverlayWindow } from '../windows'
 import { noteTailLine } from '../switchNudge'
 import { noteModuleMoved } from '../gapSourceMoves'
-
-/**
- * THE GATE IS GONE (JOS-499 item 9). It was the second half of "does the engine answer this
- * app's reads?", and the first half was already structural — nothing here is called unless
- * `installEngineClient` armed a listener. With one fold left there is no second world for a
- * cursor to be confused with, so the frame is simply pushed.
- */
-const SERVE_ASKED = true
 
 /**
  * THE ENGINE'S METER CURSOR, which is not a module (engined `ingest.rs COMBAT_CURSOR`). It moves
@@ -134,7 +114,6 @@ function flushBeat(): void {
  * decided it should be.
  */
 export function pushModuleChanged(moduleId: string, seq: number): void {
-  if (!SERVE_ASKED) return
   // THE TWO LIVE SIGNALS THAT USED TO RIDE THE TAIL (JOS-499). Both were fed by
   // `session.ts startTailer`'s line handler — the app's hottest path — and both are questions
   // about whether the world is moving rather than about what it says. A cursor is that same
@@ -213,7 +192,6 @@ function notifyCombatActivity(): void {
  * fold, where the shim's fallback has already put its reads.
  */
 export function pushWorldChanged(): void {
-  if (!SERVE_ASKED) return
   // THE ONE FRAME THE DAMAGE METER ALSO HEARS. The 'fight' / 'overall' overlays read
   // `character.name` for the self row, and at launch they can hydrate before the engine attaches
   // (an empty snapshot, the previous name kept). Going live is their cue to ask again, so this

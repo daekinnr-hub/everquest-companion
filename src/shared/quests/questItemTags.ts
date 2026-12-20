@@ -20,6 +20,16 @@ export const QUEST_ITEM_TAG_LABEL: Record<QuestItemTag, string> = {
   none: 'No source data'
 }
 
+/** A list of an item's sources, headed by kind: the Quests tab's item panel and the Gear tab's Source hover. */
+export const ITEM_SOURCE_TITLE: Record<QuestItemSourceKind, string> = {
+  dropped: 'Dropped by',
+  purchased: 'Sold by',
+  crafted: 'Crafted',
+  questReward: 'Quest reward from',
+  foraged: 'Foraged',
+  groundSpawn: 'Ground spawn'
+}
+
 /** The source kinds an item really has, in the fixed order, with the Quest-reward rule applied. */
 export function questItemKinds(info: QuestItemInfo | undefined): QuestItemSourceKind[] {
   if (!info) return []
@@ -62,5 +72,6 @@ export function questItemSourceLine(info: QuestItemInfo | undefined): string {
   const row = info.sources.find((s) => s.kind === kind)
   const from = row?.from ?? (kind === 'crafted' ? info.recipe?.tradeskill : undefined)
   const more = questItemSourceCount(info, kind) - 1
-  return QUEST_ITEM_TAG_LABEL[kind] + (from ? ' · ' + from : '') + (from && more > 0 ? ` +${more}` : '')
+  // "· 123 more", never "+123": the owner read "+123" as 123 looted (2026-12-06)
+  return QUEST_ITEM_TAG_LABEL[kind] + (from ? ' · ' + from : '') + (from && more > 0 ? ` · ${String(more)} more` : '')
 }

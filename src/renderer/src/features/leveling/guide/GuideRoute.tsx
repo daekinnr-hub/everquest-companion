@@ -49,7 +49,7 @@ function BandAlternates({ rows, pick, band }: { rows: readonly LevelRow[]; pick:
         <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>No other zone here</Typography>
       ) : (
         alts.map((a, i) => (
-          <Typography key={a.zone} sx={{ fontSize: 11, color: 'text.secondary', overflowWrap: 'anywhere' }} title={`over ${formatGuideHours(a.hours)}`}>
+          <Typography key={a.zone} sx={{ fontSize: 11, color: 'text.secondary' }} title={`over ${formatGuideHours(a.hours)}`}>
             {i === 0 ? '2nd' : '3rd'}: {a.zone} {a.rate.toFixed(1)}
             {pick === 'A' && <SideMark side={a.side} />}
           </Typography>
@@ -107,7 +107,7 @@ function GuideRoute({
               <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
                 {b.from}-{b.to}
               </Typography>
-              <Typography sx={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{b.zone}</Typography>
+              <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{b.zone}</Typography>
               <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>
                 {b.rate === null ? '-' : `${b.rate.toFixed(1)} lv/hr`}
                 {b.rate !== null && pick === 'A' && <SideMark side={b.side} />}

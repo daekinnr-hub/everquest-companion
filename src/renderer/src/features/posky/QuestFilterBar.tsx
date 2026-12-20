@@ -47,8 +47,6 @@ import { type JSX, memo, useCallback, useEffect, useState } from 'react'
 import {
   Box,
   Button,
-  Checkbox,
-  FormControlLabel,
   MenuItem,
   Stack,
   TextField,
@@ -65,6 +63,7 @@ import { withPicked } from './questFacets'
 import { COUNT_SOURCE_LABEL } from './handCountWords'
 import { ClearFilters } from '../../lib/ClearFilters'
 import type { QuestListState } from './useQuestList'
+import { FilterChip, FilterChips } from '../../components/FilterChip'
 
 export interface QuestFilterBarProps {
   list: QuestListState
@@ -129,6 +128,7 @@ export const ResetTurnIns = memo(function ResetTurnIns({
       data-armed={armed ? 'true' : undefined}
       disabled={!ready}
       onClick={click}
+      sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
       title={
         !ready
           ? 'Reading the turn-ins in your log. The reset is available once they have loaded'
@@ -298,7 +298,7 @@ const QuestSortSelect = memo(function QuestSortSelect({
 })
 
 /**
- * The four narrowing CHECKBOXES, split out of the bar for the same reason `QuestPickers` above was:
+ * The four narrowing CHIPS, split out of the bar for the same reason `QuestPickers` above was:
  * one subject, and the bar was over the measured per-function line ceiling once JOS-145 added the
  * fourth. They are one group because each is a plain "take some rows away" bit on `useQuestList`
  * with no options behind it, unlike the pickers and the two dropdowns.
@@ -335,48 +335,26 @@ const QuestToggles = memo(function QuestToggles({
   setFavoritesOnly: (v: boolean) => void
 }): JSX.Element {
   return (
-    <>
-      <FormControlLabel
-        title="Hide quests you already hold every item for. A quest you turn in comes back at zero, because handing it in spends the items, so it stays on this list until you have gathered them again."
-        control={
-          <Checkbox
-            // The stable handle for the persistence spec (tests/e2e/sky-filters.e2e.mts): this
-            // box's tick is a stored preference, so it is one of the two an e2e reads back.
-            data-testid="posky-hide-completed"
-            checked={hideCompleted}
-            onChange={(e) => setHideCompleted(e.target.checked)}
-          />
-        }
+    <FilterChips>
+      <FilterChip
         label="Hide quests I have every item for"
+        on={hideCompleted}
+        onChange={setHideCompleted}
+        title="Hide quests you already hold every item for. A quest you turn in comes back at zero, because handing it in spends the items, so it stays on this list until you have gathered them again."
+        // The stable handle for the persistence spec (tests/e2e/sky-filters.e2e.mts): this chip is a
+        // stored preference, so it is one of the two an e2e reads back.
+        testId="posky-hide-completed"
       />
-      <FormControlLabel
-        title="Hide quests you have handed in at least once, even the ones you are farming again."
-        control={
-          <Checkbox
-            data-testid="posky-hide-turned-in"
-            checked={hideTurnedIn}
-            onChange={(e) => setHideTurnedIn(e.target.checked)}
-          />
-        }
+      <FilterChip
         label="Hide quests I have turned in"
+        on={hideTurnedIn}
+        onChange={setHideTurnedIn}
+        title="Hide quests you have handed in at least once, even the ones you are farming again."
+        testId="posky-hide-turned-in"
       />
-      <FormControlLabel
-        control={<Checkbox checked={hideNoItems} onChange={(e) => setHideNoItems(e.target.checked)} />}
-        label="Only quests with turn-ins"
-      />
-      <FormControlLabel
-        control={
-          <Checkbox
-            checked={favoritesOnly}
-            onChange={(e) => setFavoritesOnly(e.target.checked)}
-            icon={<StarBorderIcon />}
-            checkedIcon={<StarIcon />}
-            sx={{ color: 'warning.main', '&.Mui-checked': { color: 'warning.main' } }}
-          />
-        }
-        label="Favorites only"
-      />
-    </>
+      <FilterChip label="Only quests with turn-ins" on={hideNoItems} onChange={setHideNoItems} testId="posky-only-turn-ins" />
+      <FilterChip label="Favorites only" on={favoritesOnly} onChange={setFavoritesOnly} icon={favoritesOnly ? <StarIcon /> : <StarBorderIcon />} testId="posky-favorites-only" />
+    </FilterChips>
   )
 })
 
@@ -453,7 +431,9 @@ export const InventorySource = memo(function InventorySource({
     void window.eq.reloadInventory().catch(() => undefined)
   }, [])
   return (
-    <Box sx={{ position: 'relative', display: 'inline-flex' }}>
+    // `ml: auto`: wrapped onto a row of its own it still sits at the right, or the line under it, which grows
+    // leftward, would run off the page's left edge.
+    <Box sx={{ position: 'relative', display: 'inline-flex', ml: 'auto' }}>
       {/* This one carried a three-sentence popper explaining what each source counted, and it
           was the WORST anchor on the row: the widest control, at the wrapping end of the bar,
           directly over the accordion. It is gone rather than restated, and deliberately not

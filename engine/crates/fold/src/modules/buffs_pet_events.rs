@@ -16,17 +16,12 @@ impl BuffsModule {
         let same_as_broken = self.pets.broken_charm_key.as_deref() == Some(new_key.as_str());
         let same_as_charmed = self.pets.charmed_key.as_deref() == Some(new_key.as_str());
         if !same_as_broken && !same_as_charmed {
-            // Single-pet invariant: charming a DIFFERENT entity retires the prior pet(s), including
-            // a broken-charm entity never re-charmed — that one really is left behind.
-            for slot in [
-                self.pets.charmed_key.clone(),
-                self.pets.broken_charm_key.clone(),
-                self.pets.summoned_key.clone(),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                self.inst.retire_entity(&slot, &mut self.pets);
+            // One charm at a time: charming a DIFFERENT entity retires the prior one, including a
+            // broken-charm entity never re-charmed — that one really is left behind. A summoned pet
+            // goes with it only while you are allowed one pet in all.
+            self.retire_charmed();
+            if self.one_pet() {
+                self.retire_succeeded();
             }
             self.pets.pet_target_key = None;
             self.pets.pet_target_display = None;
@@ -42,19 +37,39 @@ impl BuffsModule {
     pub(super) fn on_pet_claim(&mut self, ev: &Event) {
         let name = ev.str(Key::Name).unwrap_or_default().to_string();
         let key = id_key(&name);
-        let known = [
-            self.pets.charmed_key.as_deref(),
-            self.pets.summoned_key.as_deref(),
-            self.pets.broken_charm_key.as_deref(),
-        ]
-        .contains(&Some(key.as_str()));
-        if known {
+        // A pet you hold answering again is the same pet, unless the summon that made it was cast
+        // again: then it is the new one, the old one's buffs go with the old one (the succession
+        // below retires it by its spell) and the cast is answered.
+        if self.pets.is_summoned(&key) && !self.pets.made_again(&key) {
+            self.pets.note_claimed_again(&key, ev.ts());
             return;
         }
-        // Single-pet succession: claiming a DIFFERENT pet retires the prior pet(s), including a
-        // broken-charm entity never re-charmed.
+        let charmed = [
+            self.pets.charmed_key.as_deref(),
+            self.pets.broken_charm_key.as_deref(),
+        ];
+        if charmed.contains(&Some(key.as_str())) {
+            return;
+        }
+        // Succession, by the meter's own rule (`combat/world/succession.rs`): before Rulers of
+        // Kunark a DIFFERENT pet's claim is the only word that the prior one went, a broken-charm
+        // entity never re-charmed included. From it a claim says nothing about the pets beside it
+        // until you would hold more than your allowance, and nothing about a charm.
+        self.retire_succeeded();
+        if self.one_pet() {
+            self.retire_charmed();
+        }
+        self.pets.add_summoned(key, name, ev.ts());
+    }
+
+    /// You are allowed one pet in all at the line being folded.
+    fn one_pet(&self) -> bool {
+        self.pets.allowance.cap() <= 1
+    }
+
+    /// Retire the charmed entity and the one whose charm broke.
+    fn retire_charmed(&mut self) {
         for slot in [
-            self.pets.summoned_key.clone(),
             self.pets.charmed_key.clone(),
             self.pets.broken_charm_key.clone(),
         ]
@@ -63,8 +78,13 @@ impl BuffsModule {
         {
             self.inst.retire_entity(&slot, &mut self.pets);
         }
-        self.pets.summoned_key = Some(key);
-        self.pets.summoned_display = Some(name);
+    }
+
+    /// Retire the summoned pets a new one ends.
+    fn retire_succeeded(&mut self) {
+        for key in self.pets.ended_by_a_claim() {
+            self.inst.retire_entity(&key, &mut self.pets);
+        }
     }
 
     /// A charm break is a disposition change, not a retirement. The mob keeps its identity and every
@@ -109,7 +129,7 @@ impl BuffsModule {
     fn death_retires_entity(&self, ev: &Event, key: &str) -> bool {
         let killer_is_you =
             ev.bool(Key::BySelf) || id_key(ev.str(Key::Killer).unwrap_or_default()) == "you";
-        if self.pets.summoned_key.as_deref() == Some(key) {
+        if self.pets.is_summoned(key) {
             return !killer_is_you;
         }
         if self.pets.charmed_key.as_deref() == Some(key) {

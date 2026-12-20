@@ -7,16 +7,15 @@
   "override": {
     "steps": [
       {
-        "id": "a73cd414",
+        "id": "5a562995",
         "kind": "talk",
         "npc": "Gretta Mottle",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Muffin Crate"
         ],
         "say": "I will help bake muffins",
-        "text": "Talk to Gretta Mottle inside Irontoe's Eats (6am to 8pm) and say you will help bake muffins",
+        "text": "Say \"I will help bake muffins\" to Gretta Mottle",
         "zone": "Kaladim"
       },
       {
@@ -166,8 +165,8 @@
     "wikiFix": "Add a Bake step that names the muffins and the crate combine, and list the other-town delivery as its own line."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "0b486c04a37b",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "88539bc2501c",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

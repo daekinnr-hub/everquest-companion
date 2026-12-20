@@ -93,6 +93,8 @@ export type { LootDisposition, ItemStatBlock }
  *                 Its menu row says beta.
  *   - 'crawl' (owner, 2026-12-04): the DUNGEON CRAWL kill tracker, kills out of the count the crawl
  *                 needs (shared/crawlKills.ts). Its own spot; default off.
+ *   - 'motes' (Malkil, relayed by the owner, 2026-12-16): the MOTE CALCULATOR, what the next upgrade step takes
+ *                 (shared/moteCalc.ts), one calculator with the Loot tab's Motes section. Its own spot; default off.
  *   - 'quests' (owner, 2026-12-02, plan D30): the QUEST overlay — the open steps of the Quests tab's
  *                 plan as one flat list with their marks and Done boxes, written by the main window
  *                 to the storage both windows share (shared/quests/questOverlay.ts). Its own spot;
@@ -119,18 +121,13 @@ export type { LootDisposition, ItemStatBlock }
  * tests/overlayLayout.test.mts pins both halves.
  */
 // prettier-ignore
-export type OverlayKind = 'fight' | 'overall' | 'events' | 'heal-fight' | 'heal-overall' | 'toast' | 'buffs' | 'debuffs' | 'xp' | 'respawn' | 'alertBanner' | 'conCard' | 'mapPins' | 'skyQuests' | 'gaps' | 'swing' | 'meleeAccuracy' | 'statLine' | 'zoneLoot' | 'spellSet' | 'quests' | 'crawl'
+export type OverlayKind = 'fight' | 'overall' | 'events' | 'heal-fight' | 'heal-overall' | 'toast' | 'buffs' | 'debuffs' | 'xp' | 'respawn' | 'alertBanner' | 'conCard' | 'mapPins' | 'skyQuests' | 'gaps' | 'swing' | 'meleeAccuracy' | 'statLine' | 'zoneLoot' | 'spellSet' | 'quests' | 'crawl' | 'motes'
 // prettier-ignore
-export const OVERLAY_KINDS: OverlayKind[] = ['fight', 'overall', 'events', 'heal-fight', 'heal-overall', 'toast', 'buffs', 'debuffs', 'xp', 'respawn', 'mapPins', 'skyQuests', 'gaps', 'swing', 'meleeAccuracy', 'statLine', 'zoneLoot', 'spellSet', 'quests', 'crawl', 'alertBanner', 'conCard']
+export const OVERLAY_KINDS: OverlayKind[] = ['fight', 'overall', 'events', 'heal-fight', 'heal-overall', 'toast', 'buffs', 'debuffs', 'xp', 'respawn', 'mapPins', 'skyQuests', 'gaps', 'swing', 'meleeAccuracy', 'statLine', 'zoneLoot', 'spellSet', 'quests', 'crawl', 'motes', 'alertBanner', 'conCard']
 
 /** True for the two HEALING overlay kinds (they render HealMeter, not OverlayMeter). */
 export function isHealOverlayKind(kind: OverlayKind): boolean {
   return kind === 'heal-fight' || kind === 'heal-overall'
-}
-
-/** True for the kinds whose selector lists FIGHTS (the others list zone sessions). */
-export function isFightOverlayKind(kind: OverlayKind): boolean {
-  return kind === 'fight' || kind === 'heal-fight'
 }
 
 // The TIMER kinds' vocabulary (`TimerOverlayKind` / `isTimerOverlayKind` / `timerRowSurface`) is
@@ -331,6 +328,14 @@ export interface CharacterRef {
   logPath: string
   /** log file mtime (ms) — used as "last played" */
   lastPlayed?: number
+  /**
+   * The alias group's primary name, when this name is one of several of one character (Rulers of
+   * Kunark: one character per server; shared/characterAliases.ts). Per-character state and the
+   * game's settings files are the primary's. Absent: the name is its own primary.
+   */
+  primary?: string
+  /** Every name of that character, the primary included. Absent: the name alone. */
+  aliases?: string[]
 }
 
 /**
@@ -380,16 +385,6 @@ export interface EqConfigResult {
   config: EqConfig
 }
 
-/** A single parsed log line. */
-export interface LogLine {
-  /** epoch millis from the bracketed timestamp */
-  ts: number
-  /** the message text after the timestamp */
-  text: string
-  /** raw line as read from disk */
-  raw: string
-}
-
 /** A loot event detected in the log ("You have looted a X from <mob>'s corpse"). */
 export interface LootEvent {
   ts: number
@@ -400,15 +395,20 @@ export interface LootEvent {
   zone?: string
   /**
    * Auto-disposition (Tasks #40/#47) for looted-and-routed lines — currency/hoard/depot
-   * are kept (held), sold is gone, combined is net-zero (consumed into `created`). The
+   * are kept (held), sold is gone, collection went to the Collections book (a drop, never in the
+   * bags), combined is net-zero (consumed into `created`). The
    * ONE held-count rule lives in computeHeldCounts (features/posky/heldCounts.ts).
    * Undefined for ordinary kept loot.
    */
   disposition?: LootDisposition
   /** Stack size when the line names one (`2 Bone Chips`); undefined = 1 (Task #47). */
   count?: number
-  /** The upgraded item a 'combined' loot created (`… to create a <item> +N`). */
+  /** The upgraded item a 'combined' loot created (`… to create a <item> +N`), or the book's copy a 'collection'
+   *  loot merged into (`… and merged it in your collections to create a <item> +N`, 2026-12-08). */
   created?: string
+  /** `open`, `instance` or `raid`, and the time that place's zone line began it (engine `loot_place.rs`; shared/lootPlace.ts). */
+  place?: 'open' | 'instance' | 'raid'
+  stay?: number
 }
 
 // A completed NPC trade / quest turn-in: defined in ./turnInEvent (this file is at its line budget).
@@ -652,6 +652,23 @@ export interface ItemDropSource {
 }
 
 /**
+ * One merchant the ITEM PAGE says sells it (`|soldby`, main/itemSoldByParse.ts): a row of its
+ * `{{ItemWhereTable}}`, as the page writes it. No price is stated on the wiki.
+ */
+export interface ItemSoldBy {
+  /** the merchant's page (the vendor cell's link), else its words */
+  vendor: string
+  /** the zone as the page shows it (a piped link's label: `East Freeport`) */
+  zone?: string
+  /** the row's area note (`Bounty of the Earth`), when it has one */
+  area?: string
+  /** the position in /loc order (y, then x, the height when stated) */
+  loc?: { y: number; x: number; z?: number }
+  /** the page wrote the row as `{{ItemWhereRowVel}}`: a Velious-era row */
+  velious?: true
+}
+
+/**
  * One tradeskill recipe that CONSUMES this item as an ingredient (item page `|recipes`).
  * This is the answer for the large family of items whose stats block says QUEST ITEM but
  * which appear in no quest anywhere on the wiki: they are tradeskill components.
@@ -712,6 +729,12 @@ export interface ItemKnowledge {
    * token MEANS is decided in `shared/planner/era.ts`, never here.
    */
   eraTag?: string
+  /**
+   * Set when the item is NEW SINCE THE KUNARK LAUNCH for the penalty rule (main/itemLaunchClass.ts): its penalties
+   * grow with the upgrade tier where an older item's shrink (shared/itemUpgrade.ts PENALTIES). Stamped where the
+   * knowledge is served (itemLookup.ts), never stored in items.json.
+   */
+  penaltiesGrow?: true
   /** one-line freeform summary (from the wiki `notes` field), trimmed */
   summary?: string
   /** the raw stat/flag block text from the item page (LORE/NO DROP/slot/…) */
@@ -739,6 +762,20 @@ export interface ItemKnowledge {
   foraged?: string[]
   /** `|foraged` lines that name no zone, as prose (`Various`, `?`) */
   foragedNote?: string
+  /** the merchants the page says sell it (`|soldby`), in page order */
+  soldBy?: ItemSoldBy[]
+  /** the items this page says it replaces ("Replaces [[Pearly Sarnak Bangle]]."; main/itemReplacedParse.ts) */
+  replaces?: string[]
+  /**
+   * the items that replaced this one. Stored: what this page says ("Replaced by [[X]]"). Served by the lookup: that
+   * and every page that says it replaces this one (main/itemReplaced.ts), so the hover says it either way.
+   */
+  replacedBy?: string[]
+  /**
+   * the page's `|merchant_value`, in copper (main/itemMerchantValue.ts): what a merchant pays for one, as an editor
+   * typed it; 0 for `absolutely nothing`. Absent when the page gives none or nothing readable as coin.
+   */
+  merchantValue?: number
   /** the page files itself under `[[Category:Foraged]]` */
   foragedCategory?: boolean
   /** the page files itself under `[[Category:Tradeskill Ingredient]]` */
@@ -796,9 +833,6 @@ export interface ConsiderRow {
 
 /** consider module. Delta = the rows that changed (new cons + landed enrichment). */
 export type ConsiderSnap = ConsiderRow[]
-export interface ConsiderDelta {
-  upserted: ConsiderRow[]
-}
 
 // ----- Raid targets (bosses) -----
 
@@ -813,6 +847,42 @@ export interface RaidTarget {
   image?: string
   /** home zone / instance */
   zone?: string
+  /**
+   * Only a kill in `zone` (as the zone line printed it) defeats this target: another mob of the same
+   * name lives elsewhere (Venril Sathir, Karnor's Castle's epic-quest mob). A kill with no zone counts
+   * for nothing here, since it cannot be told apart.
+   */
+  onlyInZone?: boolean
+  /** the expansion the target belongs to; absent is Classic (the Raid Targets tab's era tabs) */
+  era?: RaidEra
+  /** its level as the owner's log cons it, when the wiki's page states another fight's (Venril Sathir) */
+  level?: string
+  /**
+   * The game's own raid list (`/outputfile achievements`, `<Expansion>: Raids`) names it otherwise than the
+   * log does (`Queen Velazu Di`Zok` for the log's `Queen Velazul Di`Zok`); the board reads both (raidListKills.ts).
+   */
+  listName?: string
+  /**
+   * A raid mini, not one of the raid's bosses: the Raid Targets board hides it until "Show mini bosses" is on (owner,
+   * 2026-12-15). Set by scrape-bosses.ts from its source (a zone page's mini-boss list, or the owner's word); absent
+   * is a boss. Never on a name the game's own raid list counts.
+   */
+  mini?: boolean
+  /** the voidling that opens its raid instance, as the owner's log proves it */
+  voidling?: RaidVoidling
+}
+
+/** The Raid Targets tab's eras. Absent on a target means `classic`. */
+export type RaidEra = 'classic' | 'kunark'
+
+/**
+ * Where a target's raid voidling stands: the zone as the log spells it, the `/loc` read beside the voidling's
+ * con (`/loc`'s own order: y, x, z), and where that was proven (the log line's timestamp). No loc = not proven.
+ */
+export interface RaidVoidling {
+  zone: string
+  loc?: [number, number, number]
+  source: string
 }
 
 export interface BossData {
@@ -825,13 +895,6 @@ export interface BossData {
 // Each built-in module has a Snap (full hydration state) and a Delta (the
 // increment applied by useModule). Kept here because preload + renderer both
 // need them and shared/types.ts is the one place all three layers import from.
-
-/** Payload of the generic `module:delta` push. */
-export interface ModuleDelta<Delta = unknown> {
-  moduleId: string
-  seq: number
-  delta: Delta
-}
 
 /** Payload of the generic `module:getSnapshot` reply. */
 export interface ModuleSnapshot<Snap = unknown> {
@@ -884,15 +947,9 @@ export const MODULE_WORLD_CHANGED = '*'
 
 /** loot module. Delta = loot rows appended since the last flush. */
 export type LootSnap = LootEvent[]
-export interface LootDelta {
-  appended: LootEvent[]
-}
 
 /** turnins module. Delta = turn-ins appended since the last flush. */
 export type TurnInSnap = TurnInEvent[]
-export interface TurnInDelta {
-  appended: TurnInEvent[]
-}
 
 // classUnlocks module (JOS-148). Defined in ./classUnlocks beside the record itself and the
 // argument for its shape, on the `kills.ts` precedent — this file is at its line budget.
@@ -900,7 +957,7 @@ export type { ClassUnlockDelta, ClassUnlockRecord, ClassUnlockSnap } from './cla
 
 // kills module. Snapshot = the map + its shape version; delta = the per-mob entries that
 // changed, each REPLACING its mob wholesale. Defined in ./kills beside the record itself.
-export type { KillsSnap, KillsDelta } from './kills'
+export type { KillsSnap } from './kills'
 
 /** leveling module: levels + AA gains + AA spends. */
 export interface LevelingSnap {
@@ -914,14 +971,6 @@ export interface LevelingSnap {
    *  archived segment older than the field. */
   aaList?: AaListRun | null
   /** Every name seen in `You activate X.`, AA or not; absent as `aaList` is. */
-  aaActivations?: AaActivation[]
-}
-export interface LevelingDelta {
-  levels: LevelEvent[]
-  aaGains: AAEvent[]
-  aaSpends: AASpendEvent[]
-  aaPotions: AAPotionEvent[]
-  aaList?: AaListRun | null
   aaActivations?: AaActivation[]
 }
 
@@ -950,9 +999,6 @@ export interface ItemTierRow {
 }
 /** kills-style map transport: full map to hydrate, changed rows as the delta. */
 export type ItemTiersSnap = Record<string, ItemTierRow>
-export interface ItemTiersDelta {
-  changed: ItemTiersSnap
-}
 
 // ----- Event feed / event-log overlay (Task #59) -----
 //
@@ -972,8 +1018,9 @@ export interface ItemTiersDelta {
 // hover rather than a fabricated one, and `page` is absent when no wiki page is known.
 
 /** `keep`: a merchant offered to buy an item the wiki data lacks, so keep it (owner ask, 2026-10-20;
- *  engine event_feed_offer.rs). */
-export type FeedEventKind = 'alert' | 'loot' | 'quest' | 'con' | 'keep'
+ *  engine event_feed_offer.rs). `voidling`: the player hailed one (owner ask, 2026-12-12; engine
+ *  event_feed_voidling.rs), shown only with a note (shared/voidlingHail.ts). */
+export type FeedEventKind = 'alert' | 'loot' | 'quest' | 'con' | 'keep' | 'voidling'
 
 /**
  * The consider context of a 'con' row (Task #63). Carried structurally instead of baked into
@@ -1024,13 +1071,12 @@ export interface FeedEvent {
   /** the mob's wiki pages exist but none has a picture (the Gaps tab's Images row): screenshot it.
    *  Never beside `unknown`, which wins (owner ask, 2026-10-20) */
   needsImage?: true
+  /** what a `voidling` row says; set by the overlay (shared/voidlingHail.ts), never by the engine */
+  voidlingNote?: 'ask' | 'saved'
 }
 
 /** eventFeed module. Delta = feed entries appended since the last flush. */
 export type FeedSnap = FeedEvent[]
-export interface FeedDelta {
-  appended: FeedEvent[]
-}
 
 /**
  * What the RENDERER may report into the feed over `feed:report` (main owns ids + the ring).

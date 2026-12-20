@@ -8,11 +8,12 @@
  *
  * HOW: node's own runner (`run()` from node:test, the spec reporter, one summary), with
  * `concurrency` processes at most, as before. Each pool is one generated wrapper module that
- * imports its files in turn; a file that throws while loading becomes a failing test named after
- * it, so nothing is lost silently (`--test-isolation=none` drops such a throw when the file had
- * already registered a test, which is why it is not used). The ISOLATED files run one process
- * each, exactly as before. Pools and isolated files start longest first, by the last run's
- * per-file times (TIMES_FILE); a file never timed starts first.
+ * imports its files in turn, the next one only once the last one's tests are done; a file that
+ * throws while loading becomes a failing test named after it, so nothing is lost silently
+ * (`--test-isolation=none` drops such a throw when the file had already registered a test, which is
+ * why it is not used). The ISOLATED files run one process each, exactly as before. Pools and
+ * isolated files start longest first, by the last run's per-file times (TIMES_FILE: an isolated
+ * file's tests; a pooled file's import and tests, timed in its pool); a file never timed starts first.
  *
  * WHICH FILES ARE ISOLATED: the ones whose source matches a rule in ISOLATION_RULES (each rule
  * names the shared-process hazard it guards), plus the files named in scripts/unit-isolated.txt
@@ -53,11 +54,12 @@ export const ISOLATION_RULES: readonly { name: string; re: RegExp; why: string }
 
 const LIST_FILE = 'scripts/unit-isolated.txt'
 /**
- * Pools: the suite with every pooled file in ONE process took 84 s, no longer than the OCR files'
- * long pole alone, so 4 pools
- * leave headroom for the suite to grow while loading each catalog only 4 times (2026-11-27).
+ * Pools: 6 (2026-12-14). With each pooled file timed truly in its pool, the 1,076 pooled files were
+ * 309 s of work: 4 pools of ~78 s each ran longer than the longest isolated file (`shotFontReader`,
+ * ~61 s), so they ended the run; 6 pools of ~52 s each sit under it. A pool's own start costs little
+ * (its first file 0.4 to 2.9 s), and a catalog parse is under 0.1 s, so more pools cost little more.
  */
-const POOLS = 4
+const POOLS = 6
 
 function namedIsolated(root: string): Map<string, string> {
   const named = new Map<string, string>()
@@ -128,19 +130,58 @@ export function deal(files: readonly string[], pools: number, times: Record<stri
   return bins.map((b) => b.files.sort())
 }
 
-function wrapper(root: string, files: readonly string[]): string {
+/**
+ * A pool's module: it imports its files one after another, and each file's tests finish before the
+ * next file is imported. Before 2026-12-14 the next imports ran while a test awaited, and were charged
+ * to it (`dataServerEngineLink` was recorded at 67.8 s for 0.05 s of tests), so the order and the pool
+ * cut ran on wrong numbers. Each file's own time, its import and its tests, goes to `timesPath` for the
+ * next run. The two root hooks only count the tests running: they never throw and add no test.
+ */
+function wrapper(root: string, files: readonly string[], timesPath: string): string {
   const lines = [
-    "import { test } from 'node:test'",
+    "import { afterEach, beforeEach, test } from 'node:test'",
+    "import { writeFileSync } from 'node:fs'",
     `const files = ${JSON.stringify(files.map((f) => [f, pathToFileURL(resolve(root, f)).href]))}`,
+    'let running = 0',
+    'let waiting = null',
+    'beforeEach(() => { running++ })',
+    // Never below 0: a test whose suite's `before` hook threw runs afterEach without beforeEach.
+    'afterEach(() => {',
+    '  running = Math.max(0, running - 1)',
+    '  if (running === 0 && waiting !== null) { const w = waiting; waiting = null; setImmediate(w) }',
+    '})',
+    // A queued test starts in the same turn of the event loop as the one before it ends, so no test
+    // running at a turn's end means the file's tests are done.
+    'const drained = () => new Promise((done) => { const check = () => { if (running === 0) done(); else waiting = check }; setImmediate(check) })',
+    // The event loop stays up until the last file is imported, as node's own harness keeps it up
+    // while tests are pending. Without it a test that waits only on an unref'd handle (the speech
+    // engine's worker) let the loop empty mid-pool, and node ended the pool's root there: the files
+    // not yet imported were lost (2026-12-14). The old wrapper's next import held the loop up.
+    'const alive = setInterval(() => {}, 2 ** 31 - 1)',
+    'const ms = {}',
     'for (const [name, url] of files) {',
+    '  const t0 = performance.now()',
     '  try {',
     '    await import(url)',
     '  } catch (err) {',
     '    test(name, () => { throw err })',
     '  }',
-    '}'
+    '  await drained()',
+    '  ms[name] = performance.now() - t0',
+    '}',
+    'clearInterval(alive)',
+    `try { writeFileSync(${JSON.stringify(timesPath)}, JSON.stringify(ms)) } catch { /* a hint only */ }`
   ]
   return lines.join('\n') + '\n'
+}
+
+/** A pool's own per-file times (ms by path), or none when the pool did not finish. */
+function poolTimes(path: string): [string, number][] {
+  try {
+    return Object.entries(JSON.parse(readFileSync(path, 'utf8')) as Record<string, number>)
+  } catch {
+    return []
+  }
 }
 
 function concurrencyArg(args: readonly string[]): number {
@@ -180,15 +221,24 @@ function main(): void {
 
   lowerPriority()
   const dir = mkdtempSync(join(tmpdir(), 'eqc-unit-pools-'))
-  process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
+  // Isolated files: the sum of their top-level tests (node's events). Pooled files: their pool's own
+  // time for each (import and tests), which replaces the events' sum.
+  const measured = new Map<string, number>()
+  const timesFiles: string[] = []
+  process.on('exit', () => {
+    for (const t of timesFiles) for (const [f, ms] of poolTimes(t)) measured.set(base(f), ms)
+    writeTimes(root, measured)
+    rmSync(dir, { recursive: true, force: true })
+  })
   const pooled = pools.map((p, i) => {
     const path = join(dir, `pool-${String(i + 1)}.mjs`)
-    writeFileSync(path, wrapper(root, p))
+    const times = join(dir, `pool-${String(i + 1)}.times.json`)
+    timesFiles.push(times)
+    writeFileSync(path, wrapper(root, p, times))
     return { f: path, ms: poolMs(p) }
   })
   const entries = [...pooled, ...isolated].sort((a, b) => b.ms - a.ms).map((e) => e.f)
 
-  const measured = new Map<string, number>()
   const stream = run({ files: entries, concurrency: concurrencyArg(args), cwd: root })
   const timed = (d: { nesting: number; file?: string; details: { duration_ms: number } }): void => {
     if (d.nesting !== 0 || !d.file) return
@@ -199,7 +249,6 @@ function main(): void {
   stream.on('test:summary', (d: { file?: string; success: boolean }) => {
     if (d.file === undefined && !d.success) process.exitCode = 1
   })
-  process.on('exit', () => writeTimes(root, measured))
   stream.pipe(new spec()).pipe(process.stdout)
 }
 

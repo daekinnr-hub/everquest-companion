@@ -134,16 +134,15 @@
         "text": "Tell Hanns Krieghor that Carson has a mole in the Highpass guards"
       },
       {
-        "id": "648e2ec8",
+        "id": "48e69406",
         "kind": "talk",
         "npc": "Zannsin Resdinet",
         "order": 4,
-        "part": "Walkthrough",
         "receives": [
           "letter"
         ],
         "say": "Hanns wants you to send some of your men to Prak in Highpass.",
-        "text": "Tell Zannsin Resdinet that Hanns wants men sent to Prak; receive a letter"
+        "text": "Say \"Hanns wants you to send some of your men to Prak in Highpass\" to Zannsin Resdinet"
       },
       {
         "gives": [
@@ -379,8 +378,8 @@
     "wikiFix": "Finish the sentence 'Returning the note results in a ...', name the zone for Guard Stald, and state who receives the badge and the cloak."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "d3429cd86d14",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "8dcf4f5090d9",
   "signals": [
     "factionWordNoGate"
   ],

@@ -87,11 +87,6 @@ function buildAliasIndex(): Map<string, MobIdentity> {
   return index
 }
 
-/** How many roster targets the roster spells more than one way (diagnostic / regression pin). */
-export function aliasedTargetCount(): number {
-  return new Set(identityByKey().values()).size
-}
-
 /**
  * THE BOUNDARY. Resolve any mob name — a log spelling, a roster spelling, a catalog spelling — to
  * the one identity the roster states, or to itself when the roster has never heard of it.

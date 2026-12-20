@@ -470,6 +470,30 @@ function withoutChest(r: Row): Row {
   return { ...r, details }
 }
 
+/** gaps_speaker.rs `is_emote_word`: a lowercase third-person verb or adverb (`sighs`, `suddenly`), never `ilis` or `his`. */
+const isEmoteWord = (w: string): boolean => /^[a-z]/.test(w) && w.length >= 3 && (w.endsWith('ly') || (w.endsWith('s') && !w.endsWith('is') && !w.endsWith('ss')))
+
+/**
+ * The NPC of a Mobs row named by an emote head a fold before 2026-12-08 took for its speaker
+ * (`Froham the Forgotten sighs heavily and`, from `... sighs heavily and says, '...'`): the words
+ * before its first emote word, as gaps_speaker.rs `emote_say_name` now reads the line. Undefined when
+ * the name is no such head; null when it is one with no name in it (the row goes). No name ends in ` and`.
+ */
+export function emoteHeadSpeaker(name: string): string | null | undefined {
+  if (!name.endsWith(' and')) return undefined
+  const words = name.slice(0, -' and'.length).split(' ')
+  const at = words.findIndex((w, i) => i > 0 && isEmoteWord(w))
+  const speaker = at > 0 ? words.slice(0, at).join(' ').trimEnd() : ''
+  return speaker === '' || /[.!?]/.test(speaker) ? null : speaker
+}
+
+/** A saved or archived row under its NPC's own name (`emoteHeadSpeaker`), so it joins that NPC's row; null drops it. */
+function withSpeakerName(r: Row): Row | null {
+  if (r.domain !== 'mob') return r
+  const speaker = emoteHeadSpeaker(r.name)
+  return speaker === undefined ? r : speaker === null ? null : { ...r, name: speaker }
+}
+
 /**
  * `older` then `newer`, a row on both sides added together; null when either is not a gaps state.
  * `join` says whether the two are one character's (the archive merge, the default) or two
@@ -478,7 +502,9 @@ function withoutChest(r: Row): Row {
 export function mergeGaps(older: unknown, newer: unknown, join: GapsJoin = 'oneCharacter'): Snap | null {
   if (!isSnap(older) || !isSnap(newer)) return null
   const out = new Map<string, Row>()
-  for (const r of [...older.rows, ...newer.rows].map(withoutChest)) {
+  for (const row of [...older.rows, ...newer.rows].map(withoutChest)) {
+    const r = withSpeakerName(row)
+    if (r === null) continue
     const k = `${r.domain}|${r.name.toLowerCase()}`
     const had = out.get(k)
     out.set(k, had === undefined ? { ...r } : mergeRow(had, r, join))

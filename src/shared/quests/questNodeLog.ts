@@ -2,6 +2,7 @@
 // question 14: each mark shows its source; a log-proven step can be unticked, the Sky tab's take-back
 // rule). Pure.
 
+import { andList } from '../andList'
 import type { QuestGraphNode, QuestNodeKind, QuestNodeWhy } from './questGraphTypes'
 import { nodeTickKeys, nodeTickOf } from './questProgressStore'
 import type { QuestLogFaction } from './types'
@@ -20,7 +21,7 @@ export interface QuestNodeLogLine {
 }
 
 /** Kinds no log line can prove: coin, talking, a free-text step. A kill is proved by its credit or its corpse's loot; a
- *  talk the log can tick (`questTalkTracked`) by the NPC's answer. */
+ *  talk the log can tick (`questTalkTracked`) by the NPC's answer, a hail step by the player's hails. */
 const UNTRACKED = new Set<QuestNodeKind>(['coin', 'talk', 'other'])
 
 function heldLine(n: Pick<QuestGraphNode, 'evidence' | 'have'>): QuestNodeLogLine {
@@ -33,11 +34,35 @@ function heldLine(n: Pick<QuestGraphNode, 'evidence' | 'have'>): QuestNodeLogLin
 }
 
 type LogNode = Pick<QuestGraphNode, 'kind' | 'item' | 'why' | 'evidence' | 'have' | 'state'> &
-  Partial<Pick<QuestGraphNode, 'npc' | 'say' | 'yields' | 'starts'>> & { faction?: string; standing?: string; text?: string }
+  Partial<Pick<QuestGraphNode, 'npc' | 'say' | 'yields' | 'starts' | 'hails' | 'end'>> & { faction?: string; standing?: string; text?: string }
 
 /** What an NPC said, cut to a line's length for the panel. */
 const REPLY_CAP = 90
 const shortReply = (s: string): string => (s.length <= REPLY_CAP ? s : s.slice(0, REPLY_CAP - 1).trimEnd() + '…')
+
+/** Names as words: "A", "A and B", "A, B and C". */
+
+/** A hail step's verb, as its line says it: "Hail X" hails, "Talk to X" talks to. */
+const hails = (n: LogNode): boolean => /^\s*(?:\([^)]*\)\s*)?hail\b/i.test(n.text ?? '')
+
+/** A hail step done (questTalk.ts "A HAIL STEP", owner 2026-12-08): whom the log shows hailed, and one NPC's answer. */
+function hailedLine(n: LogNode, talked: readonly string[]): QuestNodeLogLine {
+  const reply = talked.length === 1 && n.evidence?.reply !== undefined && n.evidence.reply !== '' ? `: ${talked[0] ?? ''} said "${shortReply(n.evidence.reply)}"` : ''
+  return { tone: 'ok', text: `${hails(n) ? 'Hailed' : 'Talked to'} ${andList(talked)}${reply} (seen in your log)`, ...(n.evidence?.ts ? { ts: n.evidence.ts } : {}) }
+}
+
+/** A hail step not done: whom to hail, or how many of them the log shows hailed so far ("1 of 2 hailed"). */
+function hailHint(n: LogNode, all: readonly string[]): QuestNodeLogLine {
+  const verb = hails(n) ? 'hail' : 'talk to'
+  const talked = n.evidence?.talked ?? []
+  if (talked.length === 0) return { tone: 'dim', text: `Ticks itself when you ${verb} ${andList(all)} in game (seen in your log); or tick it yourself` }
+  const left = all.filter((x) => !talked.includes(x))
+  return {
+    tone: 'dim',
+    text: `${String(talked.length)} of ${String(all.length)} ${hails(n) ? 'hailed' : 'talked to'}: ${andList(talked)} (seen in your log); still to ${verb} ${andList(left)}, or tick it yourself`,
+    ...(n.evidence?.ts ? { ts: n.evidence.ts } : {})
+  }
+}
 
 const BY_WHY: Record<QuestNodeWhy, (n: LogNode) => QuestNodeLogLine> = {
   tick: () => ({ tone: 'ok', text: 'Ticked by hand' }),
@@ -49,11 +74,14 @@ const BY_WHY: Record<QuestNodeWhy, (n: LogNode) => QuestNodeLogLine> = {
   }),
   read: (n) => ({ tone: 'ok', text: `Read: ${n.evidence?.item ?? 'the item'}'s text seen in your log`, ...(n.evidence?.ts ? { ts: n.evidence.ts } : {}) }),
   // a talk the NPC's answer shows (questTalk.ts, owner 2026-12-06)
-  talk: (n) => ({
-    tone: 'ok',
-    text: `Talked: ${n.evidence?.npc ?? 'the NPC'} said "${shortReply(n.evidence?.reply ?? '')}" (seen in your log)`,
-    ...(n.evidence?.ts ? { ts: n.evidence.ts } : {})
-  }),
+  talk: (n) =>
+    n.evidence?.talked !== undefined
+      ? hailedLine(n, n.evidence.talked)
+      : {
+          tone: 'ok',
+          text: `Talked: ${n.evidence?.npc ?? 'the NPC'} said "${shortReply(n.evidence?.reply ?? '')}" (seen in your log)`,
+          ...(n.evidence?.ts ? { ts: n.evidence.ts } : {})
+        },
   held: heldLine,
   standing: (n) =>
     n.evidence?.con !== undefined
@@ -82,7 +110,9 @@ const BY_WHY: Record<QuestNodeWhy, (n: LogNode) => QuestNodeLogLine> = {
       n.evidence?.npc === undefined
         ? `Done: you already have ${n.evidence?.item ?? 'what it drops'}`
         : `Done: you have ${n.evidence.item ?? 'its loot'}, which ${(n.evidence.count ?? 1) > 1 ? 'drop' : 'drops'} from ${n.evidence.npc}`
-  })
+  }),
+  // a trial's end step: the reward received after the reward before it (questState.ts `endVerdict`)
+  received: (n) => ({ tone: 'ok', text: `Received ${n.evidence?.item ?? n.end?.reward ?? 'the reward'} (seen in your log)`, ...(n.evidence?.ts ? { ts: n.evidence.ts } : {}) })
 }
 
 /**
@@ -122,10 +152,17 @@ function unmarkedLine(n: LogNode): QuestNodeLogLine {
   return markHint(n)
 }
 
+/** Why a held item does not mark its step after a Start over (owner 2026-12-18), the panel's and the hover's words. */
+export const QUEST_HELD_BEFORE_RESTART = "You started this quest over, so the one you already hold doesn't count: it ticks itself when your log shows you get another, or tick it yourself"
+
 /** A node the log has not marked, past the gates: what would mark it, or that nothing can. */
 function markHint(n: LogNode): QuestNodeLogLine {
+  if (n.evidence?.heldBeforeRestart === true) return { tone: 'dim', text: QUEST_HELD_BEFORE_RESTART }
   if (questNodeReads(n) !== undefined) return { tone: 'dim', text: "Ticks itself when your log shows the item's text: right-click it in game" }
+  // holding the reward is not enough (owner 2026-12-18): a second copy can be for a pet
+  if (n.end !== undefined) return { tone: 'dim', text: `Ticks itself when your log shows you receiving ${n.end.reward} (holding one is not enough); or tick it yourself` }
   if (n.kind === 'kill') return killHowLine(n)
+  if (n.kind === 'talk' && n.hails !== undefined && n.hails.length > 0) return hailHint(n, n.hails)
   if (questTalkTracked(n)) return { tone: 'dim', text: `Ticks itself when ${n.npc ?? 'the NPC'} answers you in game (seen in your log); or tick it yourself` }
   if (UNTRACKED.has(n.kind)) return { tone: 'dim', text: 'Not tracked from the log: tick it yourself' }
   return { tone: 'dim', text: 'Nothing yet' }
@@ -158,7 +195,7 @@ export interface QuestDoneBox {
  * so a click would write nothing). `ticks` is the stored progress; `full` is `ticksFull(progress)`.
  */
 export function questDoneBox(
-  n: Pick<QuestGraphNode, 'key' | 'kind' | 'state' | 'own' | 'qs' | 'lines' | 'alsoTicks' | 'tickWith'>,
+  n: Pick<QuestGraphNode, 'key' | 'kind' | 'state' | 'own' | 'qs' | 'lines' | 'alsoTicks' | 'notTicks' | 'tickWith'>,
   ticks: Readonly<Partial<Record<string, boolean>>>,
   o: { full: boolean; loading: boolean }
 ): QuestDoneBox | null {

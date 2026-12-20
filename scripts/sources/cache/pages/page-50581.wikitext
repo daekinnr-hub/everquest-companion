@@ -1,6 +1,6 @@
 = General Pet Info =
 
-All summoned pets are Warriors, and most have an additional class as well. The Warrior class grants all pets combat abilities from the Warrior class such as Block, Cleave, Parry, Dual Wield, Kick, etc. Any summoned pets not on this list (such as Druid pets and Magician Monster Summons) are exclusively Warriors.
+All summoned pets are Warriors, and most have an additional class as well. The Warrior class grants all pets combat abilities from the Warrior class such as Block, Cleave, Parry, Dual Wield, Kick, etc. Any summoned pets not on this list (such as Druid pets) are exclusively Warriors.
 {| class="wikitable"
 |+Multiclass Pets
 !Pet
@@ -46,20 +46,18 @@ All summoned pets are Warriors, and most have an additional class as well. The W
 
 === Pet Spell Upgrades ===
 
-Spell upgrades to pet spells improve the spell itself: lower mana cost, lower cast time, and each level provides 10% chance to not use a reagent.
+[[Spell Upgrade System|Spell upgrades]] to pet spells improve the spell itself: lower mana cost, lower cast time, and each level provides 10% chance to not use a reagent.
 
-Along with adjusting the spell itself, it also provides a boost to the pet summoned by the spell. Each increase in the spell's rank, increases the summoned pet's level by one. This increase maxes out once the summoned pet has the same level as the caster.
+Along with adjusting the spell itself, it also provides a boost to the pet summoned by the spell. Each increase in the spell's rank, increases the summoned pet's level by one. The level increase maxes out once the summoned pet has the same level as the caster.
 
-Each upgraded pet level will provide the following benefits:
+Each upgraded pet level increases the pet's base hit points and access to higher level spells if applicable. 
+
+Additionally, each spell level provides the following benefits:
 *+6% Hit Points
 *+10% base damage
 *+5 to skill points
 
-When a pet is summoned using a focus item, the pet summoned has higher base stats (more hit points, more damage per hit, etc). The bonuses from upgrading the spell levels are then applied on top of the focused pet's higher base stats.
-
-At least some of these bonuses apply even if the summoned pet has reached max level.  If your +9 mage pet summons a level 50 pet when you are level 50, and you upgrade it to +10 - you will still have a level 50 pet, but the pet's health will still increase even though the summoned pet is the same level; pet damage is dependent on level, so that will not increase the same way. Other benefits (lower mana cost, cast time, and reagent usage) still apply.
-
-How exactly the damage upgrade works alongside the new changes to pet weapon calculations needs to be tested (Oct 13th, 2026).
+These are applied to the base stats of the pet, and not limited by level.  If your +9 mage pet summons a level 50 pet when you are level 50, and you upgrade it to +10 - you will still have a level 50 pet, but the pet's health and damage will still increase even though the summoned pet is the same level.
 
 === Pet Related AAs ===
 * Companion's Discipline: Unlocks the /pet hold and /pet ghold commands.
@@ -201,6 +199,7 @@ When starting out, just give your pets the best ratio weapons you can find that 
 <li>{{:Dagger of Dropping}} - Weaken</li>
 <li>{{:Serrated Bone Dirk}} - Snare Dot</li>
 <li>{{:Dagas}} - Warrior Plane of Sky sword that gives very big AC and Hit Point boost and can be used in all pets' off-hand.</li>
+<li>{{:Rod of Annihilation}} - Highest ratio weapon in the game. The negative Intelligence and Mana get ''worse'' as they are upgraded. But they matter little to most pets. Summoner must be Int caster for most pets to use this.</li>
 </ul>
 
 <strong>Two handed weapons</strong>
@@ -228,7 +227,9 @@ It should be noted that the calculation for pet hit points is quite complicated.
 Essentially, every method of increasing your pets' hit points work together to make your pet stronger. There's no need to worry about whether Focus Items and Spell Upgrades stack (they do). There's no need to worry about whether or not to upgrade your Spell Rank - every increase will improve your pet, even if they're level capped.
 
 =Pet Details By Class=
-The following information is mostly complete for Everquest Legends' Classic Era. Rulers of Kunark pets will need to be added once the expansion releases.
+The following information is complete for Everquest Legends' Classic Era. Rulers of Kunark pets still need added.
+
+: '''Note:''' due to new AAs and the [[Spell Upgrade System]] used to access higher level pets, it isn't possible to get exact details for pets' base stats. All pet spells from Kunark and onward are close estimates based on in game data and the base stats are calculated by removing the various bonuses.
 
 == [[Beastlord]] Pets ==
 
@@ -313,9 +314,95 @@ The following information is mostly complete for Everquest Legends' Classic Era.
 |28
 | +14
 |69%
+|-
+| style="text-align:center;" |'''54'''
+|[[Spirit of Omakin Summon|Spirit of Omakin]]
+|41
+|???
+|???
+|28?
+| +???
+|???%
+|-
+| style="text-align:center;" |'''56'''
+|[[Spirit of Zehkes Summon|Spirit of Zehkes]]
+|43
+|???
+|???
+|28?
+| +???
+|???%
+|-
+| style="text-align:center;" |'''58'''
+|[[Spirit of Khurenz Summon|Spirit of Khurenz]]
+|45
+|???
+|???
+|28?
+| +???
+|???%
+|-
+| style="text-align:center;" |'''60'''
+|[[Spirit of Khati Sha Summon|Spirit of Khati Sha]]
+|47
+|???
+|???
+|28?
+| +???
+|???%
 |}
 ==== Reagents ====
 Beastlord pets do not have a reagent required to summon.
+
+== [[Cleric]] Pets ==
+
+{| class="eoTable2"
+! Character Level
+! Pet Spell
+! Pet Level
+! Pet HP
+! Damage
+! Delay
+! Bonus Damage
+! Dual Wield 
+|-
+| 54
+| [[Unswerving Hammer of Faith Summon|Unswerving Hammer of Faith]]
+| 41
+| 730
+| 21?
+| 28?
+| +23?
+| ??
+|-
+|}
+==== Reagents ====
+Cleric pets do not have a reagent required to summon.
+
+== [[Druid]] Pets ==
+
+{| class="eoTable2"
+! Character Level
+! Pet Spell
+! Pet Level
+! Pet HP
+! Damage
+! Delay
+! Bonus Damage
+! Dual Wield 
+|-
+| 55
+| [[Nature Walkers Behest Summon|Nature Walkers Behest]]
+| ??
+| ??
+| ??
+| ??
+| ??
+| ??
+|-
+|}
+==== Reagents ====
+Druid pets do not have a reagent required to summon.
 
 == [[Enchanter]] Pets ==
 
@@ -436,6 +523,15 @@ Beastlord pets do not have a reagent required to summon.
 | 28
 | +10
 | 65%
+|-
+| style="text-align:center;"|'''55'''
+| [[Zumaik's Animation Summon|Zumaik's Animation]]
+| 41 
+| ??
+| ??
+| 28?
+| +??
+| ??%
 |}
 ==== Reagents ====
 Enchanter pets all require [[Tiny Dagger|Tiny Daggers]] to summon.
@@ -771,6 +867,87 @@ Enchanter pets all require [[Tiny Dagger|Tiny Daggers]] to summon.
 |style="text-align: center;"|[[Greater Conjuration: Water Summon|Water]]
 |style="text-align: center;"|4410
 |}
+{| class="wikitable"
+|+Manifest Elements<br>(Level 50 Primal Elemental)
+!Character Level
+!Elemental
+!Hit Points
+!Damage
+!Delay
+!Bonus Damage
+!Dual Wield
+|-
+|style="text-align: center;"|50
+|style="text-align: center;"|[[Manifest Elements|Primal Elemental]]
+|style="text-align: center;"|7178
+|style="text-align: center;"| 31
+|style="text-align: center;"| 28
+|style="text-align: center;"| +17
+|style="text-align: center;"| 71%
+|}
+
+{| class="wikitable"
+|+Vocarate<br>(Level 45? Elementals)
+!Character Level
+!Elemental
+!Hit Points
+!Damage
+!Delay
+!Bonus Damage
+!Dual Wield
+|-
+|style="text-align: center;"|51
+|style="text-align: center;"|[[Vocarate: Earth Summon|Earth]]
+|style="text-align: center;"|???
+|style="text-align: center;" rowspan="4"| ???
+|style="text-align: center;" rowspan="4"| 28?
+|style="text-align: center;" rowspan="4"| +???
+|style="text-align: center;" rowspan="4"| ???%
+|-
+|style="text-align: center;"|52
+|style="text-align: center;"|[[Vocarate: Fire Summon|Fire]]
+|style="text-align: center;"|???
+|-
+|style="text-align: center;"|53
+|style="text-align: center;"|[[Vocarate: Air Summon|Air]]
+|style="text-align: center;"|???
+|-
+|style="text-align: center;"|54
+|style="text-align: center;"|[[Vocarate: Water Summon|Water]]
+|style="text-align: center;"|???
+|}
+
+{| class="wikitable"
+|+Greater Vocaration<br>(Level 48? Elementals)
+!Character Level
+!Elemental
+!Hit Points
+!Damage
+!Delay
+!Bonus Damage
+!Dual Wield
+|-
+|style="text-align: center;"|57
+|style="text-align: center;"|[[Greater Vocaration: Earth Summon|Earth]]
+|style="text-align: center;"|???
+|style="text-align: center;" rowspan="4"| ???
+|style="text-align: center;" rowspan="4"| 28?
+|style="text-align: center;" rowspan="4"| +???
+|style="text-align: center;" rowspan="4"| ???%
+|-
+|style="text-align: center;"|58
+|style="text-align: center;"|[[Greater Vocaration: Fire Summon|Fire]]
+|style="text-align: center;"|???
+|-
+|style="text-align: center;"|59
+|style="text-align: center;"|[[Greater Vocaration: Air Summon|Air]]
+|style="text-align: center;"|???
+|-
+|style="text-align: center;"|60
+|style="text-align: center;"|[[Greater Vocaration: Water Summon|Water]]
+|style="text-align: center;"|???
+|}
+
 
 ==== Reagents ====
 Magician pets all require a [[Malachite]] to summon.
@@ -1063,6 +1240,33 @@ The greater focus items ({{:Staff of Elemental Mastery: Water}}, {{:Staff of Ele
 | 28
 | +13
 | 68%
+|-
+| style="text-align:center;"|'''53'''
+| [[Minion of Shadows Summon|Minion of Shadows]]
+| 43
+| ??
+| ??
+| 28?
+| +??
+| ??%
+|-
+| style="text-align:center;"|'''56'''
+| [[Servant of Bones Summon|Servant of Bones]]
+| 44
+| ??
+| ??
+| 28?
+| +??
+| ??%
+|-
+| style="text-align:center;"|'''59'''
+| [[Emissary of Thule Summon|Emissary of Thule]]
+| 47
+| ??
+| ??
+| 28?
+| +??
+| ??%
 |}
 ==== Reagents ====
 Necromancer pets all require [[Bone Chips]] to summon.
@@ -1132,6 +1336,15 @@ When used with [[Invoke Death]], the focus provides +10 STR/STA/AGI, which grant
 | 28
 | +11
 | 55%
+|-
+| style="text-align:center;"|'''45'''
+| [[Spirit of the Howler Summon|Spirit of the Howler]]
+| 39
+| ???
+| ??
+| 28?
+| +??
+| ??%
 |}
 ==== Reagents ====
 Shaman pets do not require a reagent to summon.
@@ -1201,33 +1414,52 @@ These pets are identical to the [[Necromancer]] pets, Shadowknights just get the
 | 30
 | +0
 | 30%
+|-
+| style="text-align:center;"|'''52'''
+| [[Malignant Dead Summon|Malignant Dead]]
+| 33
+| 2281
+| 17
+| 29
+| +5
+| 49%
+|-
+| style="text-align:center;"|'''58'''
+| [[Cackling Bones Summon|Cackling Bones]]
+| 37
+| 2733
+| 19
+| 28
+| +9
+| 57%
 |}
 ==== Reagents ====
 Just like Necromancer pets, Shadow Knight pets all require [[Bone Chips]] to summon.
 
-== [[Druid]] Pets ==
-
-In current Everquest Legends, Druids can only Charm animals as pets, the details below are not relevant to the current state of the game.
+== [[Wizard]] Pets ==
 
 {| class="eoTable2"
-! Spell
-! Level
+! Character Level
+! Pet Spell
 ! Pet Level
-! Pet Class
-! ~HP
-! Max Hit
-! Kick/Bash Dmg
+! Pet HP
+! Damage
+! Delay
+! Bonus Damage
+! Dual Wield 
 |-
-| Nature Walkers Behest
-| 55
-| 23-28
-| Warrior
-| 200-300
-| 20-30
-| 30
+| 59
+| [[Flaming Sword of Xuzl Summon|Flaming Sword of Xuzl]]
+| ??
+| ??
+| ??
+| ??
+| ??
+| ??
 |-
 |}
-This pet is not very useful as a standard pet. Some Druids use it together with clicky [[Reclaim Energy]] items as a way to store mana. (It is a good guard pet in low level zones while afk) The above stats were collected from a live server and may be inaccurate if there were ever any updates pertaining to this pet.
+==== Reagents ====
+Wizard pets do not have a reagent required to summon.
 
 == Pet Commands ==
 

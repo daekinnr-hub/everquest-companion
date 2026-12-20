@@ -58,7 +58,9 @@ import {
 } from './overlayHotZone'
 import { clearHoverZones, setHoverZones, subscribeHoverTransitions } from './presence'
 import { getOverlayConfig } from './store'
-import { getOverlayWindow, overlaysParked, setOverlayIgnoreMouse } from './windows'
+import { getOverlayWindow, overlaysParked, overlayStripIdle, setOverlayIgnoreMouse } from './windows'
+import { getOverlayTextSize } from './storeOverlayTextSize'
+import { effectiveOverlayTextScale } from '../shared/overlayTextScale'
 import { OVERLAY_KINDS, type OverlayKind } from '../shared/types'
 
 /**
@@ -160,10 +162,13 @@ function zonesFor(kind: OverlayKind, w: BrowserWindow | null): ZoneRect[] {
     parked: overlaysParked()
   })
   if (!want || hiddenKinds.has(kind)) return []
+  // The alert banner's × column exists only while a line is on screen: an empty strip claims nothing.
+  if (hotZoneStyle(kind) === 'close' && overlayStripIdle(kind)) return []
   // The page's own zoom, so a CSS-px strip is a DIP strip — overlayHotZone.ts's `zoom` note.
   const bounds = w.getBounds()
   const zoom = w.webContents.getZoomFactor()
-  return [...overlayHotZones(kind, bounds, zoom), ...markZonesOn(kind, bounds, zoom)].map(toPhysical)
+  const textScale = effectiveOverlayTextScale(getOverlayTextSize(), getOverlayConfig(kind).textScale)
+  return [...overlayHotZones(kind, bounds, zoom, textScale), ...markZonesOn(kind, bounds, zoom)].map(toPhysical)
 }
 
 /**
@@ -236,7 +241,9 @@ const probe: HoverProbe | null = E2E
 export function overlayHoverNeeded(): boolean {
   return HOVER_KINDS.some((kind) => {
     const w = getOverlayWindow(kind)
-    return w !== null && !w.isDestroyed() && getOverlayConfig(kind).locked
+    if (w === null || w.isDestroyed() || !getOverlayConfig(kind).locked) return false
+    // The banner wants the watcher only while a line is on screen (its resting state is empty).
+    return hotZoneStyle(kind) !== 'close' || !overlayStripIdle(kind)
   })
 }
 

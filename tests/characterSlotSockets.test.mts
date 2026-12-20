@@ -199,3 +199,13 @@ test('of a pair of cells sharing one slot, only the FIRST carries the wishes —
   // Order is the sheet's, not the pair's label: whichever cell of a slot comes first wins.
   assert.deepEqual([...cellsShowingWishes([...cells].reverse())].filter((id) => id.startsWith('ear')), ['ear2'])
 })
+
+test('the +11 Amplification chip: after the four, only where the slot exists, saying the totals count it amplified (2026-12-12)', () => {
+  const at11 = socketChips({ tier: 11, sockets: [{ type: 'Proc', name: "Doll's Fang" }], amplification: "Wu's Fist of Mastery" })
+  const amp = at11.at(-1)
+  assert.deepEqual([amp?.type, amp?.state, amp?.label], ['Amplification', 'filled', "Amplification: Wu's Fist of Mastery"])
+  assert.match(amp?.hover ?? '', /totals count this item amplified\. Amplified: \+20% of the \+0 DMG/)
+  assert.equal(socketChips({ tier: 11, sockets: [] }).at(-1)?.state, 'open', 'a +11 with no row: open')
+  assert.equal(socketChips({ tier: 10, sockets: [] }).some((c) => c.type === 'Amplification'), false, 'no locked @+11 below it')
+  assert.deepEqual(unplacedExaltations(["Doll's Fang", "Wu's Fist of Mastery"], [{ name: "Doll's Fang" }], "Wu's Fist of Mastery"), [])
+})

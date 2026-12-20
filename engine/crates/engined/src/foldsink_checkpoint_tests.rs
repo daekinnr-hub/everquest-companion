@@ -35,30 +35,7 @@ const LOGS: [(&str, &str); 5] = [
 /// Cuts per log: the middle line end, plus the empty start and the whole file (the landing).
 const PARTS: usize = 2;
 
-/// Sets and hash maps write in their own order; sorted, two equal states read equal.
-fn canon(v: &Value) -> Value {
-    match v {
-        Value::Array(a) => {
-            let mut items: Vec<Value> = a.iter().map(canon).collect();
-            items.sort_by_cached_key(std::string::ToString::to_string);
-            Value::Array(items)
-        }
-        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), canon(v))).collect()),
-        _ => v.clone(),
-    }
-}
-
-/// A checkpoint body, part by part, canonical.
-fn parts(body: &[u8]) -> Vec<(String, Value)> {
-    body.split(|&b| b == b'\n')
-        .filter(|l| !l.is_empty())
-        .map(|l| {
-            let sp = l.iter().position(|&b| b == b' ').expect("an id");
-            let v: Value = serde_json::from_slice(&l[sp + 1..]).expect("a part's JSON");
-            (String::from_utf8_lossy(&l[..sp]).into_owned(), canon(&v))
-        })
-        .collect()
-}
+use fold::checkpoint::{canonical_parts as parts, parts_difference as state_difference};
 
 /// The fold's saved state, part by part, canonical.
 fn state(fold: &fold::Fold) -> Vec<(String, Value)> {
@@ -67,26 +44,12 @@ fn state(fold: &fold::Fold) -> Vec<(String, Value)> {
     parts(&body)
 }
 
-fn state_difference(a: &[(String, Value)], b: &[(String, Value)]) -> Option<String> {
-    for ((ia, va), (ib, vb)) in a.iter().zip(b) {
-        if ia != ib {
-            return Some(format!("part order {ia} vs {ib}"));
-        }
-        if let Some(d) = fold::first_difference(va, vb) {
-            return Some(format!("part {ia}: {d}"));
-        }
-    }
-    (a.len() != b.len()).then(|| "part count".to_owned())
-}
-
 fn cuts_of(bytes: &[u8]) -> Vec<usize> {
     let ends: Vec<usize> = (0..bytes.len())
         .filter(|&i| bytes[i] == b'\n')
         .map(|i| i + 1)
         .collect();
-    let mut cuts: Vec<usize> = (1..PARTS)
-        .map(|q| ends[ends.len() * q / PARTS])
-        .collect();
+    let mut cuts: Vec<usize> = (1..PARTS).map(|q| ends[ends.len() * q / PARTS]).collect();
     cuts.extend([0, *ends.last().expect("a line end")]);
     cuts.sort_unstable();
     cuts.dedup();
@@ -155,8 +118,9 @@ fn defines_for(probe: &fold::Fold) -> Vec<(&'static str, Value)> {
 
 /// The two persisted files: another character's bucket, and a stale one of each log's own, which
 /// the attach discards and the fold states again.
-fn seeded_profile() -> PathBuf {
-    let dir = super::scratch("checkpoint");
+/// `tag` names the folder: the tests run in parallel and must not share one.
+fn seeded_profile(tag: &str) -> PathBuf {
+    let dir = super::scratch(tag);
     let ledger = super::ledger_of(&[
         ("other_freeport", "a mob"),
         ("primitive_freeport", "a stale mob"),
@@ -194,6 +158,7 @@ fn law((name, character): (&str, &str), profile: &Path, failures: &mut Vec<Strin
             clock: &clock,
             attached_at_ms: 1_787_181_707_000,
             state_dir: Some(profile),
+            key: None,
         });
         for (family, payload) in defines {
             assert!(
@@ -283,7 +248,7 @@ fn item_rows(want: &Value) -> Vec<String> {
 
 #[test]
 fn a_production_sink_resumes_exactly_with_knowledge_defines_and_seeds() {
-    let profile = seeded_profile();
+    let profile = seeded_profile("checkpoint");
     let mut failures = Vec::new();
     for log in LOGS {
         let want = law(log, &profile, &mut failures);
@@ -303,5 +268,71 @@ fn a_production_sink_resumes_exactly_with_knowledge_defines_and_seeds() {
         }
     }
     let _ = std::fs::remove_dir_all(&profile);
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The engine's own path (`EventSink::checkpoint` / `restore`): the checkpoint carries only this
+/// log's buckets, and a restore takes every other source from the files as they are at the
+/// RESTORE (another character played between the two launches: a bucket changed, one added, one
+/// gone). Compared with a full read on the files as they are now, on everything served and on the
+/// whole state, every bucket included (plan E6).
+#[test]
+fn a_restore_takes_every_other_source_from_the_files_as_they_are_now() {
+    use crate::ingest::EventSink;
+    let then = seeded_profile("checkpoint-then");
+    let now = super::scratch("checkpoint-now");
+    let ledger = super::ledger_of(&[("third_freeport", "a mob"), ("other_freeport", "an orc")]);
+    std::fs::write(now.join("resist-ledger.json"), ledger).expect("the ledger is written");
+    let overlay = super::overlay_of(&["third_freeport", "primitive_freeport"]);
+    std::fs::write(now.join("message-overlay.json"), overlay).expect("the register is written");
+    let tz = eqlog::Tz::get("America/Los_Angeles").expect("a zone");
+    let clock = eqlog::Clock::new(tz);
+    let mut failures = Vec::new();
+    for (name, character) in &LOGS {
+        let bytes = std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../tests/fixtures")
+                .join(name),
+        )
+        .expect("a committed log");
+        let parser = eqlog::parser_for(character, tz);
+        let log_name = format!("eqlog_{character}_freeport.txt");
+        let sink_on = |profile: &Path| {
+            FoldSink::new(&SinkInputs {
+                log: Path::new(&log_name),
+                character: Some(character),
+                db: parser.spell_db(),
+                clock: &clock,
+                attached_at_ms: 1_787_181_707_000,
+                state_dir: Some(profile),
+                key: None,
+            })
+        };
+        let cut = cuts_of(&bytes)[1];
+        let mut saving = sink_on(&then);
+        let seq = feed(&mut saving.fold, &parser, 0, &bytes[..cut], 0);
+        let body = saving.checkpoint().expect("a stateDir").expect("a body");
+        let mut resumed = sink_on(&now);
+        resumed.restore(&body).expect("restored");
+        feed(&mut resumed.fold, &parser, cut as u64, &bytes[cut..], seq);
+        let mut full = sink_on(&now);
+        feed(&mut full.fold, &parser, 0, &bytes, 0);
+        if let Some(d) = fold::first_difference(&everything(&full.fold), &everything(&resumed.fold))
+        {
+            failures.push(format!("{name}: served: {d}"));
+        }
+        if let Some(d) = state_difference(&state(&full.fold), &state(&resumed.fold)) {
+            failures.push(format!("{name}: state: {d}"));
+        }
+        // The body held this log's buckets and no other.
+        let text = String::from_utf8_lossy(&body);
+        if text.contains("other_freeport") || text.contains("third_freeport") {
+            failures.push(format!(
+                "{name}: another source's bucket is in the checkpoint"
+            ));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&then);
+    let _ = std::fs::remove_dir_all(&now);
     assert!(failures.is_empty(), "{failures:#?}");
 }

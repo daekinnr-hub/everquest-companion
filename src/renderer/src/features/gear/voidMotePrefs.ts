@@ -13,11 +13,15 @@ import {
   MOTE_RULES,
   MOTE_TARGET_STATS,
   planByItem,
+  planUses,
   type MoteAdvice,
+  type MoteGate,
+  type MoteHand,
   type MoteOrder,
   type MotePlanStep,
   type MoteTarget,
-  type MoteWhy
+  type MoteWhy,
+  type PlanLine
 } from '../../../../shared/planner/voidMotes'
 import { classDisplayName } from '../../../../shared/spellLevels'
 import { ROLE_LABEL } from '../plan/planBlurb'
@@ -35,6 +39,13 @@ export interface VoidMotePrefs {
    * the tab's choices are one `localStorage` key (`useVoidMotePrefs`).
    */
   onHand: number
+  /** Void Fragments of the Beyond to spend, 0 to 3; absent until picked, when the inventory export's count stands */
+  beyond?: number
+}
+
+/** The void motes to spend: the picks, and for Fragments never picked what the export holds. */
+export function moteHand(p: Pick<VoidMotePrefs, 'onHand' | 'beyond'>, held: { beyond: number | null }): MoteHand {
+  return { touched: p.onHand, beyond: p.beyond ?? Math.min(MOTE_RULES.perWeek, held.beyond ?? 0) }
 }
 
 /** The picker's choices: none up to the most the game lets you hold. */
@@ -54,10 +65,12 @@ export const MOTE_TARGETS: readonly MoteTarget[] = [...PLAN_ROLES, ...MOTE_TARGE
 export function sanitizeMotePrefs(raw: unknown): VoidMotePrefs {
   if (typeof raw !== 'object' || raw === null) return DEFAULT_MOTE_PREFS
   const o = raw as Record<string, unknown>
+  const beyond = MOTES_ON_HAND.find((n) => n === o.beyond)
   return {
     target: MOTE_TARGETS.find((t) => t === o.target) ?? DEFAULT_MOTE_PREFS.target,
     order: MOTE_ORDERS.find((v) => v === o.order) ?? DEFAULT_MOTE_PREFS.order,
-    onHand: MOTES_ON_HAND.find((n) => n === o.onHand) ?? DEFAULT_MOTE_PREFS.onHand
+    onHand: MOTES_ON_HAND.find((n) => n === o.onHand) ?? DEFAULT_MOTE_PREFS.onHand,
+    ...(beyond === undefined ? {} : { beyond })
   }
 }
 
@@ -104,8 +117,12 @@ export function moteChangesText(advice: Pick<MoteAdvice, 'changes'>): string {
   return advice.changes.map((c) => one(c.key, c.from, c.to)).join(' · ')
 }
 
-/** `190 h`, `5.1 h`: the hours of play the mote saves. */
-export function moteHoursText(advice: Pick<MoteAdvice, 'hours'>): string {
+/** A +10 piece: no play but a Fragment takes it to +11, so its hours are an order, never a figure to show. */
+const onlyFragment = (gate: MoteGate | undefined): boolean => gate === 'cross' || gate === 'noFragment'
+
+/** `190 h`, `5.1 h`: the hours of play the mote saves; `no other way` from +10. */
+export function moteHoursText(advice: Pick<MoteAdvice, 'hours'> & { gate?: MoteGate }): string {
+  if (onlyFragment(advice.gate)) return 'no other way'
   return `${advice.hours >= 20 ? Math.round(advice.hours).toLocaleString('en-US') : String(advice.hours)} h`
 }
 
@@ -113,7 +130,8 @@ export function moteHoursText(advice: Pick<MoteAdvice, 'hours'>): string {
  * The hours cell's hover: what the tier costs, and which road would mostly pay for it. In item
  * experience, the unit the source hover uses: a dropped +4 copy is worth 16, so 128 is not 128 copies.
  */
-export function moteHoursTitle(advice: Pick<MoteAdvice, 'copies' | 'road'>): string {
+export function moteHoursTitle(advice: Pick<MoteAdvice, 'copies' | 'road'> & { gate?: MoteGate }): string {
+  if (onlyFragment(advice.gate)) return 'Nothing but a Void Fragment of the Beyond crosses to +11'
   const road = advice.road === 'copies' ? 'mostly by farming copies' : 'mostly by motes and fragments'
   return `Without a mote: ${advice.copies.toLocaleString('en-US')} item experience, ${road}`
 }
@@ -173,6 +191,8 @@ export function moteSourceTitle(supply: ItemSupply | undefined): string {
 /** Why a row is not a pick yet, or `''` when it may be one. */
 export function moteGateText(advice: Pick<MoteAdvice, 'gate' | 'gain'>): string {
   if (advice.gain <= 0) return 'No gain for your target'
+  if (advice.gate === 'cross') return 'One void mote fills half the +10 bar, then a Void Fragment of the Beyond crosses to +11'
+  if (advice.gate === 'noFragment') return '+11 takes a Void Fragment of the Beyond and one more void mote'
   if (advice.gate === 'early') return `Below +${String(MOTE_RULES.minTier)}: ordinary motes get it there`
   return advice.gate === 'rare' ? `Below +${String(MOTE_RULES.minTier)}, but copies barely exist` : ''
 }
@@ -187,7 +207,7 @@ export interface MoteEmptyState {
   hasRows: boolean
   inventoryReady: boolean
   hasDump: boolean
-  /** worn items below +10 the item data does not know (`moteUnranked`) */
+  /** worn items below +11 the item data does not know (`moteUnranked`) */
   unranked: number
   /** the in-game command that writes the dump */
   command: string
@@ -195,7 +215,7 @@ export interface MoteEmptyState {
 
 /**
  * Why there is no list: no dump is the command, never "you wear nothing" (the hover card's rule).
- * The item data comes first: without it no worn item finds its row, and that is not "all +10".
+ * The item data comes first: without it no worn item finds its row, and that is not "all +11".
  */
 export function moteEmptyText(s: MoteEmptyState): string {
   if (s.indexRefused) return 'This build cannot read the gear index it was served - it states a newer version.'
@@ -203,10 +223,10 @@ export function moteEmptyText(s: MoteEmptyState): string {
   if (!s.hasRows) return 'The item data could not be read, so nothing can be ranked.'
   if (!s.inventoryReady) return 'Reading your inventory…'
   if (!s.hasDump) return `No inventory dump for this character yet. Type ${s.command} in game.`
-  // An empty list with a dump proves only this much: nothing it could rank is below +10. It may be
-  // that everything is +10, or that nothing is worn at all, so neither is claimed.
-  if (s.unranked > 0) return 'Nothing to rank: every worn piece below +10 is missing from the item data.'
-  return 'Nothing to rank: no worn piece is below +10.'
+  // An empty list with a dump proves only this much: nothing it could rank is below +11. It may be
+  // that everything is +11, or that nothing is worn at all, so neither is claimed.
+  if (s.unranked > 0) return 'Nothing to rank: every worn piece below +11 is missing from the item data.'
+  return 'Nothing to rank: no worn piece is below +11.'
 }
 
 /** `Not ranked: Bracer of Hate +8 (not in the item data)`: the worn items the list leaves out; `''` for none. */
@@ -218,6 +238,13 @@ export function moteUnrankedText(hosts: readonly PlannerInventoryHost[]): string
 /** `2 motes`, `1 mote`. */
 const motesText = (n: number): string => `${String(n)} ${n === 1 ? 'mote' : 'motes'}`
 
+/** The same for a plan line, naming the Fragments: `2 motes, 1 a Fragment`, `2 Fragments`. */
+function lineMotes(p: PlanLine): string {
+  if (p.beyond === 0) return motesText(p.motes)
+  if (p.beyond === p.motes) return `${String(p.beyond)} ${p.beyond === 1 ? 'Fragment' : 'Fragments'}`
+  return `${motesText(p.motes)}, ${String(p.beyond)} a Fragment`
+}
+
 /**
  * `Indicolite Breastplate +9→+10 (1 mote) · Earring of Bashing +8→+10 (2 motes)`: the week's motes,
  * one item each, with the count said in words (Malkil, 2026-11-23, read the table's bare number as
@@ -225,7 +252,7 @@ const motesText = (n: number): string => `${String(n)} ${n === 1 ? 'mote' : 'mot
  */
 export function motePlanText(plan: readonly MotePlanStep[]): string {
   return planByItem(plan)
-    .map((p) => `${p.name} +${String(p.from)}→+${String(p.from + p.motes)} (${motesText(p.motes)})`)
+    .map((p) => `${p.name} +${String(p.from)}→+${String(p.to)} (${lineMotes(p)})`)
     .join(' · ')
 }
 
@@ -259,6 +286,7 @@ function copiesClause(supply: ItemSupply | undefined): string {
 function whyClause(why: MoteWhy, target: MoteTarget): string {
   const label = moteTargetLabel(target)
   const gain = moteGainText(why, target)
+  if (why.gate === 'cross') return `the biggest gain for ${label} of the +10 pieces left (${gain}), and only a Fragment crosses to +11`
   const hours = moteHoursText(why)
   let text: string
   if (why.ready <= 1) text = `the only item ready for one (${gain} ${label}, saves ${hours})`
@@ -274,24 +302,34 @@ function whyClause(why: MoteWhy, target: MoteTarget): string {
  * reasoning beneath the list"): one per planned item, then the motes held, if any. Built only from
  * what the plan recorded (`MoteWhy`). No plan, no lines: the line above already says to hold them.
  */
-export function motePlanReasons(plan: readonly MotePlanStep[], target: MoteTarget, motes: number = MOTE_RULES.perWeek): string[] {
+export function motePlanReasons(plan: readonly MotePlanStep[], target: MoteTarget, motes: number | MoteHand = MOTE_RULES.perWeek): string[] {
   if (plan.length === 0) return []
   const lines = planByItem(plan).map((p) => {
-    const again = p.motes > 1 ? ', and still first when weighed again a tier up' : ''
-    return `${motesText(p.motes)} on ${p.name}, +${String(p.from)} to +${String(p.from + p.motes)}: ${whyClause(p.why, target)}${again}; ${copiesClause(p.why.supply)}.`
+    // Copies buy none of +10 to +11, so where they come from is no reason there.
+    const copies = p.why.gate === 'cross' ? '' : `; ${copiesClause(p.why.supply)}`
+    const again = p.to - p.from > 1 ? ', and still first when weighed again a tier up' : ''
+    return `${lineMotes(p)} on ${p.name}, +${String(p.from)} to +${String(p.to)}: ${whyClause(p.why, target)}${again}${copies}.`
   })
-  const held = motes - plan.length
-  if (held > 0) lines.push(`Hold ${String(held)}: nothing else you wear is ready for one yet.`)
+  const held = heldAfter(plan, motes)
+  if (held.touched > 0) lines.push(`Hold ${String(held.touched)}: nothing else you wear is ready for one yet.`)
+  if (held.beyond > 0) lines.push(`Hold ${String(held.beyond)} ${held.beyond === 1 ? 'Fragment' : 'Fragments'} for +10 to +11.`)
   return lines
+}
+
+/** What the plan leaves on hand; a bare number is that many Potentials. */
+function heldAfter(plan: readonly MotePlanStep[], motes: number | MoteHand): MoteHand {
+  const used = planUses(plan)
+  const hand = typeof motes === 'number' ? { touched: motes, beyond: 0 } : motes
+  return { touched: hand.touched - used.touched, beyond: hand.beyond - used.beyond }
 }
 
 /**
  * The line above the list: where the week's motes go, and how many are left to hold. `motes` is
  * how many the player has on hand; with none there is nothing to plan, which is not "not ready".
  */
-export function motePlanLine(plan: readonly MotePlanStep[], motes: number = MOTE_RULES.perWeek): string {
-  if (motes <= 0) return 'No void motes to spend this week'
-  if (plan.length === 0) return `Nothing you wear is ready for a mote yet: hold them`
-  const held = motes - plan.length
+export function motePlanLine(plan: readonly MotePlanStep[], motes: number | MoteHand = MOTE_RULES.perWeek): string {
+  const left = heldAfter(plan, motes)
+  const held = left.touched + left.beyond
+  if (plan.length === 0) return held <= 0 ? 'No void motes to spend this week' : `Nothing you wear is ready for a mote yet: hold them`
   return `This week: ${motePlanText(plan)}${held > 0 ? ` · hold ${String(held)}` : ''}`
 }

@@ -2,7 +2,7 @@
  * The Overview widgets (docs/community/plans/2026-11-27-overview-widgets.md, Phases 1 and 2), as
  * WIRING only: the default page is the six cards it always had, Customize opens the checklist, a
  * card checked on mounts with engine data, Edit layout (handles, widths, a drag, Esc), added
- * widgets with their own settings (Add, Pin to Overview, Open Bazaar), and the layout survives a
+ * widgets with their own settings (Add, Pin to Overview, Open Auction House), and the layout survives a
  * relaunch. The values each card shows, and the layout maths, are pinned by
  * tests/overviewCards.test.mts and tests/overviewLayout.test.mts.
  *
@@ -193,7 +193,7 @@ async function typeInto(page: Page, sel: string, text: string): Promise<void> {
 /**
  * Customize's Add makes a widget and opens its settings; Save names it from its search; a Loot
  * search finds the motes the log looted (engine data reaches an added widget); Pin to Overview on
- * the Bazaar tab adds a widget from the tab's search; Open Bazaar opens the tab on the widget's
+ * the Auction House tab adds a widget from the tab's search; Open Auction House opens the tab on the widget's
  * search. Returns the added widgets, for the relaunch check.
  */
 export async function stepAddedWidgets(page: Page): Promise<{ id: string; text: string }[]> {
@@ -203,10 +203,10 @@ export async function stepAddedWidgets(page: Page): Promise<{ id: string; text: 
   await typeInto(page, '[data-testid="overview-bazaar-text"]', 'Velium')
   await page.click('[data-testid="overview-widget-save"]', { timeout: 15_000 })
   const bazaar = await settle(() => addedIds(page, 'bazaar'), (ids) => ids.length === 1, { timeoutMs: 10_000 })
-  if (!check('Customize\'s Add puts a Bazaar search widget on the page', bazaar.length === 1, bazaar.join(' · '))) return []
+  if (!check('Customize\'s Add puts an Auction House search widget on the page', bazaar.length === 1, bazaar.join(' · '))) return []
   const bid = bazaar[0]
   const title = await settle(() => textOf(page, `[data-testid="overview-widget-${bid}"]`), (t) => /velium/i.test(t), { timeoutMs: 10_000 })
-  check('…named from the search saved in its settings', /bazaar: velium/i.test(title), title.slice(0, 80))
+  check('…named from the search saved in its settings', /(auction house|trade chat): velium/i.test(title), title.slice(0, 80))
 
   await page.click('[data-testid="overview-customize"]', { timeout: 15_000 })
   await page.click('[data-testid="overview-add-loot"]', { timeout: 15_000 })
@@ -219,24 +219,25 @@ export async function stepAddedWidgets(page: Page): Promise<{ id: string; text: 
   const count = await settle(() => textOf(page, `[data-testid="overview-loot-count-${lid}"]`), (t) => /^3(?!\d)/.test(t), { timeoutMs: 15_000 })
   check('a Loot search widget counts the motes the log looted (engine data reaches it)', /^3(?!\d)/.test(count), count || 'absent')
 
-  // Pin to Overview: the Bazaar tab's own search, frozen into a second Bazaar widget.
+  // Pin to Overview: the Auction House tab's own search, frozen into a second widget.
   await page.click('[data-testid="nav-bazaar"]', { timeout: 15_000 })
   await typeInto(page, '[data-testid="bazaar-search"]', 'Rapier')
+  await page.click('[data-testid="bazaar-more"]', { timeout: 15_000 })
   await page.click('[data-testid="bazaar-pin-overview"]', { timeout: 15_000 })
   await page.click('[data-testid="nav-overview"]', { timeout: 15_000 })
   const pinned = await settle(() => addedIds(page, 'bazaar'), (ids) => ids.length === 2, { timeoutMs: 15_000 })
   const pid = pinned.find((id) => id !== bid) ?? ''
   const pinTitle = await settle(() => textOf(page, `[data-testid="overview-widget-${pid}"]`), (t) => /rapier/i.test(t), { timeoutMs: 10_000 })
-  check('Pin to Overview on the Bazaar tab adds a widget with the tab\'s search', /rapier/i.test(pinTitle), pinTitle.slice(0, 80) || pinned.join(' · '))
+  check('Pin to Overview on the Auction House tab adds a widget with the tab\'s search', /rapier/i.test(pinTitle), pinTitle.slice(0, 80) || pinned.join(' · '))
 
-  // Open Bazaar: the tab opens on the widget's search, not on a blank one.
+  // Open Auction House: the tab opens on the widget's search, not on a blank one.
   await page.click(`[data-testid="overview-open-bazaar-${bid}"]`, { timeout: 15_000 })
   const box = await settle(
     () => page.evaluate(() => (document.querySelector('[data-testid="bazaar-search"]') as HTMLInputElement | null)?.value ?? ''),
     (v) => v === 'Velium',
     { timeoutMs: 15_000 }
   )
-  check('Open Bazaar opens the tab on the widget\'s saved search', box === 'Velium', box || 'empty')
+  check('Open Auction House opens the tab on the widget\'s saved search', box === 'Velium', box || 'empty')
   await page.click('[data-testid="nav-overview"]', { timeout: 15_000 })
   await page.waitForSelector(GRID, { timeout: 20_000 })
   return [

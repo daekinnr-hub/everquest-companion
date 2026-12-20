@@ -21,10 +21,12 @@
 // quest is keyed by (the two steps would merge), an item no later step takes, and a step whose own node would be left
 // with nothing feeding on it (its first item untaken and no order edge).
 
+import type { QuestGraphNode } from './questGraphTypes'
 import { itemKey, type TEdge, type TNode } from './questTemplate'
+import type { QuestItemNeed } from './types'
 
 const lower = (s: string): string => s.toLowerCase()
-const several = (t: TNode): boolean => (t.yields?.length ?? 0) > 1
+const several = (t: { yields?: readonly string[] }): boolean => (t.yields?.length ?? 0) > 1
 
 /** `parent` takes `item` (×n) from `src`, a step yielding several items: noted on the edge, so split mode moves it. */
 export function noteYieldEdge(parent: TNode, src: TNode, item: string, n: number): void {
@@ -35,6 +37,69 @@ export function noteYieldEdge(parent: TNode, src: TNode, item: string, n: number
   const had = items.find((g) => lower(g.item) === lower(item))
   if (had === undefined) items.push({ item, count: n })
   else had.count = (had.count ?? 1) + n
+}
+
+/**
+ * How often a step yielding several items is run: ONE run yields every item, so the most runs any one item is asked
+ * for (the runs of the steps taking it summed: each edge's count times its step's need, as for any node), with the
+ * steps waiting on it as an order (no item) as one more such item; never the sum over steps taking different items
+ * (owner 2026-12-10, Shaman Epic Quest with the combine switch on: "Take Envy, Woe, and Marr's Promise to the Wandering
+ * Spirit" yields Shield of Falsehood and Sparkling Gem, one step took each, and the 1 + 2 = 3 tripled Envy, Woe, Marr's
+ * Promise and A Small Gem). An edge's item counts are not runs (one buy of "a Pick and two Dwarven Ales" yields both
+ * ales). A hand-in that gave an item back (questCameBack.ts) yields it beside its own: Crusader's Tests shows Hierophant
+ * Oxyn the Chunk of Tynnonium once, for his note and for the Chunk. `takes`: parent key -> the items that parent's edge
+ * takes (`TEdge.items`); `runs`: a parent edge's ask. Undefined for any other node yielding one item, or one reached
+ * through a planned quest's stand-in (questGraphStandIn.ts `parentsNeed` counts those).
+ */
+export function questYieldsNeed(
+  n: Pick<QuestGraphNode, 'key' | 'item' | 'gives' | 'yields' | 'parents' | 'mergedParents'>,
+  byKey: ReadonlyMap<string, Pick<QuestGraphNode, 'kids' | 'kidCounts' | 'need'>>,
+  takes: ReadonlyMap<string, readonly QuestItemNeed[]> | undefined,
+  runs: (parent: string) => number = (pk) => edgeRuns(n.key, byKey.get(pk))
+): number | undefined {
+  if (!yieldsApart(n, takes)) return undefined
+  // a step yielding one item: an edge naming none takes that one
+  const own = several(n) ? '' : lower(n.item ?? '')
+  const asked = new Map<string, number>()
+  for (const pk of n.parents) {
+    if (!byKey.has(pk)) return undefined
+    for (const item of takenItems(takes?.get(pk), own)) asked.set(item, (asked.get(item) ?? 0) + runs(pk))
+  }
+  return Math.max(0, ...asked.values())
+}
+
+/** A parent edge's ask: how many it takes times how often that parent is done. */
+export const edgeRuns = (key: string, p: Pick<QuestGraphNode, 'kids' | 'kidCounts' | 'need'> | undefined): number => (p === undefined ? 0 : (p.kidCounts[p.kids.indexOf(key)] ?? 1) * p.need)
+
+/** Its takers take different things from one run of it, and none came through a stand-in. */
+const yieldsApart = (n: Pick<QuestGraphNode, 'gives' | 'yields' | 'mergedParents'>, takes: ReadonlyMap<string, readonly QuestItemNeed[]> | undefined): boolean =>
+  (n.mergedParents?.length ?? 0) === 0 && (several(n) || gaveBack(n, takes))
+
+/** A later step takes an item this hand-in took and gave back. */
+function gaveBack(n: Pick<QuestGraphNode, 'gives'>, takes: ReadonlyMap<string, readonly QuestItemNeed[]> | undefined): boolean {
+  const gives = new Set((n.gives ?? []).map((g) => lower(g.item)))
+  return gives.size > 0 && [...(takes?.values() ?? [])].some((items) => items.some((g) => gives.has(lower(g.item))))
+}
+
+/** How many of each item a step yields its takers use up, each edge's count of it times that step's need; an item nobody
+ *  takes is asked as often as the step runs (`runs`). Undefined for a step yielding one item. */
+export function questYieldsAsked(
+  n: Pick<QuestGraphNode, 'yields' | 'parents'>,
+  byKey: ReadonlyMap<string, Pick<QuestGraphNode, 'need'>>,
+  takes: ReadonlyMap<string, readonly QuestItemNeed[]> | undefined,
+  runs: number
+): number[] | undefined {
+  if (n.yields === undefined || n.yields.length < 2 || takes === undefined) return undefined
+  return n.yields.map((y) => {
+    const asked = n.parents.reduce((sum, pk) => sum + (takes.get(pk) ?? []).filter((g) => lower(g.item) === lower(y)).reduce((a, g) => a + (g.count ?? 1), 0) * (byKey.get(pk)?.need ?? 1), 0)
+    return asked > 0 ? asked : runs
+  })
+}
+
+/** The items an edge takes, once each, lower-cased; an edge naming none counts as the one item `none`. */
+function takenItems(items: readonly QuestItemNeed[] | undefined, none: string): string[] {
+  const out = new Set((items ?? []).map((g) => lower(g.item)))
+  return out.size > 0 ? [...out] : [none]
 }
 
 interface ParentEdge {
@@ -63,7 +128,7 @@ function parentEdges(all: readonly TNode[]): Map<TNode, ParentEdge[]> {
 /** The items of `c` drawn apart in split mode (nothing for a step that stays one node). `keyed`: node keys steps hold. */
 export function itemsApart(c: TNode, ps: readonly ParentEdge[], keyed: ReadonlySet<string>): string[] {
   const ys = c.yields ?? []
-  if (!several(c) || c.stepId === undefined || c.key.startsWith('r:') || ps.length === 0) return []
+  if (!several(c) || c.kind === 'quest' || c.stepId === undefined || c.key.startsWith('r:') || ps.length === 0) return []
   const taken = new Set(ps.flatMap(({ e }) => (e.items ?? []).map((g) => lower(g.item))))
   const seen = new Set([lower(ys[0])])
   const out: string[] = []

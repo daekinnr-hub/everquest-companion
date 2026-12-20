@@ -35,3 +35,13 @@ export function kept<T>(slot: Kept<T>, key: readonly unknown[], compute: () => T
   slot.last = { key, value }
   return value
 }
+
+/**
+ * For a slot's `compute`: `next`, or the slot's last map when both say the same, so a key that moved
+ * without changing the answer does not move whatever is kept on the answer.
+ */
+export function sameEntries<V extends string | number>(slot: Kept<Record<string, V>>, next: Record<string, V>): Record<string, V> {
+  const was = slot.last?.value
+  const keys = Object.keys(next)
+  return was !== undefined && Object.keys(was).length === keys.length && keys.every((k) => was[k] === next[k]) ? was : next
+}

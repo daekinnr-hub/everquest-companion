@@ -1,7 +1,8 @@
 // macros/hotbars.ts — which macro buttons the game's hotbars point at, and what a send or a move
 // would make them fire. MEASURED (2026-11-20, owner's bar against the file): a hotbar button stores
 // `E<n>`, n = (page - 1) * 12 + (button - 1), 0 to 119, and no macro name, so it fires whatever sits
-// on that button. This only reads and warns; no hotbar section is ever written. Pure.
+// on that button. This only reads and warns; no hotbar section is ever written. Pure. What the
+// other kinds of hotbar button hold is decoded in hotbarEntries.ts.
 
 import { type GameChanges, gameChanges } from './buttons'
 import { type GroupAsk, placeGroup } from './groups'
@@ -10,9 +11,19 @@ import { findSet } from './sets'
 import { SECTION, slotKey } from './socials'
 import type { CharacterFileMacros, HotbarSlots, MacroLibrary } from './types'
 
-const HOT_SECTION = /^hotbuttons\d*$/i
-/** `Page10Button4=E13,@-1,...`. Other kinds of hotbar button do not start with E and a number. */
-const HOT_KEY = /^Page\d+Button\d+=E(\d+)\s*(?:,.*)?$/i
+/** `[HotButtons]` is bar 1, `[HotButtons2]` bar 2, and so on. */
+const HOT_SECTION = /^hotbuttons(\d*)$/i
+const HOT_LINE = /^Page(\d+)Button(\d+)=(.*)$/i
+/** `E13,@-1,...`: a macro button, or from 120 up an AA (hotbarEntries.ts). */
+const E_VALUE = /^E(\d+)\s*(?:,.*)?$/i
+
+/** One `PageNButtonM=` line of a `[HotButtons*]` section, its value as the file has it. */
+export interface HotbarLine {
+  bar: number
+  page: number
+  button: number
+  value: string
+}
 
 /** The macro button an `E<n>` names, or null for a value that is something else (120 and up). */
 export function hotbarSlot(n: number): string | null {
@@ -20,18 +31,35 @@ export function hotbarSlot(n: number): string | null {
   return slotKey(Math.floor(n / BUTTONS_PER_PAGE) + 1, (n % BUTTONS_PER_PAGE) + 1)
 }
 
-/** How many hotbar buttons point at each `page:button`, from the `[HotButtons*]` sections only. */
-export function parseHotbarSlots(iniText: string): HotbarSlots {
-  const out: HotbarSlots = {}
-  let inHotbar = false
+/** The bar a section header names: `HotButtons` 1, `HotButtons2` 2; null for any other section. */
+function barOf(section: string): number | null {
+  const m = HOT_SECTION.exec(section.trim())
+  if (m === null) return null
+  return m[1] === '' ? 1 : Number(m[1])
+}
+
+/** Every button line of the `[HotButtons*]` sections, in file order. Read only: nothing writes them. */
+export function parseHotbarLines(iniText: string): HotbarLine[] {
+  const out: HotbarLine[] = []
+  let bar: number | null = null
   for (const raw of iniText.split(/\r?\n/)) {
     const line = raw.trim()
     const section = SECTION.exec(line)
     if (section) {
-      inHotbar = HOT_SECTION.test(section[1].trim())
+      bar = barOf(section[1])
       continue
     }
-    const m = inHotbar ? HOT_KEY.exec(line) : null
+    const m = bar === null ? null : HOT_LINE.exec(line)
+    if (m !== null && bar !== null) out.push({ bar, page: Number(m[1]), button: Number(m[2]), value: m[3] })
+  }
+  return out
+}
+
+/** How many hotbar buttons point at each `page:button`, from the `[HotButtons*]` sections only. */
+export function parseHotbarSlots(iniText: string): HotbarSlots {
+  const out: HotbarSlots = {}
+  for (const line of parseHotbarLines(iniText)) {
+    const m = E_VALUE.exec(line.value)
     const slot = m === null ? null : hotbarSlot(Number(m[1]))
     if (slot !== null) out[slot] = (slot in out ? out[slot] : 0) + 1
   }

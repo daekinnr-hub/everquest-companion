@@ -216,3 +216,8 @@ test("the Suggested pane's compare: the file saved into, closest first and overw
   assert.deepEqual(choices[1].spells, ['A', 'X', 'Y'])
   assert.deepEqual(overwriteChoices(choices).map((c) => c.draftKey), ['new:1', 'slot:1'], 'only the file saved into can be overwritten')
 })
+
+test('closestSets folds a numbered spell by its spell-aware key: Cannibalize II vs IV is one apart', () => {
+  const r = closestSets([{ key: 'a', name: 'x', spells: ['Cannibalize II'] }], ['Cannibalize IV'])
+  assert.equal(r[0].apart, 1)
+})

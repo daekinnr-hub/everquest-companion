@@ -65,7 +65,13 @@ function config(...parts: string[]): string {
 
 const builderYml = config('electron-builder.yml')
 const packageJson = config('package.json')
-const workflow = config('.github', 'workflows', 'build.yml')
+/** The fork's one packaging workflow: the job that builds and publishes every installer. */
+const releaseWorkflow = config('.github', 'workflows', 'community-release.yml')
+
+/** The `- name:` steps of the release workflow, each step's text after its `- name: `. */
+function releaseSteps(): string[] {
+  return releaseWorkflow.split(/^ {6}- name: /m).slice(1)
+}
 
 /** The version `release/<version>/` is named after. Read rather than hardcoded: CI stamps it from
  *  the tag, so a literal here would only ever be right on a dev machine. */
@@ -229,8 +235,7 @@ test('THE HOOK DOES NOTHING without the AZURE_* values, so a local build stays u
 })
 
 test('THE RELEASE WORKFLOW hands the secrets to the build alone, then checks what it signed', () => {
-  const release = config('.github', 'workflows', 'community-release.yml')
-  const steps = release.split(/^ {6}- name: /m).slice(1)
+  const steps = releaseSteps()
   const stepNamed = (prefix: string): string => {
     const found = steps.filter((step) => step.startsWith(prefix))
     assert.equal(found.length, 1, `community-release.yml needs exactly one step named "${prefix}…"`)
@@ -304,13 +309,20 @@ test('ROUND TRIP: the resolver finds the engine in a real dist:dir output', (t) 
   )
 })
 
-test('both CI jobs that PACKAGE build the engine first', () => {
-  // The tag job is the one that ships; the main-push job uploads the installer people test, and an
-  // artifact missing the engine would verify a build nobody releases. Neither is the `engine` job,
-  // which builds DEBUG for `cargo test`.
+test('the release workflow builds the engine BEFORE it packages the installer', () => {
+  // community-release.yml packages with `npx electron-builder` directly, not through `dist`, so
+  // the test above does not cover it: its own step must build the release engine first, or the
+  // installer ships without engined.exe and electron-builder only warns.
+  const steps = releaseSteps()
+  const engine = steps.findIndex((step) => step.startsWith('Build the engine (release)\n'))
+  const installer = steps.findIndex((step) => step.startsWith('Build the installer'))
   assert.equal(
-    (workflow.match(/^ {6}- name: Build the engine \(release\)$/gm) ?? []).length,
-    2,
-    'the build job and the release job each need their own release engine build'
+    steps.filter((step) => step.startsWith('Build the engine (release)\n')).length,
+    1,
+    'the release job needs exactly one release engine build'
   )
+  assert.match(steps[engine], /npm run build:engine/)
+  assert.ok(installer >= 0, 'community-release.yml needs its "Build the installer" step')
+  assert.match(steps[installer], /electron-builder/)
+  assert.ok(engine < installer, 'the engine is built BEFORE electron-builder copies it')
 })

@@ -151,14 +151,14 @@ test('an existing page\'s merchant row copies only what to add to it: no new pag
 
 // Requirement 2026-10-23 (gaps-tab, "EDIT values"): a correction is used by Copy. On a merchant row
 // whose page exists, Copy gives only what to add, and the fields the catalog says the page states
-// (or never reads: race, zone) had no line for the edit to fill.
+// (or never reads: race, zone) had no line for the edit to fill. A playable race is written linked, as the wiki does (2026-12-06).
 test("an existing page's add text carries every field the player edited, whatever the catalog says the page has", () => {
   const base = { domain: 'merchant', name: 'Klok Nylsi', kinds: ['bought'], count: 3, first: '', last: '', details: { samples: [], cons: { entries: [{ name: 'L20 amiable', n: 1 }], distinct: 1 } } } as GapRow
   const [r] = withGapEdits([base], { 'merchant:Klok Nylsi': { fields: { race: 'Troll', zone: 'Grobb', level: '22', class: '[[Merchant]]' } } })
   const seen = { isMob: () => true, pageStates: () => ({ level: true, location: false, image: true }) }
   const text = applyEditText(wikiPageText(r, [], {}, seen), r)
   assert.ok(text.startsWith('Add to the existing page (Klok Nylsi)'), text)
-  for (const [key, value] of [['race', 'Troll'], ['zone', 'Grobb'], ['level', '22'], ['class', '[[Merchant]]']]) {
+  for (const [key, value] of [['race', '[[Troll]]'], ['zone', 'Grobb'], ['level', '22'], ['class', '[[Merchant]]']]) {
     assert.equal(text.split('\n').filter((l) => l === `| ${key.padEnd(17)} = ${value}`).length, 1, `${key}: ${text}`)
   }
   // Fields the page lacks still sit above its item list.

@@ -329,8 +329,8 @@
     "wikiFix": "Add the Large Empty Crate and Heretic's Report hand-ins as their own checklist lines, and state what the Note from Eichvul is used for."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "e208b56d6e0f",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "47f04bc7b1ed",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

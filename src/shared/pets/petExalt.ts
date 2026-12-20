@@ -1,6 +1,6 @@
 // pets/petExalt.ts: the Pets tab's Exaltations section: each pet item's sockets, what sits in them
-// where the app can know it, and the exaltations (gems) the character owns, with where each is.
-// The advice over them is petExaltAdvice.ts; the gems to go get, petExaltWish.ts.
+// where the app can know it, and the exaltations (exaltations) the character owns, with where each is.
+// The advice over them is petExaltAdvice.ts; the exaltations to go get, petExaltWish.ts.
 //
 // GAME FACTS (the owner's tests and item windows, 2026-12-04):
 // - An item's proc lives in its Proc Exaltation socket and is itself an item: "Fangol (Exaltation)",
@@ -9,12 +9,12 @@
 //   Exaltation "Razing Sword of Skarlon"; Sode of Empowerment +6 shows "Click Exaltation: Refugee
 //   Shroud" and "3 empty slots".
 // - Sockets open with the item's +N (itemStats EXALTATION_SLOT_TYPES, wiki "Exaltations"): Focus +1,
-//   Click +2, Worn +3, Proc +4. From then on an item's own effect sits in its socket as a gem: the
-//   owner's dump has Razing Sword of Skarlon +3 holding its own gem in Worn and Eye of Innoruuk +7
+//   Click +2, Worn +3, Proc +4. From then on an item's own effect sits in its socket as an exaltation: the
+//   owner's dump has Razing Sword of Skarlon +3 holding its own exaltation in Worn and Eye of Innoruuk +7
 //   its own in Click. Below that +N the effect is built in and cannot be swapped.
-// - What sits in each socket of the PLAYER's copies is in `/outputfile inventory`: a gem row under
+// - What sits in each socket of the PLAYER's copies is in `/outputfile inventory`: an exaltation row under
 //   its host, `<host location>-Slot7..10` (7 Focus, 8 Click, 9 Worn, 10 Proc), an Empty row when the
-//   socket is empty (carryAll drops Empty rows, so no gem row means empty). `/pet inventory check`
+//   socket is empty (carryAll drops Empty rows, so no exaltation row means empty). `/pet inventory check`
 //   prints only names and +N, so the pet's sockets are unknown until a bag readout or a note by hand
 //   records them (petSockets.ts; the pet's copies carry that record as `cand.sockets`).
 // - Procs need the pet's level. Pet stats count except CHA (petScore.ts). NOT VERIFIED: whether worn,
@@ -46,30 +46,30 @@ export function socketOpensAt(kind: PetSocketKind): number {
   return EXALTATION_SLOT_TYPES.find((s) => s.type === kind)?.unlocksAt ?? 4
 }
 
-/** The donor's effect for one socket kind: a gem gives the line of the socket it sits in. */
-export function gemEffect(row: GearRow | undefined, kind: PetSocketKind): GearEffect | null {
+/** The donor's effect for one socket kind: an exaltation gives the line of the socket it sits in. */
+export function exaltationEffect(row: GearRow | undefined, kind: PetSocketKind): GearEffect | null {
   const want = kind.toLowerCase()
   return row?.effects.find((e) => socketTypeOf(e.kind) === want) ?? null
 }
 
 const rowOf = (name: string, byKey: ReadonlyMap<string, GearRow>): GearRow | undefined => byKey.get(itemBaseName(parseItemName(name).base).toLowerCase())
 
-// ---- the gems you own ------------------------------------------------------------------------
+// ---- the exaltations you own ------------------------------------------------------------------------
 
-/** The item a socketed gem sits in. */
-export interface GemHost {
+/** The item a socketed exaltation sits in. */
+export interface ExaltationHost {
   location: string
   /** the host's dump line: two cells can share a location token (`Ear`, `Any Slot`) */
   line: number
   item: string
   kind: PetSocketKind
-  /** the host is gear you wear now: moving the gem takes it off you */
+  /** the host is gear you wear now: moving the exaltation takes it off you */
   worn: boolean
 }
 
 /** One physical exaltation in the character's own storage. */
-export interface OwnedGem {
-  /** unique per copy (`gem:<dump line>`) */
+export interface OwnedPetExaltation {
+  /** unique per copy (`exaltation:<dump line>`) */
   id: string
   /** the donor item's name ("Earthen Blade") */
   name: string
@@ -77,7 +77,7 @@ export interface OwnedGem {
   /** where it is, in words */
   where: string
   /** null when loose: a bag, the bank, Exaltations storage */
-  host: GemHost | null
+  host: ExaltationHost | null
 }
 
 const BAG_ROW = /^(General |Bank|SharedBank)(\d+)-Slot(\d+)$/
@@ -85,40 +85,46 @@ const BAG_WORD: Readonly<Record<string, string>> = { 'General ': 'Bag', Bank: 'B
 /** The lanes that are the character's own storage (petPlan's storage lanes). */
 const OWN_LANES = new Set(['worn', 'bags', 'bank', 'keyring'])
 
-/** The item a gem sits in (petProcs `socketSeats`: a bag is no host), or null when it is loose. */
-function gemHost(seat: SocketSeat | null): GemHost | null {
+/** The item an exaltation sits in (petProcs `socketSeats`: a bag is no host), or null when it is loose. */
+function exaltationHost(seat: SocketSeat | null): ExaltationHost | null {
   const kind = seat ? KIND_OF_INDEX.get(seat.index) : undefined
   if (seat === null || kind === undefined) return null
   return { location: seat.location, line: seat.host.line, item: seat.host.name, kind, worn: seat.host.lane === 'worn' }
 }
 
-function gemWhere(c: CarryRow, host: GemHost | null): string {
+function exaltationWhere(c: CarryRow, host: ExaltationHost | null): string {
   if (host) return `${placeText({ location: host.location, lane: c.lane })}, ${host.kind.toLowerCase()} socket of ${host.item}`
   const bag = BAG_ROW.exec(c.location)
   return bag ? `${BAG_WORD[bag[1]]} ${bag[2]}, slot ${bag[3]}` : placeText(c)
 }
 
 /** Every `(Exaltation)` copy in the character's own storage, socketed or loose. */
-export function ownedGems(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): OwnedGem[] {
+export function ownedPetExaltations(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): OwnedPetExaltation[] {
   const seatOf = socketSeats(carry, byKey)
-  const out: OwnedGem[] = []
+  const out: OwnedPetExaltation[] = []
   for (const c of carry) {
     const p = parseItemName(c.name)
     if (!p.exaltation || !OWN_LANES.has(c.lane)) continue
-    const host = gemHost(seatOf(c))
-    out.push({ id: `gem:${String(c.line)}`, name: p.base, row: rowOf(c.name, byKey), where: gemWhere(c, host), host })
+    const host = exaltationHost(seatOf(c))
+    out.push({ id: `gem:${String(c.line)}`, name: p.base, row: rowOf(c.name, byKey), where: exaltationWhere(c, host), host })
   }
   return out
+}
+
+/** The exaltations not in force on you: loose, or socketed in gear you do not wear (the pet's wanted
+ *  focus spends only these, pets/petWanted.ts). */
+export function exaltationsOffYou(exaltations: readonly OwnedPetExaltation[]): OwnedPetExaltation[] {
+  return exaltations.filter((g) => g.host?.worn !== true)
 }
 
 // ---- each pet item's sockets -------------------------------------------------------------------
 
 export type SocketContent =
-  | { state: 'gem'; gem: OwnedGem }
+  | { state: 'exaltation'; exaltation: OwnedPetExaltation }
   | { state: 'empty' }
-  /** the pet's copy (its check names no gems), or a key ring copy (the dump lists no sockets there) */
+  /** the pet's copy (its check names no exaltations), or a key ring copy (the dump lists no sockets there) */
   | { state: 'unknown' }
-  /** the pet's copy, as a bag readout or a note by hand recorded it (`gem` null: empty) */
+  /** the pet's copy, as a bag readout or a note by hand recorded it (`exaltation` null: empty) */
   | ({ state: 'noted' } & NotedSocket)
   /** the item's +N is below the socket's: its own effect, if any, is built in */
   | { state: 'closed'; opensAt: number }
@@ -142,21 +148,21 @@ export interface PetExaltItem {
   known: boolean
 }
 
-function socketOf(kind: PetSocketKind, tier: number, here: readonly OwnedGem[] | null, cand: PetCandidate): PetSocket {
-  const own = gemEffect(cand.row, kind)
+function socketOf(kind: PetSocketKind, tier: number, here: readonly OwnedPetExaltation[] | null, cand: PetCandidate): PetSocket {
+  const own = exaltationEffect(cand.row, kind)
   const opensAt = socketOpensAt(kind)
   if (tier < opensAt) return { kind, content: { state: 'closed', opensAt }, own }
   const noted = cand.onPet ? cand.sockets?.noted[kind] : undefined
   if (here === null) return { kind, content: noted ? { state: 'noted', ...noted } : { state: 'unknown' }, own }
   const g = here.find((x) => x.host?.kind === kind)
-  return { kind, content: g ? { state: 'gem', gem: g } : { state: 'empty' }, own }
+  return { kind, content: g ? { state: 'exaltation', exaltation: g } : { state: 'empty' }, own }
 }
 
 /** The pet items with their sockets, read from the dump where it can say. */
-export function petExaltItems(picks: readonly PetPick[], carry: readonly CarryRow[], gems: readonly OwnedGem[]): PetExaltItem[] {
+export function petExaltItems(picks: readonly PetPick[], carry: readonly CarryRow[], exaltations: readonly OwnedPetExaltation[]): PetExaltItem[] {
   const byId = new Map(carry.map((c) => [`inv:${String(c.line)}`, c]))
-  const inHost = new Map<number, OwnedGem[]>()
-  for (const g of gems) if (g.host) inHost.set(g.host.line, [...(inHost.get(g.host.line) ?? []), g])
+  const inHost = new Map<number, OwnedPetExaltation[]>()
+  for (const g of exaltations) if (g.host) inHost.set(g.host.line, [...(inHost.get(g.host.line) ?? []), g])
   return picks.map((p, i) => {
     const c = byId.get(p.cand.id)
     const known = c !== undefined && c.lane !== 'keyring'
@@ -166,18 +172,18 @@ export function petExaltItems(picks: readonly PetPick[], carry: readonly CarryRo
   })
 }
 
-/** What a socket gives now: the gem's line, or the item's own; `sure` is false where the app cannot see the socket. */
+/** What a socket gives now: the exaltation's line, or the item's own; `sure` is false where the app cannot see the socket. */
 export function socketEffect(s: PetSocket): { effect: GearEffect | null; sure: boolean } {
   switch (s.content.state) {
-    case 'gem':
-      return { effect: gemEffect(s.content.gem.row, s.kind), sure: true }
+    case 'exaltation':
+      return { effect: exaltationEffect(s.content.exaltation.row, s.kind), sure: true }
     case 'empty':
       return { effect: null, sure: true }
     case 'unknown':
       return { effect: s.own, sure: false }
     case 'noted':
       // A name our item data lacks: something is there, what it does is not known.
-      return { effect: gemEffect(s.content.row, s.kind), sure: s.content.gem === null || s.content.row !== undefined }
+      return { effect: exaltationEffect(s.content.row, s.kind), sure: s.content.exaltation === null || s.content.row !== undefined }
     case 'closed':
       return { effect: s.own, sure: true }
   }
@@ -241,18 +247,18 @@ export function socketVerdict(kind: PetSocketKind, effect: GearEffect | null, pe
 /** A socket in words, for its table cell and its sort. */
 export function socketText(s: PetSocket): string {
   switch (s.content.state) {
-    case 'gem': {
-      const e = gemEffect(s.content.gem.row, s.kind)
-      return e ? `${s.content.gem.name}: ${e.name}` : s.content.gem.name
+    case 'exaltation': {
+      const e = exaltationEffect(s.content.exaltation.row, s.kind)
+      return e ? `${s.content.exaltation.name}: ${e.name}` : s.content.exaltation.name
     }
     case 'empty':
       return 'empty'
     case 'unknown':
       return s.own ? `unknown (its own ${s.own.name}, unless swapped)` : 'unknown'
     case 'noted': {
-      if (s.content.gem === null) return 'empty'
-      const e = gemEffect(s.content.row, s.kind)
-      return e ? `${s.content.gem}: ${e.name}` : s.content.gem
+      if (s.content.exaltation === null) return 'empty'
+      const e = exaltationEffect(s.content.row, s.kind)
+      return e ? `${s.content.exaltation}: ${e.name}` : s.content.exaltation
     }
     case 'closed':
       return s.own ? `built in: ${s.own.name} (socket opens at +${String(s.content.opensAt)})` : `opens at +${String(s.content.opensAt)}`

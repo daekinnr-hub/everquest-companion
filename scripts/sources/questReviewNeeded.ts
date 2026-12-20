@@ -18,6 +18,7 @@
  */
 import type { QuestStepKind } from '../../src/shared/quests/types'
 import { normText, onPage, pageLines, sentencesOf } from './questReviewText'
+import { QUEST_NPC_TITLES } from '../../src/shared/quests/questSpawn'
 
 export interface PageNeeds {
   /** words to say (normalized) the page follows with a task assignment */
@@ -53,9 +54,6 @@ export function pageNeeds(wikitext: string): PageNeeds {
   return { taskSays, spawns: sentences.filter((s) => SPAWN_AFTER.test(s) || SPAWN_TRIGGER.test(s)), onlySources: sentences.filter((s) => ONLY_SOURCE.test(s)) }
 }
 
-/** Titles that open many NPC names: never a name's short form on their own. */
-const TITLES = new Set(['captain', 'guard', 'lord', 'lady', 'general', 'priestess', 'priest', 'master', 'king', 'queen', 'warlord', 'trooper', 'sheriff', 'keeper', 'royal', 'high', 'elder', 'brother', 'sister', 'father', 'mother', 'emissary', 'scout', 'sergeant', 'commander'])
-
 const firstWord = (npc: string): string => normText(npc.trim().split(/\s+/)[0] ?? '').trim()
 
 /**
@@ -68,7 +66,7 @@ export function namesNpc(sentence: string, npc: string, others: readonly string[
   const first = firstWord(npc)
   const proper = words.length > 1 && /^[A-Z]/.test(npc.trim()) && !/^(?:a|an|the)$/i.test(words[0] ?? '')
   const shared = others.some((o) => normText(o) !== normText(npc) && firstWord(o) === first)
-  return proper && !shared && first.length >= 4 && !TITLES.has(first) && sentence.includes(` ${first} `)
+  return proper && !shared && first.length >= 4 && !QUEST_NPC_TITLES.has(first) && sentence.includes(` ${first} `)
 }
 
 const SOURCE_KINDS: ReadonlySet<QuestStepKind> = new Set(['get', 'loot', 'buy', 'kill'])

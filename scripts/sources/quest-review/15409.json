@@ -48,15 +48,14 @@
         "zone": "Neriak"
       },
       {
-        "id": "02fc49d1",
+        "id": "aff36dbf",
         "kind": "kill",
         "npc": "goblin runner",
         "order": 3,
-        "part": "Walkthrough",
         "receives": [
           "Goblin Supply Pouch"
         ],
-        "text": "Kill a goblin runner in Lavastorm Mountains and loot its Goblin Supply Pouch",
+        "text": "Kill goblin runner",
         "zone": "Lavastorm Mountains"
       },
       {
@@ -192,8 +191,8 @@
     "wikiFix": "Name the faction in the amiable gate and give the cut-off level and minimum faction numbers in the italic note."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "5269cbbaf0dc",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "88c0a85fcf2c",
   "signals": [
     "factionWordNoGate"
   ],

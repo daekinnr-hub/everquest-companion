@@ -35,6 +35,61 @@ thread_local! {
     static PERSISTING: Cell<bool> = const { Cell::new(false) };
     /// The construction inputs a restore reads nested state's skipped fields from.
     static CONTEXT: RefCell<Option<Context>> = const { RefCell::new(None) };
+    /// The one source a checkpoint is being written for, if any (see [`OnlySource`]).
+    static ONLY_SOURCE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Holds "this checkpoint is written for source `key`" for its lifetime: the per-source registers
+/// (the resist ledger's buckets, the message overlay's) write only `key`'s bucket and a hole for
+/// every other ([`sources`]). The other buckets are the app's persisted files' (other characters,
+/// archives, the shipped baseline), which a restore takes from the files as they are THEN
+/// (`Fold::restore_checkpoint_over_seeds`), so carrying them would only make the file bigger and
+/// stale (plan 2026-12-05, E6).
+pub struct OnlySource {
+    _private: (),
+}
+
+impl OnlySource {
+    #[must_use]
+    pub fn begin(key: &str) -> Self {
+        ONLY_SOURCE.with(|o| *o.borrow_mut() = Some(key.to_owned()));
+        OnlySource { _private: () }
+    }
+}
+
+impl Drop for OnlySource {
+    fn drop(&mut self) {
+        ONLY_SOURCE.with(|o| *o.borrow_mut() = None);
+    }
+}
+
+/// Is `key`'s bucket written in the checkpoint being written? Every one when [`OnlySource`] is not
+/// held.
+#[must_use]
+pub fn source_kept(key: &str) -> bool {
+    ONLY_SOURCE.with(|o| o.borrow().as_deref().is_none_or(|only| only == key))
+}
+
+/// A per-source register, `JsMap<bucket>`: in a checkpoint written for one source
+/// ([`OnlySource`]) every other source's slot is a hole; everywhere else, the map as it is.
+/// `#[serde(with = "crate::persist::sources")]`.
+pub mod sources {
+    use super::{Deserialize, Deserializer, Serialize, Serializer};
+    use crate::jsmap::JsMap;
+
+    pub fn serialize<V: Serialize, S: Serializer>(map: &JsMap<V>, s: S) -> Result<S::Ok, S::Error> {
+        if super::persisting() {
+            map.serialize_slots(s, super::source_kept)
+        } else {
+            map.serialize(s)
+        }
+    }
+
+    pub fn deserialize<'de, V: Deserialize<'de>, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<JsMap<V>, D::Error> {
+        JsMap::deserialize(d)
+    }
 }
 
 /// Is a checkpoint being written on this thread right now?

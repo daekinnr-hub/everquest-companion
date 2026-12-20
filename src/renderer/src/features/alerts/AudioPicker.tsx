@@ -42,11 +42,13 @@
 // instead of from whichever pack/line/phrase happens to be selected — every row lands its
 // selects at the same x, and each one ellipsizes its displayed value rather than growing.
 
-import { type JSX, type Ref, useRef, useState } from 'react'
+import { type JSX, type Ref, useId, useRef, useState } from 'react'
 import {
   Box,
   Button,
   Divider,
+  FormControl,
+  InputLabel,
   MenuItem,
   Popover,
   Select,
@@ -121,6 +123,30 @@ const GRID_SX = {
   width: '100%',
   '& .MuiSelect-select': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 } as const
+
+/**
+ * A row select with its name on its edge (the visual review, 2026-12-12: two "No sound" selects side by side said
+ * nothing about which was which). The label is always shrunk, so an empty value's "No sound" never sits under it.
+ * `area` is the row grid's column (the layout contract above); the select inside fills it.
+ */
+function LabeledSelect({ label, area, children }: { label: string; area?: string; children: (labelId: string) => JSX.Element }): JSX.Element {
+  const labelId = useId()
+  return (
+    <FormControl size="small" fullWidth sx={{ minWidth: 0, ...(area === undefined ? {} : { gridArea: area }) }}>
+      <InputLabel shrink id={labelId}>
+        {label}
+      </InputLabel>
+      {children(labelId)}
+    </FormControl>
+  )
+}
+
+/** The output select's shown text: the voice entry's, or the pack's label. */
+function labelOfOutput(v: string, packs: readonly SoundPack[], voiceNote: string): string {
+  if (v === OUTPUT_SPEECH) return `Voice (spoken)${voiceNote}`
+  const p = packs.find((x) => x.id === v)
+  return p ? packLabel(p) : v
+}
 
 /**
  * "What this row plays is not what it says" — the one-line consequence of a pack that is gone
@@ -212,17 +238,22 @@ function SayPicker({
   onCustom: () => void
 }): JSX.Element {
   return (
+    <LabeledSelect label="Says" area="line">
+      {(labelId) => (
     <Select
       size="small"
       ref={selectRef}
       data-testid="alert-say"
+      labelId={labelId}
+      label="Says"
+      notched
       value={mode}
       renderValue={() => sayValueLabel(mode, phrase)}
       onChange={(e) => {
         const next = e.target.value
         if (next !== 'custom') onMode(next)
       }}
-      sx={{ gridArea: 'line', ...GRID_SX }}
+      sx={GRID_SX}
     >
       {SPEECH_MODES.map((m) => (
         <MenuItem
@@ -235,6 +266,8 @@ function SayPicker({
         </MenuItem>
       ))}
     </Select>
+      )}
+    </LabeledSelect>
   )
 }
 
@@ -357,10 +390,17 @@ export default function AudioPicker({
       {/* The output select owns the 'voice' column; the setup note sits UNDER it (same column,
           same left edge) so a row that speaks says what is missing where the choice was made. */}
       <Box sx={{ gridArea: 'voice', minWidth: 0 }}>
+        <LabeledSelect label="Pack or voice">
+          {(labelId) => (
         <Select
           size="small"
           data-testid="alert-output"
+          labelId={labelId}
+          label="Pack or voice"
+          notched
           value={outputValueOf(view)}
+          displayEmpty
+          renderValue={(v) => (v === '' ? 'No sound' : labelOfOutput(v, packs, voiceNote))}
           onChange={(e) => commit(withOutput(base, e.target.value, packs))}
           sx={GRID_SX}
         >
@@ -372,8 +412,11 @@ export default function AudioPicker({
           <Divider />
           <MenuItem value={OUTPUT_SPEECH}>Voice (spoken){voiceNote}</MenuItem>
         </Select>
+          )}
+        </LabeledSelect>
         {speaks && <VoiceSetupLink notice={voiceSetup} testId="alert-row-voice-setup" />}
-        <SoundNoticeLine text={notice} />
+        {/* with no pack at all, the list's one banner says so (AlertsView) */}
+        <SoundNoticeLine text={packs.length === 0 ? null : notice} />
       </Box>
 
       {speaksOnly ? (
@@ -385,12 +428,19 @@ export default function AudioPicker({
           onCustom={() => setPhraseOpen((n) => n + 1)}
         />
       ) : (
+        <LabeledSelect label="Sound" area="line">
+          {(labelId) => (
         <Select
           size="small"
           data-testid="alert-sound"
+          labelId={labelId}
+          label="Sound"
+          notched
           value={view.soundId}
+          displayEmpty
+          renderValue={(v) => (v === '' ? 'No sound' : (pack?.sounds[v]?.label ?? v))}
           onChange={(e) => commit(withSoundId(base, e.target.value))}
-          sx={{ gridArea: 'line', ...GRID_SX }}
+          sx={GRID_SX}
         >
           {soundIds.map((sid) => (
             <MenuItem key={sid} value={sid}>
@@ -398,6 +448,8 @@ export default function AudioPicker({
             </MenuItem>
           ))}
         </Select>
+          )}
+        </LabeledSelect>
       )}
 
       {phraseOpen > 0 && (

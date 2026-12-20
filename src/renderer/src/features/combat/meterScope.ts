@@ -25,10 +25,12 @@
 import { effectiveScope, isScopedKind } from '../../../../shared/roster'
 import type { MeterScope, RosterSnap } from '@shared/roster'
 import type { HealSourceView, SegmentView, SourceView } from '@shared/combat'
+import type { DpsMode } from '@shared/meterDpsMode'
 
 // The two row-id readers live beside the pet grouping, which pairs an ally pet with its charmer by
 // the same keys (shared/combatPetGroups.ts); re-exported here for this file's callers and tests.
 import { charmerKeyOf, memberKeyOf } from '../../../../shared/combatPetGroups'
+import { rankByRate } from '../../../../shared/meterRank'
 export { charmerKeyOf, memberKeyOf }
 
 /** The canonical key behind a healer id (`heal:<key>`, or 'you' for your own row). */
@@ -42,17 +44,18 @@ function onRoster(roster: RosterSnap, key: string): boolean {
 }
 
 /**
- * DAMAGE rows for one scope. `pct` is re-based against the surviving maximum, because it is a
+ * DAMAGE rows for one scope. `pct` is re-based against the surviving top rate, because it is a
  * BAR WIDTH: leaving the engine's segment-relative percentages in place after filtering would
- * draw a list whose longest bar stops short for no visible reason.
+ * draw a list whose longest bar stops short for no visible reason. Rows rank by DPS
+ * (shared/meterRank.ts).
  */
 export function scopeSources(rows: SourceView[], scope: MeterScope, roster: RosterSnap): SourceView[] {
   const eff = effectiveScope(scope, roster)
   if (eff === 'everyone') return rows
   // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives SourceView. Becomes a view descriptor when the source lands.
   const kept = rows.filter((r) => {
-    // An ally's charm pet filters like the person who charmed it (shared/roster.ts scopeAllows
-    // carries the argument); the key it filters on is the CHARMER's, off the row id.
+    // An ally's charm pet filters like the person who charmed it (JOS-250): the row belongs to a
+    // person; the key it filters on is the CHARMER's, off the row id.
     if (!isScopedKind(r.kind)) return true
     if (eff === 'you') return false
     // `'other'` (JOS-430) reads its key exactly where `'member'` does — same id namespace — and is
@@ -62,8 +65,7 @@ export function scopeSources(rows: SourceView[], scope: MeterScope, roster: Rost
     return key !== null && onRoster(roster, key)
   })
   if (kept.length === rows.length) return rows
-  const max = Math.max(1, ...kept.map((r) => r.total))
-  return kept.map((r) => ({ ...r, pct: (r.total / max) * 100 }))
+  return rankByRate(kept)
 }
 
 /** The headline figures for a scoped damage list — summed from the visible rows, never carried
@@ -95,6 +97,20 @@ export function scopeRate(
 ): number {
   const own = seg.selfSec ?? 0
   return effectiveScope(scope, roster) === 'you' && own > 0 ? share.total / Math.max(1, own) : share.dps
+}
+
+/**
+ * THE HEADLINE RATE UNDER THE METER'S DPS MODE (shared/meterDpsMode.ts). Active is `scopeRate`.
+ * Fight and Both rate every row over the fight's length, so the You headline is too: its share of
+ * the fight's rate, as Group's and Everyone's always were.
+ */
+export function scopeModeRate(
+  mode: DpsMode,
+  seg: Pick<SegmentView, 'selfSec'>,
+  who: { scope: MeterScope; roster: RosterSnap },
+  share: { total: number; dps: number }
+): number {
+  return mode === 'active' ? scopeRate(seg, who.scope, who.roster, share) : share.dps
 }
 
 /**
@@ -146,4 +162,17 @@ export function scopeHealing<T extends { healers: HealSourceView[] }>(
   if (healing === undefined) return undefined
   const healers = scopeHealers(healing.healers, scope, roster)
   return healers === healing.healers ? healing : { ...healing, healers }
+}
+
+/**
+ * WHAT THE SCOPE KEEPS OFF A METER, SAID ON IT (owner, 2026-12-15: nothing is hidden without a way back). The rows
+ * `scopeSources` / `scopeHealers` left out of `before`, counted; 0 under Everyone, and 0 when nothing was left out.
+ */
+export function scopedOutCount(before: readonly unknown[], after: readonly unknown[]): number {
+  return Math.max(0, before.length - after.length)
+}
+
+/** The reason the meter's "N hidden: <reason> · Show" line names: whose rows the scope in force left out. */
+export function scopeHiddenReason(scope: MeterScope, roster: RosterSnap): string {
+  return effectiveScope(scope, roster) === 'you' ? 'not you or your pets' : 'outside your group'
 }

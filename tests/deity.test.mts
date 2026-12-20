@@ -29,7 +29,9 @@ test('the two witnesses fold onto one spelling', () => {
   assert.equal(deityKey('Xegony'), 'XEGONY')
   assert.equal(isDeity('XEGONY'), false)
   assert.equal(isDeity('CAZIC THULE'), true)
-  assert.equal(DEITIES.length, 17, 'sixteen gods and Agnostic, from the game`s own unlock block')
+  // 17 in the block until the Kunark patch; Luclin joined it then (Drywrought's dump of 2026-12-08).
+  assert.equal(DEITIES.length, 18, 'seventeen gods and Agnostic, from the game`s own unlock block')
+  assert.equal(isDeity(deityKey('Luclin')), true)
 })
 
 test('the reported item reads the way the game states it', () => {

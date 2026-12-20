@@ -43,7 +43,9 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright-core'
-import { ARTIFACTS, check, countOf, note, settle } from './appHarness.mjs'
+import { ARTIFACTS, check, countOf, note, settle, shotsAsked } from './appHarness.mjs'
+import { SPELL_RANK_CAP } from '../../src/shared/planner/statCaps'
+import { romanRank } from '../../src/shared/spellLines'
 // JOS-450's half, split off for the same max-lines reason this file was split off leveling.e2e.mts.
 // The order stays here: the search runs after the simulator and hands the box back empty.
 import {
@@ -322,13 +324,16 @@ async function stepSimulate(page: Page): Promise<void> {
   await selectTab(page, damage.tab)
   const before = (await columnValues(page, 'damage')).join(',')
 
+  // THE TOP OF THE LADDER IS THE CAP: XI (`statCaps.SPELL_RANK_CAP`, tests/spellRankKunark.test.mts), read
+  // from the constant rather than written in (2026-12-08: a written-in 10 went stale at launch).
+  const top = String(SPELL_RANK_CAP)
   await driveRank(page, ['Home', 'End'])
-  const lifted = await settle(() => simulationOf(page).then((s) => s.rank), (r) => r === '10', { timeoutMs: 8_000 })
-  check('driving it to the top of the ladder takes', lifted === '10', lifted)
+  const lifted = await settle(() => simulationOf(page).then((s) => s.rank), (r) => r === top, { timeoutMs: 8_000 })
+  check(`driving it to the top of the ladder takes (today's cap, ${top})`, lifted === top, lifted)
   const announced = await simulationOf(page)
   check(
     '…and the label ANNOUNCES the simulation: the rank every row is lifted to',
-    announced.label === 'all at X+',
+    announced.label === `all at ${romanRank(Number(top))}+`,
     announced.label
   )
 
@@ -506,6 +511,9 @@ export async function stepBestSpells(page: Page): Promise<void> {
  * sat in the middle of this spec. It asserts nothing, so it costs nothing where it is.
  */
 export async function shootBestSpells(app: ElectronApplication, page: Page): Promise<void> {
+  // ONLY WHEN PICTURES ARE ASKED FOR (`shotsAsked`, audit 2026-12-14 row 9): this SHOWS an app
+  // window on the desktop, and no check reads the picture, so a gate takes none.
+  if (!shotsAsked()) return
   if ((await countOf(page, PANEL)) === 0) return
   const setShown = (show: boolean): Promise<void> =>
     app.evaluate(({ BrowserWindow }, on) => {

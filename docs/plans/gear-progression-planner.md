@@ -188,6 +188,48 @@ archery/throwing accuracy stat), STR 0.8, haste 2, otherwise the melee profile; 
 takes only bows and throwing weapons in the RANGE slot (`weapon-ranged`, off `weaponType.ts`'s
 RANGED category) and leaves both hands open. Pinned in `tests/planRolePolicy.test.mts`.
 
+**Skill mods: an ESTIMATE until tested in game (2026-12-11, [issue #27](https://github.com/kaltinril/everquest-companion/issues/27);
+owner: "do what we can with assumptions on the stats").** Combat skill mods now score
+(`shared/planner/skillModWorth.ts`, wired through `roleWeights.ts`): Pawbusting Gloves (Offense
+5%), Chardoki Golem Frame (Block 3%), Boots of Concentration (Channeling 3%), a waist item (Dodge
+5%). Until 2026-12-11 `SKILL_MOD_WEIGHTS` was empty and they scored 0. **Offense is measured since 2026-12-16** (5% is
+about 5% more melee damage, priced as 11 ATK, no estimate share): the numbers for Offense below are the old guess, the
+working is in `skillModWorth.ts` and docs/community/agent/MEASURED.md.
+
+- **Assumed model (EQEmu's, not measured in Legends).** A mod multiplies the skill by
+  (100 + mod) / 100, capped at the item's "(N Max)" figure when it states one. Offense feeds
+  to-hit and ATK; Defense, Dodge, Parry, Block and Riposte feed avoidance; Channeling keeps a
+  caster's spell when hit; a weapon skill (1H Slashing etc.) feeds to-hit and damage with that
+  weapon.
+- **Constants.** `SKILL_MOD_TYPICAL_SKILL = 250` (a level-cap melee skill), so 1% = 2.5 skill
+  points (held to the cap). Each point is priced as `perPoint` of a STAND-IN stat the focus
+  already weighs, times `SKILL_MOD_ESTIMATE_SHARE = 0.3` because the model is a guess:
+  Offense = 1 ATK, Defense = 1 AC, Dodge/Parry/Block/Riposte = 0.5 AC (one avoidance roll each),
+  melee weapon skills = 0.5 ATK (only with that weapon in hand), Archery/Throwing = 0.5 DEX
+  (Ranged focus only), Backstab = 1 BACKSTAB (rogue gate), Channeling = 1 point of the casting
+  stat (Caster DD, Caster DoT and Healer only; needs a picked class with a mana bar). Any other
+  skill (tradeskills, Kick, Bash) scores 0.
+- **Per focus, 1% is worth** 0.75 x perPoint x the focus's own weight on the stand-in, class
+  gate and survivability dial applied. Offense per 1%: 1.5 on the DPS focuses, 0.45 Balanced,
+  0.375 Tank, 0.075 casters and Healer, 0 Ranged (its ATK weight is 0). Defense per 1%: 4.5 Tank,
+  1.5 Balanced, 0.75 Healer, 0.6 casters, 0.45 DPS at the default dial (0 to 1.5 across it).
+  Channeling per 1%: 1.275 Caster DD, 1.125 Caster DoT and Healer. So Pawbusting Gloves' Offense
+  5% adds 7.5 on DPS beside its 10 STR's 15.
+- **Modest by construction.** 1% is at most 0.75 of one stand-in point, so N% never outbids N
+  points of the real stat (pinned for every focus and dial end in `tests/skillModCombat.test.mts`).
+- **Said on screen.** A Plan target whose score holds skill-mod credit says so on its hover:
+  "score includes Offense +5% as an estimate (skill mods are assumed until tested in game)". The
+  owned bars price the same mods, so a worn mod item is measured the way a candidate is. The Gear
+  tab's BEST and EFF DMG columns still read stats only.
+- **Test plan, to replace the guess with a measurement.** (1) Malkil's ATK check: the inventory
+  window's ATK with Pawbusting Gloves on, then off, then a +10 STR item in their place; the
+  difference says what 5% Offense buys in displayed ATK against a known stat. (2) Combat-log A/B:
+  `/say modtest on`, fight a fixed mob type for a set number of swings with the gloves on, `/say
+  modtest off`, repeat with them off; the markers bound each half in the log, and the hit rate and
+  average hit of the two halves give the real effect. The same A/B with the Dodge waist item or
+  Chardoki Golem Frame reads the avoidance skills off the mob's misses. A measured figure replaces
+  the rule's `perPoint` and retires `SKILL_MOD_ESTIMATE_SHARE` for that skill.
+
 ### 2.4 `src/shared/planner/progressionPlan.ts` — the fold (NEW, pure)
 
 ```ts

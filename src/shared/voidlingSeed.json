@@ -1,0 +1,192 @@
+{
+  "through": "2026-12-11",
+  "visits": 155,
+  "entries": [
+    {
+      "zone": "Kedge Keep",
+      "first": "2026-08-22",
+      "last": "2026-10-17",
+      "visits": 4,
+      "instance": "Kedge Keep"
+    },
+    {
+      "zone": "Kedge Keep",
+      "inside": true,
+      "first": "2026-10-17",
+      "last": "2026-10-17",
+      "visits": 1
+    },
+    {
+      "zone": "Lake of Ill Omen",
+      "first": "2026-12-10",
+      "last": "2026-12-10",
+      "visits": 1,
+      "instance": "Lake of Ill Omen",
+      "loc": [
+        -380.6,
+        -327.86,
+        39.7
+      ]
+    },
+    {
+      "zone": "Nagafen's Lair",
+      "first": "2026-08-22",
+      "last": "2026-11-24",
+      "visits": 11,
+      "instance": "Nagafen's Lair"
+    },
+    {
+      "zone": "Nagafen's Lair",
+      "inside": true,
+      "first": "2026-11-24",
+      "last": "2026-11-24",
+      "visits": 1
+    },
+    {
+      "zone": "Nagafen's Lair",
+      "raid": "Lord Nagafen",
+      "first": "2026-08-20",
+      "last": "2026-12-01",
+      "visits": 9,
+      "instance": "Nagafen's Lair"
+    },
+    {
+      "zone": "Paineel",
+      "first": "2026-08-17",
+      "last": "2026-11-11",
+      "visits": 11,
+      "instance": "The Ruins of Old Paineel"
+    },
+    {
+      "zone": "Paineel",
+      "raid": "Master Yael",
+      "first": "2026-08-17",
+      "last": "2026-12-01",
+      "visits": 15,
+      "instance": "The Ruins of Old Paineel"
+    },
+    {
+      "zone": "Permafrost Keep",
+      "first": "2026-08-21",
+      "last": "2026-11-18",
+      "visits": 11,
+      "instance": "The Permafrost Caverns"
+    },
+    {
+      "zone": "Permafrost Keep",
+      "raid": "Lady Vox",
+      "first": "2026-09-01",
+      "last": "2026-11-24",
+      "visits": 6,
+      "instance": "The Permafrost Caverns"
+    },
+    {
+      "zone": "The Dreadlands",
+      "first": "2026-12-08",
+      "last": "2026-12-11",
+      "visits": 8,
+      "instance": "Karnor's Castle"
+    },
+    {
+      "zone": "The Dreadlands",
+      "raid": "Drusella Sathir",
+      "first": "2026-12-09",
+      "last": "2026-12-09",
+      "visits": 1,
+      "instance": "Karnor's Castle",
+      "loc": [
+        483.52,
+        -1854.5,
+        26.51
+      ]
+    },
+    {
+      "zone": "The Feerrott",
+      "first": "2026-08-24",
+      "last": "2026-11-08",
+      "visits": 20,
+      "instance": "The Plane of Fear"
+    },
+    {
+      "zone": "The Feerrott",
+      "raid": "Cazic Thule",
+      "first": "2026-08-20",
+      "last": "2026-11-24",
+      "visits": 7,
+      "instance": "The Plane of Fear"
+    },
+    {
+      "zone": "The Field of Bone",
+      "first": "2026-12-08",
+      "last": "2026-12-08",
+      "visits": 1
+    },
+    {
+      "zone": "The Oasis of Marr",
+      "first": "2026-08-17",
+      "last": "2026-12-01",
+      "visits": 21,
+      "instance": "The Plane of Hate"
+    },
+    {
+      "zone": "The Oasis of Marr",
+      "raid": "Innoruuk",
+      "first": "2026-08-19",
+      "last": "2026-12-01",
+      "visits": 12,
+      "instance": "The Plane of Hate"
+    },
+    {
+      "zone": "The Ruins of Old Paineel",
+      "inside": true,
+      "first": "2026-08-21",
+      "last": "2026-11-24",
+      "visits": 5
+    },
+    {
+      "zone": "The Ruins of Sebilis",
+      "first": "2026-12-10",
+      "last": "2026-12-10",
+      "visits": 4,
+      "instance": "The Ruins of Sebilis"
+    },
+    {
+      "zone": "The Ruins of Sebilis",
+      "raid": "Trakanon",
+      "first": "2026-12-10",
+      "last": "2026-12-10",
+      "visits": 1,
+      "instance": "The Ruins of Sebilis",
+      "loc": [
+        -1327,
+        93.08,
+        -176.12
+      ]
+    },
+    {
+      "zone": "The Skyfire Mountains",
+      "first": "2026-12-09",
+      "last": "2026-12-11",
+      "visits": 4,
+      "instance": "The Skyfire Mountains",
+      "loc": [
+        2732.54,
+        2873.21,
+        -75.42
+      ]
+    },
+    {
+      "zone": "The Skyfire Mountains",
+      "raid": "Guardians of the Peak",
+      "first": "2026-12-09",
+      "last": "2026-12-09",
+      "visits": 1,
+      "instance": "The Skyfire Mountains",
+      "loc": [
+        2731.5,
+        2873.35,
+        -75.41
+      ]
+    }
+  ]
+}

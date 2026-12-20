@@ -151,6 +151,12 @@ export function AaSummary(p: AaSummaryProps): JSX.Element {
         <Typography variant="caption" component="div" sx={{ color: 'text.secondary', mb: 1 }}>
           {`Totals from your ranks${p.planning ? `, for ${p.classes.join('/')}` : ''}. Click an AA to open its row.`}
         </Typography>
+        {groups.length === 0 && (
+          // Never a blank area (the visual review, 2026-12-12): say why there is nothing to total.
+          <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="aa-summary-empty">
+            {p.board.some((b) => b.r.rank > 0) ? 'None of your AA ranks add to a stat total yet.' : 'No AA ranks bought yet, so nothing to total.'}
+          </Typography>
+        )}
         <Box sx={{ columnCount: { xs: 1, md: 2, xl: 3 }, columnGap: 3 }}>
           {groups.map((g) => (
             <Box key={g.group} sx={{ breakInside: 'avoid', mb: 1.5 }}>

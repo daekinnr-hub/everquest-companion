@@ -15,6 +15,7 @@ import {
   reincarnatedSoFar
 } from '../src/shared/levelingGuideClimbs'
 import { tokenZones } from '../src/shared/levelingGuideToken'
+import { KUNARK_LAUNCH } from '../src/shared/planner/statCaps'
 import type { ProgressionSnap } from '../src/shared/progressionTypes'
 import type { AASpendEvent, LevelEvent, LootEvent } from '../src/shared/types'
 
@@ -103,10 +104,10 @@ test('next climb: its most reincarnated race or class counts, never the characte
 
 test('crawls: the first Reward Chest loot in a zone stay is one run, timed from entering the zone', () => {
   const snap = snapOf([
-    ['Kedge Keep', 0, 60],
+    ['Chardok', 0, 60],
     ['West Freeport', 60, 70],
-    ['Kedge Keep', 70, 100],
-    ['The Plane of Hate 4 (Refined)', 100, 200]
+    ['Chardok', 70, 100],
+    ["Karnor's Castle 4 (Refined)", 100, 200]
   ])
   const loot: LootEvent[] = [
     { ts: at(20), item: 'Shiny Thing', source: 'Reward Chest' },
@@ -117,12 +118,12 @@ test('crawls: the first Reward Chest loot in a zone stay is one run, timed from 
   ]
   const dc = crawlsFromLog(snap, loot)
   assert.deepEqual(dc, [
-    ['Kedge Keep', 2, 20],
-    ['The Plane of Hate 4 (Refined)', 1, 50]
+    ['Chardok', 2, 20],
+    ["Karnor's Castle 4 (Refined)", 1, 50]
   ])
-  const { zones } = tokenZones(dc, (z) => z === 'Kedge Keep')
-  assert.equal(zones.find((z) => z.zone === 'Kedge Keep')?.pick, false) // hidden: never one of the five
-  assert.equal(zones.find((z) => z.zone === 'The Plane of Hate')?.pick, true)
+  const { zones } = tokenZones(dc, (z) => z === 'Chardok')
+  assert.equal(zones.find((z) => z.zone === 'Chardok')?.pick, false) // hidden: never one of the five
+  assert.equal(zones.find((z) => z.zone === "Karnor's Castle")?.pick, true)
 })
 
 test('the detected penalty says what it rests on; reached 50 is the climb first ding to 50', () => {
@@ -155,7 +156,7 @@ test('the detected penalty says what it rests on; reached 50 is the climb first 
 })
 
 test('reached the cap is judged by each ding\'s own day: a 50 ding before Rulers of Kunark, a 55 ding after it (owner, 2026-11-29)', () => {
-  const kunark = new Date(2026, 11, 8).getTime()
+  const kunark = KUNARK_LAUNCH.getTime() // 2026-12-08 14:00 UTC, the launch downtime's start
   const old: LevelEvent = { ts: kunark - 3 * 86_400_000, level: 50 }
   const fifty: LevelEvent = { ts: kunark + 3_600_000, level: 50 }
   const top: LevelEvent = { ts: kunark + 7_200_000, level: 55 }

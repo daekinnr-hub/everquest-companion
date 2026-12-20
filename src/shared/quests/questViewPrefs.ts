@@ -33,6 +33,15 @@ export interface QuestViewPrefs {
    *  owner 2026-12-06: "show it split, and have a toggle where someone can combine items from single npc/source");
    *  a display choice, never cleared with a search (lib/searchReset.ts) */
   combineYields: boolean
+  /** the plan page's "This zone": only the steps in the character's current zone (owner 2026-12-08: "need a ZONE
+   *  I'M in filter here also"; questPlanHere.ts); off by default */
+  thisZone: boolean
+  /** "Expand earlier quests": every unfinished quest before the one on the page is open in its graph and list (owner
+   *  2026-12-16, "we need a "expand all prior uncompleted quests" type of button too"; questEarlier.ts); off by default */
+  expandEarlier: boolean
+  /** "Optional steps": the steps the page calls optional are drawn and counted (owner 2026-12-16, "not shown unless someone
+   *  wants to do optional questlines"; questOptionalSteps.ts); off by default */
+  optionalSteps: boolean
   /** each fold open (true) or folded; folded by default, one choice per fold for every quest / plan */
   open: Record<QuestFactPanel, boolean>
   /** the epic keep list: on by default, every epic kept; the player takes off what they don't want */
@@ -45,9 +54,18 @@ export interface QuestViewPrefs {
 export const DEFAULT_QUEST_VIEW_PREFS: QuestViewPrefs = {
   hideComplete: false,
   combineYields: false,
+  thisZone: false,
+  expandEarlier: false,
+  optionalSteps: false,
   open: { factions: false, zones: false, npcs: false, planOrder: false, planFactions: false, stepBefore: false, stepPage: false, stepRaise: false, planEpics: false },
   epicKeep: DEFAULT_EPIC_KEEP_PREFS,
   dock: { guide: DOCK_DEFAULT, detail: DOCK_DEFAULT }
+}
+
+/** One stored on/off switch, or its default when it is not a boolean. */
+function switchOf(r: Record<string, unknown>, k: 'hideComplete' | 'combineYields' | 'thisZone' | 'expandEarlier' | 'optionalSteps'): boolean {
+  const v = r[k]
+  return typeof v === 'boolean' ? v : DEFAULT_QUEST_VIEW_PREFS[k]
 }
 
 /** What is stored, over the defaults; anything not a boolean is the default. */
@@ -65,12 +83,30 @@ export function readQuestViewPrefs(raw: string | null): QuestViewPrefs {
   const flag = (k: QuestFactPanel): boolean => (typeof open[k] === 'boolean' ? open[k] : DEFAULT_QUEST_VIEW_PREFS.open[k])
   const dock = typeof r.dock === 'object' && r.dock !== null ? (r.dock as Record<string, unknown>) : {}
   return {
-    hideComplete: typeof r.hideComplete === 'boolean' ? r.hideComplete : DEFAULT_QUEST_VIEW_PREFS.hideComplete,
-    combineYields: typeof r.combineYields === 'boolean' ? r.combineYields : DEFAULT_QUEST_VIEW_PREFS.combineYields,
+    hideComplete: switchOf(r, 'hideComplete'),
+    combineYields: switchOf(r, 'combineYields'),
+    thisZone: switchOf(r, 'thisZone'),
+    expandEarlier: switchOf(r, 'expandEarlier'),
+    optionalSteps: switchOf(r, 'optionalSteps'),
     open: Object.fromEntries(PANELS.map((k) => [k, flag(k)])) as Record<QuestFactPanel, boolean>,
     epicKeep: readEpicKeepPrefs(r.epicKeep),
     dock: { guide: readDockLayout(dock.guide), detail: readDockLayout(dock.detail) }
   }
+}
+
+/** The plan page's [Group by zone | This zone] (owner 2026-12-08: "make group by zone and this zone be that
+ *  [Group by zone | This zone] thing"): one choice, off, grouped, or only this zone. */
+export type QuestZoneChoice = 'none' | 'group' | 'here'
+
+/** The choice from what is saved: Group by zone (page state `zones`) and This zone (`thisZone`); both on
+ *  (saved before they were one choice): This zone. */
+export function questZoneChoice(zones: boolean, thisZone: boolean): QuestZoneChoice {
+  return thisZone ? 'here' : zones ? 'group' : 'none'
+}
+
+/** What a choice writes back: the page's `zones` and the app-wide `thisZone`, never both on. */
+export function questZoneChoiceWrite(c: QuestZoneChoice): { zones: boolean; thisZone: boolean } {
+  return { zones: c === 'group', thisZone: c === 'here' }
 }
 
 /** The choices with one panel opened or folded. */

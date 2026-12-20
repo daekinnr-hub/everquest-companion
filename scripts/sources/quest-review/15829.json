@@ -1,10 +1,6 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku",
-    "sonnet"
-  ],
-  "note": "The Fresh Baked Muffins series is a bake, a crate from Gretta Mottle, then one Full Muffin Crate hand-in per innkeeper. Only the Full Muffin Crate is handed in; Muffin and Muffin Crate are made or received. The Rastle and Morpa sections quote Gern Tassel's and Gub's speech; receipts are taken as theirs.",
+  "by": "owner",
+  "note": "A Full Muffin Crate can be handed in to any one of the innkeepers (\"the Full Muffin Crate can still be handed in to any of the Innkeepers\"): the other hand-ins are worded \"Or turn in ...\" and listed before Gretta Mottle's, so the graph draws them as alternatives beside one crate, not a chain of 16.",
   "override": {
     "handIns": [
       {
@@ -60,47 +56,6 @@
         "text": "Fill the Muffin Crate with 10 baked Muffins and combine"
       },
       {
-        "coin": "8 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Merchants of Kaladim",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Storm Guard",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Miners Guild 628",
-            "up": false
-          },
-          {
-            "amount": 1,
-            "faction": "Miners Guild 249",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Kazon Stormhammer",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "id": "e1a5d31e",
-        "kind": "give",
-        "npc": "Gretta Mottle",
-        "order": 3,
-        "text": "Turn in a Full Muffin Crate to Gretta Mottle",
-        "zone": "Kaladim"
-      },
-      {
         "coin": "7 gold",
         "factions": [
           {
@@ -137,8 +92,8 @@
         "id": "5d33b8ca",
         "kind": "give",
         "npc": "Karn Tassen",
-        "order": 4,
-        "text": "Turn in a Full Muffin Crate to Karn Tassen",
+        "order": 3,
+        "text": "Or turn in a Full Muffin Crate to Karn Tassen",
         "zone": "Qeynos"
       },
       {
@@ -178,8 +133,8 @@
         "id": "357639be",
         "kind": "give",
         "npc": "Voleen Tassen",
-        "order": 5,
-        "text": "Turn in a Full Muffin Crate to Voleen Tassen",
+        "order": 4,
+        "text": "Or turn in a Full Muffin Crate to Voleen Tassen",
         "zone": "Qeynos"
       },
       {
@@ -219,8 +174,8 @@
         "id": "89d393f2",
         "kind": "give",
         "npc": "Innkeep James",
-        "order": 6,
-        "text": "Turn in a Full Muffin Crate to Innkeep James",
+        "order": 5,
+        "text": "Or turn in a Full Muffin Crate to Innkeep James",
         "zone": "Northern Karana"
       },
       {
@@ -254,8 +209,8 @@
         "id": "54f77dfe",
         "kind": "give",
         "npc": "Winda Lylil",
-        "order": 7,
-        "text": "Turn in a Full Muffin Crate to Winda Lylil",
+        "order": 6,
+        "text": "Or turn in a Full Muffin Crate to Winda Lylil",
         "zone": "Freeport"
       },
       {
@@ -289,8 +244,8 @@
         "id": "5bebd698",
         "kind": "give",
         "npc": "Innkeep Paggie",
-        "order": 8,
-        "text": "Turn in a Full Muffin Crate to Innkeep Paggie",
+        "order": 7,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Paggie",
         "zone": "East Freeport"
       },
       {
@@ -325,8 +280,8 @@
         "id": "b01fafa7",
         "kind": "give",
         "npc": "Innkeep Rastle",
-        "order": 9,
-        "text": "Turn in a Full Muffin Crate to Innkeep Rastle",
+        "order": 8,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Rastle",
         "zone": "Freeport"
       },
       {
@@ -361,8 +316,8 @@
         "id": "05c701d7",
         "kind": "give",
         "npc": "Innkeep Nasumi",
-        "order": 10,
-        "text": "Turn in a Full Muffin Crate to Innkeep Nasumi",
+        "order": 9,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Nasumi",
         "zone": "Freeport"
       },
       {
@@ -397,8 +352,8 @@
         "id": "37971189",
         "kind": "give",
         "npc": "Gern Tassel",
-        "order": 11,
-        "text": "Turn in a Full Muffin Crate to Gern Tassel",
+        "order": 10,
+        "text": "Or turn in a Full Muffin Crate to Gern Tassel",
         "zone": "Freeport"
       },
       {
@@ -428,8 +383,8 @@
         "id": "94991d98",
         "kind": "give",
         "npc": "Hetie McDonald",
-        "order": 12,
-        "text": "Turn in a Full Muffin Crate to Hetie McDonald",
+        "order": 11,
+        "text": "Or turn in a Full Muffin Crate to Hetie McDonald",
         "zone": "Halas"
       },
       {
@@ -459,8 +414,8 @@
         "id": "fee0d973",
         "kind": "give",
         "npc": "Innkeep Morpa",
-        "order": 13,
-        "text": "Turn in a Full Muffin Crate to Innkeep Morpa",
+        "order": 12,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Morpa",
         "zone": "Feerrott"
       },
       {
@@ -490,8 +445,8 @@
         "id": "85174202",
         "kind": "give",
         "npc": "Innkeep Gub",
-        "order": 14,
-        "text": "Turn in a Full Muffin Crate to Innkeep Gub",
+        "order": 13,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Gub",
         "zone": "Feerrott"
       },
       {
@@ -521,8 +476,8 @@
         "id": "ab97f3a4",
         "kind": "give",
         "npc": "Sal Drana",
-        "order": 15,
-        "text": "Turn in a Full Muffin Crate to Sal Drana",
+        "order": 14,
+        "text": "Or turn in a Full Muffin Crate to Sal Drana",
         "zone": "Neriak"
       },
       {
@@ -549,8 +504,8 @@
         "id": "cad733aa",
         "kind": "give",
         "npc": "Innkeep Wuleran",
-        "order": 16,
-        "text": "Turn in a Full Muffin Crate to Innkeep Wuleran",
+        "order": 15,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Wuleran",
         "zone": "Kelethin"
       },
       {
@@ -580,8 +535,8 @@
         "id": "7c77dfad",
         "kind": "give",
         "npc": "Beth Breadmaker",
-        "order": 17,
-        "text": "Turn in a Full Muffin Crate to Beth Breadmaker",
+        "order": 16,
+        "text": "Or turn in a Full Muffin Crate to Beth Breadmaker",
         "zone": "Erudin"
       },
       {
@@ -621,78 +576,9 @@
         "id": "6d03dbde",
         "kind": "give",
         "npc": "Innkeep Rislarn",
-        "order": 18,
-        "text": "Turn in a Full Muffin Crate to Innkeep Rislarn",
+        "order": 17,
+        "text": "Or turn in a Full Muffin Crate to Innkeep Rislarn",
         "zone": "Western Plains of Karana"
-      }
-    ]
-  },
-  "page": "Muffin Quests",
-  "pageRev": 201743,
-  "pageid": 15829,
-  "reading": {
-    "factionGates": [],
-    "handIns": [
-      {
-        "item": "Full Muffin Crate"
-      }
-    ],
-    "page": "Muffin Quests",
-    "pageRev": 201743,
-    "prereqQuests": [],
-    "problems": [
-      "The Muffin for Pandos and Wenbie's Muffins sections have headings only; no steps are on the page.",
-      "The Vendor purchased Muffin Hand-in heading has no text under it.",
-      "The Innkeep Rastle section quotes Gern Tassel's speech and receipts, which are identical to the Gern Tassel section.",
-      "The Innkeep Morpa section quotes Innkeep Gub's speech and receipts, which are identical to the Innkeep Gub section.",
-      "The Innkeep Nasumi heading says East Freeport while its turn-in line says Freeport; Freeport is used.",
-      "The Legacy (Removed) Original Quest Giver section describes an older Karn and Voleen start; it is not read as steps.",
-      "The page says a baked Muffin looks like the vendor Muffin but is a different item; the needs and receives here use the baked Muffin."
-    ],
-    "steps": [
-      {
-        "kind": "craft",
-        "needs": [
-          {
-            "item": "Muffin Tin"
-          },
-          {
-            "item": "Clump of Dough"
-          },
-          {
-            "item": "Fruit"
-          }
-        ],
-        "part": "Fresh Baked Muffins",
-        "receives": [
-          "Muffin"
-        ],
-        "text": "Bake Muffins in an Oven (Baking, trivial 135; yield 6)"
-      },
-      {
-        "kind": "talk",
-        "npc": "Gretta Mottle",
-        "part": "To get a Muffin Crate See Gretta Mottle in South Kaladim",
-        "receives": [
-          "Muffin Crate"
-        ],
-        "say": "bake muffins",
-        "text": "Hail Gretta Mottle and say you will bake muffins",
-        "zone": "Kaladim"
-      },
-      {
-        "kind": "craft",
-        "needs": [
-          {
-            "count": 10,
-            "item": "Muffin"
-          }
-        ],
-        "part": "To get a Muffin Crate See Gretta Mottle in South Kaladim",
-        "receives": [
-          "Full Muffin Crate"
-        ],
-        "text": "Fill the Muffin Crate with 10 baked Muffins and combine"
       },
       {
         "coin": "8 gold",
@@ -728,531 +614,20 @@
             "item": "Full Muffin Crate"
           }
         ],
+        "id": "e1a5d31e",
         "kind": "give",
         "npc": "Gretta Mottle",
-        "part": "Gretta Mottle (South Kaladim)",
+        "order": 18,
         "text": "Turn in a Full Muffin Crate to Gretta Mottle",
         "zone": "Kaladim"
-      },
-      {
-        "coin": "7 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          },
-          {
-            "amount": 1,
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Karn Tassen",
-        "part": "Karn Tassen (South Qeynos)",
-        "text": "Turn in a Full Muffin Crate to Karn Tassen",
-        "zone": "Qeynos"
-      },
-      {
-        "coin": "6 gold",
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Guards of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Voleen Tassen",
-        "part": "Voleen Tassen (South Qeynos)",
-        "text": "Turn in a Full Muffin Crate to Voleen Tassen",
-        "zone": "Qeynos"
-      },
-      {
-        "coin": "8 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          },
-          {
-            "amount": 1,
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep James",
-        "part": "Innkeep James",
-        "text": "Turn in a Full Muffin Crate to Innkeep James",
-        "zone": "Northern Karana"
-      },
-      {
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Freeport Militia",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk Underground",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Knights of Truth",
-            "up": false
-          },
-          {
-            "amount": -1,
-            "faction": "Priests of Marr",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Winda Lylil",
-        "part": "Winda Lylil East Freeport",
-        "text": "Turn in a Full Muffin Crate to Winda Lylil",
-        "zone": "Freeport"
-      },
-      {
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Freeport Militia",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk Underground",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Knights of Truth",
-            "up": false
-          },
-          {
-            "amount": -1,
-            "faction": "Priests of Marr",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Paggie",
-        "part": "Innkeep Paggie East Freeport",
-        "text": "Turn in a Full Muffin Crate to Innkeep Paggie",
-        "zone": "East Freeport"
-      },
-      {
-        "coin": "6 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 2,
-            "faction": "Knights of Truth",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": 2,
-            "faction": "Coalition of Tradefolk Underground",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Rastle",
-        "part": "Innkeep Rastle North Freeport",
-        "text": "Turn in a Full Muffin Crate to Innkeep Rastle",
-        "zone": "Freeport"
-      },
-      {
-        "coin": "6 gold",
-        "factions": [
-          {
-            "amount": 1,
-            "faction": "Freeport Militia",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk Underground",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Knights of Truth",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Priests of Marr",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Nasumi",
-        "part": "Innkeep Nasumi East Freeport",
-        "text": "Turn in a Full Muffin Crate to Innkeep Nasumi",
-        "zone": "Freeport"
-      },
-      {
-        "coin": "6 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 2,
-            "faction": "Knights of Truth",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": 2,
-            "faction": "Coalition of Tradefolk Underground",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Gern Tassel",
-        "part": "Fresh Baked Muffins (North Freeport, Gern Tassel)",
-        "text": "Turn in a Full Muffin Crate to Gern Tassel",
-        "zone": "Freeport"
-      },
-      {
-        "coin": "7 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Merchants of Halas",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Wolves of the North",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Shamen of Justice",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Hetie McDonald",
-        "part": "Fresh Baked Muffins (Halas, Hetie McDonald)",
-        "text": "Turn in a Full Muffin Crate to Hetie McDonald",
-        "zone": "Halas"
-      },
-      {
-        "coin": "8 gold",
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Merchants of Oggok",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Clurg",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Oggok Guards",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Morpa",
-        "part": "Fresh Baked Muffins (Feerrott, Innkeep Morpa)",
-        "text": "Turn in a Full Muffin Crate to Innkeep Morpa",
-        "zone": "Feerrott"
-      },
-      {
-        "coin": "8 gold",
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Merchants of Oggok",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Clurg",
-            "up": true
-          },
-          {
-            "amount": 5,
-            "faction": "Oggok Guards",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Gub",
-        "part": "Fresh Baked Muffins (Feerrott, Innkeep Gub)",
-        "text": "Turn in a Full Muffin Crate to Innkeep Gub",
-        "zone": "Feerrott"
-      },
-      {
-        "coin": "7 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Dark Bargainers",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Dreadguard Outer",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Dreadguard Inner",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Sal Drana",
-        "part": "Fresh Baked Muffins (Neriak, Sal Drana)",
-        "text": "Turn in a Full Muffin Crate to Sal Drana",
-        "zone": "Neriak"
-      },
-      {
-        "coin": "7 gold",
-        "factions": [
-          {
-            "faction": "Kelethin Merchants",
-            "up": true
-          },
-          {
-            "faction": "Faydarks Champions",
-            "up": true
-          },
-          {
-            "faction": "Emerald Warriors",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Wuleran",
-        "part": "Fresh Baked Muffins (Kelethin, Innkeep Wuleran)",
-        "text": "Turn in a Full Muffin Crate to Innkeep Wuleran",
-        "zone": "Kelethin"
-      },
-      {
-        "coin": "1 platinum",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Merchants of Erudin",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "High Council of Erudin",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "High Guard of Erudin",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Beth Breadmaker",
-        "part": "Fresh Baked Muffins (Erudin, Beth Breadmaker)",
-        "text": "Turn in a Full Muffin Crate to Beth Breadmaker",
-        "zone": "Erudin"
-      },
-      {
-        "coin": "8 gold",
-        "factions": [
-          {
-            "amount": 2,
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          },
-          {
-            "amount": 1,
-            "faction": "Antonius Bayle",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Coalition of Tradefolk",
-            "up": true
-          },
-          {
-            "amount": 1,
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Full Muffin Crate"
-          }
-        ],
-        "kind": "give",
-        "npc": "Innkeep Rislarn",
-        "part": "Fresh Baked Muffins (West Karana, Innkeep Rislarn)",
-        "text": "Turn in a Full Muffin Crate to Innkeep Rislarn",
-        "zone": "Western Plains of Karana"
       }
-    ],
-    "wikiFix": "Give the Pandos and Wenbie sections their hand-in lines, and have the Innkeep Morpa and Innkeep Rastle sections quote their own NPCs."
+    ]
   },
-  "reason": "format",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "handIns: hand-in drops Muffin",
-    "handIns: hand-in drops Muffin Crate"
-  ],
+  "page": "Muffin Quests",
+  "pageRev": 201743,
+  "pageid": 15829,
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
   "rulesHash": "bdf6d4f44c76",
   "validation": {
     "ok": true,
@@ -1261,6 +636,5 @@
       "zone \"Kelethin\": not in our data"
     ]
   },
-  "verdict": "override",
-  "wikiFix": "Give the Pandos, Wenbie and vendor-purchased sections their hand-in lines, and have the Innkeep Rastle and Innkeep Morpa sections quote their own NPCs. Add a Checklist section for the bake, crate and hand-ins."
+  "verdict": "override"
 }

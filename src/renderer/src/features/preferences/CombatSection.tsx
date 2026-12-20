@@ -20,7 +20,8 @@
 import { type JSX } from 'react'
 import { FormControlLabel, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import BarChartIcon from '@mui/icons-material/BarChart'
-import { usePetLayout, usePetPack, usePetsTogether } from '../combat/useCombatPrefs'
+import { useDpsMode, usePetLayout, usePetPack, usePetsTogether } from '../combat/useCombatPrefs'
+import { DPS_MODES, DPS_MODE_HINT, DPS_MODE_LABEL, type DpsMode } from '@shared/meterDpsMode'
 import { PET_LAYOUTS, type PetLayout } from '../combat/combatPrefs'
 import { useModule } from '../../lib/useModule'
 import { petsLabel } from '@shared/combatPetPacks'
@@ -54,13 +55,13 @@ import type { PrefSection } from './PreferencesView'
  * and for a group-mate's once its owner has typed /pet who leader.
  */
 const LAYOUT_LABEL: Record<PetLayout, string> = {
-  nested: 'Inside your bar',
+  nested: 'Inside its owner’s bar',
   separate: 'Its own bar',
   grouped: 'With its owner'
 }
 const LAYOUT_HINT: Record<PetLayout, string> = {
   nested:
-    'Your pet’s damage rides inside your bar, and appears once more as one row inside your breakdown - click it for the pet’s own skills. Your per-skill numbers stay yours; the pet’s damage is never folded into them.',
+    'Each pet’s damage rides inside its owner’s bar, one line per player: yours, and a group-mate’s once the app knows the pet is theirs. Opened, a player’s bar lists each pet as one row - click it for the pet’s own skills. Per-skill numbers stay the player’s own; a pet’s damage is never folded into them. The meters’ Split pets button gives each pet its own line again.',
   separate:
     'Your pet gets its own bar beside yours, and each bar drills into its own skills. The DPS chart’s gold line is you alone; your pet and your group get lines of their own.',
   grouped:
@@ -74,7 +75,7 @@ const LAYOUT_HINT: Record<PetLayout, string> = {
  */
 const TOGETHER_HINT: Record<PetLayout, string> = {
   nested:
-    'Your pets are inside your bar already: opened, your bar lists them as one row, and that row opens to each pet. A group-mate’s pets share one bar.',
+    'Each player’s pets are inside that player’s bar already: opened, the bar lists them as one row, and that row opens to each pet. Pets whose owner has no bar share one.',
   separate: 'One bar for each player’s pets instead of one bar per pet; click it for each pet.',
   grouped: 'The line under each player is all their pets in one; click it for each pet.'
 }
@@ -133,6 +134,40 @@ function PetLayoutSetting(): JSX.Element {
 }
 
 /**
+ * WHAT A METER ROW'S DPS DIVIDES BY (owner, 2026-12-13; shared/meterDpsMode.ts). Fight by default,
+ * after tester feedback; Active is the owner's own-clock view; Both shows the two side by side.
+ * The same key the damage overlay's and the Combat tab's Fight | Active | Both buttons write, so a
+ * click in any of them moves this one too.
+ */
+function DpsModeSetting(): JSX.Element {
+  const [mode, setMode] = useDpsMode()
+  return (
+    <Stack spacing={1}>
+      <ToggleButtonGroup
+        size="small"
+        exclusive
+        value={mode}
+        data-testid="pref-dps-mode"
+        // `exclusive` hands back null when the chosen button is pressed again: a no-op.
+        onChange={(_e, v: DpsMode | null) => {
+          if (v !== null) setMode(v)
+        }}
+        sx={{ alignSelf: 'flex-start' }}
+      >
+        {DPS_MODES.map((m) => (
+          <ToggleButton key={m} value={m} data-testid={`pref-dps-mode-${m}`} sx={{ px: 1.5, py: 0.25 }}>
+            {DPS_MODE_LABEL[m]}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        {DPS_MODE_HINT[mode]}
+      </Typography>
+    </Stack>
+  )
+}
+
+/**
  * Show YOUR name instead of "You" on the damage meters (owner ask). OFF by default: the engine
  * folds every self reference to "You" and that is what the meters have always shown; this only
  * swaps the DISPLAY of the self row — `Primitive (You)` — on the Combat tab, the Overview Damage
@@ -178,10 +213,17 @@ export function combatSection(): PrefSection {
         content: <MeterScopeSetting />
       },
       {
-        id: 'combine-pet',
-        label: 'Where your pet’s damage shows',
+        id: 'dps-mode',
+        label: 'How DPS is timed',
         keywords:
-          'pet pets combine merge damage breakdown solo meter drill charm nest source zoom default level owner master group grouped stacked together party leader chart graph line multiple several two kunark bifurcation summoner arte one bar',
+          'dps mode fight active both clock time timer divide divisor rate meter meters overlay combat own attacking eqlogparser sdps whole fight pet died decay column',
+        content: <DpsModeSetting />
+      },
+      {
+        id: 'combine-pet',
+        label: 'Where pets’ damage shows',
+        keywords:
+          'pet pets combine merge split roll up damage breakdown solo meter drill charm nest source zoom default level owner master group grouped stacked together party leader chart graph line multiple several two kunark bifurcation summoner arte one bar',
         content: <PetLayoutSetting />
       },
       {

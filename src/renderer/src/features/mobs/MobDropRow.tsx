@@ -17,7 +17,6 @@
 import { type JSX, useState } from 'react'
 import { Box, Collapse, Stack, Typography } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import type { LootSnap } from '@shared/types'
 import { itemDisplayName } from '@shared/itemDisplayName'
 import { formatDate } from '../../lib/formatDate'
 // The app's Tooltip, never MUI's — the anchor has to wear the hand (lib/Tooltip.tsx).
@@ -25,9 +24,11 @@ import { Tooltip } from '../../lib/Tooltip'
 import { formatDropsPerKill } from '../../lib/formatRate'
 import { itemCountKey } from '../../lib/itemName'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
-import { useModule } from '../../lib/useModule'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
+import { lootOf } from '../../lib/lootedByYou'
 import { getPoskyData } from '../../data'
 import { ItemDetailDialog } from '../loot/ItemDetailDialog'
+import { useLootHistory } from '../loot/useLootHistory'
 // The app's ONE era chip, drawn from the app's ONE era verdict (JOS-377) — a drop row asks the
 // same function the planner's donor rows and the gear browser's items ask, and asks it no
 // differently for being on a mob page.
@@ -173,6 +174,7 @@ function VariantList({ seen, onOpenItem }: { seen: SeenVariantGroup; onOpenItem:
           sx={{ alignItems: 'baseline', py: 0.1, minWidth: 0 }}
           data-testid="mob-drop-variant"
         >
+          <ItemIcon name={v.item} size={16} inline />
           <ItemName name={v.item} dim onOpen={() => onOpenItem(v.item)} />
           <Box sx={{ flexGrow: 1 }} />
           <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
@@ -222,6 +224,7 @@ export function DropRow({
   return (
     <Box sx={{ py: 0.2, minWidth: 0 }} data-testid="mob-drop-row">
       <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'baseline', minWidth: 0, flexWrap: 'wrap' }}>
+        <ItemIcon name={item} size={ITEM_ICON_DENSE_PX} inline />
         <ItemName name={item} onOpen={() => onOpenItem(item, foldable)} />
         {era && <EraChip subject={era} />}
         {rarity && (
@@ -266,18 +269,15 @@ export function ItemDrillDown({
   /** the dialog's route onward to the Loot tab (fork decision, kaltinril 2026-08-17) — see ItemDetailDialog */
   onOpenLoot?: (item: string) => void
 }): JSX.Element {
-  const history = useModule<LootSnap>('loot')
+  const history = useLootHistory()
   const key = itemCountKey(item)
-  const matches = family
-    ? (e: { item: string }): boolean => itemCountKey(e.item) === key
-    : (e: { item: string }): boolean => e.item.toLowerCase() === item.toLowerCase()
   return (
     <ItemDetailDialog
       open
       onClose={onClose}
       item={item}
       // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives LootEvent. Becomes a view descriptor when the source lands.
-      events={(history ?? []).filter(matches)}
+      events={lootOf(history, item).filter((e) => family === true || e.item.toLowerCase() === item.toLowerCase())}
       stats={itemStats[key]}
       isQuestItem={questItemNames.has(key)}
       onOpenLoot={onOpenLoot}

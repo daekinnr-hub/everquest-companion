@@ -23,6 +23,7 @@
 // The diff ops themselves and the epoch law get their own file: tests/dataServerDiff.test.mts.
 
 import { test } from 'node:test'
+import { PROTOCOL_VERSION } from '../src/shared/dataServer/protocol.generated'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -57,7 +58,7 @@ import type {
   ViewUnsubscribeRequest
 } from '../src/shared/dataServer/protocol.generated'
 
-const HELLO: Hello = { op: 'hello', token: TEST_TOKEN, protocolVersion: 1 }
+const HELLO: Hello = { op: 'hello', token: TEST_TOKEN, protocolVersion: PROTOCOL_VERSION }
 
 // ---- 1. the handshake conversation, verbatim ----------------------------------------------------
 
@@ -274,7 +275,7 @@ test('a protocol version the engine does not share is fatal at hello', () => {
 test('a refused handshake is failed, and in-flight requests reject typed', async () => {
   const r = rig()
   const echo = r.client.request('echo', { text: 'doomed' })
-  r.deliver({ kind: 'hello', ok: false, engineVersion: '0.1.0', protocolVersion: 1 })
+  r.deliver({ kind: 'hello', ok: false, engineVersion: '0.1.0', protocolVersion: PROTOCOL_VERSION })
   assert.equal(r.client.state, 'failed')
   await assert.rejects(echo, (error: unknown) => {
     assert.ok(error instanceof EngineError)

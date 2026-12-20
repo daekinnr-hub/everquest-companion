@@ -22,7 +22,7 @@
 //
 // No Electron, no fixtures, no game directory ⇒ this suite never skips.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildCatalogDroppers,
@@ -36,6 +36,13 @@ import {
 import { itemKey, type ItemDbEntry, type ItemDbFile } from '../src/main/itemsDb'
 import type { PageEraFile } from '../src/main/pageEraDb'
 import type { ItemCraftIngredient, MobData, QuestData } from '../src/shared/types'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 // ---- the smallest world the rules can be asked about ------------------------------------------
 
@@ -185,6 +192,52 @@ test('a related quest that starts in an unopened expansion marks the item out', 
     target: 'Scaled Mystic Breastplate',
     detail: 'East Cabilis'
   })
+})
+
+test('OVER THE TAG (2026-12-12): quests that all start later outrank the banner, but only when quests are the only way in', () => {
+  // Essence Lens's shape: a Western Wastes (Velious) quest reward, bannered with an earlier era.
+  const quests: QuestData = {
+    ...QUESTS,
+    quests: [
+      ...QUESTS.quests,
+      {
+        name: 'Essence Lens Quest',
+        page: 'Essence Lens Quest',
+        eraTag: 'Kunark',
+        startZone: 'Western Wastes',
+        rewards: ['Essence Lens', 'Dropped Lens', 'Sold Lens', 'Two Way Lens'].map((name) => ({ name })),
+        requiredItems: ['Turned In Lens']
+      },
+      { name: 'A Classic Reward', page: 'A Classic Reward', startZone: 'Plane of Hate', rewards: [{ name: 'Two Way Lens' }] }
+    ]
+  }
+  const cats = { ...catalogs(), questByName: buildQuestIndex(quests) }
+  const use = { quest: 'Essence Lens Quest', page: 'Essence Lens Quest', source: 'wiki' as const }
+  const lens = item('Essence Lens', { eraTag: 'Classic', questUses: [use] })
+  assert.deepEqual(deriveEra(lens, corpusOf(lens), cats), {
+    basis: 'quest',
+    verdict: 'out-of-era',
+    target: 'Essence Lens Quest',
+    detail: 'Western Wastes',
+    overTag: true
+  })
+  // Any other way in keeps the banner's say: a drop, a recipe, a vendor, an in-era quest.
+  const dropped = item('Dropped Lens', { eraTag: 'Classic', questUses: [use], dropsFrom: [{ mob: 'a bat', zone: 'Plane of Hate' }] })
+  assert.equal(deriveEra(dropped, corpusOf(dropped), cats)?.overTag, undefined)
+  const sold = item('Sold Lens', { eraTag: 'Classic', questUses: [use], soldBy: [{ vendor: 'a merchant' }] })
+  assert.equal(deriveEra(sold, corpusOf(sold), cats)?.overTag, undefined)
+  const two = item('Two Way Lens', { eraTag: 'Classic', questUses: [use, { quest: 'A Classic Reward', source: 'wiki' }] })
+  assert.equal(deriveEra(two, corpusOf(two), cats)?.verdict, 'out-of-era', 'out before in, as before')
+  assert.equal(deriveEra(two, corpusOf(two), cats)?.overTag, undefined, 'an in-era quest hands it out too')
+  // A quest the item is only handed in to says nothing about getting it, with a role or without one
+  // (a `|relatedquests` use states none: only the catalog's reward list counts).
+  const turnIn = item('Turned In Lens', { eraTag: 'Classic', questUses: [{ ...use, role: 'required' as const }] })
+  assert.equal(deriveEra(turnIn, corpusOf(turnIn), cats)?.overTag, undefined)
+  const unstated = item('Turned In Lens', { eraTag: 'Classic', questUses: [use] })
+  assert.equal(deriveEra(unstated, corpusOf(unstated), cats)?.verdict, 'out-of-era', 'the quest edge as before')
+  assert.equal(deriveEra(unstated, corpusOf(unstated), cats)?.overTag, undefined, 'but not over its banner')
+  // The walk asks it of a page whose own banner already decides it.
+  assert.equal(buildEraDerivations({ scrapedAt: '', source: 'test', count: 1, items: { 'essence lens': lens } }, cats).get('essence lens')?.overTag, true)
 })
 
 test('a quest we cannot resolve, or that states no start zone, states NOTHING (law 1)', () => {

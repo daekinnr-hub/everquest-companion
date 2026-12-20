@@ -3,7 +3,7 @@
 //
 //   npx tsx scripts/scrape-delta.mts [--dry-run] [--spell-titles] [--since-<file>=<ISO>]
 //                                    [--titles-from-compare[=<report.json>]] [--extra=<Title|Title>]
-//                                    [--all-pages]
+//                                    [--all-pages] [--quest-pack-after]
 //
 // Files: items.json, mobs.json, spells.json, quests.json. `list=recentchanges` is read ONCE, from
 // the oldest stamp among them; each file takes only the changes newer than its own scrapedAt
@@ -30,6 +30,8 @@
 // (sources/deltaFollow.ts): respawns, mob factions and races from the mob cache; classes and era
 // verdicts for the changed pages; Plane of Sky when one of its pages changed; images whose File:
 // page changed; the spell overlay and the byte ledger. Changed boss pages are named for a look.
+// `--quest-pack-after` leaves the quest pack and the byte ledger to the caller, which builds them after its own
+// last step (wiki-delta.sh, after the second pack import), so a delta builds the pack once.
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, join, resolve } from 'path'
@@ -143,16 +145,19 @@ export interface DeltaOptions extends ExtraOptions {
   spellTitles: boolean
   since: Partial<Record<DeltaFile, string>>
   allPages: boolean
+  /** the caller builds the quest pack and the byte ledger after its last step (wiki-delta.sh) */
+  questPackAfter: boolean
 }
 
 export function parseArgs(argv: string[]): DeltaOptions {
-  const opts: DeltaOptions = { dry: false, spellTitles: false, since: {}, extra: [], fromCompare: null, allPages: false }
+  const opts: DeltaOptions = { dry: false, spellTitles: false, since: {}, extra: [], fromCompare: null, allPages: false, questPackAfter: false }
   for (const a of argv) {
     const since = /^--since-(items|mobs|spells|quests)=(.+)$/.exec(a)
     const compare = /^--titles-from-compare(?:=(.+))?$/.exec(a)
     if (a === '--dry-run') opts.dry = true
     else if (a === '--spell-titles') opts.spellTitles = true
     else if (a === '--all-pages') opts.allPages = true
+    else if (a === '--quest-pack-after') opts.questPackAfter = true
     else if (compare) opts.fromCompare = compare[1] ?? ''
     else if (a.startsWith('--extra=')) opts.extra.push(...a.slice('--extra='.length).split('|'))
     else if (since && Number.isFinite(Date.parse(since[2]))) {
@@ -248,7 +253,7 @@ export async function run(paths: DeltaPaths, opts: DeltaOptions): Promise<void> 
   const universe = w.spells ? await spellUniverse(db, opts) : null
   const proven = skipHeldPages(plan, feed, paths)
   const reads = await readPlanned(paths, plan, universe)
-  await applyDelta({ paths, db, w, feed, reads, universe, proven, extras })
+  await applyDelta({ paths, db, w, feed, reads, universe, proven, extras, questPackAfter: opts.questPackAfter })
 }
 
 /** list=embeddedin answers 500 titles a request. */
@@ -291,6 +296,7 @@ interface DeltaCtx {
   proven: Map<number, number>
   /** never-listed titles read on request (sources/deltaExtra.ts) */
   extras: string[]
+  questPackAfter: boolean
 }
 
 /** Items over their window; a key whose last claimant let go may still have a page of that name. */
@@ -418,7 +424,7 @@ async function followAndReport(ctx: DeltaCtx, f: Folded): Promise<void> {
     mobs: f.mob.folded.length + f.mob.removed.length + f.redirected.length > 0,
     spells: f.spells.length > 0
   }
-  const stale = await followDelta(ctx.paths.root, changed, oldestStart(ctx.w), f.mobs)
+  const stale = await followDelta(ctx.paths.root, changed, { since: oldestStart(ctx.w), mobs: f.mobs, questPackAfter: ctx.questPackAfter })
   for (const file of FOLLOWED) if (!stale.includes(file)) f.refreshed.add(file)
   console.log(`\nRequests this run (the delta's own): ${pacing.requests}`)
   const folded = foldedOf(f)

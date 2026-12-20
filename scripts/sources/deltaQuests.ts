@@ -3,14 +3,17 @@
 // (page-<pageid>.wikitext, index.json revids, quest-pages.json titles) moves with it, so the next
 // `npm run scrape:quests` sees those pages as current. A read page outside the list joins it when
 // its own text files it in a category that scraper walks (owner, 2026-10-23: new Lake Nerius quest
-// pages were missed): 929 of the 931 cached quest pages carry such a link in their text.
+// pages were missed): 929 of the 931 cached quest pages carry such a link in their text. A page with a quest's header
+// table (`questTopTable`) joins too, filed in a quest category or not (2026-12-18, the Trials of Cabilis: the Beastlord
+// trial, Claw of the Spiritual Elder Quest, had a header and no category, so it sat in the page cache, off the Quests tab).
 
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { QuestEntry } from '../../src/shared/types'
 import { buildCatalog } from '../scrape-quests'
 import type { PageIds, PageTexts } from './deltaPages'
-import { titleKey } from './questPage'
+import { questItemTitles } from './questItemTitles'
+import { hasQuestTopTable, titleKey } from './questPage'
 
 export interface QuestMember {
   pageid: number
@@ -37,7 +40,7 @@ export function readQuestCache(dir: string): QuestCache | null {
   return {
     members: readJson(list) as QuestMember[],
     revs,
-    itemTitles: new Set(readJson(items) as string[])
+    itemTitles: questItemTitles(readJson(items) as string[])
   }
 }
 
@@ -78,6 +81,9 @@ export function namesQuestCategory(wt: string): boolean {
   return false
 }
 
+/** A page that is a quest by its own text: filed in a quest category, or opening a quest's header table. */
+export const isQuestPageText = (wt: string): boolean => namesQuestCategory(wt) || hasQuestTopTable(wt)
+
 /** Read pages on no list that file themselves as quests, as members of the list to be. */
 function newMembers(members: QuestMember[], pages: PageTexts, ids: PageIds): Map<string, QuestMember> {
   const listedIds = new Set(members.map((m) => m.pageid))
@@ -86,7 +92,7 @@ function newMembers(members: QuestMember[], pages: PageTexts, ids: PageIds): Map
   for (const [title, wt] of pages) {
     const pageid = ids.pageids.get(title)
     if (wt == null || pageid === undefined || listedIds.has(pageid) || listedTitles.has(title)) continue
-    if (redirectTarget(wt) === null && namesQuestCategory(wt)) out.set(title, { pageid, ns: 0, title })
+    if (redirectTarget(wt) === null && isQuestPageText(wt)) out.set(title, { pageid, ns: 0, title })
   }
   return out
 }

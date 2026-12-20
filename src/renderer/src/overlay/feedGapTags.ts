@@ -15,6 +15,8 @@
 //     moment i click the item and he offers it to me, the event log pop up a row showing it"). The
 //     owner asked it short ("just simply KEEP - Needed on wiki"): the item and the mark, no price,
 //     no merchant; those are on the Gaps row's details.
+// And one mark that is not the wiki's: a `voidling` row, whose spot the app does not know yet or has just
+// learned (owner ask, 2026-12-12; shared/voidlingHail.ts decides which).
 // A row the player marked Done on the Gaps tab asks for nothing (owner, 2026-10-20: "if i've marked
 // it done, don't tell me it needs a screenshot still"), and a Done `keep` row, which is only its
 // mark, is not shown at all.
@@ -25,6 +27,7 @@ import { isMarkedDone } from '../features/gaps/doneMarksStore'
 
 export const KEEP_LABEL = 'KEEP · needed on wiki'
 export const PICTURED_LABEL = 'picture saved · upload it'
+export const VOIDLING_LABEL = { ask: 'spot not known yet · type /loc, hail it, then /loc again', saved: 'spot saved' } as const
 export const MAYBE_PLAYER_LABEL = 'missing? · may be a player · screenshot it'
 
 const NO_PLAYERS: ReadonlySet<string> = new Set()
@@ -74,6 +77,7 @@ export function screenshotLabel(
   pictured: (file: string) => boolean = () => false
 ): string | undefined {
   if (e.kind === 'keep') return hiddenKeep(e, done) ? undefined : KEEP_LABEL
+  if (e.voidlingNote !== undefined) return VOIDLING_LABEL[e.voidlingNote]
   if (e.unknown) return unknownLabel(e, done, players)
   if (e.needsImage !== true || isMarkedDone(done, 'image', e.title)) return undefined
   return pictured(npcImageName(e.title)) ? PICTURED_LABEL : 'no picture · screenshot it'

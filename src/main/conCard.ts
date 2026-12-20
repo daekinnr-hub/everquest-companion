@@ -46,7 +46,7 @@ import {
   cappedName,
   conCardChips,
   conCardIsPlayer,
-  conCardKillHits,
+  conCardCatalogFacts,
   conCardStanding,
   conCardSuppressed,
   type ConCardPayload
@@ -121,11 +121,12 @@ function firstPass(ev: ConsiderEvent, zone: string | undefined, key: string): Co
     chips,
     spellData,
     ...conCardStanding(ev.faction, ev.difficulty),
-    ...conCardKillHits(localMobEntry(display))
+    ...conCardCatalogFacts(localMobEntry(display))
   }
   if (ev.level !== undefined) payload.level = ev.level
   if (zone !== undefined) payload.zone = zone
   if (ev.rare) payload.rare = true
+  if (ev.lootLocked === true) payload.lootLocked = true
   return payload
 }
 
@@ -181,6 +182,8 @@ export interface ServedConCard {
   readonly level?: number
   readonly zone?: string
   readonly rare?: true
+  /** The line ended ` (loot locked)` (a starred named mob). */
+  readonly lootLocked?: true
   /** The faction rung and the difficulty clause, as the line printed them (upstream issue #75). */
   readonly faction?: string
   readonly difficulty?: string
@@ -243,11 +246,12 @@ export async function noteEngineConCard(card: ServedConCard, now = Date.now()): 
     chips,
     spellData,
     ...conCardStanding(card.faction, card.difficulty),
-    ...conCardKillHits(localMobEntry(card.name))
+    ...conCardCatalogFacts(localMobEntry(card.name))
   }
   if (card.level !== undefined) payload.level = card.level
   if (card.zone !== undefined) payload.zone = card.zone
   if (card.rare === true) payload.rare = true
+  if (card.lootLocked === true) payload.lootLocked = true
   return openCard(payload, card.id, now, level)
 }
 

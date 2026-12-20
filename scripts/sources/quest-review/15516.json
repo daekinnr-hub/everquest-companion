@@ -18,16 +18,15 @@
     ],
     "steps": [
       {
-        "id": "4dea640a",
+        "id": "c08b84cd",
         "kind": "talk",
         "npc": "Gans Paust",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Gans's note to Yelesom"
         ],
         "say": "I will check on him for you.",
-        "text": "Ask Gans Paust about his brother and agree to check on him",
+        "text": "Say \"I will check on him for you.\" to Gans Paust",
         "zone": "Erudin"
       },
       {
@@ -89,6 +88,7 @@
         "zone": "Erud's Crossing"
       },
       {
+        "container": "Incomplete Tool Kit",
         "id": "04d7a9dc",
         "kind": "craft",
         "needs": [
@@ -307,8 +307,8 @@
     ]
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "c3d5ceb081d6",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "d41be178af1c",
   "signals": [
     "unaccountedItems"
   ],

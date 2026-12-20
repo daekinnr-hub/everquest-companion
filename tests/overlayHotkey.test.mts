@@ -7,7 +7,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { acceleratorOf, hotkeyProblem, makeHotkey, type Hotkey } from '../src/shared/overlayHotkey.ts'
+import {
+  HIDE_ALL_DEFAULT,
+  HIDE_ALL_OFF,
+  acceleratorOf,
+  hideAllStoredKey,
+  hotkeyProblem,
+  makeHotkey,
+  pressHideAll,
+  type Hotkey
+} from '../src/shared/overlayHotkey.ts'
 
 const press = (code: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }> = {}): string | undefined =>
   acceleratorOf({ ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, code, ...mods })
@@ -33,7 +42,7 @@ test('off until the player sets one: nothing is registered at start but the save
   const code = readFileSync(new URL('../src/main/hotkeys.ts', import.meta.url), 'utf8')
   const register = [...code.matchAll(/globalShortcut\.register\(/g)]
   assert.equal(register.length, 1, 'one register call, in the setter')
-  assert.ok(code.includes('load: () => settingsStore.get(storeKey)'), 'the saved key is the one read at start')
+  assert.ok(code.includes('hideAllStoredKey(settingsStore.get(storeKey)) : settingsStore.get(storeKey)'), 'the saved key is the one read at start (the hide-all key alone has a default)')
   assert.match(code, /recover: \{ storeKey: 'overlayRecoverHotkey'/, 'the recover key keeps its old store key')
   assert.match(code, /storeKey: 'cursorToggleHotkey'/, 'the cursor key has its own')
   const fake = fakeKeys({ saved: undefined })
@@ -176,4 +185,54 @@ test('Preferences offers to forget a saved key that is off', () => {
   assert.match(code, /const \{ hotkey, savedOff \} = answer/)
   assert.match(code, /hotkey === null && savedOff !== undefined/)
   assert.match(code, /Forget \$\{savedOff\}/)
+})
+
+test('hide-all key: Shift+F10 while the store key is absent; a turned-off key stays off', () => {
+  assert.equal(hotkeyProblem(HIDE_ALL_DEFAULT), undefined, 'Shift with an F key is allowed')
+  assert.match(hotkeyProblem('Shift+O') ?? '', /Ctrl, Alt or Win/)
+  assert.equal(hideAllStoredKey(undefined), 'Shift+F10')
+  assert.equal(hideAllStoredKey(HIDE_ALL_OFF), undefined)
+  assert.equal(hideAllStoredKey(42), undefined)
+  assert.equal(hideAllStoredKey('Ctrl+Alt+H'), 'Ctrl+Alt+H')
+  // Through makeHotkey with the store as hotkeys.ts wires it.
+  let stored: string | undefined
+  const taken = new Set<string>()
+  const ports = {
+    register: (a: string) => !taken.has(a),
+    unregister: () => undefined,
+    load: () => hideAllStoredKey(stored),
+    save: (a: string) => {
+      stored = a
+    },
+    clear: () => {
+      stored = HIDE_ALL_OFF
+    }
+  }
+  const first = makeHotkey(ports)
+  first.start()
+  assert.deepEqual(first.get(), { hotkey: 'Shift+F10' })
+  assert.deepEqual(first.set(null), { hotkey: null })
+  const relaunch = makeHotkey(ports)
+  relaunch.start()
+  assert.deepEqual(relaunch.get(), { hotkey: null }, 'the default does not come back after a clear')
+  // The default taken by another program: off, and Preferences is told why.
+  stored = undefined
+  taken.add('Shift+F10')
+  const busy = makeHotkey(ports)
+  busy.start()
+  assert.equal(busy.get().hotkey, null)
+  assert.match(busy.get().message ?? '', /Shift\+F10 is taken/)
+  assert.equal(busy.get().savedOff, 'Shift+F10')
+})
+
+test('hide-all press flips the state main holds, so Bring overlays back stays in step', () => {
+  let hidden = false
+  const applied: boolean[] = []
+  const ports = { hidden: () => hidden, apply: (h: boolean) => { hidden = h; applied.push(h) } }
+  assert.equal(pressHideAll(ports), true)
+  assert.equal(pressHideAll(ports), false)
+  pressHideAll(ports)
+  hidden = false // recover showed them
+  assert.equal(pressHideAll(ports), true, 'the next press hides again')
+  assert.deepEqual(applied, [true, false, true, true])
 })

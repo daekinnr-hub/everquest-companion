@@ -69,12 +69,11 @@
             "item": "Bag of Ice Necklaces"
           }
         ],
-        "id": "cefbc144",
+        "id": "27fa6cef",
         "kind": "give",
         "npc": "Josper Kenshed",
         "order": 3,
-        "part": "Walkthrough",
-        "text": "Hand Josper Kenshed the Bag of Ice Necklaces",
+        "text": "Give Bag of Ice Necklaces to Josper Kenshed",
         "zone": "Erudin Palace"
       }
     ]
@@ -176,8 +175,8 @@
     "wikiFix": "Add a Checklist section: * Tell [[Josper Kenshed]] you can collect components (receive an Empty Bag); * Loot 6 Goblin Ice Necklaces in Everfrost Peaks; * Combine them in the bag; * Hand Josper Kenshed the [[Bag of Ice Necklaces]] and name the reward item."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "53b627513426",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "58949af44747",
   "validation": {
     "ok": true,
     "unmatched": [],

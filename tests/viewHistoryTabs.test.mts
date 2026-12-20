@@ -49,7 +49,7 @@ function calls(): Call[] {
  *  nothing to restore are listed in BRANCH_NOTES "Back and Forward" with the reason. */
 const EXPECTED: Record<string, readonly string[]> = {
   // the owner's tab: the search, every switch, the open factions, where the list stood
-  factions: ['classes', 'cleanOnly', 'coinOnly', 'expanded', 'favoritesOnly', 'hideMaxed', 'hideUntouched', 'query', 'races', 'recentMinutes', 'recentOnly', 'repeatableOnly', 'rewardsOnly', 'scroll', 'slot', 'unlocksOnly', 'unlocksPending'],
+  factions: ['classes', 'cleanOnly', 'coinOnly', 'expanded', 'favoritesOnly', 'hideMaxed', 'hideUntouched', 'planner', 'query', 'races', 'recentMinutes', 'recentOnly', 'repeatableOnly', 'rewardsOnly', 'scroll', 'slot', 'unlocksOnly', 'unlocksPending'],
   // the route, its trail, page state, scroll and paging; the side panel
   quests: ['panel', 'tab'],
   // the gear area's stored form, per Back step; the table's place
@@ -59,9 +59,11 @@ const EXPECTED: Record<string, readonly string[]> = {
   plan: ['eq.plan.reach', 'eq.plan.role', 'eq.plan.survivability'],
   character: ['eq.character.search'],
   mobs: ['drill', 'query'],
-  loot: ['inventoryOnly', 'item', 'questOnly', 'scroll', 'search'],
+  // The era is the tab's Era chip since 2026-12-12: a remembered choice (lib/useEraFilter.ts), not a step of the history.
+  loot: ['epicOnly', 'inventoryOnly', 'item', 'itemScroll', 'itemTrail', 'itemViews', 'questOnly', 'scroll', 'search', 'section', 'zone'],
   spells: ['query', 'scroll', 'tier'],
   spell: ['name'],
+  spellCopytext: ['classes', 'levels'],
   spellLines: ['find'],
   // the workbench's or the planner's place, and the screen itself (open workbench, plan, pick)
   tradeskills: ['return', 'screen'],
@@ -78,11 +80,13 @@ const EXPECTED: Record<string, readonly string[]> = {
   // Raid Targets
   bosses: ['byLoadout', 'defeatedOnly', 'query', 'showHidden'],
   timers: ['query', 'scope'],
-  bazaar: ['controls', 'pick', 'sort'],
+  inventory: ['place', 'query', 'scroll', 'use'],
+  bazaar: ['controls', 'pick', 'sort', 'who'],
+  chat: ['hidden', 'mine', 'q', 'quick', 'source', 'who'],
   gaps: ['folded', 'open'],
   aa: ['maxLevel', 'open', 'query', 'scope', 'summarySort', 'tab'],
   buffs: ['conflictsOpen', 'query'],
-  macros: ['libraryQuery', 'libraryTags', 'macro', 'spot'],
+  macros: ['besideSpot', 'libraryQuery', 'libraryTags', 'macro', 'spot'],
   alerts: ['query'],
   preferences: ['query']
 }
@@ -123,6 +127,8 @@ test('the router stores each view as it is left and hands it back on Back and Fo
 
 test('every tab with a kept search or filter draws the one shared Clear filters button', () => {
   const filterViews = new Set(calls().filter((c) => c.hook === 'useFilterState' || c.hook.startsWith('useRemembered')).map((c) => c.view))
+  // a switch kept in its own store registers with the button by hand (the Maps zone view's switches, 2026-12-16)
+  for (const [, text] of sources()) for (const m of text.matchAll(/\buseResettable\(\s*'(\w+)'/g)) filterViews.add(m[1] ?? '')
   // the Plan tab's stored fields are the plan's inputs, not filters: it draws no button
   filterViews.delete('plan')
   const buttons = new Set<string>()

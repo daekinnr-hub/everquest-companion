@@ -47,6 +47,14 @@ export function slotLabel(slot: ComboSlot): string {
   return slot.candidates.join('|')
 }
 
+/**
+ * One slot's chip: `PAL`, `PAL / SHD / WAR` (one of them; the chip's edge already parts the slots, so the
+ * candidates read the way a class list reads elsewhere); '' for a slot the log never named (no chip is drawn).
+ */
+export function slotChipLabel(slot: ComboSlot): string {
+  return slotKind(slot) === 'unknown' ? '' : slot.candidates.join(' / ')
+}
+
 /** The whole loadout, slot order preserved: `PAL / ROG / BER`, `PAL / CLR|PAL / —`. */
 export function comboLabel(interval: ComboInterval): string {
   return interval.slots.map(slotLabel).join(' / ')

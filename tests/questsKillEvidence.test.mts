@@ -136,7 +136,10 @@ test('the credited kill speaks before the corpse when both are there', () => {
 
 test('Start over: a kill or a loot from before it does not count; a hand mark of not done wins', () => {
   const ev = evidence({ loot: corpseLoot, kills: petKills, held: SCYTHE })
-  assert.equal(must(graph(ev, { since: LOOTED + 5_000 }).byKey, KILL).why, 'loot', 'the kill from before it is not counted; the scythe held still is')
+  // owner 2026-12-18 ("If they restart the quest, and they have one, maybe just only complete it when it sees the next
+  // message or the user clicks it"): the scythe held from before the Start over no longer proves the kill either
+  // (questState.ts `heldSinceStart`); until 2026-12-18 it did ('loot')
+  assert.equal(must(graph(ev, { since: LOOTED + 5_000 }).byKey, KILL).state, 'todo', 'neither the kill nor the scythe from before it counts')
   assert.equal(must(graph(ev, { since: LOOTED }).byKey, KILL).why, 'corpse', 'the newer loot still counts')
   assert.equal(must(graph(ev, { ticks: { [`${Q}|${KILL}`]: false } }).byKey, KILL).state, 'todo')
 })
@@ -177,4 +180,19 @@ test('the real files: The Torrid Corruptor, Kill Lord Grimrot ticks from the own
   assert.equal(kill(evidence({}))?.state, 'todo', 'nothing held, no kill row')
   assert.equal(kill(evidence({ held }))?.why, 'loot', 'the drops held: done with no kill row (owner, 2026-12-05)')
   assert.equal(kill(evidence({ held, loot: corpseLoot }))?.why, 'corpse', "the log's corpse speaks first")
+})
+
+// The game stars a named or quest mob on every line about it (owner's log, 2026-12-17, the Monk epic's
+// `Kill Deep`): `You have slain *Deep!`, `--You have looted a X from *Trunt's corpse.--`. The step names
+// the mob without the star, and the star is no part of the key either side joins on.
+test('a starred kill and a starred corpse meet the step that names the mob without the star', () => {
+  const starredKills = { ...petKills, killCredit: [0, 0], killNames: ['*Lord Grimrot pet', '*Lord Grimrot'] }
+  assert.deepEqual(Object.keys(creditedKillsFrom(starredKills)).sort(), ['lord grimrot', 'lord grimrot pet'])
+  const killed = must(graph(evidence({ kills: starredKills, held: SCYTHE })).byKey, KILL)
+  assert.equal(killed.state, 'done')
+  assert.equal(killed.why, 'kill')
+  const starredLoot = corpseLoot.map((l) => ({ ...l, source: '*Lord Grimrot' }))
+  const looted = must(graph(evidence({ loot: starredLoot, held: { 'pestilence scythe': 2 } })).byKey, KILL)
+  assert.equal(looted.state, 'done')
+  assert.equal(looted.why, 'corpse')
 })

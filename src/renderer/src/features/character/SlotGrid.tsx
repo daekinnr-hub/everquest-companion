@@ -66,6 +66,9 @@ import type { SeatChange } from './socketDiff'
 
 const ICON = 28
 
+/** The +11 slot's chip type (slotSockets.ts `amplificationChip`). */
+const AMPLIFICATION = 'Amplification'
+
 /** The one chip geometry every row under an item name shares. */
 const SMALL_CHIP = {
   height: 16,
@@ -109,7 +112,7 @@ function SlotIcon({ cell }: { cell: SheetCellView }): JSX.Element {
   )
 }
 
-/** A filled chip's words: the effect on the chip; the gem, its detail, the red reason and the lock
+/** A filled chip's words: the effect on the chip; the exaltation, its detail, the red reason and the lock
  *  on the hover. The Recommended view shows the plan, so the Current view's red advice stays off it. */
 function dressFilled(c: SocketChip, cellId: string, advice?: SocketAdvice): { label: string; hover: string; bad: boolean } {
   const name = c.label.slice(c.type.length + 2)
@@ -127,11 +130,11 @@ function dressFilled(c: SocketChip, cellId: string, advice?: SocketAdvice): { la
 
 /**
  * THE MERGED SOCKET ROW (fork asks, kaltinril 2026-09-09, revised same night: "too wordy"). One
- * chip per socket, and a FILLED chip now leads with the EFFECT the gem grants — `Improved Healing
+ * chip per socket, and a FILLED chip now leads with the EFFECT the exaltation grants — `Improved Healing
  * III` — because the effect is what the player socketed it for; the donor's name and the socket
  * type move to the hover, with the corpus's own detail line. Where the corpus does not know the
  * donor (or states no effect of that kind) the chip falls back to `Type: Name`, the honest
- * pre-revision spelling. `slotSockets.socketChips` still decides state; a gem a swap wants OUT
+ * pre-revision spelling. `slotSockets.socketChips` still decides state; an exaltation a swap wants OUT
  * (`flagged`) wears the error colour, and its hover says where the better copy sits.
  */
 function SocketRow({
@@ -144,13 +147,15 @@ function SocketRow({
   advice?: SocketAdvice
 }): JSX.Element | null {
   const chips = socketChips(item)
-  const leftover = unplacedExaltations(item.exaltations, item.sockets)
+  const leftover = unplacedExaltations(item.exaltations, item.sockets, item.amplification)
   if (chips.length === 0 && leftover.length === 0) return null
   // A filled chip self-describes its socket (user review 2026-09-09: a wrapped row left “Serpent
   // Sight” floating between two bare type words), and its hover carries THE REASON it is red —
   // the same sentence the cleanup panel prints — rather than pointing at the panel. An empty
   // chip's hover carries its FILL suggestion when the recommender has one.
   const dress = (c: SocketChip): { label: string; hover: string; bad: boolean } => {
+    // The +11 slot is no seat any advice plans: its own words, no effect lookup, no lock.
+    if (c.type === AMPLIFICATION) return { label: c.label, hover: c.hover, bad: false }
     if (c.state !== 'filled') {
       const hint = advice?.fillHintOf(cellId, c.type)
       return { label: c.label, hover: hint === undefined ? c.hover : `${c.hover} ${hint}`, bad: false }
@@ -166,7 +171,7 @@ function SocketRow({
         const change = changeOf(c.type)
         if (change !== undefined && advice !== undefined) return <ChangedSeat key={c.type} change={change} advice={advice} />
         const d = dress(c)
-        const lock = c.state === 'filled' ? lockProps(advice, { cellId, type: c.type }, c.label.slice(c.type.length + 2)) : {}
+        const lock = c.state === 'filled' && c.type !== AMPLIFICATION ? lockProps(advice, { cellId, type: c.type }, c.label.slice(c.type.length + 2)) : {}
         const chip = (
           <Chip
             label={d.label}
@@ -185,7 +190,7 @@ function SocketRow({
             }}
           />
         )
-        // A FILLED socket holds a gem, and a gem is an item: the item card, with the socket's own
+        // A FILLED socket holds an exaltation, and an exaltation is an item: the item card, with the socket's own
         // sentence under the item window (owner ask, 2026-10-03). An empty socket keeps its text.
         if (c.state !== 'filled') {
           return (
@@ -307,7 +312,7 @@ function SlotCell({
         gap: 0.75,
         alignItems: 'center',
         minWidth: 0,
-        // The red card (fork ask 2026-09-09): a cell whose socketed gem has a strictly better
+        // The red card (fork ask 2026-09-09): a cell whose socketed exaltation has a strictly better
         // loose copy wears the warning on the CARD, and the chip's hover carries the sentence.
         ...(flagged !== undefined && flagged.size > 0
           ? { borderColor: 'error.main', bgcolor: (t: Theme) => alpha(t.palette.error.main, 0.08) }
@@ -407,10 +412,10 @@ function Legend({
 }): JSX.Element | null {
   if (!sockets && !wishes) return null
   const parts: string[] = []
-  if (sockets && recommended) parts.push('Recommended layout: green goes in, red comes out. The padlock keeps a gem where it is.')
+  if (sockets && recommended) parts.push('Recommended layout: green goes in, red comes out. The padlock keeps an exaltation where it is.')
   else if (sockets)
     parts.push(
-      'Sockets: a filled chip names the effect socketed there (hover for the gem), a dimmed bare type is open and empty, "@+N" opens at that merge, red wants a swap, the padlock keeps a gem where it is.'
+      'Sockets: a filled chip names the effect socketed there (hover for the exaltation), a dimmed bare type is open and empty, "@+N" opens at that merge, red wants a swap, the padlock keeps an exaltation where it is.'
     )
   if (wishes) parts.push('Wish chips are your wish list - the Wish list tab has the route.')
   return (
@@ -424,20 +429,20 @@ const inColumn = (cells: SheetCellView[], column: SheetColumn): SheetCellView[] 
   // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives SheetCellView. Becomes a view descriptor when the source lands.
   cells.filter((c) => c.column === column)
 
-/** What the advisor hands the grid: the effect lookup, the per-gem reason a chip is red (the
+/** What the advisor hands the grid: the effect lookup, the per-exaltation reason a chip is red (the
  *  cleanup panel's own sentence), and the fill suggestion an empty socket's hover can carry. */
 export interface SocketAdvice {
   effectOf: (key: string, type: string) => KindEffect | null
   flaggedByCell: ReadonlyMap<string, ReadonlySet<string>>
   reasonOf: (cellId: string, key: string) => string | undefined
   fillHintOf: (cellId: string, type: string) => string | undefined
-  /** true while the player has locked today's gem in this seat */
+  /** true while the player has locked today's exaltation in this seat */
   lockedAt: (cellId: string, type: string) => boolean
-  /** lock or unlock the gem in a seat; absent until the character is known */
-  toggleLock?: (cellId: string, type: string, gemKey: string) => void
+  /** lock or unlock the exaltation in a seat; absent until the character is known */
+  toggleLock?: (cellId: string, type: string, exaltationKey: string) => void
   /** the Recommended layout's change for a seat, if it has one */
   changeOf: (cellId: string, type: string) => SeatChange | undefined
-  /** what a gem needs to help you, when it helps no class you play */
+  /** what an exaltation needs to help you, when it helps no class you play */
   uselessNeeds: (key: string, type: string) => string | undefined
   /** draw the Recommended layout instead of today's board (owner ask 2026-10-26) */
   recommended?: boolean

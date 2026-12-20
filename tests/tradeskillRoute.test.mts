@@ -234,6 +234,20 @@ test('Explore under Hide trivial starts above the level; with it off it still re
   assert.ok(allSteps(route('explore')).some((s) => s.range.includes('at or under your level')), 'the switch off keeps them')
 })
 
+test('Hide trivial on Explore counts what it alone keeps off, and switching it off brings exactly those back', () => {
+  const on = buildRoute(ownerFacts(), { tradeskill: 'Jewelcrafting', level: OWNER_LEVEL, goal: 'explore', hideTrivial: true })
+  const off = route('explore')
+  const listed = (r: Route): number => r.groups.reduce((sum, group) => sum + group.steps.length + group.more, 0)
+  assert.ok(on.trivialHidden > 0, 'the owner\'s case hides some at or under his level')
+  assert.equal(off.trivialHidden, 0, 'nothing hidden with the switch off')
+  assert.equal(listed(off) - listed(on), on.trivialHidden, 'the count is the rows the switch brings back')
+  const trivialSteps = allSteps(off).filter((s) => (s.to ?? 0) <= OWNER_LEVEL).length
+  assert.ok(trivialSteps > 0 && trivialSteps <= on.trivialHidden)
+  for (const goal of ['cheapest', 'fastest', 'guide'] as const) {
+    assert.equal(buildRoute(ownerFacts(), { tradeskill: 'Jewelcrafting', level: OWNER_LEVEL, goal, hideTrivial: true }).trivialHidden, 0, goal)
+  }
+})
+
 test('Explore at or past the top trivial says so, and says every recipe was made only when the log shows them made', () => {
   // Audit 2026-11-27 tradeskills-2: past the top, Explore looks at no recipe, so the log showed none made.
   const explore = (level: number, hideTrivial: boolean, facts: RouteFacts = ownerFacts(), tradeskill: 'Jewelcrafting' | 'Fishing' = 'Jewelcrafting'): Route =>
@@ -330,7 +344,7 @@ test('NOTHING GUESSED: no step of any goal states a chance, an expected count or
     // The route's own lines name the unmeasured rate only to say it is not shown.
     for (const line of [r.basis, ...r.caveats]) assert.doesNotMatch(line, /%|\d+ (?:combines|raises) (?:to|per)|[–—]/, line)
   }
-  assert.ok(route('cheapest').caveats.some((c) => c.includes('no chance, no number of combines and no total is shown')))
+  assert.ok(route('cheapest').caveats.some((c) => c.includes('Fail chance unknown, so no combine count or total is shown')))
 })
 
 test('a route starts from 0 for a skill the log never showed, stops at the top, and is capped with a count', () => {

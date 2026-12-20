@@ -30,10 +30,12 @@
 // and the item corpus - and it lives in `main/zonePorts.ts`. This module answers only "what does
 // this map say you can walk, sail or step to", and the two are joined at the surface.
 
+import { eraViewOf, zoneHiddenHere, type EraAsk, type EraView } from './eraView'
 import { ZONES, zoneEntryFor, type ZoneEntry } from './zones'
 import { currentEra, eraRank, zoneLeftOut, type Era } from './planner/era'
-import { eraNow } from './eraScope'
 import type { MapPoint, ZoneShort } from './maps'
+import type { ClassAbbr } from './classCombo'
+import type { RouteEstimate } from './routeTime'
 
 /** How the map says you make this crossing. */
 export type ExitKind = 'walk' | 'translocator' | 'portal'
@@ -55,10 +57,8 @@ export type ExitKind = 'walk' | 'translocator' | 'portal'
  * era at or before `currentEra()` passes, anything else does not. Since 2026-11-28 that value
  * follows the release dates and Preferences > Expansions (`shared/eraScope.ts`), so Kunark zones
  * open to routing on 2026-12-08 and a zone of side content the player unticked is shut.
- * A zone the game took out (`goneFrom`: Firiona Vie from Kunark's launch) is never routed through.
  */
 export function zoneInEra(entry: ZoneEntry): boolean {
-  if (entry.goneFrom !== undefined && eraNow().getTime() >= entry.goneFrom.getTime()) return false
   return !zoneLeftOut(entry.name) && zoneInEraAt(entry, currentEra())
 }
 
@@ -80,6 +80,18 @@ export interface ZoneExit {
   name: string
   /** the point's RAW label, so a surface can show the map's own words (law 2) */
   label: string
+  /**
+   * Where the map draws the label, in map-file coordinates, one entry per label point stating this exit (layers and
+   * packs can each place one). The Closest port list's travel time measures a leg to it (`shared/routeTime.ts`).
+   * Absent on a seam the map does not place (a `seamFixes` row).
+   */
+  at?: MapSpot[]
+}
+
+/** A point on a zone's map, in the map file's own coordinates (`mapGeometry.mapFromLoc`). */
+export interface MapSpot {
+  x: number
+  y: number
 }
 
 /**
@@ -110,6 +122,20 @@ export interface ZonePort {
   consumable?: boolean
   /** an item port's item page era banner, verbatim (`Velious`); absent = no banner */
   eraTag?: string
+  /** an item port's `Class:` list (`normalizeClasses`), only when it names fewer than every class; absent = any
+   *  class, or the page stated none. Only a class on it can click the item, worn or in the bags (owner, 2026-12-15) */
+  classes?: ClassAbbr[]
+  /** an item port's click `Req Level` (`at Level 45` in the item window); absent when the page states none */
+  reqLevel?: number
+  /**
+   * The spell's name in the game since a rename (`shared/spellRenames.ts`): the client calls `Wind of the North`
+   * `Circle of Skyfire Mountains` since 2026-12-15. `spell` stays the corpus's name, which the spell card looks up;
+   * absent when the client carries the corpus's name (or nothing is checked).
+   */
+  gameName?: string
+  /** where the spell lands you, on the zone's map (the effect line's coordinates through `mapFromLoc`); absent when
+   *  the effect states none */
+  at?: MapSpot
 }
 
 /**
@@ -214,7 +240,7 @@ function exitsOfPoint(point: MapPoint): ZoneExit[] {
     // inventing a zone from a label is exactly the fuzzy join law 12 refuses.
     const entry = resolveZone(candidate)
     if (entry === null) continue
-    out.push({ kind, zone: entry.short, name: entry.name, label: raw })
+    out.push({ kind, zone: entry.short, name: entry.name, label: raw, at: [{ x: point.x, y: point.y }] })
   }
   return out
 }
@@ -227,16 +253,29 @@ function exitsOfPoint(point: MapPoint): ZoneExit[] {
  */
 export function zoneExits(points: readonly MapPoint[]): ZoneExit[] {
   const out: ZoneExit[] = []
-  const seen = new Set<string>()
+  const seen = new Map<string, ZoneExit>()
   for (const point of points) {
     for (const exit of exitsOfPoint(point)) {
       const key = `${exit.kind}|${exit.zone}`
-      if (seen.has(key)) continue
-      seen.add(key)
+      const held = seen.get(key)
+      // The repeat's place is kept: a seam labelled at two spots (two layers, a long zone line) is two places to cross.
+      if (held !== undefined) {
+        mergeSpots(held, exit.at)
+        continue
+      }
+      seen.set(key, exit)
       out.push(exit)
     }
   }
   return out
+}
+
+/** Adds `spots` to the exit's places, each once. */
+export function mergeSpots(exit: ZoneExit, spots: readonly MapSpot[] | undefined): void {
+  if (spots === undefined || spots.length === 0) return
+  const at = exit.at === undefined ? [] : [...exit.at]
+  for (const s of spots) if (!at.some((a) => a.x === s.x && a.y === s.y)) at.push(s)
+  exit.at = at
 }
 
 /**
@@ -254,20 +293,23 @@ export function zoneExits(points: readonly MapPoint[]): ZoneExit[] {
  * It lives here rather than in the view because ruling 4 is exactly about this: the renderer is
  * handed collections already filtered, never a corpus to sift.
  */
-export function travelSeams(exits: readonly ZoneExit[], eraOnly = true): ZoneExit[] {
+export function travelSeams(exits: readonly ZoneExit[], eraOnly: EraAsk = true): ZoneExit[] {
+  const view = eraViewOf(eraOnly)
   const out: ZoneExit[] = []
   for (const exit of exits) {
     if (exit.kind === 'walk') continue
-    if (eraOnly && !inEra(exit.zone)) continue
+    if (!inEra(exit.zone, view)) continue
     out.push(exit)
   }
   return out
 }
 
-/** The era gate by stem, for the search - a stem the catalog cannot name is out too. */
-function inEra(zone: ZoneShort): boolean {
+/** The era gate by stem, for the search: a release the Era choice leaves out is shut, and what is not out yet
+ *  (a stem the catalog cannot name with it) unless the choice lists that too. */
+function inEra(zone: ZoneShort, view: EraView): boolean {
   const entry = resolveZone(zone)
-  return entry !== null && zoneInEra(entry)
+  if (entry === null) return view.later
+  return !zoneHiddenHere(entry.name, view) && (view.later || zoneInEra(entry))
 }
 
 // ---- the whole graph, and the nearest port through it ----------------------------------------
@@ -300,7 +342,7 @@ export const MAX_HOPS = 4
 export interface SearchOptions {
   maxHops?: number
   /** walk and land only in zones the current era has - on by default, see `zoneInEra` */
-  eraOnly?: boolean
+  eraOnly?: EraAsk
 }
 
 interface Edge {
@@ -374,10 +416,10 @@ interface Walk {
 }
 
 /** May the walk step into `zone`: not yet seen, and - by default - a zone the era has. */
-function enters(zone: ZoneShort, seen: ReadonlyMap<ZoneShort, Edge | null>, eraOnly: boolean): boolean {
+function enters(zone: ZoneShort, seen: ReadonlyMap<ZoneShort, Edge | null>, era: EraView): boolean {
   if (seen.has(zone)) return false
   // A zone the era does not have is neither a landing nor a way through.
-  return !eraOnly || inEra(zone)
+  return inEra(zone, era)
 }
 
 /**
@@ -388,7 +430,7 @@ function enters(zone: ZoneShort, seen: ReadonlyMap<ZoneShort, Edge | null>, eraO
  */
 function walkFrom(adj: ReadonlyMap<ZoneShort, Edge[]>, start: ZoneShort, opts: SearchOptions): Walk {
   const maxHops = opts.maxHops ?? MAX_HOPS
-  const eraOnly = opts.eraOnly ?? true
+  const era = eraViewOf(opts.eraOnly ?? true)
   const parents = new Map<ZoneShort, Edge | null>([[start, null]])
   const hops = new Map<ZoneShort, number>([[start, 0]])
   const order: ZoneShort[] = [start]
@@ -396,7 +438,7 @@ function walkFrom(adj: ReadonlyMap<ZoneShort, Edge[]>, start: ZoneShort, opts: S
     const depth = hops.get(zone) ?? 0
     if (depth === maxHops) continue
     for (const edge of adj.get(zone) ?? []) {
-      if (!enters(edge.to, parents, eraOnly)) continue
+      if (!enters(edge.to, parents, era)) continue
       // The parent edge points BACK toward start: it is the seam you cross after landing.
       parents.set(edge.to, { to: zone, name: resolveZone(zone)?.name ?? zone, kind: edge.kind })
       hops.set(edge.to, depth + 1)
@@ -433,12 +475,13 @@ export function nearestPorts(
   opts: SearchOptions = {}
 ): PortRoute[] {
   const { order, parents } = walkFrom(undirected(graph), start, opts)
+  const era = eraViewOf(opts.eraOnly ?? true)
   const out: PortRoute[] = []
   const seen = new Set<string>()
   for (const zone of order) {
     // The start is in `order` unconditionally - it is where you stand - but a port LANDING there
     // is still an offer, and an offer into a zone the era lacks is refused like any other.
-    if ((opts.eraOnly ?? true) && !inEra(zone)) continue
+    if (!inEra(zone, era)) continue
     const here: PortRoute[] = []
     for (const port of ports) {
       const key = `${port.via}|${port.spell}|${port.item ?? ''}`
@@ -471,6 +514,9 @@ export interface Landing {
   wizard: ZonePort[]
   /** item clicks that land here, in table order */
   items: ZonePort[]
+  /** the route's walk measured on the zone maps (`shared/routeTime.landingEstimate`); null when a zone line on the
+   *  way is not on its map, absent when not worked out */
+  estimate?: RouteEstimate | null
 }
 
 /**

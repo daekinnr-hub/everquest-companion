@@ -23,7 +23,7 @@ import { useQuestStepView } from './questStepContext'
 import { loadMobCatalog, loadedMobCatalog, mobCatalogLoaded, subscribeMobCatalog } from '../mobs/mobCatalog'
 import type { QuestLinks } from './questPlaces'
 import { QuestFoldCard } from './QuestFoldCard'
-import { NameLink } from './questUi'
+import { NameLink, ZoneNameLink } from './questUi'
 
 const dim = { color: 'text.secondary' }
 
@@ -49,7 +49,7 @@ function KillRow({ r, links }: { r: QuestRaiseRow; links: QuestLinks }): JSX.Ele
         {r.level === undefined ? '' : ` · L${r.level}`}
         {zone === undefined ? '' : ' · '}
       </Box>
-      {zone !== undefined && <NameLink text={zone} onOpen={() => links.onOpenZone(zone)} />}
+      {zone !== undefined && <ZoneNameLink zone={zone} onOpen={() => links.onOpenZone(zone)} />}
       {r.loc !== undefined && (
         <Box component="span" sx={dim}>
           {' · '}

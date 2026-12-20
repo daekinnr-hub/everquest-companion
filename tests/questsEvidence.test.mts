@@ -45,15 +45,15 @@ test('hand-ins: old rows without given fall back to items, one each', () => {
   ])
 })
 
-test('looted: newest loot per item key, +N variants fold onto the base', () => {
+test('looted: newest loot per item key, +N variants fold onto the base, with the all-time count (stacks counted)', () => {
   const loot: LootEvent[] = [
     { ts: 1, item: 'Sphinx Claw', source: 'a sphinx', zone: 'Sky' },
     { ts: 9, item: 'Sphinx Claw +1', source: 'a gargoyle' },
     { ts: 5, item: 'Bone Chips', count: 2 }
   ]
   assert.deepEqual(lootedFrom(loot, itemCountKey), {
-    'sphinx claw': { ts: 9, source: 'a gargoyle' },
-    'bone chips': { ts: 5 }
+    'sphinx claw': { ts: 9, count: 2, source: 'a gargoyle' },
+    'bone chips': { ts: 5, count: 2 }
   })
 })
 

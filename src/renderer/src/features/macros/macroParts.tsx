@@ -10,6 +10,7 @@ import type { ButtonMark } from '@shared/macros/buttons'
 import { firstLine } from '@shared/macros/library'
 import { tagList, toggleTag, usedTagList } from '@shared/macros/tags'
 import type { Macro } from '@shared/macros/types'
+import { FilterChip } from '../../components/FilterChip'
 import { Tooltip } from '../../lib/Tooltip'
 import { ColorMark } from './MacroColor'
 import type { MacroStore } from './useMacroLibrary'
@@ -58,13 +59,34 @@ interface MacroRowProps {
   showTags?: boolean
   /** Which characters and loadouts hold it, in a few words. */
   where?: string
+  /** The row can be dragged onto a character's button; this is what it carries (shared/macros/shelf.ts). */
+  dragText?: string
+  /** The row is an option of a search list (role option, the input's active descendant): its element id. */
+  optionId?: string
 }
 
+/** The type a library row is dragged under, so a button takes only these and not stray text. */
+export const SHELF_DRAG_TYPE = 'application/x-eqc-macro'
+
 /** One library macro in a list: its name, its first command, and optionally its tags. */
-export function MacroRow({ macro, selected, onPick, testid, toCheck = 0, showTags = false, where }: MacroRowProps): JSX.Element {
+export function MacroRow({ macro, selected, onPick, testid, toCheck = 0, showTags = false, where, dragText, optionId }: MacroRowProps): JSX.Element {
   const line = firstLine(macro)
+  const option = optionId === undefined ? {} : { id: optionId, role: 'option', 'aria-selected': selected, tabIndex: -1 }
   return (
-    <ListItemButton selected={selected} onClick={onPick} data-testid={testid} sx={{ display: 'block', borderRadius: 1, py: 0.75 }}>
+    <ListItemButton
+      selected={selected}
+      onClick={onPick}
+      data-testid={testid}
+      draggable={dragText !== undefined}
+      onDragStart={(e) => {
+        if (dragText === undefined) return
+        e.dataTransfer.effectAllowed = 'copy'
+        e.dataTransfer.setData(SHELF_DRAG_TYPE, dragText)
+        e.dataTransfer.setData('text/plain', macro.name)
+      }}
+      sx={{ display: 'block', borderRadius: 1, py: 0.75, cursor: dragText === undefined ? undefined : 'grab' }}
+      {...option}
+    >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
           <ColorMark color={macro.color} />
@@ -107,19 +129,16 @@ export function TagFilter({ store, tags, onTags, usedOnly = false }: TagFilterPr
   return (
     <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }} data-testid="macros-tag-filters">
       {list.map(({ tag, count }) => {
-        const on = tags.includes(tag)
         return (
-          <Chip
+          <FilterChip
             key={tag}
-            size="small"
-            label={`${tag} ${String(count)}`}
-            color={on ? 'primary' : 'default'}
-            variant={on ? 'filled' : 'outlined'}
-            aria-pressed={on}
-            data-testid="macros-tag-filter"
-            onClick={() => {
+            label={tag}
+            count={count}
+            on={tags.includes(tag)}
+            onChange={() => {
               onTags(toggleTag(tags, tag))
             }}
+            testId="macros-tag-filter"
           />
         )
       })}

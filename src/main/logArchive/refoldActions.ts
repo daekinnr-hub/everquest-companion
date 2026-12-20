@@ -4,7 +4,11 @@
 // whether the totals match what the segment stored. It changes nothing on disk except its own temp
 // folder, which it removes.
 //
-// DEVELOPER-ONLY. Refused in a packaged build, and nothing in the player's panel calls it; it is
+// The archive of one name's log of a character with several names folds that log alone the same way
+// (`aloneCaptureDeps`, 2026-12-08); that one is the player's, reached from the archive card and the
+// automatic archive.
+//
+// The trial is DEVELOPER-ONLY. Refused in a packaged build, and nothing in the player's panel calls it; it is
 // reached from a dev console or a trial script (`window.eq.logArchiveRefoldTrial`). It still checks
 // the switch, because the archive folder is not opened while the switch is off.
 
@@ -18,8 +22,11 @@ import { getActiveCharacter } from '../session'
 import { logArchiveOn } from '../storeLogArchive'
 import { compareModules, type RefoldTrialReport } from '../../shared/logArchive/refoldCompare'
 import type { Segment } from '../../shared/logArchive/segment'
+import { statSync } from 'node:fs'
+import type { AloneDeps } from './capture'
+import { takeBuckets, waitForEngineWrite } from './engineBuckets'
 import { logArchiveDir } from './liveHistory'
-import { refoldSegment, type RefoldDeps, type RefoldResult } from './refold'
+import { foldLogAlone, refoldSegment, type RefoldDeps, type RefoldResult } from './refold'
 import { listSegments } from './segmentStore'
 
 /** Where refolds stage their temp folders. */
@@ -44,6 +51,31 @@ export function refoldDeps(withTables: boolean): RefoldDeps | string {
     defines: DEFINE_OPS.map((op) => ({ op, params: readDefine(op) })),
     clock: hostClockHint(new Date(), resolvedTimeZone),
     workRoot: workRoot()
+  }
+}
+
+/** How long the second engine's first write of its resist and message files is waited for: it lands on the 60th beat
+ *  after the fold goes live, measured about 70 s after the attach on the real engine (2026-12-08). */
+const FIRST_WRITE_MS = 100_000
+
+/**
+ * A capture of one log on its own with the running app's engine and knowledge (capture.ts `captureLogAlone`, for a
+ * character with several names: aliasArchive.ts). `withBuckets` waits for the second engine's resist and message
+ * files, which only an archive keeps; `required` is what the running engine serves.
+ */
+export function aloneCaptureDeps(withBuckets: boolean, producedBy: AloneDeps['producedBy'], required: AloneDeps['required']): AloneDeps {
+  return {
+    on: () => logArchiveOn(),
+    size: (path) => statSync(path, { throwIfNoEntry: false })?.size ?? null,
+    fold: async (logPath, bytes, character, use) => {
+      const deps = refoldDeps(true)
+      if (typeof deps === 'string') return { ok: false, reason: deps }
+      // A fresh state folder: its first write is any file in it (`since` 0), however long `use` took.
+      const buckets = withBuckets ? { wait: (dir: string) => waitForEngineWrite(dir, undefined, FIRST_WRITE_MS, 0), take: takeBuckets } : undefined
+      return foldLogAlone(logPath, bytes, { ...deps, character, buckets }, use)
+    },
+    required,
+    producedBy
   }
 }
 

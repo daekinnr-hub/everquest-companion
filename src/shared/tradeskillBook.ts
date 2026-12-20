@@ -5,15 +5,15 @@
 // Here, not in the renderer: order, filter and the "next" mark are domain logic
 // (eqc/no-domain-munging), and tests/tradeskillBook.test.mts runs them on the committed data.
 
-import { sourceItemKey, type ItemSource } from './itemSources'
-import { mobOutOfEra } from './mobEra'
-import { eraVerdict, type EraDerivation } from './planner/era'
+import { eraLimited, eraViewOf, hiddenHere, zoneExpansions, type EraAsk } from './eraView'
+import { itemSourceOutOfEra, sourceItemKey, type ItemSource } from './itemSources'
+import { eraVerdict, type Era, type EraDerivation } from './planner/era'
 import { ownedCount, ownershipRowsFor, type OwnershipIndex } from './planner/ownership'
 import type { SkillRow } from './skills'
 import type { SpellClassLevel } from './spellLevels'
 import type { GuidePayload } from './tradeskillGuide'
 import { TRADESKILLS, tradeskillOf, type Tradeskill } from './tradeskills'
-import type { ItemCraftIngredient, ItemDropSource } from './types'
+import type { ItemCraftIngredient, ItemDropSource, ItemSoldBy } from './types'
 
 export const TRADESKILL_BOOK_VERSION = 1
 
@@ -48,6 +48,7 @@ export interface BookRecipe {
   ingredients: BookIngredient[]
   eraTag?: string
   eraDerived?: EraDerivation
+  eraOpens?: Era
   wikiSources?: ItemDropSource[]
   /** The quests that take the made item (its page's quest uses; a quest that only hands it out is left out). */
   quests?: string[]
@@ -68,6 +69,8 @@ export interface BookMaterial {
   dropsFrom?: ItemDropSource[]
   foraged?: string[]
   foragedNote?: string
+  /** The merchants its own page lists (`|soldby`), in page order (shared/tradeskillSellers.ts). */
+  soldBy?: ItemSoldBy[]
   /** The player spells that summon it (shared/tradeskillSpells.ts), lowest level first. */
   spells?: BookSpell[]
 }
@@ -394,7 +397,7 @@ export interface MaterialDrops {
 
 /** The data build's verdict on the mob (the player's log over it), or every stated zone a later expansion. */
 function sourceOutOfEra(source: ItemSource): boolean {
-  if (mobOutOfEra({ name: source.mob, page: source.mobPage, outOfEra: source.outOfEra })) return true
+  if (itemSourceOutOfEra(source)) return true
   return eraVerdict(source.zones) === 'out-of-era'
 }
 
@@ -417,9 +420,10 @@ function byMobName(sources: readonly ItemSource[]): ItemSource[] {
  * The mobs to show for a material, in the catalog's own order. Under the era setting this is a
  * list that recommends, so out-of-era mobs are left out and counted (`withoutOutOfEraMobs`'s rule).
  */
-export function materialDrops(sources: readonly ItemSource[], eraOnly: boolean, cap: number = MATERIAL_MOB_CAP): MaterialDrops {
+export function materialDrops(sources: readonly ItemSource[], eraOnly: EraAsk, cap: number = MATERIAL_MOB_CAP): MaterialDrops {
   const all = byMobName(sources)
-  const kept = eraOnly ? byMobName(sources.filter((s) => !sourceOutOfEra(s))) : all
+  const view = eraViewOf(eraOnly)
+  const kept = eraLimited(view) ? byMobName(sources.filter((s) => !(view.later ? false : sourceOutOfEra(s)) && !hiddenHere(zoneExpansions(s.zones), view))) : all
   const cut = capped(kept, cap)
   return { shown: cut.shown, more: cut.more, outOfEra: all.length - kept.length }
 }
@@ -433,6 +437,16 @@ export function materialDrops(sources: readonly ItemSource[], eraOnly: boolean, 
  */
 export function heldCount(index: OwnershipIndex, name: string): number {
   return ownedCount(ownershipRowsFor(index, name).filter((row) => row.containment !== 'socket'))
+}
+
+/** How many of a material the dump lists in the tradeskill depot alone (`Personal-Depot<n>`): the part of `heldCount` the log's `leaving N` also counts. */
+export function heldDepotCount(index: OwnershipIndex, name: string): number {
+  return ownedCount(ownershipRowsFor(index, name).filter((row) => row.containment !== 'socket' && row.place === 'personalDepot'))
+}
+
+/** The dump's word on one material, as `haveNow` reads it. */
+export function dumpHeld(index: OwnershipIndex | null, name: string, at: number | null): { count: number; depot: number; at: number | null } | null {
+  return index === null ? null : { count: heldCount(index, name), depot: heldDepotCount(index, name), at }
 }
 
 // ---- the words on screen --------------------------------------------------------------------
@@ -467,9 +481,9 @@ export function materialsText(recipe: BookRecipe): string {
 }
 
 /** Why the recipe table is empty, or null when it has lines. */
-export function ladderEmptyText(ladder: Ladder, ask: LadderAsk, eraOnly: boolean): string | null {
+export function ladderEmptyText(ladder: Ladder, ask: LadderAsk, eraOnly: EraAsk): string | null {
   if (ladder.shown > 0) return null
-  if (ladder.total === 0) return eraOnly ? 'The wiki lists no recipes here in the current era.' : 'The wiki lists no recipes here.'
+  if (ladder.total === 0) return eraLimited(eraOnly) ? 'The wiki lists no recipes here in the current era.' : 'The wiki lists no recipes here.'
   if (ask.query.trim() !== '') return 'No recipe or material matches the search.'
   // A switch that narrows the list says so in its own words; two of them on share one line.
   const [first, second] = ask.only ?? []

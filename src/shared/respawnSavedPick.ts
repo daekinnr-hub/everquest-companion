@@ -6,6 +6,7 @@
 // picked wherever they are, so a camp across two zones is one glance. The rows are the Timers tab's
 // own (`orderRespawnRows`, `respawnClockLabel`), so a clock cannot read differently here.
 
+import { mobKey } from './mobKey'
 import { orderRespawnRows, respawnClockLabel, respawnReading, type RespawnSnap } from './respawn'
 
 export interface RespawnSavedPick {
@@ -26,14 +27,14 @@ export function defaultRespawnSavedPick(): RespawnSavedPick {
   return { title: '', mobs: [], rows: DEFAULT_ROWS }
 }
 
-/** Any stored value to a pick. Never throws. Keys are lowercased and kept once each. */
+/** Any stored value to a pick. Never throws. Keys are mob keys (`*deep` reads as `deep`, the row's key) kept once each. */
 export function normalizeRespawnSavedPick(raw: unknown): RespawnSavedPick {
   const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
   const mobs: string[] = []
   if (Array.isArray(r.mobs)) {
     for (const m of r.mobs as unknown[]) {
       if (typeof m !== 'string') continue
-      const key = m.trim().toLowerCase().slice(0, 80)
+      const key = mobKey(m).slice(0, 80)
       if (key !== '' && !mobs.includes(key) && mobs.length < MAX_MOBS) mobs.push(key)
     }
   }

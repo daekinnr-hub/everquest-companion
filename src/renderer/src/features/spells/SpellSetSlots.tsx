@@ -45,45 +45,47 @@ interface SlotsProps {
   like?: LikenessTag
 }
 
-/** The name, its counter, Duplicate and Delete. */
+/** The name, then its counter, Duplicate and Delete, which go under it where a narrow window leaves the name no room. */
 function NameRow({ editor, set, onDeleted, onDuplicated }: Pick<SlotsProps, 'editor' | 'set' | 'onDeleted' | 'onDuplicated'>): JSX.Element {
   const len = set.name.trim().length
   const long = len > SPELL_SET_NAME_MAX && !editor.file.sets.some((s) => s.name === set.name.trim())
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
       <TextField
         size="small"
         value={set.name}
         onChange={(e) => editor.edit((s) => renameSet(s, set.key, e.target.value), `rename:${set.key}`)}
         slotProps={{ htmlInput: { 'aria-label': 'Set name', 'data-testid': 'spell-sets-name' } }}
-        sx={{ flexGrow: 1, minWidth: 0 }}
+        sx={{ flex: '1 1 150px' }}
       />
-      <Typography variant="caption" sx={{ color: long ? 'error.main' : 'text.secondary', minWidth: 34 }} data-testid="spell-sets-name-count">
-        {`${String(len)}/${String(SPELL_SET_NAME_MAX)}`}
-      </Typography>
-      <Button
-        size="small"
-        onClick={() => {
-          const next = duplicateSet(editor.sets, set.key)
-          editor.edit(() => next)
-          const made = next.at(-1)
-          if (made !== undefined && made.key !== set.key) onDuplicated(made.key)
-        }}
-        data-testid="spell-sets-duplicate"
-      >
-        Duplicate
-      </Button>
-      <Button
-        size="small"
-        color="error"
-        onClick={() => {
-          editor.edit((s) => deleteSets(s, [set.key]))
-          onDeleted()
-        }}
-        data-testid="spell-sets-delete"
-      >
-        Delete
-      </Button>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0, '& .MuiButton-root': { minWidth: 0 } }}>
+        <Typography variant="caption" sx={{ color: long ? 'error.main' : 'text.secondary', minWidth: 34 }} data-testid="spell-sets-name-count">
+          {`${String(len)}/${String(SPELL_SET_NAME_MAX)}`}
+        </Typography>
+        <Button
+          size="small"
+          onClick={() => {
+            const next = duplicateSet(editor.sets, set.key)
+            editor.edit(() => next)
+            const made = next.at(-1)
+            if (made !== undefined && made.key !== set.key) onDuplicated(made.key)
+          }}
+          data-testid="spell-sets-duplicate"
+        >
+          Duplicate
+        </Button>
+        <Button
+          size="small"
+          color="error"
+          onClick={() => {
+            editor.edit((s) => deleteSets(s, [set.key]))
+            onDeleted()
+          }}
+          data-testid="spell-sets-delete"
+        >
+          Delete
+        </Button>
+      </Stack>
     </Stack>
   )
 }

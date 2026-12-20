@@ -11,16 +11,15 @@
     },
     "steps": [
       {
-        "id": "5ca7c071",
+        "id": "963f63a3",
         "kind": "talk",
         "npc": "Davorre Bloodthorn",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Rolled up Note"
         ],
         "say": "I am willing to assist.",
-        "text": "Accept the note from Davorre Bloodthorn",
+        "text": "Say \"I am willing to assist.\" to Davorre Bloodthorn",
         "zone": "Paineel"
       },
       {
@@ -383,8 +382,8 @@
     "wikiFix": "Name the faction in the Required Faction row, for example 'Amiable or better with [[faction]]'."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "5db718b48e4a",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "565eb6a98764",
   "signals": [
     "stepsPartial"
   ],

@@ -1,8 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Cappi McTarnigal (\"Say you are a member of the White Rose to Cappi McTarnigal\")",
-    "the no-step fallback draws it: a step the rules lack: give Cappi McTarnigal [Mammoth Calf Hide, a piece of Black Wolf Armor] (\"Give Cappi McTarnigal 4 Mammoth Calf Hides\")"
+    "a hail to a known NPC: a step the rules lack: talk Cappi McTarnigal (\"Say you are a member of the White Rose to Cappi McTarnigal\")",
+    "a reward on a step: step \"Give 4x Mammoth Calf Hide to Cappi McTarnigal\": receives a piece of Black Wolf Armor the rules lack"
   ],
   "models": [
     "haiku"
@@ -58,8 +58,8 @@
     ],
     "wikiFix": "Name the Black Wolf Armor piece you receive as a link, and state the faction and standing the White Rose talk needs."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "0f65bd4b016a",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "4886114a759a",
   "validation": {
     "ok": true,
     "unmatched": [],

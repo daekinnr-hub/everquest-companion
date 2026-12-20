@@ -21,7 +21,10 @@ pub(crate) fn build(items: &Map<String, Value>, mobs: &MobIndex, quests: &[Value
         .iter()
         .flat_map(|(k, e)| {
             let others = e["otherNames"].as_array().into_iter().flatten();
-            let keys = others.filter_map(Value::as_str).map(item_key).filter(|o| !o.is_empty());
+            let keys = others
+                .filter_map(Value::as_str)
+                .map(item_key)
+                .filter(|o| !o.is_empty());
             keys.map(|key| (key, page(k, e))).collect::<Vec<_>>()
         })
         .collect();
@@ -42,11 +45,19 @@ pub(crate) fn build(items: &Map<String, Value>, mobs: &MobIndex, quests: &[Value
     GapIndex {
         item_notices: item_notices(items),
         mob_notices: mob_notices_of(mobs.names().iter().filter_map(|n| mobs.entry(n))),
-        mob_quest_gaps: mob_quest_gaps_of(mobs.names().iter().filter_map(|n| mobs.entry(n)), quests),
+        mob_quest_gaps: mob_quest_gaps_of(
+            mobs.names().iter().filter_map(|n| mobs.entry(n)),
+            quests,
+        ),
         item_pages,
         item_effects,
         mob_names: mobs.names().to_vec(),
-        mob_pages: mobs.records().iter().filter_map(|m| m["page"].as_str()).map(str::to_string).collect(),
+        mob_pages: mobs
+            .records()
+            .iter()
+            .filter_map(|m| m["page"].as_str())
+            .map(str::to_string)
+            .collect(),
         mob_zone_splits: mob_zone_splits_of(mobs.records()),
         item_redirects,
         mob_redirects: mob_redirects_of(mobs.names().iter().filter_map(|n| mobs.entry(n))),
@@ -64,7 +75,13 @@ fn mob_zone_splits_of(records: &[Value]) -> Vec<(String, Vec<String>)> {
             if !titled(page) && !m["name"].as_str().is_some_and(titled) {
                 return None;
             }
-            let zones = m["zones"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+            let zones = m["zones"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
             Some((page.to_string(), zones))
         })
         .collect()
@@ -78,7 +95,11 @@ fn mob_redirects_of<'a>(mobs: impl Iterator<Item = &'a Value>) -> Vec<(String, S
         let Some(page) = m["page"].as_str().filter(|p| pages.insert(p.to_string())) else {
             continue;
         };
-        let others = m["otherNames"].as_array().into_iter().flatten().filter_map(Value::as_str);
+        let others = m["otherNames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
         out.extend(others.map(|n| (n.to_string(), page.to_string())));
     }
     out
@@ -87,7 +108,10 @@ fn mob_redirects_of<'a>(mobs: impl Iterator<Item = &'a Value>) -> Vec<(String, S
 /// A record's `notices` (`DNE`, `delete`, `delete: <reason>`; scripts/sources pageNotices).
 fn notices_of(e: &Value) -> Vec<String> {
     let listed = e["notices"].as_array().into_iter().flatten();
-    listed.filter_map(Value::as_str).map(str::to_string).collect()
+    listed
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
 }
 
 /// Every item key, and each redirect name of the record, whose page carries a notice.
@@ -99,7 +123,11 @@ fn item_notices(items: &Map<String, Value>) -> Vec<(String, String, Vec<String>)
             continue;
         }
         let page = e["page"].as_str().unwrap_or(k).to_string();
-        let others = e["otherNames"].as_array().into_iter().flatten().filter_map(Value::as_str);
+        let others = e["otherNames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
         for key in std::iter::once(k.clone()).chain(others.map(item_key)) {
             out.push((key, page.clone(), notices.clone()));
         }
@@ -114,11 +142,21 @@ fn mob_notices_of<'a>(mobs: impl Iterator<Item = &'a Value>) -> Vec<(String, Str
     let mut out = Vec::new();
     for m in mobs {
         let notices = notices_of(m);
-        let Some(page) = m["page"].as_str().filter(|p| !notices.is_empty() && pages.insert(p.to_string())) else {
+        let Some(page) = m["page"]
+            .as_str()
+            .filter(|p| !notices.is_empty() && pages.insert(p.to_string()))
+        else {
             continue;
         };
-        let others = m["otherNames"].as_array().into_iter().flatten().filter_map(Value::as_str);
-        let names = [m["name"].as_str(), Some(page)].into_iter().flatten().chain(others);
+        let others = m["otherNames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
+        let names = [m["name"].as_str(), Some(page)]
+            .into_iter()
+            .flatten()
+            .chain(others);
         out.extend(names.map(|n| (n.to_string(), page.to_string(), notices.clone())));
     }
     out
@@ -134,7 +172,10 @@ fn quest_title_key(title: &str) -> String {
 /// The family page a quest is listed through: `The Bread Shipment (Feerrott)` under `Bread Shipment Quests`.
 fn quest_hub_key(key: &str) -> String {
     let base = key.strip_prefix("the ").unwrap_or(key);
-    let base = base.strip_suffix(')').and_then(|b| b.rsplit_once(" (")).map_or(base, |(stem, _)| stem);
+    let base = base
+        .strip_suffix(')')
+        .and_then(|b| b.rsplit_once(" ("))
+        .map_or(base, |(stem, _)| stem);
     format!("{base} quests")
 }
 
@@ -151,11 +192,18 @@ fn quests_by_giver(quests: &[Value]) -> HashMap<String, Vec<String>> {
         let Some(giver) = q["giver"].as_str().map(mob_key).filter(|g| !g.is_empty()) else {
             continue;
         };
-        let Some(page) = q["page"].as_str().or_else(|| q["name"].as_str()).filter(|p| !p.trim().is_empty()) else {
+        let Some(page) = q["page"]
+            .as_str()
+            .or_else(|| q["name"].as_str())
+            .filter(|p| !p.trim().is_empty())
+        else {
             continue;
         };
         let given = out.entry(giver).or_default();
-        if !given.iter().any(|p| quest_title_key(p) == quest_title_key(page)) {
+        if !given
+            .iter()
+            .any(|p| quest_title_key(p) == quest_title_key(page))
+        {
             given.push(page.to_string());
         }
     }
@@ -165,7 +213,10 @@ fn quests_by_giver(quests: &[Value]) -> HashMap<String, Vec<String>> {
 /// Every name a mob page answers to whose page lacks a quest the catalog says that NPC gives
 /// (owner, 2026-11-09): `(name, page, the quest pages missing)`, each page once. A giver matches by
 /// mob key under any of the page's names; a quest is listed when `relatedQuests` names its page.
-fn mob_quest_gaps_of<'a>(mobs: impl Iterator<Item = &'a Value>, quests: &[Value]) -> Vec<(String, String, Vec<String>)> {
+fn mob_quest_gaps_of<'a>(
+    mobs: impl Iterator<Item = &'a Value>,
+    quests: &[Value],
+) -> Vec<(String, String, Vec<String>)> {
     let by_giver = quests_by_giver(quests);
     let mut pages = HashSet::new();
     let mut out = Vec::new();
@@ -173,13 +224,32 @@ fn mob_quest_gaps_of<'a>(mobs: impl Iterator<Item = &'a Value>, quests: &[Value]
         let Some(page) = m["page"].as_str().filter(|p| pages.insert(p.to_string())) else {
             continue;
         };
-        let others = m["otherNames"].as_array().into_iter().flatten().filter_map(Value::as_str);
-        let names: Vec<&str> = [m["name"].as_str(), Some(page)].into_iter().flatten().chain(others).filter(|n| !n.trim().is_empty()).collect();
-        let listed: Vec<String> = m["relatedQuests"].as_array().into_iter().flatten().filter_map(Value::as_str).map(quest_title_key).collect();
+        let others = m["otherNames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
+        let names: Vec<&str> = [m["name"].as_str(), Some(page)]
+            .into_iter()
+            .flatten()
+            .chain(others)
+            .filter(|n| !n.trim().is_empty())
+            .collect();
+        let listed: Vec<String> = m["relatedQuests"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(quest_title_key)
+            .collect();
         let mut missing: Vec<String> = Vec::new();
         for given in names.iter().filter_map(|n| by_giver.get(&mob_key(n))) {
             for q in given {
-                if !quest_listed(&listed, q) && !missing.iter().any(|x| quest_title_key(x) == quest_title_key(q)) {
+                if !quest_listed(&listed, q)
+                    && !missing
+                        .iter()
+                        .any(|x| quest_title_key(x) == quest_title_key(q))
+                {
                     missing.push(q.clone());
                 }
             }
@@ -187,7 +257,11 @@ fn mob_quest_gaps_of<'a>(mobs: impl Iterator<Item = &'a Value>, quests: &[Value]
         if missing.is_empty() {
             continue;
         }
-        out.extend(names.iter().map(|n| (n.to_string(), page.to_string(), missing.clone())));
+        out.extend(
+            names
+                .iter()
+                .map(|n| (n.to_string(), page.to_string(), missing.clone())),
+        );
     }
     out
 }
@@ -218,7 +292,10 @@ mod tests {
         assert!(pages.contains(&("rusty mace", "Rusty Mace")));
         assert_eq!(
             index.item_redirects,
-            [("halfling blood".to_string(), "Vial of Halfling Blood".to_string())]
+            [(
+                "halfling blood".to_string(),
+                "Vial of Halfling Blood".to_string()
+            )]
         );
     }
 
@@ -231,16 +308,29 @@ mod tests {
         ]}"#;
         let mobs: Value = serde_json::from_str(mobs).unwrap();
         let records = mobs["mobs"].as_array().unwrap();
-        let names: Vec<String> = mob_notices_of(records.iter().chain(records.iter())).into_iter().map(|(n, _, _)| n).collect();
-        assert_eq!(names, ["a rotting citizen", "A Rotting Citizen", "Rotting Citizen"]);
+        let names: Vec<String> = mob_notices_of(records.iter().chain(records.iter()))
+            .into_iter()
+            .map(|(n, _, _)| n)
+            .collect();
+        assert_eq!(
+            names,
+            ["a rotting citizen", "A Rotting Citizen", "Rotting Citizen"]
+        );
         let items: Map<String, Value> = serde_json::from_value(json!({
             "old thing": {"page": "Old Thing", "notices": ["delete: No longer in game"], "otherNames": ["Older Thing"]},
             "rusty mace": {"page": "Rusty Mace"}
         }))
         .unwrap();
         let index = build(&items, &MobIndex::build(), &[]);
-        let keys: Vec<(&str, &str)> = index.item_notices.iter().map(|(k, p, _)| (k.as_str(), p.as_str())).collect();
-        assert_eq!(keys, [("old thing", "Old Thing"), ("older thing", "Old Thing")]);
+        let keys: Vec<(&str, &str)> = index
+            .item_notices
+            .iter()
+            .map(|(k, p, _)| (k.as_str(), p.as_str()))
+            .collect();
+        assert_eq!(
+            keys,
+            [("old thing", "Old Thing"), ("older thing", "Old Thing")]
+        );
         assert_eq!(index.item_notices[0].2, ["delete: No longer in game"]);
     }
 
@@ -268,8 +358,16 @@ mod tests {
         assert_eq!(
             gaps,
             [
-                ("NPC Name".to_string(), "Lord Ollix Everling".to_string(), tale.clone()),
-                ("Lord Ollix Everling".to_string(), "Lord Ollix Everling".to_string(), tale.clone()),
+                (
+                    "NPC Name".to_string(),
+                    "Lord Ollix Everling".to_string(),
+                    tale.clone()
+                ),
+                (
+                    "Lord Ollix Everling".to_string(),
+                    "Lord Ollix Everling".to_string(),
+                    tale.clone()
+                ),
                 ("Ollix".to_string(), "Lord Ollix Everling".to_string(), tale),
             ]
         );
@@ -293,6 +391,10 @@ mod tests {
         ];
         let gaps = mob_quest_gaps_of(mobs["mobs"].as_array().unwrap().iter(), &quests);
         let pages: Vec<&str> = gaps.iter().map(|(_, page, _)| page.as_str()).collect();
-        assert_eq!(pages, ["Innkeep Other", "Innkeep Other"], "only the page that links neither is a gap");
+        assert_eq!(
+            pages,
+            ["Innkeep Other", "Innkeep Other"],
+            "only the page that links neither is a gap"
+        );
     }
 }

@@ -6,8 +6,9 @@
 
 import { useMemo } from 'react'
 import type { LevelingSnap, ProgressionSnap } from '@shared/types'
+import { guideJourneyElapsed } from '@shared/guideJourneyElapsed'
 import { guideFromLog, type GuideLog } from '@shared/levelingGuideLog'
-import type { GuidePrefs } from '@shared/levelingGuide'
+import type { GuideData, GuidePrefs } from '@shared/levelingGuide'
 import { sinceFrom } from '@shared/levelingGuideRate'
 import {
   climbEdits,
@@ -25,6 +26,7 @@ import { EMPTY_PROGRESSION } from '../progressionDelta'
 import { EMPTY_LEVELING } from '../levelingModule'
 
 export interface LogGuide {
+  elapsed: GuideData | undefined
   log: GuideLog
   climbs: GuideClimb[]
   reincarnated: Reincarnated
@@ -33,7 +35,8 @@ export interface LogGuide {
   crawls: PlayerCrawls
 }
 
-export function useLogGuide(prefs: Pick<GuidePrefs, 'rate' | 'climbRanks' | 'next' | 'since'>): LogGuide {
+/** undefined = all journeys; null = journey filter on but no run found (an empty result). */
+export function useLogGuide(prefs: Pick<GuidePrefs, 'rate' | 'climbRanks' | 'next' | 'since'>, journeyFrom?: number | null, timeMode: 'active' | 'real' = 'active'): LogGuide {
   const snap = useModule<ProgressionSnap>('progression') ?? EMPTY_PROGRESSION
   const leveling = useModule<LevelingSnap>('leveling') ?? EMPTY_LEVELING
   const loot = useLootHistory()
@@ -47,7 +50,8 @@ export function useLogGuide(prefs: Pick<GuidePrefs, 'rate' | 'climbRanks' | 'nex
   // "Since" (owner, 2026-11-29: "perhaps also include some sort of last 30 days calculation to
   // exclude OLD data as an option?"): local midnight N days back, moving on with the day
   const today = new Date().toDateString()
-  const from = useMemo(() => sinceFrom(since, new Date(today).getTime()), [since, today])
+  const sinceStart = useMemo(() => sinceFrom(since, new Date(today).getTime()), [since, today])
+  const from = journeyFrom === undefined ? sinceStart : journeyFrom === null ? Infinity : Math.max(journeyFrom, sinceStart ?? -Infinity)
   const log = useMemo(
     () =>
       guideFromLog({
@@ -62,6 +66,9 @@ export function useLogGuide(prefs: Pick<GuidePrefs, 'rate' | 'climbRanks' | 'nex
       }),
     [snap, levels, spends, loot, rate, nextMultiplier, climbs, from]
   )
+  const elapsed = useMemo(() => timeMode === 'real' && journeyFrom !== undefined
+    ? guideJourneyElapsed({ snap, dings: levels, spends, from: from ?? Infinity }) : undefined,
+  [timeMode, journeyFrom, snap, levels, spends, from])
   const crawls = useMemo(() => playerCrawls(snap, loot), [snap, loot])
-  return { log, climbs, reincarnated, nextMultiplier, crawls }
+  return { log, elapsed, climbs, reincarnated, nextMultiplier, crawls }
 }

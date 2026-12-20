@@ -79,6 +79,7 @@ export function SkyItemCard({ name, row, stats, children }: SkyItemCardProps): J
       name={name}
       stats={stats}
       extra={row ? <SkyDropsBlock row={row} /> : undefined}
+      dropsStated={row !== undefined && itemDropFacts(row).droppers.length > 0}
       // Never optional on this tab. See the header.
       clickThrough
     >

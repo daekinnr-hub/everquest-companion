@@ -82,9 +82,9 @@ test('a quest with no minimum level: the highest of its required items, when eve
 
 test('a required item the mob catalog drops: its levels and zones, out-of-era mobs left out under the era chip', () => {
   const sources = [
-    { levelText: '20-24', zones: ['Lower Guk'] },
-    { zones: ['Lower Guk', 'Crushbone'] },
-    { levelText: '60', zones: ['Veeshan'], outOfEra: true as const }
+    { mob: 'a froglok', levelText: '20-24', zones: ['Lower Guk'] },
+    { mob: 'a ghoul', zones: ['Lower Guk', 'Crushbone'] },
+    { mob: 'a dragon', levelText: '60', zones: ['Veeshan'], outOfEra: true as const }
   ]
   assert.deepEqual(catalogDrops(sources, true), { dropLevels: ['20-24', ''], dropZones: ['Lower Guk', 'Crushbone'] })
   assert.deepEqual(catalogDrops(sources, false)?.dropLevels, ['20-24', '', '60'])

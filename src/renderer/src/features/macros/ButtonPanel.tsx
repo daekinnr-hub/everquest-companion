@@ -1,21 +1,24 @@
 // macros/ButtonPanel.tsx — beside a character's buttons: the picked one. A filled button is its
-// macro's editor, with what can be done with it there; an empty one is New macro and the library
+// macro's editor, with the rarer things to do with it there (the common ones are over the buttons,
+// ButtonActions.tsx); an empty one is New macro and the library
 // to pick from; nothing picked is one line of help.
 
 import { type JSX, useState } from 'react'
 import { Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
-import { type GridButton, type PageTab, alsoOn, moveSlot, ownCopyAt, placeNewMacro } from '@shared/macros/buttons'
-import { hotbarText, hotbarsAfter } from '@shared/macros/hotbars'
-import { findMacro } from '@shared/macros/library'
+import { changedButtons, touchedHotbarText, touchedLoadouts } from '@shared/macros/buttonMoves'
+import { type GridButton, alsoOn, macroAt, moveButton, ownCopyAt, placeNewMacro, sameButton } from '@shared/macros/buttons'
+import { takeGameButton } from '@shared/macros/gameMerge'
 import { BUTTONS_PER_PAGE } from '@shared/macros/limits'
 import { assignSlot } from '@shared/macros/sets'
-import { slotKey } from '@shared/macros/socials'
+import { characterFileKey, slotKey } from '@shared/macros/socials'
 import { macrosToText } from '@shared/macros/text'
 import type { CharacterFileMacros, Macro, MacroSet } from '@shared/macros/types'
+import type { LoadoutView } from './loadoutView'
 import { MacroEditor } from './MacroEditor'
 import { MacroPicker } from './MacroPicker'
 import { Quiet } from './macroParts'
 import { useMacroUi } from './macroUi'
+import type { ButtonMoves } from './useButtonMoves'
 import type { MacroStore } from './useMacroLibrary'
 
 /** What every pane of the panel works on: the character's layout and the picked button of it. */
@@ -27,74 +30,147 @@ interface Picked {
 }
 
 interface MoveProps extends Picked {
-  /** The character's game file: which of its buttons a hotbar uses. */
-  file: CharacterFileMacros
-  pages: PageTab[]
-  onMoved: (page: number, slot: string) => void
+  /** The loadout the button is on. */
+  view: LoadoutView
+  /** The other loadout on screen; null when there is one. */
+  other: LoadoutView | null
+  moves: ButtonMoves
   onCancel: () => void
 }
 
-/** "Move to...": the page and button to move the macro to, for a move without the mouse. */
-function MoveForm({ store, file, set, cell, page, pages, onMoved, onCancel }: MoveProps): JSX.Element {
+interface ChoiceProps {
+  label: string
+  testid: string
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; text: string }[]
+}
+
+function Choice({ label, testid, value, onChange, options }: ChoiceProps): JSX.Element {
+  return (
+    <TextField
+      select
+      size="small"
+      label={label}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value)
+      }}
+      sx={{ minWidth: 84 }}
+      data-testid={testid}
+    >
+      {options.map((o) => (
+        <MenuItem key={o.value} value={o.value}>
+          {o.text}
+        </MenuItem>
+      ))}
+    </TextField>
+  )
+}
+
+const numbers = (list: readonly number[]): ChoiceProps['options'] => list.map((n) => ({ value: String(n), text: String(n) }))
+
+/** "Move or copy to...": the loadout, page and button, for what a drag and a Ctrl + drag do without the mouse. */
+function MoveForm({ store, view, other, cell, page, moves, onCancel }: MoveProps): JSX.Element {
+  const views = other === null ? [view] : [view, other]
+  const [toSet, setToSet] = useState(view.set.id)
   const [toPage, setToPage] = useState(page)
   const [toButton, setToButton] = useState(cell.button)
-  const target = slotKey(toPage, toButton)
-  const here = target === cell.slot
-  const holder = findMacro(store.library, target in set.slots ? set.slots[target] : null)
+  const goal = views.find((v) => v.set.id === toSet) ?? view
+  const from = { setId: view.set.id, slot: cell.slot }
+  const to = { setId: goal.set.id, slot: slotKey(toPage, toButton) }
+  const here = sameButton(from, to)
+  const holder = macroAt(store.library, to)
   const buttons = Array.from({ length: Math.max(BUTTONS_PER_PAGE, cell.button) }, (_, i) => i + 1)
-  const onHotbar = here ? null : hotbarText(hotbarsAfter(moveSlot(store.library, set.id, cell.slot, target), set.id, file, [cell.slot, target]))
-  const move = (): void => {
-    store.change((current) => moveSlot(current, set.id, cell.slot, target))
-    onMoved(toPage, target)
-  }
+  const move = { from, to, copy: false }
+  const onHotbar = here ? null : touchedHotbarText(moveButton(store.library, move), touchedLoadouts(views, changedButtons(move)))
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap data-testid="macro-move-form">
-      <TextField
-        select
-        size="small"
+      {other !== null && <Choice label="Loadout" testid="macro-move-loadout" value={goal.set.id} onChange={setToSet} options={views.map((v) => ({ value: v.set.id, text: v.name }))} />}
+      <Choice
         label="Page"
-        value={toPage}
-        onChange={(e) => {
-          setToPage(Number(e.target.value))
+        testid="macro-move-page"
+        value={String(toPage)}
+        onChange={(value) => {
+          setToPage(Number(value))
         }}
-        sx={{ minWidth: 84 }}
-        data-testid="macro-move-page"
-      >
-        {pages.map((p) => (
-          <MenuItem key={p.page} value={p.page}>
-            {p.page}
-          </MenuItem>
-        ))}
-      </TextField>
-      <TextField
-        select
-        size="small"
+        options={numbers(goal.tabs.map((t) => t.page))}
+      />
+      <Choice
         label="Button"
-        value={toButton}
-        onChange={(e) => {
-          setToButton(Number(e.target.value))
+        testid="macro-move-button"
+        value={String(toButton)}
+        onChange={(value) => {
+          setToButton(Number(value))
         }}
-        sx={{ minWidth: 84 }}
-        data-testid="macro-move-button"
+        options={numbers(buttons)}
+      />
+      <Button
+        size="small"
+        variant="contained"
+        disabled={here}
+        onClick={() => {
+          moves.run(move)
+        }}
+        data-testid="macro-move-confirm"
       >
-        {buttons.map((b) => (
-          <MenuItem key={b} value={b}>
-            {b}
-          </MenuItem>
-        ))}
-      </TextField>
-      <Button size="small" variant="contained" disabled={here} onClick={move} data-testid="macro-move-confirm">
         Move
+      </Button>
+      <Button
+        size="small"
+        variant="outlined"
+        disabled={here}
+        onClick={() => {
+          moves.run({ ...move, copy: true })
+        }}
+        data-testid="macro-move-copy"
+      >
+        Copy
       </Button>
       <Button size="small" onClick={onCancel} data-testid="macro-move-cancel">
         Cancel
       </Button>
-      {holder !== null && !here && <Quiet testid="macro-move-swap">{holder.name === '' ? 'A macro' : holder.name} is there: the two swap.</Quiet>}
+      {holder !== null && !here && <Quiet testid="macro-move-swap">{holder.name === '' ? 'A macro' : holder.name} is there: Move swaps the two, Copy replaces it.</Quiet>}
       {onHotbar !== null && (
         <Typography variant="body2" sx={{ color: 'warning.main' }} data-testid="macro-move-hotbar">
-          {onHotbar}
+          If you move it: {onHotbar}
         </Typography>
       )}
+    </Stack>
+  )
+}
+
+interface GameVersionProps extends Picked {
+  file: CharacterFileMacros
+  /** The game's copy of this button changed too. */
+  clash: boolean
+}
+
+/** What the game file holds on a button, in a few words. */
+function gameHas(cell: GridButton): string {
+  if (cell.game === null) return 'The game has this button empty.'
+  return `The game has ${cell.game.name === '' ? 'an unnamed macro' : cell.game.name} here.`
+}
+
+/**
+ * "Use the game's version" (owner, 2026-12-07): on a button changed in the app, or changed in game
+ * too, the game file's macro goes back on it (or it empties). One Undo step.
+ */
+function GameVersion({ store, cell, file, clash }: GameVersionProps): JSX.Element | null {
+  const ui = useMacroUi()
+  if (cell.mark === null && !clash) return null
+  const take = (): void => {
+    store.change((current) => takeGameButton(current, { fileKey: characterFileKey(file), slot: cell.slot, gameMacros: file.macros }))
+    ui.notify("This button has the game's version again")
+  }
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap data-testid="macro-game-version">
+      <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="macro-panel-game">
+        {cell.macro === null && cell.game !== null ? `The game still has ${cell.game.name} here until you send.` : gameHas(cell)}
+      </Typography>
+      <Button size="small" variant="outlined" onClick={take} data-testid="macro-use-game">
+        Use the game&apos;s version
+      </Button>
     </Stack>
   )
 }
@@ -124,15 +200,17 @@ function AlsoOn({ store, set, cell, macro }: Picked & { macro: Macro }): JSX.Ele
 
 interface FilledProps extends Picked {
   file: CharacterFileMacros
+  clash: boolean
   files: readonly CharacterFileMacros[]
   macro: Macro
-  pages: PageTab[]
+  view: LoadoutView
+  other: LoadoutView | null
+  moves: ButtonMoves
   focusName: boolean
-  onGo: (page: number, slot: string) => void
 }
 
 /** A filled button: its macro's editor, under what can be done with the macro on this button. */
-function FilledPane({ store, file, files, set, cell, page, macro, pages, focusName, onGo }: FilledProps): JSX.Element {
+function FilledPane({ store, file, clash, files, set, cell, page, macro, view, other, moves, focusName }: FilledProps): JSX.Element {
   const ui = useMacroUi()
   const [mode, setMode] = useState<'edit' | 'replace' | 'move'>('edit')
   const where = `page ${String(page)}, button ${String(cell.button)}`
@@ -168,16 +246,6 @@ function FilledPane({ store, file, files, set, cell, page, macro, pages, focusNa
         <Button
           size="small"
           variant="outlined"
-          data-testid="macro-slot-clear"
-          onClick={() => {
-            store.change((current) => assignSlot(current, set.id, cell.slot, null))
-          }}
-        >
-          Remove from this button
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
           data-testid="macro-slot-replace"
           onClick={() => {
             setMode('replace')
@@ -193,7 +261,7 @@ function FilledPane({ store, file, files, set, cell, page, macro, pages, focusNa
             setMode(mode === 'move' ? 'edit' : 'move')
           }}
         >
-          Move to...
+          Move or copy to...
         </Button>
         <Button
           size="small"
@@ -206,7 +274,8 @@ function FilledPane({ store, file, files, set, cell, page, macro, pages, focusNa
           Copy as text
         </Button>
       </Stack>
-      {mode === 'move' && <MoveForm store={store} file={file} set={set} cell={cell} page={page} pages={pages} onMoved={onGo} onCancel={edit} />}
+      <GameVersion store={store} set={set} cell={cell} page={page} file={file} clash={clash} />
+      {mode === 'move' && <MoveForm store={store} set={set} cell={cell} page={page} view={view} other={other} moves={moves} onCancel={edit} />}
       <AlsoOn store={store} set={set} cell={cell} page={page} macro={macro} />
     </Stack>
   )
@@ -214,7 +283,14 @@ function FilledPane({ store, file, files, set, cell, page, macro, pages, focusNa
 }
 
 /** An empty button: a new macro made right on it, or one of the library's put there. */
-function EmptyPane({ store, files, set, cell, page, onFresh }: Picked & { files: readonly CharacterFileMacros[]; onFresh: (macroId: string) => void }): JSX.Element {
+interface EmptyProps extends Picked {
+  file: CharacterFileMacros
+  clash: boolean
+  files: readonly CharacterFileMacros[]
+  onFresh: (macroId: string) => void
+}
+
+function EmptyPane({ store, file, clash, files, set, cell, page, onFresh }: EmptyProps): JSX.Element {
   const create = (): void => {
     const made = placeNewMacro(store.library, set.id, cell.slot)
     if (made.macro === null) return
@@ -226,7 +302,7 @@ function EmptyPane({ store, files, set, cell, page, onFresh }: Picked & { files:
       <Typography variant="subtitle1" data-testid="macro-panel-where">
         Add to page {page}, button {cell.button}
       </Typography>
-      {cell.game !== null && <Quiet testid="macro-panel-game">The game still has {cell.game.name} here until you send.</Quiet>}
+      <GameVersion store={store} set={set} cell={cell} page={page} file={file} clash={clash} />
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Button size="small" variant="contained" onClick={create} data-testid="macro-slot-new">
           New macro
@@ -248,32 +324,31 @@ function EmptyPane({ store, files, set, cell, page, onFresh }: Picked & { files:
 
 interface PanelProps {
   store: MacroStore
-  /** The character's game file. */
-  file: CharacterFileMacros
   /** Every character file of the game folder: where the pick list says a macro sits. */
   files: readonly CharacterFileMacros[]
-  set: MacroSet
-  /** The picked button; null when none is. */
-  cell: GridButton | null
-  page: number
-  pages: PageTab[]
+  /** The loadout whose button is picked (the first one when none is). */
+  view: LoadoutView
+  /** The other loadout on screen; null when there is one. */
+  other: LoadoutView | null
+  moves: ButtonMoves
   /** What is said while no button is picked. */
   hint: string
-  /** The macro New just made on a button: its name box takes the focus once. */
+  /** The macro New just made, or Edit just asked for: its name box takes the focus once. */
   fresh: string | null
+  /** Counts the Edit clicks: each one opens the editor afresh, whatever the panel was showing. */
+  edits: number
   onFresh: (macroId: string) => void
-  /** Show a page with one of its buttons picked (after a move). */
-  onGo: (page: number, slot: string) => void
 }
 
-export function ButtonPanel({ store, file, files, set, cell, page, pages, hint, fresh, onFresh, onGo }: PanelProps): JSX.Element {
+export function ButtonPanel({ store, files, view, other, moves, hint, fresh, edits, onFresh }: PanelProps): JSX.Element {
+  const { file, set, page, cell } = view
   let body: JSX.Element
   if (cell === null) body = <Quiet testid="macro-panel-hint">{hint}</Quiet>
-  else if (cell.macro === null) body = <EmptyPane key={cell.slot} store={store} files={files} set={set} cell={cell} page={page} onFresh={onFresh} />
   else {
-    body = (
-      <FilledPane key={cell.slot} store={store} file={file} files={files} set={set} cell={cell} page={page} macro={cell.macro} pages={pages} focusName={cell.macro.id === fresh} onGo={onGo} />
-    )
+    const picked = { store, file, files, set, cell, page, clash: view.clashes.includes(cell.slot) }
+    const key = `${set.id} ${cell.slot}`
+    if (cell.macro === null) body = <EmptyPane key={key} {...picked} onFresh={onFresh} />
+    else body = <FilledPane key={`${key} ${String(edits)}`} {...picked} macro={cell.macro} view={view} other={other} moves={moves} focusName={cell.macro.id === fresh} />
   }
   return (
     <Paper variant="outlined" sx={{ p: 1.5, minWidth: 0 }} data-testid="macro-panel">

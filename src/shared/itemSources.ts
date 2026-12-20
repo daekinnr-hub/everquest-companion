@@ -24,6 +24,9 @@
 import type { ItemDropSource } from './types'
 import type { MobEntry } from './mobTypes'
 import { itemBaseName } from './itemStats'
+import { foldItemSpelling } from './itemNameSpelling'
+import { mobOutOfEra } from './mobEra'
+import { mobKey } from './mobKey'
 
 /** One place an item is known to come from. Exactly what the mob page stated, nothing more. */
 export interface ItemSource {
@@ -35,8 +38,17 @@ export interface ItemSource {
   levelText?: string
   /** home zone(s) from the page; `[]` when it stated none ("Various" is a real value, not a gap) */
   zones: string[]
-  /** the catalog row's data-build era verdict (`MobEntry.outOfEra`), copied when it is set */
+  /** the catalog row's data-build era verdict (`MobEntry.outOfEra`), copied when it is set. The BUILD era's mark:
+   *  read it through `itemSourceOutOfEra`, never raw, or Kunark droppers stay out after Dec 8 */
   outOfEra?: true
+  /** the catalog row's banner (`MobEntry.eraTag`), copied with the flag so the runtime lift can re-read it */
+  eraTag?: string
+}
+
+/** Is this source's mob content the server runs today: `mobEra.mobOutOfEra` over the copied flag and banner (the
+ *  player's log over both; the lift never flags an unflagged row). */
+export function itemSourceOutOfEra(s: Pick<ItemSource, 'mob' | 'mobPage' | 'outOfEra' | 'eraTag'>): boolean {
+  return mobOutOfEra({ name: s.mob, page: s.mobPage, outOfEra: s.outOfEra, eraTag: s.eraTag })
 }
 
 export type SourceIndex = ReadonlyMap<string, ItemSource[]>
@@ -47,7 +59,7 @@ export type SourceIndex = ReadonlyMap<string, ItemSource[]>
  * which is what the ~1,900 catalog drop names carrying an upgrade suffix need to land.
  */
 export function sourceItemKey(name: string): string {
-  return itemBaseName(name).toLowerCase()
+  return foldItemSpelling(itemBaseName(name)).toLowerCase()
 }
 
 /**
@@ -67,7 +79,10 @@ export function buildSourceIndex(mobs: readonly MobEntry[]): Map<string, ItemSou
     const source: ItemSource = { mob: mob.name, zones: mob.zones ?? [] }
     if (mob.page) source.mobPage = mob.page
     if (mob.level) source.levelText = mob.level
-    if (mob.outOfEra === true) source.outOfEra = true
+    if (mob.outOfEra === true) {
+      source.outOfEra = true
+      if (mob.eraTag !== undefined) source.eraTag = mob.eraTag
+    }
     for (const drop of mob.drops) {
       const key = sourceItemKey(drop)
       if (key === '') continue
@@ -79,6 +94,11 @@ export function buildSourceIndex(mobs: readonly MobEntry[]): Map<string, ItemSou
   return index
 }
 
+/** A mob name as the two witnesses are matched: the shared `mobKey` (case and quotes folded: the catalog writes
+ *  `a Di`zok Underling`, Shard of Darkness's page `a Di'zok Underling`), then a leading article dropped (an item page
+ *  names `burnt scalebone`, the mob's page is `A burnt scalebone`). Not the planner's `mobKey`: itemSupply imports this file. */
+export const sourceMobId = (name: string): string => mobKey(name).replace(/^(?:a|an|the) /, '')
+
 /**
  * BOTH WITNESSES TO "WHO DROPS THIS", AS ONE LIST.
  *
@@ -89,7 +109,7 @@ export function buildSourceIndex(mobs: readonly MobEntry[]): Map<string, ItemSou
  * read only the catalog answered those with "No known source" while the page it was scraped from
  * said otherwise.
  *
- * WHEN BOTH NAME THE SAME MOB THE CATALOG ROW WINS WHOLE (matched case-folded — the two sides of
+ * WHEN BOTH NAME THE SAME MOB THE CATALOG ROW WINS WHOLE (matched case-folded, a leading article dropped — the two sides of
  * the wiki disagree about capitalisation constantly). It is the EQL-specific witness and the only
  * one carrying level text; folding the page's zone into it as well would split one camp across two
  * spellings of one place ("Lower Guk" and "The City of Guk" as separate headings) to learn
@@ -101,14 +121,37 @@ export function mergeItemSources(
 ): ItemSource[] {
   const out = [...catalogSources]
   // The page title too: an item page names `reclusive ghoul magus`, the page the catalog row `reclusive ghoul magi` sits on.
-  const seen = new Set(catalogSources.flatMap((s) => [s.mob, s.mobPage ?? ''].map((n) => n.trim().toLowerCase())))
+  const seen = new Set(catalogSources.flatMap((s) => [s.mob, s.mobPage ?? ''].map(sourceMobId)))
   for (const w of wiki ?? []) {
-    const id = w.mob.trim().toLowerCase()
+    const id = sourceMobId(w.mob)
     if (id === '' || seen.has(id)) continue
     seen.add(id)
     out.push({ mob: w.mob, zones: w.zone === undefined ? [] : [w.zone] })
   }
   return out
+}
+
+/**
+ * WHICH WITNESS NAMES A DROPPER (owner, 2026-12-08: "WHY DOES IT SAY A RHINO HOOF DROPS FROM A SUCCULENT?"; then
+ * "THE SUCCULENT DROPPED SAP"). `both`: the item page's `|dropsfrom` names the mob AND the mob page's loot lists the
+ * item, a confirmed dropper. `itemPage`: only the item page names it (Rhino Hoof's page lists a thorny succulent,
+ * whose own page lists Succulent Sap and no hoof). `mobPage`: only the mob page lists it while the item page names
+ * other droppers. A row the item page could not contradict (its `|dropsfrom` is empty) carries no witness.
+ */
+export type DropWitness = 'both' | 'itemPage' | 'mobPage'
+
+export type WitnessedSource = ItemSource & { witness?: DropWitness }
+
+/** `mergeItemSources`, each row marked with its witnesses (`DropWitness`). Same rows, same order. */
+export function witnessedItemSources(catalogSources: readonly ItemSource[], wiki: readonly ItemDropSource[] | undefined): WitnessedSource[] {
+  const named = new Set((wiki ?? []).map((w) => sourceMobId(w.mob)).filter((id) => id !== ''))
+  const catalogCount = catalogSources.length
+  return mergeItemSources(catalogSources, wiki).map((s, i): WitnessedSource => {
+    if (i >= catalogCount) return { ...s, witness: 'itemPage' }
+    if (named.size === 0) return s
+    const onPage = [s.mob, s.mobPage ?? ''].some((n) => named.has(sourceMobId(n)))
+    return { ...s, witness: onPage ? 'both' : 'mobPage' }
+  })
 }
 
 /** A gear row's drop columns, as the index carries them (`GearRow`'s four optional arrays). */

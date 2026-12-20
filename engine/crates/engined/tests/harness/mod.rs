@@ -72,7 +72,16 @@ impl Engine {
     /// If the binary will not run, or does not announce a port in the agreed shape.
     #[must_use]
     pub fn watched() -> Self {
-        let mut engine = Self::start_from(spawn_with(Stdio::piped()), TOKEN);
+        Self::watched_with(&[])
+    }
+
+    /// [`Engine::watched`], with these variables added to the engine's environment.
+    ///
+    /// # Panics
+    /// As [`Engine::watched`].
+    #[must_use]
+    pub fn watched_with(env: &[(&str, &str)]) -> Self {
+        let mut engine = Self::start_from(spawn_with(Stdio::piped(), env), TOKEN);
         let lines = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let stderr = engine
             .child
@@ -239,12 +248,13 @@ impl Drop for Engine {
 /// Stderr goes nowhere: the engine writes a diagnostic for every refused connection and this suite
 /// refuses many on purpose, and piping it without draining would block the child on a full pipe.
 fn spawn() -> (Child, ChildStdin) {
-    spawn_with(Stdio::null())
+    spawn_with(Stdio::null(), &[])
 }
 
 /// Spawn the binary with stderr arranged as the caller asks. See [`Engine::watched`].
-fn spawn_with(stderr: Stdio) -> (Child, ChildStdin) {
+fn spawn_with(stderr: Stdio, env: &[(&str, &str)]) -> (Child, ChildStdin) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_engined"))
+        .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(stderr)
@@ -471,6 +481,8 @@ pub fn attach_with_state(id: i64, log_path: &str, state_dir: Option<&str>) -> Cl
             log_path: log_path.to_owned(),
             state_dir: state_dir.map(str::to_owned),
             clock: None,
+            prior_logs: Vec::new(),
+            character_key: None,
         },
     )
 }
@@ -564,6 +576,18 @@ pub fn respawn_confirm(id: i64, row_id: &str) -> ClientMessage {
             },
         },
     )
+}
+
+/// One `respawn.history` request: the learned rows of these mob keys, the watch list untouched.
+#[must_use]
+pub fn respawn_history(id: i64, keys: &[&str]) -> ClientMessage {
+    ClientMessage::RespawnHistoryRequest(protocol::generated::RespawnHistoryRequest {
+        id: RequestId(id),
+        op: protocol::generated::RespawnHistoryRequestOp::RespawnHistory,
+        params: protocol::generated::RespawnHistoryParams {
+            keys: keys.iter().map(|k| (*k).to_owned()).collect(),
+        },
+    })
 }
 
 /// One `resist.levels` request. The names are as the log spells them — the engine folds the key,

@@ -44,6 +44,7 @@ import { nameStatesRank, observedRankLabel, observedRankRow } from '@shared/spel
 import { CARD_LABEL, CARD_MONO, CARD_TEXT, CardSection, LABEL_STYLE, MoreLine, TEXT_STYLE } from './hoverCards'
 import { Tooltip } from './Tooltip'
 import { useObservedSpellRanks } from './useObservedSpellRanks'
+import { ClassLevelsLine } from './SpellLevelText'
 import { useSpellLink, type OpenSpell } from './spellLink'
 
 /** How many effect lines / rank members the card lists before collapsing to "+N more". */
@@ -498,7 +499,7 @@ export function SpellCardBody({
       <CardNote note={note} />
       {classLine !== null && (
         <div style={LABEL_STYLE} data-testid="spell-card-classes-levels">
-          {classLine}
+          {data ? <ClassLevelsLine name={name} pairs={data.classLevels} /> : classLine}
         </div>
       )}
       {data && <EffectClasses detail={data} />}

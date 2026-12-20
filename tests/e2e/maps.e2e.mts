@@ -325,6 +325,25 @@ async function stepCanvas(page: Page): Promise<void> {
   )
 }
 
+/** 3b. THE ZONE'S SIZE AND CROSSING TIMES (owner, 2026-12-06, AC1, then fixed tiers: "maybe just WALK / RUN / SoW /
+ *  Mount level 1 / Mount level 4", "no button though"). */
+async function stepZoneSize(page: Page): Promise<void> {
+  const card = '[data-testid="maps-zone-size"]'
+  const text = (await textOf(page, card)).replace(/\s+/g, ' ').trim()
+  check('the map shows the zone size in units (width × length)', /\d[\d,]* × \d[\d,]* units/.test(text), text)
+  check(
+    '…and the fixed tiers: Run, SoW, Mount L4 and SoC with a time, Walk and Mount L1 "-" (no Velocity read yet)',
+    /Walk -/.test(text) && /Run \d+:\d\d/.test(text) && /SoW \d+:\d\d/.test(text) && /Mount L1 -/.test(text) && /Mount L4 \d+:\d\d/.test(text) && /SoC \d+:\d\d/.test(text),
+    text
+  )
+  check('…with no button on the card', (await countOf(page, `${card} button`)) === 0, `${String(await countOf(page, `${card} button`))} buttons`)
+  // the fixture has no /loc pair, so no "You, measured" line
+  check('…and no "You, measured" line without a measured /loc pair', (await countOf(page, '[data-testid="maps-zone-size-mine"]')) === 0, text)
+  await page.click('[data-testid="maps-zone-size-more"]')
+  const more = (await textOf(page, card)).replace(/\s+/g, ' ').trim()
+  check(`"more" opens JBoots, Bih'Li, Mount L2, Mount L3 (~), and Selo's`, /JBoots \d+:\d\d/.test(more) && /Bih'Li \d+:\d\d/.test(more) && /Mount L2 -/.test(more) && /Mount L3 ~\d+:\d\d/.test(more) && /Selo's -/.test(more), more)
+}
+
 /** 4. THE HEADER STATES THE ZONE, AND NAMES WHERE EACH LAYER CAME FROM. */
 async function stepHeader(page: Page, zone: string | undefined): Promise<void> {
   const header = (await textOf(page, HEADER)).replace(/\s+/g, ' ').trim()
@@ -618,6 +637,7 @@ async function main(): Promise<void> {
         // being that the canvas has stopped resizing, which is exactly what stepCanvas measures.
         await settleStable(() => canvasMetrics(page), { timeoutMs: 15_000 })
         await stepCanvas(page)
+        await stepZoneSize(page)
         await stepHeader(page, zone)
         await stepTravelRow(page)
         await stepPane(page)

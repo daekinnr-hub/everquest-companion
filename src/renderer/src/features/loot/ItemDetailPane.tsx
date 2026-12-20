@@ -30,31 +30,30 @@
 // THE BODY IS SHARED WITH THE DIALOG (`ItemDetailContent`). The Mobs tab's drop rows still open
 // the drill-down as a dialog over a page they must not lose, so the two chromes wrap ONE body.
 
-import type { JSX } from 'react'
+import { useMemo, type JSX, type RefObject } from 'react'
 import { Box, Breadcrumbs, Chip, IconButton, Link, Stack, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import type { ZoneShort } from '@shared/maps'
 import { itemDisplayName } from '@shared/itemDisplayName'
 import { itemPlanDoor } from '@shared/tradeskillItemDoor'
 import { EQ_ITEM_COLORS } from '../../lib/ItemWindow'
+import { useHistoryState } from '../../lib/useViewHistory'
 import { useTradeskillLink } from '../../lib/tradeskillLink'
-import type { MobTarget } from '../mobs/mobTarget'
 import { RecipeIconButton } from '../tradeskills/RecipeIconButton'
 import { useBookIndex } from '../tradeskills/tradeskillData'
 import { ItemDetailContent, type ItemDetailProps } from './ItemDetailDialog'
-import type { KnowledgeLinks } from './KnowledgeSection'
+import type { ItemViews } from './itemPage/itemView'
+import type { ItemPageDoors } from './itemPage/parts'
 
-export interface ItemDetailPaneProps extends ItemDetailProps, KnowledgeLinks {
+export interface ItemDetailPaneProps extends ItemDetailProps, ItemPageDoors {
   /** THE Back: wherever the reader actually came from. Origin-aware — see the header and LootView. */
   onBack: () => void
   /** The breadcrumb root. The loot list, with its scroll position, always. */
   onList: () => void
-  /** The tab a deep link arrived from ("Planner"), or null/absent when this drill was opened from
-   *  the list itself. Names the back ARROW; the breadcrumb never changes what it says. */
+  /** The item whose page linked here, or the tab a deep link arrived from ("Planner"); null/absent when this drill
+   *  was opened from the list itself. Names the back ARROW; the breadcrumb never changes what it says. */
   origin?: string | null
-  /** The body's two routes out (ItemDetailContent): the source mobs' pages and the zones' maps. */
-  onOpenMob?: (t: MobTarget) => void
-  onOpenMapZone?: (zone: ZoneShort) => void
+  /** The page's scroller, whose place the view keeps (LootView `useLootDetail`). */
+  scrollRef: RefObject<HTMLDivElement | null>
 }
 
 /**
@@ -119,8 +118,11 @@ function Breadcrumb({
 }
 
 export function ItemDetailPane(props: ItemDetailPaneProps): JSX.Element {
-  const { item, events, stats, isQuestItem, onBack, onList, origin, slice, owned } = props
-  const { onOpenMob, onOpenMapZone, onOpenQuest, onOpenItem } = props
+  const { item, events, stats, isQuestItem, onBack, onList, origin, slice, chanceEvents, held, scrollRef } = props
+  const { onOpenMob, onOpenMapZone, onOpenMapAt, onOpenQuest, onOpenItem } = props
+  const doors = useMemo((): ItemPageDoors => ({ onOpenMob, onOpenMapZone, onOpenMapAt, onOpenQuest, onOpenItem }), [onOpenMob, onOpenMapZone, onOpenMapAt, onOpenQuest, onOpenItem])
+  // Which mobs, in what order and which lists are open, by item: Back to this page finds them as they were left.
+  const memory = useHistoryState<ItemViews>('loot', 'itemViews', {})
   // The arrow's ACCESSIBLE NAME, which the e2e reads to prove it knows where it is going.
   const backLabel = origin ? `Back to ${origin}` : 'Back to the loot list'
   return (
@@ -133,9 +135,9 @@ export function ItemDetailPane(props: ItemDetailPaneProps): JSX.Element {
       </Stack>
       {/* The pane owns its own scroll for the same reason every panel in this app does: the
           content area must never grow the document (AGENTS.md's fixed-height law). */}
-      <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto', pr: 0.5 }}>
-        <ItemDetailContent item={item} events={events} stats={stats} active slice={slice} owned={owned}
-          onOpenMob={onOpenMob} onOpenMapZone={onOpenMapZone} onOpenQuest={onOpenQuest} onOpenItem={onOpenItem} />
+      <Box ref={scrollRef} data-testid="loot-detail-scroll" sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto', pr: 0.5 }}>
+        {/* Keyed by the item: another item's page opens on its own record, never a frame of the last one's. */}
+        <ItemDetailContent key={item} item={item} events={events} stats={stats} active slice={slice} chanceEvents={chanceEvents} held={held} doors={doors} memory={memory} />
       </Box>
     </Stack>
   )

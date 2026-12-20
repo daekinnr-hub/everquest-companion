@@ -14,7 +14,8 @@ const row = (name: string, cls?: string): AaRow => {
 }
 
 test('the slash list in the text gives one value a rank, signed by its verb', () => {
-  assert.deepEqual(aaEffect(row('Combat Fury')).values, ['+1%', '+2%', '+3%', '+5%'])
+  // Ranks 5 and 6 (the Kunark patch's, aaOfficial.ts) have no value yet: `?`, never guessed.
+  assert.deepEqual(aaEffect(row('Combat Fury')).values, ['+1%', '+2%', '+3%', '+5%', '?', '?'])
   assert.deepEqual(aaEffect(row('Packrat')).values?.slice(0, 2), ['-5%', '-10%'], 'reduces is a minus')
   assert.deepEqual(aaEffect(row('Innate Regeneration')).values, ['+1', '+2', '+3', '+4', '+5', '+6', '+7'], 'point(s) carry no unit')
   assert.deepEqual(aaEffect(row("Thief's Intuition")).values, ['-1 s', '-3 s', '-5 s', '-5 s'], 'seconds')
@@ -22,7 +23,7 @@ test('the slash list in the text gives one value a rank, signed by its verb', ()
 })
 
 test('"N per rank" counts up; a list that does not fit the rank count is not guessed', () => {
-  assert.deepEqual(aaEffect(row('Mental Clarity')).values, ['+1', '+2', '+3', '+4'])
+  assert.deepEqual(aaEffect(row('Mental Clarity')).values, ['+1', '+2', '+3', '+4', '+5', '+6', '+7', '+8'], "the text's own per-rank rule, over the window's 8 ranks")
   assert.equal(aaEffect(row('Persistent Casting')).values?.[5], '+66%')
   assert.equal(aaEffect(row('Quick Evacuation', 'Druid')).values, null, 'one 10% for three ranks')
   assert.deepEqual(aaEffect(row('Quick Evacuation', 'Wizard')).values, ['-10%', '-25%', '-50%'])
@@ -56,7 +57,8 @@ test('an AA not started shows what rank 1 gives; the next rank is offered below 
   const fury = aaEffect(row('Combat Fury'))
   assert.deepEqual(aaEffectLine(fury, 0, 4), { label: 'Melee crit chance', now: null, first: '+1%', next: '+1%' })
   assert.deepEqual(aaEffectLine(fury, 4, 4), { label: 'Melee crit chance', now: '+5%', first: null, next: null })
-  assert.equal(aaEffectValue(fury, 5), null)
+  assert.equal(aaEffectValue(fury, 5), '?', 'a Kunark rank no source values yet')
+  assert.equal(aaEffectValue(fury, 7), null)
 })
 
 test('an AA the table does not know gets the first words of its text', () => {

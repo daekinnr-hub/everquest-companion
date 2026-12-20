@@ -9,12 +9,20 @@ import { Button } from '@mui/material'
 import type { View } from '../appViews'
 import { isDirty, resetFilters, subscribeDirty } from './viewHistory'
 
-export function ClearFilters({ view }: { view: View }): JSX.Element | null {
+export interface ClearFiltersProps {
+  view: View
+  /** Another wording, where the button ends a row of the filters themselves ("Clear all"). */
+  label?: string
+  /** What the press does instead of putting every filter back: a tab that keeps one (the side the Auction House tab reads). */
+  onClear?: () => void
+}
+
+export function ClearFilters({ view, label = 'Clear filters', onClear }: ClearFiltersProps): JSX.Element | null {
   const dirty = useSyncExternalStore(subscribeDirty, () => isDirty(view))
   if (!dirty) return null
   return (
-    <Button size="small" onClick={() => resetFilters(view)} data-testid={`${view}-clear-filters`} sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-      Clear filters
+    <Button size="small" onClick={onClear ?? (() => resetFilters(view))} data-testid={`${view}-clear-filters`} sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+      {label}
     </Button>
   )
 }

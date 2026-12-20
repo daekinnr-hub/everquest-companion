@@ -277,8 +277,8 @@
     "wikiFix": "Split the Frostbite kill, the Koalindl kill and the Regurgitonic feed into separate checklist lines, each with its own receipt lines."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "4f3eb26dc3d5",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f3955af1b6a5",
   "signals": [
     "unaccountedItems"
   ],

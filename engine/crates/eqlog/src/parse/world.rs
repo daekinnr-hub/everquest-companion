@@ -71,12 +71,16 @@ impl WorldRes {
             .collect::<Vec<_>>()
             .join("|");
         WorldRes {
+            // Group 4: a chest the game names in place of a corpse. `Reward Chest` (Dungeon Crawl)
+            // ends at the period; the Kunark raid chest (first seen 2026-12-09) writes `from Chest .`
+            // with a space before it. Without `Chest` here the item swallowed `from Chest ` and every
+            // raid-chest loot read as an unknown item (the Event log's "missing").
             loot: Regex::new(
-                r"^--You have looted (?:([0-9]+) |an? )?(.+?)(?: from (?:(.+?) corpse|(Reward Chest)))?\.--$",
+                r"^--You have looted (?:([0-9]+) |an? )?(.+?)(?: from (?:(.+?) corpse|((?:Reward )?Chest)))? ?\.--$",
             )
             .unwrap(),
             loot_plain: Regex::new(
-                r"^You have looted (?:([0-9]+) |an? )?(.+?)(?: from (?:(.+?) corpse|(Reward Chest)))?\.$",
+                r"^You have looted (?:([0-9]+) |an? )?(.+?)(?: from (?:(.+?) corpse|((?:Reward )?Chest)))? ?\.$",
             )
             .unwrap(),
             loot_currency: Regex::new(
@@ -87,12 +91,17 @@ impl WorldRes {
                 r"^You looted (?:([0-9]+) |an? )?(.+?) from (.+?)(?: corpse)? and sold it for (free|[0-9,]+ (?:platinum|gold|silver|copper).*?)\.?$",
             )
             .unwrap(),
+            // `collections`: the Loot window's Auto-collect put the piece straight into the
+            // Collections book (2026-12-08); it never reaches the bags.
             loot_stored: Regex::new(
-                r"^You looted (?:([0-9]+) |an? )?(.+?) from (.+?)(?: corpse)? and stored it in your (Dragon Hoard|tradeskill depot)\.?$",
+                r"^You looted (?:([0-9]+) |an? )?(.+?) from (.+?)(?: corpse)? and stored it in your (Dragon Hoard|tradeskill depot|collections)\.?$",
             )
             .unwrap(),
+            // Group 4: Auto-collect when the book already holds the piece (Rulers of Kunark,
+            // 2026-12-08): the new copy merges into the book's and raises its tier, `... and merged it
+            // in your collections to create a <item> +N`. Without it the source took that clause.
             loot_combine: Regex::new(
-                r"^You looted (?:([0-9]+) |an? )?(.+?) from (.+?)(?: corpse)? to create (?:an? )?(.+?)\.?$",
+                r"^You looted (?:([0-9]+) |an? )?(.+?) from (.+?)(?: corpse)?( and merged it in your collections)? to create (?:an? )?(.+?)\.?$",
             )
             .unwrap(),
             destroy: Regex::new(r"^You successfully destroyed ([0-9]+) (.+?)\.$").unwrap(),
@@ -129,8 +138,11 @@ impl WorldRes {
             .unwrap(),
             item_merge_fail: Regex::new(r"^Your request to merge (.+?) with (.+?) failed\. ")
                 .unwrap(),
+            // ` (loot locked)` after the level: the game's tail on a starred named mob's con
+            // (`*Deep scowls at you, ... (Lvl: 58) (loot locked)`, owner's log 2026-12-17; every
+            // such line in his logs is a starred mob). Without it the con read as nothing. Group 6.
             consider: Regex::new(&format!(
-                r"^(.+?)( - a rare creature -)? ({rungs}) -- (.+?){s}*\(Lvl: ([0-9]+)\)$"
+                r"^(.+?)( - a rare creature -)? ({rungs}) -- (.+?){s}*\(Lvl: ([0-9]+)\)({s}+\(loot locked\))?$"
             ))
             .unwrap(),
             item_tier: Regex::new(r" \+([0-9]+)$").unwrap(),
@@ -212,6 +224,9 @@ pub fn classify_consider(r: &WorldRes, c: &Ctx, out: &mut Ev) -> bool {
     out.i(Key::Level, m[5].parse().unwrap_or(0));
     out.s(Key::Faction, faction);
     out.s(Key::Difficulty, js_trim(&m[4]));
+    if m.get(6).is_some() {
+        out.b(Key::LootLocked, true);
+    }
     true
 }
 
@@ -342,21 +357,30 @@ pub fn classify_loot(r: &WorldRes, a: &AcquireRes, c: &Ctx, out: &mut Ev) -> boo
         return true;
     }
     if let Some(m) = r.loot_stored.captures(text) {
-        let disposition = if &m[4] == "Dragon Hoard" {
-            "hoard"
-        } else {
-            "depot"
-        };
-        loot_match(c, out, &m, Some(disposition));
+        loot_match(c, out, &m, Some(stored_disposition(&m[4])));
         return true;
     }
     if let Some(m) = r.loot_combine.captures(text) {
-        loot_match(c, out, &m, Some("combined"));
+        // A merge into the collection book is a `collection` loot; `created` is the book's copy at
+        // its new tier (`collection_log.rs` files that tier).
+        let disposition = m.get(4).map_or("combined", |_| "collection");
+        loot_match(c, out, &m, Some(disposition));
         // The shared loot fields first, then the one added key.
-        out.s(Key::Created, js_trim(&m[4]));
+        out.s(Key::Created, js_trim(&m[5]));
         return true;
     }
     false
+}
+
+/// The disposition a `stored it in your <place>` loot names. `collection`: Auto-collect filed the
+/// piece in the Collections book; it really dropped (drop rates and kill-loot evidence count it) but
+/// never entered the bags (`src/shared/lootDisposition.ts` `skippedBags`).
+fn stored_disposition(place: &str) -> &'static str {
+    match place {
+        "Dragon Hoard" => "hoard",
+        "collections" => "collection",
+        _ => "depot",
+    }
 }
 
 pub fn classify_item_merge(r: &WorldRes, c: &Ctx, out: &mut Ev) -> bool {

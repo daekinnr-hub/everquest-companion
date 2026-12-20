@@ -38,6 +38,7 @@
 import { app } from 'electron'
 import { join } from 'path'
 import { consoleForward } from './consoleForward'
+import { devRendererUrl } from './devRendererUrl'
 import { logError, logWarn } from './errorLog'
 import { DID_FAIL_LOAD_ERROR_NAME, didFailLoadMessage, numericOr, renderGoneReport } from './windowGone'
 
@@ -75,6 +76,7 @@ export function forwardConsoleMessages(wc: Electron.WebContents, tag: string): v
   })
 }
 
+
 /**
  * webContents error capture for the MAIN window (Task #13). Each of these would otherwise
  * leave a blank window with no console trace. Log everything to errors.log + dev stdout, and
@@ -87,18 +89,61 @@ export function forwardConsoleMessages(wc: Electron.WebContents, tag: string): v
  * this function has returned.
  */
 export function captureMainWindowErrors(wc: Electron.WebContents, window: WindowRef): void {
+  captureWindowErrors(wc, window, {
+    tag: 'main',
+    consoleTag: 'renderer:console',
+    load: (live) => {
+      const url = devRendererUrl()
+      if (url) void live.loadURL(url)
+      else void live.loadFile(join(__dirname, '../renderer/index.html'))
+    }
+  })
+}
+
+/**
+ * The same capture for an OVERLAY window (2026-12-13 app review). Before it an overlay wired only
+ * `preload-error`: a dead overlay renderer was neither logged nor reloaded, its window stayed alive
+ * (so `isOverlayOpen` and the Overlay menu said open), and an unlocked one kept eating clicks in
+ * its rectangle over the game. Now a death is logged with the overlay's kind and reloaded once; a
+ * second death CLOSES the window, whose 'closed' handler unticks it in the menu, so the player sees
+ * it went and can open it again. A failed page load is retried once, as the main window's is.
+ */
+export function captureOverlayWindowErrors(wc: Electron.WebContents, window: WindowRef, kind: string, load: (win: Electron.BrowserWindow) => void): void {
+  captureWindowErrors(wc, window, { tag: 'overlay', consoleTag: 'overlay:console', kind, load, closeOnSecondGone: true })
+}
+
+/** What differs between the windows a capture watches. */
+interface CaptureHow {
+  /** the errors.log tag's head: `main:render-process-gone`, `overlay:render-process-gone` */
+  tag: 'main' | 'overlay'
+  consoleTag: string
+  /** which overlay, beside the report (an overlay tag alone does not say which of the kinds died) */
+  kind?: string
+  /** loads the window's page again after a failed load */
+  load: (win: Electron.BrowserWindow) => void
+  /** after the one reload a renderer death gets, close the window rather than leave it dead */
+  closeOnSecondGone?: boolean
+}
+
+function captureWindowErrors(wc: Electron.WebContents, window: WindowRef, how: CaptureHow): void {
+  const gone = `${how.tag}:render-process-gone`
+  const which = how.kind === undefined ? {} : { kind: how.kind }
   // The renderer process died/crashed (OOM, GPU crash, killed). Log the reason,
   // then reload the window ONCE so a transient crash doesn't strand the user.
   let renderProcessReloaded = false
   wc.on('render-process-gone', (_e, details) => {
     // THE DETAILS RIDE ALONG UNDERNEATH the name, message and code, so `errors.log` on the
     // machine holds Electron's payload verbatim beside a sentence.
-    logError('main:render-process-gone', renderGoneReport(details))
+    logError(gone, { ...renderGoneReport(details), ...which })
     const win = window()
-    if (!renderProcessReloaded && win && !win.isDestroyed()) {
+    if (!win || win.isDestroyed()) return
+    if (!renderProcessReloaded) {
       renderProcessReloaded = true
-      logError('main:render-process-gone', 'reloading window once to recover')
+      logError(gone, 'reloading window once to recover')
       win.reload()
+    } else if (how.closeOnSecondGone === true) {
+      logError(gone, 'died again after its reload: closing the window')
+      win.close()
     }
   })
 
@@ -110,14 +155,15 @@ export function captureMainWindowErrors(wc: Electron.WebContents, window: Window
     const [errorCode, errorDescription, validatedURL, isMainFrame] = rest
     // errorCode -3 (ABORTED) is a benign navigation cancel; don't spam or retry.
     if (errorCode === -3) return
-    logError('main:did-fail-load', {
+    logError(`${how.tag}:did-fail-load`, {
       name: DID_FAIL_LOAD_ERROR_NAME,
       message: didFailLoadMessage(errorDescription, errorCode, isMainFrame),
       code: numericOr(errorCode),
       errorCode,
       errorDescription,
       validatedURL,
-      isMainFrame
+      isMainFrame,
+      ...which
     })
     const win = window()
     if (isMainFrame && !didFailReloaded && win && !win.isDestroyed()) {
@@ -127,9 +173,7 @@ export function captureMainWindowErrors(wc: Electron.WebContents, window: Window
         // gone, and this guard is the whole reason the delay is safe.
         const live = window()
         if (!live || live.isDestroyed()) return
-        const url = process.env.ELECTRON_RENDERER_URL
-        if (url) void live.loadURL(url)
-        else void live.loadFile(join(__dirname, '../renderer/index.html'))
+        how.load(live)
       }, 300)
     }
   })
@@ -137,8 +181,8 @@ export function captureMainWindowErrors(wc: Electron.WebContents, window: Window
   // A preload script threw while initializing (the contextBridge/api is then
   // missing — a classic invisible cause of a broken renderer).
   wc.on('preload-error', (_e, preloadPath, error) => {
-    logError('main:preload-error', { preloadPath, error })
+    logError(`${how.tag}:preload-error`, { preloadPath, error, ...which })
   })
 
-  forwardConsoleMessages(wc, 'renderer:console')
+  forwardConsoleMessages(wc, how.consoleTag)
 }

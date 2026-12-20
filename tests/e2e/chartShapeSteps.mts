@@ -12,7 +12,7 @@
 // here is to split rather than ratchet.
 
 import type { Page } from 'playwright-core'
-import { check, note } from './appHarness.mjs'
+import { check, note, settleStable } from './appHarness.mjs'
 
 /**
  * The top of the AA plot's drawing band — `PAD_X + BAND_PAD` in levelCharts.tsx. Duplicated rather
@@ -78,7 +78,9 @@ function shapeOf(page: Page): Promise<{
  *      and full weight is correct.
  */
 export async function checkChartShape(page: Page, window: string): Promise<void> {
-  const s = await shapeOf(page)
+  // A SETTLED reading: the chart shots' capture used to sit between the window pick and this read
+  // (half a second or more), and it is taken only when pictures are asked for now (audit 2026-12-14).
+  const s = await settleStable(() => shapeOf(page), { timeoutMs: 10_000 })
   check(`${window}: no text is drawn INSIDE the stretched plots (the labels are HTML)`, s.svgText === 0, `${String(s.svgText)} <text> node(s)`)
   check(
     `${window}: …and the axis labels still state plain numbers`,

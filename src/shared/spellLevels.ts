@@ -37,7 +37,7 @@
 //
 // Pure, dependency-free and node-testable, with RELATIVE value imports — the mobSearch.ts
 // precedent (AGENTS.md, Toolchain gotchas).
-import type { ClassAbbr } from './classCombo'
+import { isClassAbbr, type ClassAbbr } from './classCombo'
 
 /** One statement of "this class gets this spell at this level". */
 export interface SpellClassLevel {
@@ -176,6 +176,23 @@ export function scanSpellClasses(text: string | undefined): SpellClassScan {
 /** The (class, level) pairs a `classes` field states, sorted by class code. */
 export function parseSpellClasses(text: string | undefined): SpellClassLevel[] {
   return scanSpellClasses(text).pairs
+}
+
+/** `CLR 1, PAL 9`, the player's own spell file as shared/macros/spellIds.ts writes it, as the same pairs. */
+export function parseClientClasses(text: string | undefined): SpellClassLevel[] {
+  return (text ?? '')
+    .split(', ')
+    .flatMap((part) => {
+      const [cls, level] = part.split(' ')
+      return isClassAbbr(cls) ? [{ cls, level: Number(level) }] : []
+    })
+    .sort((a, b) => a.cls.localeCompare(b.cls))
+}
+
+/** A spell's classes: the wiki's when it states any, else the player's own spell file's. */
+export function spellClassesOf(wiki: string | undefined, client: string | undefined): SpellClassLevel[] {
+  const stated = parseSpellClasses(wiki)
+  return stated.length > 0 ? stated : parseClientClasses(client)
 }
 
 /** The level `cls` gets this spell at, or null when the field does not place that class. */

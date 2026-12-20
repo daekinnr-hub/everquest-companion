@@ -86,3 +86,13 @@ export function ladderPosition(standing: number): number {
 export function nextTier(standing: number): TierBand | null {
   return TIER_BANDS.find((b) => b.floor > standing) ?? null
 }
+
+/** A rung's range in words, as the legend's hover and its wide bars say it: "-2000 to -751". */
+export function tierRange(b: TierBand): string {
+  return `${String(b.floor)} to ${String(b.ceiling)}`
+}
+
+/** The same range short, for a narrow legend: "-2000…-751" (owner, 2026-12-07: the ranges back inside the bars). */
+export function tierRangeShort(b: TierBand): string {
+  return `${String(b.floor)}…${String(b.ceiling)}`
+}

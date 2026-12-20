@@ -44,6 +44,7 @@ const CHOSEN = 'portal-turret'
 
 const ROW = '[data-testid="alert-row"]'
 const NOTICE = '[data-testid="alert-sound-notice"]'
+const BANNER = '[data-testid="alerts-no-packs"]'
 /** The speak-what select, which only a SPOKEN alert's row carries (AudioPicker.tsx `SayPicker`): a
  *  row without it plays a pack sound. Whether a voice exists is voice-alerts.e2e.mts's business. */
 const SPEAKS = '[data-testid="alert-say"]'
@@ -100,18 +101,17 @@ async function stepSilentIsVisible(page: Page): Promise<void> {
     },
     [ROW, NOTICE, SPEAKS] as const
   )
+  // ONE banner says it for the whole list (AlertsView); the rows carry no per-row notice.
+  const banner = await page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    return { visible: el !== null && (el as HTMLElement).offsetParent !== null, text: el?.textContent ?? '' }
+  }, BANNER)
+  check('with no pack installed, one banner says the pack sounds stay silent', banner.visible && /silent/i.test(banner.text), banner.text.replace(/\s+/g, ' '))
   check(
-    'with no pack installed, every alert row that plays a pack sound SAYS it cannot play - it does not just sit there',
-    seen.pack >= 1 && seen.packSaid === seen.pack,
-    `${seen.packSaid} notice(s) on ${seen.pack} pack-sound row(s)`
+    '…and no alert row carries a per-row notice (pack rows or spoken rows)',
+    seen.pack >= 1 && seen.packSaid === 0 && seen.spokenSaid === 0,
+    `${seen.packSaid} notice(s) on ${seen.pack} pack-sound row(s), ${seen.spokenSaid} on ${seen.spoken} spoken row(s)`
   )
-  check(
-    '…and no spoken alert row carries that notice - a spoken alert needs no sound pack',
-    seen.spokenSaid === 0,
-    `${seen.spokenSaid} notice(s) on ${seen.spoken} spoken row(s)`
-  )
-  const said = (await textOf(page, NOTICE)).replace(/\s+/g, ' ')
-  check('…and it says what is wrong in words a user can act on', /silent/i.test(said), said)
 }
 
 /** Choose a default pack — the write the pack browser's star performs. */

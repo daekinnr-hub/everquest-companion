@@ -5,18 +5,21 @@
 // ============================================================================
 //
 // The read against the real engine binary was probed by hand on `wl40-farm-run.log` (2026-10-08):
-// 41 mobs asked for, none watched, 9 with learned gaps back. Here a fake respawn module stands in:
-// it answers a row for each watched key it remembers, capped at the engine's page like the fold.
+// 41 mobs asked for, none watched, 9 with learned gaps back. Here a fake engine stands in: it
+// answers `respawn.history` with a row for each asked key it remembers (app review 2026-12-13,
+// architecture-4: a read, where the old reader swapped the live watch list for batches of keys).
+// The engine side is pinned in `respawn_tests.rs` and `live_surfaces.rs`.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { historyKeys, readRespawnHistory, type RespawnHistoryDeps } from '../src/main/logArchive/respawnHistory'
+import { readFileSync } from 'node:fs'
+import { historyKeys, historyRowsOf, readRespawnHistory, type RespawnHistoryDeps } from '../src/main/logArchive/respawnHistory'
 import { captureSegment, type CaptureDeps } from '../src/main/logArchive/capture'
 import { mergeModule } from '../src/shared/logArchive/mergeRules'
 import { withHistoryRows } from '../src/shared/logArchive/mergeRespawn'
 import { parseSegment, type SegmentLog } from '../src/shared/logArchive/segment'
-import { RESPAWN_MAX_ROWS, type RespawnRow, type RespawnSnap } from '../src/shared/respawn'
+import { RESPAWN_MAX_WATCHES, type RespawnRow, type RespawnSnap } from '../src/shared/respawn'
 
 function row(key: string, zone = 'guk', over: Partial<RespawnRow> = {}): RespawnRow {
   return {
@@ -36,22 +39,17 @@ function row(key: string, zone = 'guk', over: Partial<RespawnRow> = {}): Respawn
   } as RespawnRow
 }
 
-/** A respawn module that remembers `known` and answers the watched ones, a page at most. */
+/** An engine that remembers `known` and answers `respawn.history` for the keys asked about. */
 function fakeEngine(known: RespawnRow[], over: Partial<RespawnHistoryDeps> = {}) {
-  let watched: readonly string[] = []
-  const calls = { watch: 0, restore: 0 }
+  const asked: string[][] = []
   const deps: RespawnHistoryDeps = {
-    watch: async (keys) => {
-      calls.watch++
-      watched = keys
-    },
-    rows: async () => known.filter((r) => watched.includes(r.key)).slice(0, RESPAWN_MAX_ROWS),
-    restore: async () => {
-      calls.restore++
+    rows: async (keys) => {
+      asked.push([...keys])
+      return known.filter((r) => keys.includes(r.key))
     },
     ...over
   }
-  return { deps, calls }
+  return { deps, asked }
 }
 
 test('history keys: every killed mob and every recent candidate, once, in lower case', () => {
@@ -61,39 +59,61 @@ test('history keys: every killed mob and every recent candidate, once, in lower 
   assert.deepEqual(historyKeys(null, undefined), [])
 })
 
-test("read: every learned row of every key, in batches, and the player's list put back once", async () => {
-  const keys = Array.from({ length: 95 }, (_, i) => `mob ${String(i).padStart(2, '0')}`)
+test('read: every learned row of every key, in requests within the engine bound', async () => {
+  const keys = Array.from({ length: 450 }, (_, i) => `mob ${String(i).padStart(3, '0')}`)
   const known = keys.map((k, i) => (i % 2 === 0 ? row(k) : row(k, 'guk', { samples: 0, gapsMs: undefined, observedMs: undefined })))
-  const { deps, calls } = fakeEngine(known)
+  const { deps, asked } = fakeEngine(known)
   const got = await readRespawnHistory(keys, deps)
-  assert.equal(got?.length, 48, 'only the rows that learned something')
-  assert.ok(calls.watch >= 3, 'more than one batch')
-  assert.equal(calls.restore, 1)
+  assert.equal(got?.length, 225, 'only the rows that learned something')
+  assert.deepEqual(
+    asked.map((a) => a.length),
+    [RESPAWN_MAX_WATCHES, RESPAWN_MAX_WATCHES, 50],
+    'no request names more keys than the engine takes, and none is empty'
+  )
+  assert.deepEqual(asked.flat(), keys, 'every key asked once')
 })
 
-test('read: a full page is split and asked again, so a mob seen in many zones loses nothing', async () => {
-  const known = [...Array.from({ length: 40 }, (_, i) => row('a', `zone ${i}`)), ...Array.from({ length: 40 }, (_, i) => row('b', `zone ${i}`))]
-  const { deps } = fakeEngine(known)
-  assert.equal((await readRespawnHistory(['a', 'b'], deps))?.length, 80)
+test('read: a mob seen in many zones keeps every zone', async () => {
+  const known = [...Array.from({ length: 70 }, (_, i) => row('a', `zone ${i}`)), ...Array.from({ length: 70 }, (_, i) => row('b', `zone ${i}`))]
+  const { deps, asked } = fakeEngine(known)
+  assert.equal((await readRespawnHistory(['a', 'b'], deps))?.length, 140)
+  assert.equal(asked.length, 1, 'one request: the read has no 60-row page to split around')
 })
 
-test('read: an unreadable module, or a refused watch, answers null and still puts the list back', async () => {
+test('read: an unreadable answer, or a refused request (an engine without the op), answers null', async () => {
   const a = fakeEngine([row('a')], { rows: async () => null })
   assert.equal(await readRespawnHistory(['a'], a.deps), null)
-  assert.equal(a.calls.restore, 1)
   const b = fakeEngine([row('a')], {
-    watch: async () => {
-      throw new Error('refused')
+    rows: async () => {
+      throw new Error('this engine has no op named "respawn.history"')
     }
   })
   assert.equal(await readRespawnHistory(['a'], b.deps), null)
-  assert.equal(b.calls.restore, 1)
 })
 
 test('read: no keys asks the engine nothing', async () => {
-  const { deps, calls } = fakeEngine([])
+  const { deps, asked } = fakeEngine([])
   assert.deepEqual(await readRespawnHistory([], deps), [])
-  assert.deepEqual(calls, { watch: 0, restore: 0 })
+  assert.deepEqual(asked, [])
+})
+
+test('the reply is read off its own field, and any other shape is no rows', () => {
+  assert.deepEqual(historyRowsOf({ respawnHistory: [row('a')] }), [row('a')])
+  assert.equal(historyRowsOf({ respawnHistory: 'no' }), null)
+  assert.equal(historyRowsOf({}), null)
+})
+
+test('the archive readers never push respawn.define: the player\'s watch list is not theirs to swap', () => {
+  // Both readers used to define batches of keys as the watch list (architecture-4). Pinned by
+  // their source, since each needs an engine (the live one, or a second process) to run.
+  for (const file of ['actions.ts', 'secondEngine.ts', 'respawnHistory.ts']) {
+    const src = readFileSync(new URL(`../src/main/logArchive/${file}`, import.meta.url), 'utf8')
+    assert.doesNotMatch(src, /request\('respawn\.define'/, `${file} pushes respawn.define`)
+  }
+  for (const file of ['actions.ts', 'secondEngine.ts']) {
+    const src = readFileSync(new URL(`../src/main/logArchive/${file}`, import.meta.url), 'utf8')
+    assert.match(src, /'respawn\.history', \{ keys \}/, `${file} reads with respawn.history`)
+  }
 })
 
 // ── the capture ─────────────────────────────────────────────────────────────────────────────────
@@ -145,27 +165,6 @@ test('capture: a line landing during the history read drops the history, never t
   const r = await captureSegment(deps)
   assert.ok(r.ok)
   assert.ok(r.ok && !('respawnHistory' in r.segment))
-})
-
-test('read: a restore that fails is retried, and the caller is told when every try failed', async () => {
-  let tries = 0
-  const told: unknown[] = []
-  const { deps } = fakeEngine([row('a')], {
-    restore: async () => {
-      tries++
-      if (tries < 2) throw new Error('busy')
-    },
-    restoreFailed: (e) => told.push(e)
-  })
-  assert.equal((await readRespawnHistory(['a'], deps))?.length, 1)
-  assert.equal(tries, 2)
-  assert.deepEqual(told, [])
-  const never = fakeEngine([row('a')], {
-    restore: () => Promise.reject(new Error('gone')),
-    restoreFailed: (e) => told.push(e)
-  })
-  await readRespawnHistory(['a'], never.deps)
-  assert.equal(told.length, 1)
 })
 
 test('capture: no reader, or one that could not read, leaves the field out', async () => {

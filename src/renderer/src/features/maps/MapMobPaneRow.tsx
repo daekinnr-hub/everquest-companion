@@ -8,7 +8,8 @@
 // returns a node rather than a string because the wished drop names inside it are links.
 
 import type { JSX, ReactNode } from 'react'
-import { Box, IconButton, ListItem, Stack } from '@mui/material'
+import { Box, IconButton, ListItem, Stack, Typography } from '@mui/material'
+import PlaceIcon from '@mui/icons-material/Place'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import BookmarkIcon from '@mui/icons-material/Bookmark'
@@ -33,7 +34,7 @@ import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
  * The wish-list clause joins it on the same caption, but is built in `rowCaption` — its item
  * names are links, so it is a node, not a string.
  */
-function rowNote(row: MapPaneRow): string | null {
+export function rowNote(row: MapPaneRow): string | null {
   if (row.kind !== 'mob') return null
   if (row.unattributable) return `position stated, but the page lists ${String(row.zoneCount)} zones`
   if (row.pins.length === 0) return 'no location on the wiki page'
@@ -83,7 +84,13 @@ export function rowCaption(
   if (note == null && !hasWish) return null
   return (
     <>
-      {note}
+      {/* Its own hover (review 2026-12-16: "2 spawn points" lines cut at 1280), live even on a disabled row, whose
+          button turns pointer events off; the wish clause's names keep their item cards, so the hover is the note's. */}
+      {note != null && (
+        <Box component="span" title={note} sx={{ pointerEvents: 'auto' }}>
+          {note}
+        </Box>
+      )}
       {note != null && hasWish && ' - '}
       {hasWish && <WishDrops names={wished} onOpenLoot={onOpenLoot} />}
     </>
@@ -95,6 +102,28 @@ export function rowCaption(
  * a name line and a caption line (20 px each, both `noWrap`) with the dense button's padding.
  */
 export const PANE_ROW_HEIGHT = 48
+
+const CAPTION_SLOT = { variant: 'caption', noWrap: true } as const
+
+/**
+ * The caption line's props. One line in a fixed-height row (`PANE_ROW_HEIGHT`), so a caption wider than the pane's
+ * max width ellipsizes ("position stated, but the page lists 2 zones" does, at any window width). A mob's caption is
+ * then said whole by its card, marked `data-hover-card` as the Gear table's long names are (tests/e2e/clipGuards.mts):
+ * the card's "Where:" line is this `rowNote` and its drops carry the wish-list marks. The card opens on the name
+ * (MapMobCard.tsx `MobRowName`), which takes the pointer even on a disabled row. A label's caption keeps the row's
+ * plain title.
+ */
+export function captionSlot(row: MapPaneRow): typeof CAPTION_SLOT | (typeof CAPTION_SLOT & { 'data-hover-card': 'mob' }) {
+  return row.kind === 'mob' ? { ...CAPTION_SLOT, 'data-hover-card': 'mob' } : CAPTION_SLOT
+}
+
+const NAME_SLOT = { variant: 'body2', noWrap: true } as const
+
+/** The name line's props: a mob's name past the pane's max width ellipsises and its card (which opens on it) says it
+ *  whole, marked `data-hover-card` as the caption is; a label's name keeps the row's plain title. */
+export function nameSlot(row: MapPaneRow): typeof NAME_SLOT | (typeof NAME_SLOT & { 'data-hover-card': 'mob' }) {
+  return row.kind === 'mob' ? { ...NAME_SLOT, 'data-hover-card': 'mob' } : NAME_SLOT
+}
 
 /** What a row's action buttons act on: copy its /waypoint, put it on the track list. */
 export interface RowActions {
@@ -202,5 +231,39 @@ export function WithPageDoor({ onOpen, children }: { onOpen: () => void; childre
     }>
       {children}
     </ListItem>
+  )
+}
+
+/** The pin affordance: present exactly when the row has a real coordinate behind it. `wished`
+ *  swaps it into the wish lane (`success.main`) — the same rule the surface's pins paint by,
+ *  and its own tone because the /loc crosshair owns `info` (MapMobPins.tsx header). */
+export function PinMark({ locatable, wished }: { locatable: boolean; wished?: boolean }): JSX.Element {
+  return (
+    <Box sx={{ width: 18, display: 'flex', justifyContent: 'center', flexShrink: 0, pt: 0.25 }}>
+      {locatable ? (
+        <PlaceIcon
+          data-testid="maps-pane-pin"
+          sx={{ fontSize: 15, color: wished === true ? 'success.main' : 'warning.main' }}
+        />
+      ) : (
+        // Deliberately EMPTY, not a greyed pin: a dimmed marker still reads as "there is a
+        // position here, somewhere", and there is not.
+        <Box sx={{ width: 15 }} />
+      )}
+    </Box>
+  )
+}
+
+/** The heading that names an AUTHORITY. Every list in this pane sits under exactly one. */
+export function SectionHead({ title, note }: { title: string; note: string }): JSX.Element {
+  return (
+    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline', px: 1 }}>
+      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+        {title}
+      </Typography>
+      <Typography variant="caption" sx={{ color: 'text.disabled' }} noWrap>
+        {note}
+      </Typography>
+    </Stack>
   )
 }

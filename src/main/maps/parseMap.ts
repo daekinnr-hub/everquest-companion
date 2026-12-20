@@ -8,7 +8,7 @@
 //     P  x,  y,  z,  r,  g,  b,  size, label    (8 fields, label may itself contain commas)
 //
 // This module is deliberately file-system-free — `text -> MapData`, nothing else — mirroring
-// the `parseInventoryText` / `loadInventory` split. That is what lets tests/mapParse.test.mts
+// the `inventoryHeldCounts` / `loadInventory` split. That is what lets tests/mapParse.test.mts
 // run under plain `node --import tsx --test` with no Electron and never skip. File RESOLUTION
 // (which pack, which case, which `_N` sibling) lives in the pack module; this API takes the
 // text and the layer number it came from.

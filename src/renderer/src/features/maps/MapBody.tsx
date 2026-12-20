@@ -21,7 +21,7 @@
 // the whole wiki bestiary (crossZone.ts), so "which zone is Ambassador D`Vinn in?" is answerable
 // from the state where nothing is open — which is exactly the state that question gets asked in.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { Box, IconButton, Stack } from '@mui/material'
 import ViewSidebarIcon from '@mui/icons-material/ViewSidebar'
 import type { MapData, ZoneShort } from '@shared/maps'
@@ -47,6 +47,12 @@ import { bandRange, type FloorBand } from './floorSlice'
 import type { MapViewport } from './useMapViewport'
 import { Tooltip } from '../../lib/Tooltip'
 import UnreleasedSlayerMap from '../../unreleasedSlayerMap'
+import MapZoneSize from './MapZoneSize'
+import { MapVoidlingMark } from './MapVoidlingMark'
+import { MapSuccorMark } from './MapSuccorMark'
+import { ZoneMapLegend, useZoneMarks } from './ZoneMapLegend'
+import { EMPTY_ZONE_LOOT_HERE, ZoneLootHereContext, ZoneLootHereSource } from './useZoneLootHere'
+import { ZonePlaceContext } from './zonePlace'
 
 /** How long the jump-to marker stays on screen. Long enough to find, short enough to forget. */
 const MARKER_MS = 2600
@@ -94,11 +100,11 @@ export function useSearchJump(args: {
   const viewNow = useRef({ zoomedIn, scale: view.scale })
   viewNow.current = { zoomedIn, scale: view.scale }
   const jump = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, zoom = JUMP_ZOOM) => {
       // Fitted ⇒ a POI is a couple of pixels wide, so the jump also zooms in; already zoomed ⇒
       // keep the scale the user chose and only re-centre.
       const v = viewNow.current
-      centerOn(x, y, v.zoomedIn ? undefined : v.scale * JUMP_ZOOM)
+      centerOn(x, y, v.zoomedIn ? undefined : v.scale * zoom)
       setMarker({ x, y, at: Date.now() })
     },
     [centerOn]
@@ -107,7 +113,7 @@ export function useSearchJump(args: {
   const onJump = useCallback(
     (to: JumpTarget) => {
       if (to.zone === zone) {
-        if (to.at) jump(to.at.x, to.at.y)
+        if (to.at) jump(to.at.x, to.at.y, to.zoom)
         return
       }
       pick(to.zone)
@@ -119,7 +125,7 @@ export function useSearchJump(args: {
 
   useEffect(() => {
     if (pending?.at == null || zone !== pending.zone || size.w <= 0) return
-    jump(pending.at.x, pending.at.y)
+    jump(pending.at.x, pending.at.y, pending.zoom)
     setPending(null)
   }, [pending, zone, size.w, jump])
 
@@ -215,6 +221,7 @@ function MapSurface({
     const installed = new Set(zones)
     return (display: string) => connectionTarget(display, installed)
   }, [zones])
+  const marks = useZoneMarks({ points: data.points, layers, linkFor, pane, tracked: tracked.length > 0, timers, loc: locMarker != null })
   const at = marker == null ? null : labelPosition(vp, marker)
   // The SELECTION ring — one symbol for both kinds of pane row, so a wiki mob and a map label
   // are marked identically once clicked. Persistent, unlike the search jump's flash: a selection
@@ -274,6 +281,8 @@ function MapSurface({
           tracked={pane.tracked}
           onToggleTrack={pane.toggleTrack}
           crawled={pane.crawled}
+          onCard={pane.openCard}
+          cardOpen={pane.cardOpen}
         />
       )}
       {tracked.length > 0 && <MapTrackedLayer points={tracked} vp={vp} />}
@@ -283,6 +292,10 @@ function MapSurface({
       {/* THE ONE SEAM, AGAIN: the typed reading reaches the screen through `mapFromLoc` and then
           the same `project` every other mark uses. Nothing here knows which way north is. */}
       {locMarker != null && <MapLocMarker at={mapFromLoc(locMarker)} loc={locMarker} vp={vp} heading={locHeading} />}
+      {/* A raid voidling in this zone: a pin at its /loc, else a badge (shared/voidlings.ts). */}
+      <MapVoidlingMark zone={data.zone} vp={vp} onJump={onJump} />
+      <MapSuccorMark zone={data.zone} bounds={data.bounds} vp={vp} />
+      <ZoneMapLegend zone={data.zone} bounds={data.bounds} marks={marks} />
       {/* The picked Slayer counters, shaded where their mobs spawn. */}
       <UnreleasedSlayerMap zone={data.zone} vp={vp} />
     </Box>
@@ -339,6 +352,8 @@ export interface MapBodyProps {
   onOpenMob?: (target: MobTarget) => void
   /** Open a wished drop's Loot drill-down from the pane's captions. */
   onOpenLoot?: (name: string) => void
+  /** The Gear area's Best in slot tab, from the Loot here upgrades note. */
+  onOpenBis?: (() => void) | undefined
 }
 
 export default function MapBody(props: MapBodyProps): JSX.Element {
@@ -356,9 +371,16 @@ export default function MapBody(props: MapBodyProps): JSX.Element {
   const closePane = useCallback(() => {
     setOpen(false)
   }, [setOpen])
+  // The zone's loot for this character (useZoneLootHere.ts): worked out a deferred render after the map's first paint,
+  // in a component a pan frame never reaches, and read by the rows, the cards and Loot here through the context.
+  const [loot, setLoot] = useState(EMPTY_ZONE_LOOT_HERE)
+  const lootOn = useDeferredValue(pane.open, false)
   return (
-    // `useFlexGap`: a gap, not sibling margins, so the absolutely placed reopen button and notice
-    // sit exactly where placed. The travel card is a row above this one (MapTravelCard `fixed`).
+    <ZoneLootHereContext.Provider value={loot}>
+    <ZonePlaceContext.Provider value={pane.place}>
+      {lootOn && <ZoneLootHereSource zone={zoneName} onState={setLoot} />}
+    {/* `useFlexGap`: a gap, not sibling margins, so the absolutely placed reopen button and notice
+        sit exactly where placed. The travel card is a row above this one (MapTravelCard `fixed`). */}
     <Stack direction="row" spacing={1.5} useFlexGap sx={{ position: 'relative', flexGrow: 1, minHeight: 0 }}>
       {data != null ? (
         <MapSurface
@@ -397,12 +419,19 @@ export default function MapBody(props: MapBodyProps): JSX.Element {
           wishes={pane.wishes}
           onOpenMob={onOpenMob}
           onOpenLoot={onOpenLoot}
+          onOpenBis={props.onOpenBis}
           pinsCapped={pane.pinsCapped}
           track={pane.track}
           crawl={pane.crawl}
           onCopy={waypoint.copy}
           onCenter={pane.center}
           onClose={closePane}
+          card={pane.card}
+          onCard={pane.openCard}
+          onCloseCard={pane.closeCard}
+          allMobs={pane.allMobs}
+          view={pane.view}
+          onView={pane.setView}
         />
       ) : (
         <PaneReopen
@@ -411,7 +440,10 @@ export default function MapBody(props: MapBodyProps): JSX.Element {
           }}
         />
       )}
+      {data != null && <MapZoneSize bounds={data.bounds} />}
       <WaypointNotice notice={waypoint.notice} onClose={waypoint.dismiss} />
     </Stack>
+    </ZonePlaceContext.Provider>
+    </ZoneLootHereContext.Provider>
   )
 }

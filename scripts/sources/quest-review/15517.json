@@ -1,10 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Vynon Estaliun (\"Tell Vynon Estaliun you desire to face fear\")",
-    "the no-step fallback draws it: a step the rules lack: kill a catfisher [Fishy Cat Tail] (\"Kill a catfisher on the east side of Kerra Island to loot a \")",
-    "the no-step fallback draws it: a step the rules lack: give Vynon Estaliun [Fishy Cat Tail] (\"Hand in Fishy Cat Tail to Vynon Estaliun\")",
-    "the hand-ins the fallback draws: hand-in Fishy Cat Tail the rules lack"
+    "a hail to a known NPC: a step the rules lack: talk Vynon Estaliun (\"Tell Vynon Estaliun you desire to face fear\")",
+    "where a handed item comes from: a step the rules lack: kill a catfisher [Fishy Cat Tail] (\"Kill a catfisher on the east side of Kerra Island to loot a \")"
   ],
   "models": [
     "haiku"
@@ -89,8 +87,8 @@
     ],
     "wikiFix": "Add a Checklist: kill a catfisher on Kerra Island for a Fishy Cat Tail, hand it to Vynon Estaliun in Erudin, and name the reward item."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "4c3cdad5eddb",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "af99c259098c",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

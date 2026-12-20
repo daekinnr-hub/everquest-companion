@@ -35,6 +35,7 @@ import {
   levelRangeText,
   loadoutSourceText,
   overruledText,
+  slotChipLabel,
   slotKind,
   slotLabel,
   spanText,
@@ -106,6 +107,13 @@ test('an unknown slot prints a dash — empty and whole-roster both', () => {
   assert.equal(slotLabel(slot([])), NONE)
   assert.equal(slotKind(slot([...CLASS_ABBRS])), 'unknown')
   assert.equal(slotLabel(slot([...CLASS_ABBRS])), NONE)
+})
+
+test('a slot chip reads its candidates as a class list, and an unknown slot has no chip text', () => {
+  assert.equal(slotChipLabel(slot(['PAL'])), 'PAL')
+  assert.equal(slotChipLabel(slot(['PAL', 'SHD', 'WAR'])), 'PAL / SHD / WAR')
+  assert.equal(slotChipLabel(slot([])), '')
+  assert.equal(slotChipLabel(slot([...CLASS_ABBRS])), '')
 })
 
 test('comboLabel keeps slot order and mixes the three kinds honestly', () => {

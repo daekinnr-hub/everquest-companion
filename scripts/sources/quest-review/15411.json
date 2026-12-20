@@ -1,9 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Trizam N`Tan (\"Talk to Trizam N`Tan and say 'I wish to collect pawn kills'\")",
-    "the no-step fallback draws it: a step the rules lack: kill [Orc Pawn Pick] (\"Slay the orc pawns you see in the Commonlands and loot Orc P\")",
-    "the no-step fallback draws it: a step the rules lack: give Trizam N`Tan [Orc Pawn Pick] (\"Hand in 4 Orc Pawn Picks to Trizam N`Tan\")",
+    "a hail to a known NPC: a step the rules lack: talk Trizam N`Tan (\"Talk to Trizam N`Tan and say 'I wish to collect pawn kills'\")",
+    "where a handed item comes from: a step the rules lack: kill [Orc Pawn Pick] (\"Slay the orc pawns you see in the Commonlands and loot Orc P\")",
     "the giver position: giver at -25.67, -1141.25 the rules lack"
   ],
   "models": [
@@ -88,8 +87,8 @@
     ],
     "wikiFix": "Name the reward item in the hand-in line, and say which Commonlands the orc pawns are in."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "8901b988dc73",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "29c0d175e6dc",
   "signals": [
     "walkthroughNoSteps"
   ],

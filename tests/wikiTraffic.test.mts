@@ -39,13 +39,23 @@ registerHooks({
       : next(url, ctx)
 })
 
-/** Every URL the app asked `fetch` for. A zero-hit search answers anything that does ask. */
+/** Every URL the app asked `fetch` for. A zero-hit search answers anything that does ask, unless a
+ *  test swaps `answer`. */
 const asked: string[] = []
+const ZERO_HITS = (): Response => Response.json({ query: { search: [] } })
+let answer: (url: string) => Response = ZERO_HITS
 const realFetch = globalThis.fetch
 globalThis.fetch = ((input: string | URL | Request) => {
-  asked.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
-  return Promise.resolve(Response.json({ query: { search: [] } }))
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  asked.push(url)
+  return Promise.resolve(answer(url))
 }) as typeof fetch
+
+// The shared one-per-second budget (wikiClient.ts) runs on a clock whose sleep moves time at once, so
+// the counts below never wait a real second.
+const { resetWikiBudget } = await import('../src/main/wikiClient')
+let now = 1_000_000
+resetWikiBudget({ now: () => now, sleep: (ms) => ((now += ms), Promise.resolve()) })
 
 const { lookupItem, knownItem, lookupItemOnCopy } = await import('../src/main/itemLookup')
 const { lookupMob, knownMob } = await import('../src/main/mobLookup')
@@ -54,6 +64,7 @@ const { installImageCacheProtocol } = await import('../src/main/imageCache')
 
 after(async () => {
   globalThis.fetch = realFetch
+  resetWikiBudget()
   // The knowledge cache saves 1.5 s after a write; let it land before the directory goes.
   await new Promise((r) => setTimeout(r, 1800))
   rmSync(userData, { recursive: true, force: true })
@@ -110,6 +121,46 @@ test('A MOB COPY READS ITS PAGE ONCE: one search on the first click when the wik
   assert.equal(asked.length, 2, 'the titled read is one page fetch')
   assert.match(asked[1], /action=parse/)
   assert.doesNotMatch(asked[1], /list=search/, 'the plain name is never searched for a titled row')
+})
+
+// 2026-12-09 audit: the cache was read before the queue, never inside it, so two Copy clicks on one row
+// while the first was out asked the wiki twice.
+test('TWO COPY CLICKS ON ONE NAME WHILE THE FIRST IS OUT ASK THE WIKI ONCE: item lookup, mob lookup, mob page read', async () => {
+  asked.length = 0
+  const [a, b] = await Promise.all([copyLookup('item', 'Zzyzx Twin Bauble'), copyLookup('item', 'Zzyzx Twin Bauble')])
+  assert.equal(a, 'noPage')
+  assert.equal(b, 'noPage')
+  assert.equal(asked.length, 1, 'one item search for two clicks')
+  asked.length = 0
+  await Promise.all([copyLookup('mob', 'a zzyzx twin wolf'), copyLookup('mob', 'a zzyzx twin wolf')])
+  assert.equal(asked.length, 1, 'one mob search for two clicks')
+  asked.length = 0
+  const [r1, r2] = await Promise.all([copyPageRead('a zzyzx twin bear'), copyPageRead('a zzyzx twin bear')])
+  assert.deepEqual(r1, r2)
+  assert.equal(asked.length, 1, 'one page read for two clicks')
+})
+
+// 2026-12-09 audit: an API error inside an HTTP 200 read as "no page", and the item lookup kept that
+// negative for 7 days.
+test('AN API ERROR IN A 200 IS NEVER CACHED AS "NO PAGE": the row stays unchecked, kept only as a short offline miss', async () => {
+  asked.length = 0
+  answer = () => Response.json({ error: { code: 'maxlag', info: 'Waiting for a database server' } }, { headers: { 'retry-after': '5' } })
+  try {
+    assert.equal(await copyLookup('item', 'Zzyzx Lagged Ring'), 'unchecked', 'maxlag is offline, not noPage')
+    assert.equal(asked.length, 1)
+    const kept = knownItem('Zzyzx Lagged Ring')
+    assert.notEqual(kept?.notFound, true, 'no 7-day negative for the hover card')
+    assert.equal(kept?.offline, true, 'only the 30-minute offline miss, retried after it')
+    assert.equal(await copyLookup('item', 'Zzyzx Quiet Ring'), 'unchecked', "maxlag's Retry-After silences the next lookup")
+    assert.equal(asked.length, 1, 'which asks nothing')
+    now += 5_000 // past maxlag's Retry-After (the shared quiet period)
+    answer = () => Response.json({ error: { code: 'readonly', info: 'The wiki is in read-only mode' } })
+    assert.equal(await copyLookup('item', 'Zzyzx Readonly Ring'), 'unchecked', 'another API error is transient too')
+    assert.equal(asked.length, 2)
+    assert.notEqual(knownItem('Zzyzx Readonly Ring')?.notFound, true)
+  } finally {
+    answer = ZERO_HITS
+  }
 })
 
 test('THE IMAGE HANDLER AS THE APP INSTALLS IT FETCHES NOTHING: a missing icon or portrait is a 404', async () => {
@@ -214,7 +265,9 @@ test('ONLY THE DROP-NUMBERS SERVICE ASKS action=eqldrops, it is off by default, 
   // The IPC module hands the client's read to the service, which calls it as its injected dependency.
   assert.deepEqual(filesMatching(/\.fetchDrops\(/), ['src/main/ipc/wikiDrops.ts', 'src/main/wikiDrops.ts'])
   assert.deepEqual(filesMatching(/\bcreateWikiDrops\(/), ['src/main/ipc/wikiDrops.ts', 'src/main/wikiDrops.ts'])
-  assert.match(code('src/main/ipc/wikiDrops.ts'), /spacingMs: 1000/, 'one request per second (agent/WIKI.md)')
+  // One request per second (agent/WIKI.md), for every read client together (wikiClient.ts's shared turn).
+  assert.match(code('src/main/wikiClient.ts'), /WIKI_REQUEST_GAP_MS = 1000\b/, 'one request per second (agent/WIKI.md)')
+  assert.doesNotMatch(code('src/main/wikiClient.ts'), /function createWikiClient\([^)]*spacing/, 'no client brings its own, faster spacing')
   assert.match(code('src/main/wikiDrops.ts'), /if \(!deps\.isOn\(\)\) return \{ state: 'off' \}/, 'the read returns before anything else while the switch is off')
   assert.match(code('src/main/storeWikiDrops.ts'), /settingsStore\.get\('wikiDropsOn'\) === true/, 'off unless the player turned it on')
 })

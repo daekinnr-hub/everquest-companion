@@ -15,6 +15,9 @@ import type { QuestMarkColors } from '@shared/quests/questLegend'
 import type { QuestOverlayRow } from '@shared/quests/questOverlay'
 import type { QuestOverlayNext, QuestOverlayTreeLine } from '@shared/quests/questOverlayTree'
 import { QuestOverlayRowLine, TreeIndent, TWO_LINES } from './questOverlayRow'
+import type { QuestSayCopyState } from './questSayCopy'
+
+type QuestSaySeam = Pick<QuestSayCopyState, 'copied' | 'copy'>
 
 const DIM = 'rgba(255,255,255,0.5)'
 const ACCENT = '#e2c96b'
@@ -81,7 +84,7 @@ function RepeatLine({ line }: { line: QuestOverlayTreeLine }): JSX.Element {
 /** The one step to do now, highlighted at the top (owner, 2026-12-05: "is it obvious what i need to do next from
  *  this?"): the same row line as the list (Done box, words, zone, what is in hand, icons, waypoint), its note on
  *  its face (no hover needed), and what it leads to when that step is not drawn below. */
-function NextBox({ next, m, interactive, onTick, onWay }: { next: QuestOverlayNext; m: QuestMarkColors; interactive: boolean; onTick: (row: QuestOverlayRow) => void; onWay?: (row: QuestOverlayRow) => void }): JSX.Element {
+function NextBox({ next, m, interactive, onTick, onWay, say }: { next: QuestOverlayNext; m: QuestMarkColors; interactive: boolean; onTick: (row: QuestOverlayRow) => void; onWay?: (row: QuestOverlayRow) => void; say?: QuestSaySeam }): JSX.Element {
   const note = next.row.marks.note
   const sub: React.CSSProperties = { fontSize: 9.5, lineHeight: 1.35, color: DIM, padding: '0 6px 3px 22px' }
   return (
@@ -90,7 +93,7 @@ function NextBox({ next, m, interactive, onTick, onWay }: { next: QuestOverlayNe
         <span>NEXT</span>
         {next.quest !== undefined && <span style={{ ...TWO_LINES, minWidth: 0, fontWeight: 400, letterSpacing: 0, color: DIM }}>{next.quest}</span>}
       </div>
-      <QuestOverlayRowLine row={next.row} index={1} m={m} sub="zone" interactive={interactive} onTick={onTick} onWay={onWay} whole />
+      <QuestOverlayRowLine row={next.row} index={1} m={m} sub="zone" interactive={interactive} onTick={onTick} onWay={onWay} say={say} whole />
       {note !== undefined && (
         <div data-testid="quest-overlay-next-note" style={{ ...sub, ...TWO_LINES, WebkitLineClamp: 3 }}>
           {note}
@@ -127,9 +130,11 @@ export interface QuestTreeListProps {
   onRevealQuest: (page: string) => void
   /** a row's map-marker button: copy a waypoint to its spot */
   onWay?: (row: QuestOverlayRow) => void
+  /** a row's `/say` chips: copy the words to say */
+  say?: QuestSaySeam
 }
 
-export function QuestTreeList({ lines, next, m, interactive, onTick, onToggleQuest, onRevealQuest, onWay }: QuestTreeListProps): JSX.Element {
+export function QuestTreeList({ lines, next, m, interactive, onTick, onToggleQuest, onRevealQuest, onWay, say }: QuestTreeListProps): JSX.Element {
   let stripe = 0
   // Keys by what a line IS, not where it sits: a line put in or taken out above (a tick, a fold) must not
   // re-mount every row below it (owner, 2026-12-03: rows seemed to flicker one after another). A line that
@@ -137,7 +142,7 @@ export function QuestTreeList({ lines, next, m, interactive, onTick, onToggleQue
   const seen = new Map<string, number>()
   return (
     <div data-testid="quest-overlay-tree">
-      {next !== undefined && <NextBox key={`next:${next.row.key}`} next={next} m={m} interactive={interactive} onTick={onTick} onWay={onWay} />}
+      {next !== undefined && <NextBox key={`next:${next.row.key}`} next={next} m={m} interactive={interactive} onTick={onTick} onWay={onWay} say={say} />}
       {lines.map((l) => {
         const base = `${l.kind}:${l.tree.key}`
         const n = seen.get(base) ?? 0
@@ -146,7 +151,7 @@ export function QuestTreeList({ lines, next, m, interactive, onTick, onToggleQue
         if (l.kind === 'quest') return <QuestHeader key={id} line={l} onToggle={onToggleQuest} onReveal={onRevealQuest} interactive={interactive} />
         if (l.kind === 'then') return <ThenLine key={id} line={l} />
         if (l.row === undefined || l.kind === 'repeat') return <RepeatLine key={id} line={l} />
-        return <QuestOverlayRowLine key={id} row={l.row} index={stripe++} m={m} sub="zone" interactive={interactive} onTick={onTick} level={l.level} onWay={onWay} num={l.num} />
+        return <QuestOverlayRowLine key={id} row={l.row} index={stripe++} m={m} sub="zone" interactive={interactive} onTick={onTick} level={l.level} onWay={onWay} say={say} num={l.num} />
       })}
     </div>
   )

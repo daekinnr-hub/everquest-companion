@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { Box, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText } from '@mui/material'
 import SettingsIcon from '@mui/icons-material/Settings'
+import ForumIcon from '@mui/icons-material/Forum'
 import ShieldMoonIcon from '@mui/icons-material/ShieldMoon'
 import AssignmentIcon from '@mui/icons-material/Assignment'
 import BarChartIcon from '@mui/icons-material/BarChart'
@@ -18,6 +19,7 @@ import MilitaryTechIcon from '@mui/icons-material/MilitaryTech'
 import LockOpenIcon from '@mui/icons-material/LockOpen'
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive'
 import TimerIcon from '@mui/icons-material/Timer'
+import CalculateIcon from '@mui/icons-material/Calculate'
 import TerminalIcon from '@mui/icons-material/Terminal'
 // The title bar's Overlay button wears this icon; the Overlays row wears the same one.
 import PictureInPictureAltIcon from '@mui/icons-material/PictureInPictureAlt'
@@ -29,6 +31,7 @@ import CheckroomIcon from '@mui/icons-material/Checkroom'
 import GitHubIcon from '@mui/icons-material/GitHub'
 import HandshakeIcon from '@mui/icons-material/Handshake'
 import AutoStoriesIcon from '@mui/icons-material/AutoStories'
+import Inventory2Icon from '@mui/icons-material/Inventory2'
 import UpdateChip from './UpdateChip'
 import AaNavBadge from '../features/aa/AaNavBadge'
 import { useNavMenu } from './useNavMenu'
@@ -49,7 +52,7 @@ export const DRAWER_WIDTH = NAV_WIDTH
 // Row ORDER is the nav's order. Overview leads, ungrouped: it is the at-a-glance landing surface.
 //
 // THE REST SIT UNDER THREE HEADINGS (owner ask, 2026-09-12): Stats/Data is what your own log says,
-// Research is what the game holds, Config is what the app does for you - in that order, the log
+// Research is what the game holds, Config / Tools is what the app does for you - in that order, the log
 // first (owner, same day: "put stats/data first"). The headings are
 // presentational only - no routing, gating or testid changes - and exist because a dozen rows in
 // one column read as one undifferentiated list. Where a tab could go either way it follows the
@@ -76,8 +79,12 @@ const GROUPS: NavGroup[] = [
     rows: [
       { view: 'combat', icon: <BarChartIcon /> },
       { view: 'loot', icon: <ReceiptLongIcon /> },
-      // BAZAAR sits under Loot: what you got, then what it is worth to other players.
+      // INVENTORY sits under Loot: what you got, then what you still hold and what it is for.
+      { view: 'inventory', icon: <Inventory2Icon /> },
+      // AUCTION HOUSE (view id `bazaar`) sits under them: what it sells for, and to whom chat offers it.
       { view: 'bazaar', icon: <StorefrontIcon /> },
+      // CHAT sits under the Auction House, which reads trade chat: every channel, searchable.
+      { view: 'chat', icon: <ForumIcon /> },
       // GAPS sits under Loot: what the log named that the app's data does not know.
       { view: 'gaps', icon: <FindInPageIcon /> },
       { view: 'buffs', icon: <AutoFixHighIcon /> },
@@ -134,8 +141,11 @@ const GROUPS: NavGroup[] = [
   },
 {
     id: 'config',
-    heading: 'Config',
+    // Tools since 2026-12-16 (owner: "Perhaps we just put it under config and relabel it config/tools"), for the calculator.
+    heading: 'Config / Tools',
     rows: [
+      // THE MOTE CALCULATOR, the Loot tab's Motes section on a row of its own, where it is seen; it stays in Loot too.
+      { view: 'motes', icon: <CalculateIcon /> },
       { view: 'alerts', icon: <NotificationsActiveIcon /> },
       // MACROS sits under Alerts: the other thing you set up here for the game to use.
       { view: 'macros', icon: <TerminalIcon /> },

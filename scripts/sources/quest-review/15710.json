@@ -1,52 +1,20 @@
 {
-  "audit": true,
-  "by": "ai",
-  "minor": [
-    "a reward on a step: step \"Give 2x Fire Opal, Lambent Stone to Ostorm\": receives Lambent Fire Opal the rules lack",
-    "a reward on a step: step \"Give 2x Star Ruby, Lambent Stone to Genni\": receives Lambent Star Ruby the rules lack",
-    "a reward on a step: step \"Give 2x Sapphire, Lambent Stone to Gardern\": receives Lambent Sapphire the rules lack",
-    "a reward on a step: step \"Give 2x Ruby, Lambent Stone to Vilissia\": receives Lambent Ruby the rules lack",
-    "where a handed item comes from: a step the rules lack: buy Genni [Fire Opal] (\"Buy a Fire Opal from Genni for 550 gold\")"
-  ],
-  "models": [
-    "haiku"
-  ],
-  "page": "Bard Lambent Gems",
-  "pageRev": 31469,
-  "pageid": 15710,
-  "reading": {
-    "factionGates": [],
-    "handIns": [
-      {
-        "count": 2,
-        "item": "Fire Opal"
-      },
-      {
-        "item": "Lambent Stone"
-      },
-      {
-        "count": 2,
-        "item": "Star Ruby"
-      },
-      {
-        "count": 2,
-        "item": "Sapphire"
-      },
-      {
-        "count": 2,
-        "item": "Ruby"
-      }
-    ],
-    "page": "Bard Lambent Gems",
-    "pageRev": 31469,
-    "prereqQuests": [],
-    "problems": [
-      "Lambent Stone sources differ: the intro says Antonican giants (hill, ice, sand), while Genni says hill giants, sand giants and griffons.",
-      "The page gives no zone for Ostorm, Genni, Gardern or Vilissia; the start zone is the Temple of Solusek Ro only.",
-      "Ostorm and Genni's turn-ins have no dialogue or receipt lines; their lambent items come from the italic summary only.",
-      "The Fire Opal bought from Genni is a plain Fire Opal, not a lambent item; the page does not say what the Fire Opal is used for after purchase."
-    ],
+  "by": "owner",
+  "note": "The page is a list of recipes, not steps (\"For the X, give ... to Y\", one line per gem): four independent options, and you make only the gems you want. \"options\": true draws each gem hand-in as a root of its own (none takes the Lambent Stone back from another), asks the one shared Lambent Stone the most one option asks, and counts the quest done when any gem is made. The Lambent Stone drops from Antonican giants (hill, ice, sand). The 550 gold buys the Fire Opal for the Lambent Fire Opal option only (Genni).",
+  "override": {
+    "options": true,
     "steps": [
+      {
+        "coin": "550 gold",
+        "id": "ad8b0085",
+        "kind": "give",
+        "npc": "Genni",
+        "order": 0,
+        "receives": [
+          "Fire Opal"
+        ],
+        "text": "For the Fire Opal, give 550 gold to Genni"
+      },
       {
         "gives": [
           {
@@ -57,13 +25,14 @@
             "item": "Lambent Stone"
           }
         ],
+        "id": "fe2b21ed",
         "kind": "give",
         "npc": "Ostorm",
-        "part": "Walkthrough",
+        "order": 1,
         "receives": [
           "Lambent Fire Opal"
         ],
-        "text": "Give 2 Fire Opal and a Lambent Stone to Ostorm"
+        "text": "For the Lambent Fire Opal, give two fire opals and one Lambent Stone to Ostorm"
       },
       {
         "gives": [
@@ -75,13 +44,14 @@
             "item": "Lambent Stone"
           }
         ],
+        "id": "77a7f852",
         "kind": "give",
         "npc": "Genni",
-        "part": "Walkthrough",
+        "order": 2,
         "receives": [
           "Lambent Star Ruby"
         ],
-        "text": "Give 2 Star Ruby and a Lambent Stone to Genni"
+        "text": "For the Lambent Star Ruby, give two Star Rubies and one Lambent Stone to Genni"
       },
       {
         "factions": [
@@ -103,13 +73,14 @@
             "item": "Lambent Stone"
           }
         ],
+        "id": "11c399fc",
         "kind": "give",
         "npc": "Gardern",
-        "part": "Walkthrough",
+        "order": 3,
         "receives": [
           "Lambent Sapphire"
         ],
-        "text": "Give 2 Sapphire and a Lambent Stone to Gardern"
+        "text": "For the Lambent Sapphire, give two sapphires and one Lambent Stone to Gardern"
       },
       {
         "factions": [
@@ -131,28 +102,27 @@
             "item": "Lambent Stone"
           }
         ],
+        "id": "a60abbee",
         "kind": "give",
         "npc": "Vilissia",
-        "part": "Walkthrough",
+        "order": 4,
         "receives": [
           "Lambent Ruby"
         ],
-        "text": "Give 2 Ruby and a Lambent Stone to Vilissia"
-      },
-      {
-        "coin": "550 gold",
-        "kind": "buy",
-        "npc": "Genni",
-        "part": "Walkthrough",
-        "receives": [
-          "Fire Opal"
-        ],
-        "text": "Buy a Fire Opal from Genni for 550 gold"
+        "text": "For the Lambent Ruby, give two rubies and one Lambent Stone to Vilissia"
       }
-    ],
-    "wikiFix": "Write each lambent turn-in as its own checklist line with the NPC's zone, and give the Lambent Stone sources as one list."
+    ]
   },
-  "reviewedAt": "2026-12-05",
+  "page": "Bard Lambent Gems",
+  "pageRev": 31469,
+  "pageid": 15710,
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
   "rulesHash": "4315cc65720a",
-  "verdict": "agrees"
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override"
 }

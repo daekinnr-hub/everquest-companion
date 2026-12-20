@@ -26,11 +26,18 @@
 // ever a way for a change in one to look like a failure in the other. Not one zone claim, weight
 // or tiebreak below moved.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { campTail, campText, farmZone, groupNeeds, type FarmNeed } from '../src/renderer/src/features/planner/plannerFarm'
 import { sourcesFor } from '../src/renderer/src/features/planner/sourceIndex'
 import type { DonorProgress } from '../src/renderer/src/features/planner/plannerProgress'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const HEADBAND = 'batfang headband'
 

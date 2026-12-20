@@ -2,9 +2,9 @@
 // card, the interval list and the editor cannot drift into three dialects.
 //
 // CHIPS CONVEY STATE (AGENTS.md, UI conventions). There are exactly four things a chip says here:
-//   * a SLOT — the class (`PAL`), the candidate set we narrowed to (`CLR|PAL`), or an em-dash
-//     when nothing narrowed it at all. An ambiguous slot is warning-coloured and an unknown one
-//     is dimmed, so "we know two of three" is legible at a glance without reading a word.
+//   * a SLOT — the class (`PAL`) or the candidate set we narrowed to (`CLR / PAL`). An ambiguous
+//     slot is warning-coloured. A slot nothing narrowed draws no chip (2026-12-12: its lone dash
+//     read as an empty, broken chip); the text forms (`comboLabel`) still carry it.
 //   * PROVENANCE — `inferred` unless the log or the user stated it outright. Never omitted for
 //     an inferred combo (world-model law 1).
 //   * CONFIDENCE — the MIN over slots, never the mean: a combo you 2/3 know is 2/3 known.
@@ -27,8 +27,8 @@ import {
   intervalProvenance,
   overruledText,
   provenanceLabel,
+  slotChipLabel,
   slotKind,
-  slotLabel,
   uncertainText
 } from './ClassComboLabels'
 import { Tooltip } from '../../lib/Tooltip'
@@ -52,24 +52,26 @@ export function SlotChip({ slot }: { slot: ComboSlot }): JSX.Element {
         size="small"
         variant="outlined"
         color={kind === 'ambiguous' ? 'warning' : 'default'}
-        label={slotLabel(slot)}
+        label={slotChipLabel(slot)}
         sx={{
           ...CHIP_SX,
-          fontWeight: kind === 'resolved' ? 700 : 400,
-          opacity: kind === 'unknown' ? 0.55 : 1
+          fontWeight: kind === 'resolved' ? 700 : 400
         }}
       />
     </Tooltip>
   )
 }
 
-/** The loadout as chips, slot order preserved. Zero slots renders nothing, not an empty box. */
+/**
+ * The loadout as chips, slot order preserved. A slot the log never named draws no chip (a lone dash read as
+ * a broken chip, 2026-12-12); zero slots renders nothing, not an empty box.
+ */
 export function SlotChips({ slots }: { slots: readonly ComboSlot[] }): JSX.Element {
   return (
     <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
-      {slots.map((slot, i) => (
-        <SlotChip key={`${i}:${slot.candidates.join('|')}`} slot={slot} />
-      ))}
+      {slots.map((slot, i) =>
+        slotKind(slot) === 'unknown' ? null : <SlotChip key={`${String(i)}:${slot.candidates.join('|')}`} slot={slot} />
+      )}
     </Stack>
   )
 }

@@ -67,7 +67,7 @@ export function itemSellers(index: SellerIndex, names: readonly string[]): ItemS
     for (const entry of index.get(fold(name)) ?? []) {
       if (pages.has(entry.page)) continue
       pages.add(entry.page)
-      out.push({ mob: entry.name, mobPage: entry.page, zones: entry.zones ?? [], ...(entry.outOfEra === true ? { outOfEra: true as const } : {}) })
+      out.push({ mob: entry.name, mobPage: entry.page, zones: entry.zones ?? [], ...(entry.outOfEra === true ? { outOfEra: true as const, ...(entry.eraTag === undefined ? {} : { eraTag: entry.eraTag }) } : {}) })
     }
   }
   return out

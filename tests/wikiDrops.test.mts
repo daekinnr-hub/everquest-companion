@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { formatShare, parseWikiDrops, wikiDropShares, wikiNpcTitle, wikiShareText, wikiShareTooltip, type WikiDropsReply } from '../src/shared/wikiDrops'
 import { createWikiDrops, wikiDropsNames, WIKI_DROPS_RETRY_MS, WIKI_DROPS_TTL_MS } from '../src/main/wikiDrops'
-import { createWikiClient } from '../src/main/wikiClient'
+import { createWikiClient, resetWikiBudget, WIKI_REQUEST_GAP_MS } from '../src/main/wikiClient'
 import { resetWikiUsage, wikiUsageSummary } from '../src/main/wikiUsage'
 
 const row = (zone: string, item: string, reports: number, totalReports: number): Record<string, unknown> => ({
@@ -170,7 +170,7 @@ test('THE CACHE IS ON DISK: a new launch reads it and asks nothing', async () =>
   }
 })
 
-test('THE CLIENT ASKS action=eqldrops FOR ONE NPC, names the fork, is counted as wiki drops, and spaces its queue as told', async () => {
+test("THE CLIENT ASKS action=eqldrops FOR ONE NPC, names the fork, is counted as wiki drops, and waits the app's shared one-second gap", async () => {
   const seen: { url: string; ua: string | null }[] = []
   const real = globalThis.fetch
   globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
@@ -178,11 +178,13 @@ test('THE CLIENT ASKS action=eqldrops FOR ONE NPC, names the fork, is counted as
     return Promise.resolve(Response.json(ANSWER))
   }) as typeof fetch
   resetWikiUsage()
+  // The shared budget on a clock whose sleep moves time at once: the wait is counted, not sat through.
+  let now = 1_000_000
+  const slept: number[] = []
+  resetWikiBudget({ now: () => now, sleep: (ms) => (slept.push(ms), (now += ms), Promise.resolve()) })
   try {
-    const wiki = createWikiClient('wiki drops', { spacingMs: 120 })
-    const t0 = Date.now()
+    const wiki = createWikiClient('wiki drops')
     const [a] = await Promise.all([wiki.enqueue(() => wiki.fetchDrops('A gnoll pup')), wiki.enqueue(() => wiki.fetchDrops('A bat'))])
-    const gap = Date.now() - t0
     assert.deepEqual(parseWikiDrops(a)?.length, 5)
     assert.equal(seen.length, 2)
     const u = new URL(seen[0].url)
@@ -193,11 +195,12 @@ test('THE CLIENT ASKS action=eqldrops FOR ONE NPC, names the fork, is counted as
     assert.equal(u.searchParams.get('format'), 'json')
     assert.equal(u.searchParams.get('formatversion'), '2')
     assert.match(seen[0].ua ?? '', /kaltinril\/everquest-companion/)
-    assert.ok(gap >= 110, `the second request waited for the spacing (${gap} ms)`)
+    assert.deepEqual(slept, [WIKI_REQUEST_GAP_MS], 'the second request waited the full gap (agent/WIKI.md: 1 request per second)')
     assert.match(wikiUsageSummary() ?? '', /wiki drops 2/)
   } finally {
     globalThis.fetch = real
     resetWikiUsage()
+    resetWikiBudget()
   }
 })
 

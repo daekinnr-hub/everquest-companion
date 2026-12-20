@@ -20,6 +20,7 @@
 // callbacks take the row's key, so one function serves every row.
 
 import { memo, type JSX, type RefObject, useLayoutEffect, useMemo, useRef } from 'react'
+import { PROGRESS_TRACK_SX } from '../../components/progressTrack'
 import { Box, Chip, Collapse, IconButton, LinearProgress, Stack, Tooltip, Typography } from '@mui/material'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
@@ -216,7 +217,7 @@ function AchievementRow(props: RowProps): JSX.Element {
             <LinearProgress
               variant="determinate"
               value={pct}
-              sx={{ height: 4, borderRadius: 2, mt: 0.25 }}
+              sx={{ ...PROGRESS_TRACK_SX, height: 4, borderRadius: 2, mt: 0.25 }}
             />
           )}
         </Box>

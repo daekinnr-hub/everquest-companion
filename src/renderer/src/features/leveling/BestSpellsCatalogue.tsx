@@ -51,6 +51,8 @@ import type {
   SpellCategoryFacet
 } from '@shared/dataServer/protocol.generated'
 import { SpellTooltip } from '../../lib/SpellCard'
+import { HiddenByFiltersNote } from '../../components/HiddenByFiltersNote'
+import { ClassLevelText, OwnSpellLevelText, useOwnSpellLevels } from '../../lib/SpellLevelText'
 import type { SpellCatalogueState } from './useSpellCatalogue'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
@@ -160,17 +162,22 @@ function TypeChips({ row }: { row: SpellCatalogueRow }): JSX.Element {
   )
 }
 
-/** The class levels the engine scoped to, spelled the way the readout's other chips are. */
+/** The class levels the engine scoped to, spelled the way the readout's other chips are; from Rulers
+ *  of Kunark lowered by your own rank of the spell (`useOwnSpellLevels`). */
 function CatalogueClassChips({ row }: { row: SpellCatalogueRow }): JSX.Element {
+  const own = useOwnSpellLevels(
+    row.name,
+    row.classes.map((c) => ({ cls: c.class, level: c.level }))
+  )
   return (
     <>
-      {row.classes.map((c) => (
+      {own.map((c) => (
         <Chip
-          key={c.class}
+          key={c.cls}
           size="small"
-          label={`${c.class} ${String(c.level)}`}
+          label={<ClassLevelText pair={c} />}
           data-testid="best-spells-catalogue-class"
-          data-class={c.class}
+          data-class={c.cls}
           variant="filled"
           sx={{ height: 16, fontSize: 9, '& .MuiChip-label': { px: 0.5 } }}
         />
@@ -206,7 +213,7 @@ function CatalogueEmpty({ state }: { state: SpellCatalogueState }): JSX.Element 
   if (offline) {
     return (
       <CatalogueNote
-        text="searching by type needs the engine - it is not answering yet"
+        text="Still reading your log; try again in a moment."
         testid="best-spells-catalogue-offline"
       />
     )
@@ -249,6 +256,8 @@ export interface BestSpellsCatalogueProps {
   /** Whether the list is scoped to the loadout, and the handle that flips it. */
   scoped: boolean
   onScoped: (next: boolean) => void
+  /** spells the scope to your classes hides (`catalogueHidden.ts`); 0 when unknown or unscoped */
+  otherClasses?: number
 }
 
 /**
@@ -262,7 +271,8 @@ export interface BestSpellsCatalogueProps {
 export function BestSpellsCatalogue({
   state,
   scoped,
-  onScoped
+  onScoped,
+  otherClasses = 0
 }: BestSpellsCatalogueProps): JSX.Element {
   const served = state.result?.spells
   const sortState = useColumnSort(TABLE_SORT_KEYS.bestSpellsCatalogue, CATALOGUE_SORT)
@@ -294,6 +304,9 @@ export function BestSpellsCatalogue({
           {scoped ? 'your classes - show every class' : 'every class - show only yours'}
         </Typography>
       </Box>
+      {/* NOTHING IS HIDDEN WITHOUT A WAY BACK (owner, 2026-12-15): the scope says how many it hides, and Show is
+          the toggle above (`catalogueHidden.ts`). */}
+      <HiddenByFiltersNote count={otherClasses} reason="other classes" onShow={() => onScoped(false)} testId="best-spells-catalogue-others-hidden" />
       <CatalogueEmpty state={state} />
       {rows.length > 0 && (
         <Table size="small" sx={{ tableLayout: 'fixed' }}>
@@ -311,7 +324,9 @@ export function BestSpellsCatalogue({
             {rows.map((row) => (
               <TableRow key={row.name} data-testid="best-spells-catalogue-row" data-name={row.name}>
                 <TableCell sx={{ fontSize: 10, px: 0.5, py: 0.25, verticalAlign: 'top' }}>
-                  <span data-testid="best-spells-catalogue-level">{row.level}</span>
+                  <span data-testid="best-spells-catalogue-level">
+                    <OwnSpellLevelText name={row.name} level={row.level} />
+                  </span>
                 </TableCell>
                 <TableCell sx={{ fontSize: 10, px: 0.5, py: 0.25 }}>
                   {/* THE ONE SEAM, LIKE EVERY OTHER SPELL NAME IN THE APP (JOS-508). Wrapping the

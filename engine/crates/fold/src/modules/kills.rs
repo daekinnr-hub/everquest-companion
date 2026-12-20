@@ -26,6 +26,9 @@ use crate::event::{Event, Kind};
 use crate::jsfn::{starts_with_you_word, zone_id_key, zone_tier, TIER_OPEN_WORLD, TIER_UNKNOWN};
 use crate::jsmap::JsMap;
 use crate::knowledge::Knowledge;
+use crate::message_overlay::message_text_of;
+use crate::modules::kills_leaving::leaving_boss;
+use crate::modules::kills_pack::PackDeaths;
 use crate::modules::met::SharedMet;
 use crate::EqModule;
 use eqlog::names::{id_key, is_player_shaped_name};
@@ -94,6 +97,9 @@ pub struct KillsModule {
     announce: crate::announce::Announce,
     /// Player-shaped names a pet line spoke for (claim, pet say, ally leader): a pet, never a mob.
     pets: HashSet<String>,
+    /// The members of a raid pack fallen so far (`kills_pack.rs`): the last one down files the pack.
+    #[serde(default)]
+    packs: PackDeaths,
     /// The mob catalog, for a one-word killer that is a mob all the same (`Terror`). Production
     /// only: replay and parity install none, so there a one-word victim dying to a mob is refused.
     #[serde(skip)]
@@ -164,6 +170,24 @@ impl KillsModule {
         if let Some(info) = self.kills.get_mut(key) {
             *info.zones.get_or_insert_with(zone, || 0) += 1;
         }
+    }
+
+    /// Count one kill of `name` in the zone the player stands in.
+    fn file_kill(&mut self, name: &str, ts: i64, credited: bool) {
+        let zone = self.zone.as_deref().unwrap_or("");
+        let mut tier = zone_tier(zone).1;
+        // The narrow override — see the header. Only this one answer moves.
+        if tier == TIER_OPEN_WORLD && self.inside_a_remembered_instance(zone, ts) {
+            tier = 0;
+        }
+        // Key by the canonical lowercase name so the two casings EQ emits for one mob fold into a
+        // single entry; keep the raw name for display.
+        let key = id_key(name);
+        let first = !self.kills.contains_key(&key);
+        record_kill(&mut self.kills, &key, name, tier, ts, credited);
+        self.count_in_zone(&key);
+        self.hand_to_met(&key, first.then_some(name));
+        self.announce.changed(self.seq);
     }
 }
 
@@ -265,6 +289,7 @@ impl EqModule for KillsModule {
         self.instances.clear();
         self.announce.reset();
         self.pets.clear();
+        self.packs.clear();
     }
 
     fn on_event(&mut self, ev: &Event, _live: bool) {
@@ -277,6 +302,7 @@ impl EqModule for KillsModule {
                 self.pending_exp_ts = None;
                 self.instances.clear();
                 self.pets.clear();
+                self.packs.clear();
                 self.announce.changed(self.seq);
                 return;
             }
@@ -306,7 +332,13 @@ impl EqModule for KillsModule {
                 return;
             }
             Kind::Death => {}
-            _ => return,
+            _ => {
+                let zone = self.zone.as_deref().unwrap_or("");
+                if let Some(boss) = leaving_boss(message_text_of(ev.raw()), zone) {
+                    self.file_kill(boss, ev.ts(), true);
+                }
+                return;
+            }
         }
         // Consumed BEFORE the counted filter, as progression.ts does: the line belongs to the kill
         // it precedes whoever landed the blow, and leaving it pending would hand your experience to
@@ -315,21 +347,12 @@ impl EqModule for KillsModule {
         if !is_counted_kill(ev) || self.is_friendly_death(ev) {
             return;
         }
-        let zone = self.zone.as_deref().unwrap_or("");
-        let mut tier = zone_tier(zone).1;
-        // The narrow override — see the header. Only this one answer moves.
-        if tier == TIER_OPEN_WORLD && self.inside_a_remembered_instance(zone, ev.ts()) {
-            tier = 0;
-        }
-        // Key by the canonical lowercase name so the two casings EQ emits for one mob fold into a
-        // single entry; keep the raw name for display.
         let name = ev.str("name").unwrap_or_default();
-        let key = id_key(name);
-        let first = !self.kills.contains_key(&key);
-        record_kill(&mut self.kills, &key, name, tier, ev.ts(), credited);
-        self.count_in_zone(&key);
-        self.hand_to_met(&key, first.then_some(name));
-        self.announce.changed(self.seq);
+        self.file_kill(name, ev.ts(), credited);
+        let zone = self.zone.as_deref().unwrap_or("");
+        if let Some((pack, credited)) = self.packs.note(name, zone, ev.ts(), credited) {
+            self.file_kill(pack, ev.ts(), credited);
+        }
     }
 
     /// Moves on a counted kill, or a rebirth. See the `announce` field.

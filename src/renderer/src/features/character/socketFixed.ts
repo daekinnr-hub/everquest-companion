@@ -6,7 +6,7 @@
 //     item is narrowed by it, and a body-wide family it grants is not seated again AT ITS TIER OR
 //     BELOW (a copy that would add nothing). A HIGHER tier is still seated: a lock on Affliction
 //     Efficiency I never pulls the Affliction Efficiency II that outranks it (probe, 2026-10-26).
-//   IDLE GEMS - a socketed gem that helps no class of the loadout ("if you are not a bard, the bard
+//   IDLE EXALTATIONS - a socketed exaltation that helps no class of the loadout ("if you are not a bard, the bard
 //     exaltations are useless"): pulled when nothing better is planned in its seat.
 
 import type { GearRow } from '../../../../shared/planner/gear'
@@ -14,20 +14,20 @@ import { bestEffectFor, helps, type Loadout } from './exaltationAudit'
 import type { Placement } from './socketOptimize'
 import { inForcePerSeat, type SocketHostCell } from './socketRecommend'
 
-/** A socketed gem that helps no class of the loadout, with nothing planned in its place: pull it
+/** A socketed exaltation that helps no class of the loadout, with nothing planned in its place: pull it
  *  (owner, 2026-10-26: "if you are not a bard, the bard exaltations are useless"). */
 export interface PlanIdle {
   cellId: string
   cellLabel: string
   item: string
   type: string
-  gemName: string
+  exaltationName: string
   effect: string
   /** what it needs to help (`FocusBenefit.needs`) */
   needs: string
 }
 
-/** The seats whose gem the player locked (`SocketHostCell.locked`). */
+/** The seats whose exaltation the player locked (`SocketHostCell.locked`). */
 export function lockedSeats(sockets: readonly SocketHostCell[]): (SocketHostCell & { currentKey: string })[] {
   return sockets.filter((s): s is SocketHostCell & { currentKey: string } => s.locked === true && s.currentKey !== null)
 }
@@ -44,9 +44,9 @@ export function lockedSeated(sockets: readonly SocketHostCell[], rowByKey: Reado
 
 /**
  * THE LOCKED SEATS AS PLACEMENTS (Malkil via the owner, 2026-10-26: "this exaltation is staying, so,
- * figure out the best for the remainder"). A lock pins the gem AND, for a body-wide kind, its family
+ * figure out the best for the remainder"). A lock pins the exaltation AND, for a body-wide kind, its family
  * up to the locked tier (`families`: family -> that tier): a copy at or below it elsewhere would
- * grant nothing on top of it (a proc stays per weapon). A locked gem that helps nobody still stays;
+ * grant nothing on top of it (a proc stays per weapon). A locked exaltation that helps nobody still stays;
  * it simply holds no family.
  */
 export function lockedPlacements(
@@ -70,13 +70,13 @@ export function lockedPlacements(
       family: eff?.family ?? name.toLowerCase(),
       effect: eff?.effect ?? name,
       tier: eff?.tier ?? 0,
-      gemName: name
+      exaltationName: name
     })
   }
   return { placements, families }
 }
 
-/** Socketed gems that help no class you play, unlocked, with nothing planned in their seat. */
+/** Socketed exaltations that help no class you play, unlocked, with nothing planned in their seat. */
 export function idleOf(
   placements: readonly Placement[],
   sockets: readonly SocketHostCell[],
@@ -94,7 +94,7 @@ export function idleOf(
       cellLabel: s.cellLabel,
       item: s.item,
       type: s.type,
-      gemName: s.currentName ?? s.currentKey,
+      exaltationName: s.currentName ?? s.currentKey,
       effect: eff.effect,
       needs: eff.benefit.needs
     })

@@ -60,6 +60,10 @@ export interface BuffAllowPrefs {
    * spell does not, and checking one is what turns it on.
    */
   optIn: boolean
+  /** Keep checked self buffs visible at zero when absent, in the Buffs overlay. */
+  showMissing?: boolean
+  /** Hide other targets in the Buffs overlay. */
+  selfOnly?: boolean
   /** Per spell-line verdicts: `true` allowed, `false` denied, absent unset. */
   lines: Record<string, boolean>
 }
@@ -80,6 +84,8 @@ export const MAX_BUFF_ALLOW_KEY_CHARS = 64
 /** A patch: the mode, some verdicts, or both. Each control sets what it touches and no more. */
 export interface BuffAllowPatch {
   optIn?: boolean
+  showMissing?: boolean
+  selfOnly?: boolean
   /** Verdicts to MERGE in. A key set to `null` is a verdict being withdrawn (back to unset). */
   lines?: Record<string, boolean | null>
 }
@@ -96,6 +102,14 @@ function storableKey(raw: unknown): string | null {
   return k
 }
 
+/** Disabled overlay options stay absent so existing stored defaults retain their shape. */
+function overlayOptions(src: { showMissing?: unknown; selfOnly?: unknown }): Pick<BuffAllowPrefs, 'showMissing' | 'selfOnly'> {
+  return {
+    ...(src.showMissing === true ? { showMissing: true } : {}),
+    ...(src.selfOnly === true ? { selfOnly: true } : {})
+  }
+}
+
 /**
  * THE ONE NORMALIZER, run by the store reader, the IPC handler and both renderers alike (the
  * `buffTrust` rule). Anything it cannot read becomes the shipped default rather than an error: a
@@ -105,7 +119,7 @@ function storableKey(raw: unknown): string | null {
  */
 export function normalizeBuffAllowPrefs(raw: unknown): BuffAllowPrefs {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { optIn: false, lines: {} }
-  const src = raw as { optIn?: unknown; lines?: unknown }
+  const src = raw as { optIn?: unknown; showMissing?: unknown; selfOnly?: unknown; lines?: unknown }
   const optIn = src.optIn === true
   const lines: Record<string, boolean> = {}
   const rawLines = src.lines
@@ -120,7 +134,7 @@ export function normalizeBuffAllowPrefs(raw: unknown): BuffAllowPrefs {
       if (Object.keys(lines).length >= MAX_BUFF_ALLOW_LINES) break
     }
   }
-  return { optIn, lines }
+  return { optIn, lines, ...overlayOptions(src) }
 }
 
 /**
@@ -163,13 +177,17 @@ export function applyBuffAllowPatch(current: BuffAllowPrefs, patch: unknown): Bu
   }
   return normalizeBuffAllowPrefs({
     optIn: typeof src.optIn === 'boolean' ? src.optIn : current.optIn,
-    lines: { ...kept, ...stated }
+    lines: { ...kept, ...stated },
+    showMissing: typeof src.showMissing === 'boolean' ? src.showMissing : current.showMissing,
+    selfOnly: typeof src.selfOnly === 'boolean' ? src.selfOnly : current.selfOnly
   })
 }
 
 /** The two agree, field for field. A no-op write must broadcast nothing and re-render nothing. */
 export function sameBuffAllowPrefs(a: BuffAllowPrefs, b: BuffAllowPrefs): boolean {
   if (a.optIn !== b.optIn) return false
+  if ((a.showMissing === true) !== (b.showMissing === true)) return false
+  if ((a.selfOnly === true) !== (b.selfOnly === true)) return false
   const ka = Object.keys(a.lines)
   const kb = Object.keys(b.lines)
   return ka.length === kb.length && ka.every((k) => k in b.lines && a.lines[k] === b.lines[k])

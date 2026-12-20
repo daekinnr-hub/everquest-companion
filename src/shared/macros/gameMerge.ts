@@ -3,6 +3,7 @@
 // macro made, edited or removed in game reaches the layout; a change the player made in the app is
 // never overwritten. Pure and immutable, like library.ts.
 
+import { gameChanges } from './buttons'
 import type { History } from './history'
 import { type BroughtIn, broughtInText, characterLabel, ensureCharacterLayouts } from './layouts'
 import { FIRST_EDITABLE_PAGE } from './limits'
@@ -138,6 +139,85 @@ function remember(library: MacroLibrary, fileKey: string, game: GameMacro[], cla
 /** The slots of a character file changed both in the game and in the app. */
 export function gameConflicts(library: Pick<MacroLibrary, 'conflicts'>, fileKey: string): string[] {
   return library.conflicts?.[fileKey] ?? []
+}
+
+/** A file's "changed in game too" marks taken off these slots, or off every slot when `slots` is null. */
+function withoutConflicts(library: MacroLibrary, fileKey: string, slots: readonly string[] | null): MacroLibrary {
+  const marked = gameConflicts(library, fileKey)
+  const kept = slots === null ? [] : marked.filter((slot) => !slots.includes(slot))
+  if (kept.length === marked.length) return library
+  const conflicts = { ...(library.conflicts ?? {}) }
+  if (kept.length > 0) conflicts[fileKey] = kept
+  else Reflect.deleteProperty(conflicts, fileKey)
+  const next: MacroLibrary = { ...library, conflicts }
+  if (Object.keys(conflicts).length === 0) Reflect.deleteProperty(next, 'conflicts')
+  return next
+}
+
+/** How many buttons of every layout hold this macro. */
+function placesOf(library: MacroLibrary, macroId: string): number {
+  return library.sets.reduce((n, set) => n + Object.values(set.slots).filter((id) => id === macroId).length, 0)
+}
+
+/**
+ * One button of a layout given back what the game holds there. A library macro identical to the
+ * game's goes on it first (so a move or a swap is simply undone). Otherwise a macro edited only on
+ * this button gets the game's name, colour and lines back in place, so no copy is left behind; one
+ * that also sits elsewhere stays as it is there, and this button takes a new macro keeping its tags
+ * and note (as a read from the game does). No game macro: the button empties.
+ */
+function giveBackSlot(library: MacroLibrary, at: Omit<TakeAt, 'layout'>, mint: Mint): MacroLibrary {
+  const { setId, slot, game } = at
+  const set = findSet(library, setId)
+  if (set === null) return library
+  const current = slot in set.slots ? findMacro(library, set.slots[slot]) : null
+  if (game === null) return current === null ? library : assignSlot(library, setId, slot, null)
+  if (current !== null && sameBody(current, game)) return library
+  const match = library.macros.find((m) => sameBody(m, game))
+  if (current !== null && match === undefined && placesOf(library, current.id) === 1) {
+    const back: Macro = { ...current, name: game.name, color: game.color, lines: [...game.lines], updatedAt: mint.now() }
+    return { ...library, macros: library.macros.map((m) => (m.id === current.id ? back : m)) }
+  }
+  const made = macroForGame(library, game, current, mint)
+  return assignSlot(made.library, setId, slot, made.macro.id)
+}
+
+/** One button of a character file, and what that file holds. */
+export interface GameButtonAsk {
+  fileKey: string
+  slot: string
+  gameMacros: readonly GameMacro[]
+}
+
+/**
+ * "Use the game's version" on one button: it takes what the game's file holds there (an empty
+ * button when the file holds none) and loses its "changed in game too" mark.
+ */
+export function takeGameButton(library: MacroLibrary, ask: GameButtonAsk, mint: Mint = systemMint): MacroLibrary {
+  const { fileKey, slot, gameMacros } = ask
+  const set = chosenSet(library, fileKey)
+  if (set === null) return library
+  const game = keyed(heldByGame(gameMacros)).get(slot) ?? null
+  return withoutConflicts(giveBackSlot(library, { setId: set.id, slot, game }, mint), fileKey, [slot])
+}
+
+/**
+ * "Discard" (owner, 2026-12-07: "how do I cancel my edits?"): every change of a character not in
+ * the game yet thrown away, each button given back what the game's file holds, and every "changed
+ * in game too" mark of the file gone. One library, so one Undo step brings all of it back. Nothing
+ * to discard returns the same library.
+ */
+export function discardChanges(library: MacroLibrary, fileKey: string, gameMacros: readonly GameMacro[], mint: Mint = systemMint): MacroLibrary {
+  const set = chosenSet(library, fileKey)
+  if (set === null) return library
+  const game = keyed(heldByGame(gameMacros))
+  let next = library
+  // The same diff Review and send lists (buttons.ts `gameChanges`), so the confirm's count is what goes.
+  for (const d of gameChanges(library, set, gameMacros).changed) {
+    const slot = slotKey(d.page, d.button)
+    next = giveBackSlot(next, { setId: set.id, slot, game: game.get(slot) ?? null }, mint)
+  }
+  return withoutConflicts(next, fileKey, null)
 }
 
 /** One file's read beside its layout. */

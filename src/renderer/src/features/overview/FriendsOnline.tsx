@@ -26,9 +26,8 @@ function save(key: string, value: unknown): void {
   }
 }
 
-/** The friend list and the last listing, kept in step with storage and with main. */
-function useFriendsOnline(): { friends: string[]; last: WhoResult | null; setFriends: (next: string[]) => void } {
-  const [friends, setFriendsState] = useState(() => readFriends(load(FRIENDS_KEY)))
+/** The last `/who` or `/friends` listing, kept in step with storage and with main. Also the Exports menu's `/friends` age. */
+export function useWhoLast(): WhoResult | null {
   const [last, setLast] = useState(() => readWhoResult(load(WHO_LAST_KEY)))
   useEffect(() => {
     const take = (r: WhoResult | null): void => {
@@ -39,6 +38,13 @@ function useFriendsOnline(): { friends: string[]; last: WhoResult | null; setFri
     void window.eq.whoLast().then(take).catch(() => undefined)
     return window.eq.onWhoResult(take)
   }, [])
+  return last
+}
+
+/** The friend list and the last listing, kept in step with storage and with main. */
+function useFriendsOnline(): { friends: string[]; last: WhoResult | null; setFriends: (next: string[]) => void } {
+  const [friends, setFriendsState] = useState(() => readFriends(load(FRIENDS_KEY)))
+  const last = useWhoLast()
   const setFriends = (next: string[]): void => {
     setFriendsState(next)
     save(FRIENDS_KEY, next)

@@ -48,16 +48,15 @@
         "zone": "Ak'Anon"
       },
       {
-        "id": "2e424e7d",
+        "id": "5de61065",
         "kind": "talk",
         "npc": "Tobon Starpyre",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "List (item)"
         ],
         "say": "I would like to go on a little mission",
-        "text": "Ask Tobon Starpyre for a mission",
+        "text": "Say \"I would like to go on a little mission\" to Tobon Starpyre",
         "zone": "Ak'Anon"
       },
       {
@@ -86,17 +85,16 @@
         "zone": "Steamfont Mountains"
       },
       {
-        "id": "ecbeaf62",
+        "id": "8a8ad123",
         "kind": "talk",
         "note": "(-1570, -1820), at #11 on the map of Steamfont Mountains",
         "npc": "Phiz Frugrin",
         "order": 5,
-        "part": "Walkthrough",
         "receives": [
           "Filthy Towel"
         ],
         "say": "Do you have a spare lens?",
-        "text": "Ask Phiz Frugrin for a spare lens",
+        "text": "Say \"Do you have a spare lens?\" to Phiz Frugrin",
         "zone": "Steamfont Mountains"
       },
       {
@@ -455,8 +453,8 @@
     "wikiFix": "Name the zone for Chops N Hops and mark the fight as an alternative to the card game."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "8ac6d1495e38",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "75da2700e0fd",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

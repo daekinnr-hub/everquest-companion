@@ -3,6 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { waypointCommand } from '../src/renderer/src/features/maps/waypoint'
 import {
   EMPTY_TRACK,
@@ -96,7 +97,7 @@ test('the overlay fits the zone at one scale, centred, as the game shows a whole
 })
 
 // ---- Timers watches are tracked on the map (owner, 2026-10-13) ----
-import { watchedPoints, withPendingWatches, withWatched } from '../src/renderer/src/features/maps/watchTrack'
+import { watchedPoints, withWatched } from '../src/renderer/src/features/maps/watchTrack'
 import type { MobEntry } from '../src/shared/types'
 
 const CATALOG = [
@@ -150,11 +151,15 @@ test('the view survives a resize: the same map point stays at the window centre'
   assert.deepEqual(placeInExtent(ext, big, { x: z.cx, y: z.cy }), { px: 200, py: 200 })
 })
 
-test('a Timer click before main echoes the last one keeps both watches', () => {
-  const snap = [{ key: 'a', display: 'A' }]
-  const pending = new Map([['a', 'A'], ['b', 'B']])
-  assert.deepEqual(withPendingWatches(snap, pending), [{ key: 'a', display: 'A' }, { key: 'b', display: 'B' }])
-  assert.deepEqual(withPendingWatches(snap, new Map()), snap)
+test('the Timer click adds ONE mob through the key-shaped door, never a whole list from the snapshot', () => {
+  // 2026-12-13 app review: the whole-list write replaced the player's watches with whatever the respawn snapshot
+  // held (none while the log was read, or an archive capture's batch). Main edits its stored list per key.
+  const src = readFileSync('src/renderer/src/features/maps/useZoneTrack.ts', 'utf8')
+  assert.match(src, /watch\(key, row\.name\)/)
+  assert.doesNotMatch(src, /useSetRespawnPrefs|setRespawn\(|withPendingWatches/)
+  // and nothing in the renderer writes the whole respawn list any more
+  const hook = readFileSync('src/renderer/src/features/timers/useRespawn.ts', 'utf8')
+  assert.doesNotMatch(hook, /window\.eq\.setRespawn\(/)
 })
 
 // ---- a map with nothing to fit (bug hunt, 2026-11-19) ----

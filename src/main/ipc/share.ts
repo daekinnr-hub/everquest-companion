@@ -19,6 +19,7 @@ import {
 } from '../share'
 import { pushAppKnowledge } from '../dataServer/definePush'
 import { getMainWindow } from '../windows'
+import { announceOverlayBgAlpha } from './windowControls'
 
 export function registerShareIpc(): void {
   ipcMain.handle(IPC.shareExportSettings, (_e, ui: Record<string, string>) =>
@@ -79,6 +80,9 @@ export function registerShareIpc(): void {
       // Tell the ENGINE about any alerts the import appended — the evaluator is over there now,
       // and a full-set replace is exactly what a `*.define` is.
       if (result.added > 0) pushAppKnowledge('alerts.define')
+      // An imported overlay transparency was written to the store behind every window's back: tell them, as
+      // the Preferences slider's own door does, or the open overlays keep their old alpha until reopened.
+      if (result.scalarsApplied > 0) announceOverlayBgAlpha()
       return result
     }
   )

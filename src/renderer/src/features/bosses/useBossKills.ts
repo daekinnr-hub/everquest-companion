@@ -40,7 +40,7 @@ import { MET_MODULE, type MetSnap } from '../../../../shared/metNames'
 import { kept, type Kept } from '../../lib/kept'
 import { useModule } from '../../lib/useModule'
 import { onHistorySwapped } from '../../lib/historySwapped'
-import { allStatuses, bossKills, type BossKill, type TargetStatus } from './bossStatus'
+import { allStatuses, bossKills, keptStatuses, type BossKill, type TargetStatus } from './bossStatus'
 
 export interface BossKillCallbacks {
   /**
@@ -73,7 +73,7 @@ export function useBossKills(
   const snap = useModule<KillsSnap | MetSnap>(from === 'met' ? MET_MODULE : 'kills')
   const kills = snap === null ? undefined : 'bosses' in snap ? snap.bosses : snap.mobs
   // Empty until the module answers, as the effect's first render was.
-  const statuses = kills ? kept(STATUSES[from], [targets, kills], () => allStatuses(targets, kills)) : NO_STATUSES
+  const statuses = kills ? kept(STATUSES[from], [targets, kills], () => keptStatuses(STATUSES[from].last?.value ?? NO_STATUSES, allStatuses(targets, kills))) : NO_STATUSES
   // Previous per-target status; seeded silently on first snapshot.
   const prevRef = useRef<Map<string, TargetStatus> | null>(null)
   const cbsRef = useRef(cbs)

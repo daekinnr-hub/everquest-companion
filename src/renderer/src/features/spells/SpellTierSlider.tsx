@@ -1,4 +1,5 @@
-// spells/SpellTierSlider — the 0-to-10 mote slider, once, for every surface in this area.
+// spells/SpellTierSlider — the mote slider (0 to 10, 0 to 11 from Rulers of Kunark), once, for every
+// surface in this area.
 //
 // `gear/UpgradeSlider.tsx` is the precedent and its law is the one that matters: THE CONTROL SAYS
 // WHAT IT IS SIMULATING PERMANENTLY, at every position including base, so nobody reads a scaled
@@ -19,10 +20,12 @@
 
 import type { JSX } from 'react'
 import { Box, Slider, Stack, Typography } from '@mui/material'
-import { SPELL_MAX_RANK, romanRank } from './spellbookFormat'
+import { spellMaxRankNow, romanRank } from './spellbookFormat'
 
-/** One stop per tier, base included - the ladder `spellUpgrade` states. */
-const TIER_MARKS = Array.from({ length: SPELL_MAX_RANK + 1 }, (_, i) => ({ value: i }))
+/** One stop per tier, base included - the ladder `spellUpgrade` states, to today's cap (`spellMaxRankNow`). */
+function tierMarks(top: number): { value: number }[] {
+  return Array.from({ length: top + 1 }, (_, i) => ({ value: i }))
+}
 
 /**
  * What the slider's label says at a position.
@@ -58,6 +61,7 @@ export default function SpellTierSlider({
   baseLabel,
   trailing
 }: SpellTierSliderProps): JSX.Element {
+  const top = spellMaxRankNow()
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
       <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
@@ -67,9 +71,9 @@ export default function SpellTierSlider({
         <Slider
           size="small"
           min={0}
-          max={SPELL_MAX_RANK}
+          max={top}
           step={1}
-          marks={TIER_MARKS}
+          marks={tierMarks(top)}
           value={tier}
           data-testid={testId}
           aria-label="Simulated mote tier"

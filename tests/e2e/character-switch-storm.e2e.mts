@@ -463,24 +463,25 @@ async function drive(page: Page, strip: Page, log: FixtureLog, otherPath: string
 
   // ── THE CONTROL: a LIVE credited kill must celebrate exactly once ──────────────────────────────
   log.append(...KILL_LINES)
-  const live1 = await settle(
-    () => tally(page, strip),
-    (t) => t.fires > base.fires && t.toasts > base.toasts,
-    { timeoutMs: 30_000, pollMs: 200 }
-  )
   // COUNTED AS TOASTS (JOS-499). `alertFires` reads the alerts history ring, and this alert is a
   // bossDefeat APP SIGNAL — renderer-evaluated on both sides by design, so the engine's ring
   // cannot record it and the app-side recorder went with the deleted alerts module. Nothing the
   // user sees is lost: the alert fires, plays and shows its card, and the card is what is counted
   // here. `byId` is still printed in every failure line, so a run that starts recording says so.
+  // So the wait is for the CARD: waiting for `fires` too could never come true and ran out its
+  // 30 s on every run (audit 2026-12-14, row 4).
+  await settle(() => tally(page, strip), (t) => t.toasts > base.toasts, { timeoutMs: 30_000, pollMs: 200 })
+  // "Exactly once" is read AFTER the alert's own cooldown, on a settled tally: a second card in
+  // that time is a double celebration, and it would otherwise land in the storm's baseline below.
+  await sleep(ALERT_COOLDOWN_MS + 500)
+  const live1 = await settleStable(() => tally(page, strip), { timeoutMs: 10_000, stable: 4, pollMs: 200 })
   check(`a LIVE credited kill of ${BOSS} celebrates exactly once`, live1.toasts - base.toasts === 1, since(base, live1))
   check('…and shows exactly one card in the top-centre strip', live1.toasts - base.toasts === 1, since(base, live1))
-  await sleep(ALERT_COOLDOWN_MS + 500)
 
   // ── THE STORM ─────────────────────────────────────────────────────────────────────────────────
   // Primitive has now killed a boss Alterna never has, which is exactly the asymmetry a returning
-  // replay used to read as "a boss just died".
-  const before = await settleStable(() => tally(page, strip), { timeoutMs: 10_000, stable: 4, pollMs: 200 })
+  // replay used to read as "a boss just died". The settled reading above is the storm's baseline.
+  const before = live1
   const paths = Array.from({ length: STORM_PICKS }, (_, i) =>
     i % 2 === 0 ? otherPath : log.logPath
   )

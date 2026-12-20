@@ -11,7 +11,7 @@
 // carried on the row so the view can say what was corrected and how confidently. Split out of
 // FactionsView.tsx at the 400-code-line file ceiling (split, never ratchet).
 
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { factionNameKey, type FactionStanding } from '@shared/outputs/factions'
 import type { RaceUnlockClaim } from '@shared/outputs/achievements'
 import type { HeldCounts, ProgressState } from '@shared/types'
@@ -27,7 +27,11 @@ import { FACTION_TIER_FLOORS, factionTier } from './factionTiers'
 import { factionWorkIndex, type FactionWork } from './factionQuests'
 import { factionEvidenceStore } from './factionEvidenceStore'
 import { kept, type Kept } from '../../lib/kept'
-import { heldProgressNow, useHeldProgress } from '../posky/progressStore'
+import { heldProgressNow } from '../posky/progressStore'
+import { useOwnedProgress } from '../posky/ownedProgress'
+import { useModule } from '../../lib/useModule'
+import { foldInventory } from '../../lib/itemName'
+import { ACHIEVEMENT_LOG_MODULE, withLoggedRaceUnlocks, type AchievementLogSnap } from '@shared/achievementLog'
 
 /** The dump's floor — the far end every bar is measured from (measured ±2000, factions.ts). */
 const SCALE_FLOOR = -2000
@@ -189,9 +193,12 @@ export interface FactionsData {
   rows: FactionRowVm[] | null
   /** when this app last read the dump — `OutputKindLine`'s second slot */
   readAt: number | null
+  /** when the game wrote the dump (its file time, epoch ms): the Quests panel's "yours" hover */
+  exportAt: number | null
   /** the dump's held counts, for the work panel's "you have N" beside each turn-in item */
   held: HeldCounts
-  /** the achievements dump's race unlocks, for the race panel; undefined until one is loaded */
+  /** the achievements dump's race unlocks, for the race panel; undefined until one is loaded. A race
+   *  the LOG completed after the dump reads complete (`withLoggedRaceUnlocks`, the dump's C OR the log) */
   raceUnlocks?: RaceUnlockClaim[]
 }
 
@@ -216,10 +223,15 @@ function useFactionEvidence(progress: ProgressState | null, recentMinutes: numbe
  *  other readers take), so the readers of one window share the rows built on its report. */
 const ROWS = new Map<number, Kept<FactionRowVm[] | null>>()
 
-/** The rows from the dump's standings and the log's report, one answer per window and recent window. */
-function factionRowsOf(progress: ProgressState | null, evidence: FactionEvidenceReport | null, recentMinutes: number): FactionRowVm[] | null {
+/** The rows from the dump's standings and the log's report, one answer per window and recent window.
+ *  `races` is the race unlocks the gates read: the dump's, with the log's completions when the caller has them. */
+function factionRowsOf(
+  progress: ProgressState | null,
+  evidence: FactionEvidenceReport | null,
+  recentMinutes: number,
+  races: RaceUnlockClaim[] | undefined
+): FactionRowVm[] | null {
   const standings = progress?.factionStandings
-  const races = progress?.raceUnlocks
   let slot = ROWS.get(recentMinutes)
   if (slot === undefined) {
     slot = { last: null }
@@ -247,7 +259,28 @@ function factionRowsOf(progress: ProgressState | null, evidence: FactionEvidence
  * reads factions. The same objects `useFactionData` hands out when the inputs agree.
  */
 export function factionRowsNow(recentMinutes = 30): FactionRowVm[] | null {
-  return factionRowsOf(heldProgressNow(), factionEvidenceStore().current(recentMinutes), recentMinutes)
+  const progress = heldProgressNow()
+  return factionRowsOf(progress, factionEvidenceStore().current(recentMinutes), recentMinutes, raceUnlocksNow(progress?.raceUnlocks))
+}
+
+const RACES: Kept<RaceUnlockClaim[] | undefined> = { last: null }
+
+/** The dump's race unlocks with the log's completions: the same array until either moves. */
+function raceUnlocksOf(dumped: RaceUnlockClaim[] | undefined, logged: AchievementLogSnap | null): RaceUnlockClaim[] | undefined {
+  return kept(RACES, [dumped, logged], () => (dumped === undefined ? undefined : withLoggedRaceUnlocks(dumped, logged)))
+}
+
+/** For a reader with no hook: the races a window reader last joined with the log, for this same dump;
+ *  the dump's own when none has (as `factionEvidenceStore().current` hands over the last report). */
+function raceUnlocksNow(dumped: RaceUnlockClaim[] | undefined): RaceUnlockClaim[] | undefined {
+  const last = RACES.last
+  return last !== null && last.key[0] === dumped ? last.value : dumped
+}
+
+/** The dump's file time as epoch ms; null when absent or unreadable. */
+function exportTime(iso: string | undefined): number | null {
+  const ms = iso === undefined ? NaN : Date.parse(iso)
+  return Number.isFinite(ms) ? ms : null
 }
 
 /** Everything the tab draws, live on the same push every progress consumer rides. `recentMinutes`
@@ -255,13 +288,21 @@ export function factionRowsNow(recentMinutes = 30): FactionRowVm[] | null {
 export function useFactionData(recentMinutes = 30): FactionsData {
   // THE WINDOW'S ONE HELD PROGRESS (posky/progressStore.ts; the 2026-11-06 renderer pass): the tab
   // used to ask main for the whole state on every mount and render once empty and once filled.
-  const [progress] = useHeldProgress()
+  // With the collection book's pieces in the held counts (posky/ownedProgress.ts).
+  const [progress] = useOwnedProgress()
   const evidence = useFactionEvidence(progress, recentMinutes)
-  const rows = factionRowsOf(progress, evidence, recentMinutes)
+  // A race the log completed after the dump was written is open (owner's screenshot 2026-12-07: Gnome).
+  const logged = useModule<AchievementLogSnap>(ACHIEVEMENT_LOG_MODULE)
+  const races = raceUnlocksOf(progress?.raceUnlocks, logged)
+  const rows = factionRowsOf(progress, evidence, recentMinutes, races)
+  const inventory = progress?.inventory
+  // folded onto the counting key (`+N` and a trailing `*` dropped), so a lookup by item name finds the row
+  const held = useMemo(() => foldInventory(inventory ?? {}), [inventory])
   return {
     rows,
     readAt: progress?.factionsSource?.readAt ?? null,
-    held: progress?.inventory ?? {},
-    ...(progress?.raceUnlocks === undefined ? {} : { raceUnlocks: progress.raceUnlocks })
+    exportAt: exportTime(progress?.factionsSource?.loadedAt),
+    held,
+    ...(races === undefined ? {} : { raceUnlocks: races })
   }
 }

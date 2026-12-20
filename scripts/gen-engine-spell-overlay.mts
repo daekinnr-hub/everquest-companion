@@ -31,7 +31,7 @@
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { SPELL_CORRECTIONS } from '../src/main/data/spellCorrections'
-import { SPELL_REMOVALS } from '../src/main/data/spellRemovals'
+import { SPELL_REMOVALS_ROWS } from '../src/main/data/spellRemovals'
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
 export const SIDECAR = join(ROOT, 'engine', 'crates', 'eqlog', 'data', 'spell-overlay.json')
@@ -42,7 +42,8 @@ const PARSER_FIELDS = new Set(['name', 'spellType', 'classes', 'msgCastOnYou', '
 /** The sidecar's bytes, as the generator would write them right now. */
 export function renderSidecar(): string {
   const body = {
-    removals: SPELL_REMOVALS.map((r) => r.spell),
+    // an ownersKeep entry stays in the parser's tables: players who scribed the spell still cast it
+    removals: SPELL_REMOVALS_ROWS.map((r) => r.spell),
     corrections: SPELL_CORRECTIONS.filter((c) => PARSER_FIELDS.has(c.field)).map((c) => ({
       spells: [...c.spells],
       field: c.field,
@@ -67,6 +68,6 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '
   const changed = writeSidecar()
   console.log(
     `[gen-engine-spell-overlay] ${changed ? 'REWROTE' : 'unchanged'} ${SIDECAR} — ` +
-      `${String(SPELL_REMOVALS.length)} removals, ${String(SPELL_CORRECTIONS.length)} corrections.`
+      `${String(SPELL_REMOVALS_ROWS.length)} removals, ${String(SPELL_CORRECTIONS.length)} corrections.`
   )
 }

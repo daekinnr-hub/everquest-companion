@@ -108,14 +108,13 @@
         "zone": "Burning Woods"
       },
       {
-        "id": "f1fa108f",
+        "id": "1c32f727",
         "kind": "craft",
         "order": 7,
-        "part": "Forage the following",
         "receives": [
           "Full Components Chest"
         ],
-        "text": "Combine the four items in the Component Chest to get the Full Components Chest"
+        "text": "Make Full Components Chest"
       },
       {
         "factions": [
@@ -285,8 +284,8 @@
     "wikiFix": "Add a Checklist section with the Wand, the four forage items, the combine and the final turn-in."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "ab93138fc949",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "8cdda62d72a3",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

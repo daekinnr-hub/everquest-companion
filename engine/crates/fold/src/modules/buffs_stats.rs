@@ -58,7 +58,7 @@ use crate::modules::buffs_shapes::{
     corroborated_max, learn_key, percentile, tier_of, BuffClass, DurationSample, EstimatorSource,
     SpellSamples, RECENT_SAMPLE_WINDOW, SELF_CASTER, UNKNOWN_CASTER,
 };
-use crate::spell_facts::{Nature, SpellFacts, SpellRow};
+use crate::spell_facts::{Nature, SpellFacts, SpellRow, TargetFacts};
 use eqlog::jsstr::js_trim;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -166,6 +166,9 @@ pub struct BuffStat {
     /// What the automatic estimate would give, sent only while a player's choice overrides it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_estimate_ms: Option<i64>,
+    /// Where the catalog's target lands it: only on your pet, or on a group (each sent only when true).
+    #[serde(flatten)]
+    pub target: TargetFacts,
 }
 
 /// What the estimator answered.
@@ -355,9 +358,17 @@ impl SpellStats {
     /// null duration, and the rest are instant nukes, `Unlimited`, and clock forms an older scrape
     /// could not read. Admitting on the null would open a permanent instance for every instant
     /// self-cast in the game.
+    ///
+    /// The player's own `spells_us.txt` is the second witness and wins over the page: code 50
+    /// (`client_duration::PERMANENT_CODE`) is "until cancelled". The Rulers of Kunark client
+    /// (2026-12-07) moved about thirty self buffs to it (Arch Lich, Shroud of Undeath, Bladecoat,
+    /// Eagle Eye, the Call of ... line, Shield of the Magi) while their pages still state minutes.
+    /// Decided at landing: a row that landed before the file was read keeps its countdown until the
+    /// next cast.
     pub fn is_permanent(&self, key: &str) -> bool {
         self.row_of(key)
             .is_some_and(|s| s.duration_text.as_deref() == Some("Permanent"))
+            || self.client.get(key).is_some_and(ClientDuration::is_permanent)
     }
 
     /// Append a mined duration sample for one caster. The display name is re-read on every sample,
@@ -483,6 +494,7 @@ impl SpellStats {
             last_seen_ms: self.last_seen.get(key).copied(),
             log_estimate_ms: window_median_ms(&self.clean_window_for(key, caster)),
             auto_estimate_ms: self.auto_while_chosen(key, caster),
+            target: self.row_of(key).map(|r| r.target).unwrap_or_default(),
         })
     }
 
@@ -642,7 +654,6 @@ impl SpellStats {
             let st = match self.stat_for(key, SELF_CASTER) {
                 Some(st) => st,
                 None => {
-                    let db_ms = self.db_duration_for(key);
                     // No samples, so the estimate is the floor alone, unless the player typed one.
                     let est = self.estimate_for(key, SELF_CASTER);
                     BuffStat {
@@ -658,12 +669,13 @@ impl SpellStats {
                         p75: None,
                         min_ms: None,
                         max_ms: None,
-                        db_duration_ms: db_ms,
+                        db_duration_ms: self.db_duration_for(key),
                         estimate_ms: est.ms,
                         estimator_source: est.source,
                         last_seen_ms: self.last_seen.get(key).copied(),
                         log_estimate_ms: None,
                         auto_estimate_ms: self.auto_while_chosen(key, SELF_CASTER),
+                        target: self.row_of(key).map(|r| r.target).unwrap_or_default(),
                     }
                 }
             };

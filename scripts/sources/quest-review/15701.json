@@ -1,0 +1,109 @@
+{
+  "by": "ai",
+  "minor": [
+    "the no-step fallback draws it: a step the rules lack: talk Trooper Vaurk (\"Speak with Trooper Vaurk\")",
+    "the no-step fallback draws it: a step the rules lack: talk Trooper Vaurk (\"Tell Trooper Vaurk you are here to assist\")",
+    "the no-step fallback draws it: a step the rules lack: kill an explorer [Explorer Survival Knife] (\"Kill the explorers in the tower\")",
+    "the no-step fallback draws it: a step the rules lack: give Trooper Vaurk [Explorer Survival Knife] (\"Give 4 Explorer Survival Knives to Trooper Vaurk\")",
+    "the hand-ins the fallback draws: hand-in Explorer Survival Knife the rules lack",
+    "the giver position: giver at 4575.6, -3095.45 the rules lack"
+  ],
+  "models": [
+    "haiku"
+  ],
+  "page": "Explorer Survival Knives",
+  "pageRev": 203303,
+  "pageid": 15701,
+  "reading": {
+    "factionGates": [],
+    "giverLoc": {
+      "x": -3095.45,
+      "y": 4575.6
+    },
+    "handIns": [
+      {
+        "item": "Explorer Survival Knife"
+      }
+    ],
+    "page": "Explorer Survival Knives",
+    "pageRev": 203303,
+    "prereqQuests": [],
+    "problems": [
+      "The page says the lead explorer (a level 21 paladin) is in the tower; no step says whether he must be killed, so the kill step names the explorers only."
+    ],
+    "steps": [
+      {
+        "kind": "talk",
+        "note": "about halfway bewteen Cabilis and the lake shore, at loc 4575.60, -3095.45",
+        "npc": "Trooper Vaurk",
+        "part": "Walkthrough",
+        "say": "Hail, Trooper Vaurk",
+        "text": "Speak with Trooper Vaurk",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "kind": "talk",
+        "npc": "Trooper Vaurk",
+        "part": "Walkthrough",
+        "say": "I am here to assist",
+        "text": "Tell Trooper Vaurk you are here to assist"
+      },
+      {
+        "kind": "kill",
+        "note": "To the southwest, near the lake shore is a large yellow tower.",
+        "npc": "an explorer",
+        "part": "Walkthrough",
+        "receives": [
+          "Explorer Survival Knife"
+        ],
+        "text": "Kill the explorers in the tower"
+      },
+      {
+        "factions": [
+          {
+            "amount": 100,
+            "faction": "Legion of Cabilis",
+            "up": true
+          },
+          {
+            "amount": 25,
+            "faction": "Cabilis Residents",
+            "up": true
+          },
+          {
+            "amount": 25,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 25,
+            "faction": "Crusaders Of Greenmist",
+            "up": true
+          },
+          {
+            "amount": 25,
+            "faction": "Swift Tails",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Explorer Survival Knife"
+          }
+        ],
+        "kind": "give",
+        "npc": "Trooper Vaurk",
+        "part": "Walkthrough",
+        "text": "Give 4 Explorer Survival Knives to Trooper Vaurk"
+      }
+    ]
+  },
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "40869d095ba1",
+  "signals": [
+    "unaccountedItems",
+    "walkthroughNoSteps",
+    "pageChanged"
+  ],
+  "verdict": "agrees"
+}

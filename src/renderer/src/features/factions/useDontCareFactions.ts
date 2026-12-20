@@ -26,6 +26,9 @@ export interface DontCareFactions {
   blocked: string | null
 }
 
+/** The marked factions as they stand, for a reader outside a render (questGraphHooks.ts). */
+export const dontCareFactionsNow = (): ReadonlySet<string> => store.snapshot().keys
+
 export function useDontCareFactions(): DontCareFactions {
   const snap = useSyncExternalStore(store.subscribe, store.snapshot)
   return { keys: snap.keys, toggle: store.toggle, blocked: dontCareBlockedText(snap.status) }

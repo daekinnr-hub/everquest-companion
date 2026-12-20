@@ -1,3 +1,7 @@
+== 12/7/2026 ==
+
+'''Kunark is now in-era!''' Put <code><nowiki>{{Kunark Era}}</nowiki></code> at the top of new wiki submissions. [https://github.com/Maergoth/EQL-EOZ/releases/latest EOZ] will do this automatically; correct the era after publishing if you’re confident the content predates Kunark. Expect major differences from classic Kunark, so many pages need work. Please proofread automatic submissions and work together in [https://discord.com/channels/1435786469968183456/1521564179587268649 our wiki Discord].
+
 == 11/22/2026 ==
 
 === Drop observations are live! ===

@@ -1,4 +1,5 @@
-// ObservedItemWindow — an ItemWindow that knows YOUR item levels (Task #60).
+// ObservedItemWindow — an ItemWindow that knows YOUR item levels (Task #60) and your own level (the damage bonus a
+// weapon's page does not state, 2026-12-16).
 //
 // ItemWindow itself stays PURE (props only): it is also rendered by the overlay bundle,
 // which has the minimal `eqOverlay` bridge and no `window.eq` module transport, and it must
@@ -15,8 +16,9 @@ import type { JSX } from 'react'
 import { ItemWindow, type ItemWindowProps } from './ItemWindow'
 import { useModule } from './useModule'
 import { itemTierKey } from '@shared/itemStats'
-import type { ItemTiersSnap } from '@shared/types'
-
+import type { ItemTiersSnap, ProgressionSnap } from '@shared/types'
+import { EMPTY_PROGRESSION } from '../features/leveling/progressionDelta'
+import { useStatedLevel } from '../features/leveling/useStatedLevel'
 
 /** The whole observed-tier map for the current character, or null before hydration. */
 export function useItemTiers(): ItemTiersSnap | null {
@@ -31,8 +33,9 @@ export function observedTierOf(tiers: ItemTiersSnap | null, name: string): numbe
   return tiers?.[itemTierKey(name)]?.tier
 }
 
-/** ItemWindow + the observed item level for the item it is describing. */
+/** ItemWindow + the observed item level for the item it is describing, and the level your log states. */
 export function ObservedItemWindow(props: ItemWindowProps): JSX.Element {
   const tiers = useItemTiers()
-  return <ItemWindow {...props} observedTier={props.observedTier ?? observedTierOf(tiers, props.name)} />
+  const level = useStatedLevel(useModule<ProgressionSnap>('progression') ?? EMPTY_PROGRESSION).level
+  return <ItemWindow {...props} level={props.level ?? level} observedTier={props.observedTier ?? observedTierOf(tiers, props.name)} />
 }

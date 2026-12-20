@@ -79,21 +79,31 @@ export function PickBox({
  * the line names one (`Complete the achievement "Pesticide"` is drawn as `Pesticide`, under the
  * caret that opens it).
  */
+/**
+ * A closed row's own line (`oneLine`) stays on ONE line, cut with an ellipsis and whole in its hover: the row is a
+ * fixed ROW_HEIGHT box (AchievementRow.tsx), and a Slayer Conquest list of races wrapped to two lines at 1280 px and
+ * spilled onto the next row's progress bar (review 2026-12-16).
+ */
+const ONE_LINE_SX = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, maxWidth: '100%' } as const
+
 function LineText({
   component,
   named,
-  ctx
+  ctx,
+  oneLine = false
 }: {
   component: BookComponent
   named: Located | null
   ctx: RowContext
+  oneLine?: boolean
 }): JSX.Element {
   const text = named === null ? componentText(component) : named.achievement.name
   const mobs = named === null ? namedMobs(component, ctx.mobs) : []
   const { onOpenMob } = ctx
+  const title = oneLine ? text : undefined
   if (mobs.length === 0 || onOpenMob === undefined) {
     return (
-      <Typography variant="body2" sx={{ color: component.done ? 'text.secondary' : 'text.primary' }}>
+      <Typography variant="body2" title={title} sx={{ color: component.done ? 'text.secondary' : 'text.primary', ...(oneLine ? ONE_LINE_SX : {}) }}>
         {text}
       </Typography>
     )
@@ -104,6 +114,8 @@ function LineText({
       component="button"
       variant="body2"
       underline="hover"
+      title={title}
+      sx={oneLine ? { ...ONE_LINE_SX, display: 'block', textAlign: 'left' } : undefined}
       data-testid="achievement-mob"
       onClick={() => {
         // A name several pages share opens by name, and the mob page chooses as a consider does.
@@ -198,9 +210,9 @@ export function ComponentLine(props: LineProps): JSX.Element {
           direction="row"
           spacing={0.75}
           useFlexGap
-          sx={{ alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: 0 }}
+          sx={{ alignItems: 'center', flexWrap: bare ? 'nowrap' : 'wrap', flex: 1, minWidth: 0 }}
         >
-          <LineText component={component} named={found} ctx={ctx} />
+          <LineText component={component} named={found} ctx={ctx} oneLine={bare} />
           {isOptional(component) && (
             <Chip size="small" variant="outlined" label="optional" sx={CHIP_SX} />
           )}

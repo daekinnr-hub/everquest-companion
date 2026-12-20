@@ -24,7 +24,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright-core'
-import { ARTIFACTS, check, countOf, note, settle } from './appHarness.mjs'
+import { ARTIFACTS, check, countOf, note, settle, shotsAsked } from './appHarness.mjs'
 
 export interface Bounds {
   x: number
@@ -93,6 +93,9 @@ export async function shootOverlay(
   kind: string,
   file: string
 ): Promise<void> {
+  // ONLY WHEN PICTURES ARE ASKED FOR (`shotsAsked`, audit 2026-12-14 row 9): this SHOWS an app
+  // window on the desktop, and no check reads the picture, so a gate takes none.
+  if (!shotsAsked()) return
   const path = join(ARTIFACTS, file)
   const setShown = (shown: boolean): Promise<void> =>
     app.evaluate(

@@ -3,55 +3,6 @@
   "models": [
     "haiku"
   ],
-  "note": "The rules miss 1 thing(s) the page states: a step the rules lack: talk Wallin Slyfoot [Leatherfoot Raider Orders] (\"Agree to carry Wallin Slyfoot's letter to Master Whoopal to \")",
-  "override": {
-    "steps": [
-      {
-        "id": "2c0d5741",
-        "kind": "talk",
-        "npc": "Wallin Slyfoot",
-        "order": 0,
-        "part": "Walkthrough",
-        "receives": [
-          "Leatherfoot Raider Orders"
-        ],
-        "say": "Yes, I will assist you",
-        "text": "Agree to carry Wallin Slyfoot's letter to Master Whoopal to receive the Leatherfoot Raider Orders",
-        "zone": "West Commonlands"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Mayor Gubbin",
-            "up": true
-          },
-          {
-            "faction": "Storm Reapers",
-            "up": true
-          },
-          {
-            "faction": "Merchants of Rivervale",
-            "up": true
-          },
-          {
-            "faction": "Unkempt Druids",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Leatherfoot Raider Orders"
-          }
-        ],
-        "id": "ce7a90e4",
-        "kind": "give",
-        "npc": "Master Whoopal",
-        "order": 1,
-        "text": "Give Leatherfoot Raider Orders to Master Whoopal",
-        "zone": "Nektulos Forest"
-      }
-    ]
-  },
   "page": "Letter to Master Whoopal",
   "pageRev": 31837,
   "pageid": 15894,
@@ -110,14 +61,7 @@
       }
     ]
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "ffafbf45adfc",
-  "validation": {
-    "ok": true,
-    "unmatched": [],
-    "unresolved": []
-  },
-  "verdict": "override",
-  "wikiFix": "Add a Checklist section ({{CheckboxList}}): one line per step, each naming its NPC and the items handed over (\"Give [[Item]] to [[NPC]]\")."
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "a1fc551fd4d6",
+  "verdict": "agrees"
 }

@@ -91,22 +91,30 @@ const timerOf = (text: string): string => /Ability Timer\(s\):\s*(\d+)/i.exec(te
 const said = (row: AaTableRow, field: AaField): string =>
   ({ row: 'no row', name: row.name, ranks: plural(row.ranks, 'rank'), cost: `cost ${row.cost}`, text: 'a Description without it', hk: 'a hotkey cell without it', timer: `ability timer ${timerOf(row.text)}`, removed: 'the AA as current', header: 'the header' })[field]
 
+/** What the corrected Description should say: a rank's value, or the words added. */
+const textShould = (c?: AaCorrection): string =>
+  c?.valueAt === undefined ? `the Description adds "${c?.append ?? ''}"` : `the Description gives rank ${String(c.valueAt.rank)}'s value, ${String(c.valueAt.value)}`
+
 /** What the corrected row should say of one field. */
 function should(row: AaRow, field: AaField, c?: AaCorrection): string {
   if (field === 'row') return `a ${aaTableName(row.section, row.class)} row: ${plural(row.ranks, 'rank')}${row.cost === '' ? '' : `, cost ${row.cost}`}`
   if (field === 'name') return row.name
   if (field === 'ranks') return plural(row.ranks, 'rank')
   if (field === 'cost') return `cost ${row.cost}`
-  if (field === 'text') return `the Description adds "${c?.append ?? ''}"`
+  if (field === 'text') return textShould(c)
   if (field === 'hk') return `the hotkey cell adds "${c?.hkNote ?? ''}"`
   if (field === 'timer') return `ability timer ${timerOf(row.text)}`
   return 'the AA marked removed'
 }
 
-/** The issue for a field, made once; a second source of the same change adds its evidence. */
+/** The issue for a field, made once; a second source of the same change adds its evidence, a later
+ *  change of the same field (Rampage 2 ranks, then 4 since Kunark) says what the row should now say. */
 function issueOf(acc: Acc, field: AaField, says: string, shouldSay: string): AaIssue {
   const hit = acc.issues.find((i) => i.field === field && (field !== 'text' || i.should === shouldSay))
-  if (hit !== undefined) return hit
+  if (hit !== undefined) {
+    hit.should = shouldSay
+    return hit
+  }
   const made: AaIssue = { field, says, should: shouldSay, evidence: [] }
   acc.issues.push(made)
   return made
@@ -170,20 +178,30 @@ class Builder {
       this.confirm(c)
       return
     }
-    if (c.add !== undefined) {
-      if (correctionTarget(this.table, c) !== undefined) return
+    const target = correctionTarget(this.table, c)
+    // An added row the page now has is corrected like any page row (its description, aaOfficial.ts).
+    if (c.add !== undefined && target === undefined) {
       const acc = this.newAcc(c.add, c.add.section)
       if (c.gapsOnly === true) acc.placeholder = true
       note(acc, issueOf(acc, 'row', 'no row', should(acc.fixed, 'row')), sourceEvidence(c))
       return
     }
-    const target = correctionTarget(this.table, c)
     if (target === undefined) return
-    if (correctionAgrees(target, c)) return
+    // Against the row as already fixed: a rank's value (`valueAt`) fills the `?` an earlier raise made (Unbound Alacrity).
+    const asFixed = this.accs.get(rowKey(target))?.fixed ?? target
+    if (!correctionAgrees(asFixed, c)) this.fix(target, c)
+  }
+
+  /** A page row's fields one correction changes: an issue each, with the correction's evidence. */
+  fix(target: AaTableRow, c: AaCorrection): void {
     const acc = this.accOf(target)
     const before = acc.fixed.marks?.length ?? 0
+    const cost = acc.fixed.cost
     acc.fixed = withCorrection(acc.fixed, c)
-    for (const m of (acc.fixed.marks ?? []).slice(before)) note(acc, issueOf(acc, m.field, said(target, m.field), should(acc.fixed, m.field, c)), sourceEvidence(c))
+    const fields = (acc.fixed.marks ?? []).slice(before).map((m) => m.field)
+    // A raised top carries the Cost cell with it (aaOfficial.ts `ranksTo`): the cost issue says so too.
+    if (acc.fixed.cost !== cost && !fields.includes('cost')) fields.push('cost')
+    for (const f of fields) note(acc, issueOf(acc, f, said(target, f), should(acc.fixed, f, c)), sourceEvidence(c))
   }
 
   /** A table header line the game states otherwise: one row, its Copy the line itself. */
@@ -208,7 +226,8 @@ class Builder {
     const renamed = aaFold(fixed.name) !== aaFold(hit.name) && aaFold(aaKey(fixed)) !== aaFold(hit.name)
     const above = hit.rank > fixed.ranks && row.section !== 'special'
     const named = renamed || has('name')
-    const ranked = above || (has('ranks') && hit.rank >= fixed.ranks)
+    // A log rank past the page's count backs a ranks issue even below the corrected top (Rampage 2 of 4).
+    const ranked = above || (has('ranks') && (hit.rank >= fixed.ranks || hit.rank > row.ranks))
     if (named || ranked) this.logFix(row, hit, ledger, { renamed, above, named, ranked })
   }
 

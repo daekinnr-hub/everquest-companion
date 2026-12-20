@@ -72,7 +72,7 @@
 // Pure, dependency-free, node-testable, RELATIVE value imports (the shared/ house rule).
 
 import { GEAR_STAT_KEYS, type GearStatKey } from './planner/gear'
-import { atLevelShorthand, rampAt as rampAtPoints } from './spellPoolLine'
+import { atLevelShorthand, dropThousands, rampAt as rampAtPoints } from './spellPoolLine'
 
 // =================================================================================================
 // THE VOCABULARY
@@ -299,7 +299,7 @@ export function parseStatLine(line: string): Omit<SpellStatGrant, 'amount'> & {
   const text = line.trim()
   if (/ per tick\b/i.test(text)) return null
   // `@L1` is `(L1)`, the pool line reader's shorthand; the grant keeps the line as the page wrote it.
-  const m = STAT_LINE.exec(atLevelShorthand(text))
+  const m = STAT_LINE.exec(atLevelShorthand(dropThousands(text)))
   if (m === null) return null
   const key = STAT_ALIASES[m[2].trim().toLowerCase()]
   if (key === undefined) return null

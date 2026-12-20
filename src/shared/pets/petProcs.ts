@@ -2,7 +2,7 @@
 //
 // A proc is per copy and can be swapped (owner, 2026-12-04): an item's own proc is its
 // "<Item> (Exaltation)", and the live proc is whatever exaltation sits in the copy's Proc socket.
-// The inventory dump lists a socketed gem under its host as `<host location>-Slot10` (socket index
+// The inventory dump lists a socketed exaltation under its host as `<host location>-Slot10` (socket index
 // 10 is Proc, planner/inventorySlots.ts SOCKET_TYPE_OF_INDEX), so for the player's own copies the
 // live proc is known. `/pet inventory check` prints names and +N only, so a copy on the pet keeps
 // its base proc, worded as such. The owner's use case: "That's the reason i switch it out, because
@@ -18,7 +18,7 @@ import { compareProcs, type ProcWorthOf } from './petProcWorth'
 /** A copy's proc: the effect, its level, and whether it is the socketed (known) one. */
 export interface PetProc {
   /** the exaltation's item name ("Earthen Blade"), or the item's own name for a base proc */
-  gem: string
+  exaltation: string
   effect: string
   reqLevel: number | undefined
   socketed: boolean
@@ -32,11 +32,11 @@ function combatEffect(row: GearRow | undefined): { effect: string; reqLevel: num
   return e === undefined ? null : { effect: e.name, reqLevel: e.reqLevel }
 }
 
-const rowOfGem = (name: string, byKey: ReadonlyMap<string, GearRow>): GearRow | undefined => byKey.get(itemBaseName(parseItemName(name).base).toLowerCase())
+const rowOfExaltation = (name: string, byKey: ReadonlyMap<string, GearRow>): GearRow | undefined => byKey.get(itemBaseName(parseItemName(name).base).toLowerCase())
 
-// ---- which item a gem row sits in --------------------------------------------------------------
+// ---- which item an exaltation row sits in --------------------------------------------------------------
 
-/** A socketed gem's seat: the host item's dump row, its location token and the socket index. */
+/** A socketed exaltation's seat: the host item's dump row, its location token and the socket index. */
 export interface SocketSeat {
   location: string
   index: number
@@ -45,14 +45,14 @@ export interface SocketSeat {
 
 /**
  * The rows that can carry sockets, by location: an item the gear index places in a slot. A bag is
- * not one, so a loose gem in bag slot 7 to 10 (`Bank1-Slot8`) is not read as that bag's socket,
+ * not one, so a loose exaltation in bag slot 7 to 10 (`Bank1-Slot8`) is not read as that bag's socket,
  * which a bare `-SlotN` test would do. A location can name two cells (the dump writes `Ear`,
  * `Wrist`, `Fingers` and `Any Slot` twice), so each keeps its rows in dump order.
  */
 function hostRows(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): Map<string, CarryRow[]> {
   const out = new Map<string, CarryRow[]>()
   for (const c of carry) {
-    if (parseItemName(c.name).exaltation || (rowOfGem(c.name, byKey)?.slots.length ?? 0) === 0) continue
+    if (parseItemName(c.name).exaltation || (rowOfExaltation(c.name, byKey)?.slots.length ?? 0) === 0) continue
     out.set(c.location, [...(out.get(c.location) ?? []), c])
   }
   return out
@@ -67,7 +67,7 @@ function hostAbove(rows: readonly CarryRow[] | undefined, line: number): CarryRo
 
 /**
  * The seat finder for one dump: a row's host item and socket, or null when the row sits in no item
- * (loose in a bag slot, the bank, Exaltations storage). Only a gem nested under an item is socketed.
+ * (loose in a bag slot, the bank, Exaltations storage). Only an exaltation nested under an item is socketed.
  */
 export function socketSeats(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): (c: CarryRow) => SocketSeat | null {
   const hosts = hostRows(carry, byKey)
@@ -78,8 +78,8 @@ export function socketSeats(carry: readonly CarryRow[], byKey: ReadonlyMap<strin
   }
 }
 
-/** Host dump line -> the proc gem socketed in it, from the dump's `-Slot10` rows under an item. */
-export function socketedProcGems(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): Map<number, string> {
+/** Host dump line -> the proc exaltation socketed in it, from the dump's `-Slot10` rows under an item. */
+export function socketedProcExaltations(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): Map<number, string> {
   const seatOf = socketSeats(carry, byKey)
   const out = new Map<number, string>()
   for (const c of carry) {
@@ -90,35 +90,35 @@ export function socketedProcGems(carry: readonly CarryRow[], byKey: ReadonlyMap<
   return out
 }
 
-/** The live proc when a gem is socketed, else the item's own (base) proc, else null. */
-export function procOfCopy(row: GearRow, gem: string | undefined, byKey: ReadonlyMap<string, GearRow>): PetProc | null {
-  if (gem !== undefined) {
-    const e = combatEffect(rowOfGem(gem, byKey))
-    if (e !== null) return { gem, ...e, socketed: true }
+/** The live proc when an exaltation is socketed, else the item's own (base) proc, else null. */
+export function procOfCopy(row: GearRow, exaltation: string | undefined, byKey: ReadonlyMap<string, GearRow>): PetProc | null {
+  if (exaltation !== undefined) {
+    const e = combatEffect(rowOfExaltation(exaltation, byKey))
+    if (e !== null) return { exaltation, ...e, socketed: true }
   }
   const own = combatEffect(row)
-  return own === null ? null : { gem: row.name, ...own, socketed: false }
+  return own === null ? null : { exaltation: row.name, ...own, socketed: false }
 }
 
 /** One owned Proc Exaltation: what it fires, at what level, and where it is. */
-export interface OwnedProcGem {
+export interface OwnedProcExaltation {
   name: string
   effect: string
   reqLevel: number | undefined
   location: string
   lane: string
-  /** socketed in another item (moving it means taking it out there); a loose gem in a bag slot is free */
+  /** socketed in another item (moving it means taking it out there); a loose exaltation in a bag slot is free */
   inUse: boolean
 }
 
 /** Every `(Exaltation)` copy in storage whose donor item has a combat proc. */
-export function ownedProcGems(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): OwnedProcGem[] {
+export function ownedProcExaltations(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): OwnedProcExaltation[] {
   const seatOf = socketSeats(carry, byKey)
-  const out: OwnedProcGem[] = []
+  const out: OwnedProcExaltation[] = []
   for (const c of carry) {
     const p = parseItemName(c.name)
     if (!p.exaltation) continue
-    const e = combatEffect(rowOfGem(c.name, byKey))
+    const e = combatEffect(rowOfExaltation(c.name, byKey))
     if (e === null) continue
     out.push({ name: p.base, ...e, location: c.location, lane: c.lane, inUse: seatOf(c) !== null })
   }
@@ -126,11 +126,11 @@ export function ownedProcGems(carry: readonly CarryRow[], byKey: ReadonlyMap<str
 }
 
 /**
- * The gems the pet can fire (required level at or under the pet's), best first: by what the proc
+ * The exaltations the pet can fire (required level at or under the pet's), best first: by what the proc
  * does for the pet (petProcWorth.ts), then the higher required level, then spare before in use, then name.
  */
-export function procSwapsFor(gems: readonly OwnedProcGem[], petLevel: number, worthOf: ProcWorthOf): OwnedProcGem[] {
-  return gems
+export function procSwapsFor(exaltations: readonly OwnedProcExaltation[], petLevel: number, worthOf: ProcWorthOf): OwnedProcExaltation[] {
+  return exaltations
     .filter((g) => (g.reqLevel ?? 0) <= petLevel)
     .sort((a, b) => compareProcs(worthOf, { name: a.effect, reqLevel: a.reqLevel }, { name: b.effect, reqLevel: b.reqLevel }) || Number(a.inUse) - Number(b.inUse) || a.name.localeCompare(b.name))
 }

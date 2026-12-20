@@ -8,7 +8,8 @@
 // plan's "Open tests", not on the player's screen (owner, 2026-12-05).
 // The pet's own sockets come from a bag readout or a note by hand (owner, 2026-12-05;
 // PetSocketsRead.tsx, PetSocketNote.tsx). Derivations: shared/pets/petExalt*.ts, petSockets.ts.
-// Plan: plans/2026-12-04-pets-tab.md.
+// Plan: plans/2026-12-04-pets-tab.md. The wanted focus effects on the pet's gear (2026-12-17):
+// PetExaltationsWanted.tsx, the Character tab's picker over the pet's open Focus sockets.
 
 import { useMemo, type JSX } from 'react'
 import { Box, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
@@ -22,6 +23,7 @@ import { CopyPlace, ItemName, PetCheck } from './petsBits'
 import { PetExaltationsProcs, TONE_COLOR } from './PetExaltationsProcs'
 import { PetExaltationsWorn } from './PetExaltationsWorn'
 import { PetExaltationsWish } from './PetExaltationsWish'
+import { PetExaltationsWanted } from './PetExaltationsWanted'
 import { usePetExalt } from './PetExaltationsData'
 import { NotedFrom, PetSocketNote } from './PetSocketNote'
 import { PetSocketsRead } from './PetSocketsRead'
@@ -50,11 +52,11 @@ function SocketCell({ it, s, petLevel, api }: CellProps): JSX.Element {
   if (s === undefined) return <TableCell />
   const v = socketVerdict(s.kind, socketEffect(s).effect, petLevel)
   const c = s.content
-  const dim = c.state === 'empty' || c.state === 'closed' || c.state === 'unknown' || (c.state === 'noted' && c.gem === null)
-  // A pet copy's open socket: what sits in it can be set by hand (the check names no gems).
+  const dim = c.state === 'empty' || c.state === 'closed' || c.state === 'unknown' || (c.state === 'noted' && c.exaltation === null)
+  // A pet copy's open socket: what sits in it can be set by hand (the check names no exaltations).
   const copy = it.cand.onPet && c.state !== 'closed' ? it.cand.sockets : undefined
   return (
-    <TableCell data-testid={`pets-exalt-socket-${s.kind}`} sx={{ fontSize: 12, minWidth: 140 }}>
+    <TableCell data-testid={`pets-exalt-socket-${s.kind}`} sx={{ fontSize: 12, minWidth: 120 }}>
       <Box sx={{ color: dim ? 'text.secondary' : 'text.primary' }}>
         {socketText(s)}
         {copy && <PetSocketNote at={{ item: it.cand.label, nth: copy.nth, kind: s.kind }} noted={c.state === 'noted' ? c : undefined} api={api} />}
@@ -77,7 +79,7 @@ function SocketsTable({ items, petLevel, api, testid = 'pets-exalt-sockets' }: {
   )
   return (
     <Box sx={{ overflowX: 'auto' }}>
-      <Table size="small" data-testid={testid}>
+      <Table size="small" data-testid={testid} sx={{ '& .MuiTableCell-root': { px: 1 } }}>
         <TableHead>
           <TableRow>
             {head('order', 'Pet slot', true)}
@@ -144,9 +146,10 @@ export function PetExaltations({ d, onOpenGear }: { d: PetsData; onOpenGear?: ()
         )}
       </Paper>
       <Recommended items={x.recommended} petLevel={petLevel} api={d.sockets} onOpenGear={onOpenGear} />
+      <PetExaltationsWanted x={x} classes={d.classesByHand ? d.mine : null} />
       <PetExaltationsProcs procs={x.procs} petLevel={petLevel} worthOf={x.worthOf} onOpenGear={onOpenGear} />
-      <PetExaltationsWish wish={x.wish} petLevel={petLevel} />
-      <PetExaltationsWorn worn={x.worn} rows={x.wornGems} mode={d.mode} />
+      <PetExaltationsWish wish={x.wish} era={x.wishEra} petLevel={petLevel} />
+      <PetExaltationsWorn worn={x.worn} rows={x.wornExaltations} mode={d.mode} />
     </Box>
   )
 }

@@ -138,6 +138,8 @@ export interface SearchableSpell {
 export interface SearchClassLevel {
   cls: ClassAbbr
   level: number
+  /** From Rulers of Kunark: the stated level, when the player's rank lowered `level` (`spellRankLevel.ts`). */
+  baseLevel?: number
 }
 
 /**

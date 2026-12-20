@@ -105,12 +105,14 @@ export interface ZoneEntry {
    */
   minLevel?: number
   /**
-   * THE LAST DAY THE ZONE EXISTED, for a zone EQ Legends took out (local midnight; the zone is gone
-   * from this date on). The row stays so old logs still resolve; routing stops going through it
-   * (`zoneTravel.ts zoneInEra`). Firiona Vie: replaced by Tomar's Terrorfields at Kunark's launch
-   * (Kunark readiness plan, item 10).
+   * THE OLD NAME OF A REBUILT ZONE, and when its old content went. EQ Legends rebuilt Firiona Vie
+   * as Tomar's Terrorfields at Kunark's launch on the same stem (zone id 84). The old name is also
+   * in `aliases`, so old logs and wiki pages still find the map; `zoneDisplayName` keeps it as
+   * written, so a Firiona Vie quest or NPC is not relabelled. From `from` on, what is filed under
+   * the old name (the wiki's Firiona Vie mobs and their levels) is not offered as a hunt
+   * (`zoneAdvice.ts huntable`, through `zoneRetiredSpelling`); the zone itself stays routable.
    */
-  goneFrom?: Date
+  retiredName?: { name: string; from: Date }
 }
 
 // ---- the fold ------------------------------------------------------------------------------
@@ -354,7 +356,8 @@ export const ZONES: readonly ZoneEntry[] = [
   { short: 'crushbone', name: 'Clan Crushbone', aliases: ['Crushbone'], era: 'classic' },
   { short: 'felwithea', name: 'North Felwithe', aliases: ['Northern Felwithe'], city: true, era: 'classic' },
   { short: 'felwitheb', name: 'South Felwithe', aliases: ['Southern Felwithe'], city: true, era: 'classic' },
-  { short: 'gfaydark', name: 'The Greater Faydark', era: 'classic' },
+  // the wiki's data pack writes the [[Category:Greater Faydark]] of nine mob pages so (A bat, A Pixie Trickster; 2026-12-16)
+  { short: 'gfaydark', name: 'The Greater Faydark', mobCatalogNames: ['Greater Faydark / Kelethin'], era: 'classic' },
   { short: 'guildlobby', name: 'The Guild Lobby' },
   { short: 'halas', name: 'Halas', city: true, era: 'classic' },
   { short: 'highkeep', name: 'High Keep', aliases: ['HighKeep'], era: 'classic' },
@@ -410,9 +413,15 @@ export const ZONES: readonly ZoneEntry[] = [
   // links across these rows) even though EQ Legends has not opened it: exactly why the field
   // exists.
   { short: 'burningwood', name: 'The Burning Wood', aliases: ['Burning Woods'], era: 'kunark' }, // in default set
-  { short: 'cabeast', name: 'Cabilis East', aliases: ['East Cabilis'], city: true, era: 'kunark' }, // in default set
+  // KUNARK LAUNCH NAMES (2026-12-08): the game's achievements name `Cabilis`, `Tomar's Terrorfields`,
+  // `Veksar` and `Chardok: The Halls of Betrayal`. Each long name is the install's
+  // `Resources/ZoneNames.txt` row for a zone id, and eqgame.exe registers that id with its stem
+  // (`lea r9,<stem>; mov edx,1 (Kunark); r8d = id`): 106 cabeast, 84 firiona, 109 veksar, 277 chardokb.
+  // `Cabilis` is now cabeast's name (it was `Cabilis East`); West keeps its own (id 82).
+  { short: 'cabeast', name: 'Cabilis', aliases: ['Cabilis East', 'East Cabilis'], city: true, era: 'kunark' }, // in default set
   { short: 'cabwest', name: 'Cabilis West', aliases: ['West Cabilis'], city: true, era: 'kunark' }, // in default set
   { short: 'chardok', name: 'Chardok', era: 'kunark' },
+  { short: 'chardokb', name: 'Chardok: The Halls of Betrayal', era: 'kunark' }, // brewall only
   { short: 'charasis', name: 'Howling Stones', era: 'kunark' },
   { short: 'citymist', name: 'City of Mist', era: 'kunark' },
   // Catalog says `Crypt of Dalnir` (26 rows) and a bare `Dalnir` (3 rows, the Diseased Wolf line);
@@ -422,8 +431,16 @@ export const ZONES: readonly ZoneEntry[] = [
   { short: 'droga', name: 'Temple of Droga', era: 'kunark' },
   { short: 'emeraldjungle', name: 'The Emerald Jungle', era: 'kunark' }, // in default set
   { short: 'fieldofbone', name: 'The Field of Bone', era: 'kunark' }, // in default set
-  // Gone in EQL's Kunark (Tomar's Terrorfields replaces it); kept for old logs and the map.
-  { short: 'firiona', name: 'Firiona Vie', city: true, era: 'kunark', goneFrom: KUNARK_LAUNCH }, // in default set
+  // Firiona Vie, rebuilt as Tomar's Terrorfields at Kunark's launch on the same stem (zone id 84,
+  // above; the outpost city is gone, so the row is no city). ZoneNames.txt also has an id 503 of
+  // the same name with no stem eqgame.exe registers; a log line names only the zone, so it lands here.
+  {
+    short: 'firiona',
+    name: "Tomar's Terrorfields",
+    aliases: ['Firiona Vie'],
+    era: 'kunark',
+    retiredName: { name: 'Firiona Vie', from: KUNARK_LAUNCH }
+  }, // in default set
   { short: 'frontiermtns', name: 'Frontier Mountains', era: 'kunark' },
   { short: 'kaesora', name: 'Kaesora', era: 'kunark' },
   { short: 'karnor', name: "Karnor's Castle", era: 'kunark' },
@@ -436,12 +453,15 @@ export const ZONES: readonly ZoneEntry[] = [
   { short: 'lakeofillomen', name: 'Lake of Ill Omen', era: 'kunark' },
   { short: 'nurga', name: 'Mines of Nurga', era: 'kunark' },
   { short: 'overthere', name: 'The Overthere', era: 'kunark' }, // in default set
-  { short: 'sebilis', name: 'Old Sebilis', era: 'kunark' },
+  // The game's own name, in its achievements (`The Ruins of Sebilis Traveler`, `Hunter of The Ruins of Sebilis`,
+  // `Conqueror of The Ruins of Sebilis`; Drywrought's dump of 2026-12-08).
+  { short: 'sebilis', name: 'Old Sebilis', aliases: ['Ruins of Sebilis'], era: 'kunark' },
   { short: 'skyfire', name: 'Skyfire Mountains', era: 'kunark' },
   { short: 'swampofnohope', name: 'The Swamp of No Hope', era: 'kunark' }, // in default set
   { short: 'timorous', name: 'Timorous Deep', era: 'kunark' }, // in default set
   { short: 'trakanon', name: "Trakanon's Teeth", era: 'kunark' },
   { short: 'veeshan', name: "Veeshan's Peak", era: 'kunark' },
+  { short: 'veksar', name: 'Veksar', era: 'kunark' }, // in default set
   { short: 'warslikswood', name: "Warslik's Woods", aliases: ['Warsliks Woods'], era: 'kunark' },
 
   // --- 4. VELIOUS. Stems are brewall-only except where marked. ---
@@ -624,4 +644,43 @@ export function zoneEntryFromCatalog(name: string | undefined | null): ZoneEntry
 
 export function zoneShortNameFromCatalog(name: string | undefined | null): ZoneShort | null {
   return zoneEntryFromCatalog(name)?.short ?? null
+}
+
+/** Does this spelling say where something is? `Various`, `Commonlands`, `Qeynos` and a run-together cell do not. */
+export function zoneIsPlace(name: string | undefined | null): boolean {
+  return zoneEntryFromCatalog(name) !== null
+}
+
+/**
+ * The table's name for a zone spelling `entry` was looked up by: the zone's own name, except that
+ * a rebuilt zone's old name stays as written (a Firiona Vie quest step still says Firiona Vie).
+ * `null` when there is no entry.
+ */
+export function zoneDisplayName(entry: ZoneEntry | null, raw: string): string | null {
+  if (entry === null) return null
+  const old = entry.retiredName
+  return old !== undefined && zoneKey(raw) === zoneKey(old.name) ? old.name : entry.name
+}
+
+/** A catalog spelling filed under a rebuilt zone's old name, at or after the date its old content went. */
+export function zoneRetiredSpelling(raw: string, at: Date): boolean {
+  const old = zoneEntryFromCatalog(raw)?.retiredName
+  return old !== undefined && zoneKey(raw) === zoneKey(old.name) && at.getTime() >= old.from.getTime()
+}
+
+/**
+ * Does this mob reach zone `short` ONLY through a rebuilt zone's old name, at `at`? Its zones list is
+ * the catalog's; a spelling that lands on another zone is not counted either way. The level bands, the
+ * map's caption and the wish counts leave such a mob out: the old content went with the old name, and
+ * the band fold files the old name under the new one, so the spelling test alone never fires there
+ * (Tomar's Terrorfields carried Firiona Vie's 130 mobs as its "26-50" band from Kunark launch).
+ */
+export function zoneOnlyByRetiredSpelling(zones: readonly string[] | undefined, short: ZoneShort, at: Date): boolean {
+  let named = false
+  for (const raw of zones ?? []) {
+    if (zoneEntryFromCatalog(raw)?.short !== short) continue
+    if (!zoneRetiredSpelling(raw, at)) return false
+    named = true
+  }
+  return named
 }

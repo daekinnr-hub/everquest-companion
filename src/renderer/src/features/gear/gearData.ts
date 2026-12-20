@@ -18,19 +18,17 @@
 // `plannerData.toRow` performs for donor rows, computed once here rather than per keystroke per
 // row (the standing search law).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ClassAbbr } from '@shared/classCombo'
-import { resolvedClasses } from '@shared/classCombo'
 import type { ItemUpgradeState } from '@shared/itemUpgrade'
 import { GEAR_INDEX_VERSION, type GearBuildStats, type GearRow } from '@shared/planner/gear'
 import { skillModSearchText } from '@shared/planner/skillMod'
-import { NO_OWNERSHIP, type OwnershipPayload } from '@shared/planner/ownership'
-import { isKept } from '@shared/lootDisposition'
-import { useLootHistory } from '../loot/useLootHistory'
-import { useComboSnap } from '../profiles/ClassComboData'
+import type { OffHand } from '@shared/planner/meleeModel'
+import { useCurrentClasses } from '../profiles/ClassComboData'
 import { type Kept, kept } from '../../lib/kept'
-import { characterEpoch, heldNow, holdFor, type Held } from '../../lib/characterEpoch'
 import { useModule } from '../../lib/useModule'
+import { useAliasAware } from '../../lib/activeAliases'
+import { primaryName } from '@shared/characterAliases'
 import type { CharacterSnap } from '@shared/characterTypes'
 // JOS-338: the caller `features/planner/plannerInventory.ts` has been asking for since JOS-326 —
 // see `useGearCompare` for why this channel and not the ownership payload beside it.
@@ -44,12 +42,12 @@ import { equippedIndex, type EquippedIndex } from './gearCompare'
 // witnesses (mob catalog ∪ the page's own drop list ∪ the era banner). A `GearRow` carries `key`,
 // `wikiSources` and `eraTag`, which is exactly what an `EraSubject` is — so this is a call, never
 // a second copy of the rule.
-import { eraChip, eraHides, eraUnconfirmed, type EraChipInfo } from '../planner/plannerData'
+import { eraHides, eraUnconfirmed, leftOutHere } from '../planner/plannerData'
+import type { EraView } from '@shared/eraView'
 import { sourceIndex } from '../planner/sourceIndex'
-import { sameClasses } from '../planner/plannerClasses'
-import { gearOwnershipMap, ownershipFor, type GearOwnershipMap } from './gearOwnership'
+import { ownershipFor, type GearOwnershipMap } from './gearOwnership'
 // JOS-329: the two pieces of state below survive a tab switch now — see each one's own comment.
-import { legacyBrowseClassPins, readClassPins, sanitizeUpgrade, type GearClassPins } from './areaMemory'
+import { legacyBrowseClassPins, readClassPin, readClassPins, sanitizeUpgrade, withClassPin, withoutClassPin, type GearClassPins } from './areaMemory'
 import { useRemembered } from './useAreaMemory'
 import type { ZoneShort } from '@shared/maps'
 import { gearZoneOptions } from './gearZones'
@@ -102,6 +100,8 @@ function toRow(row: GearRow): GearViewRow {
     dropMobs.join(' '),
     dropZones.join(' '),
     row.shield === true ? 'shield' : '',
+    // The Source word (EPIC / DROP / QUEST), so typing `epic` finds the epic rewards.
+    row.source ?? '',
     skillModSearchText(row.skillMods)
   ]
   return {
@@ -202,115 +202,17 @@ export function useEraHidden(): EraGates {
   }))
 }
 
+const LEFT_OUT: Kept<((row: GearRow) => boolean) | undefined> = { last: null }
+/** What a tab's Era menu leaves out (`leftOutHere`: looted, held and worn copies too), one identity per choice; undefined while every box is ticked. */
+export function useLeftOut(view: EraView): ((row: GearRow) => boolean) | undefined {
+  const met = useMetVersion()
+  return kept(LEFT_OUT, [met, view.off], () => (view.off.size === 0 ? undefined : (row: GearRow): boolean => leftOutHere(row, view)))
+}
+
 // ---- the ownership join (JOS-285, phase 4) --------------------------------------------
 
-/**
- * WHAT THIS CHARACTER OWNS, joined to the corpus by `row.key`.
- *
- * TWO WITNESSES, TWO CADENCES, ONE MAP. The dump crosses IPC and is re-asked ONLY on
- * `inventory:autoReloaded` (the plannerInventory precedent — main is the one thing that knows
- * which dump belongs to the active character, so the answer is re-asked rather than patched from
- * the push). The loot history is already in this window as a module snapshot and moves with every
- * kill. Both feed ONE memo, so the join is rebuilt when either witness moves and NEVER on a
- * keystroke, a sort, or a drag of the plus-state slider — ownership does not depend on any of
- * those, and a 6,814-row table would re-join on all three.
- *
- * MAIN MEMOIZES ITS HALF ON THE FILE'S IDENTITY (ipc/planner.ts), so re-asking is a stat and not
- * a re-fold. The two caches answer different questions: main's says "the dump has not moved",
- * this one says "neither witness has moved".
- */
-export interface GearOwnershipState {
-  /** the join, or `null` when this character has never written a dump AND has looted nothing */
-  map: GearOwnershipMap | null
-  /** the dump's provenance — the path/mtime the payload arrived with, for the freshness line */
-  payload: OwnershipPayload
-  /** when THIS WINDOW last read the payload (epoch ms), or null before the first read settles */
-  readAt: number | null
-}
-
-/** The last payload this window read, for its character, so a remount paints with it instead of re-rendering on the read. */
-let heldPayload: Held<OwnershipPayload> | null = null
-const LOOTED_NAMES: Kept<string[]> = { last: null }
-
-/** The same names in the same order (first-loot order, so a grown ledger of known names keeps it). */
-const sameNames = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((n, i) => n === b[i])
-const OWNERSHIP_MAP: Kept<GearOwnershipMap | null> = { last: null }
-
-/** The same dump (path and mtime) as the held one: keep the held object, so nothing downstream moves. */
-const sameDump = (a: OwnershipPayload, b: OwnershipPayload): boolean => a.path === b.path && a.loadedAt === b.loadedAt
-
-export function useGearOwnership(): GearOwnershipState {
-  // Another character's payload is never held over (lib/characterEpoch.ts): such a remount starts empty.
-  const seed = heldNow(heldPayload)
-  const [payload, setPayload] = useState<OwnershipPayload>(seed ?? NO_OWNERSHIP)
-  // A remount with a held payload has read it: the re-read below only replaces a dump that moved.
-  const [readAt, setReadAt] = useState<number | null>(() => (seed === undefined ? null : Date.now()))
-  const history = useLootHistory()
-  // The payload object this instance shows; null until it has one.
-  const shown = useRef<OwnershipPayload | null>(seed ?? null)
-
-  const read = useCallback((alive: () => boolean) => {
-    const asked = characterEpoch()
-    void window.eq
-      .gearOwnership()
-      .then((next) => {
-        if (!alive()) return
-        const held = heldNow(heldPayload)
-        const show = held !== undefined && sameDump(held, next) ? held : next
-        if (show === next) heldPayload = holdFor(asked, next)
-        if (shown.current === show) return
-        shown.current = show
-        setPayload(show)
-        setReadAt(Date.now())
-      })
-      .catch(() => {
-        /* main never rejects; no dump is an empty payload, not a failure to render */
-        if (alive()) setReadAt(Date.now())
-      })
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    const live = (): boolean => alive
-    read(live)
-    const off = window.eq.onInventoryReload(() => read(live))
-    return () => {
-      alive = false
-      off()
-    }
-  }, [read])
-
-  // The loot names, deduped before the join so a thousand `Bone Chips` lines cost one key.
-  //
-  // DESTROYS ARE NOT NAMES HERE (JOS-401, the census). This set answers "does this character OWN
-  // one", so a line saying an item left the bags must not be the reason the app says it is owned.
-  // It costs nothing in the ordinary case — an item you looted and then destroyed one of is still
-  // in the set through its own loot rows — and it is only decisive for an item this log has seen
-  // exclusively as a destroy, which is exactly the one the Owned column must not claim.
-  //
-  // AND NEITHER ARE AUTO-SELLS (JOS-453). `isAcquisition` was the wrong predicate here: it answers
-  // "did this drop off a mob", which an auto-sold item did. The Owned column asks something else,
-  // and `shared/lootDisposition.ts isKept` is that question — the same law as the destroy, one step
-  // earlier, since the item never reached the bags at all. It is not a rounding error: 73% of the
-  // owner's 12,045 loot events are `sold`, and 467 distinct base names appear in his log ONLY that
-  // way. Each one of them used to print `Looted` in a column that means "you have one".
-  // Both kept across remounts (lib/kept.ts): every tab that reads ownership re-asked them per visit.
-  // A loot push of a name already held leaves the same list: the last one is kept, so the ownership
-  // map below (and every reader memoized on it) does not rebuild for it (efficiency review 2026-12-03).
-  const prevNames = LOOTED_NAMES.last
-  const lootedNames = kept(LOOTED_NAMES, [history, characterEpoch()], () => {
-    // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives LootEvent. Becomes a view descriptor when the source lands.
-    const next = [...new Set(history.filter(isKept).map((e) => e.item))]
-    return prevNames !== null && sameNames(prevNames.value, next) ? prevNames.value : next
-  })
-
-  const map = kept(OWNERSHIP_MAP, [payload.entries, lootedNames, characterEpoch()], () => {
-    if (payload.entries.length === 0 && lootedNames.length === 0) return null
-    return gearOwnershipMap(payload.entries, lootedNames)
-  })
-
-  return { map, payload, readAt }
-}
+// In its own file (its header says why); the Gear tab's readers take it from here as before.
+export { useGearOwnership, type GearOwnershipState } from './useGearOwnership'
 
 // ---- the comparison join (JOS-338) ------------------------------------------------------
 
@@ -348,11 +250,13 @@ export interface GearCompareData {
   ready: boolean
   /** the plus-state the TABLE is simulating, so the card can admit that its item half is one */
   state: ItemUpgradeState
+  /** the Best in slot board's off hand (`tierWeights.modelOffHand`): a two-hander's Both hands row; absent on a surface with no board */
+  offHand?: OffHand
 }
 
 const BY_KEY: Kept<Map<string, GearRow>> = { last: null }
 
-export function useGearCompare(rows: readonly GearRow[], state: ItemUpgradeState): GearCompareData {
+export function useGearCompare(rows: readonly GearRow[], state: ItemUpgradeState, offHand?: OffHand): GearCompareData {
   const { inventory, ready } = usePlannerInventory()
   // Keyed on the ARRAY identity, which `useGearIndex` holds stable for the life of the window (the
   // fetch is cached), so this 6,766-entry map is built once per window and never per hover — nor
@@ -369,9 +273,10 @@ export function useGearCompare(rows: readonly GearRow[], state: ItemUpgradeState
       exportedAt: outputUpdatedMillis(inventory?.loadedAt),
       hasDump: inventory !== null,
       ready,
-      state
+      state,
+      ...(offHand === undefined ? {} : { offHand })
     }),
-    [equipped, byKey, inventory, ready, state]
+    [equipped, byKey, inventory, ready, state, offHand]
   )
 }
 
@@ -392,11 +297,6 @@ export function useOwnedOrLooted(map: GearOwnershipMap | null): { ownedOrLooted:
     }),
     [map]
   )
-}
-
-/** The one chip the era join draws on a gear row, or null when it is in-era and has nothing to say. */
-export function gearEraChip(row: GearRow): EraChipInfo | null {
-  return eraChip(row)
 }
 
 // ---- the global plus-state ------------------------------------------------------------
@@ -492,6 +392,10 @@ export interface GearClasses {
   set: (next: ClassAbbr[]) => void
   /** take the detected trio and stay pinned to it (the offer chip) */
   adopt: () => void
+  /** drop this character's own pin, so the surface follows detection again (the Pet Den's "Use detected classes") */
+  follow: () => void
+  /** the name this character's pin is written under (the alias group's primary), `'*'` with no character */
+  keptAs: string
 }
 
 /**
@@ -529,13 +433,11 @@ export function useGearClasses(): GearClasses {
  * hide every Shaman spell in the Spellbook.
  */
 export function useFollowingClasses(
-  key: 'eq.gear.classes' | 'eq.spells.classes' | 'eq.aa.classes' | 'eq.planner.classPins'
+  key: 'eq.gear.classes' | 'eq.spells.classes' | 'eq.aa.classes' | 'eq.planner.classPins' | 'eq.pets.classes'
 ): GearClasses {
-  const combo = useComboSnap()
-  const current = combo.current
   // An unresolved slot contributes nothing, so a half-known combo yields the classes it does know
   // and nothing it does not (law 1).
-  const detected = useMemo(() => (current === null ? [] : resolvedClasses(current)), [current])
+  const detected = useCurrentClasses()
   // THE PIN IS PER CHARACTER (fork ask, kaltinril 2026-09-04): a twink druid and a WAR/MNK/SHM
   // main each keep their own, keyed by name, so a character switch stops resetting the trio by
   // hand. A character with no pin of its own reads the legacy `'*'` fallback, then detection.
@@ -548,25 +450,37 @@ export function useFollowingClasses(
   // THE EXALTATIONS KEY CARRIES A MIGRATION (2026-11-27): until its first write, the browse's old
   // machine-wide pin reads as the `'*'` fallback, so it applies to every character until each one
   // picks its own (`legacyBrowseClassPins`).
-  const me = useModule<CharacterSnap>('character')?.character?.name ?? '*'
+  //
+  // KEYED BY THE ALIAS GROUP'S PRIMARY (Rulers of Kunark aliases, BRANCH_NOTES "Character aliases"): an
+  // alias is the same character. A pin an alias saved under its own name still reads (`savedName`).
+  const live = useAliasAware(useModule<CharacterSnap>('character')?.character ?? null)
+  // THE SAME OBJECT WHILE THE NAMES STAY THE SAME: every character snapshot (a zone, a /loc) hands a
+  // fresh copy, and `follow` keyed on a fresh `who` would hand callers a new function each time (the
+  // Pet Den memoizes its whole data object on these setters).
+  const whoKey = live === null ? '' : [live.name, live.server, live.primary ?? '', ...(live.aliases ?? [])].join('|')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is the content
+  const who = useMemo(() => live, [whoKey])
+  const me = who === null ? '*' : primaryName(who)
   const [pins, setPins] = useRemembered<GearClassPins | null>(key, (raw) =>
     readClassPins(key, raw, readLegacyBrowsePin)
   )
-  const pinned = pins === null ? null : (pins[me] ?? pins['*'] ?? null)
-
   const set = useCallback(
     (next: ClassAbbr[]) => {
-      setPins({ ...(pins ?? {}), [me]: next })
+      setPins(withClassPin(pins, me, next))
     },
     [pins, setPins, me]
   )
   // ADOPTING THE OFFER PINS, and always did: taking today's detection is accepting one answer, not
   // handing the filter back to inference forever (V2's rule, `plannerClasses.ts`).
   const adopt = useCallback(() => {
-    setPins({ ...(pins ?? {}), [me]: detected })
+    setPins(withClassPin(pins, me, detected))
   }, [pins, detected, setPins, me])
+  // FOLLOWING AGAIN is the one way back to live detection (the Pet Den's reset, 2026-12-18): the pin
+  // is removed, not set to today's trio, so a later loadout swap is read again.
+  const follow = useCallback(() => {
+    setPins(withoutClassPin(pins, who, me))
+  }, [pins, setPins, who, me])
 
-  const classes = pinned ?? detected
-  const offer = pinned !== null && detected.length > 0 && !sameClasses(pinned, detected) ? detected : null
-  return { classes, detected, following: pinned === null, offer, set, adopt }
+  const { classes, following, offer } = readClassPin(pins, who, detected)
+  return { classes, detected, following, offer, set, adopt, follow, keptAs: me }
 }

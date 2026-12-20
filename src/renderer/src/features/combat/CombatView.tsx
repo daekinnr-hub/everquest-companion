@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Box, CircularProgress, Paper, Skeleton, Stack, Typography } from '@mui/material'
 import { useCombat } from './useCombat'
 import { CombatTimeline } from './CombatTimeline'
-import { CombatHeader } from './CombatHeader'
+import { COMBAT_WIDE, CombatHeader } from './CombatHeader'
 import UpdatingBadge from './UpdatingBadge'
 import { ProcessingLog } from './ProcessingLog'
 import { SegmentBody } from './SegmentPanel'
@@ -93,9 +93,9 @@ function HydratingPanel(): React.JSX.Element {
  * shrink below its content, so no panel can dictate the grid's size (the old flex rail gave the
  * meter a 1.5x column and squeezed the other three into a strip, and an intrinsic-size track is
  * exactly how a growing panel used to push the page taller). Each cell is a `fill` panel: 100%
- * of the cell, its own internal `overflow: auto`. At md the region is `overflow: hidden` and
+ * of the cell, its own internal `overflow: auto`. At normal zoom the region is `overflow: hidden` and
  * sized by flexGrow between the header and the fixed-height combat log — so the view still has
- * NO page-level scroll (Task #56). Below md it collapses to ONE column of comfortably-tall
+ * NO page-level scroll (Task #56). Below COMBAT_WIDE it collapses to ONE column of comfortably-tall
  * panels and the region scrolls.
  */
 function DashboardGrid({
@@ -128,13 +128,19 @@ function DashboardGrid({
         flexGrow: 1,
         minHeight: 0,
         minWidth: 0,
-        overflow: { xs: 'auto', md: 'hidden' },
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-        gridTemplateRows: { xs: 'none', md: 'repeat(2, minmax(0, 1fr))' },
+        overflow: 'auto',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gridTemplateRows: 'none',
         // xs rows are a DEFINITE height on purpose: `auto` would let the meter's row list
         // size the track (an append-only panel sizing its own box is the Task #56 bug), so
         // each stacked panel gets a comfortable fixed box and scrolls inside it.
-        gridAutoRows: { xs: '320px', md: 'minmax(0, 1fr)' },
+        gridAutoRows: '320px',
+        [COMBAT_WIDE]: {
+          overflow: 'hidden',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gridTemplateRows: 'repeat(2, minmax(0, 1fr))',
+          gridAutoRows: 'minmax(0, 1fr)'
+        },
         '& > *': { minWidth: 0, minHeight: 0 }
       }}
     >
@@ -206,7 +212,9 @@ function useDashboardDrill(view: 'dash' | 'timeline'): DrillMemoryApi {
       // up (that is how you dismiss the search), so leaving the drill alone here is what keeps
       // one keypress from doing two things at once. The popover is portalled to <body>, so a
       // React-level stopPropagation in the picker could never reach this window listener.
-      if (document.querySelector('[data-testid="fight-picker"]')) return
+      // The roster popover owns it the same way (ScopeStatus closes it on Escape and marks the
+      // key handled, which covers the order where its listener ran first and the popover is gone).
+      if (ev.defaultPrevented || document.querySelector('[data-testid="fight-picker"], [data-testid="roster-popover"]')) return
       setDrill(null)
     }
     window.addEventListener('keydown', onKey)

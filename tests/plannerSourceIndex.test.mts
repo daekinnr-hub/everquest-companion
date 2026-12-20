@@ -18,7 +18,7 @@ import assert from 'node:assert/strict'
 import { buildSourceIndex, sourceItemKey } from '../src/renderer/src/features/planner/sourceIndex'
 // The pure half lives in shared/ since 2026-08-25 (main builds the gear index's drop columns from
 // it); the planner's door above still resolves, which is the point of keeping the door.
-import { dropDetails, mergeItemSources, type ItemSource } from '../src/shared/itemSources'
+import { dropDetails, mergeItemSources, witnessedItemSources, type ItemSource } from '../src/shared/itemSources'
 import mobsJson from '../src/renderer/src/data/eqlegends/mobs.json'
 import type { MobData } from '../src/shared/types'
 
@@ -105,4 +105,16 @@ test('AN ITEM PAGE THAT NAMES THE CATALOG ROW BY ITS PAGE TITLE IS THAT ROW, NOT
   const magus: ItemSource = { mob: 'reclusive ghoul magi', mobPage: 'Reclusive ghoul magus', levelText: '23', zones: ['The Estate of Unrest'] }
   const merged = mergeItemSources([magus], [{ mob: 'reclusive ghoul magus', zone: 'The Estate of Unrest' }])
   assert.deepEqual(merged, [magus])
+})
+
+test('A BACKTICK AND AN APOSTROPHE NAME ONE MOB: the catalog row and the item page merge into one row (Shard of Darkness)', () => {
+  // The catalog writes `a Di`zok Underling` (the log's backtick), Shard of Darkness's own page writes `a Di'zok Underling`.
+  const underling: ItemSource = { mob: 'a Di`zok Underling', mobPage: 'A Di`zok Underling', levelText: '43', zones: ['Chardok'] }
+  const page = [{ mob: "a Di'zok Underling", zone: 'Chardok' }]
+  assert.deepEqual(mergeItemSources([underling], page), [underling], 'one row, the catalog row whole')
+  assert.deepEqual(
+    witnessedItemSources([underling], page).map((r) => r.witness),
+    ['both'],
+    'the catalog row is witnessed by both sides'
+  )
 })

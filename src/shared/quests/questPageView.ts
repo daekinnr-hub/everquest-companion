@@ -18,6 +18,8 @@ import type {
   QuestNpcIndex,
   QuestStep
 } from './types'
+import { ITEM_SOURCE_TITLE } from './questItemTags'
+import { questRankRows } from './questSourceEra'
 
 const isVarious = (s: string): boolean => /^various$/i.test(s.trim())
 
@@ -352,15 +354,6 @@ export function questFactionsSummary(receipt: readonly QuestReceiptRow[], gates:
 
 // ---- item sources -----------------------------------------------------------------------------
 
-const GROUP_TITLE: Record<QuestItemSourceKind, string> = {
-  dropped: 'Dropped by',
-  purchased: 'Sold by',
-  crafted: 'Crafted',
-  questReward: 'Quest reward from',
-  foraged: 'Foraged',
-  groundSpawn: 'Ground spawn'
-}
-
 export interface QuestSourceGroup {
   kind: QuestItemSourceKind
   title: string
@@ -374,15 +367,13 @@ export function questItemSourceGroups(info: QuestItemInfo | undefined): QuestSou
   if (info === undefined) return []
   const out: QuestSourceGroup[] = []
   for (const kind of QUEST_ITEM_SOURCE_ORDER) {
-    const rows = info.sources.filter((s) => s.kind === kind)
+    const rows = questRankRows(info.sources.filter((s) => s.kind === kind))
     const total = Math.max(info.counts?.[kind] ?? 0, rows.length)
     if (total === 0 && !(kind === 'crafted' && info.recipe !== undefined)) continue
-    out.push({ kind, title: GROUP_TITLE[kind], rows, more: total - rows.length })
+    out.push({ kind, title: ITEM_SOURCE_TITLE[kind], rows, more: total - rows.length })
   }
   return out
 }
 
-/** What a say line copies: the game command. */
-export function questSayCommand(say: string): string {
-  return `/say ${say.trim()}`
-}
+/** What a say line copies: the game command (questSay.ts, the one builder). */
+export { questSayCommand } from './questSay'

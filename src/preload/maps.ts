@@ -26,6 +26,8 @@ export const mapsBridge = {
   /** Zone stems, ascending — across every pack, or within one when `packId` is given. */
   listMapZones: (packId?: string): Promise<ZoneShort[]> =>
     ipcRenderer.invoke(IPC.mapsListZones, packId),
+  /** Of the stems, those the game client has a zone file for; null when that cannot be told. */
+  listClientMapZones: (): Promise<ZoneShort[] | null> => ipcRenderer.invoke(IPC.mapsListClientZones),
   /** One zone's parsed map. `prefs` picks the pack PER LAYER (geometry and labels routinely
    *  come from different packs); what was actually used comes back in `data.sources`. */
   getMapData: (zone: string, prefs?: MapPackPrefs): Promise<MapGetResult> =>
@@ -41,6 +43,12 @@ export const mapsBridge = {
   getZonePorts: (): Promise<ZonePort[]> => ipcRenderer.invoke(IPC.mapsPorts),
   /** The active character's spellbook dump: its spell names and when it was written, or null. Asked fresh. */
   getSpellbook: (): Promise<SpellbookSnapshot | null> => ipcRenderer.invoke(IPC.mapsSpellbook),
+  /** The game wrote the active character's spellbook export again: ask `getSpellbook` afresh. Returns the unsubscribe. */
+  onSpellbookChanged: (cb: () => void): (() => void) => {
+    const listener = (): void => cb()
+    ipcRenderer.on(IPC.onSpellbookChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.onSpellbookChanged, listener)
+  },
   /** Every zone's stated exits, as entries (a Map does not cross IPC) — fetched once, kept. */
   getZoneGraph: (): Promise<[ZoneShort, ZoneExit[]][]> => ipcRenderer.invoke(IPC.mapsGraph),
   /** Look at the map files on disk; true when they changed and the answers above are stale. */

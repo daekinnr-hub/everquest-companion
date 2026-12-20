@@ -52,11 +52,11 @@ const MIGRATED_KEY = 'eq.factionsDontCare.migrated'
 const CELL = '[data-testid="factions-dont-care-cell"]'
 const SEARCH = 'input[data-testid="factions-search"]'
 const TOGGLE = '[data-testid="factions-dont-care-toggle"]'
-const RAISE_VIEW_KEY = 'eq.factions.raiseView'
+const RAISE_VIEW_KEY = 'eq.factions.raiseTab'
 
 /** The committed faction dump, staged as `name`'s. */
 function stageFactionDump(log: FixtureLog, name: string): void {
-  const at = join(log.installDir, `${name}_freeport-WAR-Factions.txt`)
+  const at = join(log.installDir, `${name}_${log.serverOf(name)}-WAR-Factions.txt`)
   copyFileSync(join(import.meta.dirname, '..', 'fixtures', 'Drywrought_oggok-WAR-Factions.txt'), at)
   const now = new Date()
   utimesSync(at, now, now)
@@ -124,12 +124,13 @@ async function rowId(page: Page, name: string): Promise<string | null> {
 }
 
 /** What the one opened panel on screen shows: which switch button is pressed and which sections are drawn. */
-const panelState = (page: Page, row = ''): Promise<{ pressed: string[]; sections: string[]; groups: number; kills: string | null }> =>
+const panelState = (page: Page, row = ''): Promise<{ pressed: string[]; sections: string[]; groups: number; kills: string | null; ways: boolean }> =>
   page.evaluate((id) => ({
     pressed: [...document.querySelectorAll('[data-testid^="factions-raise-"][aria-pressed="true"]')].map((b) => b.getAttribute('data-testid') ?? ''),
     sections: [...document.querySelectorAll('[data-testid^="factions-raise-section-"]')].map((b) => b.getAttribute('data-testid') ?? ''),
     groups: document.querySelectorAll('[data-testid="factions-kill-group"]').length,
-    kills: document.querySelector(`[data-testid="${id}"] [data-testid="factions-kill-count"]`)?.textContent ?? null
+    kills: document.querySelector(`[data-testid="${id}"] [data-testid="factions-kill-count"]`)?.textContent ?? null,
+    ways: document.querySelector('[data-testid="factions-raise-switch"] ~ [data-testid="factions-ways"]') !== null
   }), row)
 
 /** Heretics (touched, 90 kills on record), then Deepwater Knights: the switch, the families, the carry-over. */
@@ -140,9 +141,11 @@ async function stepWaysToRaise(page: Page): Promise<void> {
   const closed = await settle(() => panelState(page, id ?? ''), (p) => p.kills !== null, { timeoutMs: 60_000 })
   check('the closed row says how many kills raise it', /^\d+ kills?$/.test(closed.kills ?? ''), String(closed.kills))
   await page.click(`[data-testid="${id ?? ''}"]`)
-  const opened = await settle(() => panelState(page), (p) => p.sections.length > 0, { timeoutMs: 30_000 })
-  check('an opened row starts on All', opened.pressed.includes('factions-raise-all'), JSON.stringify(opened))
-  check('All draws both ways, quests first', opened.sections.join() === 'factions-raise-section-quests,factions-raise-section-kills', JSON.stringify(opened.sections))
+  const opened = await settle(() => panelState(page), (p) => p.pressed.length > 0, { timeoutMs: 30_000 })
+  check('an opened row starts on Best ways, its list right under the switch', opened.pressed.includes('factions-raise-best') && opened.ways, JSON.stringify(opened))
+  await page.click('[data-testid="factions-raise-all"]')
+  const all = await settle(() => panelState(page), (p) => p.sections.length > 1, { timeoutMs: 30_000 })
+  check('All draws both ways, quests first', all.sections.join() === 'factions-raise-section-quests,factions-raise-section-kills', JSON.stringify(all.sections))
   await page.click('[data-testid="factions-raise-kills"]')
   const kills = await settle(() => panelState(page), (p) => p.sections.join() === 'factions-raise-section-kills' && p.groups > 0, { timeoutMs: 30_000 })
   check('Kills draws only the kill families', kills.sections.join() === 'factions-raise-section-kills' && kills.groups > 0, JSON.stringify(kills))
@@ -194,6 +197,12 @@ async function openQuestLines(page: Page, name: string): Promise<{ id: string; l
   return { id, lines }
 }
 
+/** Open "More filters" (remembered) when it is shut: Favorites only lives there since the remake (owner, 2026-12-07). */
+async function openMoreFilters(page: Page): Promise<void> {
+  if ((await page.$('[data-testid="factions-more-row"]')) === null) await page.click('[data-testid="factions-more-filters"]')
+  await page.waitForSelector('[data-testid="factions-favorites-only"]', { timeout: 10_000 })
+}
+
 /** Star a quest on the Factions tab by keyboard and filter by it; the starred page, or null. */
 async function stepFavoriteOnFactions(page: Page): Promise<string | null> {
   const first = await openQuestLines(page, 'Heretics')
@@ -211,12 +220,13 @@ async function stepFavoriteOnFactions(page: Page): Promise<string | null> {
   await shoot(page, 'factions-favorite-star', '[data-testid="factions-raise-section-quests"]')
   await page.fill(SEARCH, '')
   const before = await settle(() => shownCount(page), (n) => n > 1, { timeoutMs: 15_000 })
-  await page.click('[data-testid="factions-favorites-only"] input')
+  await openMoreFilters(page)
+  await page.click('[data-testid="factions-favorites-only"]')
   const after = await settle(() => shownCount(page), (n) => n < before, { timeoutMs: 15_000 })
   check('Favorites only shrinks the table to the factions a favorite moves', after >= 1 && after < before, `${String(before)} -> ${String(after)}`)
   const only = await settle(() => questLines(page), (l) => l.length === 1, { timeoutMs: 15_000 })
   check('and the open row lists the favorite alone', only.length === 1 && only[0].page === target, JSON.stringify(only))
-  await page.click('[data-testid="factions-favorites-only"] input')
+  await page.click('[data-testid="factions-favorites-only"]')
   return target
 }
 

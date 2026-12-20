@@ -41,10 +41,14 @@ export const TABLE_SORT_KEYS = {
   guideClimbs: 'eq.leveling.guideClimbs.sort',
   guideTokens: 'eq.leveling.guideTokens.sort',
   guideHeatmap: 'eq.leveling.guideHeatmap.sort',
+  // the Leveling guide's run time per zone, "Current trio & journey" (PR #25, 2026-12-06)
+  guideJourneyTime: 'eq.leveling.guideJourneyTime.sort',
   bestSpellsCatalogue: 'eq.leveling.bestSpellsCatalogue.sort',
   itemZones: 'eq.loot.itemZones.sort',
   lootFlat: 'eq.loot.flat.sort',
   lootEngine: 'eq.loot.engine.sort',
+  // the Loot tab's Currencies section (2026-12-06)
+  lootCurrencies: 'eq.loot.currencies.sort',
   macrosGameNow: 'eq.macros.gameNow.sort',
   skyCleanup: 'eq.sky.cleanup.sort',
   skyQuestItems: 'eq.sky.questItems.sort',
@@ -58,12 +62,12 @@ export const TABLE_SORT_KEYS = {
   // the Factions tab's Kills way to raise: the families, and the mobs inside one (2026-12-04)
   factionKills: 'eq.factions.kills.sort',
   factionKillMobs: 'eq.factions.killMobs.sort',
+  factionWays: 'eq.factions.ways.sort',
   petsWorn: 'eq.pets.worn.sort',
   petsPlan: 'eq.pets.plan.sort',
   petsStorage: 'eq.pets.storage.sort',
   petsWish: 'eq.pets.wish.sort',
   petsFacts: 'eq.pets.facts.sort',
-  petsRules: 'eq.pets.rules.sort',
   // the Pets tab's Exaltations sockets (2026-12-04)
   petsExalt: 'eq.pets.exalt.sort',
   petsExaltWorn: 'eq.pets.exaltWorn.sort',
@@ -71,7 +75,13 @@ export const TABLE_SORT_KEYS = {
   // the Quests Plan page's epic keep list (2026-12-04)
   questEpicKeep: 'eq.quests.epicKeep.sort',
   // the Dungeon Crawl past runs (2026-12-04)
-  crawlRuns: 'eq.overview.crawlRuns.sort'
+  crawlRuns: 'eq.overview.crawlRuns.sort',
+  // the Chat tab's messages (2026-12-06)
+  chat: 'eq.chat.sort',
+  // the Maps tab's Voidlings list (2026-12-08)
+  mapsVoidlings: 'eq.maps.voidlings.sort',
+  // the Inventory tab (2026-12-16)
+  inventory: 'eq.inventory.sort'
 } as const
 
 /** The natural first direction: the named (text) columns ascending, everything else descending. */

@@ -7,7 +7,7 @@
 //! seller ("Runed Bolster Belt +4 send tell saying RBB"). Acronyms that fit several items or none
 //! (`KR`, `SBoZ`, `BoC`) are left out; reading one wrong prices the wrong item.
 
-use super::gaps_players::KUNARK_LAUNCH_DAY;
+use crate::epoch::kunark_live_at;
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -100,19 +100,20 @@ pub const ITEM_TIER_CAP: u32 = 10;
 /// The highest item tier from Rulers of Kunark on (+10 to +11 takes the Kunark raid item).
 pub const KUNARK_ITEM_TIER_CAP: u32 = 11;
 
-/// The item tier cap on `day` (`2026-12-08`, the line's own date as `bazaar::day_of` reads it): +10
-/// before [`KUNARK_LAUNCH_DAY`], +11 from it, the way `gaps_players::player_level_cap` reads the
-/// level cap off the line's stamp. An old log keeps reading the old way.
-pub fn item_tier_cap(day: &str) -> u32 {
-    if day < KUNARK_LAUNCH_DAY {
-        ITEM_TIER_CAP
-    } else {
+/// The item tier cap at `ts` (the line's epoch ms, read through the PC's zone): +10 before Rulers of
+/// Kunark (`epoch::KUNARK_LAUNCH_MS`, 2026-12-08 14:00 UTC, the launch downtime's start), +11 from it,
+/// the way `gaps_players::player_level_cap` reads the level cap off the line's time. An old log keeps
+/// reading the old way; a line with no readable stamp (`ts` 0) reads +10.
+pub fn item_tier_cap(ts: i64) -> u32 {
+    if kunark_live_at(ts) {
         KUNARK_ITEM_TIER_CAP
+    } else {
+        ITEM_TIER_CAP
     }
 }
 
 /// Split glued prices, tiers and counts off words, expand the shorthands, and pad separators.
-/// `tier_cap` is the item tier cap on the line's day ([`item_tier_cap`]): it decides how a glued
+/// `tier_cap` is the item tier cap at the line's time ([`item_tier_cap`]): it decides how a glued
 /// `+115k` parts.
 pub fn tokens(msg: &str, split_glued: bool, tier_cap: u32) -> Vec<Tok> {
     static GLUED_PRICE: OnceLock<Regex> = OnceLock::new();
@@ -128,9 +129,9 @@ pub fn tokens(msg: &str, split_glued: bool, tier_cap: u32) -> Vec<Tok> {
     // Two item links pasted back to back lose the space between them: "Stonemelder's BandFleeting Quiver".
     let s = if split_glued { unglued(&s) } else { s };
     // A tier runs into its price: "+43k" is +4 at 3k, since no tier passes the day's cap. Before
-    // Rulers of Kunark (a line stamped before 2026-12-08) the cap is +10, so a glued "+115k" is +1 at
-    // 15k, as it always read; from launch it is +11 at 5k (owner, 2026-11-29: the reading follows the
-    // line's date; kunark-readiness plan item 9).
+    // Rulers of Kunark (a line stamped before 2026-12-08 14:00 UTC) the cap is +10, so a glued "+115k"
+    // is +1 at 15k, as it always read; from launch it is +11 at 5k (owner, 2026-11-29: the reading
+    // follows the line's date; kunark-readiness plan item 9).
     let s = if tier_cap >= KUNARK_ITEM_TIER_CAP {
         re(&TIER_PRICE_KUNARK, r"\+(11|10|[1-9])(\d+(?:\.\d+)?k)\b").replace_all(&s, "+$1 $2")
     } else {
@@ -252,23 +253,55 @@ pub fn mark_guesses(t: &[Tok], out: &mut [super::bazaar_parse::Offer], starts: &
 mod tier_price_tests {
     use super::{item_tier_cap, tokens, ITEM_TIER_CAP, KUNARK_ITEM_TIER_CAP};
 
-    /// The day before Rulers of Kunark, and launch day itself (`KUNARK_LAUNCH_DAY`, local).
-    const DEC_7: &str = "2026-12-07";
-    const DEC_8: &str = "2026-12-08";
+    /// The last second before Rulers of Kunark and its launch instant (`epoch::KUNARK_LAUNCH_MS`,
+    /// 2026-12-08 14:00 UTC), as epoch ms.
+    const DEC_7: i64 = crate::epoch::KUNARK_LAUNCH_MS - 1_000;
+    const DEC_8: i64 = crate::epoch::KUNARK_LAUNCH_MS;
 
-    fn raws_on(day: &str, msg: &str) -> Vec<String> {
-        tokens(msg, false, item_tier_cap(day))
+    fn raws_on(ts: i64, msg: &str) -> Vec<String> {
+        tokens(msg, false, item_tier_cap(ts))
             .into_iter()
             .map(|t| t.raw)
             .collect()
     }
 
+    /// A stamp read through `zone`, the way the parser reads a line before the fold sees it.
+    fn at(zone: &str, stamp: &str) -> i64 {
+        eqlog::Clock::new(eqlog::Tz::get(zone).unwrap()).parse_eq_timestamp(stamp)
+    }
+
     #[test]
-    fn the_tier_cap_follows_the_line_date() {
-        assert_eq!(item_tier_cap("2026-11-28"), ITEM_TIER_CAP);
+    fn the_tier_cap_follows_the_line_time() {
+        let la = "America/Los_Angeles";
+        assert_eq!(
+            item_tier_cap(at(la, "Sat Nov 28 12:00:00 2026")),
+            ITEM_TIER_CAP
+        );
         assert_eq!(item_tier_cap(DEC_7), ITEM_TIER_CAP);
         assert_eq!(item_tier_cap(DEC_8), KUNARK_ITEM_TIER_CAP);
-        assert_eq!(item_tier_cap("2027-01-02"), KUNARK_ITEM_TIER_CAP);
+        assert_eq!(
+            item_tier_cap(at(la, "Sat Jan 02 12:00:00 2027")),
+            KUNARK_ITEM_TIER_CAP
+        );
+        // The same instant in two zones: 05:59:59 / 06:00 PST, 08:59:59 / 09:00 EST.
+        assert_eq!(
+            item_tier_cap(at(la, "Tue Dec 08 05:59:59 2026")),
+            ITEM_TIER_CAP
+        );
+        assert_eq!(
+            item_tier_cap(at(la, "Tue Dec 08 06:00:00 2026")),
+            KUNARK_ITEM_TIER_CAP
+        );
+        let ny = "America/New_York";
+        assert_eq!(
+            item_tier_cap(at(ny, "Tue Dec 08 08:59:59 2026")),
+            ITEM_TIER_CAP
+        );
+        assert_eq!(
+            item_tier_cap(at(ny, "Tue Dec 08 09:00:00 2026")),
+            KUNARK_ITEM_TIER_CAP
+        );
+        assert_eq!(item_tier_cap(0), ITEM_TIER_CAP);
     }
 
     #[test]
@@ -277,10 +310,7 @@ mod tier_price_tests {
         assert_eq!(raws_on(DEC_7, "Arrows +105k"), ["Arrows", "+10", "5k"]);
         // No +11 before launch: "+115k" is +1 at 15k, as it always read.
         assert_eq!(raws_on(DEC_7, "Arrows +115k"), ["Arrows", "+1", "15k"]);
-        assert_eq!(
-            raws_on("2026-10-01", "Arrows +115k"),
-            ["Arrows", "+1", "15k"]
-        );
+        assert_eq!(raws_on(0, "Arrows +115k"), ["Arrows", "+1", "15k"]);
         assert_eq!(raws_on(DEC_7, "Arrows +11k"), ["Arrows", "+1", "1k"]);
     }
 
@@ -288,7 +318,7 @@ mod tier_price_tests {
     fn a_glued_tier_and_price_part_up_to_plus_11_from_kunark() {
         assert_eq!(raws_on(DEC_8, "Arrows +43k"), ["Arrows", "+4", "3k"]);
         assert_eq!(raws_on(DEC_8, "Arrows +105k"), ["Arrows", "+10", "5k"]);
-        // Rulers of Kunark's +11 (2026-12-08): "+115k" is +11 at 5k from launch day.
+        // Rulers of Kunark's +11 (2026-12-08 14:00 UTC): "+115k" is +11 at 5k from launch.
         assert_eq!(raws_on(DEC_8, "Arrows +115k"), ["Arrows", "+11", "5k"]);
         assert_eq!(raws_on(DEC_8, "Arrows +1150k"), ["Arrows", "+11", "50k"]);
         // "+11k" is +1 at 1k: a tier needs a price after it.

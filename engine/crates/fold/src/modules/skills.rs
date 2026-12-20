@@ -4,6 +4,12 @@
 //! Two measured traps. The game can repeat the level it already stated (a capped skill printed
 //! the same line 37 times in 7 minutes), so a line is a raise only when the level differs. And a
 //! level can go down between lines, so the level kept is the newest stated, never the maximum.
+//!
+//! `best` is the maximum this module ever saw stated (owner, 2026-12-12: "it should just keep the
+//! largest and never re-read to figure it out"), kept beside `value` as lines come in. The Best in
+//! slot planner reads it for Dual Wield, Double Attack, Triple Attack and the weapon skills. State
+//! saved before the field existed reads `best` as 0 and is published as the larger of `value` and
+//! `first_value`, the most it can still tell; nothing is re-read for it.
 
 use crate::event::{Event, Key, Kind};
 use crate::EqModule;
@@ -16,6 +22,9 @@ use serde_json::{json, Value};
 pub struct SkillRow {
     pub skill: String,
     pub value: i64,
+    /// The largest level stated for the skill; 0 in state saved before it existed (see the header).
+    #[serde(default)]
+    pub best: i64,
     pub last_ts: i64,
     pub session_ups: i64,
     /// This session's first raise; absent when the session has none.
@@ -45,6 +54,7 @@ impl SkillsModule {
             self.rows.push(SkillRow {
                 skill: skill.to_string(),
                 value,
+                best: value,
                 last_ts: ts,
                 session_ups: 1,
                 session_first_ts: Some(ts),
@@ -53,6 +63,7 @@ impl SkillsModule {
             });
             return true;
         };
+        row.best = row.best.max(row.value).max(row.first_value).max(value);
         if row.value == value {
             return false;
         }
@@ -75,6 +86,17 @@ impl SkillsModule {
         }
         changed
     }
+}
+
+/// The rows as published: a `best` from state saved before the field existed is lifted to what the
+/// row itself still shows (its newest and its first level).
+fn published(rows: &[SkillRow]) -> Vec<SkillRow> {
+    rows.iter()
+        .map(|r| SkillRow {
+            best: r.best.max(r.value).max(r.first_value),
+            ..r.clone()
+        })
+        .collect()
 }
 
 impl EqModule for SkillsModule {
@@ -116,7 +138,7 @@ impl EqModule for SkillsModule {
     }
 
     fn snapshot(&self) -> Value {
-        json!({ "seq": self.seq, "state": { "rows": self.rows } })
+        json!({ "seq": self.seq, "state": { "rows": published(&self.rows) } })
     }
 }
 
@@ -153,7 +175,7 @@ mod tests {
         let m = fold(&[up(10, "Fishing", 127)]);
         assert_eq!(
             rows(&m),
-            json!([{ "skill": "Fishing", "value": 127, "lastTs": 10,
+            json!([{ "skill": "Fishing", "value": 127, "best": 127, "lastTs": 10,
                      "sessionUps": 1, "sessionFirstTs": 10, "firstValue": 127, "firstTs": 10 }])
         );
         assert_eq!(m.snapshot()["seq"], json!(10));
@@ -169,9 +191,9 @@ mod tests {
         assert_eq!(
             rows(&m),
             json!([
-                { "skill": "Fishing", "value": 128, "lastTs": 30,
+                { "skill": "Fishing", "value": 128, "best": 128, "lastTs": 30,
                   "sessionUps": 2, "sessionFirstTs": 10, "firstValue": 127, "firstTs": 10 },
-                { "skill": "Baking", "value": 4, "lastTs": 20,
+                { "skill": "Baking", "value": 4, "best": 4, "lastTs": 20,
                   "sessionUps": 1, "sessionFirstTs": 20, "firstValue": 4, "firstTs": 20 }
             ])
         );
@@ -191,8 +213,40 @@ mod tests {
         let m = fold(&[up(10, "Forage", 52), up(20, "Forage", 50)]);
         assert_eq!(
             rows(&m),
-            json!([{ "skill": "Forage", "value": 50, "lastTs": 20,
+            json!([{ "skill": "Forage", "value": 50, "best": 52, "lastTs": 20,
                      "sessionUps": 2, "sessionFirstTs": 10, "firstValue": 52, "firstTs": 10 }])
+        );
+    }
+
+    #[test]
+    fn best_keeps_the_largest_level_ever_stated() {
+        let m = fold(&[
+            up(10, "Dual Wield", 240),
+            up(20, "Dual Wield", 252),
+            up(30, "Dual Wield", 230),
+        ]);
+        let r = rows(&m);
+        assert_eq!(
+            (r[0]["value"].clone(), r[0]["best"].clone()),
+            (json!(230), json!(252))
+        );
+    }
+
+    /// State saved before `best` existed loads without a re-read: `best` reads 0 and is published
+    /// as the larger of the row's newest and first level, and the next line keeps it from there.
+    #[test]
+    fn state_saved_before_best_existed_loads_and_publishes_the_most_it_can_tell() {
+        let old = json!({ "rows": [{ "skill": "Forage", "value": 50, "lastTs": 20, "sessionUps": 0,
+                                    "firstValue": 52, "firstTs": 10 }],
+                          "seq": 20, "announce": SkillsModule::new().announce });
+        let mut m = SkillsModule::new();
+        m.restore_state(old.to_string().as_bytes())
+            .expect("old state reads");
+        assert_eq!(rows(&m)[0]["best"], json!(52));
+        m.on_event(&up(30, "Forage", 51), false);
+        assert_eq!(
+            (rows(&m)[0]["value"].clone(), rows(&m)[0]["best"].clone()),
+            (json!(51), json!(52))
         );
     }
 
@@ -201,7 +255,7 @@ mod tests {
         let mut m = fold(&[up(10, "Fishing", 127), bare("offlineGap", 500)]);
         assert_eq!(
             rows(&m),
-            json!([{ "skill": "Fishing", "value": 127, "lastTs": 10, "sessionUps": 0,
+            json!([{ "skill": "Fishing", "value": 127, "best": 127, "lastTs": 10, "sessionUps": 0,
                      "firstValue": 127, "firstTs": 10 }])
         );
         assert_eq!(m.published_seq(), Some(501));
@@ -211,7 +265,7 @@ mod tests {
         m.on_event(&up(700, "Fishing", 128), false);
         assert_eq!(
             rows(&m),
-            json!([{ "skill": "Fishing", "value": 128, "lastTs": 700,
+            json!([{ "skill": "Fishing", "value": 128, "best": 128, "lastTs": 700,
                      "sessionUps": 1, "sessionFirstTs": 700, "firstValue": 127, "firstTs": 10 }])
         );
     }

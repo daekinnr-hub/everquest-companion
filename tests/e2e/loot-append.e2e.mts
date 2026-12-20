@@ -34,7 +34,7 @@ const FIXTURE = 'e2e-deep-link.log'
 const OTHER = 'Alterna'
 const LOOT_ROW = '[data-testid="loot-row"]'
 const ITEM_NAME = '[data-testid="loot-item-name"]'
-const GROUP_SWITCH = '[data-testid="loot-group"] input'
+const EVERY_LOOT = '[data-testid="loot-group-each"]'
 const LOOT_SORT = '[data-testid="loot-sort"]'
 const WAIT_MS = 45_000
 /** A burst is this many writes of this many rows. */
@@ -390,7 +390,7 @@ async function ready(rig: Rig): Promise<boolean> {
   rig.windows.push({ name: 'xp', page: xp, bridge: 'eqOverlay' })
   await rig.main.click('[data-testid="nav-loot"]', { timeout: 15_000 })
   await rig.main.waitForSelector('[data-testid="loot-list"]', { timeout: 20_000 })
-  await rig.main.click(GROUP_SWITCH, { timeout: 15_000 })
+  await rig.main.click(EVERY_LOOT, { timeout: 15_000 })
   const flat = await settle(() => rig.main.evaluate((s) => document.querySelectorAll(s).length, LOOT_SORT), (n) => n === 0, { timeoutMs: 10_000 })
   check('the Loot tab is on the flat ledger', flat === 0)
   await lawHolds(rig, 'at rest')

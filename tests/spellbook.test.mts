@@ -16,7 +16,7 @@ import {
   spellbookRow,
   spellbookRows
 } from '../src/shared/spellbook'
-import { SPELL_MAX_RANK } from '../src/shared/spellScale'
+import { spellMaxRankNow } from '../src/shared/eraScope'
 import { spellMetricsAt } from '../src/shared/spellMetrics'
 import { spellMetricsForLevel } from '../src/shared/bestSpells'
 import { UPGRADE_CATEGORY_LABEL, UPGRADE_RATES } from '../src/shared/spellUpgrade'
@@ -52,7 +52,7 @@ test('every figure on a row is read at the row`s own stated tier', () => {
   // …and 432 is the Leveling tab's number for the same spell at the same rank, from its own reader.
   assert.equal(five.damage, spellMetricsAt({ effects: nuke.hpLines, rank: 5 }, 20)?.damage)
   // The row states the tier it was read at, so no caller can hold a figure without its tier.
-  assert.equal(spellbookRow(nuke, 99).tier, SPELL_MAX_RANK)
+  assert.equal(spellbookRow(nuke, 99).tier, spellMaxRankNow())
 })
 
 test('a DoT scales PER TICK - the Leveling tab`s number, never the total scaled on its own', () => {
@@ -275,7 +275,7 @@ test('the magnitude rate says which categories scale and which do not', () => {
 
 test('the ladder is the full eleven rungs and its base is the row', () => {
   const ladder = spellbookLadder(spell({ name: 'X', upgradeCategory: 'nuke', mana: 100 }))
-  assert.equal(ladder.length, SPELL_MAX_RANK + 1)
+  assert.equal(ladder.length, spellMaxRankNow() + 1)
   assert.equal(ladder[0].mana, 100)
 })
 
@@ -345,7 +345,7 @@ test('the real corpus prints the Leveling tab`s number at every tier wherever it
 
 test('the whole corpus reads at tier 10 without producing a NaN', () => {
   for (const s of REAL) {
-    const row = spellbookRow(s, SPELL_MAX_RANK)
+    const row = spellbookRow(s, spellMaxRankNow())
     for (const v of [row.mana, row.castSeconds, row.damage, row.heal]) {
       assert.ok(v === undefined || Number.isFinite(v), `${s.name}: ${String(v)}`)
     }
@@ -530,9 +530,9 @@ test('the Lasts column is absent for an instant and GROWS with the tier', () => 
   // stats beside it never budge.
   const buff = spell({ name: 'Long Buff', upgradeCategory: 'buff', durationMs: 660_000 })
   const base = spellbookRow(buff, 0).durationTicks
-  const top = spellbookRow(buff, SPELL_MAX_RANK).durationTicks
+  const top = spellbookRow(buff, spellMaxRankNow()).durationTicks
   assert.equal(base, 110, '11 minutes is 110 ticks')
-  assert.ok(top !== undefined && top > base, `tier ${String(SPELL_MAX_RANK)} lasts longer: ${String(top)}`)
+  assert.ok(top !== undefined && top > base, `tier ${String(spellMaxRankNow())} lasts longer: ${String(top)}`)
 })
 
 test('the real corpus states a duration on the spells that have one, and not on the rest', () => {

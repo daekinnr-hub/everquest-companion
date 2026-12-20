@@ -302,10 +302,18 @@ test('A SYNCED DRAG IS A ROUTE, NOT A FAN-OUT — and the per-kind value survive
     /function broadcastOverlayBgAlpha[\s\S]*?for \(const k of OVERLAY_KINDS\) \{[\s\S]*?send\(IPC\.onOverlayBgAlpha, prefs\)[\s\S]*?getMainWindow\(\)/
   )
   // The WRITE handler always broadcasts, including the `independent` flip that carries no number.
+  assert.match(ipc, /overlayBgAlphaSet[\s\S]*?const prefs = setOverlayBgAlpha\(patch\)[\s\S]*?announceOverlayBgAlpha\(prefs\)/)
   assert.match(
     ipc,
-    /overlayBgAlphaSet[\s\S]*?const prefs = setOverlayBgAlpha\(patch\)\s*\n\s*broadcastOverlayBgAlpha\(prefs\)/
+    /export function announceOverlayBgAlpha[^{]*\{\s*broadcastOverlayBgAlpha\(prefs\)\s*broadcastOverlayBgAlphas\(\)\s*echoOverlayConfigs\(\)/
   )
+})
+
+test('A SETTINGS IMPORT THAT WROTE TRANSPARENCY TELLS EVERY WINDOW, as the slider does (2026-12-13 app review)', () => {
+  // share.ts writes the store directly (setOverlayConfig / setOverlayBgAlpha); the IPC door that called it
+  // must then send what overlay:setBgAlpha sends, or the open overlays keep their old alpha until reopened.
+  const door = src('../src/main/ipc/share.ts')
+  assert.match(door, /applyShare\([\s\S]*?if \(result\.scalarsApplied > 0\) announceOverlayBgAlpha\(\)/)
 })
 
 test('EXACTLY ONE function decides what a window paints with, and every surface asks it', () => {

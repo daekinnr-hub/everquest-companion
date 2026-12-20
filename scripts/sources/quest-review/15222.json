@@ -9,11 +9,6 @@
       "x": 804.42,
       "y": 727.01
     },
-    "handIns": [
-      {
-        "item": "Inert Potion"
-      }
-    ],
     "steps": [
       {
         "id": "0fe92034",
@@ -109,12 +104,11 @@
             "item": "Inert Potion"
           }
         ],
-        "id": "48fefb86",
+        "id": "ddb249ff",
         "kind": "give",
         "npc": "Slansin Denvin",
         "order": 3,
-        "part": "Slansin Denvin",
-        "text": "Give the Inert Potion to Slansin Denvin",
+        "text": "Give Inert Potion to Slansin Denvin",
         "zone": "Erudin"
       }
     ]
@@ -246,8 +240,8 @@
     "wikiFix": "Add a Checklist section with the two branches under their own headings, each with a repeat note, and correct 'Slansin Devin' to 'Slansin Denvin'."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "2b60fd59d125",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f7ba0ce1ab58",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

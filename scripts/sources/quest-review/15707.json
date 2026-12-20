@@ -52,14 +52,13 @@
             "item": "Mud Crabs"
           }
         ],
-        "id": "4eb8e96a",
+        "id": "fc564bdb",
         "kind": "craft",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Full Component Mortar"
         ],
-        "text": "Combine the four items, unstacked, in the Component Mortar with the pestle to craft a Full Component Mortar"
+        "text": "Make Full Component Mortar"
       },
       {
         "factions": [
@@ -187,8 +186,8 @@
     "wikiFix": "Add a Checklist section listing the Component Mortar, two Small Mosquito Wing, Bone Chips and Mud Crabs with their sources and the pestle, then the hand-in."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "0d3410c936fe",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "a4c44d14b829",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

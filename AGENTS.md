@@ -1,14 +1,15 @@
 # AGENTS.md — EQ Legends Companion
 
-Distilled operating manual. Per-task history lives in `git log` and Linear;
-this file holds only repeatable rules and load-bearing design. Long-form war
-stories were MOVED verbatim to `docs/agents-archive.md` (JOS-252) — a cut
-that proves load-bearing is reversible in one paste — and
-`tests/agentsDoc.test.mts` enforces a 20k-word ceiling here. Distillation
-protocol: done carefully by the integrator, never delegated to a worker,
-never mechanical truncation, archive before cutting.
+Distilled operating manual. Per-task history lives in `git log`; this file
+holds only repeatable rules and load-bearing design. Long-form war stories were
+MOVED verbatim to `docs/agents-archive.md` (JOS-252, and the fork takeover on
+2026-12-15): a cut that proves load-bearing is reversible in one paste.
+Distillation protocol: never mechanical truncation, archive before cutting.
 
-**Fork:** [docs/community/RULES.md](docs/community/RULES.md) overrides this file.
+**Fork:** the fork maintains this file as its code manual (owner, 2026-12-15).
+[docs/community/RULES.md](docs/community/RULES.md) wins on branches, merges and
+trust. Dated history goes to `docs/agents-archive.md` or
+`docs/community/history/`, not here.
 
 ## What this is
 
@@ -38,299 +39,51 @@ docs/agents-archive.md.
   `config.ts effectiveEqRoot()/eqLogsDir()`.
 - Active dev character: `Primitive@freeport`. The log is LIVE and growing.
 
-## Operating model (how work happens here — this works, keep it)
+## Working rules
 
-- **Roles: Fable plans, Opus does — and that includes SUBAGENT dispatch
-  (user rule, 2026-08-03).** The main session (Fable) is the integrator /
-  designer / thinker: it diagnoses, designs, writes precise briefs,
-  dispatches parallel Opus executor agents with DISJOINT file ownership,
-  reviews their reports, runs the verification gauntlet, and commits per
-  wave. Design/planning work is Fable's own job, never delegated to Opus
-  planning agents; Opus subagents get concrete implementation briefs only
-  (read-only research subagents are fine). Executors do the work and report
-  honestly — including when the brief is WRONG: an executor overturning the
-  integrator's assumption with evidence is a feature, not insubordination
-  (it has corrected real briefing errors — docs/agents-archive.md).
-- **Work ships in WAVES.** 1–5 agents in parallel, then integrate → verify
-  (typecheck + lint + full unit suite + e2e when main/renderer changed) →
-  commit with a detailed message. Big projects (the lint campaign) are
-  partitioned into disjoint waves with per-wave regression gates and run
-  until done. The user gets a short "In flight / Settled" readout whenever
-  a turn ends with agents still running.
-- **THE BRIEF IS SIZED TO THE ASK (owner, 2026-08-13).** A cosmetic or
-  single-control change gets a NARROW brief: the one surface named, one
-  targeted e2e step, explicit permission to skip every suite the change
-  cannot touch, and a stated size expectation in the dispatch comment so an
-  overrun is visible mid-flight. The full-discipline brief — both-surface
-  parity, comment-law rewrites, full unit plus multi-spec e2e — is reserved
-  for changes that move laws or data. The law is calibration, not laxity: a
-  targeted step catches the same bug on the surface that has it. The measured
-  incident (JOS-343, 55 min / 225k tokens for a cosmetic toggle):
-  docs/agents-archive.md.
-- **THE BOARD IS IN LINEAR, AND THE OWNER STEERS IT (owner, 2026-08-05).**
-  Canonical project management is the kanban in the owner's PERSONAL Linear
-  workspace (Josh's Maker Space, team JOS — never the work workspace).
-  `scripts/linear.mts` is the CLI (auth: `.triage/linear.env`, gitignored).
-  The full loop is the `linear-board` skill (.claude/skills/linear-board) —
-  the short form: SYNC fresh before every pick (the owner reorders,
-  reprioritizes and cancels between reads; a Canceled ticket is a STOP order
-  even mid-flight), the ticket IS the brief (`linear.mts show JOS-N`; bodies
-  are self-contained build briefs), states are Todo → In Progress → Done
-  only (no Backlog), tickets are END-TO-END improvements titled
-  `Module / What the user gets`, and In Progress/Done moves carry
-  wave-and-commit comments. Only owner-accepted work becomes a ticket.
-- **DISPATCH COMMENT AFTER LAUNCH, NEVER BEFORE (owner, 2026-08-13).** Make
-  the Agent call, SEE IT SUCCEED, then move the ticket to In Progress and
-  write the "Dispatched" comment — never the reverse. Corollary: fleet
-  status is reported ONLY from evidence — a spawn result in context, a live
-  task, a worktree or branch — never from ticket comments. A "Dispatched"
-  comment found without a matching worker gets the ticket corrected (back to
-  Todo, honest note) immediately. The three same-day incidents
-  (JOS-287/296/297): docs/agents-archive.md.
-- **BRANCH INTEGRATION RULES (owner, 2026-08-05 — one merge behavior, not a
-  juggle).** Every worker commits on its OWN worktree branch, never on main.
-  Before reporting done, the worker makes the branch MERGE-READY: full checks
-  green at its tip (typecheck + lint + full unit suite + the e2e specs it
-  touched), no stray diagnostics/junctions/tsbuildinfo noise in the tree, and
-  — if main has moved under it — rebased onto current main (or explicitly
-  reports the conflict it cannot resolve). The integrator then ALWAYS
-  integrates by MERGING the worker branch (`git merge --no-ff`), one branch
-  at a time, re-verifying on merged main before push, then deletes branch +
-  worktree. Cherry-picking is reserved for salvage (a dead agent's WIP), not
-  routine integration. Conflicts the merge surfaces are resolved by the
-  integrator when small, bounced back to the worker when semantic. The
-  destination is a PR model (workers push branches, review happens on the
-  PR); these rules are that model minus the forge.
-- **Planner/integrator diagnoses against the REAL log first** (grep/sed, or a
-  throwaway `scripts/_*.mts` replay via `npx tsx` — delete after). Executors
-  get verified findings, not hypotheses. Never write to the game log.
-- **Golden-window tests are the law** (`npm test`, node:test + tsx). Any
-  "world model looks wrong" report becomes a fixture FIRST: extract the real
-  log span (`tests/fixtures/*.log` via `tests/extract-*.mjs`), hand-read it,
-  write the expected state, fix until green. Priming fixtures warm learned
-  state (classifier/overlay) the way a full replay would.
-- **FLAKES ARE TRACKED AND FIXED, regardless of who wrote the test** (owner
-  rule, 2026-08-11). A test that fails under load/live conditions and passes
-  on re-run is not noise to shrug at — it is either a fragile spec or a real
-  race, and both are work. The ledger lives HERE; every observed flake gets a
-  row (spec · signature · occurrences · disposition), integrators append on
-  sighting, and a flake at 3+ occurrences must have a fix ticket or chip —
-  "green on re-run" is a report line, never a resolution. Known rows:
-  - `sky-filters.e2e` · remount race · **RESOLVED 9816cd34 (JOS-279)**
-    (`tests/e2e/viewRemount.mts` holds the precondition); a SECOND distinct
-    cause with the guard holding · 1 sighting 2026-08-13 · watch. Both rows
-    at full length: docs/agents-archive.md.
-  - `engined tests/perf_snapshot.rs` · `perf.snapshot was refused: Unavailable
-    "the fold did not answer within 5000 ms"` from the `until` poll while the
-    engine is still loading its spell catalog on a starved CI runner · 1
-    sighting (2026-09-04, v1.16.0 tag run, two tests at once; the main-push
-    run of the same commit was green) · HARDENED same day: `until` reads that
-    one refusal as "not yet" and keeps polling to `PATIENCE`; every other
-    refusal still panics.
-  - `engined tests/combat.rs` live-meter tests · the fight closes before the
-    test's hit lands (`Drop` op where an edit was expected; segment "fight"
-    not "current"), plus one harness connect timeout · 1 sighting (2026-09-04,
-    v1.16.0 tag engine job, second attempt, three tests; same commit green on
-    the main push) · MECHANISM KNOWN: `Staged::line` stamps relative to TEST
-    START while closure is judged on the wall clock (`FALLBACK_IDLE_MS` 60 s),
-    so a runner that takes over a minute to go live has already idled the
-    fight · chip filed: anchor live stamps to go-live.
-  - `combat-dashboard.e2e` · narrow-window resize never lands, settleStable
-    settles on stale geometry · 6 sightings 2026-08-10→26, including
-    STANDALONE (the full-sweep-only pattern is broken) · fix shape diagnosed
-    (wait for bounds to differ before settling); ticket JOS-232 filed —
-    priority raised.
-  - `window-bounds.e2e` · close-time bounds write never lands under sweep
-    load ("closing the window writes down where it was left — (none)",
-    cascades into both relaunch-bounds checks) · 2 sightings (2026-08-12
-    40-spec sweep, JOS-260; 2026-08-13 sweep, JOS-279 — green standalone
-    after, both) · load-sensitive persistence-on-close, unrelated to the
-    change under test; report line.
-  - `respawn-timers.e2e` · two clock reads made the learned gap 181 s where
-    four assertions spell `3m 00s` (1 sighting) · **RESOLVED 0572c77f** —
-    both deaths stamp off ONE captured `now`; the assertions were never
-    widened. Full history: docs/agents-archive.md.
-  - MULTI-SPEC SWEEP · six specs die at once mid-click, "Target page … has
-    been closed" · 1 sighting (2026-08-13 sweep, JOS-279; six green serially
-    after, none in the next sweep) · a host/load event, not one spec's race —
-    a second sighting is a runner-concurrency ticket.
-  - `engine-boots.e2e` · the clean-shutdown claim failed once under a full
-    sweep · 1 sighting (2026-08-26, JOS-501; green standalone ×3 same day) ·
-    under concurrent launches the wait for the stdin-close exit is what loses
-    a race with the runner's teardown. Report line until a second sighting;
-    if it recurs, the suspect is the wait, not the contract.
-  - `engined/tests/combat.rs` live-meter current-kind · expected `current`,
-    got closed `fight` after process startup consumed the fixed 18 s freshness
-    margin · 1 sighting (2026-08-30, JOS-531 CI; green standalone and full
-    combat suite locally) · **RESOLVED in the JOS-531 CI follow-up** — start
-    the engine before stamping the live fixture, so startup is outside the
-    world-time precondition.
-  - `presenceWorker.test` first-tick dedup · watches the REAL machine; fails
-    while EverQuest runs with a player at the keyboard · 3 sightings
-    (2026-08-10 ×2, 2026-08-12 JOS-239 worker mid-session, green on final
-    run) · needs hermetics without weakening the once-then-heartbeat pin;
-    chip filed — satisfies the 3+ rule via the chip.
-  - `perf.e2e` heartbeat boundary · the probe asked about the WRONG window
-    (5 sightings, full-sweep only) · **RESOLVED 0523dd90 (JOS-279)** — now
-    `probeWindowMs`, plus a three-valued verdict so the naive fix's mirror
-    flake cannot appear. Full history: docs/agents-archive.md.
-- **Fixtures are COMMITTED and SCRUBBED.** `tests/fixtures/*.log` is tracked
-  (a `!tests/fixtures/*.log` negation under the blanket `*.log`), so CI's
-  `npm test` runs the FULL suite. The repo is PUBLIC, so every extractor
-  MUST route through the shared scrub `tests/fixture-scrub.mjs`
-  (`scrubKeep`) — never re-implement a drop list, never hand-copy a raw log
-  span into `fixtures/`. Scrub = DROP the line; NEVER rewrite it with a
-  placeholder (a rewritten line still parses into a fake event and would
-  pollute the golden expectation). It drops third-party chat/social: all
-  quoted speech (mob speech included — nothing parses it), `/who` output,
-  group join/leave/invite/leader lines, and social emotes. It KEEPS combat,
-  casts, buff landings/wear-offs, loot, turn-ins, zone lines, level-ups, AA,
-  charm/pet lines and system messages.
-  **CARVE-OUT: the pet-claim tell** `<Name> told you, '… Master.'` IS a tell
-  but is spoken by an NPC pet and is the strongest binding signal for a
-  summoned pet (law below), so it is kept verbatim — dropping it silently
-  unbinds every pet in every combat fixture.
-  **CARVE-OUT: the six pet-voiced SAYS** (JOS-47) — the six exact sentences
-  in `shared/logScrub.ts PET_SAY_LINES`, matched as EXACT SENTENCES, never as
-  a `/Master/` pattern (a loose pattern leaks mob flavor). Same argument as
-  the tell: an NPC's words under an NPC's name. They prove the speaker is
-  somebody's pet — NOT that it is YOURS (JOS-49). The carve-out STAYS; the
-  six still parse into `petSay`. Full argument: docs/agents-archive.md.
-  **CARVE-OUT: the `/pet who leader` answer** (JOS-52) — `<Name> says, 'My
-  leader is <anyone>.'`, EXACT shape, never a `/leader/` pattern. It was
-  SELF-GATED until **JOS-270** (owner ruling 2026-08-13): THE GATE IS GONE —
-  the line is kept whatever name it carries, on the 2026-08-05
-  group-membership reasoning (a structural fact about the fight, and both
-  names already appear uncensored in every combat line of the same slice);
-  the gate had made a live report structurally un-triageable while no
-  committed fixture ever contained the line. Gate history:
-  docs/agents-archive.md.
-  The user's OWN `/who` row (Primitive) is likewise exempt — it is the only
-  line stating the class loadout. Bystanders' NAMES survive in mechanical
-  lines (kill credit, fizzle/interrupt, third-person buff-landing emotes):
-  load-bearing, and they carry no one's words. Full argument:
-  docs/agents-archive.md.
-  **A REPORTER'S SLICE NEVER BECOMES A FIXTURE** (.gitignore `.triage/`: those
-  slices are a user's own game log and never enter git). When a defect exists
-  only in someone else's log, the window stays the OWNER's real bytes and the
-  ONE sentence his log lacks is INJECTED as a parsed event in the test —
-  quoted verbatim from the slice, cited by report id, with the mob's name
-  swapped. petClaimWindows (the `… Master.'` tell) set the precedent;
-  mobLifetapPlayer (JOS-48) is the case that needed it. Never hand-author a
-  shape no real log has printed, and say in the header which line is injected.
-- **Headless app test** (`npm run test:e2e`, playwright-core `_electron`):
-  drives the REAL app end-to-end and asserts what the user SEES — use it for
-  anything a fixture replay can't see (layout, mount/empty states,
-  hydration). `EQ_E2E=1` (src/main/e2e.ts) is the whole test mode: no window
-  ever shown, the single-instance lock skipped, userData in a temp dir before
-  electron-store loads — invisible while the user plays. Builds into
-  `out-e2e/` (ABSOLUTE `--outDir`; a relative one buries the renderer) so it
-  never races the dev watcher; DOM + screenshot land in
-  `tests/e2e/artifacts/` on failure.
-- **THE E2E INPUT IS A COMMITTED FIXTURE, AND THE HARNESS PLAYS THE LIVE HALF**
-  (JOS-29, wave E2 — docs/plans/e2e-parallel.md). `tests/e2e/logFixture.mts`
-  stages a throwaway EQ install per launch and hands it over with
-  `EQ_INSTALL_DIR` — the product knows nothing about it. Cut fixtures with
-  `npm run fixtures:e2e` (through the shared scrub, like every extractor).
-  Because the harness OWNS the copy it can PLAY: `appendAt()` writes
-  EQ-stamped lines into the tailed file and they travel the real path;
-  `tests/e2e/gameplay.mts` scripts a pull whose damage this repo STATES, so
-  assertions are EXACT. Map PACKS stay a game install (junctioned in).
-  Frozen numbers still rot for anything the fixture does not fix.
-- **WAIT FOR THE CONDITION, NEVER FOR THE CLOCK** (wave E3).
-  `tests/e2e/settle.mts` is the vocabulary: `settle(read, ok)`,
-  `settleCount`, `settleGone`, and `settleStable` — which is how an ABSENCE
-  is asserted. Two raw sleeps survive in the whole suite and both are
-  instruments rather than bets. Two measured traps: `requestAnimationFrame`
-  can be throttled to nothing in a never-composited window (`nextFrames`
-  races a timer), and `hoverAt` must clip against every CLIPPING ANCESTOR
-  and verify with `elementFromPoint` — that was the leveling red, for weeks.
-- **Frozen numbers rot**: the live log grows, so full-log assertions must be
-  identities (`earned == allocated + unspent`), monotonic floors, or
-  anchor-independent invariants — never `== <today's count>`.
-  **AND A RATIO ROTS TOO, IF ITS DENOMINATOR IS THE OWNER'S PLAY** (JOS-234):
-  the kill/exp join's `joined / credited kills > 0.9` went deterministically
-  red when the character hit the level cap — a grey kill prints no experience
-  line to join. Before freezing a rate, ask which side the code controls and
-  CONDITION the denominator on the code's own precondition; then say it again
-  over the most RECENT slice, or old rows dilute a fresh regression.
-  tests/progressionKillJoin.test.mts carries the worked example; full story:
-  docs/agents-archive.md.
-- **Regression gates**: model refactors prove untouched dimensions
-  byte-identical (taxonomy added categories; total damage stayed exact).
-  Run baseline before changing, diff after.
-- **Concurrent agents**: disjoint file ownership; re-read shared files
-  (index.ts, ipc.ts, types.ts, preload, App.tsx) immediately before each
-  surgical edit. errors.log noise from mid-edit HMR is normal — judge by
-  final typecheck/tests and check timestamps before blaming current code.
-- **PATH-SCOPED COMMITS (integrator law, learned the hard way 2026-08-03).**
-  While waves overlap, the integrator stages EXPLICIT file lists from the
-  finished agent's report — never `git add <dir>` and never
-  `git add tests/fixtures` (broad adds swept in-flight files three times in
-  one day). After any commit touching shared hot files, sanity-check that
-  HEAD is self-consistent; a follow-up commit says "completes <sha>" when it
-  repairs one of these.
-- **Mid-flight course changes go BY MESSAGE to the owning agent** — never by
-  dispatching a second agent into owned files, and never by the integrator
-  editing them. An agent that stops "to wait" for its own e2e run is
-  STOPPED — a message resumes it; don't ping-pong twice, finish its
-  integration yourself from `git status` + its interim report. Stories:
-  docs/agents-archive.md.
-- **Wave choreography, distilled 2026-08-05 (25-wave session; commit
-  specifics: docs/agents-archive.md):**
-  - A file carrying TWO waves' hunks lands with the LATER wave's commit +
-    a "completes <sha>" note. Never `git add -p` a shared hot file into
-    halves.
-  - `git status --porcelain | grep '^[MADR] '` BEFORE every commit — the
-    index is shared and a sibling's staged deletion WILL ride your commit.
-  - **e2e runs PARALLEL and from a worktree** (wave E1,
-    docs/plans/e2e-parallel.md). The isolation unit is ONE LAUNCH — a
-    `mkdtempSync` userData dir per `launchApp()`, artifacts under
-    `artifacts/<runId>/<spec>/` — so the old single-flight law is retired.
-    The runner discovers `*.e2e.mts`, takes a name filter, caps each spec
-    at 5 min, writes `artifacts/<runId>/summary.json`; `--serial` remains
-    for debugging. `node_modules` is resolved, not joined, so a worktree
-    with no install runs the suite. Measured runs: docs/agents-archive.md.
-  - **The awaiting-sample law generalizes**: no file format, log
-    annotation, or era claim ships from imagination — outputs kinds refuse
-    typed until a real fixture graduates them; Double Bow Shot waits for a
-    bow log; era waited for zones. "Structurally covered" ≠ verified —
-    say which.
-- **Feedback triage loop** (proven 2026-08-05, three same-day turnarounds):
-  report → integrator diagnoses against the REAL log/slice FIRST (a slice
-  may prove more than the prose) → wave → stamp `triaged` with an honest
-  note via `triage-feedback set`. Stories: docs/agents-archive.md.
-- **Product lens (owner, 2026-08-05): deepen existing surfaces by
-  default; net-new surface area gets the suspicion test — fits the
-  real-time companion vision? achievable live from the log? or
-  performative? (Faction tracking parked by exactly this test; the
-  outputs ENGINE shipped surface-free instead.)
-- **During parallel waves, red is ambient; final reports are the truth.**
-  Executors report other agents' failures SEPARATELY from their own. eslint's
-  cache lies after cross-agent deletes (errors past a file's length mean
-  `rm -rf node_modules/.cache/eslint`, not code); a throwaway
-  `scripts/_*.mts` left behind breaks `typecheck:node` for everyone — delete
-  before reporting.
-- **Plans go stale while agents fly.** Line ranges, counts and tables in a
-  design doc describe planning time — executors re-derive them fresh and
-  treat every measured claim as re-checkable (~20 briefing errors overturned
-  by executor measurement, zero wrongly). Reward the overturn, then encode
-  what it taught.
-- **KEEP THE TREE BUILDABLE (user rule, 2026-08-03): the dev app must not
-  stay down.** Transient seconds-long HMR breakage is fine; MINUTES is not.
-  Concretely: create any file you import (even an empty stub) BEFORE writing
-  the import — a scrape/codegen that produces a data file gets a stub first
-  and overwrites it when done; sequence multi-file changes so `npm run dev`
-  keeps compiling between edits; if you must break main's build, fix it in
-  your very next edit, not at wave end.
-- Commits: integrator commits per wave, detailed messages,
-  `Co-Authored-By: Claude`. Keep `npm run dev` (watch) running — main edits
-  auto-relaunch, renderer edits HMR.
+How work is organized here (branches, worktrees, merges, gates, commits, the known flakes) is the
+fork's: [docs/community/RULES.md](docs/community/RULES.md) and
+[docs/community/agent/WORKFLOW.md](docs/community/agent/WORKFLOW.md). The original author's
+operating model (Linear board, waves, roles, the flake ledger) is in docs/agents-archive.md,
+"Moved from AGENTS.md 2026-12-15". The rules from it that still hold:
 
-- A native .node binding resolves its DLL imports from ITS OWN directory before
-  System32 (measured via process.report sharedObjects, JOS-274) - app-local CRT
-  placement goes beside the binding, never on PATH (PATH loses to System32 and
-  mixes runtime generations).
+- **Diagnose against the REAL log first** (grep, or a throwaway `scripts/_*.mts` replay via
+  `npx tsx`, deleted before reporting: a leftover one breaks `typecheck:node`). Never write to
+  the game log.
+- **Golden-window tests are the law** (`npm test`, node:test + tsx). A "world model looks wrong"
+  report becomes a fixture FIRST: cut the real log span (`tests/fixtures/*.log` via
+  `tests/extract-*.mjs`), hand-read it, write the expected state, fix until green.
+- **Fixtures are COMMITTED and SCRUBBED.** Every extractor goes through `tests/fixture-scrub.mjs`
+  (`scrubKeep`); the scrub DROPS a line, never rewrites it to a placeholder (a rewritten line
+  still parses into a fake event). Carve-outs kept verbatim: the pet-claim tell (`... Master.'`),
+  the six pet-voiced says (`shared/logScrub.ts PET_SAY_LINES`, exact sentences, never a pattern),
+  the `/pet who leader` answer (exact shape), and the user's own `/who` row. A player's log
+  slice never becomes a fixture: the window stays the owner's bytes and the one missing sentence
+  is injected as a parsed event in the test, quoted verbatim, and the header says so.
+- **Headless app test** (`npm run test:e2e`): `EQ_E2E=1` (src/main/e2e.ts) is the whole test
+  mode (no window shown, no single-instance lock, temp userData). Its input is a committed
+  fixture staged by `tests/e2e/logFixture.mts`, and `appendAt()` plays the live half. How to run
+  it: WORKFLOW.md.
+- **WAIT FOR THE CONDITION, NEVER FOR THE CLOCK** (`tests/e2e/settle.mts`: `settle`,
+  `settleCount`, `settleGone`, and `settleStable` for an absence). `requestAnimationFrame` can be
+  throttled to nothing in a never-composited window; `hoverAt` clips against every clipping
+  ancestor and checks with `elementFromPoint`.
+- **Frozen numbers rot**: full-log assertions are identities, floors or anchor-independent
+  invariants, never `== <today's count>`. A ratio rots too when its denominator is the owner's
+  play: condition it on the code's own precondition (JOS-234: at the level cap a grey kill
+  prints no experience line).
+- **Regression gates**: a model refactor proves untouched dimensions byte-identical. Run the
+  baseline before changing, diff after.
+- **The awaiting-sample law**: no file format, log line shape or era claim ships from
+  imagination. An outputs kind refuses typed until a real fixture graduates it
+  (`src/shared/outputs/kinds.ts`). "Structurally covered" is not "verified": say which.
+- **Plans go stale while agents fly**: line ranges, counts and tables in a plan describe
+  planning time. Re-derive them; every measured claim is re-checkable.
+- **Keep the tree buildable**: create any file you import (even an empty stub) before writing
+  the import, and keep `npm run dev` compiling between edits.
+- A native .node binding resolves its DLL imports from ITS OWN directory before System32
+  (measured via process.report sharedObjects, JOS-274): app-local CRT placement goes beside the
+  binding, never on PATH.
 
 ## Toolchain gotchas
 
@@ -423,7 +176,8 @@ docs/agents-archive.md.
 
 ## Linting (ESLint 9 flat config + the ratchet)
 
-`npm run lint` gates CI in BOTH build.yml jobs, right after typecheck. Full
+`npm run lint` gates the release workflow (`community-release.yml`, its
+"Typecheck and lint" job), right after typecheck. Full
 rationale lives in the header of `eslint.config.mjs` — read it before touching a
 threshold. The short version:
 
@@ -974,36 +728,11 @@ alwaysOnTop, click-through pin).
    state; unwatch is the only way a row leaves); the mob hover card is
    IN-APP ONLY. Full rounds history: docs/agents-archive.md.
 
-## The fold checkpoint, and why there isn't one (JOS-208, removed by JOS-230)
+## The fold checkpoint
 
-For two days the app could restore its world model from a binary checkpoint
-(JOS-208); the owner removed it anyway (JOS-230): the cold-read stall it
-targeted did not survive its own instrumentation, and it taxed every fold
-change with schema/goldens/census ceremony. WHAT SURVIVED, because it is the
-app's and not the feature's: `tests/foldDeterminism.test.mts` (**a
-historical replay reads no wall clock**), the engine's `st.hydrating` gate
-(`tests/combatReplayClock.test.mts`), and
-`MessageOverlayMiner.lastObservedTs` (a published snapshot's `updatedAt` is
-the LOG's clock). Both product fixes were found by folding the same bytes
-twice and diffing — reach for that again. If a startup-cost ticket comes
-back: measure first, and read `git log 5038f6f0..1c3e584f`. Full
-post-mortem: docs/agents-archive.md.
-
-**A FOLD MUST NEVER BE SEEDED WITH WHAT IT IS ABOUT TO RE-DERIVE, AND THE ONLY
-HONEST WAY TO KNOW IS TO FILE EVERY COUNT UNDER ITS SOURCE** (JOS-231). The
-message overlay re-mines the whole log every launch; seeding it from its own
-persisted served view double-counted every cold launch. `MessageOverlayMiner`
-keeps ONE BUCKET PER SOURCE (`BASELINE_SOURCE` for the committed baseline),
-`beginSource(key)` DISCARDS a bucket before its log is folded again,
-`build()` sums the buckets — a re-fold REPLACES its source's contribution;
-idempotence is structural. The persisted file is v2, a REGISTER with no
-verdicts (a stored verdict is a second opinion waiting to disagree with the
-derived one). The fix deliberately KEEPS the persisted seed (a bucket for a
-character you are not folding is knowledge nothing can re-derive, and
-`effectiveSpellDb` derives parser corrections from the seed BEFORE the
-fold). `tests/messageOverlayIdempotence.test.mts` pins it all, with a
-tripwire that re-creates the old shape and watches the counts double. Full
-story: docs/agents-archive.md.
+The original's TS fold checkpoint (JOS-208, removed by JOS-230) and the fold-seeding law
+(JOS-231) are in docs/agents-archive.md; the engine's checkpoint (P0/P1 on trunk, P2 being
+wired) is [docs/community/plans/2026-12-05-engine-checkpoint.md](docs/community/plans/2026-12-05-engine-checkpoint.md).
 
 ## Log-format quick reference (all validated against the real log)
 
@@ -1370,6 +1099,38 @@ the full per-lane evidence lives in docs/agents-archive.md.
   `no amount`: one plain phrase, single-sourced from `UNSTATED_AMOUNT`
   (healRows.ts) so the panel/overlay/hover cannot drift, said ONCE per row;
   the long form stays in the hover title, never a caption.
+- **NOTHING IS HIDDEN WITHOUT A WAY BACK (owner, 2026-12-15, standing).** His
+  words: "we need to make sure nothing is ever hidden if we don't have a filter
+  to bring it back" (the Gear tab dropped Blessed Guardian and Champion Arrows
+  for his Cazic Thule character by a deity rule with nothing on screen). Any
+  rule that takes rows, items or cards off a list the player sees (deity,
+  class, era, junk, owned, done, collected, trivial, a removal flag)
+  needs, together: (1) a VISIBLE CONTROL that shows the rule is on and its
+  value ("Deity: Cazic Thule", "Era: all") and switches it off,
+  stored like the tab's other filters; (2) the list SAYING HOW MANY IT HIDES,
+  "N hidden: <reason> · Show", through the one shared line
+  (`components/HiddenByFiltersNote.tsx`, `reason` + `onShow`; nothing at 0),
+  and the empty-list sentence naming it when it is why the list is empty;
+  (3) the tab's "Clear filters" (`lib/ClearFilters.tsx`) putting it back to
+  its default with the rest. A default may be ON, never invisible. Not
+  covered: what the player typed or picked and can see (search, a chip with
+  its value), dedup and data hygiene, and data the owner ruled out of the
+  game (spells "not available to players", removed voidlings, and items a
+  newer one REPLACED: owner, 2026-12-15, "we don't need a filter and we never
+  want to see replaced items"; a replaced item the player holds still shows
+  where it is worn or held, tagged "replaced by X", never as an offer); say so
+  where such a removal is made. The audit of every list and what is still open:
+  `docs/community/audits/2026-12-15-silent-hides.md`.
+- **WHICH CONTROL (owner, 2026-12-16: "we need to conform, some pages have
+  buttons for filters, some have toggles, etc").** What narrows or widens a LIST,
+  or is an on/off extra on it (merge versions, show done), is a pressable chip,
+  `components/FilterChip.tsx`, filled when on, up with the tab's other filters
+  and over everything on the tab it names. One of several views or groupings is a
+  joined toggle group (`components/ViewToggle.tsx`) or a select. A Switch is only
+  for a SETTING that takes effect and stays (Preferences, overlays, an alert, what
+  the engine tracks); a checkbox picks rows or is a field of a form. An action is
+  an outlined button. `tests/filterChip.test.mts` lists every file that draws a
+  Switch with its reason; a new one joins the list or is a chip.
 - **State, never process**: no methodology captions, no script references,
   no how-it-works panels. Chips convey state (db/observed, permanent,
   inferred, casting…, ~ambiguous).
@@ -1487,59 +1248,27 @@ the full per-lane evidence lives in docs/agents-archive.md.
 
 ## Shipping
 
-- CI (`.github/workflows/build.yml`) runs `npm test` — the FULL
-  golden-window suite (fixtures are committed; only full-log tests skip
-  there). **Publish on tags ONLY** (reworked 2026-08-03; the per-push
-  prerelease spam is gone): push to main → typecheck/test/build, installer
-  as CI artifact, nothing published; tag `v*` → the one publish path, with
-  the version STAMPED FROM THE TAG in CI (package.json never carries it).
-  Release process: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-- **A TAG MAY NOT SHIP WITHOUT RELEASE NOTES** (JOS-73).
-  `src/shared/releaseNotes.ts` is committed source read by the What's-new
-  panel, so a missing entry is not a crash, it is SILENCE. The tag job runs
-  `scripts/check-release-notes.mjs`, which refuses a tag with no entry
-  (same shape check as `tests/releaseNotes.test.mts`). Write the entry
-  BEFORE tagging. **WHO WRITES IT: THE INTEGRATOR, AT RELEASE CUT (owner
-  rule 2026-08-10).** Notes are a release-driven activity; worker branches
-  never touch `releaseNotes.ts` — the integrator drafts the whole entry from
-  the release's merged tickets when the tag is cut. Full story:
-  docs/agents-archive.md. **A NOTE IS SHORT (owner, 2026-09-03):** at most
-  three sentences — what the player sees now, optionally why it was wrong,
-  optionally what changed in a clause; a second visible thing is a second
-  bullet. The shape rules live in the file header and
-  `tests/releaseNotes.test.mts` enforces the ceiling.
-- **RELEASE CADENCE: tag only when the user asks, or at a clearly STABLE
-  point** — features verified end-to-end, the gauntlet green, no waves in
-  flight. Commits land on main continuously; a tag is a deliberate act,
-  never an automatic one and never mid-wave. When in doubt, don't tag —
-  the next stable point is never far.
-- **main.yml BRIDGE (do not remove)**: every install to date polls the
-  'main' channel feed, and a stable release natively writes only latest.yml,
-  so the tag job uploads a copy as main.yml on the same release — old
-  main-channel installs step up to stables instead of stalling forever.
-  Azure Trusted Signing wiring is inert until 6 `AZURE_*` repo secrets
-  exist (account `jmoyers-eqtools`, deliberately not renamed).
+- **Fork:** releases are built and published by `.github/workflows/community-release.yml` on a
+  `community-<version>` tag. When and how, the release notes (`src/shared/communityReleaseNotes.ts`
+  is generated from the notes commit), the test install, signing and the unsigned updater's trust:
+  [docs/community/RELEASING.md](docs/community/RELEASING.md). The original's release path
+  (build.yml, removed 2026-12-15, in git history at f2dc011d0; tag cadence; the main.yml bridge)
+  is in docs/agents-archive.md.
 - **`npm ci` DOES NOT INSTALL ELECTRON'S BINARY ANY MORE.** `.npmrc` sets
   `ignore-scripts=true` (no dependency's install hook executes — the npm
   compromise vector), so after any `npm ci` / `npm install` you MUST run
   `npm run deps:electron` or dev/dist fails. Electron is the ONE package
-  needing its hook; both CI jobs run it as an explicit step. Explicit
+  needing its hook; the release workflow's unit and release jobs run it as
+  an explicit step. Explicit
   `npm run <x>` is unaffected; only lifecycle hooks are.
-- **build.yml is TWO JOBS and that is a security boundary**: `build` (non-tag
-  refs, `contents: read`) and `release` (tag refs, `contents: write`). Token
-  permissions are per-job and static, so one job covering both paths had to
-  hold write on every push to main. Keep the two preludes in sync; never
-  merge them back into one job. All `uses:` are pinned to commit SHAs (a
-  `@v4` tag is mutable) — re-resolve with
-  `gh api repos/<o>/<a>/git/ref/tags/<t> --jq .object.sha` when bumping.
-  Tagged releases also publish `SHA256SUMS.txt` alongside the installer.
-- **Unsigned build ⇒ the GitHub account IS the trust root.** electron-updater
-  verifies the sha512 from the feed (so a tampered *download* fails), but with
-  no Authenticode publisher it cannot verify *who* built the release. Anyone
-  who can publish a release here can ship a silent, per-user, no-UAC update to
-  every install. Azure signing closes this (`verifyUpdateCodeSignature` turns
-  on for signed Windows builds); until then, tag/release access is the control.
-  See `.github/SECURITY.md`, which states this plainly to users.
+- **Least privilege in community-release.yml**: `permissions: {}` at the
+  top, and only the `release` job holds `contents: write` (used by `gh` to
+  publish); the check jobs and `verify` are read-only. Token permissions are
+  per-job and static, so never fold the checks into the release job. All
+  `uses:` are pinned to commit SHAs (a `@v4` tag is mutable) — re-resolve
+  with `gh api repos/<o>/<a>/git/ref/tags/<t> --jq .object.sha` when
+  bumping. Releases also publish `SHA256SUMS.txt` alongside the installer.
+
 ### Installer architecture
 
 - Build chain: `npm run dist` = `electron-vite build` → electron-builder
@@ -1585,20 +1314,15 @@ the full per-lane evidence lives in docs/agents-archive.md.
 - **Uninstall asks before discarding user data.** `deleteAppDataOnUninstall`
   stays `false`; the ONLY deletion path is `customUnInstall` in
   `build/installer.nsh`, which prompts "Keep your settings and history?"
-  (Yes = default = keep) and only on No does `RMDir /r "$APPDATA\everquest-companion"`.
+  (Yes = default = keep) and only on No does
+  `RMDir /r "$APPDATA\everquest-companion-test"` (the fork's package name).
   A `/S` uninstall NEVER prompts and ALWAYS preserves — that is the contract the
   sandbox harness and every scripted uninstall rely on. It must never widen to
-  `%APPDATA%\eq-tools` (the pre-rename backup the one-time seed reads) or
+  `%APPDATA%\everquest-companion` (the original app), `%APPDATA%\eq-tools` (the pre-rename backup the one-time seed reads) or
   `%APPDATA%\everquest-companion-dev` (the running dev app). Gotcha: `${Silent}`
   is USELESS for that test — oneClick's `un.onInit` calls `SetSilent silent`
   after its own confirm dialog, so the section always sees silent; detect the real
   `/S` from `${GetParameters}`/`${GetOptions}` instead.
-- Exe branding: `signAndEditExecutable:true` needs the winCodeSign cache —
-  run `scripts/seed-wincodesign.ps1` once per machine. Icon via `gen:icon`.
-- Publish: `publish: github jmoyers/everquest-companion`; installer +
-  `.blockmap` + `latest*.yml` feeds under `release/<version>/`. Unsigned for
-  now (SmartScreen "More info → Run anyway" in README); Azure signing turns
-  on via repo secrets only — CI args are already conditional.
 - Auto-update: electron-updater in `src/main/updater.ts` — channel from
   store; check at +10s then 30min; toast → quitAndInstall; dev-guarded on
   `app.isPackaged` EXCEPT channel IPC (settings UI needs it in dev).
@@ -1607,17 +1331,13 @@ the full per-lane evidence lives in docs/agents-archive.md.
   bundle; EQ dir resolves via env → registry → drive-sweep with the
   Settings-gear override; zero logs anywhere → quiet empty state, never an
   error. Full detail: docs/agents-archive.md.
-- **DISCOVERY SPAWNS NOTHING, AND THAT IS AN AV DECISION AS MUCH AS A SPEED ONE
-  (JOS-184).** `src/main/log/discovery.ts` used to shell out (eight `reg.exe`
-  queries + `wmic`); both reads now go in-process through `native-reg`
-  (~150 ms of blocked main thread → ~6 ms, and no AV heuristic signature).
-  Two invariants pinned by `tests/eqDiscovery.test.mts`: `eqInstallPathValue`
-  reproduces the OLD command's contract exactly, and `fixedDrives` reads
-  `HKLM\SYSTEM\MountedDevices` (mapped NETWORK drives are never there — the
-  property that keeps the offline-share hang fixed). `native-reg` ships its
-  N-API prebuild INSIDE the tarball; it is `require`d LAZILY and its failure
-  swallowed — a bad `.node` must cost one of three discovery paths, not the
-  launch. Full story: docs/agents-archive.md.
+- **Discovery spawns nothing** (JOS-184): the registry and drive reads go in-process through koffi
+  (`src/main/log/winRegistry.ts`; `native-reg` until 2026-11-27), never `reg.exe` or `wmic`, which
+  AV heuristics score on. `fixedDrives` skips offline mapped drives; `tests/eqDiscovery.test.mts`
+  pins it.
+- The original's exe-branding seed (winCodeSign), its GitHub publish target and its three-tier
+  installer self-test (Windows Sandbox, Docker): docs/agents-archive.md. The fork tries each
+  release on a test install (docs/community/RELEASING.md step 6).
 
 ### Product identity + channel isolation (Task #58)
 
@@ -1695,48 +1415,8 @@ the full per-lane evidence lives in docs/agents-archive.md.
   drives the pure runner + the file half with authored fixtures of the real
   historical shapes (no Electron, never skips).
 
-### Installer testing strategy (three tiers)
+### Overlay windows
 
-1. **Local self-test** (any dev machine, no elevation): Setup exe `/S` →
-   assert files/shortcut/branding; launch (the installed app has its OWN
-   userData + lock, so it opens BESIDE a running dev app — that's the PASS);
-   `Uninstall*.exe /S` → assert cleanup, appData preserved. Cheap smoke for
-   every dist build.
-2. **Windows Sandbox** — the REAL clean-machine test: disposable pristine VM,
-   maps `release/` read-only + a results folder; LogonCommand silently
-   installs, verifies files/shortcut/ARP registration/process-start AND the
-   fresh-machine experience (no EQ installed → the zero-logs empty state),
-   uninstalls, asserts files AND the uninstall key are gone, writes
-   PASS/FAIL. 19 checks; `arp-*` names each ARP field individually.
-   **Invoke via `scripts/sandbox/run-installer-test.ps1`** (never the raw
-   .wsb) — it owns the whole lifecycle (one VM machine-wide, current Setup
-   exe required, VM parked off the primary monitor, exits 0/1); the harness
-   invariants (ASCII-only for the guest's ANSI PS 5.1, verdict from a
-   `finally`, POLL after uninstall) are stated in the script. Requires the
-   `Containers-DisposableClientVM` feature. Full detail:
-   docs/agents-archive.md.
-3. **Docker servercore** (`scripts/docker/`) — headless file-level fallback:
-   silent install + file/ARP-registry verification only; throws on first
-   failure. Use when Sandbox isn't available.
-
-Always test the CURRENT `npm run dist` output, not a stale release/ exe — a
-clean-machine pass on an old build proves nothing about today's first-run
-provisioning.
-
-### Post-release feedback smoke test (`npm run smoke:release`)
-
-ON-DEMAND ONLY — not in CI, not in `npm test`, not in `test:e2e`. Run once
-after a release publishes: a sandbox DOWNLOADS the published installer
-(verified against `SHA256SUMS.txt`), plants a mocked EQ log, launches the
-installed app with `EQ_SMOKE_FEEDBACK=<nonce>`, and
-`src/main/smokeFeedback.ts` files ONE real bug report through the ordinary
-`submitFeedback` path (NO endpoint override, refused under `EQ_E2E`). The
-host half reads the LIVE backlog and asserts the row, the slice upgrading
-to `present`, and — the point — that the slice CONTAINS the run's nonce and
-does NOT contain `CHAT_MARKER`: the scrub proof, measured on the bytes that
-made the round trip. A `closed` answer is its OWN verdict (kill switch on,
-plumbing proven). Reuses the tier-2 lifecycle via
-`scripts/sandbox/sandbox-lifecycle.ps1`.
 - Overlay: Electron suffices for windowed/borderless EQ; exclusive
   fullscreen cannot be overlaid by anything (native-helper escape hatch:
   feed it the same snapshot IPC) — but the live client HAS no exclusive
@@ -1880,152 +1560,3 @@ plumbing proven). Reuses the tier-2 lifecycle via
   and an explicit `safeMode:'on'` still wins for the Wine user who wants it
   (the card WARNS there rather than explaining). The access violation is
   unidentified: this is a workaround to re-measure when Wine or Electron moves.
-
-## Cloud (feedback backend + future web) — state as of 2026-08-04
-
-- **AWS**: dedicated sub-account `eqcompanion` **001634075447** (org
-  management = `jmoyers` 383185690517), region **us-east-1**. CLI: profile
-  `eqc` assumes `OrganizationAccountAccessRole` via source profile
-  `windows-desktop-eqc` (owner-managed key). Terraform + AWS CLI installed
-  via winget. Full detail: docs/agents-archive.md.
-- **Terraform**: root `infra/`, state in s3 bucket
-  `eqcompanion-tf-state-dae027bf` (versioned, BPA) + lock table
-  `eqcompanion-tf-lock`. Deploys run from this machine with
-  `AWS_PROFILE=eqc`; CI only fmt/validate/bundle. **Standing authorization
-  (owner, 2026-08-05): NON-DESTRUCTIVE applies and migrations — additive
-  DDL, copy-first backfills with count verification, Lambda updates — may
-  be run by the agent directly. Anything that drops, overwrites, or loses
-  data (including "empty" shells until counts are VERIFIED) still gets
-  explicit owner approval first.** The 30-resource stack applied 2026-08-04.
-- **Store is Aurora DSQL** (owner: "I hate dynamodb"), not DynamoDB:
-  schema in `infra/schema.sql`, applied by `triage-feedback migrate`
-  (never yet run against a live cluster — it stops on and prints a bad
-  statement). Ingest connects as a DB role holding **INSERT ON report and
-  nothing else**; IAM tokens, zero passwords. DSQL laws: no FKs/triggers/
-  PLpgSQL, fixed Repeatable Read + OCC (retry only SQLSTATE 40001),
-  3,000-row txn cap (bounds every sweep), one DDL per txn,
-  `CREATE INDEX ASYNC`, jsonb young + unindexable (we use text).
-- **F2: DEPLOYED AND LIVE (2026-08-04)** — submit/idempotency/oversize
-  live-verified, kill switch OPEN, constants in net.ts. Two DSQL live
-  findings encoded: grants on the system-owned `public` schema are
-  unsupported, and `statement_timeout` cannot be SET (client-side
-  query_timeout only; db.ts). Verification detail + the SNS confirmation:
-  docs/agents-archive.md.
-- **ANALYTICS COHORT SPLIT — LIVE (2026-08-05, waves R+S, run under the
-  standing authorization).** The migration ran COPY-FIRST per owner ruling
-  (staging tables, row-count AND sum(n) verification, swap via DSQL's
-  documented `RENAME TO`; nothing dropped until its verified copy existed).
-  Runbook: infra/README.md "THE COHORT MIGRATION". **A ROTATED analyticsId
-  arrives unmarked — re-run `analytics owner-add`**; cohort mechanics live
-  in the USER/OWNER SPLIT bullet below.
-- **ANALYTICS OPERATIONS (how usage questions get answered):**
-  - Daily/adoption truth: `triage-feedback analytics digest --days N
-    --profile eqc` (user cohort by default; `--cohort all` prints both,
-    NEVER summed). Series history STARTS 2026-08-04 — there is no earlier
-    data and never will be.
-  - Live concurrency: CloudWatch `EQCompanion/Telemetry` `Heartbeats`,
-    `Channel=prod`, **Sum over 600s** ≈ concurrent sessions. **THE PERIOD
-    IS THE CLIENT'S HEARTBEAT CADENCE, NOT A CHOICE** (JOS-269 took it
-    5 min → 10 min). `liveSessions.ts BUCKET_MS` is the same number and the
-    two move together or the readout silently lies.
-  - Install truth is `analytics_install`; GitHub `download_count` is NOT
-    installs (the auto-updater dominates it). DAU can slightly exceed
-    installs across UTC day boundaries — artifact, not phantom users.
-  - The kill switch is cached in warm Lambdas for 60s — a 503 right after
-    `analytics open` is the cache, not a failure.
-  - **THE PULSE'S LIVE HALF IS A CLOUDWATCH READ, NOT A COUNTER** (JOS-39):
-    `liveSessions.ts` reads `Heartbeats` directly, merged at the two
-    presentation edges — never inside `buildAnalytics`, which stays pure.
-    The average age is labelled `est.`, can only under-claim, and is NULL —
-    never 0 — when nobody is alive.
-  - **`upgrades` IS DERIVED SERVER-SIDE**, once per version change;
-    downgrades count; disjoint from `newInstalls`. Pre-marking counter rows
-    carry no id and stay in the user cohort forever — read old days with
-    that in mind.
-- **Local dev story**: `scripts/dev-feedback-server.mts` — same contract,
-  same shared validator, failure knobs; the app reaches it via
-  `EQ_FEEDBACK_URL`, honored ONLY behind `!app.isPackaged` (packaged builds
-  must prove the env var does nothing).
-- **Usage analytics**: opt-OUT (owner decision over the integrator's opt-in
-  recommendation) but NOTHING transmits before the first-run notice renders;
-  allowlist schema; separate rotatable analyticsId; payload viewer +
-  TELEMETRY.md (plan: docs/plans/usage-analytics.md). A1/A2/A3 are ALL LIVE:
-  a second Lambda (`eqcompanion-telemetry-ingest`) behind `POST
-  /v1/telemetry`, aggregating on arrival into the three tables — NO
-  raw-event store — plus EMF metrics, a dashboard, `analytics
-  digest|wipe|open|close`, and the Triage → Analytics tab. **The endpoint is
-  LIT**: `TELEMETRY_API_URL` is a compiled-in constant;
-  tests/telemetryNet.test.mts pins the exact URL, the single fetch site, and
-  the consent gates (nothing before the notice; opt-out destroys buffer +
-  id). Full detail: docs/agents-archive.md.
-  **THE CADENCE IS A COST DIAL, THE CONTENT IS NOT (JOS-269, owner ruling
-  2026-08-12).** `FLUSH_INTERVAL_MS` 5 min and `HEARTBEAT_INTERVAL_MS`
-  10 min (flush.ts). Every event is a counter delta that sums server-side,
-  so batching harder loses NOTHING; every flush is one request through API
-  Gateway + Lambda + DSQL, which is the whole bill. The priced cost: a
-  KILLED session's duration coarsens to its last heartbeat. **THREE NUMBERS
-  ARE DERIVED FROM THESE AND MUST MOVE WITH THEM**: `liveSessions.ts
-  BUCKET_MS` (= the heartbeat, or Live halves), the "sessions in the last
-  10 min" tile note, and the sandbox smoke's `$telemetryDwellSec` (must
-  exceed ONE flush tick — nothing leaves the machine except on one;
-  `stopTelemetry` writes the ring, it does not POST). Changing WHAT is
-  collected is a different decision and remains owner law. Full note:
-  docs/agents-archive.md.
-  **THE ADDITIVE-FIELD RULE (JOS-39, and it is a deploy-skew law).** The app
-  auto-updates itself; the ingest Lambda is deployed by hand — so a shipped
-  client is regularly talking to an OLDER copy of the shared contract. A NEW
-  EVENT KIND is fatal under that skew: the shared validator fails the whole
-  batch, the endpoint answers 400, and `telemetryPermanentRefusal` (net.ts)
-  classes 400 as "these bytes will never be accepted" and DROPS the batch — so
-  the client throws away every counter it is carrying, on every flush, until
-  the deploy lands. A NEW OPTIONAL FIELD on an existing kind is free: the
-  validators CONSTRUCT their result field by field, so an older server simply
-  does not copy it across and accepts the batch. Add measurements as fields
-  (`linesParsed` rides on `sessionHeartbeat`/`sessionEnd`), and the client half
-  is then safe to ship BEFORE the additive apply.
-  **USER/OWNER SPLIT (2026-08-05, owner-directed, LIVE).** Every counter row
-  carries a `cohort` ('user'|'owner'), IN the PRIMARY KEY of
-  `usage_daily`/`usage_funnel_daily` and a nullable column on
-  `analytics_install`. Dev builds tag themselves SERVER-SIDE from
-  `env.channel` (no client change, no TELEMETRY.md change); the installed
-  copy is marked by hand with `analytics owner-add <analyticsId>`. Every
-  read defaults to the user cohort; `--cohort all` renders both SIDE BY SIDE
-  and nothing ever sums them. Rows aggregated before a marking keep their
-  cohort and the digest says so.
-## Known open items
-
-- **Toolchain (JOS-63, landed 2026-08-06)**: electron 43.2.0 / vite 7.3.6 /
-  electron-vite 5.0.0. Still open: ~150MB of other-platform onnx binaries in
-  the installer (trim via asarUnpack filters; koffi's excluded prebuilds are
-  the worked example). History: docs/agents-archive.md.
-
-- **Feedback loop**: planned in `docs/plans/feedback-triage.md`; F1/F2 have
-  since SHIPPED (see Cloud above) — the plan is historical intent now.
-- Azure signing: waiting on Microsoft identity validation → cert profile +
-  app registration + repo secrets.
-- Windows Sandbox: WORKING (last run 2026-08-03, PASS, gating v0.2.0) —
-  `run-installer-test.ps1` is the standard pre-ship clean-machine gate.
-- Design docs for shipped 2026-08-03 features live in `docs/plans/` —
-  historical intent; the code + this file are the current truth.
-- Startup could be TAIL-FIRST (attach the live tail, backfill history
-  backwards): needs order-independent folding in every module — a real
-  architecture change, not yet attempted; the `hydrating` flag keeps today's
-  ~6s replay honest meanwhile.
-- Not yet parsed: Dragon Hoard / tradeskill depot / combine loot lines.
-  Group-member combat tracking: future scope.
-- **Open chips (2026-08-05, full briefs in the chips + docs/agents-archive.md):**
-  the combo swap-back blind spot — the hardest inference fix in the repo, do
-  not rush it (PARTLY CLOSED by JOS-79: `reinstatedDrops`; a swap between
-  capped classes still dings for nothing and remains evidence-only); the e2e
-  per-checkout lockfile; copyText still serializing the melee-rounds footer
-  the Rounds panel replaced.
-- **Awaiting real samples** (the outputs registry refuses them typed until
-  a committed fixture graduates each): /outputfile guild, raid, spellbook,
-  factions, achievements, alternateadv — one in-game `/outputfile <kind>`
-  from anyone provides it. Same law for the **Double Bow Shot annotation**
-  (JOS-92): `You shoot` remains ZERO in the whole log, so the FIRST-PERSON
-  archery arm is the shape still awaiting a sample (the Ranged lane is built
-  on other players' third-person bow lines). Sweep detail:
-  docs/agents-archive.md.
-- Releases this arc: v0.4.0-v0.6.0 shipped sandbox-gated + smoke-verified;
-  per-release detail in `shared/releaseNotes.ts` and docs/agents-archive.md.

@@ -9,6 +9,7 @@
 // - NO success chance and NO number of combines is stated anywhere here. Nobody has measured this
 //   game's rates, so nothing that rests on a guessed formula is shown; the screen says so.
 
+import { FAIL_CHANCE_UNKNOWN } from './tradeskillChance'
 import type { GuideStep } from './guideData'
 import type { SkillRow } from './skills'
 import { skillRecipes, tradeskillLevel, type BookRecipe } from './tradeskillBook'
@@ -203,7 +204,7 @@ export function unskilledText(recipe: UnskilledRecipe): string {
   return recipe.word === null ? `${recipe.item} is a combine that names no tradeskill.` : `${recipe.item}: ${recipe.word}. No tradeskill level is needed.`
 }
 
-export const CHANCE_NOTE = 'You can try a recipe below its trivial. Failure rates have not been measured for this game, so no chance is shown.'
+export const CHANCE_NOTE = `You can try a recipe below its trivial. ${FAIL_CHANCE_UNKNOWN}.`
 
 export const ALL_MET_TEXT = 'Your log shows every skill this plan needs at or past its trivial.'
 

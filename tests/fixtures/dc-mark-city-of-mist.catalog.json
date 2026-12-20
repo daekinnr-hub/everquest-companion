@@ -1,0 +1,1066 @@
+{
+ "about": "The committed mob catalog (src/renderer/src/data/eqlegends/mobs.json) cut to The City of Mist, frozen 2026-12-14 (after that day's second wiki delta) for tests/crawlMark.test.mts, so its named count no longer moves with the wiki.",
+ "mobs": [
+  {
+   "page": "A black reaver",
+   "eraTag": "Kunark",
+   "name": "a black reaver",
+   "level": "48-52",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Axe of Lost Souls",
+    "Jade Reaver",
+    "Gleaming Serrated Blade",
+    "Lost Staff of the Scorned",
+    "Shimmering Partisan"
+   ],
+   "outOfEra": true,
+   "image": "npc_a_black_reaver.png",
+   "relatedQuests": [
+    "Druid Epic Quest",
+    "Ranger Epic Quest"
+   ],
+   "class": "Warrior"
+  },
+  {
+   "page": "A corrupt spiritualist",
+   "eraTag": "Kunark",
+   "name": "a corrupt spiritualist",
+   "level": "36-40",
+   "zones": [
+    "Kaesora",
+    "City of Mist"
+   ],
+   "drops": [
+    "Hidden Plans"
+   ],
+   "outOfEra": true,
+   "image": "npc_a_corrupt_spiritualist.png",
+   "relatedQuests": [
+    "Claw of the Spiritual Elder Quest#Tier 5 - Claw of the Mature Patriarch"
+   ],
+   "class": "Warrior"
+  },
+  {
+   "page": "A fog golem",
+   "eraTag": "Kunark",
+   "name": "a fog golem",
+   "level": "39-43",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Star Ruby",
+    "Fire Emerald",
+    "Ruby Crown",
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Ruined Scaled Visor",
+    "Sainy's Claw",
+    "Spell: Death Pact",
+    "Spell: Circle of Winter",
+    "Spell: Circle of Summer",
+    "Spell: Call of Karana",
+    "Spell: Spirit of Scale",
+    "Spell: Cripple",
+    "Spell: Splurt",
+    "Spell: Defoliation",
+    "Spell: Scars of Sigil",
+    "Spell: Theft of Thought",
+    "Spell: Color Slant",
+    "Spell: Convergence",
+    "Personal Diary Page",
+    "Crier's Scroll",
+    "Merchant's Letter",
+    "Written Announcement"
+   ],
+   "outOfEra": true,
+   "image": "npc_a_fog_golem.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A greater war boned skeleton",
+   "eraTag": "Kunark",
+   "name": "A greater war boned skeleton",
+   "level": "?",
+   "zones": [
+    "City of Mist"
+   ],
+   "loc": [
+    {
+     "ns": -0.85,
+     "ew": 421.47,
+     "z": 73.91
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "commonDrops": [
+    "Bone Chips",
+    "Ruined Scaled Mantle",
+    "Spell: Cannibalize III"
+   ],
+   "noImage": true
+  },
+  {
+   "page": "A haze golem",
+   "eraTag": "Kunark",
+   "name": "a haze golem",
+   "level": "33-36",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Cape",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Neckguard",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Crystallized Sulfur",
+    "Personal Diary Page",
+    "Crier's Scroll",
+    "Merchant's Letter",
+    "Peridot",
+    "Written Announcement",
+    "Priest's Diary Page"
+   ],
+   "loc": [
+    {
+     "ns": 14,
+     "ew": -529,
+     "pct": 15
+    },
+    {
+     "ns": -116,
+     "ew": -133,
+     "pct": 15
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_a_haze_golem.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A human skeleton",
+   "eraTag": "Kunark",
+   "name": "a human skeleton",
+   "level": "39-40",
+   "zones": [
+    "Trakanon's Teeth",
+    "Karnor's Castle",
+    "City of Mist",
+    "Frontier Mountains"
+   ],
+   "loc": [
+    {
+     "ns": 275,
+     "ew": -3802,
+     "pct": 100
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_a_human_skeleton.png",
+   "relatedQuests": [
+    "Brain Bite (Good)",
+    "Brain Bite (Evil)",
+    "Ranger Epic Quest",
+    "Druid Epic Quest"
+   ],
+   "otherNames": [
+    "Human skeleton"
+   ],
+   "noImage": true,
+   "class": "Wizard"
+  },
+  {
+   "page": "A mist golem",
+   "eraTag": "Kunark",
+   "name": "a mist golem",
+   "level": "42-46",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Wu's Quivering Staff",
+    "Spell: Form of the Howler",
+    "Spell: Splurt",
+    "Spell: Gift of Xev",
+    "Spell: Color Slant",
+    "Star Ruby",
+    "Fire Emerald"
+   ],
+   "outOfEra": true,
+   "image": "npc_a_mist_golem.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A phantom",
+   "eraTag": "Kunark",
+   "name": "a phantom",
+   "level": "39-43",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Spell: Scars of Sigil",
+    "Spell: Color Slant",
+    "Star Ruby",
+    "Fire Emerald",
+    "Nilitim's Grimoire Pg. 35",
+    "Words of Bidding",
+    "Words of Cazic-Thule",
+    "Words of Descrying",
+    "Words of Seizure",
+    "Rune of Petrification",
+    "Faded Salil's Writ Page",
+    "Salil's Writ Pg. 174 (Left)",
+    "Green Jade Broadsword"
+   ],
+   "loc": [
+    {
+     "ns": -26,
+     "ew": 441,
+     "pct": 20
+    },
+    {
+     "ns": 212,
+     "ew": -281,
+     "pct": 20
+    },
+    {
+     "ns": 79,
+     "ew": -314,
+     "pct": 20
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_a_phantom.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A shadow",
+   "eraTag": "Kunark",
+   "name": "a shadow",
+   "level": "34-38",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Master Wu's Trance Stick",
+    "Green Jade Broadsword",
+    "Viik's Dark Defender",
+    "Spell: Color Slant",
+    "Fire Emerald",
+    "Star Ruby",
+    "Mithril Amulet",
+    "Ruined Scaled Bracelet",
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Pants",
+    "Ruined Scaled Coif",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Visor",
+    "Rune of Concussion",
+    "Rune of Al'Kabor",
+    "Words of Collection (Azia)",
+    "Words of the Suffering",
+    "Words of Bidding",
+    "Words of the Spectre"
+   ],
+   "outOfEra": true,
+   "image": "npc_a_shadow.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A spectral courier",
+   "eraTag": "Kunark",
+   "name": "A spectral courier",
+   "level": "34",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Student's Log"
+   ],
+   "loc": [
+    {
+     "ns": -157,
+     "ew": -519.7,
+     "z": 5.37
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A vapor golem",
+   "eraTag": "Kunark",
+   "name": "a vapor golem",
+   "level": "36-40",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Cape",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Wu's Quivering Staff",
+    "Pearl Earring",
+    "Jade Ring",
+    "Obsidian Ring of Quintessence",
+    "Spell: Circle of Winter",
+    "Spell: Circle of Summer",
+    "Spell: Call of Karana",
+    "Spell: Spirit of Scale",
+    "Spell: Cripple",
+    "Spell: Splurt",
+    "Spell: Scars of Sigil",
+    "Spell: Theft of Thought",
+    "Spell: Color Slant",
+    "Spell: Convergence",
+    "Peridot",
+    "Emerald",
+    "Star Ruby",
+    "Fire Emerald",
+    "Personal Diary Page",
+    "Crier's Scroll",
+    "Merchant's Letter",
+    "Written Announcement",
+    "Priest's Diary Page"
+   ],
+   "loc": [
+    {
+     "ns": 22,
+     "ew": 387,
+     "pct": 10
+    },
+    {
+     "ns": 159,
+     "ew": 95,
+     "pct": 10
+    },
+    {
+     "ns": -15,
+     "ew": -530,
+     "pct": 10
+    },
+    {
+     "ns": -116,
+     "ew": -133,
+     "pct": 10
+    },
+    {
+     "ns": 246,
+     "ew": -193,
+     "pct": 10
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_a_vapor_golem.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "A wraith",
+   "eraTag": "Kunark",
+   "name": "a wraith",
+   "level": "42-46",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Viik's Dark Defender",
+    "Green Jade Broadsword",
+    "Ruined Scaled Visor",
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Emerald Ring",
+    "Spell: Call of Karana",
+    "Spell: Scars of Sigil",
+    "Spell: Color Slant",
+    "Star Ruby",
+    "Sapphire",
+    "Fire Emerald",
+    "Rune of Rathe",
+    "Rune of the Inverse",
+    "Words of Burnishing",
+    "Nilitim's Grimoire Pg. 36",
+    "Nilitim's Grimoire Pg. 300",
+    "Nilitim's Grimoire Pg. 351",
+    "Nilitim's Grimoire Pg. 352",
+    "Tears of Prexus"
+   ],
+   "outOfEra": true,
+   "image": "npc_a_wraith.png",
+   "class": "Warrior"
+  },
+  {
+   "page": "An apparition",
+   "eraTag": "Kunark",
+   "name": "an apparition",
+   "level": "36-40",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Mithril Amulet",
+    "Ruined Scaled Coif",
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Sapphire",
+    "Green Jade Broadsword",
+    "Viik's Dark Defender",
+    "Words of Dissolution"
+   ],
+   "outOfEra": true,
+   "image": "npc_an_apparition.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "An army behemoth",
+   "eraTag": "Kunark",
+   "name": "an army behemoth",
+   "level": "42",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Strange Ochre Clay",
+    "Merchant's Letter"
+   ],
+   "outOfEra": true,
+   "image": "npc_an_army_behemoth.png",
+   "relatedQuests": [
+    "Cannibalize II (Good)",
+    "Cannibalize II (Evil)"
+   ],
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Captain of the Guard",
+   "name": "Captain of the Guard",
+   "level": "33",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Fine Steel Ulak",
+    "Trooper Shield",
+    "Ancient Coin",
+    "Bone Chips",
+    "Rune of Al'Kabor",
+    "Words of Projection"
+   ],
+   "loc": [
+    {
+     "ns": -242,
+     "ew": -354,
+     "pct": 20
+    },
+    {
+     "ns": -231,
+     "ew": -496
+    }
+   ],
+   "image": "npc_captain_of_the_guard.png",
+   "relatedQuests": [
+    "Rare Coins"
+   ],
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Dread Wraith",
+   "eraTag": "Kunark",
+   "name": "Dread Wraith",
+   "level": "49",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Broken Seal",
+    "Ornate Rune Blade"
+   ],
+   "loc": [
+    {
+     "ns": 192.89,
+     "ew": -15.01,
+     "z": -10.19
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Greater plaguebone",
+   "eraTag": "Kunark",
+   "name": "greater plaguebone",
+   "level": "39-43",
+   "zones": [
+    "Dreadlands",
+    "Emerald Jungle",
+    "Howling Stones",
+    "City of Mist"
+   ],
+   "drops": [
+    "Bone Chips",
+    "Emerald Ring",
+    "Golden Pendant",
+    "Finely Crafted Targ Shield",
+    "Rotbone Sleeves",
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Salil's Writ Pg. 288 (Left)",
+    "Words of Descrying",
+    "Words of Cazic-Thule",
+    "Words of the Spectre",
+    "Words of Collection (Azia)"
+   ],
+   "outOfEra": true,
+   "image": "npc_greater_plaguebone.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Greater Spurbone",
+   "eraTag": "Kunark",
+   "name": "greater spurbone",
+   "level": "36-40",
+   "zones": [
+    "Dreadlands",
+    "Emerald Jungle",
+    "City of Mist"
+   ],
+   "drops": [
+    "Bone Chips",
+    "Emerald",
+    "Mithril Earring",
+    "Golden Pendant",
+    "Opal",
+    "Words of Coercion"
+   ],
+   "outOfEra": true,
+   "image": "npc_greater_spurbone.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Greater war boned skeleton (City of Mist)",
+   "eraTag": "Kunark",
+   "name": "greater war boned skeleton",
+   "level": "42-46",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Finely Crafted Shan`Tok",
+    "Lost Staff of the Scorned",
+    "Nilitim's Grimoire Pg. 36",
+    "Nilitim's Grimoire Pg. 115",
+    "Words of Obligation"
+   ],
+   "outOfEra": true,
+   "image": "npc_greater_war_boned_skeleton.png",
+   "noImage": true,
+   "class": "Monk"
+  },
+  {
+   "page": "Gyrating goo",
+   "eraTag": "Kunark",
+   "name": "gyrating goo",
+   "level": "35-47",
+   "zones": [
+    "City of Mist",
+    "Crypt of Dalnir"
+   ],
+   "drops": [
+    "Ruined Scaled Neckguard",
+    "Ruined Scaled Coat",
+    "Ruined Scaled Coif",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Wintry Club",
+    "Personal Diary Page",
+    "Crier's Scroll",
+    "Merchant's Letter",
+    "Written Announcement",
+    "Priest's Diary Page",
+    "Words of Incarceration",
+    "Spell: Atol's Spectral Shackles",
+    "Spell: Bandoleer of Luclin",
+    "Spell: Circle of Winter",
+    "Spell: Convergence",
+    "Spell: Gift of Xev",
+    "Spell: Heroic Bond",
+    "Spell: Pillar of Lightning",
+    "Spell: Quiver of Marr",
+    "Spell: Scars of Sigil",
+    "Spell: Spirit of Scale",
+    "Spell: Cripple"
+   ],
+   "outOfEra": true,
+   "image": "npc_gyrating_goo.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Gyrating Green Slime",
+   "eraTag": "Kunark",
+   "name": "Gyrating Green Slime",
+   "level": "49",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ornate Rune Shield",
+    "Broken Seal"
+   ],
+   "loc": [
+    {
+     "ns": 185.82,
+     "ew": -257,
+     "z": 1.81
+    }
+   ],
+   "outOfEra": true,
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Lhranc",
+   "eraTag": "EpicQuests",
+   "name": "Lhranc",
+   "level": "70 *triggered form/60",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Innoruuk's Curse"
+   ],
+   "loc": [
+    {
+     "ns": 0,
+     "ew": 85,
+     "pct": 100
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_lhranc.png",
+   "relatedQuests": [
+    "Shadow Knight Epic Quest"
+   ],
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Lord Ghiosk",
+   "eraTag": "Kunark",
+   "name": "Lord Ghiosk",
+   "level": "53",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Throneblade of the Ykesha",
+    "Mace of the Shadowed Soul",
+    "Historic Article",
+    "Crusades of the High Scale",
+    "Head Housekeeper's Log"
+   ],
+   "placeholders": [
+    "a black reaver"
+   ],
+   "outOfEra": true,
+   "image": "npc_lord_ghiosk.png",
+   "relatedQuests": [
+    "Shaman Epic Quest"
+   ],
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Lord Rak`Ashiir",
+   "eraTag": "Kunark",
+   "name": "Lord Rak`Ashiir",
+   "level": "54",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ornate Rune Blade",
+    "Atramentous Shield",
+    "Iksar Scale"
+   ],
+   "outOfEra": true,
+   "otherNames": [
+    "Lord Rak'Ashiir"
+   ],
+   "image": "npc_lord_rak`ashiir.png",
+   "relatedQuests": [
+    "Shaman Epic Quest"
+   ],
+   "noImage": true,
+   "class": "Wizard"
+  },
+  {
+   "page": "Mighty Golem",
+   "eraTag": "Kunark",
+   "name": "Mighty Golem",
+   "level": "49",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Broken Seal",
+    "Mace of the Shadowed Soul",
+    "Shard of Skyiron"
+   ],
+   "loc": [
+    {
+     "ns": 31.95,
+     "ew": 279.48,
+     "z": 3.81
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Neh`Ashiir",
+   "eraTag": "Kunark",
+   "name": "Neh`Ashiir",
+   "level": "54",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Neh`Ashiir's Diary",
+    "Key of Torsis",
+    "Torch of the Elements",
+    "Ornate Rune Shield",
+    "Woodsman's Staff"
+   ],
+   "loc": [
+    {
+     "ns": 144,
+     "ew": 197,
+     "z": 293
+    }
+   ],
+   "outOfEra": true,
+   "factions": [
+    "Trakanon",
+    "Legion of Cabilis"
+   ],
+   "factionAmounts": [
+    "-30",
+    "10"
+   ],
+   "image": "npc_neh`ashiir.png",
+   "relatedQuests": [
+    "Magician Epic Quest",
+    "Shaman Epic Quest"
+   ],
+   "otherNames": [
+    "Neh'Ashiir"
+   ],
+   "class": "Enchanter"
+  },
+  {
+   "page": "Plaguebone skeleton",
+   "eraTag": "Kunark",
+   "name": "plaguebone skeleton",
+   "level": "33-37",
+   "zones": [
+    "Dreadlands",
+    "City of Mist",
+    "Emerald Jungle"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Cape",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Lost Staff of the Scorned",
+    "Wraith Bone Hammer",
+    "Spell: Circle of Summer",
+    "Spell: Call of Karana",
+    "Spell: Scars of Sigil",
+    "Spell: Color Slant",
+    "Star Ruby",
+    "Peridot",
+    "Jasper",
+    "Opal",
+    "Fire Emerald",
+    "Faded Salil's Writ Page",
+    "Words of Dissolution",
+    "Words of Quivering",
+    "Words of Duration",
+    "Words of Seizure",
+    "Words of Cazic-Thule",
+    "Bone Chips",
+    "Rune of the Combine"
+   ],
+   "loc": [
+    {
+     "ns": 777,
+     "ew": 8563,
+     "pct": 17
+    },
+    {
+     "ns": 580,
+     "ew": 9368,
+     "pct": 17
+    },
+    {
+     "ns": 1380,
+     "ew": -5487,
+     "pct": 17
+    },
+    {
+     "ns": 1313,
+     "ew": -5492,
+     "pct": 17
+    },
+    {
+     "ns": 2252,
+     "ew": -5144,
+     "pct": 17
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_plaguebone_skeleton.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Plaguebone Warlord",
+   "eraTag": "Kunark",
+   "name": "Plaguebone Warlord",
+   "level": "48",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ornate Rune Blade",
+    "Ornate Rune Shield",
+    "Broken Seal"
+   ],
+   "loc": [
+    {
+     "ns": -237.87,
+     "ew": -595.85,
+     "z": 5.37
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Ravenous War Bone Skeleton",
+   "eraTag": "Kunark",
+   "name": "Ravenous War Bone Skeleton",
+   "level": "49",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ornate Rune Blade",
+    "Broken Seal"
+   ],
+   "loc": [
+    {
+     "ns": -97.37,
+     "ew": 414.63,
+     "z": 3.81
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Spectral courier",
+   "name": "spectral courier",
+   "level": "35",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Illegible Scroll",
+    "Student's Log"
+   ],
+   "loc": [
+    {
+     "ns": -225,
+     "ew": -438,
+     "pct": 25
+    }
+   ],
+   "image": "npc_spectral_courier.png",
+   "relatedQuests": [
+    "Crusader's Tests",
+    "Shaman Epic Quest"
+   ],
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Spurbone skeleton",
+   "eraTag": "Kunark",
+   "name": "spurbone skeleton",
+   "level": "31-34",
+   "zones": [
+    "City of Mist",
+    "Emerald Jungle"
+   ],
+   "drops": [
+    "Ruined Scaled Coat",
+    "Ruined Scaled Mantle",
+    "Ruined Scaled Gloves",
+    "Ruined Scaled Skirt",
+    "Ruined Scaled Sleeves",
+    "Ruined Scaled Pants",
+    "Wraith Bone Hammer",
+    "Kunzar Ku'juch",
+    "Jasper",
+    "Velishoul's Tome Pg. 68",
+    "Words of Possession",
+    "Bone Chips"
+   ],
+   "outOfEra": true,
+   "image": "npc_spurbone_skeleton.png",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Terror Wraith",
+   "eraTag": "Kunark",
+   "name": "Terror Wraith",
+   "level": "49",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Ornate Rune Shield",
+    "Ornate Rune Falchion"
+   ],
+   "loc": [
+    {
+     "ns": -235.28,
+     "ew": -494,
+     "z": 5.35
+    }
+   ],
+   "outOfEra": true,
+   "image": "?",
+   "noImage": true,
+   "class": "Warrior"
+  },
+  {
+   "page": "Tzirathk",
+   "eraTag": "Kunark",
+   "name": "Tzirathk",
+   "level": "50",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Essence of Tzirathk",
+    "Jade Reaver"
+   ],
+   "loc": [
+    {
+     "ns": -0.51,
+     "ew": 390.26,
+     "z": 91.78
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_name.png",
+   "noImage": true,
+   "class": "Wizard"
+  },
+  {
+   "page": "Wraith of Jaxion",
+   "eraTag": "Kunark",
+   "name": "Wraith of Jaxion",
+   "level": "45",
+   "zones": [
+    "City of Mist"
+   ],
+   "drops": [
+    "Green Jade Broadsword",
+    "Green Jade Visor"
+   ],
+   "loc": [
+    {
+     "ns": 160,
+     "ew": 226,
+     "pct": 5
+    }
+   ],
+   "outOfEra": true,
+   "image": "npc_wraith_of_jaxion.png",
+   "relatedQuests": [
+    "Enchanter Epic Quest"
+   ],
+   "class": "Warrior"
+  }
+ ]
+}

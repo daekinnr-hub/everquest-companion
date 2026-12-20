@@ -31,15 +31,15 @@ import { POISON_SLOW_ALERT_ID } from './alertGroups'
 import { isClassAbbr, type ClassAbbr } from './classCombo'
 // The wiki class-name table (both spellings of Shadow Knight) lives once, in spellLevels.ts.
 import { classAbbrForDisplayName } from './spellLevels'
-import { RANK_NUMERALS, RANK_TAIL_RE, rankOfNumeral, spellCanonKey } from './spellKey'
+import { RANK_NUMERALS, RANK_TAIL_RE, rankOfNumeral, spellCanonKey, spellUpgrade } from './spellKey'
 
 /**
  * The INVERSE of the numeral table — ordinal → the numeral EQ prints (`4` → `IV`).
  *
  * The ladder has ONE definition, `RANK_NUMERALS` in spellKey.ts (2026-11-30: this file kept its own
- * second table until then). Out of range answers the ordinal in digits: no source in this repo
- * states a rank above X, so the honest output for an eleventh is the number itself rather than an
- * invented `XI`.
+ * second table until then). It reaches XI since Rulers of Kunark's rank 11 (2026-12-08). Out of range
+ * answers the ordinal in digits: no source states a rank above XI, so the honest output for a twelfth
+ * is the number itself rather than an invented `XII`.
  */
 export function romanRank(rank: number): string {
   return Number.isInteger(rank) && rank >= 1 && rank <= RANK_NUMERALS.length ? RANK_NUMERALS[rank - 1] : String(rank)
@@ -49,7 +49,7 @@ export function romanRank(rank: number): string {
 export interface SpellRank {
   /** display name exactly as the log/DB spells it ("Mesmerization III", "Clarity"). */
   name: string
-  /** 1..10. A name with NO suffix is rank 1 — "Clarity" precedes "Clarity II". */
+  /** 1..11 (XI from Rulers of Kunark). A name with NO suffix is rank 1 — "Clarity" precedes "Clarity II". */
   rank: number
   /** false when the name carries no roman-numeral suffix (an implicit rank 1). */
   suffixed: boolean
@@ -91,6 +91,10 @@ export function parseSpellRank(name: string): { base: string; rank: number; suff
  * with the rank-preserving recency map. Names are deduped case-insensitively, keeping the
  * FIRST spelling seen — the DB casing wins when the caller passes DB names first (the log
  * and the wiki disagree on case: "Invisibility versus Undead" vs "Invisibility Versus Undead").
+ *
+ * A member's rank is the UPGRADE its name states (`spellUpgrade`, 2026-12-11), not the numeral the
+ * family fold cuts: `Clarity II` and `Burnout III` are spells of their own (rank 1, unsuffixed) and
+ * `Burnout III X` is Burnout III at X (BRANCH_NOTES "Spell names that end in a numeral").
  */
 export function buildSpellLine(
   key: string,
@@ -100,14 +104,15 @@ export function buildSpellLine(
   const seen = new Map<string, SpellRank>()
   let base = key
   for (const raw of names) {
-    const parsed = parseSpellRank(raw)
+    const up = spellUpgrade(raw)
     const dedupe = raw.trim().toLowerCase()
     if (seen.has(dedupe)) continue
-    base = parsed.base
+    // The family's display base: the line is the family (one numeral cut), whatever its members are.
+    base = parseSpellRank(raw).base
     seen.set(dedupe, {
       name: raw.trim(),
-      rank: parsed.rank,
-      suffixed: parsed.suffixed,
+      rank: up.rank > 0 ? up.rank : 1,
+      suffixed: up.rank > 0,
       lastCastMs: lookupLastCast(lastCastMs, raw)
     })
   }
@@ -266,7 +271,7 @@ export interface RankUpgradeOffer {
   /** the alert that would be rewritten by Replace (the highest-ranked def in the line). */
   alertId: string
   alertName: string
-  /** the line these defs belong to. */
+  /** the spell these defs pin, `spellUpgrade(..).key` (`burnout iii`; the line key for `Allure III`). */
   lineKey: string
   /** the rank display name that alert references today ("Mesmerization III"). */
   from: string
@@ -301,33 +306,48 @@ export function triggerSpells(trigger: AlertTrigger): string[] {
   return out
 }
 
-/** An alert + the ONE rank-suffixed spell it pins. Defs pinning none are not upgradable. */
+/** An alert + the ONE upgraded spell it pins. Defs pinning none are not upgradable. */
 interface RankedDef {
   def: AlertDef
   spell: string
+  /** the pinned spell's own key (`spellUpgrade(spell).key`): an upgrade is offered within it only. */
+  key: string
   rank: number
 }
 
-/** Defs that pin a rank-SUFFIXED spell — the only ones a rank upgrade can be about. */
+/**
+ * Defs that pin an UPGRADED spell — the only ones a rank upgrade can be about. The upgrade is
+ * `spellUpgrade`'s: `Cannibalize III` is a spell of its own at upgrade 0, never Cannibalize at III,
+ * so it is not offered `Cannibalize V` (Cannibalize at V).
+ */
 function rankedDefs(defs: readonly AlertDef[]): RankedDef[] {
   const out: RankedDef[] = []
   for (const def of defs) {
     for (const spell of triggerSpells(def.trigger)) {
-      const parsed = parseSpellRank(spell)
-      if (parsed.suffixed) out.push({ def, spell, rank: parsed.rank })
+      const up = spellUpgrade(spell)
+      if (up.rank > 0) out.push({ def, spell, key: up.key, rank: up.rank })
     }
   }
   return out
 }
 
-/** The best not-yet-covered rank for a line: most recently cast, tie-broken by highest rank. */
+/**
+ * The best not-yet-covered rank of ONE spell (`key`) in a line: most recently cast, tie-broken by
+ * highest rank. The line is the family (`Burnout`, `Burnout III`, `Burnout III X`), so its members
+ * are narrowed to the pinned spell's own upgrades first.
+ */
 function upgradeTarget(
   line: SpellLine,
+  key: string,
   coveredKeys: ReadonlySet<string>,
   minRank: number
 ): SpellRank | null {
   const candidates = line.ranks.filter(
-    (r) => r.lastCastMs != null && r.rank > minRank && !coveredKeys.has(r.name.toLowerCase())
+    (r) =>
+      r.lastCastMs != null &&
+      r.rank > minRank &&
+      !coveredKeys.has(r.name.toLowerCase()) &&
+      spellUpgrade(r.name).key === key
   )
   return rankRecencyOrder(candidates)[0] ?? null
 }
@@ -338,8 +358,9 @@ function upgradeTarget(
  * ALL existing defs in a line are considered together (owner amendment): with ranks III and V
  * already covered, only a rank you have cast ABOVE V and do not already have an alert for is
  * offered — a rank already covered is never re-offered, and adding alongside therefore
- * converges instead of nagging. At most ONE offer per line, so the strip never stacks two
- * rows for the same spell.
+ * converges instead of nagging. At most ONE offer per spell, so the strip never stacks two
+ * rows for the same spell (a spell is `spellUpgrade`'s: Burnout and Burnout III are two spells of
+ * one family line, and each may have its own offer).
  */
 export function detectRankUpgrades(
   defs: readonly AlertDef[],
@@ -348,19 +369,18 @@ export function detectRankUpgrades(
   const byKey = new Map(lines.map((l) => [l.key, l]))
   const grouped = new Map<string, RankedDef[]>()
   for (const rd of rankedDefs(defs)) {
-    const key = spellLineKey(rd.spell)
-    const list = grouped.get(key)
+    const list = grouped.get(rd.key)
     if (list) list.push(rd)
-    else grouped.set(key, [rd])
+    else grouped.set(rd.key, [rd])
   }
   const offers: RankUpgradeOffer[] = []
   for (const [key, members] of grouped) {
-    const line = byKey.get(key)
+    const line = byKey.get(spellLineKey(members[0].spell))
     if (!line) continue
     const covered = [...members].sort((a, b) => a.rank - b.rank)
     const coveredKeys = new Set(covered.map((m) => m.spell.toLowerCase()))
     const top = covered[covered.length - 1]
-    const to = upgradeTarget(line, coveredKeys, top.rank)
+    const to = upgradeTarget(line, key, coveredKeys, top.rank)
     if (!to) continue
     offers.push({
       id: `upgrade:${key}:${top.spell.toLowerCase()}>${to.name.toLowerCase()}`,

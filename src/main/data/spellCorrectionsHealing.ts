@@ -62,10 +62,12 @@ export const HEALING_LADDER_CORRECTIONS: readonly SpellCorrection[] = [
     spells: ['Slugs Healing'],
     field: 'msgCastOnYou',
     from: 'You .',
-    to: 'You being to feel healed by the slug.',
+    // The game said `being` until a patch between 2026-08-14 and 2026-11-20 fixed the typo for this
+    // rung alone; Snails, Tortoises and Sloths still print `being`.
+    to: 'You begin to feel healed by the slug.',
     attribution: 'cast',
     evidence:
-      'Owner log: 14 lines of `You being to feel healed by the slug.`, 0 of the wiki stub. The owner never casts this line himself (0 own casts), so the cast anchor is third-person and abundant: 27 `Dranix begins casting Slugs Healing IV.`-shape lines, and 248 `<X> healed <Y> over time for N hit points by Slugs Healing.` ticks that name the spell outright. Reporter slice 01KZZXVW888E09C088QBRD5HCD adds the first-person half: 12 `You begin casting Slugs Healing VII.` casts, each followed 1-4 s later by this exact sentence. The DB is its own witness for the SHAPE — `Tortoises Healing`, the rank below, states `You being to feel healed by the tortoise.` verbatim, ungrammatical `being` included — and the only word that differs is the animal the spell is named for.'
+      'Since the patch: 16 owner-log lines of `You begin to feel healed by the slug.` (2026-11-20 to 2026-12-02), 14 of them 0-3 s after a Slugs Healing cast, 0 of `being` in that log; the client`s spells_us_str.txt id 74067 agrees. Before it, the first evidence log: 14 lines of `You being to feel healed by the slug.`, 0 of the wiki stub. The owner never casts this line himself (0 own casts), so the cast anchor is third-person and abundant: 27 `Dranix begins casting Slugs Healing IV.`-shape lines, and 248 `<X> healed <Y> over time for N hit points by Slugs Healing.` ticks that name the spell outright. Reporter slice 01KZZXVW888E09C088QBRD5HCD adds the first-person half: 12 `You begin casting Slugs Healing VII.` casts, each followed 1-4 s later by this exact sentence. The DB is its own witness for the SHAPE — `Tortoises Healing`, the rank below, states `You being to feel healed by the tortoise.` verbatim, ungrammatical `being` included — and the only word that differs is the animal the spell is named for.'
   },
   {
     spells: ['Slugs Healing'],

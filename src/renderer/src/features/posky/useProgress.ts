@@ -5,6 +5,7 @@ import type {
   LootEvent,
   LootSnap,
   PoskyQuest,
+  ProgressionSnap,
   ProgressState,
   TurnInEvent,
   TurnInSnap
@@ -23,7 +24,8 @@ import { newlyCompletedTurnIns } from './turnInCelebration'
 import { questDropRecency } from './questSort'
 import { useDerivedCompletions } from './derivedCompletions'
 import { useHeldProgress } from './progressStore'
-import { heldItemsOf, itemOverridesOf, turnInLedgerOf } from './progressFolds'
+import { useOwnedProgress } from './ownedProgress'
+import { heldItemsOf, itemOverridesOf, turnInLedgerOf, type HeldItems } from './progressFolds'
 // The turn-in ledger (JOS-131) — the ONE place a turn-in count is decided, shared with main's
 // store so the renderer and the persisted file cannot disagree about what a count means.
 // Relative value import, per the repo's node-tested-module rule.
@@ -39,6 +41,7 @@ import { useTurnInActions, type TurnInActions } from './turnInActions'
 // turns a stored list into the counting path's inputs is shared with main's store, so the two
 // cannot disagree about what a statement is.
 import { itemOverridesByKey } from '../../../../shared/itemOverrides'
+import { CRAFTING_MODULE, type CraftingSnap } from '../../../../shared/crafting'
 
 const EMPTY_LOOT: LootEvent[] = []
 
@@ -435,6 +438,7 @@ interface ProgressCore extends InventoryRowsState {
   setItemOverride: UseProgress['setItemOverride']
   net: Record<string, number>
   lastLootedAt: Record<string, number>
+  currency: HeldItems['currency']
 }
 
 /**
@@ -445,11 +449,15 @@ interface ProgressCore extends InventoryRowsState {
  */
 function useProgressCore(opts?: UseProgressOptions): ProgressCore {
   // One held copy per window (progressStore.ts): asked on mount, inventory reload and character
-  // switch, kept current by main's pushes, dropped on a switch.
-  const [progress, setProgress] = useHeldProgress()
+  // switch, kept current by main's pushes, dropped on a switch. With the collection book's pieces in
+  // the held counts (ownedProgress.ts): a Sky item or reward in the book is still held.
+  const [progress, setProgress] = useOwnedProgress()
   // One pick per window (useCountSource.ts), so every instance of this hook follows the tab's.
   const countSource = useCountSource()
   const loot = useModule<LootSnap>('loot')
+  // what reached the bags with no loot line, counted after the export (tracking between exports, 2026-12-06)
+  const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
+  const progression = useModule<ProgressionSnap>('progression')
   const lootHistory = loot ?? EMPTY_LOOT
   const ledger = useTurnInLedger(progress, setProgress, { onQuestComplete: opts?.onQuestComplete, persist: false })
 
@@ -476,14 +484,15 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
     [setProgress]
   )
 
-  const { net, inventoryRows, lastLootedAt } = heldItemsOf({
+  const { net, inventoryRows, lastLootedAt, currency } = heldItemsOf({
     lootHistory,
     progress,
     countSource,
     turnIns: ledger.turnIns,
     detectedTurnIns: ledger.detected,
     trades: ledger.trades,
-    overrides: itemOverrides
+    overrides: itemOverrides,
+    acquired: { crafting, arrivals: progression }
   })
 
   return {
@@ -499,8 +508,15 @@ function useProgressCore(opts?: UseProgressOptions): ProgressCore {
     itemOverrides,
     setItemOverride,
     net,
-    lastLootedAt
+    lastLootedAt,
+    currency
   }
+}
+
+/** What the Inventory tab's Currencies read: the held counts' own currency ledger (not a second fold) and the progress store. */
+export function useCurrencyInputs(): { currency: ProgressCore['currency']; progress: ProgressState | null } {
+  const { currency, progress } = useProgressCore()
+  return { currency, progress }
 }
 
 /** The reconciled inventory for a surface that shows no quest (the Loot ledger). */

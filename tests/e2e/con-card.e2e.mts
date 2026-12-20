@@ -67,6 +67,7 @@ import {
   reportRun,
   settle,
   settleStable,
+  shotsAsked,
   waitHydrated
 } from './appHarness.mjs'
 import { mainWindow, makeUserData, removeUserData } from './appWindow.mjs'
@@ -86,6 +87,7 @@ import {
   stepWindowScalesWithText
 } from './conCardScaleSteps.mjs'
 import { stepStripBgSlider } from './stripScaleSteps.mjs'
+import { stepStarredMobGetsItsCard, stepUnknownMobGetsACard } from './conCardStarSteps.mjs'
 import {
   stepClickOpensTheMobPage,
   stepCloseDoesNotNavigate,
@@ -439,6 +441,9 @@ async function stepWindowFitsCard(app: ElectronApplication, card: Page): Promise
  * check: a machine with no display owes this spec nothing.
  */
 async function shootCard(app: ElectronApplication, card: Page, file: string): Promise<void> {
+  // ONLY WHEN PICTURES ARE ASKED FOR (`shotsAsked`, audit 2026-12-14 row 9): this SHOWS an app
+  // window on the desktop, and no check reads the picture, so a gate takes none.
+  if (!shotsAsked()) return
   const path = join(ARTIFACTS, file)
   const setShown = (shown: boolean): Promise<void> =>
     app.evaluate(({ BrowserWindow }, show) => {
@@ -691,6 +696,10 @@ async function main(): Promise<void> {
       // in the app and leaves the card up; unlocked, the same click navigates nothing.
       await stepClickOpensTheMobPage(card, page, MOB)
       await stepUnlockedClickDoesNotNavigate(card, page)
+      // A con never draws nothing (owner, 2026-12-17): a starred named mob, then a name with no page.
+      const con = (line: string, expect: string): Promise<string> => conAndWait(log, card, line, expect)
+      await stepStarredMobGetsItsCard(card, con, (f) => shootCard(app, card, f))
+      await stepUnknownMobGetsACard(card, con, (f) => shootCard(app, card, f))
       await stepNextConReplaces(log, card)
       await stepPlayerGetsNothing(log, card)
       // The × is the one control on a card-wide link that must not navigate — it closes, and only

@@ -85,6 +85,8 @@ async function stepFactions(page: Page): Promise<void> {
   )
   if (!check(`${FACTION} is on the Factions table`, id !== null)) return
   await page.click(sel(id ?? ''))
+  // the quests are under All (the switch opens on Best ways since 2026-12-07)
+  await page.click(sel('factions-raise-all'), { timeout: 30_000 })
   const links = await settle(() => count(page, sel('factions-zone-link')), (n) => n > 0, { timeoutMs: 30_000 })
   if (!check(`${FACTION}'s quests name a zone as a link`, links > 0)) return
   const name = await text(page, sel('factions-zone-link'))

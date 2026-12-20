@@ -50,6 +50,7 @@ page from the app instead of Copy and paste, with a review step). Requirements: 
 - `PublishDialog.tsx`; "Publish to wiki" in the Gaps details pane (not on the row icons).
 - `src/main/dropObs/client.ts`: four helpers exported, no behaviour change.
 - Tests: `tests/wikiPublish.test.mts` (fake fetch), `tests/wikiTraffic.test.mts` pin.
+- 2026-12-07 (branch `wiki-signout`): the dialog shows the saved sign-in's state (`components/WikiSignInLine.tsx`: "Signed in as <bot>", "Saved, not signed in", "Nothing saved") with Sign out and Delete stored credentials. Both are the saved sign-in's (`dropObs:signOut`, `dropObs:forget`) and end this session and the loot sender's; the unused `wikiPublish:signOut` channel is gone. Delete is checked on disk by `state.ts saveSignInErased` (`tests/wikiSignOut.test.mts`).
 
 ## Left
 

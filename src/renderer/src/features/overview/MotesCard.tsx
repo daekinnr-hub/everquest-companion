@@ -14,6 +14,7 @@ import { NONE } from '../leveling/rangeStatsRows'
 import { OpenTabButton } from './OpenTabButton'
 import { SessionCaption, SessionHeadline, ZoneLine } from './SessionStat'
 import { useOverviewSession } from './useOverviewSession'
+import { ItemIcon } from '../../lib/ItemIcon'
 
 const rateText = (n: number | null): string | null => (n === null ? null : formatDropRate(n))
 
@@ -30,6 +31,7 @@ function TierRow({ row, fragment = false }: { row: MoteTierRow; fragment?: boole
       title={row.item}
       sx={{ alignItems: 'baseline', minWidth: 0 }}
     >
+      <ItemIcon name={row.item} size={16} inline />
       <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
         {fragment ? `${row.tier} frag` : row.tier}
       </Typography>

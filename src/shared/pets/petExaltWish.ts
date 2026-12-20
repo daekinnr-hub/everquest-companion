@@ -14,8 +14,8 @@ import { extractionTier, procSeatSwings } from '../planner/rules'
 import { parseItemName } from '../outputs/inventory'
 import { petUse, type PetCandidate } from './petPlan'
 import type { PetWishSource } from './petWish'
-import { gemEffect, type OwnedGem, type PetExaltItem } from './petExalt'
-import { gemFits, procFires, type AdviceContext } from './petExaltAdvice'
+import { exaltationEffect, type OwnedPetExaltation, type PetExaltItem } from './petExalt'
+import { exaltationFits, procFires, type AdviceContext } from './petExaltAdvice'
 import { compareProcs, compareProcWorth, type ProcWorth, type ProcWorthOf } from './petProcWorth'
 
 /** An unowned donor the pet could use, before the floor and the order. */
@@ -35,7 +35,7 @@ export interface ProcWishRow extends ProcWishCandidate {
 
 export interface ProcWishInput {
   index: readonly PetWishSource[]
-  gems: readonly OwnedGem[]
+  exaltations: readonly OwnedPetExaltation[]
   storage: readonly PetCandidate[]
   items: readonly PetExaltItem[]
   ac: AdviceContext
@@ -49,19 +49,19 @@ export const PROC_WISH_LIMIT = 20
 /** The +N a donor's proc comes out at. */
 export const PROC_EXTRACT_TIER = extractionTier('proc')
 
-const asGem = (row: GearRow): OwnedGem => ({ id: `wish:${row.key}`, name: row.name, row, where: '', host: null })
+const asExaltation = (row: GearRow): OwnedPetExaltation => ({ id: `wish:${row.key}`, name: row.name, row, where: '', host: null })
 
-/** The pet weapons whose Proc socket a gem could go in. */
+/** The pet weapons whose Proc socket an exaltation could go in. */
 function petWeapons(items: readonly PetExaltItem[]): PetExaltItem[] {
   return items.filter((it) => procSeatSwings(it.slot) && it.sockets.some((s) => s.kind === 'Proc' && s.content.state !== 'closed'))
 }
 
 /** The best proc you own that fires and fits one of the pet's weapons (the lists' order); null when none. */
-function bestOwnedProc(weapons: readonly PetExaltItem[], gems: readonly OwnedGem[], ac: AdviceContext, worthOf: ProcWorthOf): BestOwned | null {
+function bestOwnedProc(weapons: readonly PetExaltItem[], exaltations: readonly OwnedPetExaltation[], ac: AdviceContext, worthOf: ProcWorthOf): BestOwned | null {
   let best: BestOwned | null = null
-  for (const g of gems) for (const w of weapons) {
-    const e = gemFits(g, w, 'Proc', ac)
-    if (e !== null && (best === null || compareProcs(worthOf, e, best.effect) < 0)) best = { gem: g.name, effect: e, worth: worthOf(e.name) }
+  for (const g of exaltations) for (const w of weapons) {
+    const e = exaltationFits(g, w, 'Proc', ac)
+    if (e !== null && (best === null || compareProcs(worthOf, e, best.effect) < 0)) best = { exaltation: g.name, effect: e, worth: worthOf(e.name) }
   }
   return best
 }
@@ -69,7 +69,7 @@ function bestOwnedProc(weapons: readonly PetExaltItem[], gems: readonly OwnedGem
 /** The pet slots a donor fits; with no pet weapon, whether the pets could use it in a weapon hand at all. */
 function fitsOf(row: GearRow, weapons: readonly PetExaltItem[], ac: AdviceContext): number[] | null {
   if (weapons.length === 0) return row.slots.some(procSeatSwings) && petUse(row, ac.rule) !== null ? [] : null
-  const fits = weapons.filter((w) => gemFits(asGem(row), w, 'Proc', ac) !== null).map((w) => w.order)
+  const fits = weapons.filter((w) => exaltationFits(asExaltation(row), w, 'Proc', ac) !== null).map((w) => w.order)
   return fits.length ? fits : null
 }
 
@@ -85,7 +85,7 @@ function ownedItemOf(row: GearRow, storage: readonly PetCandidate[]): ProcWishRo
 
 /** The best proc you own for the pet's weapons: the floor of the list. */
 export interface BestOwned {
-  gem: string
+  exaltation: string
   effect: GearEffect
   worth: ProcWorth
 }
@@ -100,12 +100,12 @@ export interface ProcWish {
 export function procWishCandidates(input: ProcWishInput): ProcWishCandidate[] {
   const { ac } = input
   const weapons = petWeapons(input.items)
-  const ownedGems = new Set(input.gems.map((g) => g.name.toLowerCase()))
+  const ownedPetExaltations = new Set(input.exaltations.map((g) => g.name.toLowerCase()))
   const out: ProcWishCandidate[] = []
   for (const row of input.index) {
-    const effect = gemEffect(row, 'Proc')
+    const effect = exaltationEffect(row, 'Proc')
     if (effect === null || !procFires(effect, ac.petLevel)) continue
-    if (ownedGems.has(row.name.toLowerCase()) || input.hidden(row)) continue
+    if (ownedPetExaltations.has(row.name.toLowerCase()) || input.hidden(row)) continue
     const fits = fitsOf(row, weapons, ac)
     if (fits === null) continue
     out.push({ row, effect, fits, ownedItem: ownedItemOf(row, input.storage) })
@@ -115,7 +115,7 @@ export function procWishCandidates(input: ProcWishInput): ProcWishCandidate[] {
 
 /** Step 2: the candidates that do at least as much for the pet as the best you own (ties listed), best first, `PROC_WISH_LIMIT` at most. */
 export function procWish(cands: readonly ProcWishCandidate[], input: ProcWishInput, worthOf: ProcWorthOf): ProcWish {
-  const best = bestOwnedProc(petWeapons(input.items), input.gems, input.ac, worthOf)
+  const best = bestOwnedProc(petWeapons(input.items), input.exaltations, input.ac, worthOf)
   const rows = cands
     .map((c) => ({ ...c, worth: worthOf(c.effect.name) }))
     .filter((r) => best === null || compareProcWorth(r.worth, best.worth) <= 0)
@@ -124,11 +124,11 @@ export function procWish(cands: readonly ProcWishCandidate[], input: ProcWishInp
   return { rows, bestOwned: best }
 }
 
-/** The proc spells the order needs: the candidates' and the owned gems' Proc effects. */
-export function procSpellNames(cands: readonly ProcWishCandidate[], gems: readonly OwnedGem[]): string[] {
+/** The proc spells the order needs: the candidates' and the owned exaltations' Proc effects. */
+export function procSpellNames(cands: readonly ProcWishCandidate[], exaltations: readonly OwnedPetExaltation[]): string[] {
   const names = new Set(cands.map((c) => c.effect.name))
-  for (const g of gems) {
-    const e = gemEffect(g.row, 'Proc')
+  for (const g of exaltations) {
+    const e = exaltationEffect(g.row, 'Proc')
     if (e !== null) names.add(e.name)
   }
   return [...names].sort()

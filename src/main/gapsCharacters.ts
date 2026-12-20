@@ -52,7 +52,7 @@ import {
   type SavedLog
 } from '../shared/gapsAllCharacters'
 import { HEAD_BYTES, logStampKey, type Segment } from '../shared/logArchive/segment'
-import { characterId } from './log/config'
+import { aliasNamesOf, characterId } from './log/config'
 import { getActiveCharacter } from './session'
 import { setBeforeSwitch } from './switchController'
 import { engineRequest, engineServeReadiness } from './dataServer/engineClientHost'
@@ -61,8 +61,9 @@ import { readHeadBytes } from './logArchive/history'
 import { logArchiveDir } from './logArchive/liveHistory'
 import { listSegments, prewarmSegments } from './logArchive/segmentStore'
 import { logArchiveOn } from './storeLogArchive'
-import { loadInventoryDump } from './outputs'
-import { ownershipPayload, type OwnershipPayload } from '../shared/planner/ownership'
+import { ownedPayloadFor } from './owned/ownedFor'
+import { readProgress } from './store'
+import type { OwnershipPayload } from '../shared/planner/ownership'
 import { isOwnExport } from '../shared/gapHeld'
 import { readSavedGapsFile, savedGapsWriter } from './gapsSavedFile'
 import { gapsSaver } from './gapsCharacterSave'
@@ -208,8 +209,9 @@ const pagesNow = pagesToday((name) => itemDb().get(itemKey(name)) ?? null)
  */
 function ownInventory(c: CharacterGaps): OwnershipPayload | null {
   try {
-    const payload = ownershipPayload(loadInventoryDump(c.name, c.server))
-    return isOwnExport(payload.path, c.name, c.server) ? payload : null
+    // With that character's collection book in it (main/owned/ownedFor.ts): a collected piece is held.
+    const payload = ownedPayloadFor(c.name, c.server, readProgress(characterId(c)).inventoryStorages)
+    return isOwnExport(payload.path, aliasNamesOf(c), c.server) ? payload : null
   } catch {
     return null
   }

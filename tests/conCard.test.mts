@@ -24,6 +24,7 @@ import {
   cappedName,
   conCardChips,
   conCardHoldMs,
+  conCardCatalogFacts,
   conCardKillHits,
   OLD_CON_CARD_AUTO_HIDE_MS,
   CON_CARD_CONFIG_VERSION,
@@ -57,6 +58,7 @@ import {
   type ResistTag
 } from '../src/shared/resistTypes'
 import type { ConCardChip, ConCardPayload } from '../src/shared/conCard'
+import { mobKey } from '../src/shared/mobKey'
 
 // ---- the kind ---------------------------------------------------------------------------
 
@@ -183,7 +185,7 @@ test('a re-con inside a minute of a CLOSE does not nag, and a minute later it do
 function est(spec: Partial<ResistEstimate> = {}): ResistEstimate {
   return {
     R: 126, lo: 110, hi: 144, n: 600, nInformative: 600, fromBaseline: 480, fromYou: 120,
-    droppedNoLevel: 0, droppedUnobservable: 0, droppedUnknownInvocation: 0,
+    droppedNoLevel: 0, levelUnknown: { total: 0, resisted: 0 }, droppedUnobservable: 0, droppedUnknownInvocation: 0,
     pinned: false, empirical: { total: 600, resisted: 40 }, resistsAlmostEverything: false, npcOnly: false,
     byFamily: { cast: { n: 600, resist: 40, land: 560 }, song: { n: 0, resist: 0, land: 0 } },
     byCaster: {
@@ -223,6 +225,7 @@ function chip(tag: ResistTag | null, n = 20): ConCardChip {
     n,
     // A cell whose casts could all have been resisted: the two counts agree, which is most cells.
     nTotal: n,
+    levelUnknown: { total: 0, resisted: 0 },
     fit: tag === null ? null : { R: 60, lo: 40, hi: 80 }
   }
 }
@@ -321,16 +324,41 @@ test('the card keeps the two words that change what you cast, and nothing else',
   assert.deepEqual(notableChips([chip(null)]), [])
 })
 
-test('THERE ARE EXACTLY TWO WAYS ONTO THE CARD (JOS-400 removed the third)', () => {
+test('THERE ARE THREE WAYS ONTO THE CARD, none of them a recency run (JOS-400; option A, 2026-12-13)', () => {
   // JOS-397 added a run detector that could carry an ordinary chip onto the card and print a second
   // band on it; the owner removed it the same day, because a card says ONE thing about a creature.
   // What survives of that ruling is the decay inside the estimate, which reaches this card as `tag`.
   const kept = notableChips([chip('normal'), chip('resistant'), { ...chip(null, 59), pinned: true, empirical: { total: 59, resisted: 40 } }])
-  assert.deepEqual(kept.map((c) => c.from), ['benchmark', 'resistRate'], 'benchmark or resist rate, and nothing else')
+  assert.deepEqual(kept.map((c) => c.from), ['benchmark', 'resistRate'], 'benchmark or resist rate here')
   // An ordinary band leaves whatever has been happening recently: there is no second route back on.
   assert.deepEqual(notableChips([chip('normal')]), [])
   const quietPinned = { ...chip(null, 59), pinned: true, empirical: { total: 59, resisted: 5 } }
   assert.deepEqual(notableChips([quietPinned]), [], 'a pinned cell under the rate bar stays off')
+})
+
+test('LEVEL UNKNOWN STILL REACHES THE CARD (owner, 2026-12-13, review queue section 2 option A)', () => {
+  // Lord of Loathing: 19 resists in a row with no level known, nothing in the fit, and the card
+  // used to say nothing at all. Now the axis is drawn as `level unknown · 19 of 19 resisted`.
+  const unknown = (resisted: number, total: number): ConCardChip => ({ ...chip(null, 0), levelUnknown: { total, resisted } })
+  const lord = notableChips([unknown(19, 19)])
+  assert.equal(lord.length, 1)
+  assert.equal(lord[0].from, 'levelUnknown')
+  assert.equal(lord[0].tag, null, 'no band: the fit had nothing to read')
+  assert.deepEqual(lord[0].levelUnknown, { total: 19, resisted: 19 })
+  // The same bar as the resist-rate route: under half resisted is not a warning, and the quiet
+  // line still counts those casts as seen ("no notable resists · n=10", not "nothing seen yet").
+  assert.deepEqual(notableChips([unknown(2, 10)]), [])
+  assert.equal(conCardTotalN([unknown(2, 10)]), 10)
+  assert.equal(notableChips([unknown(5, 10)]).length, 1, 'half is enough')
+  // A cell the fit did read answers through its band, whatever its level-unknown casts say.
+  assert.deepEqual(notableChips([{ ...chip('normal'), levelUnknown: { total: 9, resisted: 9 } }]), [])
+  // And the profile carries the count onto the wire.
+  const p = profile({
+    axes: [{ axis: 'magic', estimate: est({ n: 0, nInformative: 0, levelUnknown: { total: 19, resisted: 19 } }), tag: null, benchmark: null, n: 0, nInformative: 0 }]
+  })
+  const magic = conCardChips(p)[RESIST_AXES.indexOf('magic')]
+  assert.deepEqual(magic.levelUnknown, { total: 19, resisted: 19 })
+  assert.equal(notableChips(conCardChips(p))[0]?.from, 'levelUnknown')
 })
 
 test('A PINNED CELL FALLS BACK TO THE RESIST RATE, and only when it is worth a warning (JOS-387)', () => {
@@ -507,4 +535,20 @@ test('THE SECOND PASS KEEPS THE MOB LEVEL THE FIRST PASS RESOLVED (2026-10-28, C
   assert.match(enrichBody, /chipsFor\(base\.name, level\)/)
   assert.match(src, /enrich\(base, key, level\)/)
   assert.match(src, /return openCard\(payload, card\.id, now, level\)/)
+})
+
+test('A CON NEVER DRAWS NOTHING: a name the catalog lacks is marked unknown, a known one carries its page', () => {
+  // owner, 2026-12-17: "we should show the con card with just 'unknown mob' or something so the user knows".
+  assert.deepEqual(conCardCatalogFacts(null), { unknown: true })
+  assert.deepEqual(conCardCatalogFacts(undefined), { unknown: true })
+  assert.deepEqual(conCardCatalogFacts({ factions: [] }), {}, 'a known page with no factions: neither mark')
+  assert.deepEqual(conCardCatalogFacts({ factions: ['Lone'] }), { killHits: [{ faction: 'Lone', amount: '?' }] })
+})
+
+test('a starred, loot-locked mob is a mob and keys as its page (owner, 2026-12-17: *Xenevorash)', () => {
+  // The star is the game's named-mob mark; it is what keeps a one-word name from reading as a player.
+  assert.equal(conCardIsPlayer('*Xenevorash', () => false), false)
+  assert.equal(mobKey('*Xenevorash'), 'xenevorash')
+  assert.equal(mobKey(' *Guard Willia (2) '), 'guard willia')
+  assert.equal(mobKey('a rat*'), 'a rat*', 'only a leading star')
 })

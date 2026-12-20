@@ -20,7 +20,7 @@
 // `rangeStats`, and comes back to `All` with every rendered number byte for byte.
 
 import type { Page } from 'playwright-core'
-import { check, countOf, note, settle } from './appHarness.mjs'
+import { check, countOf, note, settle, settleStable } from './appHarness.mjs'
 import type { FixtureLog } from './logFixture.mjs'
 
 const TS_WINDOW = '[data-testid="leveling-slice-window"]'
@@ -481,11 +481,14 @@ async function stepFutureEndSticks(page: Page): Promise<void> {
   const field = (await countOf(page, `${CUSTOM_TO} input`)) === 1 ? `${CUSTOM_TO} input` : CUSTOM_TO
   const typed = localInput(new Date(Date.now() + 26 * 60 * 60 * 1000))
   await page.fill(field, typed)
-  // AN ABSENCE, asserted the way wave E3's law says: poll for the regression — the value CHANGING
-  // out from under what was typed — and only claim it did not happen once the reading has stopped
-  // being given a chance to. The snap-back this covers used to be immediate, on the very next
-  // React commit.
-  const kept = await settle(() => page.inputValue(field), (v) => v !== typed, { timeoutMs: 3000 })
+  // AN ABSENCE, asserted the way settle.mts says: the POSITIVE signal first, then the absence. The
+  // snap-back this covers used to be immediate, on the very next React commit. The typed end is the
+  // pick once the caption stops naming session 1 and says `the custom range`: the same store emit
+  // (useTimeslice's `setCustom`) renders the field's value, so from then on the field has had its
+  // chance to snap back, and it must hold still (three equal readings). Until 2026-12-14 this waited
+  // out 3 s for the value to change, every run.
+  await settle(() => textOf(page, LOOT_SUMMARY), (t) => t.includes('the custom range'), { timeoutMs: 8000 })
+  const kept = await settleStable(() => page.inputValue(field), { timeoutMs: 3000 })
   check(
     'an end time in the future STAYS typed — it no longer snaps back to the last log line',
     kept === typed,

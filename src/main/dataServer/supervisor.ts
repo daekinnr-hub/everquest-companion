@@ -164,6 +164,9 @@ export interface EngineFaultCause {
   readonly attempts: number
   /** The one bounded, token-redacted line of context `EngineExitCause` already built. */
   readonly detail: string | null
+  /** The health probe's reasons, where a probe ended the launches (`unhealthy`). A
+   *  `protocolMismatch` among them is an engine from another build of the app. */
+  readonly healthReasons?: readonly HealthFailure[]
 }
 
 /**
@@ -710,7 +713,12 @@ export class EngineSupervisor {
     // shape that only a condition which is not clearing can produce. The retry backoff keeps running
     // underneath — a card is not a surrender — but the sentence has stopped changing, so it is said.
     if (collapsing) {
-      this.deps.onFault?.({ kind: cause.failure, attempts: step.trail.streak, detail: cause.detail })
+      this.deps.onFault?.({
+        kind: cause.failure,
+        attempts: step.trail.streak,
+        detail: cause.detail,
+        ...(cause.healthReasons === undefined ? {} : { healthReasons: cause.healthReasons })
+      })
     }
   }
 

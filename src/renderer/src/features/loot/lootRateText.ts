@@ -20,7 +20,7 @@
 //
 //   2. A RATE NEVER APPEARS WITHOUT THE SPAN IT WAS MEASURED OVER. One drop in five minutes is a
 //      true 12 drops/hr and a very small sample, and the only thing separating the two on screen is
-//      the span printed beside it (`ItemZoneTable`'s Active column made the same claim first).
+//      the span printed beside it (`itemPage/ItemZones`' Time column made the same claim first).
 //
 //   3. A NULL RATE IS AN EM-DASH, NEVER 0.00 — `NONE`, the app's one spelling of unknown. A window
 //      with no active time did not measure zero drops an hour; it measured nothing.

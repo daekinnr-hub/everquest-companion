@@ -7,6 +7,7 @@
 // shared/tradeskillMaterials.ts); this file draws its lines. A merchant, a zone and a mob are the
 // section's standard links (tradeskillLinks.tsx); a guide's line is the recipe panel's own.
 
+import type { EraAsk } from '@shared/eraView'
 import { type JSX, useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
@@ -292,7 +293,7 @@ export interface ShoppingPanelProps {
   step: RouteStep | null
   facts: RouteFacts
   /** The Current era setting: out-of-era mobs are left out of a material's drops. */
-  eraOnly: boolean
+  eraOnly: EraAsk
 }
 
 /** Why there is no list for the step, or null when it has a recipe to list. */

@@ -13,7 +13,7 @@
 //
 // Pure: no React, no Electron. Tests: tests/spellSetStage.test.mts.
 
-import { spellCanonKey } from './spellKey'
+import { spellCanonKey, spellUpgrade } from './spellKey'
 import type { LineRef } from './spellLineRef'
 import { addSet, diffWorkingCopy, draftsAsSets, draftsOf, freeSetName, type SpellSetChange, type SpellSetDraft } from './spellSetsEdit'
 import { similarSets, type SpellSetFile } from './spellSetsFile'
@@ -201,14 +201,14 @@ export function closestSets(
   suggested: readonly string[],
   newer: ReadonlyMap<string, string> = new Map()
 ): SetCloseness[] {
-  const want = new Map(suggested.map((n) => [spellCanonKey(n), n]))
+  const want = new Map(suggested.map((n) => [spellUpgrade(n).key, n]))
   const ranked = sets.map((s) => {
-    const have = new Map(s.spells.map((n) => [spellCanonKey(n), n]))
+    const have = new Map(s.spells.map((n) => [spellUpgrade(n).key, n]))
     // Each newer spell is claimed once: two older rungs of one line are one upgrade and one spell that goes.
     const upgraded = new Set<string>()
     const covered = new Set<string>()
     for (const k of have.keys()) {
-      const up = spellCanonKey(newer.get(k) ?? '')
+      const up = spellUpgrade(newer.get(k) ?? '').key
       if (want.has(k) || !want.has(up) || have.has(up) || covered.has(up)) continue
       upgraded.add(k)
       covered.add(up)
@@ -227,7 +227,7 @@ export function olderRungs(
   spells: readonly UnlockSpell[],
   at: { classes: readonly ClassAbbr[]; level: number; cap?: number }
 ): Map<string, string> {
-  return new Map(compareSavedSet([...new Set(saved)], spells, at).older.map((o) => [spellCanonKey(o.have), o.newest]))
+  return new Map(compareSavedSet([...new Set(saved)], spells, at).older.map((o) => [spellUpgrade(o.have).key, o.newest]))
 }
 
 /** One set the Suggested pane's compare can lay against the suggestion. */

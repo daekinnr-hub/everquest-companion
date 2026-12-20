@@ -30,6 +30,8 @@ pub struct ConEvent {
     pub faction: String,
     /// The difficulty clause, VERBATIM. Turning it into a con colour is the app's presentation.
     pub difficulty: String,
+    /// The line ended ` (loot locked)`, the game's tail on a starred named mob's con (`*Deep`).
+    pub loot_locked: bool,
 }
 
 impl ConEvent {
@@ -44,6 +46,7 @@ impl ConEvent {
             zone,
             faction: ev.str("faction").unwrap_or_default().to_owned(),
             difficulty: ev.str("difficulty").unwrap_or_default().to_owned(),
+            loot_locked: ev.bool("lootLocked"),
         }
     }
 }

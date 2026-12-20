@@ -42,7 +42,7 @@
 //
 // A BUILD-ERA MARK, LIFTED AT USE (2026-11-29). The banner is read at the fixed `DATA_BUILD_ERA`
 // (classic), never `currentEra()`, so this cached mark cannot go stale when Preferences > Expansions
-// or the Dec 8 midnight flip moves the era. Every surface reads `shared/spellEra.ts spellOutOfEra`,
+// or the Dec 8 launch flip moves the era. Every surface reads `shared/spellEra.ts spellOutOfEra`,
 // which lifts a mark whose banner names an expansion that has since opened (the `mobOutOfEra`
 // pattern). The engine embeds `spells.json` itself and reads none of this.
 

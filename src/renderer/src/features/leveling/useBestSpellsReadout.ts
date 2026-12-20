@@ -30,7 +30,8 @@ import { useWornFocus } from '../../lib/useWornFocus'
 import { useObservedSpellRanks } from '../../lib/useObservedSpellRanks'
 import { useCurrentComboClasses, useLevelUnlocks } from './useLevelUnlocks'
 import { ALL_TYPES } from './BestSpellsCatalogue'
-import { useSpellCatalogue } from './useSpellCatalogue'
+import { useSpellCatalogue, type SpellCatalogueQuery, type SpellCatalogueState } from './useSpellCatalogue'
+import { otherClassesHidden } from './catalogueHidden'
 import { useFilterState, useHistoryState } from '../../lib/useViewHistory'
 import type { ViewedLevel } from './viewedLevel'
 
@@ -58,6 +59,8 @@ export interface Readout {
   scoped: boolean
   setScoped: (b: boolean) => void
   catalogue: ReturnType<typeof useSpellCatalogue>
+  /** spells the "your classes" scope hides (`catalogueHidden.ts`), 0 while it shows every class */
+  otherClasses: number
   onSort: (s: BestSpellSort) => void
   onLevel: (n: number | null) => void
   onOpenTypes: () => void
@@ -164,21 +167,42 @@ export function useReadout(viewed: ViewedLevel): Readout {
   // is picked, and the engine does the whole filter/sort/window — nothing here re-derives a row.
   // The text box feeds it too, so `tap` means the same thing to both bodies: the engine matches a
   // name, a category OR a subcategory, which is why `Leech` is a tap.
-  const catalogue = useSpellCatalogue(
-    {
-      text: query.trim(),
-      category: filtering ? category : null,
-      subcategory: null,
-      // EMPTY IS EVERY CLASS on the wire — the show-all toggle, and the reading the schema states.
-      classes: scoped ? best.classes : [],
-      // Enough to fill the column without a second page; the engine clamps and echoes what it used.
-      limit: TOP_N * 5
-    },
+  const { catalogue, otherClasses } = useCatalogue(
+    { text: query.trim(), category: filtering ? category : null, classes: best.classes },
+    scoped,
     touched || filtering
   )
   return {
     level, best, tab, setPicked, results, loadout, columns, sort: sorts[tab], ranks,
     simulate, setSimulate, query, setQuery, searching, category, setCategory, filtering,
-    scoped, setScoped, catalogue, onSort, onLevel, onOpenTypes
+    scoped, setScoped, catalogue, otherClasses, onSort, onLevel, onOpenTypes
   }
+}
+
+/**
+ * The catalogue's answer and, while it is scoped to your classes, how many spells that scope hides: the same
+ * question asked once more for every class, one row wide, since only its `total` is read (`catalogueHidden.ts`).
+ */
+function useCatalogue(
+  ask: Pick<SpellCatalogueQuery, 'text' | 'category' | 'classes'>,
+  scoped: boolean,
+  enabled: boolean
+): { catalogue: SpellCatalogueState; otherClasses: number } {
+  const catalogue = useSpellCatalogue(
+    {
+      text: ask.text,
+      category: ask.category,
+      subcategory: null,
+      // EMPTY IS EVERY CLASS on the wire — the show-all toggle, and the reading the schema states.
+      classes: scoped ? ask.classes : [],
+      // Enough to fill the column without a second page; the engine clamps and echoes what it used.
+      limit: TOP_N * 5
+    },
+    enabled
+  )
+  const every = useSpellCatalogue(
+    { text: ask.text, category: ask.category, subcategory: null, classes: [], limit: 1 },
+    enabled && scoped && ask.classes.length > 0
+  )
+  return { catalogue, otherClasses: otherClassesHidden(scoped, catalogue.result, every.result) }
 }

@@ -328,7 +328,7 @@ test('an engine that cannot answer just now leaves the last state of that log', 
 
 // ---- the engine's key is the tab's key ---------------------------------------------------------
 
-test('the engine folds under the same four faction aliases as factionNameKey', () => {
+test('the engine folds under the same faction aliases as factionNameKey (the four spellings and the 2026-12-15 rename)', () => {
   const rust = readFileSync(new URL('../engine/crates/fold/src/modules/faction_log.rs', import.meta.url), 'utf8')
   const table = /const FACTION_ALIASES: \[\(&str, &str\); (\d+)\] = \[([\s\S]*?)\];/.exec(rust)
   assert.ok(table, 'the Rust alias table')

@@ -2,7 +2,7 @@
 // 2026-10-21): a click reads the clipboard, Ctrl+V works anywhere while the row is open, a file can be
 // dropped on it.
 
-import { type JSX, type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Chip, CircularProgress, Stack, Typography } from '@mui/material'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 
@@ -19,9 +19,29 @@ const DROPPED_LINK = 'A picture dragged from a web page arrives as a link, not t
 /** A paste in a text box is the player's typing, not a screenshot. */
 const typingIn = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA'].includes(t.tagName))
 
-/** The dashed box: click reads the clipboard, Ctrl+V anywhere while the row is open, or a drop. */
-export function PasteZone({ label, busy, onPicture }: { label: string; busy: boolean; onPicture: (png: Uint8Array) => void }): JSX.Element {
+/** The attribute of a box that takes Ctrl+V only while it has focus (`own`). */
+const OWN_ATTR = 'data-paste-own'
+/** Focus is in an `own` box: that box's paste, not every row's. */
+const inOwnBox = (): boolean => document.activeElement instanceof HTMLElement && document.activeElement.closest(`[${OWN_ATTR}]`) !== null
+
+interface PasteZoneProps {
+  label: string
+  busy: boolean
+  onPicture: (png: Uint8Array) => void
+  /**
+   * Ctrl+V only while this box has focus (a click on it gives it focus), and the other boxes leave that
+   * paste to it: a second box in a row (owner, 2026-12-10: "Search by icon image" beside the icon picker).
+   */
+  own?: boolean
+  /** As wide as its words, for a box beside other controls. */
+  compact?: boolean
+  testId?: string
+}
+
+/** The dashed box: click reads the clipboard, Ctrl+V anywhere while the row is open (`own`: while it has focus), or a drop. */
+export function PasteZone({ label, busy, onPicture, own = false, compact = false, testId = 'gaps-shot-zone' }: PasteZoneProps): JSX.Element {
   const [note, setNote] = useState<string | null>(null)
+  const box = useRef<HTMLButtonElement | null>(null)
   const take = useCallback(
     (png: Uint8Array | null) => {
       // A paste while the last one is still being read is ignored (review, 2026-10-21: a window paste
@@ -36,14 +56,18 @@ export function PasteZone({ label, busy, onPicture }: { label: string; busy: boo
     const onPaste = (e: ClipboardEvent): void => {
       // Only the player's own paste into the focused window (owner, 2026-10-23: a save dialog "out of nowhere").
       if (typingIn(e.target) || !e.isTrusted || !document.hasFocus()) return
+      // An `own` box takes the paste only with focus in it; the other boxes leave that paste to it.
+      if (own ? !(document.activeElement instanceof HTMLElement && box.current?.contains(document.activeElement) === true) : inOwnBox()) return
       window.eq.pictureLog("paste into a row's paste box")
       void pictureFrom(e.clipboardData?.items ?? null, null).then((png) => png !== null && take(png))
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [take])
+  }, [take, own])
   return (
     <ButtonBase
+      ref={box}
+      {...(own ? { [OWN_ATTR]: '' } : {})}
       onClick={() => void window.eq.shotClipboard().then(take).catch(() => setNote('Could not read the clipboard.'))}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -55,8 +79,8 @@ export function PasteZone({ label, busy, onPicture }: { label: string; busy: boo
         })
       }}
       disabled={busy}
-      sx={{ display: 'block', width: '100%', textAlign: 'left', border: '1px dashed', borderColor: 'warning.main', borderRadius: 1, px: 1.5, py: 0.75 }}
-      data-testid="gaps-shot-zone"
+      sx={{ display: 'block', width: compact ? 'auto' : '100%', textAlign: 'left', border: '1px dashed', borderColor: 'warning.main', borderRadius: 1, px: compact ? 1 : 1.5, py: compact ? 0.5 : 0.75 }}
+      data-testid={testId}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         {busy && <CircularProgress size={14} />}

@@ -28,6 +28,1662 @@ export interface CommunityRelease {
 
 export const COMMUNITY_RELEASE_NOTES: readonly CommunityRelease[] = [
   {
+    "version": "0.1.80",
+    "date": "2026-12-18",
+    "title": "Succor points, loadouts, alternative quest routes and Pet Den classes",
+    "groups": [
+      {
+        "heading": "Maps and travel (thanks to eekwon)",
+        "items": [
+          {
+            "text": "Each zone's succor point is marked on its map, from the wiki."
+          },
+          {
+            "text": "The route planner can use Pick Difficulty to jump to a zone's succor point, and Lesser Succor, Egress, Lesser Evacuate or Abscond when your loadout has a Druid or Wizard. \"Succor tricks\" turns it off, and you choose how many seconds it must save (30 by default)."
+          }
+        ]
+      },
+      {
+        "heading": "Inventory (thanks to manlaan)",
+        "items": [
+          {
+            "text": "Loadouts (beta): file an inventory export under a named loadout, and every item shows which loadouts wear it, so you know what is safe to clear out. The app never deletes or moves anything."
+          }
+        ]
+      },
+      {
+        "heading": "Quests (Trials thanks to Malkil)",
+        "items": [
+          {
+            "text": "The Trials of Cabilis quests are tagged like the epics; the steps the wiki does not list yet show as \"Step missing from wiki\" and close when the reward reaches you."
+          },
+          {
+            "text": "A step with another way to its item has a \"Show alternative option\" button on it, and \"Optional steps\" draws every way."
+          },
+          {
+            "text": "After Start over, an item you already hold no longer completes a step; a new one received does."
+          },
+          {
+            "text": "Pages the wiki has marked for deletion say so."
+          },
+          {
+            "text": "A quest NPC named with a zone in brackets matches only that zone's NPC."
+          }
+        ]
+      },
+      {
+        "heading": "Pets (thanks to Malkil)",
+        "items": [
+          {
+            "text": "The Pet Den lets you set your classes by hand for the session, and asks before switching when the detected classes change."
+          },
+          {
+            "text": "Celestial Fists count as a weapon in an empty Primary or Secondary, for you and your pets."
+          },
+          {
+            "text": "Lore limits what is equipped, one on you and one on your pet, never how many you hold."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "A Defense skill mod on gear is still scored from an estimate: it has not been measured in game yet."
+          },
+          {
+            "text": "A worn amplified item can score above its own Best in slot pick on the card."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.79",
+    "date": "2026-12-18",
+    "title": "Inventory prices, Parcels window, overlay favorites, column widths and quest fixes",
+    "groups": [
+      {
+        "heading": "Inventory",
+        "items": [
+          {
+            "text": "Currencies moved here from the Loot tab (the Loot tab points to it)."
+          },
+          {
+            "text": "Four price columns: Vendor (what a merchant offered or paid you), Wiki, Auction House and your own Manual price, to help you price what you put up for sale."
+          },
+          {
+            "text": "Used for never cuts a tag short."
+          }
+        ]
+      },
+      {
+        "heading": "Auction House",
+        "items": [
+          {
+            "text": "A picture of the Merchant window's Parcels tab names the sales made while you were away."
+          }
+        ]
+      },
+      {
+        "heading": "Tables everywhere",
+        "items": [
+          {
+            "text": "Tables are more compact, and you can drag a column's edge to set its width."
+          }
+        ]
+      },
+      {
+        "heading": "Overlays",
+        "items": [
+          {
+            "text": "The overlay list folds by group, and you can star favorites and show only those."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "The List view reads in order; the old view is now Tree."
+          },
+          {
+            "text": "Items needed says why a row is settled."
+          },
+          {
+            "text": "A quest item counts under the name the game gives it; the two Metal Pipes are told apart."
+          },
+          {
+            "text": "The Monk epic's mad and sane Kaiaren are two steps in two places, and the Shackle quests read more cleanly."
+          }
+        ]
+      },
+      {
+        "heading": "Buffs (thanks to alathon)",
+        "items": [
+          {
+            "text": "The Buffs overlay shows checked buffs you are missing, can hide pet buffs, and tells you a missing buff where you last cast it."
+          }
+        ]
+      },
+      {
+        "heading": "Mobs and respawns",
+        "items": [
+          {
+            "text": "A mob written *Name (named or loot-locked) matches its page, counts its kills and starts its respawn timer. Loot-locked mobs draw a con card, and an unknown mob still gets one."
+          }
+        ]
+      },
+      {
+        "heading": "Exaltations and Best in slot",
+        "items": [
+          {
+            "text": "Wanted focus effects: a plan of what to put where, why a pick cannot be used, drag to reorder, and a wanted list for pets."
+          },
+          {
+            "text": "Best in slot places an item once unless you hold more copies, and keeps a worn item in its slot."
+          }
+        ]
+      },
+      {
+        "heading": "Items",
+        "items": [
+          {
+            "text": "An amplified +11 adds 10% of its Haste (Belt of the Four Winds: 57%)."
+          },
+          {
+            "text": "Tainted Shield of Blessed Faith's penalties shrink as it upgrades; a penalty at 0 is not shown."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "The Spellbook loads its export as soon as the game writes it and has a Columns picker."
+          },
+          {
+            "text": "Factions list your own kills as ways to raise them."
+          },
+          {
+            "text": "Loot to the wiki can credit your character name (off unless you turn it on)."
+          },
+          {
+            "text": "Alternate Advancement follows the wiki's newest AA page; the Kunark class AAs are no longer listed twice."
+          },
+          {
+            "text": "Zone suggestions at level 55 show the wiki's level marks for classic and Planes zones again."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "A Defense skill mod on gear is still scored from an estimate: it has not been measured in game yet."
+          },
+          {
+            "text": "A worn amplified item can score above its own Best in slot pick on the card."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.78",
+    "date": "2026-12-17",
+    "title": "Auction House, Inventory, Mote calculator, quest graph and respawn timer fixes",
+    "groups": [
+      {
+        "heading": "New tabs and pages",
+        "items": [
+          {
+            "text": "Auction House (was Bazaar): your own sales, purchases and take-downs beside trade chat's offers in one list, with both sides' prices by item and graphs of money by day and what sells. An alert for \"Something sold at the Auction House\" is there, off until you turn it on."
+          },
+          {
+            "text": "Inventory: everything in your newest /outputfile inventory export (worn, bags, bank, depot and more), what each item is for (quest, epic, tradeskill, upgrade), and your own keep and junk marks."
+          },
+          {
+            "text": "Mote calculator, in the side menu under Config / Tools: what an upgrade costs in motes and fragments, what converts into what, and the best use of what you hold. Void-Touched Potential and Void Fragment of the Beyond are included, and it has its own overlay."
+          },
+          {
+            "text": "Item pages are laid out anew: what you have and who sells it, what it is for, then one list of who drops it and where."
+          }
+        ]
+      },
+      {
+        "heading": "Spells to share (thanks to alathon)",
+        "items": [
+          {
+            "text": "Copies the spell scrolls you carry as a line ready for chat, cut to the game's message length, with class and level filters. Scrolls other players offer in chat are listed and can alert you."
+          }
+        ]
+      },
+      {
+        "heading": "Macros",
+        "items": [
+          {
+            "text": "Two loadouts side by side: drag a macro to move it, Ctrl + drag to copy it. Edit, Duplicate, Copy and Delete sit over the buttons."
+          }
+        ]
+      },
+      {
+        "heading": "Respawn timers",
+        "items": [
+          {
+            "text": "An instance and the open world keep their own clocks, also when you step out and back in."
+          },
+          {
+            "text": "Mobs come back slower while nobody is in their zone, so a clock you left shows the earliest and the latest time, for example 4:28 to 7:10."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "The Beastlord epic is in."
+          },
+          {
+            "text": "A quest's graph shows each piece of work once, counts what is really needed, and lines its steps up in straight rows. Hover a box to light what it needs (amber) and what it is used for (green)."
+          },
+          {
+            "text": "When there are several ways to an item, the short one is shown first, unless it costs a lot of faction. A note above the graph says what is hidden and shows it in one click. Optional steps sit behind a switch."
+          },
+          {
+            "text": "Grab from bank lists what your quests need that you own but do not have on you."
+          },
+          {
+            "text": "\"Expand earlier quests\" opens everything you still have to finish first."
+          },
+          {
+            "text": "The Quest overlay lists long conversations line by line, each with its /say to copy."
+          },
+          {
+            "text": "A step whose mob or merchant is in several zones counts in each of them."
+          }
+        ]
+      },
+      {
+        "heading": "Items, Best in slot and maps",
+        "items": [
+          {
+            "text": "Item hover cards say who drops an item (thanks to alathon) and who sells it."
+          },
+          {
+            "text": "Mana is two stats on Best in slot: Mana (with INT) and Mana (with WIS). For classes that cast from both, only the higher of the two counts."
+          },
+          {
+            "text": "Offense on gear is scored from a measurement in game."
+          },
+          {
+            "text": "Raid, Dungeon Crawl and open world chips show from the first day, before your own log has them."
+          },
+          {
+            "text": "Timorous Deep no longer routes to The Overthere or Firiona Vie, and Courier`s Potion is offered as a port to The Overthere."
+          }
+        ]
+      },
+      {
+        "heading": "Everywhere",
+        "items": [
+          {
+            "text": "List filters are chips you press, the same on every tab; switches are only for settings."
+          },
+          {
+            "text": "The weekly void mote count reads the raid tasks you finished."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "A Defense skill mod on gear is still scored from an estimate: it has not been measured in game yet."
+          },
+          {
+            "text": "A worn amplified item can score above its own Best in slot pick on the card."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.77",
+    "date": "2026-12-16",
+    "title": "Faster launch, raid/crawl/open-world loot tags, Maps zone loot and routes",
+    "groups": [
+      {
+        "heading": "Faster",
+        "items": [
+          {
+            "text": "Launch: the app saves where it got to in your log and picks up from there next time, so it is live in about a second instead of re-reading the whole log (a first launch after an update reads it once in full)."
+          },
+          {
+            "text": "Best in slot opens in well under a second, and coming back to it is near instant."
+          }
+        ]
+      },
+      {
+        "heading": "Where loot drops: raid, Dungeon Crawl or open world",
+        "items": [
+          {
+            "text": "Item hovers say where each source drops and where you looted your copy: Open world, Dungeon Crawl, Instance, or Raid (with its tier on hover)."
+          },
+          {
+            "text": "Raid-only and crawl-only items carry a square Raid / Dungeon Crawl chip on Best in slot cards and Next best rows."
+          },
+          {
+            "text": "Mob cards list a mob's common loot (with its rarity) apart from its main drops."
+          },
+          {
+            "text": "Loot to the wiki now reports Kunark raid instances as raid (they were sent as normal)."
+          }
+        ]
+      },
+      {
+        "heading": "Maps",
+        "items": [
+          {
+            "text": "Zone view: an All / Normal / Raid filter, a Drops by mob list, Hide junk, Named only and Hide unnamed, and a Clear filters button."
+          },
+          {
+            "text": "A looted +1 / +2 counts on its item's row instead of being listed again."
+          },
+          {
+            "text": "Bigger mob portraits; click one to enlarge it."
+          },
+          {
+            "text": "Closest port lists every good route, fastest first, with a travel-time estimate (your measured speed when known), and a Can use chip for routes you can take now. Ports from any of your class loadouts count (Rituals), and the renamed Kunark ports are back (Skyfire Mountains, The Emerald Jungle)."
+          },
+          {
+            "text": "Mob pages: Show on map, and a minimap with the mob's spawn points."
+          }
+        ]
+      },
+      {
+        "heading": "Best in slot and gear",
+        "items": [
+          {
+            "text": "Start from sits first on the toolbar; Era, Owned only, Deity, Excluded and Locked are a Filters row above the cards."
+          },
+          {
+            "text": "Items a newer item replaced are no longer offered; one you still wear is marked \"replaced by\"."
+          },
+          {
+            "text": "A \"?\" marks an item no source is known for (your own loot counts as a source)."
+          },
+          {
+            "text": "Amplified items: resists and growing penalties scale too, the bonus shows apart in the item window as the game does, and amplified ammo gains only SV Void +2."
+          },
+          {
+            "text": "Pets: a one-hander beside a two-hander is scored with its best off hand."
+          },
+          {
+            "text": "Upgrade hints follow the sheet's damage-first rule (no sword \"beats\" a better-ratio fist)."
+          },
+          {
+            "text": "Item icons on every list that names an item."
+          }
+        ]
+      },
+      {
+        "heading": "Nothing hidden without a way back",
+        "items": [
+          {
+            "text": "Every list that hides something says how many and why, with a Show to bring them back (for example \"2 hidden: not for your deity (Cazic Thule) · Show\" on the Gear tab)."
+          }
+        ]
+      },
+      {
+        "heading": "Game patch of 2026-12-15",
+        "items": [
+          {
+            "text": "The new spell file layout is read, and the last two Kunark teleport renames are known."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "A worn amplified item can score above its own Best in slot pick on the card."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.76",
+    "date": "2026-12-15",
+    "title": "Best in slot locks, zone page loot and mob cards, mini boss switch, XP Instance filter",
+    "groups": [
+      {
+        "heading": "Best in slot",
+        "items": [
+          {
+            "text": "Lock an item in a slot: the lock icon on a card's pick and on each Next best row keeps it there and fills every other slot around it. \"Lock worn\" keeps what you wear; the Locked (n) chip lists your locks with Unlock and Unlock all."
+          },
+          {
+            "text": "A \"$\" marks items other players can sell you: they drop from mobs and are not No Trade (attunable items count until you equip them)."
+          },
+          {
+            "text": "HP and mana per point of STA, WIS and INT now come from the game's own class tables, so STA is worth about twice what it was for most trios."
+          },
+          {
+            "text": "Spell AC reads as the game window shows it (Guardian IV is 22, not 27)."
+          },
+          {
+            "text": "Upgraded items: penalties on Legends-made items grow with the tier, on original-game items they shrink, as the item windows show; an SV Void line comes only from real stat bonuses; Thurible of Efficacy cannot be upgraded; an item with two focus effects keeps both."
+          },
+          {
+            "text": "A button's hover text is never hidden under the comparison popup."
+          }
+        ]
+      },
+      {
+        "heading": "Maps and travel",
+        "items": [
+          {
+            "text": "Zone page: hover a mob name for its card (level, where, resists, drops marked upgrade, wish list or quest); click to pin it. A new Loot here view ranks the zone's drops for you: upgrades, your lists, notable drops. Mobs that drop an upgrade get a green arrow."
+          },
+          {
+            "text": "A port item you hold but cannot click says \"requires RNG\" (or the level) instead of \"you hold it\". Steamfont Mountains allows a loadout swap."
+          }
+        ]
+      },
+      {
+        "heading": "Raid targets",
+        "items": [
+          {
+            "text": "Kunark mini bosses are on the board, behind a new \"Show mini bosses\" switch (off by default)."
+          },
+          {
+            "text": "Kills your achievements export knows and your log does not count, as D?."
+          },
+          {
+            "text": "The board opens on Tile at Comfortable for new users; the note icon is now a pencil."
+          }
+        ]
+      },
+      {
+        "heading": "Timers and XP",
+        "items": [
+          {
+            "text": "The Timers zone tab and Overview's respawn card show every difficulty of the zone (+0 to +4), each clock with its tier."
+          },
+          {
+            "text": "New XP overlay filter: Instance, from the instance's start to your removal, paused while you are zoned out."
+          }
+        ]
+      },
+      {
+        "heading": "Damage meter",
+        "items": [
+          {
+            "text": "Each player's pets count on that player's line; Split pets puts them back on their own lines."
+          },
+          {
+            "text": "Escape closes the group roster."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "86 step notes and 7 warnings that never showed now do."
+          },
+          {
+            "text": "Rogue Epic: the rapier order is not needed to spawn Stanos, and Yendar's hand-in leads to the Renux kill. Fixes to the Necromancer Epic, Warrior Pike and Shadow Knight Epic guides, and a spawned mob named by its first name now links (Stanos' Head and others)."
+          }
+        ]
+      },
+      {
+        "heading": "Game patch of December 15",
+        "items": [
+          {
+            "text": "Ready for the Spellbook export's new Source column, the renamed Kunark teleports and the Foreign Explorers faction; Nature's Recovery, Tunare's Renewal and Conjure Corpse are no longer offered; the Dungeon Crawl count no longer counts Lhranc and Black Dire; Unbound Destruction rank 4 is granted."
+          }
+        ]
+      },
+      {
+        "heading": "Other",
+        "items": [
+          {
+            "text": "The wiki's Kunark Alternate Advancement page is adopted, keeping the values game windows showed."
+          },
+          {
+            "text": "The Developer's route runs to December 15 and files every stretch as your own log does."
+          },
+          {
+            "text": "Credits for the guides, tools and data the app uses are in Preferences > Thanks."
+          },
+          {
+            "text": "Wiki data refreshed (1,273 pages), with the quest guides re-checked."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "The December 15 patch's client file changes are checked once the patch is installed."
+          },
+          {
+            "text": "Classic raid voidlings have no /loc yet."
+          },
+          {
+            "text": "Worn effects whose spell has no wiki page yet (e.g. Golem Plating) count nothing."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.75",
+    "date": "2026-12-14",
+    "title": "DPS Fight/Active modes, Best in slot swaps, skill mods and worn effects, era filters",
+    "groups": [
+      {
+        "heading": "Damage meter",
+        "items": [
+          {
+            "text": "New DPS mode: Fight (the default) divides by the whole fight, from the first attack on the mob to the last, as EQLogParser does; Active divides each row by its own time attacking; Both shows the two side by side. Switch it with the Fight | Active | Both buttons on the damage overlay and the Combat tab, or in Preferences."
+          },
+          {
+            "text": "A pet or player who dies mid-fight now drops in Fight DPS instead of freezing at their peak."
+          },
+          {
+            "text": "At the damage overlay's smallest size the Fight | Active | Both row steps aside, so the other buttons stay on the window."
+          }
+        ]
+      },
+      {
+        "heading": "Best in slot",
+        "items": [
+          {
+            "text": "Drag a card onto another (or use its swap button) to trade items between slots they both fit, such as Chest and the two Any slots. Your arrangement is remembered."
+          },
+          {
+            "text": "New Skill mods chip on the tier board (starts in C): cards say what a mod is worth, e.g. \"Block 3% ~ +1 AC (est.)\"."
+          },
+          {
+            "text": "Worn effects now count (Best in slot, Gear BEST, the Plan and the Character tab), once per effect."
+          },
+          {
+            "text": "The Era menu now really filters: an item from an unticked expansion is never picked, even if you own, wear or looted it. The other tabs' Era menus do the same."
+          },
+          {
+            "text": "An item in the Ammo slot gives no stats; arrows still feed your bow."
+          },
+          {
+            "text": "Juggernaut's Trinket cannot be upgraded and is scored at its base stats."
+          },
+          {
+            "text": "The suggested buffs column counts only buffs you can cast now; the AC row is item AC."
+          },
+          {
+            "text": "Your stat cap reads Planar Power correctly again."
+          },
+          {
+            "text": "Fewer words at the top; the compare hover is lighter, with the rest behind Details, and no longer covers the swap menu. Number boxes no longer lag while you type."
+          }
+        ]
+      },
+      {
+        "heading": "Spells and resists",
+        "items": [
+          {
+            "text": "Resist labels show sooner and say how sure they are (\"likely resistant, 5 of 6 resisted\"), say \"level unknown\" instead of nothing, and no longer flip back and forth."
+          }
+        ]
+      },
+      {
+        "heading": "Wiki Gaps",
+        "items": [
+          {
+            "text": "Pasting +1 and +4 windows of the same item works out the exact +0 stats together."
+          },
+          {
+            "text": "A new capture refreshes the open item's picture; the upgraded-window warnings are one line."
+          }
+        ]
+      },
+      {
+        "heading": "Maps and timers",
+        "items": [
+          {
+            "text": "The zone picker lists only zones Legends has (Show all maps for the rest)."
+          },
+          {
+            "text": "The respawn overlay counts up from the death (+12:30) instead of \"await\" when no timer is known."
+          }
+        ]
+      },
+      {
+        "heading": "Other",
+        "items": [
+          {
+            "text": "Overlays that crash reload once; settings imports apply overlay transparency at once; the Buffs and Event log overlays clear when you switch characters; searches no longer lag."
+          },
+          {
+            "text": "The spell table reloads after a game patch without a restart."
+          },
+          {
+            "text": "Wiki data refreshed twice (174 and 795 pages; most of the second were item class lists the wiki rewrote), with the quest guides re-checked."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Classic raid voidlings have no /loc yet."
+          },
+          {
+            "text": "Veeshan's Peak boss portraits are missing."
+          },
+          {
+            "text": "Worn effects whose spell has no wiki page yet (e.g. Golem Plating) count nothing."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.74",
+    "date": "2026-12-13",
+    "title": "Best in slot layout fixes, raid targets, combat fixes, a bug sweep",
+    "intro": "0.1.73 was pulled back as Latest after a layout bug. Everything in its notes is in this build too, with these changes on top.",
+    "groups": [
+      {
+        "heading": "Best in slot",
+        "items": [
+          {
+            "text": "Item names no longer break letter by letter in narrow cards; names wrap only at spaces."
+          },
+          {
+            "text": "Cards sit in aligned rows again, wide enough for their names and buttons. Opening a card's Next best list moves only the cards below it in its own column."
+          },
+          {
+            "text": "The +11 line wraps instead of being cut, and \"weapon ratio is your top-tier stat\" replaces \"is in S\"."
+          },
+          {
+            "text": "Hit my targets: joining the resists keeps your split targets. The Pet Den follows the Amplified box."
+          }
+        ]
+      },
+      {
+        "heading": "Raid Targets",
+        "items": [
+          {
+            "text": "Each classic boss sits under its own zone (no more \"Open World\"). Nagafen's Lair gets its three minis: King Tranix, Warlord Skarlon and Magus Rokyl."
+          },
+          {
+            "text": "Drolvarg Looters (Veeshan's Peak) is credited when its five-drolvarg pack dies."
+          },
+          {
+            "text": "Venril Sathir counts only from Veeshan's Peak, not the Karnor's Castle quest mob."
+          },
+          {
+            "text": "Cards keep their icons inside the frame; \"not defeated\" shows once."
+          }
+        ]
+      },
+      {
+        "heading": "Combat",
+        "items": [
+          {
+            "text": "After a loadout swap, your kicks and strikes no longer keep the old monk special's name (Flying Kick, Round Kick, Tail Rake) once a /who shows no monk."
+          },
+          {
+            "text": "\"(Riposte Strikethrough)\" on your hit is your swing striking through the mob's riposte, not a riposte: riposte counts drop to the real number and those swings count in rounds again."
+          },
+          {
+            "text": "Pets named after their owner (Name`s warder) are credited to that owner, group mate or stranger."
+          },
+          {
+            "text": "Other players' interrupted or fizzled casts are read, so a failed pet summon or charm no longer counts as cast."
+          },
+          {
+            "text": "Critical Mend (\"You magically mend your wounds\") is read; \"healed over time\" lines no longer make a nonsense healer; \"Double Bow Shot\" is one tag."
+          }
+        ]
+      },
+      {
+        "heading": "Look and feel",
+        "items": [
+          {
+            "text": "Tables size their columns to their contents up to a maximum and scroll sideways inside their own box instead of cutting text (Gear, Loot, Alt. Adv., Wiki Gaps, Void motes, Pet Den, Maps, Raid Targets list)."
+          },
+          {
+            "text": "One tab style and one toolbar size across the app; Chat's side panel becomes a drawer on narrow windows; empty screens say what to do."
+          },
+          {
+            "text": "Overlays use the app's font; the \"wiki data from\" date is your local day; Bazaar says WTS = offered, WTB = wanted."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Loot's Era chip keeps looted items the wiki doesn't know under Unknown era; Loot and Gear agree on every item's expansion."
+          },
+          {
+            "text": "Pet buff timers: a fizzled or interrupted summon, or a re-summoned warder, no longer moves buffs to the wrong pet."
+          },
+          {
+            "text": "Working an amplified +11 item window back to +0 gives the right numbers."
+          },
+          {
+            "text": "Wiki data refreshed (20 pages)."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Classic raid voidlings have no /loc yet."
+          },
+          {
+            "text": "Veeshan's Peak boss portraits are missing."
+          },
+          {
+            "text": "+11 Haste, regens, a stated SV Void and heavy weights follow the same rule but have not been checked against a game window yet."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.73",
+    "date": "2026-12-12",
+    "title": "Best in slot stat caps and buffs, +11 Amplification, Era chip everywhere",
+    "groups": [
+      {
+        "heading": "Best in slot",
+        "items": [
+          {
+            "text": "STR past the soft cap counts 1/5 per point, counting your race, AAs and your trio's suggested buffs, so a big STR item no longer wins on points you can't use. Planar Power raises the cap. Worn endurance regen stops at 15."
+          },
+          {
+            "text": "New \"Best with buffs\" column, and a Diff column. Worn comes before Best, left to right."
+          },
+          {
+            "text": "Paired slots compare like with like (two weapons, two shields, two rings)."
+          },
+          {
+            "text": "\"Hit my targets\" mode: presets for Max everything, Max melee and Tank."
+          },
+          {
+            "text": "Always keeps one good haste item unless every class is a pure caster (WIZ, ENC, NEC, MAG)."
+          },
+          {
+            "text": "\"Use my highest\" level chip, tier badges and cap bars."
+          },
+          {
+            "text": "Exclude item: a button on every card and next-best row, and an Excluded list to put items back. Each character keeps their own list."
+          },
+          {
+            "text": "The Pet Den has its own Best in slot section."
+          },
+          {
+            "text": "Necklace of Superiority is left out: Drusella Sathir now drops Venril's old loot, not hers."
+          }
+        ]
+      },
+      {
+        "heading": "Gear",
+        "items": [
+          {
+            "text": "The row hover is the Best in slot card: Worn, This item and a Diff column in your good/bad colours. An item that fits either hand or either finger gets one table per place, named by the item it would replace."
+          },
+          {
+            "text": "A two-hander gets a \"Both hands\" row: your main hand plus your off hand (weighted by how often it swings) against the two-hander."
+          },
+          {
+            "text": "Every item hover says where you looted it, even when the wiki doesn't know yet."
+          }
+        ]
+      },
+      {
+        "heading": "+11 and Amplification",
+        "items": [
+          {
+            "text": "An amplified +11 counts its Amplification: +20% of the item's +0 DMG, HP, AC, Mana, End, Backstab and attributes, and SV Void +2. Tick Amplified on the slider; worn items are read from your inventory export."
+          },
+          {
+            "text": "Every +11 stat now runs on the same rule as +1 to +10, so the \"shown at +10\" note is gone."
+          },
+          {
+            "text": "The +11 line shows the route: +10, Void-Touched Potential, 512/1024, Void Fragment of the Beyond, +11."
+          }
+        ]
+      },
+      {
+        "heading": "Era",
+        "items": [
+          {
+            "text": "An Era chip on every gear and mob tab (Mobs, Raid Targets, Maps, Leveling, Loot, Quests, Tradeskills, Achievements, the gear tabs), with a link to Preferences > Expansions."
+          },
+          {
+            "text": "New \"Unknown era\" box, ticked by default."
+          },
+          {
+            "text": "A quest that starts in a later expansion's zone is out of era, whatever its wiki tag says (Essence Lens and five more)."
+          }
+        ]
+      },
+      {
+        "heading": "Raid Targets",
+        "items": [
+          {
+            "text": "The game's full raid list: Prince Selrach and the seven Veeshan's Peak bosses."
+          },
+          {
+            "text": "Venril Sathir's leaving shout counts as a kill. Veeshan's Peak access is no longer credited to the Skyfire voidling."
+          },
+          {
+            "text": "Raids you cleared this week show as runnable again each day, for less loot."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Spellbook: \"I have\" and \"I don't have\" chips, from your /outputfile spellbook (thanks alathon, PR #31)."
+          },
+          {
+            "text": "Loot: a Zone filter for the drops your log recorded (thanks alathon, PR #28)."
+          },
+          {
+            "text": "Pet buff timers with several pets: a second pet no longer ends the first one's buffs (#29)."
+          },
+          {
+            "text": "Pox of Bertoxxulous alerts fire when it lands on someone else (#30)."
+          },
+          {
+            "text": "Maps: where you can swap loadouts, a voidling portal icon, an icon legend, and the Timorous Deep portal room in routes."
+          },
+          {
+            "text": "Chardok's ZEM is back in the zone level table (113%)."
+          },
+          {
+            "text": "Faster Raid Targets hover, Pets, Loot, Factions, Quests and World map; a smaller startup file."
+          },
+          {
+            "text": "Spell wording fixes (64 sentences)."
+          },
+          {
+            "text": "Wiki data refreshed (133 pages)."
+          }
+        ]
+      },
+      {
+        "heading": "Correction to 0.1.72",
+        "items": [
+          {
+            "text": "Berserkers dual wield when the group has any class with Dual Wield; that known issue was wrong."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Classic raid voidlings have no /loc yet."
+          },
+          {
+            "text": "Veeshan's Peak boss portraits are missing."
+          },
+          {
+            "text": "+11 Haste, regens, a stated SV Void and heavy weights follow the same rule but have not been checked against a game window yet."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.72",
+    "date": "2026-12-12",
+    "title": "Raid Targets redesign, wiki-based melee scoring, quest graph fixes",
+    "groups": [
+      {
+        "heading": "Raid Targets",
+        "items": [
+          {
+            "text": "New layout: pick List or Tile, and Compact, Medium, Comfortable or Large. Large tiles are much bigger than before; Compact fits every boss on one screen."
+          },
+          {
+            "text": "Hover a boss to see its details on the right: your kills, lockout, voidling, the quests that need it, its loot table and faction hits. Pin one to keep it while you hover others."
+          },
+          {
+            "text": "Small icons on each boss: a red voidling, a star when a wish-list item drops, and a gold quest scroll when a quest for your class needs it."
+          },
+          {
+            "text": "A notepad per boss for your own notes, shared by all your characters."
+          },
+          {
+            "text": "Classic raids show their voidling's zone. Known voidling /locs ship with the app until the wiki has them; your own log always wins."
+          }
+        ]
+      },
+      {
+        "heading": "Gear and Best in slot",
+        "items": [
+          {
+            "text": "Melee weapons are scored by the wiki's Dual Wield model: main hands and two-handers get the level and delay damage bonus, and the off hand counts only as often as it swings (your Dual Wield / 400, more with Ambidexterity). A two-hander now needs about 1.5 times a one-hander's ratio to beat a pair, not 2 times."
+          },
+          {
+            "text": "Uses your logged Dual Wield, Double Attack and Triple Attack (the highest seen). New \"I have Ambidexterity\" box, ticked for you when your AAs show it."
+          },
+          {
+            "text": "A weapon whose skill you have barely trained gets a warning."
+          },
+          {
+            "text": "The \"Dmg Bonus\" an item window shows is your own level's bonus, not an item stat, so it no longer raises that item's score."
+          },
+          {
+            "text": "Next best no longer offers a Lore item you already wear in the other ear, wrist or finger."
+          },
+          {
+            "text": "The hover compare shows the STA inside HP and the WIS/INT inside Mana."
+          },
+          {
+            "text": "Fixed: one-handers could disappear from the main hand when many two-handers ranked higher."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "A reward in the middle of a quest no longer ends the graph: the steps that use it follow (Spirit Aid, the Veeshan's Peak key, Bloody Shank and others)."
+          },
+          {
+            "text": "Bard Lambent Gems and Lambent Armor are lists of options: each piece stands alone, the quest is done when you make one, and shared items are not added up."
+          },
+          {
+            "text": "An item you forage or loot and then use counts once (Ranger and Druid Epics and others)."
+          },
+          {
+            "text": "66 new talk steps from \"You say... You receive\" lines, and many quest data fixes."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "A bug sweep and UI review across Loot, Spells, Tradeskills, Maps, Alerts, Pets and Alt. Adv."
+          },
+          {
+            "text": "Drusella Sathir is in Karnor's Castle."
+          },
+          {
+            "text": "Spell numbers written with a comma (\"1,044\") are read right."
+          },
+          {
+            "text": "Wiki data refreshed (470 pages)."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Classic raid voidlings have no /loc yet."
+          },
+          {
+            "text": "Chardok's ZEM figure is missing from the zone level table (the wiki moved the page)."
+          },
+          {
+            "text": "Berserkers are not treated as dual wielders; the wiki lists no Dual Wield skill for them."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.71",
+    "date": "2026-12-11",
+    "title": "Rulers of Kunark raid targets, hide-all-overlays hotkey, quest fixes",
+    "groups": [
+      {
+        "heading": "Raid Targets",
+        "items": [
+          {
+            "text": "Rulers of Kunark: Faydedar, Drusella Sathir, Severilous, Talendor, Gorenaire, Trakanon, and Chardok's Queen Velazul Di`Zok and Overking Bathezid. Kunark and Classic are now two panels you can fold, Kunark on top."
+          },
+          {
+            "text": "Each Kunark raid card shows where its voidling is (zone and /loc), in Comfortable view."
+          },
+          {
+            "text": "Maps: the voidling list now knows which Kunark raid a voidling opens."
+          }
+        ]
+      },
+      {
+        "heading": "Overlays",
+        "items": [
+          {
+            "text": "Shift+F10 hides or shows all overlays at once. Change or clear it in Preferences > Hotkeys. Shift with an F-key is now allowed for every hotkey."
+          },
+          {
+            "text": "The \"mote looted\" banner lets clicks pass through except on its X, and closes after 2 seconds."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "Warrior Epic: one Red Scabbard, not three; the swap at the end is a note, not a step."
+          },
+          {
+            "text": "Shaman Epic and about 25 other quests no longer ask for two or three times the items."
+          },
+          {
+            "text": "Items you hold prove the earlier steps again; bank and Hoard items say \"take N out\"."
+          },
+          {
+            "text": "The sell warning now catches quest items the page writes with \"A\" (Small Gem, Broken Arrow)."
+          },
+          {
+            "text": "Quest graph: drag the background to move around."
+          }
+        ]
+      },
+      {
+        "heading": "Gear and items",
+        "items": [
+          {
+            "text": "Gear table: hide any column, a Fit columns button, and short centred headers (FR, CR, MR...)."
+          },
+          {
+            "text": "+11 items are scored right; the Amplification slot is recorded."
+          },
+          {
+            "text": "Items new since Kunark launched: their negative stats grow with the tier (older items shrink)."
+          },
+          {
+            "text": "Exaltations: an item with an exaltation is usable only by the classes the two share. The list now says how many it hid because your class could not use the item once socketed."
+          },
+          {
+            "text": "Skill mods (Offense, Defense, Block...) now count a little in the gear score, as an estimate until tested in game."
+          },
+          {
+            "text": "Item window screenshots: better icon and tier reading, Upgrade / Max Upgrade / Max Tier lines, and \"Search by icon image\" when the guess is wrong."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Wiki Gaps: an era banner from the zone or when you first saw the item, or your own pick."
+          },
+          {
+            "text": "Wiki data refreshed (two deltas, about 550 pages)."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Five Kunark raid targets have no picture yet."
+          },
+          {
+            "text": "Skill mod values are a guess until someone tests them in game."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.70",
+    "date": "2026-12-10",
+    "title": "loot to the wiki no longer re-sends after an alias switch",
+    "groups": [
+      {
+        "heading": "Loot to the wiki",
+        "items": [
+          {
+            "text": "Switching to an alias (or back) no longer sends your whole loot and kill history to the wiki again. A report is now tied to your server and the loot line itself, not the name you logged in with."
+          },
+          {
+            "text": "Reports already sent under any of your character's names are recognized and not sent again."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Void motes: the hint now says a Void Fragment of the Beyond also lifts an item a tier and can take it from +10 to +11 (December 10 patch)."
+          },
+          {
+            "text": "Wiki data refreshed."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Reports that were sent twice before this fix stay on the wiki; this build only stops new ones."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.69",
+    "date": "2026-12-10",
+    "title": "Where to level rebuilt, epic and era on Loot, Ctrl+F find",
+    "groups": [
+      {
+        "heading": "Where to level",
+        "items": [
+          {
+            "text": "Maps > Where to level is now one table drawn like the wiki's Recommended Levels page: zone, region, type, level range, zone experience bonus (ZEM), and a dot for every level step from 1 to 55. Your level's column is shaded; hover a row for the details."
+          },
+          {
+            "text": "Zones are ranked by how many mobs you can hunt at your level, times the zone's ZEM. You do not have to kill everything in a zone, so one good camp is enough."
+          },
+          {
+            "text": "ZEM for Kedge Keep, the Plane of Hate, Old Paineel and Mistmoore is measured from players' logs; the rest come from the wiki, or an estimate where the wiki has none."
+          },
+          {
+            "text": "Merchants, guild masters, odd outliers and raid-only bosses no longer count toward a zone's levels. Cities are never listed."
+          },
+          {
+            "text": "Classic and Kunark chips pick which expansions' zones to show."
+          },
+          {
+            "text": "Leveling has a Where to level tab that opens it."
+          }
+        ]
+      },
+      {
+        "heading": "Loot",
+        "items": [
+          {
+            "text": "An epic chip names the epic a looted item belongs to, and \"Only epic items\" lists just those."
+          },
+          {
+            "text": "An Era filter (All, Classic, Kunark) and a Kunark chip on Kunark items."
+          },
+          {
+            "text": "Raid chest loot no longer shows as \"missing\" in the Event log and Wiki Gaps."
+          }
+        ]
+      },
+      {
+        "heading": "Gear",
+        "items": [
+          {
+            "text": "Owned sits next to Wish list."
+          },
+          {
+            "text": "A Source column says how you get an item: EPIC, DROP, QUEST or CRAFTED."
+          },
+          {
+            "text": "Combat skill mods (Skill Mod: Offense +5%) show on the item window and in search."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Ctrl+F finds text on the page you are looking at."
+          },
+          {
+            "text": "Pets: Manifest Elements, the Magician epic pet (Warrior, Monk and Rogue). Its damage and delay show as unknown until measured."
+          },
+          {
+            "text": "Factions: the standing legend is one arrow, and a done race unlock opens again with a click."
+          },
+          {
+            "text": "Quests: ten class epics and four other quests were refreshed from the wiki's latest edits."
+          },
+          {
+            "text": "Quests: the Monk Epic no longer lists the Metal Pipe steps twice when The Lost Circle is also in your plan."
+          },
+          {
+            "text": "Maps: Wizard and Druid ports read as coloured tags beside the zone names."
+          },
+          {
+            "text": "Wiki Gaps writes a skill mod the way the wiki does."
+          },
+          {
+            "text": "The app asks the wiki more gently: one request a second for everything, and it backs off together when the wiki is busy."
+          },
+          {
+            "text": "Windows: the taskbar button should show the app's icon."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Skill mods do not count in gear scores yet."
+          },
+          {
+            "text": "Zones the wiki has not marked get their level dots from mob levels, which may differ in play."
+          },
+          {
+            "text": "Quest steps lean on the wiki's walkthroughs, which may differ on EQL."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.68",
+    "date": "2026-12-08",
+    "title": "Kunark is live, collections count as owned, quest steps you can follow",
+    "groups": [
+      {
+        "heading": "Kunark",
+        "items": [
+          {
+            "text": "Kunark is simply how the app works now: level cap 55, +11 items and spell rank 11, and Kunark items, mobs and drops count as Current era on Gear, Quests and the rest."
+          },
+          {
+            "text": "Travel covers Kunark: boats and docks to Timorous Deep, and sensible routes to Chardok and Cabilis. Tomar's Terrorfields routes again."
+          },
+          {
+            "text": "Zones that need a key show the key and its quest; an item a key quest needs says which key it is a piece of."
+          },
+          {
+            "text": "Where to level, the World map and achievements know the Kunark zones."
+          },
+          {
+            "text": "AA tab: the new Kunark AAs and higher ranks, read from the game's AA window ahead of the wiki."
+          },
+          {
+            "text": "Voidlings: where they stand, from your log and the wiki, on the World map, zone maps and a Maps list."
+          }
+        ]
+      },
+      {
+        "heading": "Items and spells",
+        "items": [
+          {
+            "text": "+11 stats where real +11 windows settle them, and a \"How to reach +11\" line. Upgrade stats and weapon damage round the game's new way."
+          },
+          {
+            "text": "Spell sets: a \"Mote up higher spells\" box lets a higher spell an upgrade makes usable compete."
+          },
+          {
+            "text": "Spellbook: which spells are sold and where, and which only drop. Vendor listings mark a scroll you can use after upgrades, and hold back one seen only once (likely a player resale)."
+          },
+          {
+            "text": "Self buffs the Kunark client made permanent read as permanent."
+          },
+          {
+            "text": "Gear search forgives typos."
+          }
+        ]
+      },
+      {
+        "heading": "Collections",
+        "items": [
+          {
+            "text": "A page completed as an achievement reads complete, its pieces In collection. Completed pages and chapters hide until Show completed."
+          },
+          {
+            "text": "Collected pieces count as owned on every screen (Gear, Pets, Plan, Quests, Gaps), with a note to take them out of the collection window."
+          },
+          {
+            "text": "A piece held elsewhere says where it is and how to move it in. Missing hides full pages, Have it empty ones."
+          },
+          {
+            "text": "Auto-collected loot and Kunark merge loot go straight to In collection."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "Talk steps show the walkthrough's say lines in order, each with a /say copy. A hand-in's follow-up talk is its own step, and long talks (Shaman Test of Patience) are one step per NPC with a time warning."
+          },
+          {
+            "text": "Hail steps tick from your hails, and an NPC's emote names the NPC."
+          },
+          {
+            "text": "An item in the bank, hoard, depot, key ring or collection shows in yellow, and its hand-in says \"Get from bank first\" instead of Ready."
+          },
+          {
+            "text": "Walkthrough warnings and travel notes sit on the step they name; raid targets say so."
+          },
+          {
+            "text": "This zone filter on the plan page and every quest page; [Graph | List] and [Group by zone | This zone] as joined pairs."
+          },
+          {
+            "text": "Mob steps show placeholder, respawn and despawn, and name a dropper both wiki pages agree on."
+          },
+          {
+            "text": "The Wiki guide panel draws a checklist for every quest guide, not only epics."
+          },
+          {
+            "text": "One item needed by several steps sits side by side; \"other way\" sources never block a hand-in; To max stops at a turn-in that gave no faction."
+          },
+          {
+            "text": "The quest overlay no longer waits on \"Loading your quests...\"."
+          }
+        ]
+      },
+      {
+        "heading": "Dungeon Crawl",
+        "items": [
+          {
+            "text": "The zone's rares, ticked once slain this run."
+          },
+          {
+            "text": "The reincarnation token card lists the crawls the running task counted, N of 5 left."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "A character with several names on one server is one character: its logs read as one history and archive as one."
+          },
+          {
+            "text": "Scribed spells, key ring additions and depot deposits keep counts up between exports."
+          },
+          {
+            "text": "Damage meters rank by DPS, not total."
+          },
+          {
+            "text": "Maps: Closest port rows read as a trip with caster levels; Quests tab zone names open How to get there."
+          },
+          {
+            "text": "Pets: never offered a Range or Ammo item; a weapon's Backstab counts for the water pet."
+          },
+          {
+            "text": "Wiki pages the app writes say Kunark Era for Kunark zones, Classic otherwise."
+          },
+          {
+            "text": "Fixes: bane weapon item windows, Kunark AA and export reading."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "At +11, backstab, range, regen, haste, a stated SV Void and weight over 5.0 still show the +10 value until a real +11 window settles them."
+          },
+          {
+            "text": "Quest steps lean on the wiki's walkthroughs, which may differ on EQL."
+          },
+          {
+            "text": "Higher ranks of most new Kunark AAs are not known yet."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.67",
+    "date": "2026-12-07",
+    "title": "ready for Kunark, a Faction Planner, a friendlier Factions tab, macro buttons you drag in",
+    "intro": "Kunark launch (switches on by itself when the downtime starts, Dec 8 6:00 AM PT)",
+    "groups": [
+      {
+        "items": [
+          {
+            "text": "Spell upgrades lower a spell's level by 1 for every 2 ranks, shown the game's way: \"55 (50)\"."
+          },
+          {
+            "text": "Spell upgrades: \"Reach higher spells sooner\" lists the higher spells and disciplines a rank would make usable now. Rank 11 is shown, needing the new Kunark raid ingredient."
+          },
+          {
+            "text": "Item stats over ten round the new way from launch; item windows allow the game's one-point difference."
+          },
+          {
+            "text": "The Plane of Hate crawl count is learned again from launch."
+          }
+        ]
+      },
+      {
+        "heading": "Factions",
+        "items": [
+          {
+            "text": "A remade Factions tab: race unlock cards you can fold to one line, both exports as chips, Best ways first, and quick wins."
+          },
+          {
+            "text": "Best ways ranks a merchant-bought turn-in first and avoids ways that cost factions you care about. Where the wiki names the best way, that one leads."
+          },
+          {
+            "text": "Faction Planner: pick a faction and a quest or mob to see the turn-ins to max, your current standing, and a small map of where the mob or NPC stands. A Plan icon on each race unlock line opens it."
+          },
+          {
+            "text": "Quest steps that raise a faction show your current standing beside it."
+          }
+        ]
+      },
+      {
+        "heading": "Quests",
+        "items": [
+          {
+            "text": "The Wiki guide panel is formatted: NPC speech as quotes, faction lines as coloured chips, locs you click to copy as /waypoint, warnings stand out, sections fold, and links open the quest, mob, zone or item card. Checklist lines tick off as you do the steps."
+          },
+          {
+            "text": "Steps can nest up to 10 levels deep; reward steps depend on the step that earns them (Mage epic: Token of Mastery)."
+          }
+        ]
+      },
+      {
+        "heading": "Macros and exports",
+        "items": [
+          {
+            "text": "Macros > Characters: drag buttons from a library beside the grid, or search on an empty button. Hotbars sit in a folding section under the grid."
+          },
+          {
+            "text": "Two built-in export macros (\"Export Inv\", \"Pet & AA\"), added as in-game buttons from the Exports menu, which also lists /alt list and /pet inventory."
+          }
+        ]
+      },
+      {
+        "heading": "Chat",
+        "items": [
+          {
+            "text": "Chat groups messages like a phone chat app, with a wider band at long gaps (10 min, 30 min or 1 hour, your pick), and a colour or icon you can give to people."
+          }
+        ]
+      },
+      {
+        "heading": "Tradeskills",
+        "items": [
+          {
+            "text": "A Buy at column: the best merchant on one line, every merchant on hover."
+          },
+          {
+            "text": "Your success rate overall and over the last 5 combines."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Wiki sign-in: Sign out, and Delete stored credentials."
+          },
+          {
+            "text": "Race unlocks and achievements count as complete when the export or the log says so."
+          },
+          {
+            "text": "Guide heatmap: a cell click keeps the range open and lights its zone."
+          },
+          {
+            "text": "Many smaller fixes: chat sources, token crawl counts, Looted N times, inventory carry-over, a sound-pack path check, cache saves at quit."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Kunark quest and epic requirements may change at launch; the wiki is updated as players find them, and the app follows with the next release."
+          },
+          {
+            "text": "Motes and fragments are only known from a screenshot of your Currencies window."
+          },
+          {
+            "text": "Mount speeds below the fast tier are not known yet."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.1.66",
+    "date": "2026-12-07",
+    "title": "a Currencies tab, a Chat tab, counts that keep up between exports, faster faction work",
+    "groups": [
+      {
+        "heading": "Currencies (Loot > Currencies)",
+        "items": [
+          {
+            "text": "Every currency and token in one list, with its icon, hover and item page. Wind Runes count from your log; motes and fragments are spent on upgrades without a log line, so they show Unknown until you paste a screenshot of your Currencies window (Paste screenshot button, Ctrl+V, or the overlay camera). A read updates only the rows it saw."
+          },
+          {
+            "text": "Total acquired: every one your log shows you looting or being given, all time."
+          },
+          {
+            "text": "Void-Touched Potential: \"This week: N of 3\"."
+          },
+          {
+            "text": "Reincarnation tokens: pills on Overview, and a warning when a crawl or void task is wasted because you already hold the token."
+          }
+        ]
+      },
+      {
+        "heading": "Inventory exports",
+        "items": [
+          {
+            "text": "Counts keep up between exports: your last /outputfile inventory plus what the log shows arriving (loot, gifts, parcels, purchases, crafts) less what it shows leaving. Such counts say \"since export\"."
+          },
+          {
+            "text": "Field exports are fine: the Dragon's Hoard and Tradeskill Depot keep their contents from the last export that had them open, and every log archive saves a copy of your exports."
+          },
+          {
+            "text": "Quest items missing from an export that left out the Hoard or Depot, with no sale or hand-in in the log, stay counted as probably moved there."
+          },
+          {
+            "text": "An Exports button in the title bar: every /outputfile command with a copy button and its age, and a dot when your inventory export is out of date (it can be turned off)."
+          }
+        ]
+      },
+      {
+        "heading": "Chat (beta)",
+        "items": [
+          {
+            "text": "Every chat message from your log and archives, searchable, in your in-game colours."
+          },
+          {
+            "text": "Channel chips you can include or leave out, Hide mine, quick filters (mentions an item, NPC, zone, you, a location, WTS/WTB, LFG/LFM), noise and profanity filters, item names as links."
+          },
+          {
+            "text": "A docked tells panel showing the channels you pick."
+          }
+        ]
+      },
+      {
+        "heading": "Quests and factions",
+        "items": [
+          {
+            "text": "Item steps show where to get the item: zone on every node, ground-spawn locations from the item page, \"Sold by\" and \"Dropped by\" lists in the side panel, and \"Looted N times\" (or \"Never looted\") from your whole log."
+          },
+          {
+            "text": "Faction \"way up\" lists rank by faction per minute, so an easy loop beats a drop grind, with a line saying why (for example Series C Black Boxes over Minotaur Horns)."
+          },
+          {
+            "text": "A needed quest item auto-sold on loot raises a red warning: \"Auto-sold: X. Take it off auto-sell.\" The Keep note is orange now, losses red."
+          },
+          {
+            "text": "Clicking an item in a merchant's list raises the KEEP row when the wiki lacks it."
+          },
+          {
+            "text": "Hover any held count to see where the items are: Bags, Bank, Depot, Hoard."
+          }
+        ]
+      },
+      {
+        "heading": "Leveling, loot and maps",
+        "items": [
+          {
+            "text": "Leveling Guide: \"Current trio & journey\" (from alathon, PR #25): time per zone and level band for the trio you're levelling, Start run, Active and Real time, and a 10-level grouping."
+          },
+          {
+            "text": "Typical gold and mote rates count every visit of active play, empty ones as 0."
+          },
+          {
+            "text": "Item windows show drop chance per mob (drops against kills); a mote or fragment counts only kills at its own difficulty."
+          },
+          {
+            "text": "Maps: each zone's size, and how long it takes to cross at run, SoW, mounts and SoC."
+          }
+        ]
+      },
+      {
+        "heading": "Wiki Gaps",
+        "items": [
+          {
+            "text": "Mob rows take race, class and the other page fields the log never shows."
+          },
+          {
+            "text": "A screenshot of an item the wiki already has is compared with its page: Copy as before, plus a <> Compare view of what differs."
+          }
+        ]
+      },
+      {
+        "heading": "Also",
+        "items": [
+          {
+            "text": "Faster: loot pickups and saves do less work; only the played character's archives are read."
+          },
+          {
+            "text": "Sound packs: unpacking is capped and odd file names are refused."
+          },
+          {
+            "text": "Plainer words on Pets, Loot, Tradeskills, Spells and AA screens."
+          },
+          {
+            "text": "Fixes: trades closed by a bank window, two quest runs in one trade, emote lines read as mob names, the Wind Rune count."
+          }
+        ]
+      },
+      {
+        "heading": "Known issues",
+        "items": [
+          {
+            "text": "Motes and fragments are only known from a screenshot of your Currencies window."
+          },
+          {
+            "text": "Mount speeds below the fast tier are not known yet."
+          },
+          {
+            "text": "The bard's Denon's Desperate Dirge Echo prints nothing when it lands, so it can't be tracked yet."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.65",
     "date": "2026-12-06",
     "title": "faster and lighter, a new logo, quests that track every drop, the right reincarnation penalty",

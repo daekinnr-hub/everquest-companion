@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "Shintl Lowbrew: the page says she will drop the key and the sealed letter, but the Halfling Head is only 'may also have'. The page does not say where the Halfling Head goes; it is not part of any hand-in. Shintl's head for Toala's box is not tied to a kill step on the page, and the Hollish Tnoops kill gives no receipt for a head.",
+  "note": "The page tells the whole chain in prose (wine for Lady Shae, Shintl's key and letter, Toala's box, Hollish Tnoops, the Box with Two Heads); the parser kept only a loot and a combine. The page says Shintl will drop the key and letter but only 'may also have' the Halfling Head.",
   "override": {
     "handIns": [
       {
@@ -21,29 +22,26 @@
     ],
     "steps": [
       {
-        "id": "9f00ec47",
+        "id": "6c91ee97",
         "kind": "talk",
         "npc": "Plagus Ladeson",
         "order": 0,
-        "part": "Walkthrough",
         "text": "Talk to Plagus Ladeson and seek deeds for the Steel Warriors",
         "zone": "Freeport"
       },
       {
-        "id": "a8858d32",
+        "id": "148d500c",
         "kind": "talk",
         "npc": "Lady Shae",
         "order": 1,
-        "part": "Walkthrough",
         "text": "Tell Lady Shae the Steel Warriors sent you",
         "zone": "Freeport"
       },
       {
-        "id": "1e129f46",
+        "id": "8f75d87f",
         "kind": "buy",
         "npc": "Swin Blackeye",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "White Wine"
         ],
@@ -78,20 +76,19 @@
             "item": "White Wine"
           }
         ],
-        "id": "aa93fb83",
+        "id": "473361f2",
         "kind": "give",
         "npc": "Lady Shae",
         "order": 3,
-        "part": "Walkthrough",
         "text": "Give the White Wine to Lady Shae",
         "zone": "Freeport"
       },
       {
-        "id": "0de5d48b",
+        "id": "ab4f2d24",
         "kind": "talk",
         "npc": "Swin Blackeye",
         "order": 4,
-        "part": "Walkthrough",
+        "say": "I need the mail for room two",
         "text": "Ask Swin Blackeye for the mail for room two",
         "zone": "Freeport"
       },
@@ -118,17 +115,16 @@
             "up": false
           }
         ],
-        "id": "5dc7419a",
+        "id": "badf2374",
         "kind": "kill",
         "npc": "Shintl Lowbrew",
         "order": 5,
-        "part": "Walkthrough",
         "receives": [
           "Hog Key No 2",
           "Sealed Letter",
           "Halfling Head"
         ],
-        "text": "Kill Shintl Lowbrew in the middle room on the second floor",
+        "text": "Loot Hog Key No 2",
         "zone": "Freeport"
       },
       {
@@ -137,11 +133,10 @@
             "item": "Hog Key No 2"
           }
         ],
-        "id": "eba1cd4b",
+        "id": "d4b1e3d7",
         "kind": "give",
         "npc": "Swin Blackeye",
         "order": 6,
-        "part": "Walkthrough",
         "text": "Give the Hog Key No 2 to Swin Blackeye",
         "zone": "Freeport"
       },
@@ -151,11 +146,10 @@
             "item": "Sealed Letter"
           }
         ],
-        "id": "a8dc0fd8",
+        "id": "cbfc091c",
         "kind": "give",
         "npc": "Toala Nehron",
         "order": 7,
-        "part": "Walkthrough",
         "receives": [
           "Toala's Box for heads"
         ],
@@ -184,13 +178,26 @@
             "up": false
           }
         ],
-        "id": "33ea28d2",
+        "id": "32714a5a",
         "kind": "kill",
         "npc": "Hollish Tnoops",
         "order": 8,
-        "part": "Walkthrough",
         "text": "Put Shintl's head in Toala's Box for heads and kill Hollish Tnoops just outside the Freeport gates",
         "zone": "Freeport"
+      },
+      {
+        "id": "a27f182a",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Toala's Box for heads"
+          }
+        ],
+        "order": 9,
+        "receives": [
+          "Box with Two Heads"
+        ],
+        "text": "Make Box with Two Heads"
       },
       {
         "factions": [
@@ -220,12 +227,11 @@
             "item": "Box with Two Heads"
           }
         ],
-        "id": "fd1a942a",
+        "id": "7f37c6bb",
         "kind": "give",
         "npc": "Toala Nehron",
-        "order": 9,
-        "part": "Walkthrough",
-        "text": "Combine the heads in the box and return the Box with Two Heads to Toala Nehron"
+        "order": 10,
+        "text": "Return the Box with Two Heads to Toala Nehron"
       }
     ]
   },
@@ -452,13 +458,16 @@
     ],
     "wikiFix": "Add a Checklist section: talk to Plagus Ladeson; talk to Lady Shae; buy and give a White Wine; kill Shintl Lowbrew (drops Hog Key No 2 and Sealed Letter); give the key to Swin Blackeye; give the letter to Toala Nehron; kill Hollish Tnoops; combine the heads and return the Box with Two Heads to Toala Nehron."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "adcae1912d53",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Hog Key No 2\": kind kill against the rules' loot"
+  ],
+  "rulesHash": "4df3c9ae9948",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -466,5 +475,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section: talk to Plagus Ladeson; talk to Lady Shae; buy and give a White Wine; kill Shintl Lowbrew (drops Hog Key No 2 and Sealed Letter); give the key to Swin Blackeye; give the letter to Toala Nehron; kill Hollish Tnoops; combine the heads and return the Box with Two Heads to Toala Nehron."
+  "wikiFix": "Add a Checklist section with each step in order: talk Plagus Ladeson and Lady Shae; buy and give White Wine; kill Shintl Lowbrew (Hog Key No 2, Sealed Letter); give key to Swin Blackeye; give letter to Toala Nehron; kill Hollish Tnoops; combine the heads; give Box with Two Heads to Toala Nehron."
 }

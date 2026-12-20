@@ -3,9 +3,11 @@
 // shared/levelingGuideZones.ts's.
 
 import { useMemo, useState, type JSX } from 'react'
-import { Autocomplete, Box, Button, Checkbox, Chip, FormControlLabel, Stack, TextField, Typography } from '@mui/material'
+import { Autocomplete, Box, Button, Chip, Stack, TextField, Typography } from '@mui/material'
 import type { GuidePrefs } from '@shared/levelingGuide'
 import { resolveZoneText, zoneSuggestions } from '@shared/levelingGuideZones'
+import { EraFilterChip } from '../../../components/EraFilterChip'
+import { FilterChip, FilterChips } from '../../../components/FilterChip'
 
 interface Props {
   /** every printed and base name in the source's rows, hidden ones included */
@@ -67,49 +69,34 @@ export default function GuideZoneBar(props: Props): JSX.Element {
     <Stack spacing={1}>
       <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
         <HideBox {...props} />
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={prefs.wishOnly}
-              onChange={(e) => {
-                set({ wishOnly: e.target.checked })
-              }}
-              data-testid="guide-wish-only"
-            />
-          }
-          label="Only zones with my wishlist drops"
-          slotProps={{ typography: { variant: 'body2' } }}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={prefs.merge}
-              onChange={(e) => {
-                set({ merge: e.target.checked })
-              }}
-              data-testid="guide-merge"
-            />
-          }
-          label="Merge zone versions"
-          slotProps={{ typography: { variant: 'body2' } }}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={prefs.excludeRaid}
-              onChange={(e) => {
-                set({ excludeRaid: e.target.checked })
-              }}
-              data-testid="guide-exclude-raid"
-            />
-          }
-          label="Exclude raid instances: Vox, Nagafen, Cazic Thule, Innoruuk, Yael, Phinigel"
-          title="Leave out the raid instances of Lady Vox, Lord Nagafen, Cazic Thule, Innoruuk, Master Yael and Phinigel Autropos (the - Group and - Solo versions of Permafrost, Nagafen's Lair, the Planes of Fear and Hate, Old Paineel and Kedge Keep). Those zones' other versions, the Plane of Sky and Dungeon Crawls stay."
-          slotProps={{ typography: { variant: 'body2' } }}
-        />
+        <FilterChips>
+          <EraFilterChip tab="leveling" later={false} />
+          <FilterChip
+            label="Only zones with my wishlist drops"
+            on={prefs.wishOnly}
+            onChange={(wishOnly) => {
+              set({ wishOnly })
+            }}
+            testId="guide-wish-only"
+          />
+          <FilterChip
+            label="Merge zone versions"
+            on={prefs.merge}
+            onChange={(merge) => {
+              set({ merge })
+            }}
+            testId="guide-merge"
+          />
+          <FilterChip
+            label="Exclude raid instances: Vox, Nagafen, Cazic Thule, Innoruuk, Yael, Phinigel"
+            on={prefs.excludeRaid}
+            onChange={(excludeRaid) => {
+              set({ excludeRaid })
+            }}
+            title="Leave out the raid instances of Lady Vox, Lord Nagafen, Cazic Thule, Innoruuk, Master Yael and Phinigel Autropos (the - Group and - Solo versions of Permafrost, Nagafen's Lair, the Planes of Fear and Hate, Old Paineel and Kedge Keep). Those zones' other versions, the Plane of Sky and Dungeon Crawls stay."
+            testId="guide-exclude-raid"
+          />
+        </FilterChips>
       </Stack>
       {prefs.hidden.length > 0 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }} data-testid="guide-hidden">

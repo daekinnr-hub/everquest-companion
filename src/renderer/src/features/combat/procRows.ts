@@ -33,14 +33,6 @@ export const MIN_ACTIVE_SEC = 10
  *  reads as "nothing to say", and this cell has something to say (see its hover). */
 export const ABSENT = '-'
 
-/**
- * The active-time caveat, stated rather than fixed (plan §4.2). `route()` accrues active time
- * BEFORE the incoming/outgoing split, so a pull where you are being beaten on while stunned
- * accrues active seconds you did not swing in. Changing that would move `activeDps`, a shipped
- * number, so the number keeps the meter's meaning and the UI says what it means.
- */
-export const ACTIVE_TIME_NOTE = activeTimeNote('proc')
-
 /** The same sentence in whichever unit the lane counts (JOS-438) — `Procs per minute …` for the
  *  three proc origins, `Clicks per minute …` for a held clicky. ONE spelling, one place. */
 function activeTimeNote(unit: string): string {
@@ -187,13 +179,6 @@ export function procCount(p: ProcsView): number {
 export function clickCount(p: ProcsView): number {
   // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives ProcLaneView. Becomes a view descriptor when the source lands.
   return (p.lanes ?? []).reduce((n, l) => n + (l.origin === 'click' ? l.count : 0), 0)
-}
-
-/** Is there proc activity at all? Zero procs ⇒ the card's quiet note and no header readout:
- *  an empty selection must not grow furniture. A selection whose ONLY cast-less firings were
- *  clicks still has something to say, so the clicks count here too. */
-export function hasProcActivity(p: ProcsView): boolean {
-  return procCount(p) + clickCount(p) > 0
 }
 
 /** The card-level readout, in the one spelling the header and the clipboard share. */

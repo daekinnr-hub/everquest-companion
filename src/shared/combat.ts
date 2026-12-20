@@ -346,6 +346,9 @@ export interface SourceView {
   /** First swing to last swing (hits, misses, resists) in each fight, at least a second per fight,
    *  summed over the fights the segment holds. Absent from a snapshot older than the field. */
   ownSec?: number
+  /** Never sent by the engine: set by the meter's Both mode (`shared/meterDpsMode.withDpsMode`),
+   *  where `dps` holds the fight rate and this the own-clock rate the engine sent as `dps`. */
+  activeDps?: number
   pct: number
   hits: number
   crits: number
@@ -588,7 +591,7 @@ export interface ProcsView {
    * DISPEL LANDINGS on the mobs engaged in this segment, one lane per message tier — the
    * "counts of spells (like the dispel variants and such)" ask. Sourced from the
    * message-driven landing stream (so a lane exists only because the game printed that
-   * spell's own landing line) and gated to DISPEL_FAMILY.
+   * spell's own landing line) and gated to the engine's DISPEL_FAMILY (combat/poisons.rs).
    *
    * IT NAMES NO CASTER, and every lane is `ambiguous`: `<mob> feels a bit dispelled.` is the
    * Cancel Magic family's message, available to eleven classes plus NPCs. It is emphatically

@@ -8,7 +8,8 @@ import { type JSX, type ReactNode } from 'react'
 import { Box } from '@mui/material'
 import type { BodySpot, CollectionSlot } from '@shared/collections/catalogue'
 import { drawnSlot, slotLabel } from '@shared/collections/catalogue'
-import { heldLine, type HeldPlace } from '@shared/collections/held'
+import { heldLine, moveInHint, type HeldPlace } from '@shared/collections/held'
+import { collectionCopyLine } from '@shared/owned'
 import type { ItemView } from '@shared/collections/view'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { itemIconUrl } from '../../lib/ItemWindow'
@@ -22,12 +23,14 @@ const BODY_H = CELL * 7 + GAP * 6
 
 /** The stripe colour of each place; the legend reads the same table. */
 export const PLACE_COLOR: Readonly<Record<HeldPlace, string>> = {
+  collection: '#e0b24f',
   worn: '#5fbf72',
   bag: '#6fb3d2',
   bank: '#4fa89a',
   sharedBank: '#4fa89a',
   depot: '#a68bd9',
   hoard: '#a68bd9',
+  keyring: '#a68bd9',
   other: '#9aa0ad'
 }
 
@@ -112,8 +115,9 @@ export function ItemCell({ view, at }: { view: ItemView; at?: { row: number; col
   const { item, copies, place, topTier: top } = view
   const dim = !view.shows
   const open = useItemOpenProps(item.name)
+  const hint = moveInHint(copies) ?? collectionCopyLine(copies)
   return (
-    <KnownItemTooltip name={item.name} clickThrough extra={<span>{heldLine(copies)}</span>}>
+    <KnownItemTooltip name={item.name} clickThrough extra={<span>{heldLine(copies)}{hint && <><br />{hint}</>}</span>}>
       <Box
         {...open}
         tabIndex={0}
@@ -121,7 +125,7 @@ export function ItemCell({ view, at }: { view: ItemView; at?: { row: number; col
         data-item-id={item.itemId}
         data-held={place ?? 'missing'}
         data-dim={dim ? '1' : '0'}
-        aria-label={`${item.name}: ${heldLine(copies)}`}
+        aria-label={`${item.name}: ${heldLine(copies)}${hint ? `. ${hint}` : ''}`}
         sx={{
           position: 'relative', width: CELL, height: CELL, borderRadius: '6px', perspective: '300px', opacity: dim ? 0.22 : 1, cursor: open.onClick ? 'pointer' : undefined,
           ...(at ? { gridRow: at.row, gridColumn: at.col } : {}),

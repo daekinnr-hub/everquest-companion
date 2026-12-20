@@ -22,14 +22,13 @@ import { useEffect, useState } from 'react'
 import type { ClassAbbr } from '@shared/classCombo'
 // RELATIVE value imports (the mobSearch house law): `itemFits` is reached under the node runner by
 // tests/plannerItemFilter.test.mts, where the vite-only `@shared` alias does not resolve.
-import { narrowedClasses, socketCompatibility } from '../../../../shared/planner/rules'
+import { socketCompatibility, socketUsableBy } from '../../../../shared/planner/rules'
 import {
   EQUIP_SLOTS,
   type EquipSlot,
   type PlannerDonor,
   type PlannerItemHit
 } from '../../../../shared/planner/types'
-import { classesMismatch } from './plannerClasses'
 
 /**
  * THE ITEM THE BROWSER IS FILTERING BY.
@@ -76,8 +75,7 @@ export interface ItemFocus {
 export function itemFits(donor: PlannerDonor, item: ItemFocus, planClasses: readonly ClassAbbr[] = []): boolean {
   const slots = item.slots.length === 0 ? EQUIP_SLOTS : item.slots
   if (!socketCompatibility(donor, slots, []).ok) return false
-  if (classesMismatch(donor.classes, item.classes)) return false
-  return !classesMismatch(narrowedClasses(item.classes, donor.classes), planClasses)
+  return socketUsableBy(item.classes, donor.classes, planClasses)
 }
 
 // ---- the item index, as the two pickers ask it ----------------------------------------

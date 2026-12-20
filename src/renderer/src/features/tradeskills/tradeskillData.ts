@@ -8,6 +8,7 @@
 // No fold lives here: order, filter and the marks are shared/tradeskillBook.ts; the joins are
 // shared/tradeskillHistory.ts, tradeskillMoney.ts and tradeskillGuide.ts.
 
+import { eraLimited, type EraAsk } from '../../../../shared/eraView'
 import { useEffect, useMemo, useState } from 'react'
 import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
 import { ownershipIndexFrom, type OwnershipIndex } from '@shared/planner/ownership'
@@ -29,6 +30,7 @@ import { versionedMemo } from '@shared/versionedMemo'
 import { useModule } from '../../lib/useModule'
 import { eraHides } from '../planner/plannerData'
 import { useGuideVersionPick } from './tradeskillMemory'
+import { useGearOwnership } from '../gear/gearData'
 
 /** One ask per era scope (2026-11-29): the book spreads main's layer 3, which follows Preferences >
  *  Expansions and the release dates (`main/planner/indexCurrent.ts`). */
@@ -73,14 +75,14 @@ function useTradeskillBook(): TradeskillBookPayload | null {
  * The book as the screens read it, or null while it loads. `eraOnly` is the shared Current era
  * setting: the verdict is `plannerData.eraHides`, the one the Gear tab injects into its filter.
  */
-export function useBookIndex(eraOnly: boolean): BookIndex | null {
+export function useBookIndex(eraOnly: EraAsk): BookIndex | null {
   const book = useTradeskillBook()
   // The player's own log outranks the wiki's era (lib/useMetInLog): rebuild when it meets more.
   const met = useMetVersion()
   return useMemo(() => {
     void met
     if (book === null) return null
-    return indexBook(book, eraOnly ? (recipe) => eraHides(recipe, true) : undefined)
+    return indexBook(book, eraLimited(eraOnly) ? (recipe) => eraHides(recipe, eraOnly) : undefined)
   }, [book, eraOnly, met])
 }
 
@@ -203,38 +205,20 @@ export interface HeldState {
   readAt: number | null
 }
 
-const NO_HELD: HeldState = { index: null, dumpedAt: null, readAt: null }
 
 /**
- * The inventory dump's counts, through the Gear tab's own read (`gearOwnership`: main keeps it by
- * the file's path and time). Asked on mount and again whenever main picks up a rewritten dump.
+ * The inventory dump's counts, through the Gear tab's own read (`useGearOwnership`: main keeps it by the file's
+ * path and time, re-asked whenever main picks up a rewritten dump), with the collection book's pieces in it
+ * (shared/owned.ts): a collected piece that is a material or a combine's gear counts as held.
  */
 export function useHeld(): HeldState {
-  const [held, setHeld] = useState<HeldState>(NO_HELD)
-  useEffect(() => {
-    let alive = true
-    const read = (): void => {
-      void window.eq.gearOwnership().then(
-        (payload) => {
-          if (!alive) return
-          const dumped = payload.loadedAt === null ? NaN : Date.parse(payload.loadedAt)
-          setHeld({
-            index: payload.path === null ? null : ownershipIndexFrom(payload.entries),
-            dumpedAt: Number.isFinite(dumped) ? dumped : null,
-            readAt: Date.now()
-          })
-        },
-        () => {
-          if (alive) setHeld({ ...NO_HELD, readAt: Date.now() })
-        }
-      )
+  const { payload, readAt } = useGearOwnership()
+  return useMemo(() => {
+    const dumped = payload.loadedAt === null ? NaN : Date.parse(payload.loadedAt)
+    return {
+      index: payload.path === null ? null : ownershipIndexFrom(payload.entries),
+      dumpedAt: Number.isFinite(dumped) ? dumped : null,
+      readAt
     }
-    read()
-    const off = window.eq.onInventoryReload(read)
-    return () => {
-      alive = false
-      off()
-    }
-  }, [])
-  return held
+  }, [payload, readAt])
 }

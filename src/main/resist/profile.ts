@@ -36,7 +36,6 @@ import { estimate, hasAnswer } from '../../shared/resistModel'
 import { spellCanonKey } from '../../shared/spellKey'
 import type { DamageRef } from '../../shared/resistDamage'
 import { resistBenchmark } from '../../shared/resistFormula'
-import { BASELINE_SOURCE_KEY } from '../../shared/resistTypes'
 import type { MobLevelFact } from './world'
 import type { SpellTableState } from './spellTable'
 
@@ -112,6 +111,15 @@ export interface ProfileDeps {
    * fought in months would report itself as freshly observed.
    */
   newestWeek: () => string | undefined
+  /**
+   * THE LAST WORD EACH CELL WAS GIVEN, keyed `mobKey|axis`: true when it read `resistant` or `very
+   * resistant` (owner, 2026-12-13, review queue section 2 option D). It is the memory the hysteresis
+   * needs, so a mob near the line keeps its word until it moves well past it
+   * (`resistFormula.ts benchmarkGuidance`). Main keeps one map for the session, shared by the mob
+   * page and the con card so the two never disagree; absent (a test, a script), every read is a
+   * first sight and the 50% line applies.
+   */
+  lastWord?: Map<string, boolean>
 }
 
 /** Display clamp. See the header: the model may go below zero; a card may not. */
@@ -132,6 +140,9 @@ function clampFit(est: ResistEstimate): ResistEstimate {
 
 /** Everything the five axis fits share, resolved once per profile rather than five times. */
 interface AxisCtx {
+  /** The creature's key, for the `lastWord` memory. */
+  mobKey: string
+  lastWord: Map<string, boolean> | undefined
   mobLevel: number | null
   /** The level the benchmark is evaluated at: the tailed character's, or null when unknown. */
   viewerLevel: number | null
@@ -152,16 +163,22 @@ interface AxisCtx {
  * the model's claim and quietly rewriting them would hide the disagreement rather than report it.
  * A surface that sees a forced tag beside a cheerful percentage is seeing something real.
  */
-function axisBenchmark(est: ResistEstimate, ctx: AxisCtx): ResistAxisBenchmark {
-  const at = (R: number): ReturnType<typeof resistBenchmark> =>
-    resistBenchmark(R, ctx.viewerLevel, ctx.mobLevel)
-  const main = at(est.R)
+function axisBenchmark(est: ResistEstimate, axis: ResistAxis, ctx: AxisCtx): ResistAxisBenchmark {
+  const at = (R: number, wasResistant = false): ReturnType<typeof resistBenchmark> =>
+    resistBenchmark(R, ctx.viewerLevel, ctx.mobLevel, wasResistant)
+  // THE HYSTERESIS READS AND WRITES HERE (option D): the word at the estimate is drawn against the
+  // line the cell's last word puts it behind, and the word given is remembered for the next read.
+  // The interval's two ends carry no memory: they only feed the `lands 21% to 49%` range text.
+  const memoryKey = `${ctx.mobKey}|${axis}`
+  const main = at(est.R, ctx.lastWord?.get(memoryKey) ?? false)
   const forced = est.resistsAlmostEverything
+  const tag = forced ? 'very resistant' : main.tag
+  ctx.lastWord?.set(memoryKey, tag === 'resistant' || tag === 'very resistant')
   return {
     ...main,
     // BOTH HALVES MOVE TOGETHER: the word and the sentence are one band read two ways, and a chip
     // that said `resistant · may not land even with overchannel` would be two answers on one line.
-    tag: forced ? 'very resistant' : main.tag,
+    tag,
     guidance: forced ? 'may not land even with overchannel' : main.guidance,
     atLo: at(est.lo),
     atHi: at(est.hi),
@@ -189,7 +206,7 @@ function axisRow(
   // display used to clamp that to `R 0` and call it `weak`, on a creature that resisted half of
   // everything thrown at it. The estimate still travels, because the row prints the OBSERVATIONS
   // instead (`est.empirical`), and the drilldown is unchanged.
-  const bench = hasAnswer(est.n) && !est.pinned ? axisBenchmark(est, ctx) : null
+  const bench = hasAnswer(est.n) && !est.pinned ? axisBenchmark(est, axis, ctx) : null
   return {
     axis,
     estimate: est,
@@ -208,6 +225,8 @@ export function mobResistProfile(displayName: string, deps: ProfileDeps): MobRes
   const fact = deps.levelOf(key, displayName)
   const level = fact ? { lo: fact.lo, hi: fact.hi, from: fact.from } : null
   const ctx: AxisCtx = {
+    mobKey: key,
+    lastWord: deps.lastWord,
     mobLevel: fact?.level ?? null,
     viewerLevel: deps.viewerLevel(),
     unobservable: deps.unobservable(),
@@ -268,6 +287,3 @@ export function mobResistCell(
   const keep = rows.filter((r) => spells[spellCanonKey(r.spellKey)]?.axis === axis)
   return { mobKey: key, axis, estimate: est, rows: keep }
 }
-
-/** What the profile builder needs from the ledger, spelled once. */
-export const BASELINE_KEY = BASELINE_SOURCE_KEY

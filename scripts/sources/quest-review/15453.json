@@ -172,8 +172,8 @@
     "wikiFix": "Put the Known rewards next to the turn-in that gives them, and finish the Pearl of Odus spawn list."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "887cff3b0f8d",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "b970dcecee89",
   "signals": [
     "unaccountedItems",
     "factionWordNoGate",

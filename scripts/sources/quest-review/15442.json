@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The walkthrough carries an {{expand}} tag, so the page marks itself as incomplete. Shayde Higginsbot on the second floor of the Fool's Gold also takes the Bloody Shank; the page does not say what happens if he is slain. Bronin is at the Deeppockets in Rivervale, or sometimes at the southernmost tower in Misty Thicket; the page lists both without a rule. The Scouts Blade comes 'occasionally' on the return; no rate is given, so no receive is written for that step. The Captain's 'too low faction' branch refuses the player; the faction level for that branch is not stated.",
+  "note": "The page is prose under an expand tag: Captain gives the shank, Bronin takes it and is killed for his head, the head goes back to the Captain. Scouts Blade is only 'occasionally' given, so no receive is written.",
   "override": {
     "handIns": [
       {
@@ -57,15 +58,14 @@
             "up": false
           }
         ],
-        "id": "2f62aa24",
+        "id": "42c1f39a",
         "kind": "kill",
         "npc": "Bronin Higginsbot",
         "order": 3,
-        "part": "Bronin",
         "receives": [
           "Halfling Head"
         ],
-        "text": "Kill Bronin Higginsbot to loot his head",
+        "text": "Loot Halfling Head",
         "zone": "Rivervale"
       },
       {
@@ -218,12 +218,14 @@
     ],
     "wikiFix": "Replace the {{expand}} tag with a Checklist for the Captain, Bronin and return steps, and say how often the Scouts Blade drops."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "13956cca6390",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Halfling Head\": kind kill against the rules' loot"
+  ],
+  "rulesHash": "6c0930d0145d",
   "signals": [
-    "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -231,5 +233,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Replace the {{expand}} tag with a Checklist for the Captain, Bronin and return steps, and say how often the Scouts Blade drops."
+  "wikiFix": "Replace {{expand}} with a Checklist: Hail [[Captain Boshinko]] (to receive [[Bloody Shank]]); Give [[Bloody Shank]] to [[Bronin Higginsbot]]; Kill him (to receive [[Halfling Head]]); Give [[Halfling Head]] to [[Captain Boshinko]]. State how often Scouts Blade drops."
 }

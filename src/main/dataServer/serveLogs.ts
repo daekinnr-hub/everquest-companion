@@ -59,7 +59,7 @@
 
 import { logInfo } from '../errorLog'
 import { engineConnectedReadiness, engineRequest } from './engineClientHost'
-import { eqLogsDir } from '../log/config'
+import { eqLogsDir, withAliases } from '../log/config'
 import { projectCharacterList } from './logsRows'
 import { createReadShim, type ReadShim } from './readShim'
 import type { CharacterRef } from '../../shared/types'
@@ -122,5 +122,9 @@ export function serveCharacterList(own: () => CharacterRef[]): Promise<Character
   // may have moved WHILE the request was in flight — which is the very race the echo test is for,
   // and it would resolve it the wrong way round.
   const asked = eqLogsDir()
-  return logsShim().serve('logs.list', {}, (r) => projectCharacterList(asked, r), own)
+  // Each row carries its alias group (log/config.ts `withAliases`): the engine lists log files and
+  // knows nothing of the game folder's settings files or account file.
+  return logsShim()
+    .serve('logs.list', {}, (r) => projectCharacterList(asked, r), own)
+    .then((rows) => rows.map((c) => withAliases(c)))
 }

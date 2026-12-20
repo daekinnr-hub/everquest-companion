@@ -8,7 +8,10 @@
 //! group mate's summon is waiting. Split from `ally.rs` at the engine's file-size bar; the binds stay
 //! there.
 //!
-//! From Rulers of Kunark (`petcap.rs`, the line's date) one owner may hold several summoned pets: a
+//! A pet whose own name states its owner (`Brindle`s warder`) is bound here too (`bind_by_name`,
+//! 2026-12-13): the same summoned-pet bind, made from the name instead of a guess.
+//!
+//! From Rulers of Kunark (`petcap.rs`, the line's time) one owner may hold several summoned pets: a
 //! group mate's summons wait side by side (up to the cap) rather than the newest replacing the last,
 //! each explains one pet, and a new guess ends only the guesses past the cap, not the earlier one.
 
@@ -38,7 +41,7 @@ pub struct SummonWatch {
     /// a summon was cast is not that summon's pet.
     first_unbound: HashMap<String, i64>,
     /// The line being folded allows several summoned pets per owner (`petcap::several_pets`). Set
-    /// before every line; the line's date, so `reset` leaves it alone.
+    /// before every line; the line's time, so `reset` leaves it alone.
     several_pets: bool,
 }
 
@@ -49,7 +52,7 @@ impl SummonWatch {
         self.first_unbound.clear();
     }
 
-    /// The line now being folded was written on or after Rulers of Kunark's launch day.
+    /// The line now being folded was written on or after Rulers of Kunark's launch instant.
     pub fn set_several_pets(&mut self, several: bool) {
         self.several_pets = several;
     }
@@ -73,6 +76,17 @@ impl SummonWatch {
         }
         self.waiting
             .insert(caster_key.to_string(), (caster.to_string(), vec![ts]));
+    }
+
+    /// A group mate's summon was interrupted or fizzled: their newest waiting cast made no pet.
+    pub fn group_summon_failed(&mut self, caster_key: &str) {
+        let Some((_, casts)) = self.waiting.get_mut(caster_key) else {
+            return;
+        };
+        casts.pop();
+        if casts.is_empty() {
+            self.waiting.remove(caster_key);
+        }
     }
 
     /// A leader line tied this pet to this owner: one summon of theirs is explained (the only one,
@@ -174,6 +188,34 @@ impl AllyCharms {
         }
         let (owner_key, owner) = self.watch.pick(pet_key, ts, still_member)?;
         self.end_guesses_past_cap(&owner_key);
+        Some(self.bind_summoned(pet_key, pet, (owner_key, owner), ts, AllyVia::Summon))
+    }
+
+    /// `Brindle`s warder`: a pet whose own name states its owner, bound the first time it acts. As
+    /// sure as a leader line, and a summoned pet by construction (a warder, a familiar). It explains
+    /// one waiting summon of the owner's, as a leader line does.
+    pub fn bind_by_name(&mut self, pet_key: &str, pet: &str, owner: &str, ts: i64) -> AllyBind {
+        let owner_key = eqlog::names::id_key(owner);
+        self.watch.explained(&owner_key, pet_key);
+        self.bind_summoned(
+            pet_key,
+            pet,
+            (owner_key, owner.to_string()),
+            ts,
+            AllyVia::Name,
+        )
+    }
+
+    /// A summoned pet's bind: no clock and no break rule. `owner` is (key, display).
+    fn bind_summoned(
+        &mut self,
+        pet_key: &str,
+        pet: &str,
+        owner: (String, String),
+        ts: i64,
+        via: AllyVia,
+    ) -> AllyBind {
+        let (owner_key, owner) = owner;
         let bind = AllyBind {
             name_key: pet_key.to_string(),
             display: pet.to_string(),
@@ -183,13 +225,13 @@ impl AllyCharms {
             hold_until: NO_CLOCK,
             window_ms: NO_CLOCK,
             ambiguous: false,
-            via: AllyVia::Summon,
+            via,
             kind: AllyKind::Summon,
             defaulted: false,
         };
         self.binds.insert(pet_key.to_string(), bind.clone());
         self.friendlies.insert(owner_key);
-        Some(bind)
+        bind
     }
 
     /// Make room for a new summon guess for this owner. Before Rulers of Kunark: one pet at a time,

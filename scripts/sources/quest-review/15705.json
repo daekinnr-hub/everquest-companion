@@ -1,10 +1,9 @@
 {
   "by": "ai",
   "models": [
-    "haiku",
-    "sonnet"
+    "haiku"
   ],
-  "note": "The hand-in to the Queen is a bold sentence outside the checklist, so the parser kept only the two drop lines. The page requires Ally-level faction but names no faction.",
+  "note": "The Requirements line reads 'obtain the (Ring #2)' with the ring's name missing; the prerequisite is taken as the Regal Band of Bathezid quest it links. The sinew is dropped in Sebilis (checklist); Related Zones names Old Sebilis. The drop steps use Sebilis. The turn-in note is dated (MQ confirmed on a level 10 in 2023) and is not written as a fact of the step.",
   "override": {
     "factionGates": [
       {
@@ -17,28 +16,36 @@
     ],
     "steps": [
       {
-        "id": "a6b3b62b",
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Undead Dragon Sinew"
-          }
-        ],
-        "npc": "Sebilite Juggernaut",
+        "id": "a8af00ee",
+        "kind": "talk",
+        "npc": "Queen Velazul Di`zok",
         "order": 0,
+        "part": "Walkthrough",
+        "say": "Hail, Queen Velazul Di`zok",
+        "text": "Talk to Queen Velazul Di`zok",
+        "zone": "Chardok"
+      },
+      {
+        "id": "a6b3b62b",
+        "kind": "loot",
+        "note": "Trakanon seems to drop the sinew about one in three kills, occasionally dropping more than one.",
+        "npc": "Sebilite Juggernaut",
+        "order": 1,
+        "receives": [
+          "Undead Dragon Sinew"
+        ],
         "text": "The Undead Dragon Sinew drops very rarely from Sebilite Juggernauts and Trakanon in Sebilis. Trakanon seems to drop the sinew about one in three kills, occasionally dropping more than one.",
         "zone": "Sebilis"
       },
       {
         "id": "3dfff1bd",
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Spirit Wracked Urn"
-          }
-        ],
+        "kind": "loot",
+        "note": "drops sometimes",
         "npc": "Drusella Sathir",
-        "order": 1,
+        "order": 2,
+        "receives": [
+          "Spirit Wracked Urn"
+        ],
         "text": "The Spirit Wracked Urn drops sometimes by Drusella Sathir in Charasis.",
         "zone": "Charasis"
       },
@@ -54,22 +61,24 @@
             "item": "Regal Band of Bathezid"
           }
         ],
-        "id": "b515b0f3",
+        "id": "584bf019",
         "kind": "give",
+        "note": "This is an innate (non-triggered) AoB effect.",
         "npc": "Queen Velazul Di`zok",
-        "order": 2,
+        "order": 3,
+        "part": "Walkthrough",
         "receives": [
-          "Spirit Wracked Cord",
-          "Regal Band of Bathezid"
+          "Regal Band of Bathezid",
+          "Spirit Wracked Cord"
         ],
-        "text": "Hand the Undead Dragon Sinew, Spirit Wracked Urn and Regal Band of Bathezid to Queen Velazul Di`zok in Chardok",
+        "text": "Hand the Undead Dragon Sinew, Spirit Wracked Urn, and Regal Band of Bathezid to Queen Velazul Di`zok",
         "warn": "the original ring's owner will lose their ring in the process",
         "zone": "Chardok"
       }
     ]
   },
   "page": "Spirit Wracked Cord Quest",
-  "pageRev": 31459,
+  "pageRev": 204816,
   "pageid": 15705,
   "reading": {
     "factionGates": [
@@ -90,38 +99,44 @@
       }
     ],
     "page": "Spirit Wracked Cord Quest",
-    "pageRev": 31459,
+    "pageRev": 204816,
     "prereqQuests": [
       "Regal Band of Bathezid Quest"
     ],
     "problems": [
-      "The Requirements line has a blank where the ring name goes ('obtain the  (Ring #2)'); the ring is named only by the Regal Band of Bathezid link.",
-      "Ally-level faction is required, but the page does not name the faction.",
-      "The sinew step names two mobs (Sebilite Juggernaut and Trakanon) and gives no sinew count.",
-      "The walkthrough and step zone is Sebilis, while the related-zone list says Old Sebilis."
+      "The Requirements line reads 'obtain the (Ring #2)' with the ring's name missing; the prerequisite is taken as the Regal Band of Bathezid quest it links.",
+      "The sinew is dropped in Sebilis (checklist); Related Zones names Old Sebilis. The drop steps use Sebilis.",
+      "The turn-in note is dated (MQ confirmed on a level 10 in 2023) and is not written as a fact of the step."
     ],
     "steps": [
       {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Undead Dragon Sinew"
-          }
-        ],
+        "kind": "talk",
+        "npc": "Queen Velazul Di`zok",
+        "part": "Walkthrough",
+        "say": "Hail, Queen Velazul Di`zok",
+        "text": "Talk to Queen Velazul Di`zok",
+        "zone": "Chardok"
+      },
+      {
+        "kind": "loot",
+        "note": "Trakanon seems to drop the sinew about one in three kills, occasionally dropping more than one.",
+        "npc": "Sebilite Juggernaut",
         "part": "Checklist",
-        "text": "Obtain Undead Dragon Sinew: drops very rarely from Sebilite Juggernauts and Trakanon in Sebilis (Trakanon about one in three kills)",
+        "receives": [
+          "Undead Dragon Sinew"
+        ],
+        "text": "Loot Undead Dragon Sinew from Sebilite Juggernauts or Trakanon in Sebilis",
         "zone": "Sebilis"
       },
       {
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Spirit Wracked Urn"
-          }
-        ],
+        "kind": "loot",
+        "note": "drops sometimes",
         "npc": "Drusella Sathir",
         "part": "Checklist",
-        "text": "Obtain Spirit Wracked Urn: drops sometimes from Drusella Sathir in Charasis",
+        "receives": [
+          "Spirit Wracked Urn"
+        ],
+        "text": "Loot Spirit Wracked Urn from Drusella Sathir in Charasis",
         "zone": "Charasis"
       },
       {
@@ -137,34 +152,33 @@
           }
         ],
         "kind": "give",
+        "note": "This is an innate (non-triggered) AoB effect.",
         "npc": "Queen Velazul Di`zok",
         "part": "Walkthrough",
         "receives": [
-          "Spirit Wracked Cord",
-          "Regal Band of Bathezid"
+          "Regal Band of Bathezid",
+          "Spirit Wracked Cord"
         ],
-        "text": "Hand Undead Dragon Sinew, Spirit Wracked Urn and Regal Band of Bathezid to the Queen in Chardok",
+        "text": "Hand the Undead Dragon Sinew, Spirit Wracked Urn, and Regal Band of Bathezid to Queen Velazul Di`zok",
         "warn": "the original ring's owner will lose their ring in the process",
         "zone": "Chardok"
       }
     ],
-    "wikiFix": "Requirements: name the faction for the Ally-level requirement and fill in the blank ring name before (Ring #2)."
+    "wikiFix": "Name the ring in the Requirements line as Regal Band of Bathezid so the sentence reads as the prerequisite it is."
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
+  "reason": "missing",
+  "reviewedAt": "2026-12-14",
   "rulesHash": "25c19df4fb36",
   "signals": [
     "factionWordNoGate",
-    "getNeverHandedIn"
+    "getNeverHandedIn",
+    "pageChanged"
   ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": [
-      "zone \"Sebilis\": not in our data",
-      "zone \"Charasis\": not in our data"
-    ]
+    "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a checklist line: Give [[Undead Dragon Sinew]], [[Spirit Wracked Urn]] and [[Regal Band of Bathezid]] to [[Queen Velazul Di`zok]] (to receive [[Spirit Wracked Cord]] and the ring back). Fill the blank ring name before (Ring #2) and name the faction for the Ally requirement."
+  "wikiFix": "Name the ring in the Requirements line as Regal Band of Bathezid so the sentence reads as the prerequisite it is."
 }

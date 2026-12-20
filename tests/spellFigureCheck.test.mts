@@ -120,3 +120,18 @@ test('a max-HP buff fill on the page is not compared as a heal', () => {
   const aegis = spell('Test Aegis', 46, ['Increase Max Hitpoints by 225', 'Increase HP when cast by 225', 'Increase Hitpoints by 4 per tick'], { durationMs: 4_320_000 })
   assert.deepEqual(spellFigureDisagreements([aegis], table), [])
 })
+
+test('2026-12-11: a spell whose own name ends in a numeral is checked against its own row, not the family row', () => {
+  const table: SpellResistTable = {
+    cannibalize: row(265, { targetType: 6, hp: [{ base: -50, max: 50, calc: 100, perTick: false }] }),
+    'cannibalize ii': row(754, { targetType: 6, hp: [{ base: -67, max: 67, calc: 100, perTick: false }] })
+  }
+  const two = spell('Cannibalize II', 38, ['Decrease Hitpoints by 67', 'Increase Mana by 50'])
+  assert.deepEqual(spellFigureDisagreements([two], table), [])
+  // A table with no row of its own (an older cache) still answers from the family row.
+  const old: SpellResistTable = { cannibalize: table.cannibalize }
+  assert.deepEqual(
+    spellFigureDisagreements([two], old).map((r) => `${r.field} ${String(r.wiki)}->${String(r.client)}`),
+    ['damageOnce 67->50']
+  )
+})

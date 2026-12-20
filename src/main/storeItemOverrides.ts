@@ -17,13 +17,7 @@
 
 import { applyItemOverride, clearItemOverride, sanitizeItemOverrides } from '../shared/itemOverrides'
 import { getProgress, setProgress } from './store'
-import type { ItemCountOverride } from '../shared/itemOverrides'
 import type { ProgressState } from '../shared/types'
-
-/** This character's statements ([] when it has none, or when the stored value is unusable). */
-export function getItemOverrides(charId: string): ItemCountOverride[] {
-  return sanitizeItemOverrides(getProgress(charId).itemOverrides)
-}
 
 /**
  * State (or take back) one item's held count.

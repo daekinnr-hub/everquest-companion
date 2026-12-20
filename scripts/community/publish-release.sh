@@ -8,8 +8,9 @@
 # checks and prints what it would do. The procedure, and why each check is here, is
 # docs/community/RELEASING.md.
 #
-# The tag is community-<version>, never v<version>: a v* tag starts the creator's release job in
-# .github/workflows/build.yml, which builds the official app and publishes toward his repo.
+# The tag is community-<version>, never v<version>: only community-* starts community-release.yml,
+# and a v* tag on a commit that still has the original's .github/workflows/build.yml (any commit
+# before 2026-12-15, or main) starts his release job, which builds the official app.
 set -euo pipefail
 
 repo_slug=kaltinril/everquest-companion

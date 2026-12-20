@@ -35,6 +35,8 @@
 // ---- types --------------------------------------------------------------------
 
 /** Which exaltation/effect socket an effect line belongs to (see itemLookupParse.ts). */
+import { foldItemSpelling } from './itemNameSpelling'
+
 export type ItemEffectKind = 'combat' | 'focus' | 'click' | 'worn' | 'proc' | 'effect'
 
 export interface ItemEffect {
@@ -51,6 +53,12 @@ export interface ItemEffect {
 export interface ItemStat {
   key: string
   value: string
+  /**
+   * Of `value`, the part an Amplification Exaltation adds (itemUpgrade.ts `amplification`): set only on an
+   * amplified +11. `value` is the whole number, so every sum reads it as is; the item window draws an
+   * attribute's part apart, as the game's yellow `+N` (`amplifiedApart`).
+   */
+  amplified?: number
 }
 
 /**
@@ -91,6 +99,17 @@ export interface ItemStatBlock {
   exaltationSlots: ItemExaltationSlot[]
   /** recognized-but-unmodeled lines, verbatim (rendered as-is; never dropped) */
   extras: string[]
+  /**
+   * This item's penalties GROW with the upgrade tier, the way its bonuses do, where older items' penalties
+   * shrink toward 0 (`itemUpgrade.ts` PENALTIES: new since the Kunark launch). Never parsed and never stored: set
+   * (`withPenaltyRule`) where a block meets its item, so items.json holds no conclusion of ours.
+   */
+  penaltiesGrow?: true
+  /**
+   * This item can never be leveled up (shared/itemNotUpgradeable.ts: the owner's ruling, 2026-12-13). Set where a
+   * block meets its item, never stored; `scaleStatBlock` returns it at base numbers at any state.
+   */
+  notUpgradeable?: true
 }
 
 // ---- key tables ---------------------------------------------------------------
@@ -512,8 +531,28 @@ export const EFFECT_LABEL: Record<ItemEffectKind, string> = {
  */
 export const ITEM_MERGE_MAX_TIER = 10
 
-/** What the tier row says where merge exp cannot buy the next tier (sources.md does not name the item). */
-export const RAID_ITEM_TIER_TEXT = 'needs the Kunark raid item'
+/** What the tier row says where merge exp cannot buy the next tier. The 2026-12-08 notes: "Completing Kunark
+ *  raids provides the ingredient needed to cross the +11 threshold" (the notes do not name it). The client's
+ *  message table names it: `eqstr_us.txt` 15534 ", further upgrades require a beyond potential mote." and
+ *  15535 ", the item needs to be further upgraded before it can be combined with this powerful mote." (read
+ *  2026-12-08, the Kunark client). That is a generic message, not an item name: item names come from the server.
+ *  The item: "Void Fragment of the Beyond" (No Trade, No Storage, No Destroy), the owner's own item window,
+ *  2026-12-08; a real +11 window (Thornstinger, Amplification Exaltation) exists in game, though not his. That
+ *  the Fragment is what crosses +11 is the owner's call on the wording ("sure", 2026-12-08); the rest (2 a week,
+ *  2 void motes first, or 2 normal voids instead) is chat, information only (WORKFLOW owner rulings).
+ *  docs/community/plans/2026-12-08-patch-check.md. */
+export const RAID_ITEM_TIER_TEXT = 'needs a Void Fragment of the Beyond (Kunark raids)'
+
+/** The Simulate upgrade control's "How to reach +11" line at +11 (owner's Q45 "maybe", then players' questions,
+ *  2026-12-08). Owner, 2026-12-12: "to get +11 you need to have it at 512/1024 in a +10. You can do that many
+ *  ways but generally you just use 1 void touched potential. Then you use the new potential (red one) that's
+ *  dropping 2 times max per week in kunark raids" ("shorten and update this"). A few words on the line, the
+ *  whole route on hover (`PLUS11_HOW_TO_FULL`). Then, as a flow: "+10 -> Void Mote -> 512/1024 -> other mote name
+ *  -> +11". */
+export const PLUS11_HOW_TO = '+10 → Void-Touched Potential → 512/1024 → Void Fragment of the Beyond → +11'
+
+export const PLUS11_HOW_TO_FULL =
+  'To reach +11: get the item to 512/1024 at +10 (usually one Void-Touched Potential), then use a Void Fragment of the Beyond (the red potential, at most 2 a week from Kunark raids).'
 
 /** Exp needed to go from `tier` to `tier + 1` (the "x / y" denominator). null from +10: no exp buys it. */
 export function expToNextTier(tier: number): number | null {
@@ -530,22 +569,11 @@ export function nextTierNeedsRaidItem(tier: number, max: number): boolean {
 }
 
 /**
- * The highest tier whose STATS are known: +10. From Kunark an item can be +11 (the tier, the slider, the
- * meter and the +11 exaltation row all read 11), but no +11 item window has been read, so every stat
- * figure (`+N% stats`, each stat's scaling, Weight, SV VOID, Accuracy, BiS scoring) is held at the +10
- * values rather than extrapolated (owner, 2026-11-29: "i have no idea what level 11 gear will be").
- * Raise it, and write the +11 rules into `itemUpgrade.ts`, once a +11 window is read (plan item 9).
+ * What an amplified +11 reading says (itemUpgrade.ts "THE AMPLIFIED +11"): what the exaltation adds. What is still open
+ * (host or donor base, regens, Haste) stays in that file's comments, off the screen (owner, 2026-12-12).
  */
-export const ITEM_STATS_KNOWN_MAX_TIER = 10
-
-/** What a +11 reading says beside its stat figure, which is the +10 one (`ITEM_STATS_KNOWN_MAX_TIER`). A +11
- *  reads only from Rulers of Kunark, so the words never say "until Kunark" (was "unknown until Kunark"). */
-export const PLUS11_STATS_NOTE = '+11 stats not known yet; shown at +10'
-
-/** Is this tier past the last one whose stats are known (so its stat figures are the +10 ones)? */
-export function statsHeldAtKnownMax(tier: number): boolean {
-  return tier > ITEM_STATS_KNOWN_MAX_TIER
-}
+export const AMPLIFIED_STATS_NOTE =
+  'Amplified: +20% of the +0 DMG, HP, AC, Mana, End, Backstab, attributes (the yellow +N) and resists, and SV Void +2 from its Amplification Exaltation; ammunition gets SV Void +2 only'
 
 /**
  * The window's HEADLINE LABEL at a tier ("+30% stats"): 10% per tier, and nothing more.
@@ -553,10 +581,10 @@ export function statsHeldAtKnownMax(tier: number): boolean {
  * It is NOT the arithmetic any individual stat goes through — that is `itemUpgrade.ts`,
  * the exact port of the wiki's own ItemLevelSlider calculator, where each stat class has
  * its own branch and rounding (JOS-281). Never multiply a stat by this number. Held at +10's 100%
- * past +10 (`ITEM_STATS_KNOWN_MAX_TIER`): +11 stats are not known yet.
+ * past the merge cap (`ITEM_MERGE_MAX_TIER`): a +11 window shows no tier bar or percent (its stats run at level 11).
  */
 export function tierBonusPct(tier: number): number {
-  return Math.max(0, Math.min(ITEM_STATS_KNOWN_MAX_TIER, tier)) * 10
+  return Math.max(0, Math.min(ITEM_MERGE_MAX_TIER, tier)) * 10
 }
 
 export interface ExaltationSlotType {
@@ -567,10 +595,11 @@ export interface ExaltationSlotType {
 }
 
 /**
- * The exaltation socket types, in unlock order (wiki: "Exaltations"). The last row is Kunark's: sources.md
- * states only that +11 "opens a new slot on item (heroic stats etc.)"; its in-game name and what it
- * takes are unknown until launch (kunark-readiness plan item 9), so it is named by its tier. No item is
- * +11 before 2026-12-08 (`normalizeUpgradeState` clamps to the date's cap).
+ * The exaltation socket types, in unlock order (wiki: "Exaltations"). The last row is Kunark's: the 2026-12-08
+ * patch notes say "+11 gear gives upgraded stats and creates an amplification exaltation that adds heroic
+ * stats" (plans/2026-12-08-patch-check.md; the heroic stats' sizes are not stated). The slot can be empty (the
+ * owner's Windstriker +11, 2026-12-10); what a filled one adds is itemUpgrade.ts "THE AMPLIFIED +11". No item is +11 before
+ * 2026-12-08 (`normalizeUpgradeState` clamps to the date's cap), so the row needs no flag of its own.
  */
 export const EXALTATION_SLOT_TYPES: ExaltationSlotType[] = [
   { type: 'Ornamentation', unlocksAt: 0, what: 'Appearance copied from another item (visible gear only)' },
@@ -578,7 +607,7 @@ export const EXALTATION_SLOT_TYPES: ExaltationSlotType[] = [
   { type: 'Click', unlocksAt: 2, what: 'A Click Effect moved from another item' },
   { type: 'Worn', unlocksAt: 3, what: 'A passive Worn Effect moved from another item' },
   { type: 'Proc', unlocksAt: 4, what: 'A Proc Effect moved from another item' },
-  { type: '+11 slot', unlocksAt: 11, what: 'Opened at +11 by the Kunark raid item: heroic stats and more (details after launch)' }
+  { type: 'Amplification', unlocksAt: 11, what: 'Created at +11 (a Void Fragment of the Beyond from Kunark raids): adds heroic stats' }
 ]
 
 /** Which socket types an item of this level has unlocked. */
@@ -610,7 +639,7 @@ export function itemBaseName(name: string): string {
   return name.replace(/ \+\d+$/, '').trim()
 }
 
-/** Lowercased, `+N`-stripped key for per-item tier state. Mirrors `itemCountKey`. */
+/** Lowercased, `+N`-stripped key for per-item tier state, its colon spelling folded (itemNameSpelling.ts). Mirrors `itemCountKey`. */
 export function itemTierKey(name: string): string {
-  return itemBaseName(name).toLowerCase()
+  return foldItemSpelling(itemBaseName(name)).toLowerCase()
 }

@@ -48,6 +48,8 @@ This chart should be correct but needs double checked in game.
 
 '''Reagents:''' Any spell that uses reagents has a 10% chance to not consume the reagent per spell rank.
 
+'''Required Level:''' Every 2 ranks of spell upgrades allows you to cast the spell 1 level sooner. This effects all levels but it is required for accessing level 56-60 spells while the character level cap is 55.
+
 === Buffs ===
 * -4% Cast Time
 * -2% Mana Cost

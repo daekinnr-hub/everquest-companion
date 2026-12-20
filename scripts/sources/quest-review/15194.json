@@ -1,649 +1,7 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku",
-    "sonnet"
-  ],
-  "note": "The page's checklist says Kill/Loot as kill steps and its walkthrough names the hand-in items and Vira's sub-quests; the parser took the Plane of Sky and Hole kills as loot and left the hand-ins off.",
+  "by": "owner",
+  "note": "Judge/reader dropped steps the page still states; restored from the previous review (2026-12-12 release) Re-stamped at 209457 (2026-12-16 delta): the Master of Elements step takes the page's new line (Manifest Elements is now added to the spellbook, not a scroll), so it receives only the Orb of Mastery. The AI re-read at 209457 was not taken: it dropped the owner steps again.",
   "override": {
-    "handIns": [
-      {
-        "item": "Token of Mastery"
-      },
-      {
-        "item": "Torn Page of Magi`kot pg. 1"
-      },
-      {
-        "item": "Torn Page of Magi`kot pg. 2"
-      },
-      {
-        "item": "Torn Page of Magi`kot pg. 3"
-      },
-      {
-        "item": "Power of Wind"
-      },
-      {
-        "item": "Power of Fire"
-      },
-      {
-        "item": "Power of Water"
-      },
-      {
-        "item": "Power of Earth"
-      },
-      {
-        "item": "Torn Page of Mastery Earth"
-      },
-      {
-        "item": "Torn Page of Mastery Fire"
-      },
-      {
-        "item": "Torn Page of Mastery Water"
-      },
-      {
-        "item": "Torn Page of Mastery Wind"
-      },
-      {
-        "item": "Words of Magi`kot"
-      },
-      {
-        "item": "Power of the Elements"
-      },
-      {
-        "item": "Words of Mastery"
-      },
-      {
-        "item": "Power of the Orb"
-      },
-      {
-        "item": "Torch of the Elements"
-      },
-      {
-        "item": "Burning Embers"
-      },
-      {
-        "item": "Blazing Wand"
-      },
-      {
-        "item": "Staff of Elemental Mastery: Earth"
-      },
-      {
-        "item": "Dirt of Underfoot"
-      },
-      {
-        "item": "Broom of Trilon"
-      },
-      {
-        "item": "Shovel of Ponz"
-      },
-      {
-        "item": "Staff of Elemental Mastery: Water"
-      },
-      {
-        "item": "Tears of Erollisi"
-      },
-      {
-        "item": "Rain of Karana"
-      },
-      {
-        "item": "Crown of Elemental Mastery"
-      },
-      {
-        "item": "Elemental Binder"
-      },
-      {
-        "item": "Pegasus Feather Cloak"
-      },
-      {
-        "item": "Element of Fire"
-      },
-      {
-        "item": "Element of Earth"
-      },
-      {
-        "item": "Element of Water"
-      },
-      {
-        "item": "Element of Wind"
-      }
-    ],
-    "prereqQuests": [
-      "Shovel of Ponz",
-      "Broom of Trilon"
-    ],
-    "steps": [
-      {
-        "id": "43741bb1",
-        "kind": "talk",
-        "npc": "Rykas",
-        "optional": true,
-        "order": 0,
-        "part": "The Beginning (Optional)",
-        "receives": [
-          "Token of Mastery"
-        ],
-        "text": "Go find Rykas in Lake Rathetear. Receive Token of Mastery.",
-        "zone": "Lake Rathetear"
-      },
-      {
-        "gives": [
-          {
-            "item": "Token of Mastery"
-          }
-        ],
-        "id": "4fc2b92b",
-        "kind": "give",
-        "note": "His location is (+62.78, +3639.68). He will wander a little",
-        "npc": "Jahsohn Aksot",
-        "optional": true,
-        "order": 1,
-        "part": "The Beginning (Optional)",
-        "text": "Take the Token to Jahsohn Aksot in West Commonlands.",
-        "zone": "West Commonlands"
-      },
-      {
-        "id": "35a25667",
-        "kind": "kill",
-        "note": "He is a common spawn (look near Rivervale) and only appears during night",
-        "npc": "enraged dread wolf",
-        "order": 2,
-        "part": "Words of Magi'Kot",
-        "receives": [
-          "Torn Page of Magi`kot pg. 1"
-        ],
-        "text": "Kill an enraged dread wolf in Kithicor Forest. Loot Torn Page of Magi`kot pg. 1.",
-        "zone": "Kithicor Forest"
-      },
-      {
-        "id": "9fd55ec7",
-        "kind": "kill",
-        "note": "They only drop from the ones in Unrest, not off of the ones in Najena",
-        "npc": "a tentacle terror (Unrest)",
-        "order": 3,
-        "part": "Words of Magi'Kot",
-        "receives": [
-          "Torn Page of Magi`kot pg. 2"
-        ],
-        "text": "Kill Tentacle Terrors in the Estate of Unrest. Loot Torn Page of Magi`kot pg. 2.",
-        "zone": "The Estate of Unrest"
-      },
-      {
-        "id": "c5952413",
-        "kind": "kill",
-        "note": "They are level 38-42 and spawn in the same room as the frenzies do",
-        "npc": "a bloodthirsty ghoul",
-        "order": 4,
-        "part": "Words of Magi'Kot",
-        "receives": [
-          "Torn Page of Magi`kot pg. 3"
-        ],
-        "text": "Kill a bloodthirsty ghoul in Lower Guk. Loot Torn Page of Magi`kot pg. 3.",
-        "zone": "Lower Guk"
-      },
-      {
-        "gives": [
-          {
-            "item": "Torn Page of Magi`kot pg. 1"
-          },
-          {
-            "item": "Torn Page of Magi`kot pg. 2"
-          },
-          {
-            "item": "Torn Page of Magi`kot pg. 3"
-          }
-        ],
-        "id": "e6788935",
-        "kind": "give",
-        "npc": "Jahsohn Aksot",
-        "order": 5,
-        "part": "Words of Magi'Kot",
-        "receives": [
-          "Words of Magi`kot"
-        ],
-        "text": "Take them to Jahsohn Aksotin West Commonlands. Receive Words of Magi`kot.",
-        "zone": "West Commonlands"
-      },
-      {
-        "id": "739e62ae",
-        "kind": "kill",
-        "note": "They are level 25 and spawn inside the castle close to the piano",
-        "npc": "a gypsy dancer",
-        "order": 6,
-        "part": "Power of the Elements",
-        "receives": [
-          "Power of Wind"
-        ],
-        "text": "Kill a gypsy dancer in Mistmoore. Loot the Power of Wind.",
-        "zone": "Mistmoore"
-      },
-      {
-        "id": "bb7346df",
-        "kind": "kill",
-        "note": "Dropped by Lava Elemental inside Solusek's Eye (Sol A)",
-        "npc": "Lava elemental",
-        "order": 7,
-        "part": "Power of the Elements",
-        "receives": [
-          "Power of Fire"
-        ],
-        "text": "Kill Lava elemental or Blazing Elemental in Solusek's Eye. Loot the Power of Fire.",
-        "zone": "Solusek's Eye"
-      },
-      {
-        "id": "d4781736",
-        "kind": "kill",
-        "note": "Often found in the hut near the library",
-        "npc": "famished ravener",
-        "order": 8,
-        "part": "Power of the Elements",
-        "receives": [
-          "Power of Water"
-        ],
-        "text": "Kill famished ravener/Hungered Ravener/Gorged Ravener in Kaesora. Loot the Power of Water.",
-        "zone": "Kaesora"
-      },
-      {
-        "id": "e2e30cbd",
-        "kind": "kill",
-        "note": "They spawn in the northwest corner of the zone in the Faerie Village",
-        "npc": "A Fairy Guard",
-        "order": 9,
-        "part": "Power of the Elements",
-        "receives": [
-          "Power of Earth"
-        ],
-        "text": "Kill A Fairy Guard/a faerie guard in Lesser Faydark. Loot Power of Earth.",
-        "zone": "Lesser Faydark"
-      },
-      {
-        "gives": [
-          {
-            "item": "Power of Wind"
-          },
-          {
-            "item": "Power of Fire"
-          },
-          {
-            "item": "Power of Water"
-          },
-          {
-            "item": "Power of Earth"
-          }
-        ],
-        "id": "9ef55496",
-        "kind": "give",
-        "note": "You can MQ this step",
-        "npc": "Walnan",
-        "order": 10,
-        "part": "Power of the Elements",
-        "receives": [
-          "Power of the Elements"
-        ],
-        "text": "Give these to Walnan in the Butcherblock Mountains. (You can MQ this step). Receive the Power of the Elements.",
-        "zone": "Butcherblock Mountains"
-      },
-      {
-        "id": "6124ef55",
-        "kind": "kill",
-        "npc": "A Magician",
-        "order": 11,
-        "part": "Words of Mastery",
-        "receives": [
-          "Torn Page of Mastery Earth",
-          "Torn Page of Mastery Fire",
-          "Torn Page of Mastery Water",
-          "Torn Page of Mastery Wind"
-        ],
-        "text": "Kill A Magician and A Goblin Magician in Najena or an alligator in Cazic Thule until you have the:",
-        "zone": "Najena"
-      },
-      {
-        "gives": [
-          {
-            "item": "Torn Page of Mastery Earth"
-          },
-          {
-            "item": "Torn Page of Mastery Fire"
-          },
-          {
-            "item": "Torn Page of Mastery Water"
-          },
-          {
-            "item": "Torn Page of Mastery Wind"
-          }
-        ],
-        "id": "82ca4647",
-        "kind": "give",
-        "note": "He is in the back caves near the widows and goblin magicians. He is always up",
-        "npc": "Akksstaff",
-        "order": 12,
-        "part": "Words of Mastery",
-        "receives": [
-          "Words of Mastery"
-        ],
-        "text": "Give the torn pages to Akksstaff in Najena. Receive the Words of Mastery.",
-        "zone": "Najena"
-      },
-      {
-        "gives": [
-          {
-            "item": "Words of Magi`kot"
-          },
-          {
-            "item": "Power of the Elements"
-          },
-          {
-            "item": "Words of Mastery"
-          }
-        ],
-        "id": "78ced120",
-        "kind": "give",
-        "npc": "Rykas",
-        "order": 13,
-        "part": "Power of the Orb",
-        "receives": [
-          "Power of the Orb"
-        ],
-        "text": "Go back to Rykas in Lake Rathetear. Give him the Words of Magi`kot, the Power of the Elements, and the Words of Mastery. Receive the Power of the Orb.",
-        "zone": "Lake Rathetear"
-      },
-      {
-        "id": "e2b54ab5",
-        "kind": "kill",
-        "npc": "Neh'Ashiir",
-        "order": 14,
-        "part": "Element of Fire",
-        "receives": [
-          "Torch of the Elements"
-        ],
-        "text": "Kill Neh'Ashiir in the City of Mist. Loot the Torch of the Elements.",
-        "zone": "City of Mist"
-      },
-      {
-        "id": "90446aa0",
-        "kind": "kill",
-        "npc": "Gylton",
-        "order": 15,
-        "part": "Element of Fire",
-        "receives": [
-          "Burning Embers"
-        ],
-        "text": "Kill (in order of difficulty) Gylton, Phurzikon, or Nezekezena in the Burning Woods until one drops a Burning Embers.",
-        "zone": "Burning Woods"
-      },
-      {
-        "id": "0322233d",
-        "kind": "kill",
-        "note": "He spawns every 8 hours or at least his placeholders do",
-        "npc": "Undertow",
-        "order": 16,
-        "part": "Element of Fire",
-        "receives": [
-          "Blazing Wand"
-        ],
-        "text": "Kill Undertow in Kedge Keep. Loot the Blazing Wand.",
-        "zone": "Kedge Keep"
-      },
-      {
-        "gives": [
-          {
-            "item": "Power of the Orb"
-          },
-          {
-            "item": "Torch of the Elements"
-          },
-          {
-            "item": "Burning Embers"
-          },
-          {
-            "item": "Blazing Wand"
-          }
-        ],
-        "id": "2f22247e",
-        "kind": "give",
-        "note": "He's standing at 958, -652 with no pet",
-        "npc": "Jennus Lyklobar",
-        "order": 17,
-        "part": "Element of Fire",
-        "receives": [
-          "Element of Fire"
-        ],
-        "text": "Take Power of the Orb and these items to Jennus Lyklobar in Skyfire Mountains. Receive the Element of Fire.",
-        "zone": "Skyfire Mountains"
-      },
-      {
-        "id": "e8ca989c",
-        "kind": "kill",
-        "npc": "Magi P`Tasa",
-        "order": 18,
-        "part": "Element of Earth",
-        "receives": [
-          "Staff of Elemental Mastery: Earth"
-        ],
-        "text": "Kill Magi P`Tasa in the Plane of Hate. Loot the Staff of Elemental Mastery: Earth.",
-        "zone": "Plane of Hate"
-      },
-      {
-        "id": "e46a791e",
-        "kind": "kill",
-        "note": "He spawns (-500, -1100) just north of the glowing meteor every 22 minutes",
-        "npc": "Slixin Klex",
-        "order": 19,
-        "part": "Element of Earth",
-        "receives": [
-          "Dirt of Underfoot"
-        ],
-        "text": "Kill Slixin Klex in the Burning Wood. Loot Dirt of Underfoot.",
-        "zone": "Burning Wood"
-      },
-      {
-        "id": "aa20b4fd",
-        "kind": "talk",
-        "npc": "Vira",
-        "order": 20,
-        "part": "Element of Earth",
-        "text": "Get the Shovel of Ponz and Broom of Trilon quests from Vira",
-        "zone": "Temple of Solusek Ro"
-      },
-      {
-        "id": "efa0b426",
-        "kind": "other",
-        "order": 21,
-        "part": "Element of Earth",
-        "text": "Quest for Shovel of Ponz."
-      },
-      {
-        "id": "0353d6ab",
-        "kind": "other",
-        "order": 22,
-        "part": "Element of Earth",
-        "text": "Quest for Broom of Trilon."
-      },
-      {
-        "gives": [
-          {
-            "item": "Staff of Elemental Mastery: Earth"
-          },
-          {
-            "item": "Dirt of Underfoot"
-          },
-          {
-            "item": "Broom of Trilon"
-          },
-          {
-            "item": "Shovel of Ponz"
-          }
-        ],
-        "id": "9977daa7",
-        "kind": "give",
-        "note": "Look for a High Elf Male wearing a brown robe",
-        "npc": "Tiblner Milnik",
-        "order": 23,
-        "part": "Element of Earth",
-        "receives": [
-          "Element of Earth"
-        ],
-        "text": "Bring these all to Tiblner Milnik in Firiona Vie. Receive Element of Earth.",
-        "zone": "Firiona Vie"
-      },
-      {
-        "id": "a7a6a8fc",
-        "kind": "kill",
-        "npc": "Phinigel Autropos",
-        "order": 24,
-        "part": "Element of Water",
-        "receives": [
-          "Staff of Elemental Mastery: Water"
-        ],
-        "text": "Kill Phinigel Autropos in Kedge Keep. Loot Staff of Elemental Mastery: Water.",
-        "warn": "He is also very difficult to kill because he is guarded by 6 guardians",
-        "zone": "Kedge Keep"
-      },
-      {
-        "id": "fd8ae740",
-        "kind": "kill",
-        "npc": "Captain Rottgrime",
-        "order": 25,
-        "part": "Element of Water",
-        "receives": [
-          "Tears of Erollisi"
-        ],
-        "text": "Kill Captain Rottgrime in The Overthere. Loot Tears of Erollisi.",
-        "warn": "You will take a Venril Sathir faction hit for killing Rottgrime",
-        "zone": "The Overthere"
-      },
-      {
-        "id": "a010346e",
-        "kind": "kill",
-        "npc": "Tarbul Earthstrider",
-        "order": 26,
-        "part": "Element of Water",
-        "receives": [
-          "Rain of Karana"
-        ],
-        "text": "Kill Tarbul Earthstrider in East Karana. Loot Rain of Karana.",
-        "zone": "East Karana"
-      },
-      {
-        "gives": [
-          {
-            "item": "Staff of Elemental Mastery: Water"
-          },
-          {
-            "item": "Tears of Erollisi"
-          },
-          {
-            "item": "Rain of Karana"
-          }
-        ],
-        "id": "e9574603",
-        "kind": "give",
-        "note": "This mob is on Erudite caster guild faction",
-        "npc": "Jinalis Andir",
-        "order": 27,
-        "part": "Element of Water",
-        "receives": [
-          "Element of Water"
-        ],
-        "text": "Takes the three items to Jinalis Andir in Dagnor's Cauldron and receive the Element of Water.",
-        "warn": "Evil races/religions may be kill on sight to Jinalis",
-        "zone": "Dagnor's Cauldron"
-      },
-      {
-        "id": "3700d573",
-        "kind": "kill",
-        "order": 28,
-        "part": "Element of Wind",
-        "receives": [
-          "Crown of Elemental Mastery"
-        ],
-        "text": "Kill mobs on the 7th island on the Plane of Sky. Loot the Crown of Elemental Mastery.",
-        "zone": "Plane of Sky"
-      },
-      {
-        "id": "6dc61f1d",
-        "kind": "kill",
-        "note": "They spawn near the entrance and are level 38-42",
-        "order": 29,
-        "part": "Element of Wind",
-        "receives": [
-          "Elemental Binder"
-        ],
-        "text": "Kill mobs in the Hole. Loot the Elemental Binder.",
-        "zone": "the Hole"
-      },
-      {
-        "id": "c424f8fc",
-        "kind": "get",
-        "needs": [
-          {
-            "item": "Pegasus Feather Cloak"
-          }
-        ],
-        "npc": "Quillmane",
-        "order": 30,
-        "part": "Element of Wind",
-        "text": "Collect a Pegasus Feather Cloak from either Quillmane in South Karana or Keeper of Souls in Plane of Sky.",
-        "zone": "South Karana"
-      },
-      {
-        "gives": [
-          {
-            "item": "Crown of Elemental Mastery"
-          },
-          {
-            "item": "Elemental Binder"
-          },
-          {
-            "item": "Pegasus Feather Cloak"
-          }
-        ],
-        "id": "f7c74fef",
-        "kind": "give",
-        "note": "You may want to remove the Exaltation from it before turning it in",
-        "npc": "Kihun Solstin",
-        "order": 31,
-        "part": "Element of Wind",
-        "receives": [
-          "Element of Wind"
-        ],
-        "text": "Give these items to Kihun Solstin in the Plane of Sky and receive the Element of Wind.",
-        "zone": "Plane of Sky"
-      },
-      {
-        "gives": [
-          {
-            "item": "Element of Fire"
-          },
-          {
-            "item": "Element of Earth"
-          },
-          {
-            "item": "Element of Water"
-          },
-          {
-            "item": "Element of Wind"
-          }
-        ],
-        "id": "f8d2b7f5",
-        "kind": "give",
-        "note": "If Master of Elements isn't spawned, Hail Kihun Solstin and say \"I want to see the master.\"",
-        "npc": "Master of Elements",
-        "order": 32,
-        "part": "Spell Summon Orb",
-        "receives": [
-          "Orb of Mastery",
-          "Manifest Elements"
-        ],
-        "text": "Go to the Master of Elements and give him the four Elements. Receive Orb of Mastery and a scroll of Manifest Elements."
-      }
-    ]
-  },
-  "page": "Magician Epic Quest",
-  "pageRev": 202028,
-  "pageid": 15194,
-  "reading": {
-    "factionGates": [],
     "giverLoc": {
       "x": -665.27,
       "y": 967.7
@@ -713,10 +71,10 @@
         "item": "Dirt of Underfoot"
       },
       {
-        "item": "Broom of Trilon"
+        "item": "Shovel of Ponz"
       },
       {
-        "item": "Shovel of Ponz"
+        "item": "Broom of Trilon"
       },
       {
         "item": "Staff of Elemental Mastery: Water"
@@ -749,32 +107,17 @@
         "item": "Element of Wind"
       }
     ],
-    "page": "Magician Epic Quest",
-    "pageRev": 202028,
-    "prereqQuests": [
-      "Shovel of Ponz",
-      "Broom of Trilon"
-    ],
-    "problems": [
-      "The zone is written 'Burning Woods' in the Gylton line and 'Burning Wood' in the Slixin Klex line; the narrative uses both.",
-      "Tears are 'Erollisi' in the checklist and 'Erolisi' in the narrative; Tarbul is 'Tarbul' in the checklist and 'Trabul' in the narrative. Steps use the checklist spelling.",
-      "The Master of Elements is said to be in the Plane of Air (tome text) and to spawn in the Plane of Sky quest room (completion text); that step has no zone.",
-      "The Jinalis and Tiblner hand-in lines name 'the three items' and 'these' without naming them; the items are taken from the narrative.",
-      "The Shovel of Ponz and Broom of Trilon sub-quests, and the Vira step, are only in the narrative; their components are not on any step. The 'good faction' with Temple of Solusek Ro names no standing word.",
-      "Several kill lines offer alternatives (Lava elemental or Blazing Elemental; famished, Hungered or Gorged Ravener; Gylton, Phurzikon or Nezekezena; an alligator in Cazic Thule; Quillmane or Keeper of Souls); the npc is set to the first one named.",
-      "The Jennus narrative first says to find him with Sense Summoned, then retracts it in the same paragraph.",
-      "Shovel of Ponz and Broom of Trilon are named as items on the page, but are the quests the player must finish first (prereqQuests)."
-    ],
     "steps": [
       {
+        "id": "43741bb1",
         "kind": "talk",
         "npc": "Rykas",
-        "optional": true,
+        "order": 0,
         "part": "The Beginning (Optional)",
         "receives": [
           "Token of Mastery"
         ],
-        "text": "Find Rykas in Lake Rathetear",
+        "text": "Go find Rykas in Lake Rathetear. Receive Token of Mastery.",
         "zone": "Lake Rathetear"
       },
       {
@@ -783,45 +126,52 @@
             "item": "Token of Mastery"
           }
         ],
+        "id": "4fc2b92b",
         "kind": "give",
-        "note": "His location is (+62.78, +3639.68). He will wander a little",
+        "note": "He will wander a little so just get close to this and then use the sense summoned spell to be directed to his pet.",
         "npc": "Jahsohn Aksot",
-        "optional": true,
+        "order": 1,
         "part": "The Beginning (Optional)",
-        "text": "Take the Token to Jahsohn Aksot in West Commonlands",
+        "text": "Take the Token to Jahsohn Aksot in West Commonlands.",
         "zone": "West Commonlands"
       },
       {
+        "id": "35a25667",
         "kind": "kill",
-        "note": "He is a common spawn (look near Rivervale) and only appears during night",
+        "note": "He is a common spawn (look near Rivervale) and only appears during night.",
         "npc": "enraged dread wolf",
+        "order": 2,
         "part": "Words of Magi'Kot",
         "receives": [
           "Torn Page of Magi`kot pg. 1"
         ],
-        "text": "Kill an enraged dread wolf in Kithicor Forest",
+        "text": "Kill an enraged dread wolf in Kithicor Forest. Loot Torn Page of Magi`kot pg. 1.",
         "zone": "Kithicor Forest"
       },
       {
+        "id": "9fd55ec7",
         "kind": "kill",
-        "note": "They only drop from the ones in Unrest, not off of the ones in Najena",
+        "note": "They only drop from the ones in Unrest, not off of the ones in Najena.",
         "npc": "a tentacle terror (Unrest)",
+        "order": 3,
         "part": "Words of Magi'Kot",
         "receives": [
           "Torn Page of Magi`kot pg. 2"
         ],
-        "text": "Kill Tentacle Terrors in the Estate of Unrest",
-        "zone": "The Estate of Unrest"
+        "text": "Kill Tentacle Terrors in the Estate of Unrest. Loot Torn Page of Magi`kot pg. 2.",
+        "zone": "Estate of Unrest"
       },
       {
+        "id": "c5952413",
         "kind": "kill",
-        "note": "They are level 38-42 and spawn in the same room as the frenzies do",
+        "note": "They are level 38-42 and spawn in the same room as the frenzies do.",
         "npc": "a bloodthirsty ghoul",
+        "order": 4,
         "part": "Words of Magi'Kot",
         "receives": [
           "Torn Page of Magi`kot pg. 3"
         ],
-        "text": "Kill a bloodthirsty ghoul in Lower Guk",
+        "text": "Kill a bloodthirsty ghoul in Lower Guk. Loot Torn Page of Magi`kot pg. 3.",
         "zone": "Lower Guk"
       },
       {
@@ -836,57 +186,66 @@
             "item": "Torn Page of Magi`kot pg. 3"
           }
         ],
+        "id": "e6788935",
         "kind": "give",
         "npc": "Jahsohn Aksot",
+        "order": 5,
         "part": "Words of Magi'Kot",
         "receives": [
           "Words of Magi`kot"
         ],
-        "text": "Take them to Jahsohn Aksot in West Commonlands",
+        "text": "Take them to Jahsohn Aksotin West Commonlands. Receive Words of Magi`kot.",
         "zone": "West Commonlands"
       },
       {
+        "id": "739e62ae",
         "kind": "kill",
-        "note": "They are level 25 and spawn inside the castle close to the piano",
+        "note": "They are level 25 and spawn inside the castle close to the piano.",
         "npc": "a gypsy dancer",
+        "order": 6,
         "part": "Power of the Elements",
         "receives": [
           "Power of Wind"
         ],
-        "text": "Kill a gypsy dancer in Mistmoore",
+        "text": "Kill a gypsy dancer in Mistmoore. Loot the Power of Wind.",
         "zone": "Mistmoore"
       },
       {
+        "id": "bb7346df",
         "kind": "kill",
-        "note": "Dropped by Lava Elemental inside Solusek's Eye (Sol A)",
         "npc": "Lava elemental",
+        "order": 7,
         "part": "Power of the Elements",
         "receives": [
           "Power of Fire"
         ],
-        "text": "Kill Lava elemental or Blazing Elemental in Solusek's Eye",
+        "text": "Kill Lava elemental or Blazing Elemental in Solusek's Eye. Loot the Power of Fire.",
         "zone": "Solusek's Eye"
       },
       {
+        "id": "83c29229",
         "kind": "kill",
-        "note": "Often found in the hut near the library",
+        "note": "Dropped by an enraged ravener on 2026-12-08, after the Rulers of Kunark launch.",
         "npc": "famished ravener",
+        "order": 8,
         "part": "Power of the Elements",
         "receives": [
           "Power of Water"
         ],
-        "text": "Kill famished ravener, Hungered Ravener or Gorged Ravener in Kaesora",
+        "text": "Kill famished ravener/Hungered Ravener/Gorged Ravener or an enraged ravener in Kaesora. Loot the Power of Water. (Dropped by an enraged ravener on 2026-12-08, after the Rulers of Kunark launch.)",
         "zone": "Kaesora"
       },
       {
+        "id": "e2e30cbd",
         "kind": "kill",
-        "note": "They spawn in the northwest corner of the zone in the Faerie Village",
+        "note": "They spawn in the northwest corner of the zone in the Faerie Village.",
         "npc": "A Fairy Guard",
+        "order": 9,
         "part": "Power of the Elements",
         "receives": [
           "Power of Earth"
         ],
-        "text": "Kill A Fairy Guard or a faerie guard in Lesser Faydark",
+        "text": "Kill A Fairy Guard/a faerie guard in Lesser Faydark. Loot Power of Earth.",
         "zone": "Lesser Faydark"
       },
       {
@@ -904,19 +263,24 @@
             "item": "Power of Earth"
           }
         ],
+        "id": "9ef55496",
         "kind": "give",
-        "note": "You can MQ this step",
+        "note": "Roams between the docks and Kaladim; she despawns when someone hands in the quest items.",
         "npc": "Walnan",
+        "order": 10,
         "part": "Power of the Elements",
         "receives": [
           "Power of the Elements"
         ],
-        "text": "Give these to Walnan in the Butcherblock Mountains",
+        "text": "Give these to Walnan in the Butcherblock Mountains. (You can MQ this step). Receive the Power of the Elements.",
         "zone": "Butcherblock Mountains"
       },
       {
+        "id": "6124ef55",
         "kind": "kill",
+        "note": "You will also need the broom and shovel that drop in Najena later, so keep those if you don't already have them.",
         "npc": "A Magician",
+        "order": 11,
         "part": "Words of Mastery",
         "receives": [
           "Torn Page of Mastery Earth",
@@ -924,7 +288,8 @@
           "Torn Page of Mastery Water",
           "Torn Page of Mastery Wind"
         ],
-        "text": "Kill A Magician and A Goblin Magician in Najena, or an alligator in Cazic Thule, until you have the",
+        "text": "Kill A Magician and A Goblin Magician in Najena or an alligator in Cazic Thule until you have the:",
+        "warn": "Najena's followers guard her treasures carefully, and delight in punishing trespassers",
         "zone": "Najena"
       },
       {
@@ -942,14 +307,15 @@
             "item": "Torn Page of Mastery Wind"
           }
         ],
+        "id": "82ca4647",
         "kind": "give",
-        "note": "He is in the back caves near the widows and goblin magicians. He is always up",
         "npc": "Akksstaff",
+        "order": 12,
         "part": "Words of Mastery",
         "receives": [
           "Words of Mastery"
         ],
-        "text": "Give the torn pages to Akksstaff in Najena",
+        "text": "Give the torn pages to Akksstaff in Najena. Receive the Words of Mastery.",
         "zone": "Najena"
       },
       {
@@ -964,45 +330,52 @@
             "item": "Words of Mastery"
           }
         ],
+        "id": "78ced120",
         "kind": "give",
         "npc": "Rykas",
+        "order": 13,
         "part": "Power of the Orb",
         "receives": [
           "Power of the Orb"
         ],
-        "text": "Go back to Rykas in Lake Rathetear and give him the three items",
+        "text": "Go back to Rykas in Lake Rathetear. Give him the Words of Magi`kot, the Power of the Elements, and the Words of Mastery. Receive the Power of the Orb.",
         "zone": "Lake Rathetear"
       },
       {
+        "id": "e2b54ab5",
         "kind": "kill",
         "npc": "Neh'Ashiir",
+        "order": 14,
         "part": "Element of Fire",
         "receives": [
           "Torch of the Elements"
         ],
-        "text": "Kill Neh'Ashiir in the City of Mist",
+        "text": "Kill Neh'Ashiir in the City of Mist. Loot the Torch of the Elements.",
         "zone": "City of Mist"
       },
       {
+        "id": "90446aa0",
         "kind": "kill",
+        "note": "Eventually Phurzikon or his placeholders will start spawning with a cycle time of 90 seconds.",
         "npc": "Gylton",
+        "order": 15,
         "part": "Element of Fire",
         "receives": [
           "Burning Embers"
         ],
-        "text": "Kill (in order of difficulty) Gylton, Phurzikon, or Nezekezena until one drops Burning Embers",
-        "warn": "Be careful when killing her, because she can gate and summon",
+        "text": "Kill (in order of difficulty) Gylton, Phurzikon, or Nezekezena in the Burning Woods until one drops a Burning Embers.",
         "zone": "Burning Woods"
       },
       {
+        "id": "0322233d",
         "kind": "kill",
-        "note": "He spawns every 8 hours or at least his placeholders do",
         "npc": "Undertow",
+        "order": 16,
         "part": "Element of Fire",
         "receives": [
           "Blazing Wand"
         ],
-        "text": "Kill Undertow in Kedge Keep",
+        "text": "Kill Undertow in Kedge Keep. Loot the Blazing Wand.",
         "zone": "Kedge Keep"
       },
       {
@@ -1020,52 +393,73 @@
             "item": "Blazing Wand"
           }
         ],
+        "id": "2f22247e",
         "kind": "give",
-        "note": "He's standing at 958, -652 with no pet",
         "npc": "Jennus Lyklobar",
+        "order": 17,
         "part": "Element of Fire",
         "receives": [
           "Element of Fire"
         ],
-        "text": "Take Power of the Orb and these items to Jennus Lyklobar in Skyfire Mountains",
+        "text": "Take Power of the Orb and these items to Jennus Lyklobar in Skyfire Mountains. Receive the Element of Fire.",
         "zone": "Skyfire Mountains"
       },
       {
+        "id": "e8ca989c",
         "kind": "kill",
         "npc": "Magi P`Tasa",
+        "order": 18,
         "part": "Element of Earth",
         "receives": [
           "Staff of Elemental Mastery: Earth"
         ],
-        "text": "Kill Magi P`Tasa in the Plane of Hate",
-        "zone": "Plane of Hate"
+        "text": "Kill Magi P`Tasa in the Plane of Hate. Loot the Staff of Elemental Mastery: Earth.",
+        "zone": "The Plane of Hate"
       },
       {
+        "id": "e46a791e",
         "kind": "kill",
-        "note": "He spawns (-500, -1100) just north of the glowing meteor every 22 minutes",
         "npc": "Slixin Klex",
+        "order": 19,
         "part": "Element of Earth",
         "receives": [
           "Dirt of Underfoot"
         ],
-        "text": "Kill Slixin Klex in the Burning Wood",
+        "text": "Kill Slixin Klex in the Burning Wood. Loot Dirt of Underfoot.",
         "zone": "Burning Wood"
       },
       {
+        "id": "fcb65236",
         "kind": "talk",
-        "note": "you need to have good faction with the Temple of Solusek Ro which can be obtained by killing Shadow-Men",
         "npc": "Vira",
+        "order": 20,
         "part": "Element of Earth",
-        "text": "Get the Shovel of Ponz and Broom of Trilon quests from Vira",
+        "text": "Talk to Vira for the Shovel and Broom quests",
         "zone": "Temple of Solusek Ro"
       },
       {
-        "kind": "other",
+        "id": "efa0b426",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Shovel of Ponz"
+          }
+        ],
+        "note": "Given by Vira in the Temple of Solusek Ro.",
+        "order": 21,
         "part": "Element of Earth",
         "text": "Quest for Shovel of Ponz"
       },
       {
-        "kind": "other",
+        "id": "0353d6ab",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Broom of Trilon"
+          }
+        ],
+        "note": "Given by Vira in the Temple of Solusek Ro.",
+        "order": 22,
         "part": "Element of Earth",
         "text": "Quest for Broom of Trilon"
       },
@@ -1078,52 +472,58 @@
             "item": "Dirt of Underfoot"
           },
           {
-            "item": "Broom of Trilon"
+            "item": "Shovel of Ponz"
           },
           {
-            "item": "Shovel of Ponz"
+            "item": "Broom of Trilon"
           }
         ],
+        "id": "75eb98d1",
         "kind": "give",
-        "note": "Look for a High Elf Male wearing a brown robe",
+        "note": "Search the big chasm, may want levitation. Look for a High Elf Male wearing a brown robe.",
         "npc": "Tiblner Milnik",
+        "order": 23,
         "part": "Element of Earth",
         "receives": [
           "Element of Earth"
         ],
-        "text": "Bring these all to Tiblner Milnik in Firiona Vie",
-        "zone": "Firiona Vie"
+        "text": "Bring these all to Tiblner Milnik in The Overthere. Receive Element of Earth.",
+        "zone": "The Overthere"
       },
       {
+        "id": "a7a6a8fc",
         "kind": "kill",
         "npc": "Phinigel Autropos",
+        "order": 24,
         "part": "Element of Water",
         "receives": [
           "Staff of Elemental Mastery: Water"
         ],
-        "text": "Kill Phinigel Autropos in Kedge Keep",
-        "warn": "He is also very difficult to kill because he is guarded by 6 guardians",
+        "text": "Kill Phinigel Autropos in Kedge Keep. Loot Staff of Elemental Mastery: Water.",
         "zone": "Kedge Keep"
       },
       {
+        "id": "26cd1645",
         "kind": "kill",
         "npc": "Captain Rottgrime",
+        "order": 25,
         "part": "Element of Water",
         "receives": [
           "Tears of Erollisi"
         ],
-        "text": "Kill Captain Rottgrime in The Overthere",
-        "warn": "You will take a Venril Sathir faction hit for killing Rottgrime",
-        "zone": "The Overthere"
+        "text": "Kill Captain Rottgrime in Karnor's Castle. Loot Tears of Erollisi.",
+        "zone": "Karnor's Castle"
       },
       {
+        "id": "a010346e",
         "kind": "kill",
         "npc": "Tarbul Earthstrider",
+        "order": 26,
         "part": "Element of Water",
         "receives": [
           "Rain of Karana"
         ],
-        "text": "Kill Tarbul Earthstrider in East Karana",
+        "text": "Kill Tarbul Earthstrider in East Karana. Loot Rain of Karana.",
         "zone": "East Karana"
       },
       {
@@ -1138,46 +538,55 @@
             "item": "Rain of Karana"
           }
         ],
+        "id": "e9574603",
         "kind": "give",
-        "note": "This mob is on Erudite caster guild faction",
+        "note": "This mob is on Erudite caster guild faction.",
         "npc": "Jinalis Andir",
+        "order": 27,
         "part": "Element of Water",
         "receives": [
           "Element of Water"
         ],
-        "text": "Take the three items to Jinalis Andir in Dagnor's Cauldron",
+        "text": "Takes the three items to Jinalis Andir in Dagnor's Cauldron and receive the Element of Water.",
         "warn": "Evil races/religions may be kill on sight to Jinalis",
         "zone": "Dagnor's Cauldron"
       },
       {
-        "kind": "kill",
+        "id": "3700d573",
+        "kind": "loot",
+        "order": 28,
         "part": "Element of Wind",
         "receives": [
           "Crown of Elemental Mastery"
         ],
-        "text": "Kill mobs on the 7th island on the Plane of Sky",
-        "zone": "Plane of Sky"
+        "text": "Kill mobs on the 7th island on the Plane of Sky. Loot the Crown of Elemental Mastery.",
+        "zone": "The Plane of Sky"
       },
       {
-        "kind": "kill",
-        "note": "They spawn near the entrance and are level 38-42",
+        "id": "6dc61f1d",
+        "kind": "loot",
+        "note": "They spawn near the entrance and are level 38-42.",
+        "order": 29,
         "part": "Element of Wind",
         "receives": [
           "Elemental Binder"
         ],
-        "text": "Kill mobs in the Hole",
-        "zone": "the Hole"
+        "text": "Kill mobs in the Hole. Loot the Elemental Binder.",
+        "zone": "The Hole"
       },
       {
+        "id": "c424f8fc",
         "kind": "get",
         "needs": [
           {
             "item": "Pegasus Feather Cloak"
           }
         ],
+        "note": "Or from the Keeper of Souls in Plane of Sky.",
         "npc": "Quillmane",
+        "order": 30,
         "part": "Element of Wind",
-        "text": "Collect a Pegasus Feather Cloak from Quillmane or Keeper of Souls",
+        "text": "Collect a Pegasus Feather Cloak from either Quillmane in South Karana or Keeper of Souls in Plane of Sky.",
         "zone": "South Karana"
       },
       {
@@ -1192,15 +601,27 @@
             "item": "Pegasus Feather Cloak"
           }
         ],
+        "id": "f7c74fef",
         "kind": "give",
-        "note": "You may want to remove the Exaltation from it before turning it in",
         "npc": "Kihun Solstin",
+        "order": 31,
         "part": "Element of Wind",
         "receives": [
           "Element of Wind"
         ],
-        "text": "Give these items to Kihun Solstin in the Plane of Sky",
-        "zone": "Plane of Sky"
+        "text": "Give these items to Kihun Solstin in the Plane of Sky and receive the Element of Wind.",
+        "zone": "The Plane of Sky"
+      },
+      {
+        "id": "0cd4bcf2",
+        "kind": "talk",
+        "note": "If Master of Elements isn't spawned",
+        "npc": "Kihun Solstin",
+        "optional": true,
+        "order": 32,
+        "part": "Spell Summon Orb",
+        "say": "I want to see the master",
+        "text": "Hail Kihun Solstin"
       },
       {
         "gives": [
@@ -1217,39 +638,37 @@
             "item": "Element of Wind"
           }
         ],
+        "id": "f8d2b7f5",
         "kind": "give",
         "note": "If Master of Elements isn't spawned, Hail Kihun Solstin and say \"I want to see the master.\"",
         "npc": "Master of Elements",
+        "order": 33,
         "part": "Spell Summon Orb",
         "receives": [
-          "Orb of Mastery",
-          "Manifest Elements"
+          "Orb of Mastery"
         ],
-        "text": "Go to the Master of Elements and give him the four Elements"
+        "text": "Go to the Master of Elements and give him the four Elements. Receive Orb of Mastery and the spell Manifest Elements will be automatically added to your spellbook."
       }
-    ],
-    "wikiFix": "Give the Vira sub-quest steps (Shovel of Ponz, Broom of Trilon) their own checklist lines that name Vira in Temple of Solusek Ro, and name the items handed in on the Jinalis and Tiblner lines."
+    ]
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-06",
-  "ruled": [
-    "steps: step \"Kill mobs in the Hole. Loot the Elemental Binder.\": kind kill against the rules' loot",
-    "steps: step \"Kill mobs on the 7th island on the Plane of Sky. L\": kind kill against the rules' loot"
-  ],
-  "rulesHash": "b6e25cd1beee",
-  "signals": [
-    "proseSteps",
-    "unaccountedItems"
-  ],
+  "page": "Magician Epic Quest",
+  "pageRev": 209457,
+  "pageid": 15194,
+  "reason": "contradiction",
+  "reviewedAt": "2026-12-16",
+  "rulesHash": "bbf2eb79755b",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": [
-      "item \"Manifest Elements\": not in our data",
-      "quest \"Shovel of Ponz\": not in our data",
-      "quest \"Broom of Trilon\": not in our data"
+      "note \"He is on a rare pop out of several (12) places; the drop rat\": not the page's words (several, places, rate), dropped",
+      "note \"He spawns (-500, -1100) just north of the glowing meteor eve\": not the page's words (1100, north, glowing), dropped",
+      "note \"He is also very difficult to kill because he is guarded by 6\": not the page's words (difficult, because, guarded), dropped",
+      "warn \"You will take a Venril Sathir faction hit for killing Rottgr\": not the page's words (venril, sathir, killing), dropped",
+      "note \"Spawns every 5 minutes at (+2471, +2138), near the outpost.\": not the page's words (every, minutes, 2471), dropped",
+      "note \"A level 48 named hill giant that spawns very frequently on C\": not the page's words (named, hill, frequently), dropped"
     ]
   },
   "verdict": "override",
-  "wikiFix": "Name the items handed in on the Walnan, Akksstaff, Jennus, Tiblner and Jinalis checklist lines, and add a Vira (Temple of Solusek Ro) line for the Shovel of Ponz and Broom of Trilon quests."
+  "wikiFix": "Give the Shovel of Ponz and Broom of Trilon quests a checklist line each naming the items they take, and say which Najena drop (A Broom, A Shovel) they use."
 }

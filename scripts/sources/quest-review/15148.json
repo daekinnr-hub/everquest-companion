@@ -19,15 +19,14 @@
     "steps": [
       {
         "coin": "2 gold",
-        "id": "9b687d69",
+        "id": "60792798",
         "kind": "buy",
         "npc": "Cleonae Kalen",
         "order": 0,
-        "part": "Get Kiola Nut",
         "receives": [
           "Kiola Nut"
         ],
-        "text": "Buy a Kiola Nut from Cleonae Kalen on Sisters Island (turn into a Wood Elf or cast a faction spell)",
+        "text": "Obtain Kiola Nut",
         "zone": "Ocean of Tears"
       },
       {
@@ -50,26 +49,24 @@
             "item": "Honeycomb"
           }
         ],
-        "id": "33cef666",
+        "id": "5bafa894",
         "kind": "give",
         "npc": "Kizzie Mintopp",
         "order": 2,
-        "part": "Get Honey Jum",
         "receives": [
           "Honey Jum"
         ],
-        "text": "Give Kizzie Mintopp 3 platinum and three Honeycombs to receive Honey Jum (turn into a Gnome or cast a faction spell)",
+        "text": "Obtain 3x Honeycomb",
         "zone": "Rivervale"
       },
       {
-        "id": "017d494b",
+        "id": "11448a05",
         "kind": "buy",
         "order": 3,
-        "part": "Get Erud's Tonic",
         "receives": [
           "Innoruuk's Kiss of Death"
         ],
-        "text": "Buy Innoruuk's Kiss of Death from vendors in Erudin (recommended) or Freeport",
+        "text": "Buy Innoruuk's Kiss of Death",
         "zone": "Erudin"
       },
       {
@@ -78,27 +75,25 @@
             "item": "Innoruuk's Kiss of Death"
           }
         ],
-        "id": "6ffa0334",
+        "id": "fb946334",
         "kind": "give",
         "npc": "Sinnkin Highbrow",
         "order": 4,
-        "part": "Get Erud's Tonic",
         "receives": [
           "Erud's Tonic"
         ],
-        "text": "Give Innoruuk's Kiss of Death to Sinnkin Highbrow (3rd floor of the library) to receive Erud's Tonic",
+        "text": "Obtain Erud's Tonic",
         "zone": "Erudin"
       },
       {
-        "id": "7b8da421",
+        "id": "380e3eaa",
         "kind": "other",
         "optional": true,
         "order": 5,
-        "part": "Get Koalindl Fish",
         "receives": [
           "Koalindl Fish"
         ],
-        "text": "Do Frostbite's Fish to get Koalindl Fish quickly and avoid faction hits"
+        "text": "Obtain Koalindl Fish"
       },
       {
         "id": "99dc7585",
@@ -212,15 +207,14 @@
             "item": "Barkeep Compendium"
           }
         ],
-        "id": "75d2d8d2",
+        "id": "6c5061d0",
         "kind": "give",
         "npc": "Clurg",
         "order": 9,
-        "part": "Get Stein of Moggok",
         "receives": [
           "Stein of Moggok"
         ],
-        "text": "Give the Barkeep Compendium to Clurg in Oggok to receive the Stein of Moggok (turn into a Dark Elf or Ogre, or cast a faction spell; if KOS, do faction work first)",
+        "text": "Give Barkeep Compendium to Clurg",
         "zone": "Oggok"
       }
     ]
@@ -465,8 +459,8 @@
     "wikiFix": "Name the Mask of Deception in a labelled tip under the Clurg step, and make the Required Faction line agree with the amiable text."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "e0d6434efc62",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "cbc7beb7b0cf",
   "signals": [
     "unaccountedItems"
   ],

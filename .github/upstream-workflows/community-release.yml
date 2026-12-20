@@ -1,8 +1,9 @@
 # Publish a COMMUNITY build to this fork's Releases page, on a `community-*` tag.
 #
-# The fork's own workflow, beside the creator's build.yml, which it never touches: build.yml runs on
-# pushes to `main` and on `v*` tags, and this one only on `community-*` tags, so neither can start
-# the other. The procedure it automates is docs/community/RELEASING.md; the human act is pushing the
+# The fork's own workflow and its only release path; it runs only on `community-*` tags. (The
+# original's build.yml and pages.yml, which ran on pushes to `main` and on `v*` tags, were removed
+# from main_community on 2026-12-15; build.yml is in git history at f2dc011d0.) The procedure it
+# automates is docs/community/RELEASING.md; the human act is pushing the
 # tag (`git tag community-<version> <main_community commit> && git push origin community-<version>`).
 #
 # WHAT IT DOES, in order, and any step failing stops the release:
@@ -16,11 +17,20 @@
 #      file, the blockmap and the identity every install depends on, that the tagged commit is on
 #      main_community and contains the version's notes commit, then creates the release with the
 #      installer, test.yml, the blockmap, the previous release's blockmap and SHA256SUMS.txt, NOT
-#      marked Latest. No install takes it until the owner promotes it (RELEASING.md).
+#      marked Latest. No install takes it until the owner promotes it (RELEASING.md);
+#   5. scripts/community/verify-release.sh, in its own read-only job: downloads the release as GitHub
+#      serves it and checks the five assets, SHA256SUMS.txt, test.yml's sha512 and size against the
+#      installer, and that the release marked Latest is still the previous one.
 #
-# Least privilege: the only token with write is this job's, and it is used only by `gh` in step 4.
-# The signing secrets reach one step, the installer build. Actions are pinned to the same commit SHAs
-# build.yml uses. The tag reaches scripts as the env var GITHUB_REF_NAME, never pasted into a `run:`
+# CACHES: a run on a tag can restore only caches saved on its own ref or on the default branch, so
+# a cache this workflow saved under one tag was never read by the next (every run to 0.1.76 logged
+# "Cache not found"). community-cache-seed.yml builds the same keys on main_community; the npm and
+# cargo keys and paths here and there must stay identical.
+#
+# Least privilege: the only token with write is the release job's, and it is used only by `gh` in step 4.
+# The signing secrets reach one step, the installer build. Actions are pinned to commit SHAs (a tag is
+# mutable; re-resolve with `gh api repos/<o>/<a>/git/ref/tags/<t> --jq .object.sha`). The tag
+# reaches scripts as the env var GITHUB_REF_NAME, never pasted into a `run:`
 # body.
 
 name: community-release
@@ -36,10 +46,94 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # THE CHECKS RUN BESIDE THE BUILD, NOT BEFORE IT (2026-12-14, owner: "figure out how to be faster
+  # without sacrificing things"). Run 49392581885 spent 7 of its 12 minutes on typecheck, lint and the
+  # unit suite before the engine build started. Each check is now its own job on its own runner, and
+  # the release job builds meanwhile; its "Wait for the checks" step stops the release, before
+  # anything is published, unless both check jobs completed with success.
+  #
+  # TYPECHECK RIDES WITH LINT (2026-12-15). On run 49520345325 the unit job was the critical path
+  # (5m43s, the build done at 3m36s and waiting) and lint finished two minutes before it; typecheck
+  # (46 s) moved over, so the two check jobs end closer together. The job NAMES are what "Wait for the
+  # checks" matches: rename one only together with that step. Lint runs even when typecheck fails, so
+  # one red run reports both.
+  lint:
+    name: Typecheck and lint
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
+        with:
+          node-version: 24
+      # npm's cache by a PREFIX: every release bump changes package-lock.json (its version lines), so
+      # the exact key never matches what community-cache-seed.yml saved on main_community; restore-keys
+      # takes the newest seeded one and npm ci fetches only what changed. Same path and keys in both files.
+      - name: npm's cache folder (C:\npm\cache on the runner; asked, not assumed)
+        id: npmcache
+        shell: bash
+        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+      - name: Cache npm (restore)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          path: ${{ steps.npmcache.outputs.dir }}
+          key: npm-release-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-release-${{ runner.os }}-
+      - id: install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        # The whole tree linted cold passed Node's default 4 GB heap (run 50029014646, 0.1.78: "JavaScript heap
+        # out of memory"); the runner has 16 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npm run lint
+
+  unit:
+    name: Unit tests
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: LF for the release scripts
+        shell: bash
+        run: sed -i 's/\r$//' scripts/community/*.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
+        with:
+          node-version: 24
+      # npm's cache by a PREFIX: every release bump changes package-lock.json (its version lines), so
+      # the exact key never matches what community-cache-seed.yml saved on main_community; restore-keys
+      # takes the newest seeded one and npm ci fetches only what changed. Same path and keys in both files.
+      - name: npm's cache folder (C:\npm\cache on the runner; asked, not assumed)
+        id: npmcache
+        shell: bash
+        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+      - name: Cache npm (restore)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          path: ${{ steps.npmcache.outputs.dir }}
+          key: npm-release-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-release-${{ runner.os }}-
+      - run: npm ci
+      - run: npm run deps:electron
+      - name: Unit tests (only the known reds may fail)
+        shell: bash
+        run: bash scripts/community/known-reds.sh
+
   release:
     runs-on: windows-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Checkout (full history, for the notes and branch checks)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
@@ -58,7 +152,19 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7 (v7.1.0)
         with:
           node-version: 24
-          cache: npm
+      # npm's cache by a PREFIX: every release bump changes package-lock.json (its version lines), so
+      # the exact key never matches what community-cache-seed.yml saved on main_community; restore-keys
+      # takes the newest seeded one and npm ci fetches only what changed. Same path and keys in both files.
+      - name: npm's cache folder (C:\npm\cache on the runner; asked, not assumed)
+        id: npmcache
+        shell: bash
+        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+      - name: Cache npm (restore)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+        with:
+          path: ${{ steps.npmcache.outputs.dir }}
+          key: npm-release-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-release-${{ runner.os }}-
 
       - name: The tag names this version
         shell: bash
@@ -76,18 +182,11 @@ jobs:
       - name: Install Electron binary
         run: npm run deps:electron
 
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit tests (only the known reds may fail)
-        shell: bash
-        run: bash scripts/community/known-reds.sh
-
-      - name: Cache cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
+      # RESTORE ONLY. A cache saved here would sit under this tag's ref, where no later tag can read
+      # it; community-cache-seed.yml saves this key on main_community. Paths, key and restore-keys
+      # must match that file's "Cache cargo" exactly, or the restore misses.
+      - name: Cache cargo (restore)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6 (v6.1.0)
         with:
           path: |
             ~/.cargo/registry/index
@@ -162,8 +261,53 @@ jobs:
           pwsh -NoProfile -File scripts/community/verify-signatures.ps1 -Installer "release/$version/everquest-companion-ce-Setup-$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Code signing: the signature check failed; nothing was published.' }
 
+      # Both check jobs must have COMPLETED with SUCCESS; failure, cancelled, skipped, or not
+      # finished in 40 minutes stops here, before anything is published.
+      - name: Wait for the checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for i in $(seq 1 120); do
+            states=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "Typecheck and lint" or .name == "Unit tests") | "\(.name)=\(.status)/\(.conclusion)"' | tr -d '\r')
+            echo "$states"
+            finished=$(printf '%s\n' "$states" | grep -c '=completed/' || true)
+            ok=$(printf '%s\n' "$states" | grep -c '=completed/success$' || true)
+            if [ "$finished" -gt "$ok" ]; then echo "STOP: a check job did not succeed; nothing was published" >&2; exit 1; fi
+            if [ "$ok" -eq 2 ]; then echo "checks: both green"; exit 0; fi
+            sleep 20
+          done
+          echo "STOP: the checks did not finish in 40 minutes; nothing was published" >&2
+          exit 1
+
       - name: Publish the release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/community/publish-release.sh --publish --target "$GITHUB_SHA"
+
+  # THE RELEASE AS GITHUB SERVES IT. publish-release.sh checked the files on the build runner; this
+  # job downloads what the release page now holds and checks it again, so nobody has to by hand
+  # (scripts/community/verify-release.sh: the five assets by name, SHA256SUMS.txt, test.yml's
+  # sha512 and size against the installer, not a draft or prerelease, and Latest still the previous
+  # release, whose blockmap rides along). A red here comes after publishing: the release exists but
+  # is not Latest, so no install has it (RELEASING.md: fixed by the next version, never by replacing
+  # an asset; the skill, "If it fails"). Its own runner and a read-only token: it only reads.
+  verify:
+    name: Verify the published release
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (v7.0.1)
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/community/verify-release.sh
+          sparse-checkout-cone-mode: false
+      - name: Download and check the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/community/verify-release.sh --tag "$GITHUB_REF_NAME"

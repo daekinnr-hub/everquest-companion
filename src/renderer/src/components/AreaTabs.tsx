@@ -17,7 +17,7 @@
 // The file was gear-specific in name only: it read `GEAR_AREA_VIEWS` from module scope and hard-coded
 // one testid. A second area arrived (docs/plans/spell-upgrades-and-loadout.md §2) and the choice was
 // a copy or a parameter. A copy would have been two components with one opinion between them about
-// what an in-area bar DOES - the sticky behaviour, the 40px row, the `tab-<view>` handle the e2e
+// what an in-area bar DOES - the sticky behaviour, the row's height, the `tab-<view>` handle the e2e
 // clicks - and the second copy is always the one that stops matching.
 //
 // SO THE VIEWS AND THE TESTID ARE PROPS, AND NOTHING ELSE CHANGED. `data-testid="gear-area-tabs"`
@@ -26,7 +26,7 @@
 //
 // AN EMPTY ROSTER DRAWS NOTHING. `SPELL_AREA_VIEWS` is the empty array in a packaged build while its
 // review gate is up, and a `<Tabs>` with no children and a `value` matching none of them is an MUI
-// warning plus an empty 40px rule across the page. The guard is one line and it is the honest
+// warning plus an empty rule across the page. The guard is one line and it is the honest
 // rendering of "this build has no such area".
 //
 // The bar renders even on a machine with no character logs, where the content underneath is the
@@ -37,6 +37,7 @@
 import type { JSX } from 'react'
 import { Tab, Tabs } from '@mui/material'
 import { VIEW_LABELS, type View } from '../appViews'
+import { SECTION_ROW_SX, SECTION_TABS_SX } from './SectionTabs'
 
 export interface AreaTabsProps {
   /** The area's members, in tab order. Already filtered to what this build can draw. */
@@ -64,15 +65,13 @@ export default function AreaTabs({ views, view, onSelect, testId }: AreaTabsProp
       data-testid={testId}
       value={view}
       onChange={(_e, v: View) => onSelect(v)}
-      variant="standard"
-      sx={{
-        minHeight: 40,
-        px: 2,
-        borderBottom: 1,
-        borderColor: 'divider',
-        flexShrink: 0,
-        '& .MuiTab-root': { minHeight: 40, py: 0, textTransform: 'none' }
-      }}
+      // SCROLLABLE, not standard: in a narrow window the standard bar clipped its FIRST tab off the
+      // left edge; a scrollable one keeps every tab reachable and scrolls the chosen one into view.
+      variant="scrollable"
+      scrollButtons="auto"
+      allowScrollButtonsMobile
+      // The app's one tab bar look (SectionTabs.tsx): the same height and text as every other area's bar.
+      sx={{ ...SECTION_TABS_SX, ...SECTION_ROW_SX, px: 2 }}
     >
       {views.map((v) => (
         <Tab key={v} value={v} label={VIEW_LABELS[v]} data-testid={`tab-${v}`} />

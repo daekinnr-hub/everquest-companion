@@ -40,16 +40,26 @@
 import { logError } from './errorLog'
 // The wiki client and the userData cache are shared with mobLookup.ts as SPELLINGS; each service
 // creates its own instance, so the state (cooldown, queue, file, save latch) stays per-service.
-import { createWikiClient } from './wikiClient'
+import { createWikiClient, onePerKey } from './wikiClient'
 import { createKnowledgeCache } from './knowledgeCache'
 import { normalizeItemName, parseItemWikitext } from './itemLookupParse'
 import { buildQuestItemIndex } from './questItemIndex'
 import { buildItemDbIndex, itemKey, knowledgeFromDb, type ItemDbEntry, type ItemDbFile } from './itemsDb'
+import { replacedByIndex, replacedByOf, type ReplacedByIndex } from './itemReplaced'
+import { withResearchedClasses } from './itemsResearch'
+import { buildItemTextIndex, findItemSpans, type ItemSpan, type ItemTextIndex } from '../shared/itemTextMatch'
 import { heldClickySpells as clickySpells, heldProcSpells as procSpells } from './itemClickies'
 import type { HeldCounts, ItemKnowledge, ItemQuestUse, PoskyData, QuestData } from '../shared/types'
 import { questKey } from '../shared/poskyKey'
 import { markCatalogUses } from '../shared/questCatalogUses'
-import { marksOf, type ItemMarks } from '../shared/itemKnowledge'
+import { boughtIngredientKeys, marksOf, type ItemMarks } from '../shared/itemKnowledge'
+import { itemEra, itemExpansions, type ItemEra, type ItemEraSource } from '../shared/itemEra'
+import type { ExpansionId } from '../shared/expansions'
+import { sourceItemKey } from '../shared/itemSources'
+import { committedSources } from './committedItemSources'
+import { eraDerivations } from './planner/indexCurrent'
+import type { EraLayerThree } from './planner/eraEvidence'
+import { penaltiesGrowFor } from './itemLaunchClass'
 
 export { normalizeItemName, parseItemWikitext }
 // The COMMITTED wiki item database — the PRIMARY source (see the design note above). A file
@@ -135,6 +145,29 @@ export function itemDb(): Map<string, ItemDbEntry> {
   return itemDbIndex
 }
 
+let itemTextIdx: ItemTextIndex | null = null
+
+/** The item-name index the Chat tab's links and its "Mentions item" filter share (main/chatMentions.ts): built once. */
+export function itemTextIndex(): ItemTextIndex {
+  itemTextIdx ??= buildItemTextIndex(Object.values(itemDbRecords()).map((e) => e.page))
+  return itemTextIdx
+}
+
+/** At most this many texts per ask, and this many characters of each: a window's visible rows, never a history. */
+const TEXT_ASK_MAX = 200
+const TEXT_MAX_CHARS = 2000
+
+/**
+ * The item names inside each text (the Chat tab's links; owner, 2026-12-06: "attempt to link all, but only do it
+ * for actively shown text"). The index is built once from the committed records' names; the renderer sends only
+ * the messages it is drawing. Not an array of strings: answers nothing.
+ */
+export function itemSpansInTexts(texts: unknown): ItemSpan[][] {
+  if (!Array.isArray(texts)) return []
+  const idx = itemTextIndex()
+  return texts.slice(0, TEXT_ASK_MAX).map((t) => (typeof t === 'string' ? findItemSpans(t.slice(0, TEXT_MAX_CHARS), idx) : []))
+}
+
 /** When the committed item data was scraped (the file's own `scrapedAt`): what a screen that names its sources states. */
 export function itemDbScrapedAt(): string {
   return (readCorpus('items') as ItemDbFile).scrapedAt
@@ -182,7 +215,28 @@ function holdsNothing(counts: HeldCounts): boolean {
  */
 function dbKnowledge(key: string, display: string): Omit<ItemKnowledge, 'cached'> | null {
   const entry = itemDb().get(key)
-  return entry ? { ...knowledgeFromDb(entry), name: display } : null
+  if (!entry) return null
+  // What replaced it, from either page's words (itemReplaced.ts): the hover and Details say "Replaced by X".
+  const replacedBy = replacedByOf(replacedIndex(), entry)
+  // The curated class line (itemsResearch.ts `classes`, the owner's own window) over the page's, before the rename.
+  return { ...withResearchedClasses(knowledgeFromDb(entry)), name: display, ...(replacedBy.length === 0 ? {} : { replacedBy: [...replacedBy] }) }
+}
+
+let replacedIdx: ReplacedByIndex | null = null
+
+/** Both ends of every stated replacement, built once over the committed records. */
+function replacedIndex(): ReplacedByIndex {
+  replacedIdx ??= replacedByIndex(itemDbRecords())
+  return replacedIdx
+}
+
+/** The committed record for a name with the local quest sources merged in (null when the DB lacks it), and the quest
+ *  uses either knows: what a list asks about names it holds (`itemMarks`, itemRowFacts.ts). No cache read, no request. */
+export function heldKnowledge(name: string): { record: Omit<ItemKnowledge, 'cached'> | null; uses: readonly ItemQuestUse[] } {
+  const fromDb = dbKnowledge(cacheKey(name), normalizeItemName(name))
+  const local = localKnowledge(name)
+  const record = fromDb === null ? null : mergeLocal(fromDb, local)
+  return { record, uses: record?.questUses ?? local ?? [] }
 }
 
 /** The list-row marks for many names in one call: the committed DB plus the local quest sources,
@@ -191,10 +245,34 @@ function dbKnowledge(key: string, display: string): Omit<ItemKnowledge, 'cached'
 export function itemMarks(names: readonly string[]): Record<string, ItemMarks> {
   const out: Record<string, ItemMarks> = {}
   for (const name of names) {
-    const fromDb = dbKnowledge(cacheKey(name), normalizeItemName(name))
-    if (fromDb) out[name] = marksOf(mergeLocal(fromDb, localKnowledge(name)))
+    const key = cacheKey(name)
+    const fromDb = heldKnowledge(name).record
+    if (!fromDb) continue
+    const marks = marksOf(fromDb)
+    const { era, releases } = eraOfRecord(name, fromDb, itemDb().get(key)?.page)
+    out[name] = { ...marks, ...(boughtKeys().has(key) ? { bought: true as const } : {}), ...(era === undefined ? {} : { eras: era.eras }), ...(releases.length === 0 ? {} : { releases: [...releases] }) }
   }
   return out
+}
+
+/** The item's expansions (shared/itemEra.ts): its page banner, else the catalog's droppers and the page's own drop list,
+ *  else the step layer 3 says it opens with (`eraDerive.eraOpensAt`), read by its page as the Gear row's evidence is
+ *  (`eraEvidence.ts`), so one item names one release on the Loot and Gear tabs. */
+function eraOfRecord(name: string, k: Omit<ItemKnowledge, 'cached'>, page: string | undefined): { era: ItemEra | undefined; releases: readonly ExpansionId[] } {
+  const catalog = committedSources()
+  const keys = new Set([sourceItemKey(name), ...(k.page === undefined ? [] : [sourceItemKey(k.page)])])
+  const sources: ItemEraSource[] = [...keys].flatMap((key) => catalog.get(key) ?? []).map((s) => ({ zones: s.zones, ...(s.eraTag === undefined ? {} : { eraTag: s.eraTag }) }))
+  for (const d of k.dropsFrom ?? []) sources.push({ zones: d.zone === undefined ? [] : [d.zone] })
+  const opens = page === undefined ? undefined : (eraDerivations() as EraLayerThree).opens?.get(itemKey(page))
+  return { era: itemEra(k.eraTag, sources), releases: itemExpansions(k.eraTag, sources, opens) }
+}
+
+let BOUGHT_KEYS: Set<string> | null = null
+
+/** The items some recipe sources "Bought" (the Factions tab's buyable turn-ins), built on first ask. */
+function boughtKeys(): Set<string> {
+  BOUGHT_KEYS ??= boughtIngredientKeys(Object.values(itemDbRecords()), cacheKey)
+  return BOUGHT_KEYS
 }
 
 /** Whether the committed item database holds `name` (gapsCharacters.ts re-checks saved Gaps rows with it). */
@@ -297,10 +375,12 @@ export function localKnowledge(name: string): ItemQuestUse[] | null {
 
 // ---- wiki client (search → wikitext) ------------------------------------------
 
-/** This service's OWN client — its own Retry-After cooldown and its own serialized, politely
- *  spaced queue (wikiClient.ts; mobLookup.ts's header says why each service keeps its own).
- *  Read only inside `lookupItemOnCopy` (tests/wikiTraffic.test.mts pins that). */
+/** This service's OWN client — its own serialized queue, on the app's shared one-per-second budget
+ *  and cooldown (wikiClient.ts). Read only inside `lookupItemOnCopy` (tests/wikiTraffic.test.mts
+ *  pins that). */
 const wiki = createWikiClient('item copy')
+/** One lookup per item at a time: a second Copy while the first is out shares its answer. */
+const oneLookup = onePerKey<ItemKnowledge>()
 
 /**
  * Resolve an item name to its wiki page title via search. Distinguishes a NETWORK failure
@@ -329,9 +409,20 @@ const knowledge = createKnowledgeCache<ItemKnowledge>({
 
 // ---- merge + public API -------------------------------------------------------
 
+/** The record with `penaltiesGrow` as the item's class says (itemLaunchClass.ts); a stale stamp from the cache goes. */
+function withLaunchClass(k: Omit<ItemKnowledge, 'cached'>): Omit<ItemKnowledge, 'cached'> {
+  const grows = penaltiesGrowFor(k.name, k.page, k.stats)
+  if (grows === (k.penaltiesGrow === true)) return k
+  if (grows) return { ...k, penaltiesGrow: true }
+  const { penaltiesGrow: _stale, ...rest } = k
+  return rest
+}
+
 /** Merge the LOCAL associations (posky + quest catalog) into a knowledge record; local
- *  wins on identity, so the wiki's `|relatedquests` links only ADD quests we didn't know. */
-function mergeLocal(raw: Omit<ItemKnowledge, 'cached'>, local: ItemQuestUse[] | null): Omit<ItemKnowledge, 'cached'> {
+ *  wins on identity, so the wiki's `|relatedquests` links only ADD quests we didn't know.
+ *  Every record served passes here, so the penalty rule's class is stamped here too (`withLaunchClass`). */
+function mergeLocal(record: Omit<ItemKnowledge, 'cached'>, local: ItemQuestUse[] | null): Omit<ItemKnowledge, 'cached'> {
+  const raw = withLaunchClass(record)
   // A wiki link to a page the catalog holds opens in the Quests tab (questCatalogUses.ts).
   catalogPages ??= new Set((questData.quests ?? []).map((q) => q.page))
   const base = raw.questUses.length === 0 ? raw : { ...raw, questUses: markCatalogUses(raw.questUses, catalogPages) }
@@ -416,8 +507,9 @@ export async function lookupItemOnCopy(name: string): Promise<ItemKnowledge> {
     return data
   }
 
-  // Serialize wiki requests through this service's queue with polite spacing.
-  const run = wiki.enqueue(async (): Promise<ItemKnowledge> => {
+  // Serialize wiki requests through this service's queue (the shared budget spaces each request);
+  // a lookup of this item already out answers this call too.
+  const run = oneLookup(key, () => wiki.enqueue(async (): Promise<ItemKnowledge> => {
     const res = await resolvePage(display)
     if (res.status === 'offline') return finish({ offline: true }) // network failed — retry soon
     if (res.status === 'none') return finish({ notFound: true }) // zero search hits — real negative
@@ -426,7 +518,7 @@ export async function lookupItemOnCopy(name: string): Promise<ItemKnowledge> {
     if (wt === '') return finish({ notFound: true }) // page missing
     // A page of free text (no {{Itempage}}) is a page all the same: the Gaps tab says fix it, never create another.
     return finish({ page: res.title, ...parseItemWikitext(display, wt), ...(hasItemTemplate(wt) ? {} : { notItemPage: true }) })
-  })
+  }))
 
   try {
     return await run

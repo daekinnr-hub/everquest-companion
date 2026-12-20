@@ -61,42 +61,82 @@ export interface AaListRead {
 }
 
 const NUM = String.raw`\d+(?:\.\d+)?`
-const GROUP = new RegExp(String.raw`${NUM}%?(?:\s*\/\s*${NUM}%?)+`, 'g')
+// A `?` is a rank no source prices or values yet (a top rank the Kunark patch raised, aaOfficial.ts):
+// it keeps the list one value a rank and matches no block.
+const GROUP = new RegExp(String.raw`${NUM}%?(?:\s*\/\s*(?:${NUM}|\?)%?)+`, 'g')
 const ANY_NUM = new RegExp(NUM, 'g')
 
-/** The per-rank value lists the row's text (and a Special row's cells) states, one value a rank. */
+/** The per-rank value lists the row's text (and a Special row's cells) states, one value a rank. Only the
+ *  effect, before `Requirements:`: a block never prints the level list (`Level 51/?/?/?/?` on Planar Power,
+ *  whose flat price list, rev 205653, leaves the text as the only way to place its block). */
 function rankGroups(row: AaTableRow): string[][] {
-  const groups = [...row.text.matchAll(GROUP)].map((m) => m[0].split('/').map((p) => String(Number(p.replace('%', '').trim()))))
+  const at = row.text.search(/Requirements:/)
+  const effect = at < 0 ? row.text : row.text.slice(0, at)
+  const groups = [...effect.matchAll(GROUP)].map((m) => m[0].split('/').map((p) => String(Number(p.replace('%', '').trim()))))
   const cells = row.values?.map((v) => String(Number(v.replace('%', '').trim())))
   return [...groups, ...(cells === undefined ? [] : [cells])].filter((g) => g.length === row.ranks)
 }
 
 const oneOf = (c: number[]): number | null => (c.length === 1 ? c[0] : null)
 
-/** The rank (1-based) whose text this block prints; null when the text and cost do not settle it. */
-export function aaBlockRank(row: AaTableRow, block: AaListBlock): number | null {
+/** A block's rank and what settled it: its text (the row's per-rank values) or, failing that, its cost. */
+interface BlockRead {
+  rank: number
+  by: 'text' | 'cost'
+}
+
+function aaBlockRead(row: AaTableRow, block: AaListBlock): BlockRead | null {
   const all = Array.from({ length: row.ranks }, (_, i) => i + 1)
   const said = new Set([...block.description.matchAll(ANY_NUM)].map((m) => String(Number(m[0]))))
   const groups = rankGroups(row)
   const costs = aaRankCosts(row)
   const costFits = (k: number): boolean => block.cost === null || costs[k - 1] === null || costs[k - 1] === block.cost
   const byText = groups.length === 0 ? [] : all.filter((k) => groups.every((g) => said.has(g[k - 1])))
-  if (byText.length === 1) return byText[0]
-  if (byText.length > 1) return oneOf(byText.filter(costFits))
-  return block.cost === null ? null : oneOf(all.filter((k) => costs[k - 1] === block.cost))
+  const text = byText.length === 1 ? byText[0] : byText.length > 1 ? oneOf(byText.filter(costFits)) : null
+  if (text !== null) return { rank: text, by: 'text' }
+  if (byText.length > 0 || block.cost === null) return null
+  const cost = oneOf(all.filter((k) => costs[k - 1] === block.cost))
+  return cost === null ? null : { rank: cost, by: 'cost' }
+}
+
+/** The rank (1-based) whose text this block prints; null when the text and cost do not settle it. */
+export function aaBlockRank(row: AaTableRow, block: AaListBlock): number | null {
+  return aaBlockRead(row, block)?.rank ?? null
+}
+
+/**
+ * Neighbours cannot both be one rank: two blocks the price alone placed at the same rank are a misread.
+ * Planar Power's table cost is `2/?/?/?/?` and every rank costs 2, so its 15 and 20 point blocks both
+ * read rank 1 and a holder of rank 3 showed 1 (the owner's 2026-12-13 list; cap 548 for 558).
+ */
+function samePriceRank(known: readonly BlockRead[]): boolean {
+  return known.length === 2 && known.every((k) => k.by === 'cost') && known[0].rank === known[1].rank
 }
 
 /**
  * The rank a row's blocks show: one block of rank 1 is unowned; two are current then next. Three or
  * more is a list the game had not settled (a run taken right after a purchase printed Pottery
  * Mastery's rank 2, rank 3 and an unsold "rank 4"; MEASURED.md), so it says nothing of the row.
+ *
+ * TWO BLOCKS ARE NEIGHBOURS (k and k + 1), so a pair further apart holds a misread. The Kunark patch
+ * (2026-12-08) gave maxed AAs new ranks the table does not have yet, and a maxed row now prints its
+ * top rank and the new one; the new one's text fits no rank of the table and its cost can fit a low
+ * one (the owner's list of 10:05: Natural Durability 12% at 2 and "13.25%" at 4 read 4 and 2,
+ * Double Riposte 15% at 9 and "20%" at 3 read 3 and 1). Then the block its text read is the rank.
+ * A pair read as one rank (Burst of Power's new rank still says "15%") keeps that rank, as before.
  */
 export function aaRowListRank(row: AaTableRow, blocks: readonly AaListBlock[]): number | null {
   if (row.ranks <= 1 || blocks.length === 0 || blocks.length > 2) return null
-  const read = blocks.map((b) => aaBlockRank(row, b))
-  if (blocks.length === 1) return read[0] === null ? null : read[0] === 1 ? 0 : read[0]
-  const known = read.filter((k): k is number => k !== null)
-  return known.length === 0 ? null : Math.min(...known)
+  const read = blocks.map((b) => aaBlockRead(row, b))
+  if (blocks.length === 1) return read[0] === null ? null : read[0].rank === 1 ? 0 : read[0].rank
+  const known = read.filter((k): k is BlockRead => k !== null)
+  if (known.length === 0) return null
+  if (samePriceRank(known)) return null
+  if (known.length === 2 && Math.abs(known[0].rank - known[1].rank) > 1) {
+    const byText = known.filter((k) => k.by === 'text')
+    return byText.length === 1 ? byText[0].rank : null
+  }
+  return Math.min(...known.map((k) => k.rank))
 }
 
 /** What a run says of each row of `table`; `keyOf` gives a row's log form (a race row's). */

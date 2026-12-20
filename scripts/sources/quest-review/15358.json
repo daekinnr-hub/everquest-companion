@@ -13,16 +13,15 @@
     ],
     "steps": [
       {
-        "id": "1483bb47",
+        "id": "f6b3b25f",
         "kind": "talk",
         "npc": "Lumi Stergnon",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Box For Bones"
         ],
         "say": "I will battle the undead.",
-        "text": "Hail Lumi Stergnon and choose to battle the undead",
+        "text": "Say \"I will battle the undead.\" to Lumi Stergnon",
         "zone": "Erudin"
       },
       {
@@ -177,8 +176,8 @@
     "wikiFix": "Name the standing in the top line (for example 'Requires Amiable faction') and add a Checklist section: the box, the bones, the craft and the turn-in."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "bab36ac5e9b6",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "3663065a4701",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

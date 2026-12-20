@@ -106,6 +106,12 @@ export function withRank(why: string, rank: number): string {
   return rank > 0 ? `${why}, rank ${romanRank(rank)} seen` : why
 }
 
+/** `why` less the rank `withRank` added: for a gem read at a rank it needs, not one the log saw. */
+export function withoutRank(why: string, rank: number): string {
+  const tail = withRank('', rank)
+  return tail !== '' && why.endsWith(tail) ? why.slice(0, -tail.length) : why
+}
+
 /** One spell's value in one table (or its buff score) and the rank it was read at. */
 interface Valued {
   name: string

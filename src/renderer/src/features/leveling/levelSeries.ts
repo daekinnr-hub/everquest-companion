@@ -60,14 +60,6 @@ export function sortLevels(levels: readonly LevelEvent[]): LevelPoint[] {
   return [...levels].sort((a, b) => a.ts - b.ts).map((l) => ({ ts: l.ts, level: l.level }))
 }
 
-/**
- * The character's CURRENT level = the most recently reported one. NOT max(): after a
- * loadout swap the peak belongs to a class that is no longer in the loadout.
- */
-export function latestLevel(sorted: readonly LevelPoint[]): number | null {
-  return sorted.length ? sorted[sorted.length - 1].level : null
-}
-
 /** The highest level ever reported (a real, separate fact — labeled as "peak", not current). */
 export function peakLevel(sorted: readonly LevelPoint[]): number | null {
   return sorted.length ? sorted.reduce((m, p) => (p.level > m ? p.level : m), sorted[0].level) : null

@@ -1,0 +1,334 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku",
+    "sonnet"
+  ],
+  "note": "The page's checklist has the hammer and bag requests with their say lines, the bone-farming and bag combines, and the final return of the bag and book in prose; the parser dropped the crafts and the return hand-in. The class giver for the return is not named.",
+  "override": {
+    "handIns": [
+      {
+        "item": "Ragged Book"
+      },
+      {
+        "item": "Penance Bag"
+      }
+    ],
+    "steps": [
+      {
+        "id": "c4bccddf",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "note": "See below",
+        "order": 0,
+        "text": "Obtain Ragged Book from the class specific starter, using the unique dialogue for that NPC. (See below)"
+      },
+      {
+        "id": "1c86a1fa",
+        "kind": "other",
+        "order": 1,
+        "role": "action",
+        "text": "Speak with the class specific starter in Cabilis.",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "46cb17d1",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "order": 2,
+        "text": "Obtain Ragged Book."
+      },
+      {
+        "gives": [
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "id": "c678c8c9",
+        "kind": "give",
+        "npc": "The Toilmaster",
+        "order": 3,
+        "text": "Turn in the Ragged Book to the Toilmaster and keep the book he returns to you"
+      },
+      {
+        "id": "fa8605fa",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Hammer of Exoneration"
+          }
+        ],
+        "npc": "The Toilmaster",
+        "order": 4,
+        "say": "I need the hammer",
+        "text": "Obtain Hammer of Exoneration from Toilmaster (/say 'I need the hammer' to him)"
+      },
+      {
+        "id": "3984b516",
+        "kind": "other",
+        "order": 5,
+        "role": "advice",
+        "text": "TIP: (You can get multiple hammers and combine them up to +4 to move the proc to a better weapon)"
+      },
+      {
+        "id": "579aaa72",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Penance Bag"
+          }
+        ],
+        "npc": "The Toilmaster",
+        "order": 6,
+        "say": "I need the bag",
+        "text": "Obtain Penance Bag from Toilmaster (/say 'I need the bag' to him)"
+      },
+      {
+        "id": "1b19912e",
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Grotesque Mortar and Pestle"
+          }
+        ],
+        "note": "in a building next to the Necromancer guild",
+        "npc": "a mortician",
+        "order": 7,
+        "say": "I need the mortar and pestle",
+        "text": "Obtain Grotesque Mortar and Pestle from a mortician in a building next to the Necromancer guild (/say 'I need the mortar and pestle' to him)"
+      },
+      {
+        "id": "d9c62569",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Hammer of Exoneration"
+          },
+          {
+            "item": "Grotesque Mortar and Pestle"
+          }
+        ],
+        "note": "Repeat 7 times.",
+        "order": 8,
+        "part": "Summary",
+        "text": "Farm 8 Bones with the hammer proc and combine them in the mortar and pestle"
+      },
+      {
+        "id": "e541f458",
+        "kind": "craft",
+        "needs": [
+          {
+            "count": 7,
+            "item": "Bone Dust"
+          },
+          {
+            "item": "Flask of Bloodwater"
+          },
+          {
+            "item": "Penance Bag"
+          }
+        ],
+        "order": 9,
+        "part": "Summary",
+        "text": "Combine 7 Bone Dust and one Flask of Bloodwater in the Bag"
+      },
+      {
+        "gives": [
+          {
+            "item": "Penance Bag"
+          },
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "id": "6a2565ba",
+        "kind": "give",
+        "order": 10,
+        "part": "Summary",
+        "text": "Return Combined Bag and Book back to the Class quest giver"
+      }
+    ]
+  },
+  "page": "Iksar Penance",
+  "pageRev": 204350,
+  "pageid": 74010,
+  "reading": {
+    "factionGates": [],
+    "handIns": [
+      {
+        "item": "Ragged Book"
+      },
+      {
+        "item": "Penance Bag"
+      }
+    ],
+    "page": "Iksar Penance",
+    "pageRev": 204350,
+    "prereqQuests": [],
+    "problems": [
+      "Class starters are named only in the Walkthrough (Monk Master Raska, Necromancer Nihilist Zeegarn, Shadow Knight Squire Gristle, Shaman Heirophant Oxyn, Warrior Crusader Zixo), not in the checklist steps.",
+      "Infobox Required Faction, Minimum Level (?), Related Zones and Related NPCs hold template placeholders (X, Y, Z, ZONE_NAME, The Toilmaster only), and the Reward section is an empty list.",
+      "The Walkthrough dialogue is an unfilled template (NPC_NAME, QUEST_ITEM, FACTION_NAME, ITEM_NAME); no real dialogue, item or faction is usable from it.",
+      "The book the Toilmaster returns after the Ragged Book turn-in is not named.",
+      "The mortar and pestle combine does not name its product; Bone Dust is implied by the later step.",
+      "The class quest giver for the final return is not named; the step says only 'Class quest giver'.",
+      "The page says Beastlords do not have to do this quest and take the first Prime Patriarch Vuzx quest for their Claw of the Cub."
+    ],
+    "steps": [
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "note": "See below",
+        "part": "Summary",
+        "text": "Obtain Ragged Book from the class specific starter, using the unique dialogue for that NPC"
+      },
+      {
+        "kind": "other",
+        "part": "Summary",
+        "role": "action",
+        "text": "Speak with the class specific starter in Cabilis",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "part": "Summary",
+        "text": "Obtain Ragged Book"
+      },
+      {
+        "gives": [
+          {
+            "item": "Ragged Book"
+          }
+        ],
+        "kind": "give",
+        "npc": "The Toilmaster",
+        "part": "Summary",
+        "text": "Turn in the Ragged Book to the Toilmaster and keep the book he returns to you"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Hammer of Exoneration"
+          }
+        ],
+        "npc": "The Toilmaster",
+        "part": "Summary",
+        "say": "I need the hammer",
+        "text": "Obtain Hammer of Exoneration from the Toilmaster"
+      },
+      {
+        "kind": "other",
+        "part": "Summary",
+        "role": "advice",
+        "text": "Get multiple hammers and combine them up to +4 to move the proc to a better weapon"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Penance Bag"
+          }
+        ],
+        "npc": "The Toilmaster",
+        "part": "Summary",
+        "say": "I need the bag",
+        "text": "Obtain Penance Bag from the Toilmaster"
+      },
+      {
+        "kind": "get",
+        "needs": [
+          {
+            "item": "Grotesque Mortar and Pestle"
+          }
+        ],
+        "note": "in a building next to the Necromancer guild",
+        "npc": "a mortician",
+        "part": "Summary",
+        "say": "I need the mortar and pestle",
+        "text": "Obtain Grotesque Mortar and Pestle from a mortician"
+      },
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Hammer of Exoneration"
+          },
+          {
+            "item": "Grotesque Mortar and Pestle"
+          }
+        ],
+        "note": "Repeat 7 times.",
+        "part": "Summary",
+        "text": "Farm 8 Bones with the hammer proc and combine them in the mortar and pestle"
+      },
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "count": 7,
+            "item": "Bone Dust"
+          },
+          {
+            "item": "Flask of Bloodwater"
+          },
+          {
+            "item": "Penance Bag"
+          }
+        ],
+        "part": "Summary",
+        "text": "Combine 7 Bone Dust and one Flask of Bloodwater in the Bag"
+      },
+      {
+        "gives": [
+          {
+            "item": "Penance Bag"
+          }
+        ],
+        "kind": "give",
+        "part": "Summary",
+        "text": "Return Combined Bag and Book back to the Class quest giver"
+      }
+    ],
+    "wikiFix": "Replace the template placeholders in the infobox and Walkthrough with real values, and name the book the Toilmaster returns and the class giver for the final return."
+  },
+  "reason": "prose",
+  "reviewedAt": "2026-12-13",
+  "ruled": [
+    "steps: drops the rule step craft (\"Combine 7 Bone Dust and one Flask of Bloodwater in the Bag\")",
+    "steps: drops the rule step craft (\"Farm with the hammer proc until you have 8 Bones, combine th\")"
+  ],
+  "rulesHash": "926240d46f2c",
+  "signals": [
+    "proseSteps",
+    "uncoveredHandIn",
+    "getNeverHandedIn",
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": [
+      "item \"Bone Dust\": not in our data"
+    ]
+  },
+  "verdict": "override",
+  "wikiFix": "Name the book the Toilmaster returns and the class giver for the final return, and replace the template placeholders (ZONE_NAME, NPC_NAME, QUEST_ITEM, FACTION_NAME, ITEM_NAME, X, Y, Z) in the infobox and Walkthrough with real values."
+}

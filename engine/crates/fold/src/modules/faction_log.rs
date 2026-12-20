@@ -51,18 +51,21 @@ pub const TAIL_SPAN_MS: i64 = 25 * 60 * 60 * 1000;
 pub const DUMP_FOLDS: usize = 8;
 
 /// `outputs/factions.ts ACHIEVEMENT_FACTION_ALIASES`, lowercased on both sides. Kept equal to the
-/// TS table by `tests/factionLogEngine.test.mts`, which reads this file.
-const FACTION_ALIASES: [(&str, &str); 4] = [
+/// TS table by `tests/factionLogEngine.test.mts`, which reads this file. The last row is a
+/// rename (2026-12-15 patch notes: Foreign Quarter Inhabitants is now Foreign Explorers), so
+/// lines before and after the patch are one faction.
+const FACTION_ALIASES: [(&str, &str); 5] = [
     ("coalition of tradesfolk", "coalition of tradefolk"),
     ("freeport militia", "the freeport militia"),
     ("corrupt qeynos guard", "corrupt qeynos guards"),
     ("da bashers", "dabashers"),
+    ("foreign quarter inhabitants", "foreign explorers"),
 ];
 
 const RECEIPT_PREFIX: &str = "outputfile complete: ";
 const RECEIPT_SUFFIX: &str = "-factions.txt";
 
-/// `factionNameKey`: trimmed, lowercased, one of the four aliases applied.
+/// `factionNameKey`: trimmed, lowercased, one of the aliases applied.
 pub fn faction_key(name: &str) -> String {
     let folded = name.trim().to_lowercase();
     match FACTION_ALIASES.iter().find(|(from, _)| *from == folded) {

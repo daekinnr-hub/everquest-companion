@@ -1,0 +1,31 @@
+{
+  "pageId": 15208,
+  "page": "Shaman Epic Quest",
+  "observations": [
+    {
+      "step": { "npc": "Srafen the Soaked", "kind": "talk" },
+      "note": "On EQL the Test of Patience took the owner 58 min 47 s, Opaque Gem to Ooglyn (20:13:57) to Abe's quiver (21:12:44).",
+      "minutes": 59,
+      "source": "owner log 2026-12-08 20:13:57-21:12:44",
+      "retireWhen": "/takes? (about )?(an|1|one) hour/i"
+    },
+    {
+      "step": { "npc": "Srafen the Soaked", "kind": "talk" },
+      "note": "Stand completely still the whole time: any movement can reset the test.",
+      "source": "owner, 2026-12-08 21:14 (\"apparently i have to be 100000% still\")",
+      "retireWhen": "/completely still/i"
+    },
+    {
+      "step": { "npc": "Dillon the Drowned", "kind": "talk" },
+      "note": "On EQL, answer \"no\" when Srafen asks \"are you an illusion?\": \"I am not an illusion.\" got no reply.",
+      "source": "owner log 2026-12-08 20:30-20:31",
+      "retireWhen": "/answer\\W+(\\W*)no\\b/i"
+    },
+    {
+      "step": { "npc": "Abe the Abandoned", "kind": "talk" },
+      "note": "On EQL Abe appeared about 23 minutes after Froham left (20:48:21 to ~21:11), not 5.",
+      "source": "owner log 2026-12-08 20:48:21-21:11",
+      "retireWhen": "/23 minutes/i"
+    }
+  ]
+}

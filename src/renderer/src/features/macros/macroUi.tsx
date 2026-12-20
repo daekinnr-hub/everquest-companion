@@ -4,11 +4,15 @@
 
 import { type JSX, type ReactNode, createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Snackbar, TextField } from '@mui/material'
+import type { MacroLibrary } from '@shared/macros/types'
 import { copyText } from '../../lib/clipboard'
 
 export interface MacroUi {
-  /** Say one short thing. With `undo` the snackbar stays longer and carries an Undo button. */
-  notify: (message: string, undo?: () => void) => void
+  /**
+   * Say one short thing. With `undo` the snackbar stays longer and carries an Undo button. `made` is for an
+   * `undo` that is the page's own last step back: the library that step made; the message goes when it changes.
+   */
+  notify: (message: string, undo?: () => void, made?: MacroLibrary) => void
   /** Put text on the clipboard and say so. */
   copy: (text: string) => void
 }
@@ -23,6 +27,7 @@ interface Toast {
   id: number
   message: string
   undo?: () => void
+  made?: MacroLibrary
 }
 
 const UNDO_MS = 7000
@@ -54,11 +59,13 @@ function CopyByHand({ text, onClose }: { text: string | null; onClose: () => voi
   )
 }
 
-export function MacroUiProvider({ children }: { children: ReactNode }): JSX.Element {
+export function MacroUiProvider({ library, children }: { library: MacroLibrary; children: ReactNode }): JSX.Element {
   const [toast, setToast] = useState<Toast | null>(null)
+  // Once anything else changes, "the last step" is another one: the message goes, so its Undo never takes back the wrong change.
+  if (toast?.made !== undefined && toast.made !== library) setToast(null)
   const [byHand, setByHand] = useState<string | null>(null)
-  const notify = useCallback((message: string, undo?: () => void) => {
-    setToast({ id: Date.now(), message, undo })
+  const notify = useCallback((message: string, undo?: () => void, made?: MacroLibrary) => {
+    setToast({ id: Date.now(), message, undo, made })
   }, [])
   const copy = useCallback(
     (text: string) => {

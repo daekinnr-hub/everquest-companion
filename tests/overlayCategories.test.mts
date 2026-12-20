@@ -49,7 +49,8 @@ test('a group with nothing in it is left out', () => {
 
 test('the menu, Preferences and the Overlays page draw one grouped list, and the menu lists every placeable kind', () => {
   const list = src('../src/renderer/src/components/OverlayToggleList.tsx')
-  assert.match(list, /groupByCategory\(OVERLAY_MENU_ROWS/, 'the rows are grouped by the shared map')
+  assert.match(list, /overlayListView\(OVERLAY_MENU_ROWS/, 'the rows are grouped by the shared map (overlayListView groups by it)')
+  assert.match(src('../src/shared/overlayList.ts'), /groupByCategory\(rows, kindOf\)/)
   // Every kind but the two that appear by themselves has a row, so each one is under a header.
   for (const kind of OVERLAY_KINDS) {
     if (kind === 'toast' || kind === 'alertBanner') continue
@@ -58,9 +59,10 @@ test('the menu, Preferences and the Overlays page draw one grouped list, and the
   const bar = src('../src/renderer/src/components/TitleBar.tsx')
   assert.match(bar, /overlayToggleItems\(\{[^}]*testid: 'overlay-menu'/, 'the title bar menu draws the shared rows')
   const prefs = src('../src/renderer/src/features/preferences/OverlayListSetting.tsx')
-  assert.match(prefs, /<OverlayToggleList /, 'Preferences draws the same list')
+  assert.match(prefs, /<OverlayListPanel /, 'Preferences draws the same list')
   const page = src('../src/renderer/src/features/overlays/OverlaysView.tsx')
-  assert.match(page, /overlayToggleItems\(\{/, "the sidebar's Overlays page draws the same rows")
+  assert.match(page, /<OverlayListPanel /, "the sidebar's Overlays page draws the same rows")
+  assert.match(src('../src/renderer/src/components/OverlayListPanel.tsx'), /groupRows\(g, props\)/, 'the panel draws the menu\'s own rows')
   const view = src('../src/renderer/src/features/preferences/PreferencesView.tsx')
   assert.match(view, /items: \[\s*overlayListItem,/, 'the list leads Preferences → Overlays')
 })

@@ -35,6 +35,8 @@ function st(over: Partial<DropObsStatus> = {}): DropObsStatus {
     msLeft: 0,
     signedInAs: 'Kal',
     keptItems: [],
+    creditName: false,
+    creditAs: '',
     ...over
   }
 }

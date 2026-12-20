@@ -20,45 +20,40 @@
 // mob is out is `shared/mobEra.mobOutOfEra`, the flag the data build sets from the era rules (a
 // raw page banner alone decides nothing), outranked by the player's own log (a mob they killed,
 // conned or looted from is in era for them); a mob without the flag is in. Every walk here asks
-// it through `shared/zoneLevels.mobCountsInEra`. Lifting the switch counts every documented mob
+// it through `shared/zoneLevels.mobCountsInEra`; a band also leaves out townsfolk (`mobCountsInBand`:
+// vendors, bankers, guildmasters) and counts a name at one level once. Lifting the switch counts every documented mob
 // again, as it lifts the zone rule.
 //
 // THE CACHE IS KEYED BY THE LOG'S EVIDENCE TOO (`metInLog.metVersion()`): the evidence arrives
 // after the first walk, and a mob it brings back must count from then on.
+//
+// A REBUILT ZONE'S OLD NAME COUNTS FOR NOTHING from the day its content went (`zones.ts`
+// `retiredName`; owner, 2026-12-08: Firiona Vie's mobs are out of hunting advice from Kunark launch).
+// The fold files the old spelling under the new zone's row, so it is dropped HERE, before the fold:
+// Tomar's Terrorfields has no wiki mobs of its own yet, and it showed Firiona Vie's band as its own.
+// `metVersion` moves when the clock crosses a release date, so the cache follows the launch.
 
 // Relative value imports, as in mobSearch.ts, so the node test runner can load this module.
+import { eraNow } from '../../../../shared/eraScope'
 import { metVersion } from '../../../../shared/metInLog'
-import { mobCountsInEra, zoneLevelBand, type ZoneLevelBand } from '../../../../shared/zoneLevels'
-import { zoneEntryFromCatalog, zoneKey } from '../../../../shared/zones'
+import { eraViewOf, onScreenView, zoneHiddenHere, type EraAsk, type EraView } from '../../../../shared/eraView'
+import { mobCountsInBand, mobCountsInEra, zoneLevelBand, type ZoneLevelBand } from '../../../../shared/zoneLevels'
+import { zoneEntryFor, zoneOnlyByRetiredSpelling } from '../../../../shared/zones'
 import type { MobEntry } from '@shared/types'
 import { MOB_CATALOG } from '../mobs/mobSearch'
 import { mobsInZone, sortLevel } from '../mobs/mobZone'
+import { zoneRowsOf } from '../../../../shared/zoneRows'
+import { mobIsRaidOnly } from '../../../../shared/raidOnly'
 // The same two readers the map's own wish-list pins use, so a zone's count and the pins on its map
 // can never disagree about which drops are wished.
 import { sourceItemKey } from '../../lib/itemSources'
 import { wishedDrops } from './mobPins'
 
 /** One answer per state of the era switch, each taken once per state of the log's evidence. */
-const CACHE = new Map<boolean, ReadonlyMap<string, ZoneLevelBand>>()
+const CACHE = new Map<EraView, ReadonlyMap<string, ZoneLevelBand>>()
 /** The evidence version the cached answers were taken under; a move empties the cache. */
 let cachedMet = metVersion()
 
-/** The fold key → the name its row is shown under, filled as the catalog is walked. */
-const ROW_NAME = new Map<string, string>()
-
-/** The rows a mob's zones land in - a set, so two spellings of one zone count the mob once. */
-function rowsOf(zones: readonly string[] | undefined): Set<string> {
-  const out = new Set<string>()
-  for (const zone of zones ?? []) {
-    const entry = zoneEntryFromCatalog(zone)
-    // Prefixed so a fold can never land on a stem that happens to read the same.
-    const key = entry === null ? `fold:${zoneKey(zone)}` : `map:${entry.short}`
-    if (key === 'fold:') continue
-    if (!ROW_NAME.has(key)) ROW_NAME.set(key, entry?.name ?? zone)
-    out.add(ROW_NAME.get(key) ?? zone)
-  }
-  return out
-}
 
 /**
  * Zone row name → what its documented inhabitants say about it.
@@ -68,7 +63,8 @@ function rowsOf(zones: readonly string[] | undefined): Set<string> {
  *
  * `eraOnly` (the "Current era only" switch, on by default) leaves out the mobs `mobOutOfEra` names.
  */
-export function zoneBands(eraOnly = true): ReadonlyMap<string, ZoneLevelBand> {
+export function zoneBands(ask: EraAsk = true): ReadonlyMap<string, ZoneLevelBand> {
+  const eraOnly = eraViewOf(ask)
   const met = metVersion()
   if (met !== cachedMet) {
     CACHE.clear()
@@ -83,14 +79,21 @@ export function zoneBands(eraOnly = true): ReadonlyMap<string, ZoneLevelBand> {
 }
 
 /** `zoneBands` over any catalog, uncached - the fold itself, so a test can hand in fixtures. */
-export function zoneBandsOf(catalog: readonly MobEntry[], eraOnly: boolean): ReadonlyMap<string, ZoneLevelBand> {
+export function zoneBandsOf(catalog: readonly MobEntry[], ask: EraAsk): ReadonlyMap<string, ZoneLevelBand> {
+  const eraOnly = eraViewOf(ask)
   const levels = new Map<string, number[]>()
+  const seen = new Set<string>()
   for (const mob of catalog) {
-    if (!mobCountsInEra(mob, eraOnly)) continue
+    if (!mobCountsInBand(mob, eraOnly)) continue
     // The first digit run, as the mob lists read it, so "~19" and "<52" are levels too.
     const level = sortLevel(mob)
     if (level === null) continue
-    for (const zone of rowsOf(mob.zones)) {
+    for (const zone of zoneRowsOf(mob.zones)) {
+      if (zoneHiddenHere(zone, eraOnly)) continue
+      // One name at one level counts once in a zone: two pages for the same mob are one mob.
+      const once = `${zone}\u0000${nameAtLevel(mob.name, level)}`
+      if (seen.has(once)) continue
+      seen.add(once)
       const held = levels.get(zone)
       if (held) held.push(level)
       else levels.set(zone, [level])
@@ -108,11 +111,39 @@ export function zoneBandsOf(catalog: readonly MobEntry[], eraOnly: boolean): Rea
  * ONE zone's band, the Maps tab's caption for the map on screen (`useZoneTravel`). Joined through
  * `mobsInZone`, the join the map's own pins and mob list make, so the caption and the list never
  * describe two different sets of inhabitants; under `eraOnly` without the mobs out of era, as
- * every band here. Uncached: one zone, on a zone change.
+ * every band here, and without a mob filed only under the zone's retired old name (header). Uncached:
+ * one zone, on a zone change.
  */
-export function zoneBandOf(zoneName: string, eraOnly: boolean, catalog: MobEntry[] = MOB_CATALOG): ZoneLevelBand | null {
-  const rows = mobsInZone(zoneName, catalog, (m) => mobCountsInEra(m, eraOnly))
-  return zoneLevelBand(rows.map((m) => sortLevel(m) ?? Number.NaN))
+export function zoneBandOf(zoneName: string, ask: EraAsk, catalog: MobEntry[] = MOB_CATALOG): ZoneLevelBand | null {
+  const eraOnly = onScreenView(zoneName, ask)
+  const short = zoneEntryFor(zoneName)?.short
+  const now = eraNow()
+  const rows = mobsInZone(
+    zoneName,
+    catalog,
+    (m) => mobCountsInBand(m, eraOnly) && (short === undefined || !zoneOnlyByRetiredSpelling(m.zones, short, now))
+  )
+  const seen = new Set<string>()
+  const levels: number[] = []
+  for (const m of rows) {
+    const level = sortLevel(m)
+    if (level === null) continue
+    const once = nameAtLevel(m.name, level)
+    if (seen.has(once)) continue
+    seen.add(once)
+    levels.push(level)
+  }
+  return zoneLevelBand(levels)
+}
+
+/** The dedupe key of a mob at a level: the same name twice at the same level is one mob (`zoneLevelBand`). */
+function nameAtLevel(name: string, level: number): string {
+  return `${name.trim().toLowerCase()}|${String(level)}`
+}
+
+/** Whether a mob's drops count toward a zone's wish count: in era, and no raid-only boss when asked. */
+function wishMobCounts(mob: MobEntry, eraOnly: EraAsk, skipRaidOnly: boolean): boolean {
+  return mobCountsInEra(mob, eraOnly) && !(skipRaidOnly && mobIsRaidOnly(mob))
 }
 
 /**
@@ -130,20 +161,26 @@ export function zoneBandOf(zoneName: string, eraOnly: boolean, catalog: MobEntry
  *
  * `eraOnly` as `zoneBands`: a drop counts only from a mob in era, so an item only an out-of-era mob
  * drops is no reason to go. The item's own era is the Gear tab's business, not this count's.
+ *
+ * `skipRaidOnly`: a raid-only boss's drops are no reason to go to the zone (Where to level, owner
+ * 2026-12-09: raid targets spawn only in the raid version; `raidOnly.mobIsRaidOnly`).
  */
 export function wishedByZone(
   wished: ReadonlySet<string>,
-  eraOnly = true,
-  catalog: readonly MobEntry[] = MOB_CATALOG
+  ask: EraAsk = true,
+  catalog: readonly MobEntry[] = MOB_CATALOG,
+  skipRaidOnly = false
 ): ReadonlyMap<string, number> {
   const out = new Map<string, number>()
   if (wished.size === 0) return out
+  const eraOnly = eraViewOf(ask)
   const byZone = new Map<string, Set<string>>()
   for (const mob of catalog) {
-    if (!mobCountsInEra(mob, eraOnly)) continue
+    if (!wishMobCounts(mob, eraOnly, skipRaidOnly)) continue
     const drops = wishedDrops(mob, wished)
     if (drops.length === 0) continue
-    for (const zone of rowsOf(mob.zones)) {
+    for (const zone of zoneRowsOf(mob.zones)) {
+      if (zoneHiddenHere(zone, eraOnly)) continue
       let items = byZone.get(zone)
       if (items === undefined) {
         items = new Set()

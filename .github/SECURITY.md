@@ -121,7 +121,7 @@ below; this fork does not use that certificate.)
    publisher check is a later, separate decision; when set, a compromised
    GitHub account alone could no longer ship an update to existing installs.
 
-- **Release-pipeline hardening.** CI publishes only from a pushed `v*` tag;
+- **Release-pipeline hardening.** CI publishes only from a pushed `community-*` tag;
   only that one job holds a repository-write token (every other path runs read-only);
   all third-party GitHub Actions are pinned to commit SHAs; dependency install
   scripts are disabled (`.npmrc`, `ignore-scripts=true`) so a compromised npm

@@ -34,7 +34,7 @@
 // a mob with no flag. The "Zones not open yet" switch brings both kinds back.
 
 import type { ZoneShort } from '../maps'
-import { mobOutOfEra } from '../mobEra'
+import { EVERY_RELEASE, mobHidden, zoneHiddenHere, type EraView } from '../eraView'
 import type { MobEntry } from '../mobTypes'
 import { achievementKey, type SlayerCounter } from '../outputs/slayer'
 import { eraVerdict } from '../planner/era'
@@ -152,6 +152,8 @@ export interface PlanOptions {
   outOfEra: boolean
   /** leave out mobs the wiki says lower a faction; a mob it is silent on stays */
   noFactionHits: boolean
+  /** the tab's Era chip (its last row is `outOfEra`): a release it leaves out is neither a zone nor a mob here */
+  era?: EraView
   /** the log evidence version (`metInLog.eraVersion()`, which moves only when a name a verdict
    *  has read arrives or leaves) the plan is read under. Nothing here reads it: `mobOutOfEra`
    *  reads the evidence itself. A memo keyed by the options carries it so the plan recomputes
@@ -230,14 +232,14 @@ export function withinLevel(mob: SlayerMob, maxLevel: number | null): boolean {
 }
 
 /** The options that leave a MOB out, which the zone list and the map shading both apply. */
-export type MobCap = Pick<PlanOptions, 'maxLevel' | 'noFactionHits' | 'outOfEra' | 'met'>
+export type MobCap = Pick<PlanOptions, 'maxLevel' | 'noFactionHits' | 'outOfEra' | 'met' | 'era'>
 
 export const NO_CAP: MobCap = { maxLevel: null, noFactionHits: false, outOfEra: true }
 
 /** The mob is under the level cap, costs no faction while the faction switch is on, and is in era
  *  unless the switch for what is not open yet is on. */
 export function keptMob(mob: SlayerMob, cap: MobCap): boolean {
-  if (!cap.outOfEra && mobOutOfEra(mob.entry)) return false
+  if (mobHidden(mob.entry, cap.era ?? !cap.outOfEra)) return false
   return withinLevel(mob, cap.maxLevel) && !(cap.noFactionHits && mob.factionHit)
 }
 
@@ -282,6 +284,12 @@ function hitsOf(facts: MobFacts, index: TargetIndex): { at: readonly number[]; b
   return { at: [...new Set([...(raced ?? []), ...named])].sort((a, b) => a - b), basis }
 }
 
+/** Does the mob count toward any of the counters: the zone list's own join (`planZones`). */
+export function countsToward(targets: readonly SlayerTarget[]): (mob: SlayerMob) => boolean {
+  const index = targetIndex(targets)
+  return (mob) => hitsOf(mob.facts, index) !== null
+}
+
 /** The mob as one zone row's line, or null when it counts toward nothing picked. */
 function planMob(mob: SlayerMob, index: TargetIndex): PlanMob | null {
   const found = hitsOf(mob.facts, index)
@@ -318,8 +326,9 @@ function addMob(zone: PlanZone, row: PlanMob, mob: SlayerMob): void {
 
 /** The places a mob is filed under that the options keep: the era reading is taken at plan time,
  *  because it reads the log's evidence (`PlanOptions.met`). */
-function keptPlaces(mob: SlayerMob, opts: PlanOptions): SlayerPlace[] {
-  return mob.places.filter((p) => p.isPlace && (opts.outOfEra || eraVerdict([p.catalogName]) !== 'out-of-era'))
+export function keptPlaces(mob: SlayerMob, opts: PlanOptions): SlayerPlace[] {
+  const era = opts.era ?? EVERY_RELEASE
+  return mob.places.filter((p) => p.isPlace && !zoneHiddenHere(p.catalogName, era) && (opts.outOfEra || eraVerdict([p.catalogName]) !== 'out-of-era'))
 }
 
 function byRank(a: PlanZone, b: PlanZone): number {

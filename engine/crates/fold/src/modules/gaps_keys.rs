@@ -14,7 +14,9 @@
 //!   * ` from Reward Chest`: the eqlog loot parser leaves the chest in the item name on a
 //!     `--You have looted X from Reward Chest.--` line, because its source capture wants a
 //!     corpse. The honest fix is in that parser (creator code); this strip is the gaps module's
-//!     own guard, keyed by the base and displayed whole only when the base is unknown.
+//!     own guard, keyed by the base and displayed whole only when the base is unknown. Since
+//!     2026-12-09 the parser names both chests (`Reward Chest`, and the Kunark raid chest's
+//!     `from Chest .`); the guard also strips ` from Chest` for names an older parse stored.
 //!   * ` (Exaltation)`: the socket suffix, keyed away like ` +N` is.
 //!
 //! AND A LOOSE FOLD, tried only when the exact key misses (owner ask, 2026-10-11): apostrophes
@@ -47,11 +49,14 @@ pub fn item_gap_key(name: &str) -> String {
     fold_quotes(&item_tier_key(item_base(name)))
 }
 
-/// The name without ` (Exaltation)` and without ` from Reward Chest` — see the module header.
+/// The name without ` (Exaltation)` and without a chest source (` from Reward Chest`, the raid
+/// chest's ` from Chest`) — see the module header. The parser now takes both chests out of the
+/// name; this guard stays for names an older parse already stored.
 fn item_base(name: &str) -> &str {
     let n = js_trim(name);
     let n = n.strip_suffix(" (Exaltation)").unwrap_or(n);
-    n.strip_suffix(" from Reward Chest").unwrap_or(n)
+    let n = n.strip_suffix(" from Reward Chest").unwrap_or(n);
+    n.strip_suffix(" from Chest").unwrap_or(n)
 }
 
 /// The spell a scroll's item name carries: `Spell: X` / `Song: X` → `X`.
@@ -94,7 +99,9 @@ pub fn loose_key(key: &str) -> String {
 /// Is the name's spell in the catalog, exactly or loosely?
 pub fn spell_known(name: &str) -> bool {
     let key = spell_gap_key(name);
-    spell_keys().contains(&key) || spell_keys_loose().contains(&loose_key(&key)) || spell_redirects().contains_key(&loose_key(&key))
+    spell_keys().contains(&key)
+        || spell_keys_loose().contains(&loose_key(&key))
+        || spell_redirects().contains_key(&loose_key(&key))
 }
 
 /// Every committed spell under [`spell_gap_key`], and whole (`yaulp ii`) — see the header. Its
@@ -105,7 +112,10 @@ pub fn spell_keys() -> &'static HashSet<String> {
     KEYS.get_or_init(|| {
         let whole = |n: &str| fold_quotes(&js_trim(n).to_lowercase());
         let db = eqlog::spelldb::shared();
-        db.spells.iter().flat_map(|s| [spell_gap_key(&s.name), whole(&s.name)]).collect()
+        db.spells
+            .iter()
+            .flat_map(|s| [spell_gap_key(&s.name), whole(&s.name)])
+            .collect()
     })
 }
 
@@ -114,7 +124,10 @@ fn spell_redirects() -> &'static HashMap<String, String> {
     static KEYS: OnceLock<HashMap<String, String>> = OnceLock::new();
     KEYS.get_or_init(|| {
         let pairs = other_names_of(SPELLS_JSON);
-        pairs.into_iter().map(|(other, spell)| (loose_key(&spell_gap_key(&other)), spell)).collect()
+        pairs
+            .into_iter()
+            .map(|(other, spell)| (loose_key(&spell_gap_key(&other)), spell))
+            .collect()
     })
 }
 
@@ -136,8 +149,14 @@ pub fn spell_via_redirect(name: &str) -> Option<String> {
 pub fn same_name(a: &str, b: &str) -> bool {
     let squeeze = |s: &str| {
         let lower = fold_quotes(&s.trim().to_lowercase());
-        let bare = ["a ", "an ", "the ", "some "].iter().find_map(|p| lower.strip_prefix(p)).unwrap_or(&lower).to_string();
-        bare.chars().filter(|c| c.is_alphanumeric()).collect::<String>()
+        let bare = ["a ", "an ", "the ", "some "]
+            .iter()
+            .find_map(|p| lower.strip_prefix(p))
+            .unwrap_or(&lower)
+            .to_string();
+        bare.chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect::<String>()
     };
     squeeze(a) == squeeze(b)
 }
@@ -159,7 +178,11 @@ pub(crate) fn other_names_of(json: &str) -> Vec<(String, String)> {
     let pairs = rows.into_iter().filter_map(|mut s| {
         let name = s["name"].as_str()?.to_string();
         match s.get_mut("otherNames").map(Value::take) {
-            Some(Value::Array(names)) => Some(names.into_iter().filter_map(move |n| n.as_str().map(|n| (n.to_string(), name.clone())))),
+            Some(Value::Array(names)) => Some(
+                names
+                    .into_iter()
+                    .filter_map(move |n| n.as_str().map(|n| (n.to_string(), name.clone()))),
+            ),
             _ => None,
         }
     });
@@ -208,25 +231,48 @@ pub struct ItemIndex {
 
 impl ItemIndex {
     pub fn new(item_pages: &[(String, String)]) -> Self {
-        let exact: HashSet<String> = item_pages.iter().map(|(key, _)| item_gap_key(key)).collect();
+        let exact: HashSet<String> = item_pages
+            .iter()
+            .map(|(key, _)| item_gap_key(key))
+            .collect();
         let loose: HashSet<String> = exact.iter().map(|k| loose_key(k)).collect();
-        let bare = |k: &String| ["a ", "an ", "the "].iter().find_map(|a| k.strip_prefix(a)).map(str::to_string);
+        let bare = |k: &String| {
+            ["a ", "an ", "the "]
+                .iter()
+                .find_map(|a| k.strip_prefix(a))
+                .map(str::to_string)
+        };
         let bare = loose.iter().filter_map(bare).collect();
-        let pages = item_pages.iter().map(|(key, page)| (loose_key(&item_gap_key(key)), page.clone())).collect();
-        Self { exact, loose, bare, redirects: HashMap::new(), pages }
+        let pages = item_pages
+            .iter()
+            .map(|(key, page)| (loose_key(&item_gap_key(key)), page.clone()))
+            .collect();
+        Self {
+            exact,
+            loose,
+            bare,
+            redirects: HashMap::new(),
+            pages,
+        }
     }
 
     /// The wiki redirects that land on item pages too (`GapIndex::item_redirects`): known names.
     #[must_use]
     pub fn with_redirects(mut self, redirects: &[(String, String)]) -> Self {
-        self.redirects = redirects.iter().map(|(key, page)| (loose_key(&item_gap_key(key)), page.clone())).collect();
+        self.redirects = redirects
+            .iter()
+            .map(|(key, page)| (loose_key(&item_gap_key(key)), page.clone()))
+            .collect();
         self
     }
 
     /// The page title the data files the item under, its own or a redirect's; None for an unknown item.
     pub fn page(&self, name: &str) -> Option<&str> {
         let loose = loose_key(&item_gap_key(name));
-        self.pages.get(&loose).or_else(|| self.redirects.get(&loose)).map(String::as_str)
+        self.pages
+            .get(&loose)
+            .or_else(|| self.redirects.get(&loose))
+            .map(String::as_str)
     }
 
     /// Does the committed data know the item, under any of the keys above or a redirect's name?
@@ -237,7 +283,10 @@ impl ItemIndex {
     fn own(&self, name: &str) -> bool {
         let key = item_gap_key(name);
         let loose = loose_key(&key);
-        self.exact.contains(&key) || self.loose.contains(&loose) || self.bare.contains(&loose) || scroll_known(name)
+        self.exact.contains(&key)
+            || self.loose.contains(&loose)
+            || self.bare.contains(&loose)
+            || scroll_known(name)
     }
 
     /// The page a name reaches only through a wiki redirect that is more than a respelling: a row to
@@ -253,6 +302,30 @@ impl ItemIndex {
 }
 
 #[cfg(test)]
+mod chest_tests {
+    use super::item_gap_key;
+
+    #[test]
+    fn a_chest_left_in_an_item_name_keys_as_the_bare_item() {
+        // The Kunark raid chest (2026-12-09): an older parse stored `X from Chest`.
+        assert_eq!(
+            item_gap_key("Orb of Tishan from Chest"),
+            item_gap_key("Orb of Tishan")
+        );
+        assert_eq!(
+            item_gap_key("Shield of the Red Dragon +1 from Chest"),
+            item_gap_key("Shield of the Red Dragon +1")
+        );
+        assert_eq!(
+            item_gap_key("Ivory from Reward Chest"),
+            item_gap_key("Ivory")
+        );
+        // An item whose own name ends in a chest word is left alone.
+        assert_ne!(item_gap_key("Iron Chest"), item_gap_key("Iron"));
+    }
+}
+
+#[cfg(test)]
 mod redirect_tests {
     use super::{other_names_of, same_name, ItemIndex};
 
@@ -260,23 +333,45 @@ mod redirect_tests {
     fn a_spell_rows_other_names_are_read_and_a_row_without_them_adds_none() {
         let json = r#"{"spells":[{"name":"Enchant Gold","otherNames":["Enchant: Gold"]},{"name":"Clarity"},{"name":"Clarity II","otherNames":["Clarity 2","C2"]}]}"#;
         let owned = other_names_of(json);
-        let pairs: Vec<(&str, &str)> = owned.iter().map(|(o, s)| (o.as_str(), s.as_str())).collect();
-        assert_eq!(pairs, [("Enchant: Gold", "Enchant Gold"), ("Clarity 2", "Clarity II"), ("C2", "Clarity II")]);
+        let pairs: Vec<(&str, &str)> = owned
+            .iter()
+            .map(|(o, s)| (o.as_str(), s.as_str()))
+            .collect();
+        assert_eq!(
+            pairs,
+            [
+                ("Enchant: Gold", "Enchant Gold"),
+                ("Clarity 2", "Clarity II"),
+                ("C2", "Clarity II")
+            ]
+        );
         assert!(other_names_of("not json").is_empty());
     }
 
     #[test]
     fn a_name_known_only_through_a_redirect_says_where_the_redirect_sends_it() {
         // Owner, 2026-10-22: Halfling Blood was sent to Vial of Halfling Blood, a different item.
-        let own = [("vial of halfling blood".to_string(), "Vial of Halfling Blood".to_string())];
+        let own = [(
+            "vial of halfling blood".to_string(),
+            "Vial of Halfling Blood".to_string(),
+        )];
         let redirects = [
-            ("halfling blood".to_string(), "Vial of Halfling Blood".to_string()),
-            ("vial of halfling blood".to_string(), "Rusty Mace".to_string()),
+            (
+                "halfling blood".to_string(),
+                "Vial of Halfling Blood".to_string(),
+            ),
+            (
+                "vial of halfling blood".to_string(),
+                "Rusty Mace".to_string(),
+            ),
             ("a wooden heart".to_string(), "Wooden Heart".to_string()),
         ];
         let index = ItemIndex::new(&own).with_redirects(&redirects);
         assert!(index.known("Halfling Blood"));
-        assert_eq!(index.via_redirect("Halfling Blood").as_deref(), Some("Vial of Halfling Blood"));
+        assert_eq!(
+            index.via_redirect("Halfling Blood").as_deref(),
+            Some("Vial of Halfling Blood")
+        );
         // A name with a record of its own is never a check, whatever redirects it too.
         assert_eq!(index.via_redirect("Vial of Halfling Blood"), None);
         // A redirect that only drops an article is a respelling.

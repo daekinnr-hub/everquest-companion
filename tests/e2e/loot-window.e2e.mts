@@ -51,6 +51,7 @@ import {
 } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture, stageFixture } from './logFixture.mjs'
+import { expectNoBrokenWords } from './layoutGuards.mjs'
 
 const GRID = '[data-testid="overview-grid"]'
 const LOOT_LIST = '[data-testid="loot-list"]'
@@ -125,7 +126,8 @@ function readLedger(page: Page): Promise<Ledger | null> {
       scrollHeight: Math.round(el.scrollHeight),
       clientHeight: Math.round(el.clientHeight),
       sidewaysOverflow: Math.round(el.scrollWidth - el.clientWidth),
-      blankBelowLastRow: last === null ? -1 : Math.round(box.bottom - last.getBoundingClientRect().bottom),
+      // the box's VISIBLE bottom: its border and a horizontal scrollbar, when the fitted columns are wider than the pane, are not blank
+      blankBelowLastRow: last === null ? -1 : Math.round(box.top + el.clientTop + el.clientHeight - last.getBoundingClientRect().bottom),
       trailingSpacer:
         tail === null || tail.hasAttribute('data-testid')
           ? 0
@@ -181,6 +183,7 @@ async function stepReady(page: Page): Promise<void> {
     throw new Error('no loot ledger — nothing below can be asserted')
   }
   check('…with its scroll container mounted', await appears(page, LOOT_SCROLL))
+  await expectNoBrokenWords(page, '[data-testid="app-content"]', 'Loot')
 }
 
 /**
@@ -212,15 +215,15 @@ async function stepWindowed(page: Page): Promise<Ledger | null> {
     l.rowHeights.length > 0 && spread <= 1,
     `heights: ${l.rowHeights.join(', ')}`
   )
-  // The width half of the same contract: a `tableLayout: fixed` table takes its columns from the
-  // header, so it fits the pane whatever the mounted slice happens to contain. An auto-layout one
-  // re-measures from the widest visible cell — and a table wide enough to need a horizontal
-  // scrollbar spends that bar's height on vertical overflow the reader never asked for.
-  check(
-    'the ledger has nothing to scroll sideways',
-    l.sidewaysOverflow <= 1,
-    `${String(l.sidewaysOverflow)}px wider than its box`
-  )
+  // The width half of the same contract: a `tableLayout: fixed` table takes its columns from its
+  // `<colgroup>`, fitted over EVERY row (lib/columnFit.ts), so the mounted slice cannot move them. Since
+  // 2026-12-12 the columns grow to their content and a ledger wider than its pane scrolls sideways in
+  // its own box (owner: "just allow things to increase to maximums if they need to"); the page never does.
+  const page2 = await page.evaluate(() => {
+    const doc = document.scrollingElement ?? document.documentElement
+    return doc.scrollWidth - doc.clientWidth
+  })
+  check('the page never scrolls sideways for the ledger (the ledger scrolls in its own box)', page2 <= 1, `page +${String(page2)}px · ledger +${String(l.sidewaysOverflow)}px`)
   return l
 }
 

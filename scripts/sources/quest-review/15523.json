@@ -1,10 +1,9 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Jras Solsier (\"Ask Jras Solsier to protect the peace\")",
-    "the no-step fallback draws it: a step the rules lack: talk Jras Solsier (\"Accept the job to catch the poachers\")",
-    "the no-step fallback draws it: a step the rules lack: kill [Poacher's Head] (\"Kill poachers in Toxxulia Forest for their heads\")",
-    "the no-step fallback draws it: a step the rules lack: give Jras Solsier [Poacher's Head] (\"Hand in a Poacher's Head to Jras Solsier\")"
+    "a hail to a known NPC: a step the rules lack: talk Jras Solsier (\"Ask Jras Solsier to protect the peace\")",
+    "a hail to a known NPC: a step the rules lack: talk Jras Solsier (\"Accept the job to catch the poachers\")",
+    "where a handed item comes from: a step the rules lack: kill [Poacher's Head] (\"Kill poachers in Toxxulia Forest for their heads\")"
   ],
   "models": [
     "haiku"
@@ -95,7 +94,7 @@
     ],
     "wikiFix": "Add a Checklist section: talk to Jras Solsier; kill poachers in Toxxulia Forest for a Poacher's Head; hand in a Poacher's Head to Jras Solsier."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "e39e159d1083",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f498592fd210",
   "verdict": "agrees"
 }

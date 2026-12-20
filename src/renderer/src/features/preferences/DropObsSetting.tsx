@@ -15,13 +15,16 @@
 // count at its end and the time left beside it (2026-11-28), and the same status can put a small
 // copy in the title bar if the player turns that on (dropObsLive.ts, components/LootSendChip.tsx).
 //
+// THE CREDIT SWITCH (owner, 2026-12-17, "sure"): under What can be sent, off by default; on, each
+// report carries the attached character's name (`characterName`), the one shown under the switch.
+//
 // The password is encrypted on this computer and never shown again. Links open the system browser
 // (main's window-open handler), like every other wiki link in the app.
 
 import { type JSX, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { Alert, Box, Button, Collapse, FormControlLabel, LinearProgress, Link, Radio, RadioGroup, Stack, Switch, TextField, Typography } from '@mui/material'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import { BOT_PASSWORDS_URL, DROP_DATABASE_URL, type DropObsMode, type DropObsReply, type DropObsStatus } from '@shared/dropObs'
+import { WikiSignInLine } from '../../components/WikiSignInLine'
+import { BOT_PASSWORDS_URL, CREDIT_NAME_SAID, DROP_DATABASE_URL, type DropObsMode, type DropObsReply, type DropObsStatus } from '@shared/dropObs'
 import { fmtCount, keptLabel, keptReason, progressView, sendBar, setupStage, type ProgressTone } from './dropObsView'
 import { publishDropObsStatus, useDropObsInTitleBar } from './dropObsLive'
 import { DropObsSentList } from './DropObsSentList'
@@ -150,6 +153,23 @@ function SignInFields(props: { st: DropObsStatus; run: Run; onDone?: () => void 
   )
 }
 
+/** The saved sign-in's state with Sign out and Delete stored credentials (components/WikiSignInLine.tsx).
+ *  Both end the Publish to wiki session too (ipc/dropObs.ts). */
+function SignInLine(props: { st: DropObsStatus; run: Run; extra?: ReactNode }): JSX.Element {
+  const { st, run, extra } = props
+  const saved = st.hasPassword && st.username !== ''
+  return (
+    <WikiSignInLine
+      saved={saved}
+      signedInAs={st.signedInAs}
+      detail={saved ? st.username : undefined}
+      extra={extra}
+      onSignOut={() => void run(window.eq.dropObsSignOut())}
+      onForget={() => void run(window.eq.dropObsForget())}
+    />
+  )
+}
+
 const TONE_FG: Record<ProgressTone, string> = { info: 'text.primary', busy: 'text.primary', done: 'success.main', warn: 'warning.main' }
 const BAR_COLOR: Record<ProgressTone, 'primary' | 'success' | 'warning' | 'inherit'> = { info: 'inherit', busy: 'primary', done: 'success', warn: 'warning' }
 
@@ -194,6 +214,29 @@ function TitleBarSwitch(): JSX.Element {
         {on
           ? 'While reports are being sent, the title bar shows how far along it is and the time left. Click it to come back here.'
           : 'Off. Nothing is added to the title bar.'}
+      </Typography>
+    </Stack>
+  )
+}
+
+/** The credit switch: the character's name with each report, off by default (owner, 2026-12-17). */
+function CreditNameSwitch(props: { st: DropObsStatus; run: Run }): JSX.Element {
+  const { st, run } = props
+  return (
+    <Stack spacing={0.25} data-testid="drop-obs-credit">
+      <FormControlLabel
+        control={
+          <Switch
+            size="small"
+            checked={st.creditName}
+            onChange={(e) => void run(window.eq.dropObsSetCreditName(e.target.checked))}
+            slotProps={{ input: { 'data-testid': 'drop-obs-credit-name' } as object }}
+          />
+        }
+        label={<Typography variant="body2">{CREDIT_NAME_SAID}</Typography>}
+      />
+      <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="drop-obs-credit-as">
+        {!st.creditName ? 'Off. Your reports go without a name.' : st.creditAs !== '' ? `Sent as ${st.creditAs}.` : 'Sent as the character whose log is attached.'}
       </Typography>
     </Stack>
   )
@@ -355,6 +398,7 @@ export function DropObsSetting(): JSX.Element {
 
       {!signedIn || editing ? (
         <Stack spacing={1.5}>
+          {!editing && <SignInLine st={st} run={run} />}
           {!editing && (
             <Step n={1} title="Make a Bot password on the wiki">
               <MakeBotPassword />
@@ -365,24 +409,21 @@ export function DropObsSetting(): JSX.Element {
           </Step>
         </Stack>
       ) : (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} data-testid="drop-obs-signed-in">
-          <CheckCircleIcon fontSize="small" color="success" />
-          <Typography variant="body2">
-            Signed in as <b>{st.signedInAs}</b>
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            ({st.username})
-          </Typography>
-          <Button size="small" onClick={() => setEditing(true)}>
-            Change
-          </Button>
-          <Button size="small" color="inherit" data-testid="drop-obs-forget" onClick={() => void run(window.eq.dropObsForget())}>
-            Remove
-          </Button>
-        </Stack>
+        <Box data-testid="drop-obs-signed-in">
+          <SignInLine
+            st={st}
+            run={run}
+            extra={
+              <Button size="small" onClick={() => setEditing(true)}>
+                Change
+              </Button>
+            }
+          />
+        </Box>
       )}
 
       <DropObsSentList />
+      <CreditNameSwitch st={st} run={run} />
       <ModeChoice st={st} run={run} locked={stage === 'no-sign-in'} />
 
       <StatusBox st={st} run={run} />

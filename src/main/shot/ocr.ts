@@ -36,6 +36,12 @@ const REAL_WORD = /[A-Za-z0-9]{2}/
 /** The words the icon is placed from (readItemShot.ts `iconRegion`). */
 const LABEL_WORD = /^(Class|Race)\b/i
 
+/** A line's `Class` or `Race` word's box; undefined when it has none. */
+export const labelBox = (words: readonly OcrWord[]): Box | undefined => words.find((w) => LABEL_WORD.test(w.text))?.box
+
+/** A line's `lead` (above): its `Class` or `Race` word, else its first real word; undefined when it has neither. */
+const leadOf = (words: readonly OcrWord[]): Box | undefined => labelBox(words) ?? words.find((w) => REAL_WORD.test(w.text))?.box
+
 /** Upscale for small UI text (prototype: 3x beat 2x on 10 px text). */
 const SCALE = 3
 const IDLE_MS = 3 * 60_000
@@ -84,7 +90,7 @@ export async function stopOcr(): Promise<void> {
  * "Too many properties to enumerate").
  */
 export function linesFromTsv(tsv: string, k: number): OcrLine[] {
-  const lines = new Map<string, { words: OcrWord[]; x0: number; y0: number; x1: number; y1: number; lead?: Box; label?: Box }>()
+  const lines = new Map<string, { words: OcrWord[]; x0: number; y0: number; x1: number; y1: number }>()
   for (const row of tsv.split('\n')) {
     const f = row.split('\t')
     if (f[0] !== '5' || f.length < 12 || f[11].trim() === '') continue
@@ -97,13 +103,11 @@ export function linesFromTsv(tsv: string, k: number): OcrLine[] {
     l.y0 = Math.min(l.y0, top)
     l.x1 = Math.max(l.x1, left + width)
     l.y1 = Math.max(l.y1, top + height)
-    if (l.lead === undefined && REAL_WORD.test(f[11])) l.lead = at
-    if (l.label === undefined && LABEL_WORD.test(f[11])) l.label = at
     lines.set(key, l)
   }
   return [...lines.values()].map((l) => {
     const box = { x: l.x0 / k, y: l.y0 / k, w: (l.x1 - l.x0) / k, h: (l.y1 - l.y0) / k }
-    return { text: l.words.map((w) => w.text).join(' '), box, lead: l.label ?? l.lead ?? box, words: l.words }
+    return { text: l.words.map((w) => w.text).join(' '), box, lead: leadOf(l.words) ?? box, words: l.words }
   })
 }
 

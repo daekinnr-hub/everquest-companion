@@ -1,19 +1,20 @@
 {
   "by": "ai",
   "minor": [
-    "where a handed item comes from: a step the rules lack: get [Bat Wing] (\"Fetch 4 bat wings\")"
+    "a hail to a known NPC: a step the rules lack: talk Niola Impholder (\"Talk to Niola Impholder\")",
+    "a hail to a known NPC: a step the rules lack: talk Niola Impholder (\"Agree to fetch components for Niola Impholder\")"
   ],
   "models": [
     "haiku"
   ],
   "page": "Bat Wings",
-  "pageRev": 154003,
+  "pageRev": 203342,
   "pageid": 15237,
   "reading": {
     "factionGates": [
       {
         "standing": "Indifferent",
-        "text": "Required Faction: Indifferent"
+        "text": "Indifferent"
       }
     ],
     "giverLoc": {
@@ -27,23 +28,28 @@
       }
     ],
     "page": "Bat Wings",
-    "pageRev": 154003,
+    "pageRev": 203342,
     "prereqQuests": [],
     "problems": [
-      "The reward is only 'a scroll' with no name.",
-      "The fetch appears only in dialogue; the page names no source for the bat wings."
+      "The reward is 'a scroll' that the page does not name, so no receives is written for the hand-in.",
+      "The page does not say where the Bat Wings come from; a bat is listed as a related NPC with no drop stated."
     ],
     "steps": [
       {
-        "kind": "get",
-        "needs": [
-          {
-            "count": 4,
-            "item": "Bat Wing"
-          }
-        ],
+        "kind": "talk",
+        "note": "located at 795, -599, 3 in the Felwithe Magician's Guild",
+        "npc": "Niola Impholder",
         "part": "Walkthrough",
-        "text": "Fetch 4 bat wings"
+        "say": "Hail, Niola Impholder",
+        "text": "Talk to Niola Impholder",
+        "zone": "Felwithe"
+      },
+      {
+        "kind": "talk",
+        "npc": "Niola Impholder",
+        "part": "Walkthrough",
+        "say": "I will fetch components",
+        "text": "Agree to fetch components for Niola Impholder"
       },
       {
         "factions": [
@@ -75,14 +81,17 @@
           }
         ],
         "kind": "give",
+        "note": "2026 Dec these can be stacked, so you may hand her 4 stacks",
         "npc": "Niola Impholder",
         "part": "Walkthrough",
-        "text": "Hand Niola Impholder 4 Bat Wings"
+        "text": "Hand 4 Bat Wings to Niola Impholder"
       }
-    ],
-    "wikiFix": "Add a bold fetch line above the hand-in, e.g. '''Obtain 4 [[Bat Wing]]s.''', since the fetch is only in dialogue now."
+    ]
   },
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-11",
   "rulesHash": "aee633d1949b",
+  "signals": [
+    "pageChanged"
+  ],
   "verdict": "agrees"
 }

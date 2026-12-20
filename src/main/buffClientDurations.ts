@@ -19,6 +19,22 @@ import type { SpellResistTable } from '../shared/resistTypes'
  * states a duration formula for. Empty when there is no table yet or no file at all, which the
  * engine reads as "the wiki's durations".
  */
+/**
+ * The formulas for one push. `atAttach`: the push that goes BEFORE an attach carries none, whether
+ * or not the table has loaded yet, so the set a read is folded under (and the engine's fold
+ * checkpoint is keyed by) does not depend on which of the two came first (2026-12-15: the dev app's
+ * consecutive launches keyed differently). The formulas reach the engine in the push after the
+ * attach and in the one the table's load sends; the engine applies them at the read's landing and
+ * restates every live buff then.
+ */
+export function durationsForPush(
+  table: SpellResistTable | null,
+  catalogKeys: Iterable<string>,
+  atAttach: boolean
+): Record<string, [number, number]> {
+  return atAttach ? {} : clientBuffDurations(table, catalogKeys)
+}
+
 export function clientBuffDurations(
   table: SpellResistTable | null,
   catalogKeys: Iterable<string>

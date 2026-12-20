@@ -1,9 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Cindl (\"Ask Cindl about the extra hides\")",
-    "the no-step fallback draws it: a step the rules lack: loot [Polar Bear Skin] (\"Get a Polar Bear Skin from the polar bears in Everfrost Peak\")",
-    "the no-step fallback draws it: a step the rules lack: give Cindl [Polar Bear Skin] (\"Turn in a Polar Bear Skin to Cindl\")"
+    "a hail to a known NPC: a step the rules lack: talk Cindl (\"Ask Cindl about the extra hides\")",
+    "where a handed item comes from: a step the rules lack: loot [Polar Bear Skin] (\"Get a Polar Bear Skin from the polar bears in Everfrost Peak\")"
   ],
   "models": [
     "haiku"
@@ -86,8 +85,8 @@
     ],
     "wikiFix": "Name the armour pieces in the empty reward list after 'You also receive', and say which polar bear NPC drops the Polar Bear Skin."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "0d1207ffaba7",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "943b15a460f7",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps",

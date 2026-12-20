@@ -8,10 +8,12 @@
 //
 // AND THE ANSWER IS ALWAYS SHOWN (owner ruling, 2026-08-16, replacing the first cut's n >= 5
 // floor). A cell with ONE observation draws the same things a cell with six hundred does - the tag,
-// the bar, `R 126 (110-144)` and `n=1` - and adds the quieter caveat `low samples` beside the tag
-// while it is under `LOW_SAMPLE_BELOW`. It does NOT print "not enough data" in place of the answer:
+// the bar, `R 126 (110-144)` and `n=1`. It does NOT print "not enough data" in place of the answer:
 // the prior keeps a thin estimate sane, the interval comes out wide, and THE WIDE INTERVAL IS THE
-// HONEST DISPLAY. Only a cell with nothing at all behind it says "no data".
+// HONEST DISPLAY. Since 2026-12-13 (review queue section 2, options A and B) the tag reads `likely
+// resistant` under `PROVISIONAL_BELOW` casts with `5 of 6 resisted` beside it, in place of the old
+// `low samples` caveat, and casts with no level known read `level unknown · 19 of 19 resisted`
+// rather than "no data". Only a cell with nothing at all behind it says "no data".
 //
 // THE NUMBER NEVER APPEARS WITHOUT ITS INTERVAL AND ITS COUNT. `R 126 (110-144)` and `n=600`
 // travel together, because the whole feature is an estimate off somebody's log and the width of
@@ -29,11 +31,11 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import type { MobResistAxis, MobResistProfile, ResistAxis } from '@shared/resistTypes'
 import { RESIST_AXIS_WORDS } from '@shared/resistTypes'
 import { RESIST_AXIS_COLORS, RESIST_UNKNOWN_COLOR } from './resistColors'
-import { lowSamples } from '@shared/resistModel'
+import { provisional } from '@shared/resistModel'
 import {
   AT_MOB_LEVEL_NOTE,
   DIFFERS_NOTE,
-  LOW_SAMPLE_NOTE,
+  LEVEL_UNKNOWN_TEXT,
   NO_DATA_TEXT,
   NPC_ONLY_NOTE,
   USER_ONLY_NOTE,
@@ -47,8 +49,10 @@ import {
   evidenceByFamily,
   evidenceText,
   npcCasterSummary,
+  resistedText,
   songSummary,
   splitText,
+  tagText,
 } from './resistRow'
 
 const BAR_H = 8
@@ -192,12 +196,89 @@ function EvidencePanel({ row }: { row: MobResistAxis }): JSX.Element {
   )
 }
 
+/** LEVEL UNKNOWN (option A, 2026-12-13): nothing reached the fit, but casts were seen. */
+function isLevelUnknown(row: MobResistAxis): boolean {
+  const est = row.estimate
+  return est !== null && est.n === 0 && est.levelUnknown.total > 0
+}
+
+/** The row's colour: the axis's own wherever there is an answer to draw, grey on an empty row. */
+function rowColor(row: MobResistAxis): string {
+  // EMPTY, not "thin": the only cell that draws no answer is the one with nothing behind it.
+  const empty = row.estimate === null || row.tag === null
+  return empty && !isLevelUnknown(row) ? RESIST_UNKNOWN_COLOR : RESIST_AXIS_COLORS[row.axis]
+}
+
+/**
+ * FOUR STATES, AND THEY ARE FOUR DIFFERENT ANSWERS (JOS-387; the fourth is option A of
+ * 2026-12-13). "nothing has ever been cast at this on this axis" is not "the model could not fit
+ * what was cast", neither is "casts were seen but no level was known for them", and none of them
+ * is an estimate — so each has its own testid and its own sentence.
+ */
+function AxisAnswer({ row, color }: { row: MobResistAxis; color: string }): JSX.Element {
+  const est = row.estimate
+  if (est?.pinned === true) {
+    return (
+      <Typography variant="caption" data-testid={`resist-nofit-${row.axis}`} sx={{ color: 'warning.main', flex: 1 }}>
+        {doesNotFitText(est.empirical)}
+      </Typography>
+    )
+  }
+  if (est !== null && isLevelUnknown(row)) {
+    return (
+      <Typography variant="caption" data-testid={`resist-level-unknown-${row.axis}`} sx={{ color, flex: 1 }}>
+        {LEVEL_UNKNOWN_TEXT}
+        <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
+          {` · ${resistedText(est.levelUnknown)}`}
+        </Typography>
+      </Typography>
+    )
+  }
+  if (est === null || row.tag === null) {
+    return (
+      <Typography variant="caption" data-testid={`resist-empty-${row.axis}`} sx={{ color: 'text.disabled', flex: 1 }}>
+        {NO_DATA_TEXT}
+      </Typography>
+    )
+  }
+  return (
+    <>
+      <ResistBar axis={row.axis} R={est.R} lo={est.lo} hi={est.hi} />
+      <Typography variant="caption" sx={{ width: 116, flex: '0 0 auto' }} data-testid={`resist-value-${row.axis}`}>
+        {estimateText(est)}
+      </Typography>
+      {/* Wide enough for the two-number form, which is the honest width: a column sized to
+          `n=83` would push "8 informative · 83 total" onto the tag beside it. */}
+      <Typography variant="caption" sx={{ color: 'text.secondary', width: 148, flex: '0 0 auto' }}>
+        {countText(est.nInformative, est.n)}
+      </Typography>
+      {/* The band, its count and its two percentages are ONE sentence and share one cell: the
+          numbers are what a player scales their own case from (a rank-10 spell is another -150, a
+          malo another 45), and a band without them is a verdict with its arithmetic hidden.
+          `likely` marks a band under eight casts (option B, 2026-12-13). */}
+      <Typography variant="caption" sx={{ color, flex: 1, minWidth: 0 }} data-testid={`resist-tag-${row.axis}`}>
+        {tagText(row.tag, provisional(est.nInformative))}
+        <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }} data-testid={`resist-count-${row.axis}`}>
+          {` · ${resistedText(est.empirical)}`}
+        </Typography>
+        {row.benchmark && (
+          <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }} data-testid={`resist-guidance-${row.axis}`}>
+            {` · ${row.benchmark.guidance}`}
+          </Typography>
+        )}
+        {row.benchmark && (
+          <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }} data-testid={`resist-bench-${row.axis}`}>
+            {` · ${benchmarkText(row.benchmark)}`}
+          </Typography>
+        )}
+      </Typography>
+    </>
+  )
+}
+
 function AxisRow({ row }: { row: MobResistAxis }): JSX.Element {
   const [open, setOpen] = useState(false)
-  const est = row.estimate
-  // EMPTY, not "thin": the only cell that draws no answer is the one with nothing behind it.
-  const empty = est === null || row.tag === null
-  const color = empty ? RESIST_UNKNOWN_COLOR : RESIST_AXIS_COLORS[row.axis]
+  const color = rowColor(row)
   return (
     <Box data-testid={`resist-row-${row.axis}`}>
       <Stack
@@ -219,52 +300,7 @@ function AxisRow({ row }: { row: MobResistAxis }): JSX.Element {
         <Typography variant="body2" sx={{ color, width: 62, flex: '0 0 auto' }}>
           {RESIST_AXIS_WORDS[row.axis]}
         </Typography>
-        {/* THREE STATES, AND THEY ARE THREE DIFFERENT ANSWERS (JOS-387). "nothing has ever been
-            cast at this on this axis" is not "the model could not fit what was cast", and neither
-            is an estimate — so each has its own testid and its own sentence. */}
-        {est?.pinned === true ? (
-          <Typography variant="caption" data-testid={`resist-nofit-${row.axis}`} sx={{ color: 'warning.main', flex: 1 }}>
-            {doesNotFitText(est.empirical)}
-          </Typography>
-        ) : empty || !est ? (
-          <Typography variant="caption" data-testid={`resist-empty-${row.axis}`} sx={{ color: 'text.disabled', flex: 1 }}>
-            {NO_DATA_TEXT}
-          </Typography>
-        ) : (
-          <>
-            <ResistBar axis={row.axis} R={est.R} lo={est.lo} hi={est.hi} />
-            <Typography variant="caption" sx={{ width: 116, flex: '0 0 auto' }} data-testid={`resist-value-${row.axis}`}>
-              {estimateText(est)}
-            </Typography>
-            {/* Wide enough for the two-number form, which is the honest width: a column sized to
-                `n=83` would push "8 informative · 83 total" onto the tag beside it. */}
-            <Typography variant="caption" sx={{ color: 'text.secondary', width: 148, flex: '0 0 auto' }}>
-              {countText(est.nInformative, est.n)}
-            </Typography>
-            {/* The band, its two percentages and the thin-cell caveat are ONE sentence and share one
-                cell: the numbers are what a player scales their own case from (a rank-10 spell is
-                another -150, a malo another 45), and a band without them is a verdict with its
-                arithmetic hidden. */}
-            <Typography variant="caption" sx={{ color, flex: 1, minWidth: 0 }} data-testid={`resist-tag-${row.axis}`}>
-              {row.tag}
-              {row.benchmark && (
-                <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }} data-testid={`resist-guidance-${row.axis}`}>
-                  {` · ${row.benchmark.guidance}`}
-                </Typography>
-              )}
-              {row.benchmark && (
-                <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }} data-testid={`resist-bench-${row.axis}`}>
-                  {` · ${benchmarkText(row.benchmark)}`}
-                </Typography>
-              )}
-              {lowSamples(est.nInformative) && (
-                <Typography component="span" variant="caption" sx={{ color: 'text.disabled' }} data-testid={`resist-low-${row.axis}`}>
-                  {` · ${LOW_SAMPLE_NOTE}`}
-                </Typography>
-              )}
-            </Typography>
-          </>
-        )}
+        <AxisAnswer row={row} color={color} />
         <ExpandMoreIcon
           fontSize="inherit"
           sx={{ color: 'text.disabled', transition: 'transform 120ms', transform: open ? 'rotate(180deg)' : undefined }}

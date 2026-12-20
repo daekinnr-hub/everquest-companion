@@ -1,9 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Zulort (\"Ask Zulort to make you a better shaman\")",
-    "the no-step fallback draws it: a step the rules lack: kill Lizardman mystic [Mystic Doll, Allize Volew Medicine Bag] (\"Kill lizardman mystics in The Feerrott or Rathe Mountains fo\")",
-    "the no-step fallback draws it: a step the rules lack: give Zulort [Mystic Doll, Allize Volew Medicine Bag, Initiate Symbol of Rallos Zek] (\"Turn in three Mystic Dolls and an Allize Volew Medicine Bag \")"
+    "a hail to a known NPC: a step the rules lack: talk Zulort (\"Ask Zulort to make you a better shaman\")",
+    "where a handed item comes from: a step the rules lack: kill Lizardman mystic [Mystic Doll, Allize Volew Medicine Bag] (\"Kill lizardman mystics in The Feerrott or Rathe Mountains fo\")"
   ],
   "models": [
     "haiku"
@@ -78,7 +77,7 @@
     ],
     "wikiFix": "Add a Checklist section: complete Froglock Tadpole Fleshies; talk to Zulort; kill lizardman mystics for a Mystic Doll and an Allize Volew Medicine Bag; turn in three dolls and the bag to Zulort."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "4a66b91f2bc8",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "863c5344da26",
   "verdict": "agrees"
 }

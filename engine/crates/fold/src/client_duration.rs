@@ -28,7 +28,7 @@
 //! | 13 | 4 x L + 10 | no |
 //! | 14 | 5 x (L + 2) | no |
 //! | 15 | 10 x (L + 10) | no |
-//! | 50 | permanent, ended by an event | no: the catalog's `Permanent` decides |
+//! | 50 | permanent, ended by an event | as permanent (`ClientDuration::is_permanent`): no countdown |
 //! | 51 | permanent while in an aura's range | no |
 //! | 200+ (3600 ...) | that many ticks, capped | no |
 //! | anything else | 0, instant | no |
@@ -82,7 +82,18 @@ pub struct ClientDuration {
     pub cap: i64,
 }
 
+/// Code 50: the buff lasts until cancelled (or ended by an event: a fade line, death, zoning).
+pub const PERMANENT_CODE: i64 = 50;
+
 impl ClientDuration {
+    /// True when the client states the buff never runs out (code 50). The buff timers read it as
+    /// the page's `Permanent` (`SpellStats::is_permanent`).
+    #[must_use]
+    pub fn is_permanent(&self) -> bool {
+        self.formula == PERMANENT_CODE
+    }
+
+
     /// The duration in ms a caster of `level` gets, or `None` for a code this table leaves to the
     /// page.
     #[must_use]

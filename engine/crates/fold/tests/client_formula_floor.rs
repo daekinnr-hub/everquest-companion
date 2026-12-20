@@ -241,3 +241,36 @@ fn a_lower_class_dinging_does_not_lower_your_casts() {
         .floor_for(&spell_key("Alacrity"), SELF_CASTER);
     assert_eq!(floor, Some(56 * 6_000), "after a rebirth, 2 x 23 + 10");
 }
+
+const ARCH_LICH_CAST: [&str; 2] = [
+    "[Sat Dec 05 18:01:00 2026] You begin casting Arch Lich.",
+    "[Sat Dec 05 18:01:06 2026] You feel the skin peel from your bones.",
+];
+
+fn arch_lich(module: &BuffsModule) -> Option<ActiveBuff> {
+    module
+        .active_buffs()
+        .into_iter()
+        .find(|r| r.spell == "Arch Lich")
+}
+
+/// Code 50 is "until cancelled". The Rulers of Kunark client (2026-12-07) moved Arch Lich from code
+/// 3 to code 50 (cap 600 kept) while its page still says 19 minutes: with the player's file the row
+/// is permanent; without it (or with the old code) it counts down as before.
+#[test]
+fn code_50_in_your_file_makes_the_buff_permanent() {
+    let (mut module, _) = setup();
+    module.define(&trust(&[("Arch Lich", 50, 600)]));
+    feed(&mut module, &[&ding(60), ARCH_LICH_CAST[0], ARCH_LICH_CAST[1]]);
+    let buff = arch_lich(&module).unwrap();
+    assert_eq!(buff.permanent, Some(true), "the client says until cancelled");
+
+    let (mut module, _) = setup();
+    module.define(&trust(&[("Arch Lich", 3, 600)]));
+    feed(&mut module, &[&ding(60), ARCH_LICH_CAST[0], ARCH_LICH_CAST[1]]);
+    assert_ne!(arch_lich(&module).unwrap().permanent, Some(true), "the pre-Kunark code counts down");
+
+    let (mut module, _) = setup();
+    feed(&mut module, &[&ding(60), ARCH_LICH_CAST[0], ARCH_LICH_CAST[1]]);
+    assert_ne!(arch_lich(&module).unwrap().permanent, Some(true), "no file: the page's 19 minutes");
+}

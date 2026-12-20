@@ -2,9 +2,19 @@
 
 A Windows companion for EverQuest Legends with live melee accuracy for players and pets. The floating meter also tracks your Spell Blade, Puma and other logged spell and weapon procs per active melee minute.
 
-**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.7/Krieg-EQ-Companion-v0.1.65-krieg.7-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.65-krieg.7) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.65-krieg.7/Krieg-EQ-Companion-v0.1.65-krieg.7-win-x64.zip.sha256)
+**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.80-krieg.8/Krieg-EQ-Companion-v0.1.80-krieg.8-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.80-krieg.8) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.80-krieg.8/Krieg-EQ-Companion-v0.1.80-krieg.8-win-x64.zip.sha256)
 
-## New in Krieg.7 · Pet proc rates
+## New in Krieg.8 · Community Edition 0.1.80
+
+Thank you to [Jeremy Swartwood (Kaltinril)](https://github.com/kaltinril) for maintaining [EQ Legends Companion Community Edition](https://github.com/kaltinril/everquest-companion/releases/tag/community-0.1.80) and to everyone who contributed to releases 0.1.66 through 0.1.80. [Josh Moyers](https://github.com/jmoyers/everquest-companion) created the original EQ Legends Companion.
+
+- **Combat** now offers Fight, Active and Both. Fight divides damage by the full encounter. Active uses each attacker’s own time attacking. Choose Both to see when downtime explains a gap. Krieg’s proc rates still use active melee minutes.
+- **Pet Den** lets you set classes for the session and asks before switching to a newly detected loadout. Krieg retains separate You, Group and Pets proc tables and combines confirmed warder summons in Overall.
+- **Dungeon Crawl** shows rare spawns alongside kill progress, fragment rewards and time in the zone. A chest drop can update the finished run.
+- **Maps and quests** add known succor points, routes that can use eligible escape spells, alternative quest steps and Trials of Cabilis tracking. After Start over, a quest waits for a new item receipt.
+- **Inventory** can associate exports with named loadouts (beta). Auction House compares transactions with chat offers, and the Mote calculator estimates upgrade costs.
+
+## Tracking player and pet procs
 
 Unlock **Overlay → Melee accuracy** and select **Procs**. Choose **Fight** for one encounter or **Overall** for the zone visit.
 
@@ -16,7 +26,7 @@ A pet with 18 Lifedraw triggers in 16 minutes and 22 seconds of melee shows **1.
 
 Companion starts counting when it recognizes the pet’s owner. If a pet is missing, target it and use `/pet who leader`. The meter joins melee attempts up to ten seconds apart. Missing log lines, innate abilities, and buff effects can affect estimates, so a row alone cannot identify which weapon caused a proc.
 
-The panel remembers the selected tab separately from **Swings**. [Read the Krieg.7 release notes](docs/releases/v0.1.65-krieg.7.md).
+The panel remembers the selected tab separately from **Swings**. [Read the Krieg.8 release notes](docs/releases/v0.1.80-krieg.8.md).
 
 ## First run
 
@@ -27,7 +37,7 @@ The panel remembers the selected tab separately from **Swings**. [Read the Krieg
 5. Unlock **Melee accuracy** and select **Procs**. Choose **Overall** for the zone visit or **Fight** for a single encounter. On **You** or **Group**, click **Spell Blade spell** to pick an observed spell or **Enter spell name** to type a name and press Enter. Select **Choose a spell** to clear the selection. Each character keeps its own setting.
 6. Enable **Motes** in the XP overlay. Each tier shows its total and latest pickup. For example, **8 gained (+4)** includes the last four fragments in the total of eight. Select **Zone + Session** for the current zone’s rewards this session. Open **Dungeon Crawl** to see the reward on completion, or click the crawl count in **Overview** to compare fragment totals and time in the zone across runs.
 
-The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.65-krieg.7-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates. The first launch after updating may take longer while Companion rebuilds combat history from your log.
+The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.80-krieg.8-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates. The first launch after updating may take longer while Companion rebuilds combat history from your log.
 
 ## Reading the meter
 
@@ -43,11 +53,11 @@ Physical combat skills such as bash and kick count. Archery and spell damage are
 
 ## Source and credits
 
-This release builds on Josh Moyers’ EQ Legends Companion and the Community Edition maintained by Kaltinril and contributors. The upstream guide lists its features and credits the projects and assets it uses. [Original project](https://github.com/jmoyers/everquest-companion) · [Community Edition 0.1.65](https://github.com/kaltinril/everquest-companion/releases/tag/community-0.1.65) · [Upstream guide and credits](COMMUNITY-README.md)
+This release builds on Josh Moyers’ EQ Legends Companion and the Community Edition maintained by Kaltinril and contributors. The upstream guide lists its features and credits the projects and assets it uses. [Original project](https://github.com/jmoyers/everquest-companion) · [Community Edition 0.1.80](https://github.com/kaltinril/everquest-companion/releases/tag/community-0.1.80) · [Upstream guide and credits](COMMUNITY-README.md)
 
 The original code and contributing changes retain their applicable FSL-1.1-MIT and MIT terms. Bundled content carries the notices supplied by its authors. [FSL terms](LICENSE) · [MIT terms](licenses/LICENSE-MIT) · [License guide](licenses/LICENSING.md)
 
-For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion-v0.1.65-krieg.7/win-unpacked/`.
+For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion-v0.1.80-krieg.8/win-unpacked/`.
 
 ```powershell
 npm ci

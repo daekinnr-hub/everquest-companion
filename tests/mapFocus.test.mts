@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import guidesJson from '../src/main/data/tradeskillGuides.json' with { type: 'json' }
-import { focusRow, parkMapFocus, pinTarget, resetMapFocus, takeMapFocus } from '../src/renderer/src/features/maps/mapFocus'
+import { focusRow, mobMapSpot, parkMapFocus, pinTarget, resetMapFocus, takeMapFocus } from '../src/renderer/src/features/maps/mapFocus'
 import { mobRows } from '../src/renderer/src/features/maps/mobPins'
 import { zoneLabel } from '../src/renderer/src/features/maps/zoneOptions'
 import { MOB_CATALOG } from '../src/renderer/src/features/mobs/mobSearch'
@@ -59,6 +59,39 @@ test('a stated zone the table cannot place falls back to the one zone the mob\'s
   // Neither resolves: nothing.
   assert.equal(pinTarget(mob('Lost', { zones: ['Nowhere At All'] }), 'N. Free', true), null)
   assert.equal(pinTarget(mob('Lost', { zones: undefined }), undefined, true), null)
+})
+
+// ---- the mob page's map (owner, 2026-12-16) ---------------------------------------------------
+
+test("the mob page's map names the zone even with no pin, and rings the pin when there is one", () => {
+  const stem = zoneShortNameFromCatalog('North Freeport')
+  assert.ok(stem)
+  // A pin: the same ask pinTarget gives, and the row's spawns for the minimap.
+  const amber = mob('Amber (Merchant)', { name: 'Amber', loc: [{ ns: -176, ew: 207, pct: 20 }, { ns: 10, ew: 20, pct: 80 }] })
+  const spot = mobMapSpot(amber, 'North Freeport', true)
+  assert.deepEqual(spot?.focus, { zone: stem, page: 'Amber (Merchant)' })
+  assert.equal(spot?.row?.pins.length, 2)
+  assert.equal(spot?.row?.pins[0].pct, 20)
+  // No stated loc: the zone, its row with no pin, no ask (the page says "no location on the wiki page").
+  const none = mobMapSpot(mob('Nowhere', { loc: undefined }), 'North Freeport', true)
+  assert.equal(none?.zone, stem)
+  assert.equal(none?.row?.pins.length, 0)
+  assert.equal(none?.focus, null)
+})
+
+test("the mob page's map: commons keep their pins, and the zone falls back to the page's own one", () => {
+  const stem = zoneShortNameFromCatalog('North Freeport')
+  assert.ok(stem)
+  const amber = mob('Amber (Merchant)', { name: 'Amber' })
+  // A common spawn keeps its pins here (the Maps tab with "Hide unnamed" off), unlike pinTarget.
+  assert.equal(mobMapSpot(mob('a merchant', { name: 'a merchant' }), 'North Freeport', true)?.focus?.page, 'a merchant')
+  // No catalog row: the zone line's zone alone.
+  assert.deepEqual(mobMapSpot(undefined, 'North Freeport', true), { zone: stem, row: undefined, focus: null })
+  // The page's own one zone when the line names none; nothing when no zone can be named.
+  assert.equal(mobMapSpot(amber, undefined, true)?.zone, stem)
+  assert.equal(mobMapSpot(amber, '', true)?.zone, stem)
+  assert.equal(mobMapSpot(undefined, undefined, true), null)
+  assert.equal(mobMapSpot(mob('Wanderer', { zones: ['North Freeport', 'East Freeport'] }), undefined, true), null)
 })
 
 // ---- the row an ask means ----------------------------------------------------------------------

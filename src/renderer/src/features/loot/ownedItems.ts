@@ -56,12 +56,20 @@ export function showsInvOnly(showInventoryOnly: boolean, match: NameMatch | null
 
 export interface OwnedRowsInput {
   source: readonly InventoryRow[]
-  /** Restrict to Plane of Sky quest items (the toolbar switch). */
+  /** Restrict to Plane of Sky quest items (the toolbar chip). */
   questOnly: boolean
   /** The search's test over a lowercased name (shared/searchTerms.ts); null when there is none. */
   match: NameMatch | null
   /** Is this COUNTING KEY required by a Sky quest? Injected so this module stays node-loadable. */
   isQuestItem: (countKey: string) => boolean
+  /** Restrict to items an epic takes (the "Only epic items" chip). */
+  epicOnly?: boolean
+  /** Does an epic take this item, by its name? Injected like `isQuestItem`. */
+  isEpicItem?: (item: string) => boolean
+  /** The era filter as a predicate on the item name; absent keeps every era. */
+  inEra?: (item: string) => boolean
+  /** The "Hide tradeskill items" chip: true leaves the row out; absent keeps all. */
+  leaveOut?: (item: string) => boolean
 }
 
 /**
@@ -81,10 +89,17 @@ export function buildOwnedRows({
   source,
   questOnly,
   match,
-  isQuestItem
+  isQuestItem,
+  epicOnly = false,
+  isEpicItem,
+  inEra,
+  leaveOut
 }: OwnedRowsInput): GroupRow[] {
   let list: readonly InventoryRow[] = source
   if (questOnly) list = list.filter((r) => isQuestItem(r.key))
+  if (epicOnly && isEpicItem) list = list.filter((r) => isEpicItem(r.name))
+  if (inEra) list = list.filter((r) => inEra(r.name))
+  if (leaveOut) list = list.filter((r) => !leaveOut(r.name))
   if (match !== null) list = list.filter((r) => match(r.name.toLowerCase()))
   return list.map((r) => ({
     key: `inv:${r.key}`,

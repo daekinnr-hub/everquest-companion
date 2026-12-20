@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { ipcMain } from 'electron'
 import { IPC } from '../../shared/ipc'
 import {
+  COLLECTION_ACHIEVEMENTS_FILE,
   COLLECTION_FILE_NAMES,
   EMPTY_CATALOGUE,
   parseCollectionCatalogue,
@@ -41,6 +42,15 @@ export function readCollections(resourcesDir: string): CollectionsPayload {
       missing.push(name)
     }
   }
+  // The achievements table is optional (it names the pages' achievements, plans/2026-12-08-patch-check.md):
+  // stamped when present, never "missing".
+  let achievements: string | undefined
+  try {
+    const st = statSync(join(resourcesDir, COLLECTION_ACHIEVEMENTS_FILE))
+    stamps.push(`achievements:${st.mtimeMs}:${st.size}`)
+  } catch {
+    // no table: pages read done by their title's achievement name
+  }
   const key = `${resourcesDir}|${stamps.join('|')}`
   if (memo?.key === key) return memo.payload
   let payload: CollectionsPayload
@@ -51,6 +61,12 @@ export function readCollections(resourcesDir: string): CollectionsPayload {
       const files = Object.fromEntries(
         Object.entries(COLLECTION_FILE_NAMES).map(([role, name]) => [role, readFileSync(join(resourcesDir, name), 'utf8')])
       ) as unknown as CollectionFiles
+      try {
+        achievements = readFileSync(join(resourcesDir, COLLECTION_ACHIEVEMENTS_FILE), 'utf8')
+      } catch {
+        achievements = undefined
+      }
+      if (achievements !== undefined) files.achievements = achievements
       payload = { catalogue: parseCollectionCatalogue(files), dir: resourcesDir, writtenAt: new Date(newest).toISOString(), missing: [] }
     } catch {
       payload = { catalogue: EMPTY_CATALOGUE, dir: null, writtenAt: null, missing: Object.values(COLLECTION_FILE_NAMES) }

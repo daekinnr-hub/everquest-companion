@@ -1,5 +1,5 @@
 {
-  "scrapedAt": "2026-12-03T09:04:51.833Z",
+  "scrapedAt": "2026-12-18T10:07:13.972Z",
   "names": {
     "BER": "Berserker",
     "BRD": "Bard",
@@ -774,6 +774,9 @@
     "Dead Mesmerization": [
       "NEC"
     ],
+    "Distant Strike": [
+      "MNK"
+    ],
     "Divine Stun": [
       "PAL"
     ],
@@ -849,6 +852,9 @@
     "Life Burn": [
       "NEC"
     ],
+    "Living Shield": [
+      "WAR"
+    ],
     "Mana Burn": [
       "WIZ"
     ],
@@ -871,6 +877,9 @@
       "DRU",
       "WIZ"
     ],
+    "Rabid Bear": [
+      "SHM"
+    ],
     "Rapid Feign": [
       "MNK"
     ],
@@ -892,11 +901,20 @@
     "Soul Abrasion": [
       "SHD"
     ],
+    "Strike As One": [
+      "BST"
+    ],
     "Strong Root": [
       "WIZ"
     ],
     "Symphonic Aura": [
       "BRD"
+    ],
+    "Technique of Master Wu": [
+      "MNK"
+    ],
+    "Theft of Life": [
+      "NEC"
     ],
     "Tireless Sprint": [
       "BER"
@@ -949,14 +967,14 @@
     "Unbound Nature": [
       "DRU"
     ],
+    "Unbound Strikethrough": [
+      "RNG"
+    ],
     "Unbound Versatility": [
       "BRD"
     ],
     "Unbound Wrath": [
       "WAR"
-    ],
-    "Unbounded Strikethrough": [
-      "RNG"
     ],
     "Unholy Steed": [
       "SHD"
@@ -964,10 +982,13 @@
     "Valiant Steed": [
       "PAL"
     ],
+    "Virulent Paralysis": [
+      "SHM"
+    ],
     "War Cry": [
       "WAR"
     ],
-    "Warrior's Endurance": [
+    "Warriors Endurance": [
       "WAR"
     ],
     "Weapon Mastery of the Scout": [
@@ -1017,7 +1038,8 @@
       "group": "archetype",
       "activated": false,
       "levels": [
-        1
+        1,
+        51
       ]
     },
     "Area Taunt": {
@@ -1261,6 +1283,16 @@
         1
       ]
     },
+    "Distant Strike": {
+      "group": "class",
+      "classes": [
+        "MNK"
+      ],
+      "activated": false,
+      "levels": [
+        51
+      ]
+    },
     "Divine Aura": {
       "group": "class",
       "classes": [
@@ -1317,6 +1349,10 @@
       "levels": [
         1
       ]
+    },
+    "Entrap": {
+      "group": "archetype",
+      "activated": false
     },
     "Escape": {
       "group": "class",
@@ -1684,6 +1720,16 @@
         45
       ]
     },
+    "Living Shield": {
+      "group": "class",
+      "classes": [
+        "WAR"
+      ],
+      "activated": false,
+      "levels": [
+        51
+      ]
+    },
     "Mana Burn": {
       "group": "class",
       "classes": [
@@ -1795,6 +1841,13 @@
         1
       ]
     },
+    "Planar Power": {
+      "group": "general",
+      "activated": false,
+      "levels": [
+        51
+      ]
+    },
     "Playing Possum": {
       "group": "class",
       "classes": [
@@ -1803,6 +1856,13 @@
       "activated": true,
       "levels": [
         46
+      ]
+    },
+    "Point Blank Fire": {
+      "group": "archetype",
+      "activated": false,
+      "levels": [
+        1
       ]
     },
     "Pottery Mastery": {
@@ -1866,6 +1926,16 @@
       "activated": false,
       "levels": [
         1
+      ]
+    },
+    "Rabid Bear": {
+      "group": "class",
+      "classes": [
+        "SHM"
+      ],
+      "activated": false,
+      "levels": [
+        51
       ]
     },
     "Race Reincarnation: Barbarian": {
@@ -1932,6 +2002,13 @@
       "group": "special",
       "activated": false
     },
+    "Radiant Cure": {
+      "group": "archetype",
+      "activated": true,
+      "levels": [
+        51
+      ]
+    },
     "Rampage": {
       "group": "archetype",
       "activated": true,
@@ -1959,7 +2036,11 @@
         1
       ]
     },
-    "Reincarnation: Completionist": {
+    "Reincarnation: Class Completionist": {
+      "group": "special",
+      "activated": false
+    },
+    "Reincarnation: Race Completionist": {
       "group": "special",
       "activated": false
     },
@@ -2055,6 +2136,24 @@
         1
       ]
     },
+    "Strike As One": {
+      "group": "class",
+      "classes": [
+        "BST"
+      ],
+      "activated": false,
+      "levels": [
+        35
+      ]
+    },
+    "Strikethrough": {
+      "group": "archetype",
+      "activated": false,
+      "levels": [
+        51,
+        53
+      ]
+    },
     "Strong Root": {
       "group": "class",
       "classes": [
@@ -2081,6 +2180,23 @@
       "levels": [
         1
       ]
+    },
+    "Technique of Master Wu": {
+      "group": "class",
+      "classes": [
+        "MNK"
+      ],
+      "activated": false,
+      "levels": [
+        51
+      ]
+    },
+    "Theft of Life": {
+      "group": "class",
+      "classes": [
+        "NEC"
+      ],
+      "activated": false
     },
     "Thief's Intuition": {
       "group": "archetype",
@@ -2138,7 +2254,8 @@
       "levels": [
         12,
         30,
-        50
+        50,
+        55
       ]
     },
     "Unbound Alacrity": {
@@ -2174,7 +2291,8 @@
       "levels": [
         12,
         30,
-        50
+        50,
+        55
       ]
     },
     "Unbound Clarity": {
@@ -2210,7 +2328,8 @@
       "levels": [
         12,
         30,
-        50
+        50,
+        55
       ]
     },
     "Unbound Drain": {
@@ -2222,7 +2341,8 @@
       "levels": [
         12,
         30,
-        50
+        50,
+        55
       ]
     },
     "Unbound Ferocity": {
@@ -2285,6 +2405,18 @@
         50
       ]
     },
+    "Unbound Strikethrough": {
+      "group": "class",
+      "classes": [
+        "RNG"
+      ],
+      "activated": false,
+      "levels": [
+        12,
+        30,
+        50
+      ]
+    },
     "Unbound Versatility": {
       "group": "class",
       "classes": [
@@ -2306,19 +2438,8 @@
       "levels": [
         12,
         30,
-        50
-      ]
-    },
-    "Unbounded Strikethrough": {
-      "group": "class",
-      "classes": [
-        "RNG"
-      ],
-      "activated": false,
-      "levels": [
-        12,
-        30,
-        50
+        50,
+        55
       ]
     },
     "Unholy Steed": {
@@ -2338,6 +2459,16 @@
       ],
       "activated": true
     },
+    "Virulent Paralysis": {
+      "group": "class",
+      "classes": [
+        "SHM"
+      ],
+      "activated": false,
+      "levels": [
+        51
+      ]
+    },
     "War Cry": {
       "group": "class",
       "classes": [
@@ -2348,7 +2479,7 @@
         25
       ]
     },
-    "Warrior's Endurance": {
+    "Warriors Endurance": {
       "group": "class",
       "classes": [
         "WAR"
@@ -4854,6 +4985,7 @@
     "discUnlocks 'RNG': the class page states 1 discipline(s) with levels, but the Disciplines page strikes its whole RNG table through and states \"only Rogue poison disciplines are on Legends.\" — kept, labeled disputed",
     "invocation 'empowering': the prose row is headed \"Empower\"; keyed on the client string",
     "invocation 'overchannel': the wiki writes \"Over Channel\" (\"Overchannel\" in the Magician table); keyed on the client string",
+    "invocation 'unyielding': prose BER MNK ROG WAR vs the per-class sections BER ENC MNK ROG WAR — prose wins",
     "skill 'Feign Death': also a Template:Spellpage spell name with a DIFFERENT class set — resolve skill-ups against skills[] and casts against spells.json; never union them",
     "skill 'Frenzy': also a Template:Spellpage spell name with a DIFFERENT class set — resolve skill-ups against skills[] and casts against spells.json; never union them",
     "skill 'Smite': also a Template:Spellpage spell name with a DIFFERENT class set — resolve skill-ups against skills[] and casts against spells.json; never union them",

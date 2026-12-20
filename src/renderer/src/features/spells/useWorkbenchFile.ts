@@ -9,10 +9,13 @@ import type { SpellSetFile, SpellSetFiles } from '@shared/spellSetsFile'
 import { useModule } from '../../lib/useModule'
 import { useSpellSetFileList } from './spellSetFilesStore'
 import { useSpellSetsView } from './spellSetsViewPicks'
+import { primaryName } from '../../../../shared/characterAliases'
+import { useAliasAware } from '../../lib/activeAliases'
 
 /** The player's own character first, until another file is picked; a picked file no longer there falls back. */
-export function shownFile(files: readonly SpellSetFile[], picked: string | null, me: string | undefined): SpellSetFile | undefined {
-  return files.find((f) => f.file === picked) ?? files.find((f) => f.character.toLowerCase() === me) ?? files.at(0)
+export function shownFile(files: readonly SpellSetFile[], picked: string | null, me: string | undefined, server?: string): SpellSetFile | undefined {
+  const mine = (f: SpellSetFile): boolean => f.character.toLowerCase() === me && (server === undefined || f.server.toLowerCase() === server)
+  return files.find((f) => f.file === picked) ?? files.find(mine) ?? files.at(0)
 }
 
 export interface WorkbenchFile {
@@ -24,7 +27,8 @@ export interface WorkbenchFile {
 export function useWorkbenchFile(): WorkbenchFile {
   const reply = useSpellSetFileList()
   const picked = useSpellSetsView().file
-  const me = useModule<CharacterSnap>('character')?.character?.name?.toLowerCase()
+  // The game keeps an alias's character file under the ORIGINAL name (Rulers of Kunark): the primary's.
+  const who = useAliasAware(useModule<CharacterSnap>('character')?.character)
   const files = reply?.files ?? []
-  return { reply, files, file: shownFile(files, picked, me) }
+  return { reply, files, file: shownFile(files, picked, who === null ? undefined : primaryName(who).toLowerCase(), who?.server.toLowerCase()) }
 }

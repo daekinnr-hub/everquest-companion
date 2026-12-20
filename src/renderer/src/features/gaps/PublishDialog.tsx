@@ -9,10 +9,12 @@ import { alpha, type Theme } from '@mui/material/styles'
 import { wikiPageUrl } from '@shared/gapUrls'
 import { goodBadTint } from '@shared/goodBad'
 import { BOT_PASSWORDS_URL, foldDiff, GRANT_CREATE, GRANT_EDIT, lineDiff, type ShownLine, type PublishMode, type WikiPublishReply, type WikiReviewReply } from '@shared/wikiPublish'
+import type { DropObsReply } from '@shared/dropObs'
+import { WikiSignInLine } from '../../components/WikiSignInLine'
 
 type Step =
   | { at: 'loading' }
-  | { at: 'signin'; hasSavedPassword: boolean; message?: string }
+  | { at: 'signin'; hasSavedPassword: boolean; message?: string; note?: string }
   | { at: 'reviewing' }
   | { at: 'reviewed'; review: Extract<WikiReviewReply, { ok: true }>; draft: string; message?: string }
   | { at: 'publishing' }
@@ -37,9 +39,18 @@ export function DiffBox({ lines, testId = 'publish-diff' }: { lines: ShownLine[]
   )
 }
 
-function SignIn({ step, onSignIn }: { step: Extract<Step, { at: 'signin' }>; onSignIn: () => void }): JSX.Element {
+/** Sign out and Delete stored credentials (owner, 2026-12-07): the saved sign-in's, shared with
+ *  Preferences, Loot to the wiki; both end this session and the loot sender's (ipc/dropObs.ts). */
+interface SignInActs {
+  signOut: () => void
+  forget: () => void
+}
+
+function SignIn({ step, onSignIn, acts }: { step: Extract<Step, { at: 'signin' }>; onSignIn: () => void; acts: SignInActs }): JSX.Element {
   return (
     <Stack spacing={1}>
+      <WikiSignInLine saved={step.hasSavedPassword} signedInAs="" onSignOut={acts.signOut} onForget={acts.forget} />
+      {step.note !== undefined && <Alert severity="success">{step.note}</Alert>}
       <Typography variant="body2">
         Publishing signs in with the Bot password saved under Preferences, Loot to the wiki. It needs the grants &quot;{GRANT_EDIT}&quot; and &quot;{GRANT_CREATE}&quot; on{' '}
         <Link href={BOT_PASSWORDS_URL} target="_blank" rel="noreferrer">
@@ -58,14 +69,12 @@ function SignIn({ step, onSignIn }: { step: Extract<Step, { at: 'signin' }>; onS
   )
 }
 
-function Review({ step, checked, onCheck }: { step: Extract<Step, { at: 'reviewed' }>; checked: boolean; onCheck: (v: boolean) => void }): JSX.Element {
+function Review({ step, checked, onCheck, acts }: { step: Extract<Step, { at: 'reviewed' }>; checked: boolean; onCheck: (v: boolean) => void; acts: SignInActs }): JSX.Element {
   const { plan, account } = step.review
   const lines = plan.kind === 'update' ? foldDiff(lineDiff(plan.oldText, plan.text)) : plan.kind === 'create' ? plan.text.split('\n').map((text) => ({ op: 'add' as const, text })) : []
   return (
     <Stack spacing={1}>
-      <Typography variant="body2">
-        Account: <strong>{account}</strong>
-      </Typography>
+      <WikiSignInLine saved signedInAs={account} onSignOut={acts.signOut} onForget={acts.forget} />
       <Typography variant="body2">
         Page:{' '}
         <Link href={wikiPageUrl(plan.title)} target="_blank" rel="noreferrer">
@@ -109,9 +118,9 @@ function Result({ reply }: { reply: WikiPublishReply }): JSX.Element {
   )
 }
 
-function Body({ step, checked, setChecked, signIn }: { step: Step; checked: boolean; setChecked: (v: boolean) => void; signIn: () => void }): JSX.Element {
-  if (step.at === 'signin') return <SignIn step={step} onSignIn={signIn} />
-  if (step.at === 'reviewed') return <Review step={step} checked={checked} onCheck={setChecked} />
+function Body({ step, checked, setChecked, signIn, acts }: { step: Step; checked: boolean; setChecked: (v: boolean) => void; signIn: () => void; acts: SignInActs }): JSX.Element {
+  if (step.at === 'signin') return <SignIn step={step} onSignIn={signIn} acts={acts} />
+  if (step.at === 'reviewed') return <Review step={step} checked={checked} onCheck={setChecked} acts={acts} />
   if (step.at === 'done') return <Result reply={step.reply} />
   if (step.at === 'failed') return <Alert severity="error">{step.message}</Alert>
   const words = { loading: 'Checking the wiki sign-in…', reviewing: 'Reading the page from the wiki…', publishing: 'Publishing…' }[step.at]
@@ -130,14 +139,15 @@ export function PublishDialog({ title, mode, draft, onPublished, onClose }: { ti
   useEffect(() => {
     draftRef.current = draft
   })
-  // An answer that lands after Close is dropped.
+  // An answer that lands after Close is dropped. Setup sets it back to true: StrictMode (the dev
+  // app) runs setup, cleanup, setup on the same ref, and a cleanup-only effect left it false.
   const open = useRef(true)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    open.current = true
+    return () => {
       open.current = false
-    },
-    []
-  )
+    }
+  }, [])
   const go = useCallback((s: Step) => {
     if (open.current) setStep(s)
   }, [])
@@ -159,6 +169,23 @@ export function PublishDialog({ title, mode, draft, onPublished, onClose }: { ti
       .then((r) => (r.ok ? review() : go({ at: 'signin', hasSavedPassword: true, message: r.message })))
       .catch(() => go({ at: 'signin', hasSavedPassword: true, message: 'Sign-in failed.' }))
   }, [go, review])
+
+  // Sign out or Delete stored credentials: back to the sign-in step, with what the app now holds.
+  const after = useCallback(
+    (p: Promise<DropObsReply>, failed: string) => {
+      setChecked(false)
+      go({ at: 'loading' })
+      p.then((r) => {
+        const hasSavedPassword = r.status.hasPassword && r.status.username !== ''
+        go(r.ok ? { at: 'signin', hasSavedPassword, note: r.message } : { at: 'signin', hasSavedPassword, message: r.message })
+      }).catch(() => go({ at: 'failed', message: failed }))
+    },
+    [go]
+  )
+  const acts: SignInActs = {
+    signOut: () => after(window.eq.dropObsSignOut(), 'Could not sign out.'),
+    forget: () => after(window.eq.dropObsForget(), 'Could not delete the stored credentials.')
+  }
 
   // Opening the dialog is the player's click: signed in already, it goes straight to the review read.
   useEffect(() => {
@@ -193,7 +220,7 @@ export function PublishDialog({ title, mode, draft, onPublished, onClose }: { ti
     <Dialog open onClose={onClose} maxWidth="md" fullWidth data-testid="publish-dialog" onClick={(e) => e.stopPropagation()}>
       <DialogTitle>Publish to wiki: {title}</DialogTitle>
       <DialogContent>
-        <Body step={step} checked={checked} setChecked={setChecked} signIn={signIn} />
+        <Body step={step} checked={checked} setChecked={setChecked} signIn={signIn} acts={acts} />
       </DialogContent>
       <DialogActions>
         {canReview && <Button onClick={review}>Review again</Button>}

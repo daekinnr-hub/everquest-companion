@@ -15,6 +15,11 @@
 // the art it sits over; near-full on a hidden card, where the control IS the point. On the week
 // card the difficulty ladder is the last row, so DifficultyLadder reserves right padding for this
 // corner; without it the button sat over the D4 rung.
+//
+// THE REDESIGN (owner-approved mockup, 2026-12-11) draws both controls INLINE too (`place="inline"`): a
+// List row starts with the badge and ends with the eye, and a Tile carries the eye just outside its
+// portrait's top-right corner (the tier label moved to the portrait's foot, so nothing sits under it),
+// faded in on hover. The `corner` place is the original card's and keeps its reasons above.
 
 import type { JSX } from 'react'
 import { Box, IconButton } from '@mui/material'
@@ -23,14 +28,19 @@ import type { TierStyle } from '../../lib/tierChip'
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 
+/** Where the control sits: the Tile's bottom-right corner (absolute), or inline at a List row's end. */
+type CornerPlace = 'corner' | 'inline'
+
 export function HideTargetButton({
   name,
   hidden,
-  onToggle
+  onToggle,
+  place = 'corner'
 }: {
   name: string
   hidden: boolean
   onToggle: () => void
+  place?: CornerPlace
 }): JSX.Element {
   return (
     <IconButton
@@ -42,14 +52,11 @@ export function HideTargetButton({
         onToggle()
       }}
       sx={{
-        position: 'absolute',
-        bottom: 2,
-        right: 2,
-        zIndex: 1,
+        ...(place === 'corner'
+          ? { position: 'absolute', bottom: 2, right: 2, zIndex: 1, bgcolor: 'background.paper', '&:hover': { opacity: 1, bgcolor: 'background.paper' } }
+          : { p: 0.25, flexShrink: 0, '&:hover': { opacity: 1 } }),
         color: 'text.secondary',
-        bgcolor: 'background.paper',
-        opacity: hidden ? 0.9 : 0.35,
-        '&:hover': { opacity: 1, bgcolor: 'background.paper' }
+        opacity: hidden ? 0.9 : 0.35
       }}
     >
       {hidden ? <VisibilityOutlinedIcon fontSize="inherit" /> : <VisibilityOffOutlinedIcon fontSize="inherit" />}
@@ -57,16 +64,14 @@ export function HideTargetButton({
   )
 }
 
-export function TargetKilledBadge({ tier }: { tier: TierStyle }): JSX.Element {
+/** The tier-coloured tick: the Tile's top-left corner, or inline at a List row's start (smaller). */
+export function TargetKilledBadge({ tier, place = 'corner', size = 20 }: { tier: TierStyle; place?: CornerPlace; size?: number }): JSX.Element {
   return (
     <Box
       sx={{
-        position: 'absolute',
-        top: 4,
-        left: 4,
-        zIndex: 1,
-        width: 20,
-        height: 20,
+        ...(place === 'corner' ? { position: 'absolute', top: 4, left: 4, zIndex: 1 } : { flexShrink: 0 }),
+        width: size,
+        height: size,
         borderRadius: '50%',
         bgcolor: tier.bg,
         color: tier.fg,
@@ -76,7 +81,7 @@ export function TargetKilledBadge({ tier }: { tier: TierStyle }): JSX.Element {
         boxShadow: 1
       }}
     >
-      <CheckIcon sx={{ fontSize: 14 }} />
+      <CheckIcon sx={{ fontSize: Math.round(size * 0.7) }} />
     </Box>
   )
 }

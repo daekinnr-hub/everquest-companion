@@ -55,8 +55,11 @@ test('a tiered family folds its ranks together and an untiered name stands alone
   const tiersOf = (family: string): number[] =>
     [...new Set(names.filter((n) => parseFocusEffect(n).family === family).map((n) => parseFocusEffect(n).tier))].sort()
 
-  // The healer's family, and the one the design doc names: the corpus ships I and III, no II.
-  assert.deepEqual(tiersOf('Improved Healing'), [1, 3])
+  // The healer's family, and the one the design doc names: its I and III fold into one family. Whether
+  // a II ships moves with the wiki (2026-12-18: the Medicine Totem gained Improved Healing II), so
+  // only the ranks the family was measured with are held, never the absence of one.
+  const healing = tiersOf('Improved Healing')
+  for (const t of [1, 3]) assert.ok(healing.includes(t), `Improved Healing ${String(t)} no longer folds into its family: ${healing.join(',')}`)
   // Three ranks, all present — the shape the "crown the best" rule was written for.
   assert.deepEqual(tiersOf('Extended Enhancement'), [1, 2, 3])
   // No numeral anywhere in the pet families: five one-member families at tier 1, not one family

@@ -8,7 +8,7 @@
       "message": {
         "op": "hello",
         "token": "0f7d2c9a4b1e6538aa03d7c5e9124f86b0d3a7c1e2f4085967ab3cd12e4f7089",
-        "protocolVersion": 1
+        "protocolVersion": 2
       }
     },
     {
@@ -17,7 +17,7 @@
         "kind": "hello",
         "ok": true,
         "engineVersion": "0.1.0",
-        "protocolVersion": 1
+        "protocolVersion": 2
       }
     },
     {

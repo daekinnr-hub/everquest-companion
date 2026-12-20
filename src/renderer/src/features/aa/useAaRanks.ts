@@ -3,7 +3,8 @@
 //
 // The log side is the `leveling` snapshot's purchase lines, its latest `/alt list` run and the AAs
 // seen activated (the order of proof is shared/aaRanks.ts's); the player's picks are kept per
-// character name under `AA_PICKS_KEY` in localStorage, one store for every caller in the window.
+// character name under `AA_PICKS_KEY` in localStorage, one store for every caller in the window. The
+// name is the alias group's primary; picks an alias saved under its own name still read (`savedName`).
 // Free ranks the game grants (shared/aaGranted.ts) read the log's last stated level and the class combo.
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
@@ -19,11 +20,13 @@ import {
   type AaRanked
 } from '@shared/aaRanks'
 import { withGranted } from '@shared/aaGranted'
-import { resolvedClasses, type ClassAbbr } from '@shared/classCombo'
+import type { ClassAbbr } from '@shared/classCombo'
 import { reincarnations as reincarnationsOf } from '@shared/reincarnationClimbs'
 import { statCapOf, type StatCap } from '@shared/reincarnationCap'
+import { primaryName, savedName, seededForPrimary } from '@shared/characterAliases'
 import { useModule } from '../../lib/useModule'
-import { useComboSnap } from '../profiles/ClassComboData'
+import { useAliasAware } from '../../lib/activeAliases'
+import { useCurrentClasses } from '../profiles/ClassComboData'
 
 const listeners = new Set<() => void>()
 const NO_PICKS: AaPicks = {}
@@ -79,8 +82,10 @@ function write(next: AaPicksByCharacter): void {
 }
 
 export interface AaRanksState {
-  /** The current character's name; null before the log names one. */
+  /** The current character's name in play; null before the log names one. */
   character: string | null
+  /** The name its picks and switches are kept under: the alias group's primary (shared/characterAliases.ts). */
+  keptAs: string | null
   /** The level the log last stated; null before one. */
   level: number | null
   /** The classes the log shows (the combo); empty before one is known. */
@@ -116,27 +121,35 @@ function useLogRanks(snap: LevelingSnap | null, picks: AaPicks): { found: Return
   return { found, ungranted, list }
 }
 
+/**
+ * The current character's picks, kept under the alias group's primary (an alias is the same character); picks an
+ * alias saved under its own name still read, and the next pick files them under the primary. The name in play is shown.
+ */
+function usePicks(c: CharacterSnap['character'] | null | undefined): Pick<AaRanksState, 'character' | 'keptAs' | 'setPick'> & { picks: AaPicks } {
+  const me = useAliasAware(c ?? null)
+  const all = useSyncExternalStore(subscribe, snapshot, () => cache.value)
+  const picks = me === null ? NO_PICKS : (all[savedName(all, me)] ?? NO_PICKS)
+  const setPick = useCallback(
+    (key: string, rank: number | null) => {
+      if (me !== null) write(withAaPick(seededForPrimary(snapshot(), me), primaryName(me), key, rank))
+    },
+    [me]
+  )
+  return { character: me?.name ?? null, keptAs: me === null ? null : primaryName(me), picks, setPick }
+}
+
 /** The current character's rank in every row of the AA table; free ranks for `planned` classes when given. */
 export function useAaRanks(planned: readonly ClassAbbr[] | null = null): AaRanksState {
   const snap = useModule<LevelingSnap>('leveling')
   const charSnap = useModule<CharacterSnap>('character')
-  const character = charSnap?.character?.name ?? null
+  const { character, keptAs, picks, setPick } = usePicks(charSnap?.character)
   const level = charSnap?.level?.level ?? null
-  const combo = useComboSnap().current
-  const detected = useMemo(() => (combo === null ? [] : resolvedClasses(combo)), [combo])
+  const detected = useCurrentClasses()
   const classes = planned ?? detected
-  const all = useSyncExternalStore(subscribe, snapshot, () => cache.value)
-  const picks = character === null ? NO_PICKS : (all[character] ?? NO_PICKS)
   const { found, ungranted, list } = useLogRanks(snap, picks)
   const ranked = useMemo(() => withGranted(ungranted, { level, classes }), [ungranted, level, classes])
   const reincarnations = useMemo(() => found.map((r) => r.ts), [found])
-  const setPick = useCallback(
-    (key: string, rank: number | null) => {
-      if (character !== null) write(withAaPick(snapshot(), character, key, rank))
-    },
-    [character]
-  )
-  return { character, level, detected, served: snap !== null, ranked, ungranted, listTs: list?.ts ?? null, reincarnations, setPick }
+  return { character, keptAs, level, detected, served: snap !== null, ranked, ungranted, listTs: list?.ts ?? null, reincarnations, setPick }
 }
 
 /** The current character's base stat cap: hard with no reincarnation, soft (and raised) after one. */

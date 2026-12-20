@@ -117,6 +117,7 @@ test('the reasoning says only what the numbers support: neither biggest gain nor
     key: name.toLowerCase(),
     name,
     tier: 7,
+    uses: { touched: 1, beyond: 0 },
     why: { gain: 2.5, hours: 300, gate: 'pick', ready: 4, mostGain: false, mostHours: false, supply: CAMP, ...why }
   })
   assert.equal(

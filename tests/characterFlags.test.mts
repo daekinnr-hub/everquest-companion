@@ -40,7 +40,8 @@ test('the Loot tab keeps Group by item per character, not in component state tha
   assert.doesNotMatch(view, /\[groupByItem, setGroupByItem\] = useState\(/)
   assert.match(view, /\[groupByItem, setGroupByItem\] = useGroupByItem\(\)/)
   const chrome = source('../src/renderer/src/features/loot/LootChrome.tsx')
-  assert.match(chrome, /characterFlagId\(useModule<CharacterSnap>\('character'\)\?\.character\)/)
+  // An alias files its choice under its character's id (Rulers of Kunark, lib/activeAliases.ts).
+  assert.match(chrome, /characterFlagId\(useAliasAware\(useModule<CharacterSnap>\('character'\)\?\.character\)\)/)
 })
 
 test("the Wiki Gaps tab's grouping is one app-wide choice: a fixed key, no character in it", () => {

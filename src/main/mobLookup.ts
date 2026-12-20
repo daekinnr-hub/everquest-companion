@@ -25,9 +25,10 @@
 //      is the one door to the wiki and only the Gaps tab's Copy click opens it
 //      (gapCopyLookup.ts), for a mob the catalog doesn't have. Same MediaWiki
 //      API: search → resolve the mob page → parse `|known_loot` / `|level` / `|zone` /
-//      `|related_quests` (parseMobWikitext). Polite: a single serialized in-flight queue with a
-//      150ms spacing and the SAME Retry-After cooldown contract — a 429/5xx silences the whole
-//      queue until the server's cooldown expires (AGENTS.md "Scraper etiquette" is a LAW).
+//      `|related_quests` (parseMobWikitext). Polite: a serialized queue whose every request waits
+//      its turn on the app's one-per-second budget, and the SAME Retry-After cooldown contract —
+//      a 429/5xx silences every wiki client until the server's cooldown expires (AGENTS.md
+//      "Scraper etiquette" is a LAW).
 //   3. PERSISTENT CACHE in userData (versioned JSON), negative + offline TTLs, written by that
 //      Copy lookup only and read by both. A catalog hit never touches the cache OR the network.
 //
@@ -35,12 +36,10 @@
 // every surface leads with the wiki drop table and annotates it with your counts; items only
 // your history has follow as a clearly-labeled secondary list.
 //
-// WHY ITS OWN QUEUE AND COOLDOWN rather than importing itemLookup's: they are separate
-// FILES by ownership and separate CACHES by content (a mob page and an item page share
-// nothing), and two serialized queues each spaced 150ms is still two requests in flight at
-// most — comfortably polite. The cooldown contract is per-service for the same reason it is
-// per-service in itemLookup: the state is "this client was told to be quiet", and honoring it
-// twice independently can only make us quieter, never louder.
+// WHY ITS OWN QUEUE rather than importing itemLookup's: they are separate FILES by ownership and
+// separate CACHES by content (a mob page and an item page share nothing). The request spacing and
+// the cooldown are NOT its own (2026-12-09): one wiki, one budget, so every client's requests share
+// one one-per-second turn and one quiet period (wikiClient.ts).
 //
 // HONESTY (law 1): every field of a MobKnowledge is present only because a source stated it. A
 // mob with no wiki page comes back `notFound` with whatever the two local sources knew — never
@@ -51,8 +50,9 @@
 
 import { logError } from './errorLog'
 // The wiki client and the userData cache are shared with itemLookup.ts as SPELLINGS; this service
-// creates its own instance of each, so the state (cooldown, queue, file, save latch) stays its own.
-import { createWikiClient } from './wikiClient'
+// creates its own instance of each, so the state (queue, file, save latch) stays its own; the request
+// spacing and the cooldown are the app's one shared budget (wikiClient.ts).
+import { COPY_READ_KEEP_MS, createWikiClient, onePerKey } from './wikiClient'
 import { createKnowledgeCache } from './knowledgeCache'
 import { MobLootIndex, mobKey, parseMobWikitext } from './mobLookupParse'
 import { annotateDropEras } from './mobDropEra'
@@ -84,10 +84,13 @@ export { localMobEntry, localMobQuests, mobCatalogSize } from './mobLookupLocal'
 
 // ---- wiki client (search → wikitext) ------------------------------------------
 
-/** This service's OWN client — its own Retry-After cooldown and its own serialized, politely
- *  spaced queue (wikiClient.ts; the header above says why it is not itemLookup's). Read only
- *  inside `lookupMobOnCopy` (tests/wikiTraffic.test.mts pins that). */
+/** This service's OWN client — its own serialized queue (the header above says why it is not
+ *  itemLookup's), on the app's shared budget and cooldown. Read only inside `lookupMobOnCopy`
+ *  (tests/wikiTraffic.test.mts pins that). */
 const wiki = createWikiClient('mob copy')
+/** One lookup, and one page read, per name at a time: a second Copy while the first is out shares it. */
+const oneLookup = onePerKey<MobKnowledge>()
+const onePageRead = onePerKey<MobPageRead>()
 
 /**
  * Resolve a mob name to candidate wiki page titles. Distinguishes a NETWORK failure ('offline')
@@ -237,7 +240,7 @@ export async function lookupMobOnCopy(name: string): Promise<MobKnowledge> {
     return mergeLocal(data, id)
   }
 
-  const run = wiki.enqueue(async (): Promise<MobKnowledge> => {
+  const run = oneLookup(key, () => wiki.enqueue(async (): Promise<MobKnowledge> => {
     const res = await resolvePage(id)
     if (res.status === 'offline') return finish({ offline: true })
     if (res.status === 'none') return finish({ notFound: true })
@@ -252,7 +255,7 @@ export async function lookupMobOnCopy(name: string): Promise<MobKnowledge> {
     if (!res.exact && !identityMatches(id, facts.pageName ?? res.title)) return finish({ notFound: true })
     // A page of free text (no mob template) is a page all the same: the Gaps tab says fix it, never create another.
     return finish({ page: res.title, ...facts, ...(hasMobTemplate(wt) ? {} : { notMobPage: true }) })
-  })
+  }))
 
   try {
     return await run
@@ -268,8 +271,16 @@ export async function lookupMobOnCopy(name: string): Promise<MobKnowledge> {
 
 /** How long one read answers the same row's later Copy clicks (owner, 2026-11-11: "we do not want to hit
  *  the wiki so much, we really need to avoid this as much as possible"). */
-export const READ_KEEP_MS = 30 * 60 * 1000
+export const READ_KEEP_MS = COPY_READ_KEEP_MS
 const reads = new Map<string, MobPageRead>()
+
+/** Keep one read, dropping the ones past READ_KEEP_MS first (perf review, 2026-12-06: nothing ever left the map, and a
+ *  page's whole wikitext rides on each entry). */
+function keepRead(memo: string, read: MobPageRead & { at: number }): void {
+  const now = Date.now()
+  for (const [k, r] of reads) if ('at' in r && now - r.at >= READ_KEEP_MS) reads.delete(k)
+  reads.set(memo, read)
+}
 
 /**
  * The read itself. A row that knows its page's title (a zone-titled page, a page the verdict found under
@@ -302,7 +313,8 @@ async function readFresh(id: MobIdentity, ask: string, title: string | undefined
  * want to hit the wiki so much"). Nothing served from the catalog: the page as it stood when this name
  * was last read, raw, for the renderer's merge (shared/gapPageMerge.ts), with the time of the read. A
  * name read within READ_KEEP_MS asks nothing; an offline answer is never kept. At most one search and
- * one page fetch a read, through the service's own polite queue; the ledger counts them as `mob copy`.
+ * one page fetch a read, through the service's own queue on the shared budget, and two clicks while a read
+ * is out share it; the ledger counts them as `mob copy`.
  */
 export async function readMobPage(name: string, title?: string): Promise<MobPageRead> {
   const { id, ask, key } = identityOf(name)
@@ -310,8 +322,8 @@ export async function readMobPage(name: string, title?: string): Promise<MobPage
   const held = reads.get(memo)
   if (held !== undefined && 'found' in held && Date.now() - held.at < READ_KEEP_MS) return held
   try {
-    const read = await wiki.enqueue(() => readFresh(id, ask, title))
-    if ('found' in read) reads.set(memo, read)
+    const read = await onePageRead(memo, () => wiki.enqueue(() => readFresh(id, ask, title)))
+    if ('found' in read) keepRead(memo, read)
     return read
   } catch (err) {
     logError('main:mobLookup', { message: `page read failed for ${name}`, err })

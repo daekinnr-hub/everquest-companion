@@ -46,7 +46,12 @@ export interface CraftedItemRow {
   sessionMade: number
   sessionFailed: number
   sessionRaises: number
+  /** The newest combines' outcomes, oldest first, at most `RECENT_COMBINES`: `M` made, `F` failed. Absent when none. */
+  recent?: string
 }
+
+/** How many of an item's newest combines `CraftedItemRow.recent` keeps (the engine's `RECENT`). */
+export const RECENT_COMBINES = 5
 
 /** One tradeskill's level as its log stated it; the first line is kept for the archive join. */
 export interface CraftLevelRow {

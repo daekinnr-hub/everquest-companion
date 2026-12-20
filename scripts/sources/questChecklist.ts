@@ -37,7 +37,7 @@ const HEADING_RE = /^\s*(={2,6})\s*(.+?)\s*\1\s*(.*)$/
 const LIST_RE = /^\s*([*#:]*[*#])\s*(.*)$/
 const LI_RE = /^\s*<li[^>]*>\s*(.*?)\s*(?:<\/li>.*)?$/i
 /** Headings that say what the block is, not which part of the quest it lists. */
-const GENERIC_HEADING_RE = /^(?:quick\s+)?(?:check\s*list|quest\s+check\s*list|walkthrough|items?(?:\s+needed)?|requirements?|required\s+items?|shopping\s+list|summary|steps?|overview|quick\s+(?:guide|steps)|tl;?dr)\b/i
+const GENERIC_HEADING_RE = /^(?:quick\s+)?(?:check\s*(?:list|box(?:es)?)|quest\s+check\s*list|walkthrough|items?(?:\s+needed)?|requirements?|required\s+items?|shopping\s+list|summary|steps?|overview|quick\s+(?:guide|steps)|tl;?dr)\b/i
 
 /** A line's text as the page shows it. */
 export function shown(raw: string): string {
@@ -72,6 +72,10 @@ interface Scan {
   fromAbove: boolean
   /** the nearest heading above a block, taken as its first part when it names one */
   above?: string
+  /** `above` is a heading under the `==` section, not the section itself */
+  aboveSub: boolean
+  /** the `==` section the scan is in */
+  section?: string
   /** the last line of text before the one being read, as wikitext */
   before: string
   /** the block's lines are things to hand in (its lead-in said so) */
@@ -119,13 +123,23 @@ function openBlock(s: Scan, intro: string): void {
   if (!s.open) {
     s.block += 1
     s.ul = 0
-    s.heading = s.above !== undefined && !GENERIC_HEADING_RE.test(s.above) ? s.above : undefined
+    s.heading = headingAbove(s)
     s.fromAbove = true
     s.turnIn = false
     s.intro = undefined
   }
   s.open = true
   if (isTurnInIntro(shown(intro))) leadIn(s, intro)
+}
+
+/**
+ * The part the heading above a block names: the heading, else, when it is a generic `=== Checklist ===` or
+ * `=== Checkbox ===` under a `==` section, the section's own name (Monk Shackle Quests: `== Shackle Quest No. 2 (Stone) ==`).
+ */
+function headingAbove(s: Scan): string | undefined {
+  if (s.above === undefined) return undefined
+  if (!GENERIC_HEADING_RE.test(s.above)) return s.above
+  return s.aboveSub && s.section !== undefined && !GENERIC_HEADING_RE.test(s.section) ? s.section : undefined
 }
 
 function leadIn(s: Scan, intro: string): void {
@@ -138,6 +152,8 @@ function onHeading(s: Scan, h: RegExpExecArray): void {
   // A `==` section ends a block that was never closed; a deeper heading names a part of it.
   if (s.open && h[1].length === 2 && !OPEN_RE.test(h[3])) s.open = false
   s.above = title
+  s.aboveSub = h[1].length > 2
+  if (h[1].length === 2) s.section = title
   if (!s.open) return
   s.heading = GENERIC_HEADING_RE.test(title) ? undefined : title
   s.fromAbove = false
@@ -170,7 +186,7 @@ function onBlockLine(s: Scan, line: string): void {
 
 /** Every checklist line of the page, in page order. */
 export function checklistLines(wikitext: string): ChecklistLine[] {
-  const s: Scan = { open: false, block: -1, fromAbove: false, before: '', turnIn: false, ul: 0, since: 99, out: [] }
+  const s: Scan = { open: false, block: -1, fromAbove: false, aboveSub: false, before: '', turnIn: false, ul: 0, since: 99, out: [] }
   for (const line of wikitext.replace(/\r\n/g, '\n').split('\n')) {
     const h = HEADING_RE.exec(line)
     if (h) onHeading(s, h)

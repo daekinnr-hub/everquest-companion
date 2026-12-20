@@ -11,12 +11,17 @@
 // READ ONLY: nothing is written to the game.
 
 import { useMemo } from 'react'
+import { primaryName } from '@shared/characterAliases'
 import type { CharacterSnap } from '@shared/characterTypes'
 import type { ClassAbbr } from '@shared/classCombo'
 import { levelCapNow } from '@shared/eraScope'
 import type { LevelUnlockData } from '@shared/levelUnlocks'
 import type { SpellSetFiles } from '@shared/spellSetsFile'
-import { knownSpells, suggestStackNames, type SuggestQuery } from '@shared/spellSetSuggest'
+import { moteDownInputs } from '@shared/spellMoteDown'
+import { knownSpells, suggestStackNames, type KnownSpells, type SuggestQuery } from '@shared/spellSetSuggest'
+import type { ObservedSpellRanksSnap } from '@shared/spellRanks'
+import { OWNED_LOG_MODULE, scribedSince, type OwnedLogSnap } from '@shared/ownedLog'
+import { useAliasAware } from '../../lib/activeAliases'
 import { useModule } from '../../lib/useModule'
 import { useObservedSpellRanks } from '../../lib/useObservedSpellRanks'
 import { useLevelUnlocks } from '../leveling/useLevelUnlocks'
@@ -47,6 +52,38 @@ export function useSpellSetLevel(): SpellSetLevel {
   )
 }
 
+export interface KnownSpellsRead {
+  /** what the log and your own saved sets show you have (`knownSpells`); null when nothing does */
+  known: KnownSpells | null
+  /** the game folder's saved sets */
+  files: SpellSetFiles | null
+  /** the character's name */
+  me: string | undefined
+}
+
+/**
+ * The spells you are known to have: the log's memorized gems and sets, the ranks it saw (`ranks`), the
+ * spells it saw scribed, and your own saved sets in the game folder. Also Best in slot's buff column's
+ * evidence (gear/useOutsideStats.ts), so both read the same.
+ */
+export function useKnownSpells(ranks: ObservedSpellRanksSnap | null): KnownSpellsRead {
+  // The game folder's saved sets (read only, one read for the window): they mark which gems you
+  // are known to have, and the Suggested pane compares and saves against them.
+  const files = useSpellSetFileList()
+  const character = useModule<CharacterSnap>('character')?.character
+  const me = character?.name
+  const logSets = useSpellSets()
+  // What the log and your own saved sets show you have: a gem with no such evidence is flagged.
+  const owned = useModule<OwnedLogSnap>(OWNED_LOG_MODULE)
+  const scribed = useMemo(() => scribedSince(owned), [owned])
+  // The game keeps an alias's saved sets under the ORIGINAL name (as useWorkbenchFile reads them): the primary's, on this server.
+  const who = useAliasAware(character)
+  const fileMe = who === null ? undefined : primaryName(who)
+  const server = who?.server
+  const known = useMemo(() => knownSpells({ log: logSets, ranks, files, me: fileMe, server, scribed }), [logSets, ranks, files, fileMe, server, scribed])
+  return useMemo(() => ({ known, files, me }), [known, files, me])
+}
+
 export interface SpellSetSuggestInputs extends SpellSetLevel {
   data: LevelUnlockData
   /** `suggestSpellSet`'s query less the kind (and the tab's own Simulate upgrade, which moves no pick) */
@@ -61,26 +98,22 @@ export interface SpellSetSuggestInputs extends SpellSetLevel {
  * ranks the log saw, the spells you are known to have (the log and your saved sets), the client's
  * stacking rows, the stacking pairs your logs saw, the Undead box and the group. `stacking` false
  * skips asking the spell file for stacking rows, for a caller that wants no Buffs or Pet set now;
- * the rows only change those two kinds.
+ * the rows only change those two kinds. `moteDown` (the Suggested pane's "Mote up higher spells" box)
+ * asks the spell file about the higher spells an upgrade makes usable now too (spellMoteDown.ts).
  */
-export function useSpellSetSuggestInputs(classes: readonly ClassAbbr[], stacking = true): SpellSetSuggestInputs {
+export function useSpellSetSuggestInputs(classes: readonly ClassAbbr[], stacking = true, moteDown = false): SpellSetSuggestInputs {
   const data = useLevelUnlocks()
   const at = useSpellSetLevel()
   const { level, cap } = at
   const { undead } = useLinesPicks()
   const party = useLoadoutParty()
-  // The game folder's saved sets (read only, one read for the window): they mark which gems you
-  // are known to have, and the Suggested pane compares and saves against them.
-  const files = useSpellSetFileList()
-  const me = useModule<CharacterSnap>('character')?.character?.name
-  const logSets = useSpellSets()
   const ranks = useObservedSpellRanks()
-  // What the log and your own saved sets show you have: a gem with no such evidence is flagged.
-  const known = useMemo(() => knownSpells({ log: logSets, ranks, files, me }), [logSets, ranks, files, me])
-  const names = useMemo(
-    () => (stacking ? suggestStackNames(data.spells, classes, level, party) : []),
-    [stacking, data.spells, classes, level, party]
-  )
+  const { known, files, me } = useKnownSpells(ranks)
+  const names = useMemo(() => {
+    if (!stacking) return []
+    const spells = moteDown ? moteDownInputs({ data, ranks, classes, level }).data.spells : data.spells
+    return suggestStackNames(spells, classes, level, party)
+  }, [stacking, moteDown, data, ranks, classes, level, party])
   const views = useLoadoutViews(names)
   const seen = useSeenConflicts(data.spells)
   const query = useMemo(() => ({ views, cap, known, ranks, undead, seen, party }), [views, cap, known, ranks, undead, seen, party])

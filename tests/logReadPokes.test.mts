@@ -101,7 +101,9 @@ test('THE TURN IS RUN BY attachTurn.ts, with the host-s own turn, connection and
   assert.match(probe, /saw: \(health\) => \{\s*sawHealth\(l, health\)/, 'the go-live edge is no longer fed')
   // The bar and the archive are told by the two callbacks the turn calls for an ACCEPTED attach only.
   assert.match(probe, /attaching: \(\) => liveHistory\.engineAttaching\(\),/)
-  assert.match(probe, /folding: noteEngineFolding,/)
+  assert.match(probe, /folding: \(\) => foldingBegan\(mine\),/)
+  // …which also sends the late-loading data the attach-time defines leave out (the fold checkpoint's key).
+  assert.match(body(host, /function foldingBegan\(mine: number\): void \{/), /noteEngineFolding\(\)\s*void pushDefine\(mine, 'buffTrust\.define'\)/)
   // One sender of the attach, and it is not this file.
   assert.doesNotMatch(host.replace(/attach: \(params\) => l\.client\.request\('session\.attach', params\)/, ''), /'session\.attach'/)
   const turn = code(TURN)

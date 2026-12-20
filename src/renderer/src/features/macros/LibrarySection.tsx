@@ -10,6 +10,7 @@ import type { CharacterFileMacros } from '@shared/macros/types'
 import { validateMacro } from '@shared/macros/validate'
 import { type HolderIndex, holdersText, macroHolders, pickList } from '@shared/macros/where'
 import { SearchField } from '../../lib/SearchField'
+import { BuiltInList } from './BuiltIns'
 import { LibraryActions, MacroEditor } from './MacroEditor'
 import { MONO_SX, MacroRow, Quiet, TagFilter, TwoPane, UndoRedo } from './macroParts'
 import { useMacroUi } from './macroUi'
@@ -173,6 +174,7 @@ export function LibrarySection({ store, files, selected, onSelect, onPlace }: Li
       )}
       <TagFilter store={store} tags={tags} onTags={setTags} />
       <MacroList store={store} selected={selected} onSelect={pick} query={query} tags={tags} holders={holders} />
+      <BuiltInList store={store} onSelect={pick} onPlace={onPlace} />
     </>
   )
   const right =

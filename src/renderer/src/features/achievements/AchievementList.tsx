@@ -1,5 +1,5 @@
 // achievements/AchievementList.tsx — THE ACHIEVEMENTS of whatever the rail has picked, under the
-// game's own group headings, with the window's two Show switches and a search over names and
+// game's own group headings, with the window's Show chips and a search over names and
 // requirement lines.
 //
 // ITS OWN SCROLLER (AGENTS.md UI conventions), AND WINDOWED (owner ask, 2026-10-11: no lag). The
@@ -14,13 +14,10 @@ import { type JSX, useCallback, useMemo, useRef } from 'react'
 import { useHistoryScroll, useHistoryState } from '../../lib/useViewHistory'
 import {
   Box,
-  Checkbox,
-  FormControlLabel,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Typography
 } from '@mui/material'
 import AchievementRow, { ROW_HEIGHT } from './AchievementRow'
@@ -29,39 +26,10 @@ import { rowKey, type ListRow } from '@shared/achievements/listRows'
 import { useListWindow, type ListWindow } from './listWindow'
 import { ClearFilters } from '../../lib/ClearFilters'
 import type { ListBundle, RowContext } from './useAchievementsController'
+import { FilterChip } from '../../components/FilterChip'
 
 /** A heading row's height: the overline at line height 2, and its rule. */
 const HEADING_HEIGHT = 25
-
-function Show({
-  label,
-  checked,
-  onChange,
-  testId
-}: {
-  label: string
-  checked: boolean
-  onChange: (on: boolean) => void
-  testId: string
-}): JSX.Element {
-  return (
-    <FormControlLabel
-      sx={{ mr: 0 }}
-      control={
-        <Checkbox
-          size="small"
-          checked={checked}
-          data-testid={testId}
-          onChange={(e) => {
-            onChange(e.target.checked)
-          }}
-          sx={{ p: 0.5 }}
-        />
-      }
-      label={<Typography variant="caption">{label}</Typography>}
-    />
-  )
-}
 
 function Controls(props: ListBundle): JSX.Element {
   return (
@@ -81,37 +49,20 @@ function Controls(props: ListBundle): JSX.Element {
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
           Show
         </Typography>
-        <Show label="Open" checked={props.open} onChange={props.onOpen} testId="achievements-show-open" />
-        <Show
-          label="Complete"
-          checked={props.complete}
-          onChange={props.onComplete}
-          testId="achievements-show-complete"
-        />
-        <Tooltip
+        <FilterChip label="Open" on={props.open} onChange={props.onOpen} testId="achievements-show-open" />
+        <FilterChip label="Complete" on={props.complete} onChange={props.onComplete} testId="achievements-show-complete" />
+        <FilterChip
+          label={props.zoneName === null ? "Zone I'm in" : `Zone I'm in (${props.zoneName})`}
+          on={props.zoneOnly}
+          onChange={props.onZoneOnly}
           title={
             props.zoneName === null
               ? 'The log has not named a zone yet. Zone once and this fills in.'
               : `Only what can be worked on in ${props.zoneName}: kill counters with a mob here, named mobs here, and this zone's Hunter, Conqueror and Traveler.`
           }
-        >
-          <span>
-            <Show
-              label={props.zoneName === null ? "Zone I'm in" : `Zone I'm in (${props.zoneName})`}
-              checked={props.zoneOnly}
-              onChange={props.onZoneOnly}
-              testId="achievements-zone-here"
-            />
-          </span>
-        </Tooltip>
-        {props.ctx.pickable && (
-          <Show
-            label={`Checked (${String(props.picked)})`}
-            checked={props.pickedOnly}
-            onChange={props.onPickedOnly}
-            testId="achievements-show-checked"
-          />
-        )}
+          testId="achievements-zone-here"
+        />
+        {props.ctx.pickable && <FilterChip label="Checked" count={props.picked} on={props.pickedOnly} onChange={props.onPickedOnly} testId="achievements-show-checked" />}
       </Stack>
       <ToggleButtonGroup
         size="small"

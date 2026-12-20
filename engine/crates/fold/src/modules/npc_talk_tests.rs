@@ -210,3 +210,23 @@ fn a_checkpoint_round_trips() {
     npc(&mut back, 4, 2_000, "Vira", SHOVEL);
     assert_eq!(texts(&back), [BROOM, SHOVEL]);
 }
+
+/// An emote run into the reply is the NPC's answer, filed under its name (owner's log, North Freeport,
+/// Tue Dec 08 20:00:29 2026: the Shaman Epic's `You can buy booze.` talk step).
+#[test]
+fn an_emote_reply_is_filed_under_its_npc() {
+    let mut m = NpcTalkModule::new();
+    say(&mut m, 1, 5_000, "You can buy booze.");
+    feed(
+        &mut m,
+        2,
+        5_500,
+        "unknown",
+        "Bondl Felligan suddenly becomes completely sober and says, 'Very well, shaman, please come with me.'",
+    );
+    let r = &rows(&m)[0];
+    assert_eq!(r["npc"], "Bondl Felligan");
+    assert_eq!(r["key"], "bondl felligan");
+    assert_eq!(r["said"], "You can buy booze.");
+    assert_eq!(r["text"], "Very well, shaman, please come with me.");
+}

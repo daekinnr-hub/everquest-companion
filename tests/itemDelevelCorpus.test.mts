@@ -109,18 +109,17 @@ const byPage = (page: string): ItemStatBlock => {
   return hit.block
 }
 
-test("penalties: Stonemelder's Band's DEX -35 and AGI -35 come back at +2; at +5 -35 and -34 both read -17, and at +10 every penalty reads 0, so they are left `?`", () => {
+test("penalties: Stonemelder's Band's DEX -35 and AGI -35 come back at +1 (at +2 -35 and -34 both read -28); at +5 -36 and -35 both read -18 (floored since 2026-12-14), and at +10 every penalty reads 0, a line the window does not draw, so there is none to take back", () => {
   const band = byPage("Stonemelder's Band")
-  const at2 = delevel(windowText(scaleStatBlock(band, { full: 2, fraction: 0 })), 2, 0)
-  assert.match(at2.block ?? '', /DEX: -35 {2}AGI: -35/)
-  assert.equal(at2.exact, true, at2.notes.join(' | '))
+  const at1 = delevel(windowText(scaleStatBlock(band, { full: 1, fraction: 0 })), 1, 0)
+  assert.match(at1.block ?? '', /DEX: -35 {2}AGI: -35/)
+  assert.equal(at1.exact, true, at1.notes.join(' | '))
   const at5 = delevel(windowText(scaleStatBlock(band, { full: 5, fraction: 0 })), 5, 0)
   assert.match(at5.block ?? '', /DEX: \? {2}AGI: \?/)
-  assert.ok(at5.notes.includes('DEX -17 at +5: any of -35, -34 at +0 gives it, so it is left as ? for you to fill.'), at5.notes.join(' | '))
+  assert.ok(at5.notes.includes('DEX -18 at +5: any of -36, -35 at +0 gives it, so it is left as ? for you to fill.'), at5.notes.join(' | '))
   const at10 = delevel(windowText(scaleStatBlock(band, { full: 10, fraction: 0 })), 10)
-  assert.match(at10.block ?? '', /DEX: \?/)
-  assert.equal(at10.exact, false)
-  assert.ok(at10.notes.some((n) => n.startsWith('DEX 0 at +10: any of')), at10.notes.join(' | '))
+  assert.doesNotMatch(at10.block ?? '', /DEX|AGI/)
+  assert.ok(!at10.notes.some((n) => n.startsWith('DEX')), at10.notes.join(' | '))
 })
 
 test("the upgrade's own SV VOID is taken off, and an item's own SV VOID is taken back like any save", () => {

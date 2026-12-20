@@ -296,10 +296,12 @@ async function stepLootRecipeIcon(page: Page, item: string): Promise<void> {
 async function stepFromLoot(page: Page): Promise<void> {
   await page.fill(sel('tradeskill-search'), '')
   await settle(() => countOf(page, ROW), (n) => n > 0, { timeoutMs: 15_000 })
-  // The trivial cell: a click there picks the line and opens no link.
-  await page.click(`${ROW} >> nth=0 >> td >> nth=0`)
+  // The trivial cell: a click there picks the line and opens no link. The line's name is read BEFORE the click: the
+  // pick moves the table, so the first mounted line after it is another one (the wait for it ran out every run).
   const first = (await rows(page))[0]
+  await page.click(`${ROW} >> nth=0 >> td >> nth=0`)
   const item = await settle(() => textOf(page, `${PICKED} ${sel('planner-donor-name')}`), (t) => t === first?.item, { timeoutMs: 10_000 })
+  check("a click on a line's trivial cell picks that line", item === first?.item, `${item} / ${String(first?.item)}`)
   await page.click(`${PICKED} ${sel('planner-donor-name')}`)
   await settle(() => countOf(page, sel('loot-detail')), (n) => n === 1, { timeoutMs: 20_000 })
   await stepLootRecipeIcon(page, item)

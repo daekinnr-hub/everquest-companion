@@ -12,6 +12,8 @@ import { sourceItemKey } from './itemSources'
 import type { ItemStatBlock } from './itemStats'
 import type { MobEntry, MobLoc } from './types'
 import { isNamed, mobKey } from './planner/itemSupply'
+import { mobSpawnNote, mobSpawnNoteText } from './mobSpawnNote'
+import { isJunkItem } from './junkItem'
 import { zoneKey, zoneSpellingsFor } from './zones'
 import type { ZoneLootDrop, ZoneLootMob, ZoneLootPack, ZoneLootSection, ZoneLootStat } from './zoneLoot'
 
@@ -22,6 +24,8 @@ export interface ZoneLootItemFacts {
   recipes?: boolean
   /** A quest asks for it. */
   quest?: boolean
+  /** Lore on its record. */
+  lore?: boolean
 }
 
 export interface ZoneLootSources {
@@ -113,6 +117,7 @@ function dropOf(name: string, src: ZoneLootSources, wikiGroup: string | undefine
   const drop: ZoneLootDrop = { name, key: sourceItemKey(name), stats: statsOf(stats), magic: isMagicItem(stats) }
   if (stats?.slot) drop.slot = stats.slot
   if (facts === null) drop.missing = true
+  if (isJunkItem(name, facts)) drop.junk = true
   const guess = wikiGroup === undefined ? guessGroupOf(name, facts) : undefined
   if (wikiGroup !== undefined) drop.group = wikiGroup
   else if (guess !== undefined) {
@@ -126,17 +131,26 @@ function dropOf(name: string, src: ZoneLootSources, wikiGroup: string | undefine
 export function dropsOf(m: MobEntry, src: ZoneLootSources, byItem: ReadonlyMap<string, string>): ZoneLootDrop[] {
   const out: ZoneLootDrop[] = []
   const seen = new Set<string>()
-  const add = (name: string, group: string | undefined): void => {
+  // A common loot line marks its drop (and a group's members) common, with the line's rarity; known loot wins a tie.
+  const add = (name: string, group: string | undefined, common: { rarity: string } | undefined): void => {
     const key = sourceItemKey(name)
     if (key === '' || seen.has(key)) return
     seen.add(key)
-    out.push(dropOf(name, src, group))
+    const drop = dropOf(name, src, group)
+    if (common !== undefined) {
+      drop.common = true
+      if (common.rarity !== '') drop.rarity = common.rarity
+    }
+    out.push(drop)
   }
-  for (const name of [...(m.drops ?? []), ...(m.commonDrops ?? [])]) {
+  const line = (name: string, common: { rarity: string } | undefined): void => {
     const members = src.groups[name] as readonly string[] | undefined
-    if (members) for (const i of members) add(i, name)
-    else add(name, byItem.get(sourceItemKey(name)))
+    if (members) for (const i of members) add(i, name, common)
+    else add(name, byItem.get(sourceItemKey(name)), common)
   }
+  for (const name of m.drops ?? []) line(name, undefined)
+  const commons = m.commonDrops ?? []
+  for (let i = 0; i < commons.length; i++) line(commons[i], { rarity: m.commonRarity?.[i] ?? '' })
   return out
 }
 
@@ -193,6 +207,14 @@ function onePerMob(mobs: readonly MobEntry[]): MobEntry[] {
   return [...by.values()]
 }
 
+/** The page's own placeholders and the shared spawn line's words (shared/mobSpawnNote.ts), when it has them. */
+function withSpawnFacts(mob: ZoneLootMob, m: MobEntry): ZoneLootMob {
+  if (m.placeholders !== undefined && m.placeholders.length > 0) mob.placeholders = m.placeholders
+  const spawn = mobSpawnNote(m)
+  if (spawn !== null) mob.spawn = mobSpawnNoteText(spawn)
+  return mob
+}
+
 /** The pack for one zone: every mob of it, sectioned, with its drops. */
 export function buildZoneLootPack(zoneRaw: string, zoneMobs: readonly MobEntry[], src: ZoneLootSources): ZoneLootPack {
   const mobs = onePerMob(zoneMobs)
@@ -225,7 +247,7 @@ export function buildZoneLootPack(zoneRaw: string, zoneMobs: readonly MobEntry[]
     else if (r && r.text !== '') mob.respawnText = r.text
     if (m.loc?.[0]) mob.loc = m.loc[0]
     if (m.merchant === true) mob.merchant = true
-    return mob
+    return withSpawnFacts(mob, m)
   })
   return { zone: zoneRaw, mobs: out }
 }

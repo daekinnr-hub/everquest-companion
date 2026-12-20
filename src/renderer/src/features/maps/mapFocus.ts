@@ -17,11 +17,12 @@
 // Session-lifetime and one slot: no storage, no IPC. An ask nobody took
 // (the tab never mounted) is replaced by the next one.
 
+import type { EraAsk } from '@shared/eraView'
 import type { ZoneShort } from '@shared/maps'
 import type { MobEntry } from '@shared/types'
 // RELATIVE value imports, the rule for node-tested pure modules (mobPins.ts): tests/mapFocus.test.mts.
 import { zoneShortNameFromCatalog } from '../../../../shared/zones'
-import { mobRows, type MobPaneRow } from './mobPins'
+import { mobRows, paneMobRows, type MobPaneRow } from './mobPins'
 import { zoneLabel } from './zoneOptions'
 
 /** The map to open and the mob catalog page whose pin to ring there. */
@@ -66,12 +67,36 @@ function ownZone(entry: MobEntry): ZoneShort | null {
  * resolve ("New Sebi") the mob's own page decides, if it names one zone: the page is the pin's
  * source either way. `eraOnly` is the Maps tab's "Current era only" switch.
  */
-export function pinTarget(entry: MobEntry, statedZone: string | undefined, eraOnly: boolean): MapFocus | null {
+export function pinTarget(entry: MobEntry, statedZone: string | undefined, eraOnly: EraAsk): MapFocus | null {
   const stated = statedZone === undefined ? null : zoneShortNameFromCatalog(statedZone)
   const zone = stated ?? ownZone(entry)
   if (zone === null) return null
   const row = mobRows(zoneLabel(zone), [entry], NO_WISHES, eraOnly).find((r) => r.id === entry.page)
   return row !== undefined && row.pins.length > 0 ? { zone, page: entry.page } : null
+}
+
+/** Where a mob page's minimap and "Show on map" go (owner, 2026-12-16): the zone, its sidebar row, the pin to ring. */
+export interface MobMapSpot {
+  zone: ZoneShort
+  /** The mob's Maps sidebar row there, the commons too ("Hide unnamed" off); absent with no catalog row. */
+  row: MobPaneRow | undefined
+  /** The ask that rings its pin; null when the row has no pin (no stated loc, several zones, out of era). */
+  focus: MapFocus | null
+}
+
+/**
+ * The mob page's map: the zone its line names (or its catalog page's one zone) and the pins the Maps tab would draw
+ * there. Unlike `pinTarget` it answers for a mob with no pin too, so the page can still show the zone and say why there
+ * is no pin, and a common mob ("a bandit") keeps its pins, as the Maps tab shows them with "Hide unnamed" off. Null
+ * only when no map can be named.
+ */
+export function mobMapSpot(entry: MobEntry | undefined, statedZone: string | undefined, eraOnly: EraAsk): MobMapSpot | null {
+  const stated = statedZone === undefined || statedZone === '' ? null : zoneShortNameFromCatalog(statedZone)
+  const zone = stated ?? (entry === undefined ? null : ownZone(entry))
+  if (zone === null) return null
+  if (entry === undefined) return { zone, row: undefined, focus: null }
+  const row = paneMobRows(zoneLabel(zone), [entry], { era: eraOnly, commons: true }).find((r) => r.id === entry.page)
+  return { zone, row, focus: row !== undefined && row.pins.length > 0 ? { zone, page: entry.page } : null }
 }
 
 /**

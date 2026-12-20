@@ -80,6 +80,9 @@ pub fn server_of(file_name: &str) -> Option<String> {
 }
 
 #[cfg(test)]
+mod chest_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::event::Ev;
@@ -179,6 +182,21 @@ mod tests {
             "[Thu Aug 27 00:24:09 2026] Player Wanderling creating instance The Plane of Sky.",
         );
         assert!(out.starts_with(r#"{"kind":"unknown""#), "{out}");
+    }
+
+    /// The end of an instance (`Wanderling has been removed from The Plane of Fear - Group.`) is
+    /// no line family of the parser: the `crawlKills` module reads it from the unknown line, as it
+    /// reads an invite.
+    #[test]
+    fn an_instance_removal_is_left_unknown() {
+        let p = bare();
+        for raw in [
+            "[Mon Dec 14 19:46:03 2026] Wanderling has been removed from The Plane of Fear.",
+            "[Mon Dec 14 19:52:02 2026] Wanderling has been removed from The Skyfire Mountains - Group.",
+        ] {
+            let out = parse_one(&p, raw);
+            assert!(out.starts_with(r#"{"kind":"unknown""#), "{out}");
+        }
     }
 
     /// The Dungeon Crawl pays out of a chest, not a corpse: the same four sentences with
@@ -372,12 +390,18 @@ mod tests {
             "[Wed Aug 19 16:21:54 2026] You gain experience (with a bonus)! (0.092%)",
         );
         assert!(out.starts_with(r#"{"kind":"expGain","#), "{out}");
-        assert!(out.ends_with(r#""party":false,"pct":0.092,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":false,"pct":0.092,"bonus":true}"#),
+            "{out}"
+        );
         let out = parse_one(
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain party experience (with a bonus)! (1%)",
         );
-        assert!(out.ends_with(r#""party":true,"pct":1,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":true,"pct":1,"bonus":true}"#),
+            "{out}"
+        );
         let out = parse_one(
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain experience (with a bonus)!",
@@ -392,13 +416,19 @@ mod tests {
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain experience (with a bonus)! (3.118%)",
         );
-        assert!(out.ends_with(r#""party":false,"pct":3.118,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":false,"pct":3.118,"bonus":true}"#),
+            "{out}"
+        );
         // The two parentheticals are independent; this arm carries no sample of its own.
         let out = parse_one(
             &p,
             "[Wed Aug 19 16:21:54 2026] You gain party experience (with a bonus)! (1.5%)",
         );
-        assert!(out.ends_with(r#""party":true,"pct":1.5,"bonus":true}"#), "{out}");
+        assert!(
+            out.ends_with(r#""party":true,"pct":1.5,"bonus":true}"#),
+            "{out}"
+        );
         // …and a player QUOTING the message is chat: the anchors still refuse it.
         let out = parse_one(
             &p,
@@ -491,8 +521,8 @@ mod tests {
 
     /// A miss can carry a two-word modifier, exactly as a hit can; the parenthetical used to admit
     /// one word and left every `(Wild Rampage)` miss `unknown`. The modifier splits into two tokens
-    /// because that is how the same parenthetical splits on a HIT (`parse_modifiers` keeps only Slay
-    /// Undead, Finishing Blow and Crippling Blow whole), and a miss follows the hit's convention.
+    /// because that is how the same parenthetical splits on a HIT (`parse_modifiers` keeps only its
+    /// `PHRASES` whole), and a miss follows the hit's convention.
     #[test]
     fn a_missed_swing_keeps_a_two_word_modifier() {
         let p = bare();

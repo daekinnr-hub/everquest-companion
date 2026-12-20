@@ -53,7 +53,7 @@ test('A SUMMON SETS THE TIER, RANK AND LEVEL WHEN THE LOG STATES A LOWER CLASS',
   assert.equal(p.rank, 10)
   assert.equal(p.rankSeen, true)
   assert.equal(p.castAt, 1)
-  assert.equal(p.level, 45, "capped at your level, never below the spell's own: the log's 23 is another class, and Frenzied Spirit is cast at 45")
+  assert.equal(p.level, 40, "capped at your level, never below the spell's own: the log's 23 is another class, and Frenzied Spirit (45) at X is cast at 40")
   assert.equal(s.ctx.baseHit, 40, 'fist 20 x (1 + 10/10)')
   assert.equal(s.ctx.dw, 0.55)
   assert.equal(petSetup(['shm'], ['WAR', 'MNK', 'SHM'], 50, { rankOf: noRank, casts }).pets[0].level, 46, 'at 50: 36 + 10')

@@ -32,6 +32,7 @@
 import { deitiesOf, isDeity } from '../../shared/planner/deity'
 import { itemKey, type ItemDbEntry, type ItemDbFile } from '../itemsDb'
 import { renamedItems } from '../../shared/itemRenames'
+import { replacedByIndex, replacedByOf, type ReplacedByIndex } from '../itemReplaced'
 import {
   ITEMS_RESEARCH,
   isUnobtainable,
@@ -55,6 +56,8 @@ import {
 import { extractionTier } from '../../shared/planner/rules'
 import { statInteger } from '../../shared/characterSheet'
 import { normalizeStatKey, synthesizesVoidSave } from '../../shared/itemUpgrade'
+import { isNotUpgradeable } from '../../shared/itemNotUpgradeable'
+import { penaltiesGrowFor } from '../itemLaunchClass'
 import type { EraDerivation } from '../../shared/planner/era'
 import {
   GEAR_INDEX_VERSION,
@@ -72,13 +75,15 @@ import type { ItemUpgradeState } from '../../shared/itemUpgrade'
 // beside this file reads too, one held copy (a file read on first use, data/corpusFiles.ts); the
 // inversion is `shared/itemSources.buildSourceIndex`, the exact fold the renderer's own singleton
 // runs, so the Loot drill-down and a Gear row can never disagree about who drops what.
-import { readCorpus } from '../data/corpusFiles'
-import type { MobData } from '../../shared/types'
-import { buildSourceIndex, dropDetails, mergeItemSources, type SourceIndex } from '../../shared/itemSources'
+import { committedSources } from '../committedItemSources'
+import { dropDetails, mergeItemSources, type SourceIndex } from '../../shared/itemSources'
 import { isShieldLike } from '../../shared/planner/shield'
 import { parseSkillMods } from '../../shared/planner/skillMod'
 import { itemSupply, type SupplyContext } from '../../shared/planner/itemSupply'
 import { committedSupplyContext } from './gearSupply'
+import { gearSourceOf } from '../../shared/planner/gearSource'
+import { gearWornOf, type GearWorn } from '../../shared/planner/wornEffect'
+import { committedSpellLines, type SpellLinesOf } from './spellLines'
 
 /** Tier 1 — any upgraded state answers the SV VOID question identically (phase 0: it reads `full > 0`). */
 const ANY_UPGRADED: ItemUpgradeState = { full: 1, fraction: 0 }
@@ -238,14 +243,17 @@ interface Acc {
   unreadable: Map<string, number>
   /** LAYER 3, built once for the whole file before the walk (`eraDerive.ts`) — itemKey → the edge */
   derived: ReadonlyMap<string, EraDerivation>
+  /** what replaced each item, both pages' words joined (`itemReplaced.ts`), built once for the whole file */
+  replaced: ReplacedByIndex
   stats: Omit<
     GearBuildStats,
     'unindexedStatKeys' | 'unreadableStatKeys' | 'unknownSlotTokens' | 'unknownDeityTokens'
   >
 }
 
-function newAcc(derived: ReadonlyMap<string, EraDerivation>): Acc {
+function newAcc(derived: ReadonlyMap<string, EraDerivation>, replaced: ReplacedByIndex): Acc {
   return {
+    replaced,
     seenPages: new Set(),
     rows: new Map(),
     fromCanonical: new Set(),
@@ -267,6 +275,8 @@ function newAcc(derived: ReadonlyMap<string, EraDerivation>): Acc {
       eraDerivedRows: 0,
       dropRows: 0,
       shieldRows: 0,
+      wornStatRows: 0,
+      wornUnknownRows: 0,
       statValues: 0,
       percentValues: 0,
       rangeTexts: 0
@@ -310,6 +320,17 @@ function gearEffect(effect: ItemEffect, spells: SpellFactsIndex, acc: Acc): Gear
   }
 }
 
+/**
+ * The row's worn effect (`GearRow.worn`), read off its spell's lines against the BASE stats (the block
+ * showing the effect's own number is told apart there: `wornEffect.ts` rule 1). A ramp at the line's
+ * stated level, else its low end. Absent when the item states no worn effect.
+ */
+function wornField(block: ItemStatBlock, own: GearStats, linesOf: SpellLinesOf): { worn?: GearWorn } {
+  const effect = block.effects.find((e) => e.kind === 'worn')
+  if (effect === undefined) return {}
+  return { worn: gearWornOf(effect.name, linesOf(effect.name), own, effect.reqLevel ?? 1) }
+}
+
 /** Race tokens, upper-cased and de-punctuated; nothing else is claimed (see `GearRow.races`). */
 function normalizeRaces(races: readonly string[] | undefined): string[] {
   const out: string[] = []
@@ -340,6 +361,7 @@ function optionalFields(
     ...(read?.rangeText === undefined ? {} : { rangeText: read.rangeText }),
     ...(read?.elementalDmg === undefined ? {} : { elementalDmg: read.elementalDmg }),
     ...(voidSynth ? { voidSynth: true as const } : {}),
+    ...(penaltiesGrowFor(k.name, k.page, k.stats) ? { penaltiesGrow: true as const } : {}),
     // Copied per row (donors do the same) so a consumer never needs a second index to answer
     // "where does this drop".
     ...(k.dropsFrom === undefined ? {} : { wikiSources: k.dropsFrom.map((s) => ({ ...s })) })
@@ -365,6 +387,8 @@ function countRow(acc: Acc, row: GearRow): void {
   if (row.eraDerived !== undefined) acc.stats.eraDerivedRows++
   if (row.dropMobs !== undefined) acc.stats.dropRows++
   if (row.shield === true) acc.stats.shieldRows++
+  if (row.worn !== undefined && row.worn.stats === undefined) acc.stats.wornUnknownRows++
+  if (row.worn?.stats !== undefined && Object.keys(row.worn.stats).length > 0) acc.stats.wornStatRows++
 }
 
 /**
@@ -378,9 +402,14 @@ function withDrops(row: GearRow, sources: SourceIndex, supplyOf: SupplyContext):
   const drops = dropDetails(merged)
   // How fast copies come in, for the void mote ranking: absent when no page states a road.
   const supply = itemSupply(row, merged, supplyOf)
+  // How you get it, one word (the Gear tab's Source column): read off the same two roads.
+  const rewards = supplyOf.rewards(row.key)
+  const source = gearSourceOf(rewards, drops.dropMobs.length, row.playerCrafted)
   return {
     ...row,
     ...(drops.dropMobs.length === 0 ? {} : drops),
+    ...(source === undefined ? {} : { source }),
+    ...(rewards.length === 0 ? {} : { rewardedBy: rewards.map((r) => r.quest) }),
     ...(supply.roads === 0 ? {} : { supply }),
     ...(isShieldLike(row) ? { shield: true as const } : {})
   }
@@ -396,6 +425,21 @@ interface BuildDeps {
   spells: SpellFactsIndex
   sources: SourceIndex
   supply: SupplyContext
+  /** a spell's effect lines by name, undefined when the spell list lacks it (the worn effect's reading) */
+  spellLines: SpellLinesOf
+}
+
+/**
+ * A newer item replaced it (owner, 2026-12-15): the sheets leave it out unless held (`GearRow.replacedBy`). And the
+ * roads no mob or quest states, a merchant and foraging, for "where to get it is not known" (`sourceText.sourceUnknown`).
+ */
+function replacedAndRoads(k: ResearchedKnowledge, by: readonly string[]): Pick<GearRow, 'replacedBy' | 'sold' | 'foraged'> {
+  const foraged = (k.foraged?.length ?? 0) > 0 || k.foragedNote !== undefined || k.foragedCategory === true
+  return {
+    ...(by.length === 0 ? {} : { replacedBy: [...by] }),
+    ...((k.soldBy?.length ?? 0) > 0 ? { sold: true as const } : {}),
+    ...(foraged ? { foraged: true as const } : {})
+  }
 }
 
 /** One page → its row, or null when the corpus places the item in no slot at all. */
@@ -434,12 +478,16 @@ function pageRow(entry: ItemDbEntry, deps: BuildDeps, acc: Acc): GearRow | null 
     ...(skillMods.length === 0 ? {} : { skillMods }),
     // Listed all the same; the recommenders leave it out (`GearRow.unobtainable`).
     ...(isUnobtainable(k) ? { unobtainable: true as const } : {}),
+    ...replacedAndRoads(k, replacedByOf(acc.replaced, entry)),
     ...(statesNoClass(block.classes) ? { noClass: true as const } : {}),
     quest: k.quest,
     playerCrafted: k.playerCrafted === true,
     stats: read.stats,
     effects: block.effects.map((e) => gearEffect(e, spells, acc)),
-    ...optionalFields(k, read, synthesizesVoidSave(block, ANY_UPGRADED), eraEvidenceOf(entry.page, k.eraTag, acc.derived))
+    ...wornField(block, read.stats, deps.spellLines),
+    ...optionalFields(k, read, synthesizesVoidSave(block, ANY_UPGRADED), eraEvidenceOf(entry.page, k.eraTag, acc.derived)),
+    // Never leveled up (shared/itemNotUpgradeable.ts: the owner's ruling, 2026-12-13).
+    ...(isNotUpgradeable(k.name) || isNotUpgradeable(entry.page) ? { notUpgradeable: true as const } : {})
   }
   return withDrops(row, deps.sources, deps.supply)
 }
@@ -473,14 +521,6 @@ function addPage(acc: Acc, entry: ItemDbEntry, deps: BuildDeps): void {
   remember(acc, entry, row)
 }
 
-/** The committed catalog's inversion, built on the first index build and kept for the process. */
-let COMMITTED_SOURCES: SourceIndex | null = null
-function committedSources(): SourceIndex {
-  // Read through `unknown`: the JSON's inferred type changes with the data (a refreshed catalog's rows infer as any[]), and this reads the same either way.
-  const mobsRaw: unknown = readCorpus('mobs')
-  COMMITTED_SOURCES ??= buildSourceIndex((mobsRaw as MobData).mobs)
-  return COMMITTED_SOURCES
-}
 
 /**
  * The committed file → the served payload. The curated layer, the spell join and the mob
@@ -514,7 +554,7 @@ export function* gearIndexSteps(
   sources: SourceIndex = committedSources()
 ): Steps<GearIndexPayload> {
   const derivations = yield* eraDerivationSteps(file)
-  return yield* gearRowSteps(file, derivations, { research, spells, sources, supply: committedSupplyContext(sources, file) })
+  return yield* gearRowSteps(file, derivations, { research, spells, sources, supply: committedSupplyContext(sources, file), spellLines: committedSpellLines })
 }
 
 /**
@@ -526,7 +566,7 @@ export function* gearIndexStepsOn(
   derivations: ReadonlyMap<string, EraDerivation>
 ): Steps<GearIndexPayload> {
   const sources = committedSources()
-  const deps: BuildDeps = { research: ITEMS_RESEARCH, spells: committedSpellFacts(), sources, supply: committedSupplyContext(sources, file) }
+  const deps: BuildDeps = { research: ITEMS_RESEARCH, spells: committedSpellFacts(), sources, supply: committedSupplyContext(sources, file), spellLines: committedSpellLines }
   return yield* gearRowSteps(file, derivations, deps)
 }
 
@@ -536,7 +576,7 @@ function* gearRowSteps(
   derivations: ReadonlyMap<string, EraDerivation>,
   deps: BuildDeps
 ): Steps<GearIndexPayload> {
-  const acc = newAcc(derivations)
+  const acc = newAcc(derivations, replacedByIndex(file.items ?? {}))
   // Through the rename overlay (JOS-415) — same reasoning as `buildPlannerIndex`: a gear row is a
   // DISPLAYED name, and `addPage`'s page dedupe already absorbs the alias key.
   let walked = 0

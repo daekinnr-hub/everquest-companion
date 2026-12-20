@@ -12,11 +12,9 @@
 // WHO SURVIVES AND STILL NEEDS THEM (measured, not assumed — this is why the file exists):
 //
 //   spellCanonKey — data/clientSpellHp.ts, data/rainSpells.ts, data/spellClasses.ts,
-//                   data/spellEffectClass.ts, itemClickies.ts, resist/castState.ts,
-//                   resist/fold.ts, resist/songFold.ts, resist/songIdentity.ts,
-//                   resist/spellsUsParse.ts, resist/world.ts
-//   idKey         — ipc/roster.ts, resist/fold.ts, resist/world.ts
-//   spellRank     — resist/fold.ts
+//                   data/spellEffectClass.ts, itemClickies.ts, resist/spellsUsParse.ts
+//   idKey         — ipc/roster.ts
+//   spellRank     — shared/pets/petFacts.ts
 //   parseEqTimestamp — shared/factionLedger.ts
 //
 // The resist tree is the reason this is not a one-line move: `src/main/resist/` is NOT doomed (only
@@ -53,12 +51,14 @@ export function idKey(name: string): string {
 
 /**
  * THE RANK NUMERALS, the one table (2026-11-30, fork #13 duplicates cleanup). EQ Legends prints a
- * spell's rank as a trailing Roman numeral I-X; index + 1 is the rank. `spellLines.ts romanRank`,
+ * spell's rank as a trailing Roman numeral I-X; index + 1 is the rank. XI since 2026-12-07: Rulers of
+ * Kunark adds rank 11 ("+11 Spells, Disciplines and Gear are now available", the 2026-12-08 notes), and
+ * XI is the plain Roman numeral after X; no other spelling is assumed. `spellLines.ts romanRank`,
  * `alertGroups.ts` and the rank-tail regex below are built from this list. The engine's copy is
  * `eqlog::names::RANK_NUMERALS`; `tests/spellKeyParity.test.mts` and `names.rs`'s parity test read
  * one fixture so the two languages give the same key.
  */
-export const RANK_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'] as const
+export const RANK_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'] as const
 
 /** The numerals as one regex alternation, for a pattern that spells the tail inline. */
 export const RANK_NUMERAL_ALTERNATION = RANK_NUMERALS.join('|')
@@ -71,7 +71,7 @@ export const RANK_NUMERAL_ALTERNATION = RANK_NUMERALS.join('|')
  * has worn off …", "Your Shiftless Deeds spell fizzles!"). Keying the buffs model by
  * the raw name breaks cast↔fade pairing (2,507/12,442 casts carry a rank tail).
  *
- * The stripped token is a trailing I–X Roman numeral at the END of the name only,
+ * The stripped token is a trailing I–XI Roman numeral at the END of the name only,
  * word-bounded. VERIFIED SAFE against the real log (2026-08-01): NO fade/fizzle/
  * interrupt line ever ends in a Roman numeral, and every one of the 16 distinct
  * rank-tailed base spells (Swift Like the Wind, Shiftless Deeds, Allure, Clarity,
@@ -120,7 +120,7 @@ export function stripRankTail(name: string): string {
   return name.trim().replace(RANK_TAIL_RE, '').trim()
 }
 
-/** The ordinal of one numeral (`iv` or `IV` -> 4), or 0 for anything not on the I-X ladder. */
+/** The ordinal of one numeral (`iv` or `IV` -> 4), or 0 for anything not on the I-XI ladder. */
 export function rankOfNumeral(numeral: string): number {
   return (RANK_NUMERALS as readonly string[]).indexOf(numeral.trim().toUpperCase()) + 1
 }
@@ -143,7 +143,7 @@ export function rankOfNumeral(numeral: string): number {
  * an expectation: past it the cache stops GROWING and every further call simply computes the
  * answer, so behaviour is identical either way and memory cannot run away.
  *
- * THE ONE SPELL KEY (2026-11-30): trim, cut a trailing I-X rank word (any case), trim, drop the
+ * THE ONE SPELL KEY (2026-11-30): trim, cut a trailing I-XI rank word (any case), trim, drop the
  * three apostrophe marks (` ' and U+2019), lowercase. Whitespace inside the name is NOT collapsed.
  * Since 2026-12-06 it cuts every trailing rank word (`RANK_TAILS_RE`), so it is idempotent on every
  * name. It is the FAMILY key: `Burnout`, `Burnout III` and `Burnout III X` share it, which is what
@@ -165,7 +165,7 @@ export function spellCanonKey(spell: string): string {
 }
 
 /** A name folded the way the key folds it, nothing cut: trimmed, apostrophe marks dropped, lowercase. */
-function foldName(name: string): string {
+export function foldName(name: string): string {
   return name.trim().replace(APOSTROPHE_RE, '').toLowerCase()
 }
 
@@ -183,7 +183,7 @@ export interface SpellUpgrade {
   spell: string
   /** `spell` folded, nothing cut (`burnout iii`): the observed-ranks row key. */
   key: string
-  /** the upgrade numeral, 1-10; 0 for a spell never upgraded or a name that cannot say. */
+  /** the upgrade numeral, 1-11 (XI from Rulers of Kunark); 0 for a spell never upgraded or a name that cannot say. */
   rank: number
 }
 
@@ -246,7 +246,7 @@ export function spellUpgradeMerged(name: string): SpellUpgrade {
  * that they carry different resist adjusts (-15 a rank). So the rank is parsed BEFORE canonising,
  * beside the strip, and the key is untouched.
  *
- * The numerals are the same closed I-X ladder `RANK_TAIL_RE` accepts, which is what EQ Legends
+ * The numerals are the same closed I-XI ladder `RANK_TAIL_RE` accepts, which is what EQ Legends
  * prints; anything else answers 0 rather than guessing.
  */
 export function spellRank(spell: string): number {

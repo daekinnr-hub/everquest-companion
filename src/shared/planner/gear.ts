@@ -37,9 +37,11 @@
 import type { ClassAbbr } from '../classCombo'
 import type { ItemEffectKind } from '../itemStats'
 import type { EffectFacts } from './effectText'
-import type { EraDerivation } from './era'
+import type { Era, EraDerivation } from './era'
+import type { GearSource } from './gearSource'
 import type { ItemSupply } from './itemSupply'
 import type { SkillMod } from './skillMod'
+import type { GearWorn } from './wornEffect'
 import type { EquipSlot, ExtractTier, SocketType } from './types'
 
 // ---- the numeric vector ------------------------------------------------------------------
@@ -205,10 +207,20 @@ export interface GearRow {
    * where its own verdict came back `unknown`, so this field can never overrule a witness.
    */
   eraDerived?: EraDerivation
+  /** the expansion the item opened with, where only layer 3 says so (`main/planner/eraDerive.ts eraOpensAt`) */
+  eraOpens?: Era
   /** the stat block's flag phrases, source order ("Magic Item", "Lore Item", "No Drop") */
   flags: string[]
   quest: boolean
   playerCrafted: boolean
+  /**
+   * HOW YOU GET IT, one word, answered at build (`planner/gearSource.ts`): EPIC (an epic quest rewards it),
+   * DROP (a mob drops it), QUEST (a quest rewards it). ABSENT when no road is stated (law 1): the Gear tab's
+   * Source cell is blank.
+   */
+  source?: GearSource
+  /** the quests that reward it, by name (the roads `source` read EPIC or QUEST off); absent when none does */
+  rewardedBy?: string[]
   /** weapon skill as written ("1H Slashing", "Archery"); absent on non-weapons */
   skill?: string
   /** `Range:` verbatim when it is NOT a single number ("50 / 75 / 100", 30 arrow pages) */
@@ -229,6 +241,13 @@ export interface GearRow {
    * the row carrying the block the rule reads.
    */
   voidSynth?: true
+  /**
+   * This item's penalties GROW with the tier (main `itemLaunchClass.penaltiesGrowFor`: new since the Kunark launch), answered once at build
+   * like `voidSynth`, so the scaler reads a penalty the way `scaleStatBlock` does. Present only when true.
+   */
+  penaltiesGrow?: true
+  /** Never leveled up (shared/itemNotUpgradeable.ts): scaled at base at any state, never offered a mote. Present only when true. */
+  notUpgradeable?: true
   /**
    * What the ITEM PAGE says about where this drops (`|dropsfrom`) — carried for the same reason
    * `PlannerDonor` carries it: it is a second witness beside the renderer's mob-catalog inversion,
@@ -275,6 +294,13 @@ export interface GearRow {
    */
   skillMods?: SkillMod[]
   /**
+   * WHAT ITS WORN EFFECT ADDS (owner, 2026-12-14: worn-effect stats count), read ONCE at build off
+   * the spell's lines (`planner/wornEffect.ts`). ABSENT when the item states no worn effect. Not
+   * scaled by the plus-state (a spell does not grow with the item); the scorers add it through
+   * `statsWithWorn`, never into `stats`, so the Gear table's columns stay the item's own.
+   */
+  worn?: GearWorn
+  /**
    * NO PLAYER CAN OBTAIN IT (owner, 2026-11-25: "we simply need to just ignore items that are
    * impossible to get before we even start our calculation"): main's `itemsResearch.isUnobtainable`
    * (the page's `{{:Does Not Exist}}` banner, or a GM event / GM only item), answered once at build.
@@ -287,6 +313,17 @@ export interface GearRow {
    * unstated list, which `classes: []` also holds. Present only when true. Never recommended.
    */
   noClass?: true
+  /**
+   * A NEWER ITEM REPLACED IT (owner, 2026-12-15, Pearly Sarnak Bangle and Bauble: "also it looks like it was
+   * replaced?"): the names of the items that replaced it, from either page's words (main/itemReplaced.ts). Absent
+   * when no page says so. The Best in slot sheets leave it out unless it is held (`bisSheet.bisAdmits`); a held
+   * one is marked "replaced by X".
+   */
+  replacedBy?: string[]
+  /** a merchant sells it (the page's `|soldby`); present only when true. A road `sourceUnknown` counts. */
+  sold?: true
+  /** the page says it is foraged (`|foraged` or its category); present only when true. A road `sourceUnknown` counts. */
+  foraged?: true
 }
 
 /**
@@ -358,6 +395,10 @@ export interface GearBuildStats {
   dropRows: number
   /** rows the shield rule accepts (`shield: true`) — 130 on the 2026-08-25 census */
   shieldRows: number
+  /** rows whose worn effect adds a stat (`GearRow.worn.stats` not empty) */
+  wornStatRows: number
+  /** rows whose worn effect the spell list does not have (counts nothing, "effect not known") */
+  wornUnknownRows: number
   /** stat keys the vector does not index, by normalized key — the law-1 census (see the header) */
   unindexedStatKeys: Record<string, number>
   /** stat values no parse could read, by normalized key */

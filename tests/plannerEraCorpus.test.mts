@@ -32,7 +32,7 @@
 //
 // No Electron, no fixtures, no game directory ⇒ this suite never skips.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   currentEra,
@@ -52,6 +52,13 @@ import { itemKey, type ItemDbFile } from '../src/main/itemsDb'
 import { pageEraKey, type PageEraFile } from '../src/main/pageEraDb'
 import type { MobData } from '../src/shared/types'
 import { assertCorpusFloor } from './corpusFloor.mts'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const catalog = mobsJson as unknown as MobData
 const corpus = itemsJson as unknown as ItemDbFile
@@ -309,7 +316,9 @@ test('THE FOUR OWNER EXAMPLES, by name, off the committed corpus', () => {
     basis: 'quest',
     verdict: 'out-of-era',
     target: 'Scaled Mystic Armor Quests',
-    detail: 'East Cabilis'
+    detail: 'East Cabilis',
+    // quests are its only way in, so the start zone outranks its banner too (2026-12-12)
+    overTag: true
   })
 
   // 3. THE ONE JOS-333 COULD NOT ANSWER, and the reason this ticket exists. Silver Full Breastplate's
@@ -336,17 +345,14 @@ test('THE FOUR OWNER EXAMPLES, by name, off the committed corpus', () => {
   //    AC 30 loot. The rest of the report is exactly right — the pill on that page is on
   //    `[[Agent of Innoruuk]]`, a Plane of Hate REVAMP mob the wiki badges out of era — and that is
   //    why this edge is DEFINITIVE: a revamp replaces a zone's contents without adding a zone.
-  assert.deepEqual(of("life's guard"), {
-    basis: 'drop-mob',
-    verdict: 'out-of-era',
-    definitive: true,
-    target: 'Agent of Innoruuk',
-    detail: 'Agent of Innoruuk'
-  })
+  //    2026-12-17: the wiki now lists Life's Guard (and 15 more) on the classic mob's page, `An Agent of
+  //    Innoruuk`, so a dropper in era is known and the edge is silent. The rule itself is held by the
+  //    hand-written row in `tests/eraDerive.test.mts`.
+  assert.equal(of("life's guard"), undefined)
   const guard = CORPUS.find((r) => r.key === "life's guard")
   assert.ok(guard, "Life's Guard left the corpus")
-  assert.equal(guard.tag, 'Classic', 'its own page claims Classic — which is what the mob overrules')
-  assert.equal(layeredVerdict(guard.zones, guard.tag), 'in-era', 'and layers 1-2 really do call it farmable')
+  assert.equal(guard.tag, 'Classic', 'its own page claims Classic')
+  assert.equal(layeredVerdict(guard.zones, guard.tag), 'in-era', 'and layers 1-2 call it farmable')
 })
 
 /** The recipe wall: a made item whose named material drops only in zones the server has not opened. */
@@ -355,7 +361,7 @@ function assertRecipeWall(page: string, key: string, wall: { target: string; det
   assert.equal(layeredVerdict(wall.detail.split(', '), undefined), 'out-of-era', `${page}: ${wall.target} drops in era`)
 }
 
-test('layer 3 speaks into silence — and over it for exactly two edges', () => {
+test('layer 3 speaks into silence — and over it for exactly two edges, and over a banner for one', () => {
   // THE PROPERTY, over every page the derivation answers for. It used to be one sentence ("layers
   // 1-2 were silent"); JOS-341 split it in two, and the split IS the safety argument:
   //   * a NON-definitive edge may only speak where the page's own layers 1-2 verdict was `unknown`,
@@ -374,6 +380,13 @@ test('layer 3 speaks into silence — and over it for exactly two edges', () => 
     // Asked with the page's own zones, which is what the builder saw. The catalog can only make the
     // renderer MORE decided, and `donorEra` applies a non-definitive edge only where it is unknown.
     const pageZones = (corpus.items[key]?.dropsFrom ?? []).flatMap((s) => (s.zone === undefined ? [] : [s.zone]))
+    if (derived.overTag === true && row.tag !== undefined) {
+      // The third kind (2026-12-12): over the banner, never over a zone. A quest-reward-only page.
+      assert.equal(derived.basis, 'quest', `${row.page} claims an overTag ${derived.basis} edge`)
+      assert.equal(derived.verdict, 'out-of-era')
+      assert.equal(layeredVerdict(pageZones, undefined), 'unknown', `${row.page} was already placed by a zone`)
+      continue
+    }
     if (derived.definitive !== true) {
       assert.equal(row.tag, undefined, `${row.page} carries BOTH a banner and a non-definitive derivation`)
       assert.equal(layeredVerdict(pageZones, undefined), 'unknown', `${row.page} was already placed by a zone`)
@@ -394,7 +407,11 @@ test('layer 3 speaks into silence — and over it for exactly two edges', () => 
       assert.equal(SIDECAR.mobs[pageEraKey(mob)], true, `${row.page}: ${mob} is not badged out`)
     }
   }
-  assert.ok(definitive >= 2000, `only ${String(definitive)} definitive edges`)
+  // 1,801 measured 2026-12-09 (over 2,000 before): the delta's sidecar, at the wiki's Template:PageEra revision 202116, files
+  // 575 Kunark mobs as in era since the launch, so a drop whose dropper was a Kunark mob is no definitive edge any more
+  // 1,610 since the 2026-12-12 delta (Template:PageEra 203758): 111 more Kunark mobs filed in era
+  // (Chardok's chokidai and Di'Zok among them), 1,313 out-of-era mobs down to 1,206
+  assertCorpusFloor(definitive, 1610, 'definitive edges')
 })
 
 test('THE IN-ERA DIRECTION refuses a page that merely failed to be out', () => {
@@ -448,7 +465,9 @@ test('THE CENSUS: what layer 3 costs the default era-filtered table', () => {
   const derivations = buildEraDerivations(corpus)
   const byBasis = new Map<string, number>()
   for (const d of derivations.values()) byBasis.set(d.basis, (byBasis.get(d.basis) ?? 0) + 1)
-  assert.ok((byBasis.get('drop-mob') ?? 0) >= 2000, `only ${String(byBasis.get('drop-mob'))} dropper edges`)
+  // 1,617 measured 2026-12-09 (over 2,000 before): the 575 Kunark mobs in era since the launch (the definitive edges above)
+  // 1,426 since the 2026-12-12 delta: the 111 mobs the wiki filed in era (the definitive edges above)
+  assertCorpusFloor(byBasis.get('drop-mob'), 1426, 'dropper edges')
   assert.ok((byBasis.get('page') ?? 0) >= 380, `only ${String(byBasis.get('page'))} page edges`)
   // component read 308 on 2026-08-13 and 279 against the 2026-09-27 top-up.
   assert.ok((byBasis.get('component') ?? 0) >= 250, `only ${String(byBasis.get('component'))} component edges`)

@@ -35,7 +35,7 @@ const SMALL: QuestPackFiles = {
       epic: true,
       stepsFrom: 'checklist',
       giverLoc: { y: -4.05, x: 0, z: 3 },
-      sayLines: [{ npc: 'Merko', say: 'Hail, Merko', reply: '' }, { say: 'What hilt?' }],
+      sayLines: [{ npc: 'Merko', say: 'Hail, Merko', reply: '' }, { say: 'What hilt?' }, { npc: 'Merko', say: 'You can keep it.', gave: 'Give Merko the shirts.', lead: ['Follow him outside.'] }],
       keywords: ['hilt'],
       factionGates: [{ standing: 'Amiable', text: 'Amiable or better' }, { faction: 'Steel Warriors', standing: 'Kindly', text: 'Kindly' }, { faction: 'Merko Guards', standing: 'Ally', text: 'Ally or better', factionFrom: 'npc', factionNpc: 'Merko' }],
       checklist: [[1, 'The Hilt'], [2, 'Obtain 2x Cloth Shirt'], [2, 'Obtain 2x Cloth Shirt'], [2, 'Give the shirts to Merko']],

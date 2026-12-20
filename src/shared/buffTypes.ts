@@ -6,6 +6,7 @@
 // text is UNCHANGED and every name here is still exported from `shared/types` (which
 // re-exports this module), so no importer moved and no import path changed.
 
+import type { SpellObtain } from './spellSource'
 import type { ClassAbbr } from './classCombo'
 
 // ----- Buffs extension (Task #19) -----
@@ -110,6 +111,18 @@ export interface BuffStat {
    * spells over merely-frequent ones). Absent when the spell was never seen live.
    */
   lastSeenMs?: number | null
+  /**
+   * The spell lands only on your pet: the catalog's `Pet` / `Summoned Pet` target (Burnout). Sent
+   * by the engine only when true. The Buffs overlay's missing-buff reminder looks for it on your
+   * pet, never on you (fork PR #37).
+   */
+  petOnly?: true
+  /**
+   * The spell lands on a group or an area (the catalog's `Group`, `Group v1/v2`, `Party` or an AE
+   * target). Sent by the engine only when true. The missing-buff reminder judges it on you and never
+   * remembers where it was cast (`shared/buffCastOn.ts`).
+   */
+  landsOnGroup?: true
 }
 
 /** A currently-active (landed, not yet faded) buff INSTANCE = (spell, target entity). */
@@ -325,6 +338,12 @@ export interface BuffsSnap {
   active: ActiveBuff[]
   stats: Record<string, BuffStat>
   /**
+   * Your live pets, buffs or not (the engine's pet binding, `buffs_entities.rs live_pets`): summoned
+   * before charmed, a broken charm left out. The Buffs overlay's missing reminder draws under them
+   * (owner, 2026-12-17). Absent from a snapshot made before it.
+   */
+  pets?: { name: string; disposition: 'summoned' | 'charmed' }[]
+  /**
    * The observed-message overlay (Task #36). Served apart as `messageOverlay` (buffsMessageOverlay.ts);
    * only a captured segment's `buffs` state carries it.
    */
@@ -402,6 +421,12 @@ export interface SpellEntry {
    * non-song) that have no such row.
    */
   instrumentEnhanced?: string
+  /**
+   * WHERE THE PAGE SAYS TO GET IT (owner, 2026-12-08): its `|where_to_obtain` vendor rows and whether the text
+   * says it drops or comes from a quest (`shared/spellSource.ts spellObtainOf`). Absent when the page says
+   * nothing the parser reads.
+   */
+  obtain?: SpellObtain
   /**
    * THE WIKI BADGES THIS SPELL'S PAGE OUT OF ERA (JOS-393) — DERIVED AT LOAD, never in spells.json.
    *

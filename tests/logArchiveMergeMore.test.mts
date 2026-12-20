@@ -502,7 +502,7 @@ test("progression: the coin column is not cut either, so its cap no longer sets 
 })
 
 test('progression: the guide columns join, kill names remapped into one table; an older fold reads as -1', () => {
-  const older = progression({ killTs: [1, 2], killZone: [-1, -1], killCredit: [0, 0], crawlTs: [5], tokenTs: [5], tokenStep: ['updated'] })
+  const older = progression({ killTs: [1, 2], killZone: [-1, -1], killCredit: [0, 0], crawlTs: [5], tokenTs: [5], tokenStep: ['updated'], raidTs: [6], raidTask: ['Fragment of the Void - Trakanon - Weekly'], raidStep: ['assigned'] })
   const newer = progression({
     killTs: [10, 11, 12],
     killZone: [-1, -1, -1],
@@ -511,7 +511,10 @@ test('progression: the guide columns join, kill names remapped into one table; a
     killExpPct: [2.5, -1, 1],
     killExpFlag: [0, -1, 4],
     killNames: ['a ghoul', 'a skeleton'],
-    crawlTs: [20]
+    crawlTs: [20],
+    raidTs: [21],
+    raidTask: ['Fragment of the Void - Trakanon - Weekly'],
+    raidStep: ['updated']
   })
   const m = mergeProgression(older, newer)
   assert.deepEqual(m?.killName, [-1, -1, 0, 1, 0])
@@ -519,6 +522,7 @@ test('progression: the guide columns join, kill names remapped into one table; a
   assert.deepEqual(m?.killExpFlag, [-1, -1, 0, -1, 4])
   assert.deepEqual(m?.crawlTs, [5, 20])
   assert.deepEqual(m?.tokenStep, ['updated'])
+  assert.deepEqual([m?.raidTs, m?.raidStep], [[6, 21], ['assigned', 'updated']], 'a raid task begun before the cut and done after it')
   const both = mergeProgression(
     progression({ killTs: [1], killZone: [-1], killCredit: [0], killName: [0], killExpPct: [1], killExpFlag: [0], killNames: ['a skeleton'] }),
     newer

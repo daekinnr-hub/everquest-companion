@@ -3,7 +3,9 @@
  * shows beyond the catalog's `QuestEntry`. PURE; the parts are read by the files beside this one:
  *
  *   steps, checklist   questChecklist.ts + questSteps.ts (a `{{CheckboxList}}`), else
- *                      questWalkthrough.ts (bold and numbered instruction lines)
+ *                      questWalkthrough.ts (bold and numbered instruction lines); on a page of
+ *                      several checklisted sections, a section with none by its walkthrough
+ *                      (questSectionSteps.ts)
  *   sayLines, keywords questSay.ts
  *   factionGates, giverLoc, epic, unsolved, prereqQuests, wikiDeleted   questInfo.ts
  *   handIns, mentioned questHandIns.ts
@@ -21,9 +23,10 @@ import { splitHandIns, speechHandIns } from './questHandIns'
 import { giverLoc, headerFactionGates, headerPrereqs, isEpic, isUnsolved, prosePrereqs, wikiDeletedReason } from './questInfo'
 import type { QuestNames } from './questNames'
 import { listedNames } from './questNpcPack'
-import { zoneEntryFor } from '../../src/shared/zones'
+import { zoneDisplayName, zoneEntryFor } from '../../src/shared/zones'
 import { titleKey } from './questPage'
 import { parseSayLines } from './questSay'
+import { withSectionWalkthroughs } from './questSectionSteps'
 import { stepsFromChecklist } from './questSteps'
 import type { StepSeeds } from './questSteps'
 import { summedHandIns } from './questTurnIn'
@@ -66,7 +69,7 @@ function canonStep(s: QuestStep, canon: Canon): QuestStep {
   if (s.receives) out.receives = [...new Set(s.receives.map(canon))]
   if (s.container !== undefined) out.container = canon(s.container)
   // The app's own name for the zone where it knows the page's spelling ("Plane of Air" is its Plane of Sky).
-  if (s.zone !== undefined) out.zone = zoneEntryFor(s.zone)?.name ?? s.zone
+  if (s.zone !== undefined) out.zone = zoneDisplayName(zoneEntryFor(s.zone), s.zone) ?? s.zone
   return out
 }
 
@@ -86,8 +89,10 @@ function readSteps(wikitext: string, seeds: StepSeeds): StepsRead {
   const lines = checklistLines(wikitext)
   if (lines.length > 0) {
     const r = stepsFromChecklist(lines, seeds)
-    const stepsFrom = r.steps.length > 0 ? 'checklist' : undefined
-    return { steps: r.steps, stepsFrom, checklist: r.checklist, checklistText: r.checklistText, prereq: r.prereq, turnIns: r.turnIns, setPage: r.setPage }
+    // a quest section of the page with no checklist of its own is read from its walkthrough (questSectionSteps.ts)
+    const steps = withSectionWalkthroughs(r.steps, lines, wikitext, seeds)
+    const stepsFrom = steps.length > 0 ? 'checklist' : undefined
+    return { steps, stepsFrom, checklist: r.checklist, checklistText: r.checklistText, prereq: r.prereq, turnIns: r.turnIns, setPage: r.setPage }
   }
   const steps = stepsFromWalkthrough(wikitext, seeds)
   return { steps, stepsFrom: steps.length > 0 ? 'walkthrough' : undefined, checklistText: [], prereq: [], turnIns: [] }

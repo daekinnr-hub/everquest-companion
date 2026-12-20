@@ -18,8 +18,9 @@
 // Shared rather than renderer-side because the renderer never filters domain rows itself
 // (`eqc/no-domain-munging`, owner ruling 4); the renderer asks, this answers.
 
+import { zoneKey } from './zones'
 import type { LootEvent } from './types'
-import { inSlice, type SliceRange, type Timeslice } from './timeslice'
+import { inSlice, zoneHalfOf, type SliceRange, type Timeslice } from './timeslice'
 
 /** The instants the ledger's rows span, inclusive at both ends. Null for an empty ledger. */
 export interface LedgerSpan {
@@ -63,7 +64,22 @@ export function sliceCoversLedger(slice: Timeslice, span: LedgerSpan | null): bo
  * The rows the slice admits, in the ledger's own order. THE SAME ARRAY when the slice admits all
  * of them (`sliceCoversLedger`), so a consumer keyed on the ledger's identity keeps its answer.
  */
-export function sliceLedger(history: LootEvent[], slice: Timeslice, span: LedgerSpan | null): LootEvent[] {
+export function sliceLedger(history: LootEvent[], slice: Timeslice, span: LedgerSpan | null): LootEvent[]
+export function sliceLedger(history: readonly LootEvent[], slice: Timeslice, span: LedgerSpan | null): readonly LootEvent[]
+export function sliceLedger(history: readonly LootEvent[], slice: Timeslice, span: LedgerSpan | null): readonly LootEvent[] {
   if (sliceCoversLedger(slice, span)) return history
   return history.filter((e) => inSlice(slice, e.ts, e.zone))
+}
+
+/**
+ * The slice with the Loot tab's Zone box over it: the picked place at EVERY tier replaces the slice's own
+ * zone half, and its time range stays. No pick hands back the slice itself. The caption says both, since
+ * the rate line reads it ("no drops in ___").
+ */
+export function lootZoneSlice(slice: Timeslice, zone: string): Timeslice {
+  if (zone === '') return slice
+  const half = zoneHalfOf({ key: zoneKey(zone), name: zone }, 'allTiers')
+  // A slice that names a zone of its own ("this visit to Befallen") is worded by its time alone.
+  const time = slice.zoneKey === null ? slice.caption : 'the selected time range'
+  return { ...slice, ...half, caption: `${time} in ${half.zoneCaption ?? zone}` }
 }

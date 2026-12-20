@@ -271,7 +271,7 @@ test('formatSegmentText (outgoing) is the meter header + the ranked source table
     text,
     [
       'a deadly black widow +2 · 1:23',
-      'Outgoing damage · 45.2k · 545 dps (act 646 dps) · +1.2k enemy heal',
+      'Outgoing damage · 45.2k · 545 dps (busy 646 dps) · +1.2k enemy heal',
       '',
       '   Source            Total      DPS  Crit  Hit  Resist',
       '1  You               31.2k  375 dps   12%  82%     29%',

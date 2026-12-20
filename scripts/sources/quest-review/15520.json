@@ -4,7 +4,7 @@
     "haiku",
     "sonnet"
   ],
-  "note": "The page's turn-in line is blank ('Turn in  to Josper'); the item is the 'spell half' the Kobold Caster drops, not linked, so Half of a Spell is not on the page. The reader's four steps match the page.",
+  "note": "The page calls the item 'spell half' (unlinked) and its turn-in line 'Turn in  to Josper' has the name blank; the walkthrough steps are in prose.",
   "override": {
     "handIns": [
       {
@@ -65,14 +65,14 @@
             "item": "spell half"
           }
         ],
-        "id": "be07155f",
+        "id": "9ac61da8",
         "kind": "give",
         "npc": "Josper Kenshed",
         "order": 3,
         "receives": [
           "Column of Frost"
         ],
-        "text": "Turn in the spell half to Josper Kenshed",
+        "text": "Give Half of a Spell to Josper Kenshed",
         "zone": "Erudin"
       }
     ]
@@ -164,11 +164,12 @@
     "wikiFix": "Name and link the item in the blank 'Turn in  to Josper' line."
   },
   "reason": "format",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
-    "handIns: hand-in drops Half of a Spell"
+    "handIns: hand-in drops Half of a Spell",
+    "steps: step \"Give Half of a Spell to Josper Kenshed\": gives drops Half of a Spell"
   ],
-  "rulesHash": "b9a235168501",
+  "rulesHash": "5bd65825a7da",
   "validation": {
     "ok": true,
     "unmatched": [],
@@ -178,5 +179,5 @@
     ]
   },
   "verdict": "override",
-  "wikiFix": "Name and link the item in the blank line: 'Turn in [[spell half item]] to Josper and receive Spell: Column of Frost'. Add a Required Faction name."
+  "wikiFix": "Add a Checklist section: Ask [[Josper Kenshed]] 'what special matter'; Ask [[Ilanics Skeleton]] 'Where is the scroll?'; Kill [[A Kobold Caster]] (to receive the spell half); Give the spell half to [[Josper Kenshed]] (to receive [[Column of Frost|Spell: Column of Frost]]). Fill the blank in 'Turn in  to Josper' with a linked item name."
 }

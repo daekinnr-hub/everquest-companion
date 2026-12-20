@@ -24,7 +24,10 @@ import { countTurnIns, settleRefusals } from './turnInCelebration'
 // Relative value imports, per the repo's node-tested-module rule (useProgress.ts says why).
 import { rejectedTurnIns, resolveTurnIns, withoutRejected, type QuestTurnIns, type TurnInInstants } from '../../../../shared/questTurnIns'
 import { itemOverrideInstants, itemOverridesByKey, sanitizeItemOverrides } from '../../../../shared/itemOverrides'
-import { currencyHeld, currencyLedger } from '../../../../shared/currencyLedger'
+import { currencyHeld, currencyLedger, isCurrencyWindowItem, withoutSilentCurrency, type CurrencyLedgerEntry } from '../../../../shared/currencyLedger'
+import { acquiredCountsAfter } from '../../../../shared/outputs/heldExport'
+import type { CraftingSnap } from '../../../../shared/crafting'
+import type { ArrivalColumns } from '../../../../shared/currencyWindow'
 
 const EMPTY_TRADES: TurnInEvent[] = []
 
@@ -56,6 +59,8 @@ export interface HeldItems {
   net: Record<string, number>
   inventoryRows: InventoryRow[]
   lastLootedAt: Record<string, number>
+  /** the currency ledger (Wind Runes; shared/currencyLedger.ts), the one fold the Inventory tab's Currencies read too */
+  currency: Readonly<Record<string, CurrencyLedgerEntry>>
 }
 
 // ONE ANSWER PER WINDOW (efficiency review 2026-12-03, #5): the folds below and the turn-in ledger's
@@ -64,16 +69,31 @@ export interface HeldItems {
 // module-scope slots now (lib/kept.ts), keyed on exactly the old dependency lists: the inputs are
 // the window's shared snapshots (the loot module, the held progress, the one count source), so the
 // first reader of a push computes and every other reader takes the same objects.
+const NO_COUNTS: Record<string, number> = {}
+
+/** Two count maps summed; the first as it is when the second is empty (so a kept slot downstream still hits). */
+function addCounts(a: Record<string, number>, b: Record<string, number>): Record<string, number> {
+  const keys = Object.keys(b)
+  if (keys.length === 0) return a
+  const out = { ...a }
+  for (const k of keys) out[k] = (out[k] ?? 0) + (b[k] ?? 0)
+  return out
+}
+
 const HELD = {
   logCounts: { last: null } as Kept<Record<string, number>>,
   logOnly: { last: null } as Kept<LogOnlyCounts | undefined>,
   lootNames: { last: null } as Kept<Record<string, string>>,
   lastLootedAt: { last: null } as Kept<Record<string, number>>,
   sinceRebaseline: { last: null } as Kept<Record<string, number>>,
+  acquiredSince: { last: null } as Kept<Record<string, number>>,
+  sinceAll: { last: null } as Kept<Record<string, number>>,
   sinceOverride: { last: null } as Kept<Record<string, number>>,
   destroyedSinceDump: { last: null } as Kept<Record<string, number>>,
   destroyedSinceOverride: { last: null } as Kept<Record<string, number>>,
-  currency: { last: null } as Kept<Record<string, number>>,
+  currency: { last: null } as Kept<Record<string, CurrencyLedgerEntry>>,
+  currencyHeld: { last: null } as Kept<Record<string, number>>,
+  counted: { last: null } as Kept<LootEvent[]>,
   reconcile: { last: null } as Kept<ReturnType<typeof reconcile>>
 }
 
@@ -123,8 +143,15 @@ export function heldItemsOf(x: {
   overrides: ItemCountOverride[]
   /** every completed trade the log shows, for the `handins` count (fork issue #2) */
   trades: readonly TurnInEvent[]
+  /** the crafting module and progression's arrival columns: what reached the bags with no loot line, counted after
+   *  the export under `inventory` (tracking between exports, owner 2026-12-06). Absent: loot alone. */
+  acquired?: { crafting: CraftingSnap | null | undefined; arrivals: ArrivalColumns | null | undefined }
 }): HeldItems {
-  const { lootHistory, progress, countSource, turnIns, detectedTurnIns, overrides, trades } = x
+  const { progress, countSource, turnIns, detectedTurnIns, overrides, trades } = x
+  // NO HELD COUNT READS A SILENTLY SPENT CURRENCY'S LOOT (owner, 2026-12-06): motes and fragments go into spell and
+  // gear upgrades without a log line, so their loot rows are dropped here for every count source and they read the
+  // export (which never holds them) or a screen read. The drop recency below still sees every row.
+  const lootHistory = kept(HELD.counted, [x.lootHistory], () => withoutSilentCurrency(x.lootHistory))
   const logCounts = kept(HELD.logCounts, [lootHistory], () => computeHeldCounts(lootHistory))
   const logOnly = kept(HELD.logOnly, [countSource, lootHistory, trades], () =>
     countSource === 'handins' ? computeLogOnlyCounts(lootHistory, trades) : undefined
@@ -132,7 +159,7 @@ export function heldItemsOf(x: {
   const lootNames = kept(HELD.lootNames, [lootHistory], () => deriveLootNames(lootHistory))
   // Per-item drop recency, same counting key as the held counts — the whole plumbing the
   // "most recent drop" sort needs, folded from the loot history that is already here.
-  const lastLootedAt = kept(HELD.lastLootedAt, [lootHistory], () => computeLastLootedAt(lootHistory))
+  const lastLootedAt = kept(HELD.lastLootedAt, [x.lootHistory], () => computeLastLootedAt(x.lootHistory))
   // THE TWO FORWARD WINDOWS (JOS-186). Each is the same loot fold over fewer rows: what has
   // dropped since the dump was generated, and what has dropped since each hand statement was made.
   //
@@ -149,9 +176,18 @@ export function heldItemsOf(x: {
   const rebaselineAt = rebaselineInstant(progress?.inventorySource)
   // `inventory` too, for its currency-tab rows only (reconcile.ts `witnessesFor`, 2026-12-06)
   const readsDumpForward = countSource === 'rebaseline' || countSource === 'both' || countSource === 'inventory'
-  const lootSinceRebaseline = kept(HELD.sinceRebaseline, [lootHistory, readsDumpForward, rebaselineAt], () =>
+  const lootSince = kept(HELD.sinceRebaseline, [lootHistory, readsDumpForward, rebaselineAt], () =>
     readsDumpForward && rebaselineAt !== null ? computeHeldCountsAfter(lootHistory, rebaselineAt) : {}
   )
+  // TRACKING BETWEEN EXPORTS (owner, 2026-12-06: "it should attempt to track from inventory export to next one"): under
+  // `inventory` what arrived with no loot line after the export (given, placed, parcel, bought, made) adds too.
+  const crafting = x.acquired?.crafting
+  const arrivals = x.acquired?.arrivals
+  // kept on the arrival COLUMNS, not the snapshot: a clock tick copies the snapshot but not its columns
+  const acquiredSince = kept(HELD.acquiredSince, [countSource, crafting, arrivals?.gotTs, arrivals?.gotItem, arrivals?.gotCount, rebaselineAt], () =>
+    countSource === 'inventory' ? acquiredCountsAfter({ snap: crafting, arrivals, at: rebaselineAt, key: itemCountKey, skip: isCurrencyWindowItem }) : NO_COUNTS
+  )
+  const lootSinceRebaseline = kept(HELD.sinceAll, [lootSince, acquiredSince], () => addCounts(lootSince, acquiredSince))
   const lootSinceOverride = kept(HELD.sinceOverride, [lootHistory, overrides], () =>
     computeHeldCountsAfterPerKey(lootHistory, itemOverrideInstants(overrides))
   )
@@ -166,9 +202,12 @@ export function heldItemsOf(x: {
     computeDestroyedAfterPerKey(lootHistory, itemOverrideInstants(overrides))
   )
   // THE CURRENCY LEDGER (owner, 2026-12-06: "LEDGER counted (INCOMING vs OUTGOING)"): loot in, completed trades and
-  // destroys out, the mote condenser's silent return in. Read by the reconcile under `inventory` for the items no
-  // export holds, so the Sky tab, the Quests tab and the Loot ledger show its one number.
-  const currencyHeldNow = kept(HELD.currency, [lootHistory, trades], () => currencyHeld(currencyLedger(lootHistory, trades, itemCountKey)))
+  // destroys out (Wind Runes; never motes or fragments, shared/currencyLedger.ts). Read by the reconcile under `inventory` for the items no
+  // export holds, so the Sky tab, the Quests tab and the Loot ledger show its one number. It reads EVERY loot row: a
+  // mote's or fragment's comes back as a `silent` entry with what came in only (the Currencies table's "Total acquired"),
+  // which `currencyHeld` and every held count skip.
+  const currency = kept(HELD.currency, [x.lootHistory, trades], () => currencyLedger(x.lootHistory, trades, itemCountKey))
+  const currencyHeldNow = kept(HELD.currencyHeld, [currency], () => currencyHeld(currency))
   // Reconcile held items (log + inventory), subtracting anything consumed by quests that have
   // been turned in, and letting a hand statement answer for the items it speaks about.
   const { net, rows: inventoryRows } = kept(
@@ -209,7 +248,7 @@ export function heldItemsOf(x: {
         currencyHeld: currencyHeldNow
       })
   )
-  return { net, inventoryRows, lastLootedAt }
+  return { net, inventoryRows, lastLootedAt, currency }
 }
 
 /** The ledger's derivations, without the effects: what `useTurnInLedger` and the Quests evidence read. */
@@ -252,7 +291,12 @@ export function turnInLedgerOf(progress: ProgressState | null, turnInsRaw: TurnI
   // user took back (upstream issue #72): a rejected detection is absent here, so it neither
   // counts, nor windows the dump, nor charges the items it never spent — the log's own share
   // (`logCounts`, the reconcile window) reads this list and needs no second filter.
-  const rejected = kept(LEDGER.rejected, [progress], () => rejectedTurnIns(progress))
+  //
+  // KEYED ON THE FIELDS READ, NOT THE PROGRESS OBJECT (2026-12-12): the always-mounted turn-in watch reads the
+  // progress main keeps and everyone else the copy with the collection book in it (ownedProgress.ts). Keyed on
+  // the object, the two took turns at these slots, and each visit to the World map reconciled the held counts and
+  // built the Quests evidence twice for the same turn-ins.
+  const rejected = kept(LEDGER.rejected, [progress?.rejectedTurnIns], () => rejectedTurnIns(progress))
   // Every reader below takes the trades with each refusal on the item it really handed back.
   const trades = kept(LEDGER.trades, [turnInsRaw], () => settleRefusals(turnInsRaw ?? EMPTY_TRADES, posky.quests))
   // The match itself is keyed on the trades ALONE: `rejected` is rebuilt on every progress push (each
@@ -263,7 +307,7 @@ export function turnInLedgerOf(progress: ProgressState | null, turnInsRaw: TurnI
   // The log's turn-ins merged with the persisted ones, as the all-time count the rest of the tab
   // reads. No since-the-dump count any more (JOS-141): consumption is windowed by SOURCE rather
   // than by instant now, and reconcile.ts argues why.
-  const turnIns = kept(LEDGER.turnIns, [progress, detected], () => resolveTurnIns(progress, detected))
+  const turnIns = kept(LEDGER.turnIns, [progress?.questTurnIns, progress?.completedQuests, progress?.rejectedTurnIns, detected], () => resolveTurnIns(progress, detected))
   // The log's share of each count, for the "can this be undone" question (see UseProgress).
   const logCounts = kept(LEDGER.logCounts, [detected], () => {
     const out: Record<string, number> = {}

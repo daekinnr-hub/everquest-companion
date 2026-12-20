@@ -116,6 +116,13 @@ export function labelKind(display: string): LabelKind {
   return 'generic'
 }
 
+/** The zone-line labels alone ("to East Commonlands"): what a map too small for every label still names. */
+export function connectionPoints(points: readonly MapPoint[]): MapPoint[] {
+  const out: MapPoint[] = []
+  for (const p of points) if (labelKind(p.display) === 'connection') out.push(p)
+  return out
+}
+
 /**
  * The placement rank — Mapbox's `symbol-sort-key`, lower first.
  *

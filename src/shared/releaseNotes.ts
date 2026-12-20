@@ -30,7 +30,8 @@
 // Shipping), so `app.getVersion()` reads 0.1.0 on every dev run. Stamping that would make every
 // release look new on every launch in dev, and comparing against it would blank the whole
 // feature there. The newest entry in this list IS the running version in every published build
-// (the release job refuses a tag with no entry — scripts/check-release-notes.mjs), so reading it
+// (the original's release job refused a tag with no entry — scripts/check-release-notes.mjs; the
+// fork's release workflow does not run it), so reading it
 // from the data is both honest and testable from a checkout.
 //
 // VOICE: player-centric and plain. What YOU can now do, or what stopped being wrong. Not wave
@@ -1953,7 +1954,7 @@ export function latestReleaseVersion(notes: readonly ReleaseNote[] = RELEASE_NOT
 }
 
 /** Does `version` (a tag name is fine — the leading `v` and any prerelease tail are ignored)
- *  have an entry? The release job's gate; see scripts/check-release-notes.mjs. */
+ *  have an entry? The original release job's gate; see scripts/check-release-notes.mjs. */
 export function hasReleaseNote(
   version: string,
   notes: readonly ReleaseNote[] = RELEASE_NOTES
@@ -2039,7 +2040,8 @@ const KINDS: readonly string[] = ['new', 'fixed', 'changed']
  * Everything wrong with a notes list, as sentences — [] means it is sound.
  *
  * A function rather than a test body because it has TWO callers that must agree: the unit suite
- * (tests/releaseNotes.test.mts) and the release job's gate (scripts/check-release-notes.mjs).
+ * (tests/releaseNotes.test.mts) and the original release job's gate (scripts/check-release-notes.mjs,
+ * which no fork workflow runs).
  * A tag that ships is a tag whose notes passed the same check the suite runs.
  */
 export function releaseNotesProblems(notes: readonly ReleaseNote[] = RELEASE_NOTES): string[] {

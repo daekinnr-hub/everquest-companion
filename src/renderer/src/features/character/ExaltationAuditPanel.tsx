@@ -1,9 +1,9 @@
 // character/ExaltationAuditPanel.tsx - the cleanup advisor's panel (fork asks, kaltinril
 // 2026-09-09, revised the same night: terse and actionable). Four short lists, each a verb:
 //
-//   SWAP  - a socketed gem with a strictly better LOOSE copy of the same effect family, usable
+//   SWAP  - a socketed exaltation with a strictly better LOOSE copy of the same effect family, usable
 //           by the current loadout. These are also the RED cards on the grid.
-//   FILL  - an open empty socket and the best remaining loose gem that fits it.
+//   FILL  - an open empty socket and the best remaining loose exaltation that fits it.
 //   SCRAP - a loose lower tier whose better copy is also owned; safe to feed to a merge.
 //   COPIES - duplicates, counted and never commanded (a spare may be for a second item).
 //
@@ -18,8 +18,10 @@
 // notes, and the lists above sit behind Details, every line kept (rule 19).
 
 import { useState, type JSX } from 'react'
-import { Button, Collapse, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Button, Collapse, Paper, Stack, Typography } from '@mui/material'
 import { ownershipKey } from '@shared/planner/ownership'
+import { ViewToggle, type ViewChoiceOption } from '../../components/ViewToggle'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import type { DuplicateFinding, ExaltationAudit } from './exaltationAudit'
 import type { Recommendations } from './socketRecommend'
@@ -27,54 +29,70 @@ import type { BoardPlan } from './socketOptimize'
 import type { BoardDiff } from './socketDiff'
 import type { ExaltView } from './exaltPrefs'
 import { GameCommand } from '../../lib/GameCommand'
+import { effectSays, WantedSection, type EffectSays, type WantedProps } from './ExaltPlanSteps'
 
 /** An item name that opens the same hover card every other item name in the app opens. */
 function Name({ children }: { children: string }): JSX.Element {
   return (
     <KnownItemTooltip name={children}>
       <Typography component="span" variant="body2" sx={{ textDecoration: 'underline dotted', textUnderlineOffset: 2 }}>
+        <ItemIcon name={children} size={16} inline hold={false} sx={{ mr: 0.5 }} />
         {children}
       </Typography>
     </KnownItemTooltip>
   )
 }
 
-/** One list under one verb - nothing at all when the list is empty. */
-function Section({ title, lines }: { title: string; lines: JSX.Element[] }): JSX.Element | null {
+/** One list under one verb - nothing at all when the list is empty. A real list (2026-12-17, a
+ *  player: the panel read as wrapped prose): one bullet per line, the count in the heading. */
+function Section({ title, lines, testId }: { title: string; lines: JSX.Element[]; testId?: string }): JSX.Element | null {
   if (lines.length === 0) return null
   return (
-    <>
+    <Box data-testid={testId} sx={{ minWidth: 0 }}>
       <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-        {title}
+        {`${title} (${String(lines.length)})`}
       </Typography>
-      {lines}
-    </>
+      <Box component="ul" sx={{ m: 0, pl: 2.5, '& > li': { mb: 0.25 } }}>
+        {lines.map((l, i) => (
+          <li key={l.key ?? i}>{l}</li>
+        ))}
+      </Box>
+    </Box>
   )
 }
 
-function swapLines(recs: Recommendations): JSX.Element[] {
+/** Sections side by side where the panel is wide, one under another where it is not. */
+const SECTION_GRID = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))',
+  columnGap: 3,
+  rowGap: 1,
+  alignItems: 'start'
+} as const
+
+function swapLines(recs: Recommendations, say: EffectSays): JSX.Element[] {
   return recs.swaps.map((s, i) => (
     <Typography key={`s${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-swap">
       {`${s.cellLabel} ${s.type}: `}
       <Name>{s.fromName}</Name>
-      {` (${s.fromEffect}) → `}
+      {` (${say(s.fromEffect)}) → `}
       <Name>{s.toName}</Name>
-      {` (${s.toEffect}), copy in ${s.toWhere}`}
+      {` (${say(s.toEffect)}), copy in ${s.toWhere}`}
     </Typography>
   ))
 }
 
-function fillLines(recs: Recommendations): JSX.Element[] {
+function fillLines(recs: Recommendations, say: EffectSays): JSX.Element[] {
   return recs.fills.map((f, i) => (
     <Typography key={`f${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-fill">
       {`${f.cellLabel} ${f.type} is empty: socket `}
-      <Name>{f.gemName}</Name>
-      {` (${f.effect}) from ${f.where}`}
+      <Name>{f.exaltationName}</Name>
+      {` (${say(f.effect)}) from ${f.where}`}
     </Typography>
   ))
 }
 
-function redundantLines(recs: Recommendations): JSX.Element[] {
+function redundantLines(recs: Recommendations, say: EffectSays): JSX.Element[] {
   return recs.redundant.map((r, i) => (
     <Typography key={`r${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-redundant">
       {r.noBenefit !== undefined
@@ -86,7 +104,7 @@ function redundantLines(recs: Recommendations): JSX.Element[] {
         <>
           {` → socket `}
           <Name>{r.replaceWith.name}</Name>
-          {` (${r.replaceWith.effect}) from ${r.replaceWith.where}`}
+          {` (${say(r.replaceWith.effect)}) from ${r.replaceWith.where}`}
         </>
       )}
     </Typography>
@@ -94,7 +112,7 @@ function redundantLines(recs: Recommendations): JSX.Element[] {
 }
 
 /**
- * EVERY GEM THIS PANEL IS, SOMEWHERE ELSE IN ITSELF, TELLING YOU TO SOCKET.
+ * EVERY EXALTATION THIS PANEL IS, SOMEWHERE ELSE IN ITSELF, TELLING YOU TO SOCKET.
  *
  * The panel runs two independent engines - `socketRecommend` writes the board lists, `exaltationAudit`
  * writes the passive findings - and neither has ever read the other. A tester caught what that costs
@@ -108,55 +126,68 @@ function redundantLines(recs: Recommendations): JSX.Element[] {
  * seat, so the lesser one really is the best you can socket - a Scrap heading over it contradicts
  * the instruction above it. So the word SCRAP is withheld from anything the panel is spending.
  *
- * Keyed through `ownershipKey`, because the two engines name gems from different sides: the audit
+ * Keyed through `ownershipKey`, because the two engines name exaltations from different sides: the audit
  * from the dump's own spelling, the recommender from the corpus row.
  */
 function inUse(recs: Recommendations, plan: BoardPlan | null): Set<string> {
   const out = new Set<string>()
-  for (const f of recs.fills) out.add(ownershipKey(f.gemName))
+  for (const f of recs.fills) out.add(ownershipKey(f.exaltationName))
   for (const w of recs.swaps) out.add(ownershipKey(w.toName))
   for (const r of recs.redundant) {
     if (r.replaceWith !== undefined) out.add(ownershipKey(r.replaceWith.name))
   }
-  for (const m of plan?.moves ?? []) out.add(ownershipKey(m.gemName))
+  for (const m of plan?.moves ?? []) out.add(ownershipKey(m.exaltationName))
   return out
 }
 
 /** Loose lower tiers only - the socketed ones are the SWAP list's and the red cards' job. */
-function scrapLines(audit: ExaltationAudit, spending: ReadonlySet<string>): JSX.Element[] {
+function scrapLines(audit: ExaltationAudit, spending: ReadonlySet<string>, say: EffectSays): JSX.Element[] {
   return audit.superseded
     .filter((f) => !f.socketed && !spending.has(ownershipKey(f.name)))
     .map((f, i) => (
       <Typography key={`x${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-scrap">
         <Name>{f.name}</Name>
-        {` (${f.effect}) in ${f.wheres.join(', ')} - outclassed by `}
+        {` (${say(f.effect)}) in ${f.wheres.join(', ')} - outclassed by `}
         <Name>{f.betterName}</Name>
-        {` (${f.betterEffect})`}
+        {` (${say(f.betterEffect)})`}
+      </Typography>
+    ))
+}
+
+/** Families benched only by ones the player wants: their list decided it, nothing left to judge. */
+function settledLines(plan: BoardPlan, say: EffectSays): JSX.Element[] {
+  return plan.contested
+    .filter((c) => !c.noSeat && c.settled)
+    .map((c, i) => (
+      <Typography key={`w${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-plan-settled">
+        {'Benched: '}
+        <Name>{c.exaltationName}</Name>
+        {` (${say(c.effect)}) - ${c.options.map((o) => `${o.cellLabel} holds ${o.heldBy}`).join('; ')}, which you want.`}
       </Typography>
     ))
 }
 
 /** The trade-offs only a player can judge: a family benched because its seats hold others. */
-function benchedLines(plan: BoardPlan): JSX.Element[] {
+function benchedLines(plan: BoardPlan, say: EffectSays): JSX.Element[] {
   return plan.contested
-    .filter((c) => !c.noSeat)
+    .filter((c) => !c.noSeat && !c.settled)
     .map((c, i) => (
       <Typography key={`c${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-plan-contested">
         {'Benched: '}
-        <Name>{c.gemName}</Name>
-        {` (${c.effect}) - ${c.options.map((o) => `${o.cellLabel} holds ${o.heldBy}`).join('; ')}. Your call.`}
+        <Name>{c.exaltationName}</Name>
+        {` (${say(c.effect)}) - ${c.options.map((o) => `${o.cellLabel} holds ${o.heldBy}`).join('; ')}. Your call.`}
       </Typography>
     ))
 }
 
-/** Gems with no legal socket on what you wear - a fact for Details, nothing to act on. */
-function noSeatLines(plan: BoardPlan): JSX.Element[] {
+/** Exaltations with no legal socket on what you wear - a fact for Details, nothing to act on. */
+function noSeatLines(plan: BoardPlan, say: EffectSays): JSX.Element[] {
   return plan.contested
     .filter((c) => c.noSeat)
     .map((c, i) => (
       <Typography key={`n${String(i)}`} variant="body2" sx={{ color: 'text.secondary' }} data-testid="exaltation-plan-noseat">
-        {`${c.effect} (`}
-        <Name>{c.gemName}</Name>
+        {`${say(c.effect)} (`}
+        <Name>{c.exaltationName}</Name>
         {') has no legal socket on what you wear'}
       </Typography>
     ))
@@ -170,27 +201,10 @@ function summaryOf(diff: BoardDiff | null, view: ExaltView): string {
   return `Best layout: ${String(n)} socket${n === 1 ? '' : 's'} to change. Switch to Recommended to see them.`
 }
 
-/** Current / Recommended, as one switch; drawn only while the plan changes something. */
-function ViewToggle({ view, onView }: { view: ExaltView; onView: (v: ExaltView) => void }): JSX.Element {
-  return (
-    <ToggleButtonGroup
-      size="small"
-      exclusive
-      value={view}
-      onChange={(_e, v: ExaltView | null) => {
-        if (v !== null) onView(v)
-      }}
-      sx={{ '& .MuiToggleButton-root': { py: 0.1, px: 1, fontSize: 11, textTransform: 'none' } }}
-    >
-      <ToggleButton value="current" data-testid="exalt-view-current">
-        Current
-      </ToggleButton>
-      <ToggleButton value="recommended" data-testid="exalt-view-recommended">
-        Recommended
-      </ToggleButton>
-    </ToggleButtonGroup>
-  )
-}
+const VIEWS: readonly ViewChoiceOption<ExaltView>[] = [
+  { value: 'current', label: 'Current', testId: 'exalt-view-current' },
+  { value: 'recommended', label: 'Recommended', testId: 'exalt-view-recommended' }
+]
 
 function copyLine(f: DuplicateFinding): JSX.Element {
   return (
@@ -211,13 +225,13 @@ interface DetailLists {
   copies: JSX.Element[]
 }
 
-function detailLists(recs: Recommendations, audit: ExaltationAudit, plan: BoardPlan | null): DetailLists {
+function detailLists(recs: Recommendations, audit: ExaltationAudit, plan: BoardPlan | null, say: EffectSays): DetailLists {
   return {
-    swaps: swapLines(recs),
-    redundant: redundantLines(recs),
-    fills: fillLines(recs),
-    noSeat: plan === null ? [] : noSeatLines(plan),
-    scrap: scrapLines(audit, inUse(recs, plan)),
+    swaps: swapLines(recs, say),
+    redundant: redundantLines(recs, say),
+    fills: fillLines(recs, say),
+    noSeat: plan === null ? [] : noSeatLines(plan, say),
+    scrap: scrapLines(audit, inUse(recs, plan), say),
     copies: audit.duplicates.map(copyLine)
   }
 }
@@ -241,12 +255,14 @@ function Details({ lists }: { lists: DetailLists }): JSX.Element | null {
       </Button>
       <Collapse in={open} unmountOnExit>
         <Stack spacing={0.5}>
-          <Section title="Swap (the red cards)" lines={lists.swaps} />
-          <Section title="Dead sockets (it does not stack, or helps no class you play)" lines={lists.redundant} />
-          <Section title="Fill an empty socket" lines={lists.fills} />
-          <Section title="No socket fits" lines={lists.noSeat} />
-          <Section title="Scrap candidates" lines={lists.scrap} />
-          <Section title="Copies" lines={lists.copies} />
+          <Box sx={SECTION_GRID} data-testid="exaltation-details">
+            <Section title="Swap (the red cards)" lines={lists.swaps} />
+            <Section title="Dead sockets (it does not stack, or helps no class you play)" lines={lists.redundant} />
+            <Section title="Fill an empty socket" lines={lists.fills} />
+            <Section title="No socket fits" lines={lists.noSeat} />
+            <Section title="Scrap candidates" lines={lists.scrap} />
+            <Section title="Copies" lines={lists.copies} />
+          </Box>
           <Typography variant="caption" sx={{ color: 'text.disabled' }}>
             Assumes same-name effects do not stack (only the highest applies), except a proc, which
             counts per weapon: one in each hand both fire. Upgrades compare within one effect family
@@ -269,6 +285,10 @@ export interface ExaltationAuditProps {
   view: ExaltView
   onView: (v: ExaltView) => void
   lockedCount: number
+  /** what an effect does, by name (`useSocketAdvice.doesOf`) */
+  doesOf: (effect: string) => string | undefined
+  /** the wanted focus families: the picker's options, the player's list, and the plan's steps */
+  wanted: WantedProps
 }
 
 export default function ExaltationAuditPanel({
@@ -279,24 +299,31 @@ export default function ExaltationAuditPanel({
   deity,
   view,
   onView,
-  lockedCount
+  lockedCount,
+  doesOf,
+  wanted
 }: ExaltationAuditProps): JSX.Element | null {
   if (recs === null || audit === null) return null
-  const benched = plan === null ? [] : benchedLines(plan)
-  const lists = detailLists(recs, audit, plan)
+  const say = effectSays(doesOf)
+  const benched = plan === null ? [] : benchedLines(plan, say)
+  const settled = plan === null ? [] : settledLines(plan, say)
+  const lists = detailLists(recs, audit, plan, say)
   const changes = diff?.bySeat.size ?? 0
-  if (changes + benched.length + countOf(lists) + lockedCount === 0) return null
+  // Always drawn once the sheet and corpus are read (2026-12-17): the wanted picker lives here, so a
+  // tidy board still shows it beside the one line that says the board is tidy.
   return (
     <Paper variant="outlined" data-testid="exaltation-audit" sx={{ p: 1.5 }}>
       <Stack spacing={0.5}>
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }} spacing={1}>
           <Typography variant="subtitle2">Exaltation cleanup</Typography>
-          {changes > 0 && <ViewToggle view={view} onView={onView} />}
+          {changes > 0 && <ViewToggle label="Which layout" value={view} options={VIEWS} onChange={onView} />}
         </Stack>
         <Typography variant="body2" data-testid="exaltation-plan-summary">
           {summaryOf(diff, view)}
         </Typography>
-        {benched}
+        <WantedSection wanted={wanted} say={say} />
+        <Section title="Benched - your call" lines={benched} testId="exaltation-benched" />
+        <Section title="Benched for what you want" lines={settled} testId="exaltation-settled" />
         {lockedCount > 0 && (
           <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="exaltation-locked-count">
             {`${String(lockedCount)} locked - the layout works around ${lockedCount === 1 ? 'it' : 'them'}.`}
@@ -310,7 +337,7 @@ export default function ExaltationAuditPanel({
         {deity === null && (
           <Typography variant="caption" sx={{ color: 'text.disabled' }} data-testid="exaltation-deity-unknown">
             Deity is not checked yet: type <GameCommand cmd="/outputfile achievements" /> in game and this list will stop
-            offering gems your deity cannot use.
+            offering exaltations your deity cannot use.
           </Typography>
         )}
       </Stack>

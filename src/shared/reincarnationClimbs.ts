@@ -15,7 +15,7 @@
 //      against it, and a reincarnation made a minute ago must show.
 //
 // WHERE A CLIMB ENDS: the first ding at the level cap OF THAT DING'S DAY after it (50, then 55 from
-// Rulers of Kunark, 2026-12-08 local midnight: `statCaps.maxCharacterLevel`). The ding's own time, not
+// Rulers of Kunark, 2026-12-08 14:00 UTC: `statCaps.levelCapOn`). The ding's own time, not
 // today's, so a climb finished at 50 in November stays finished after the cap moves (Kunark plan
 // item 6). Not a rising run: a loadout swap can drop the level mid-climb (the owner's first climb
 // dings 44, 42, 43, 45, 44, 45).
@@ -26,7 +26,7 @@
 
 import type { AASpendEvent, LevelEvent } from './types'
 import type { ProgressionSnap } from './progressionTypes'
-import { maxCharacterLevel } from './planner/statCaps'
+import { levelCapOn } from './planner/statCaps'
 import { rangeStats, wallMs } from './progressionStats'
 import { TAIL_MS } from './timeslice'
 
@@ -128,7 +128,7 @@ function advancing(groups: readonly Group[]): Group[] {
 
 /** The level cap on the day of `ts` (local, as the log's own stamps are). */
 function capAt(ts: number): number {
-  return maxCharacterLevel(new Date(ts))
+  return levelCapOn(ts)
 }
 
 /** The dings after `ts` and before `until`, cut at the first one at its day's cap, which they include. */

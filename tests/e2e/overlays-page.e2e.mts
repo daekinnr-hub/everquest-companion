@@ -6,7 +6,8 @@
  * proves what only the real app can: the nav row opens the page, the page's on/off row opens and
  * closes a real overlay window and reads main's push back, the Preferences cards it embeds mount
  * behind the hydration gate, its link lands on Preferences → Combat, the rows sit indented under
- * their headers in a real layout, and the title bar's menu still carries its rows and actions.
+ * their headers in a real layout, the title bar's menu still carries its rows and actions, and a star, Favorites
+ * only and a folding header work in both (2026-12-17).
  *
  * Run: `npm run test:e2e -- overlays-page` (or node --import tsx this file).
  */
@@ -72,6 +73,35 @@ async function stepTitleMenu(page: Page): Promise<void> {
   await settle(() => countOf(page, '[data-testid="overlay-menu-xp"]'), (n) => n === 0, { timeoutMs: 10_000 })
 }
 
+/**
+ * STARS, FAVORITES ONLY AND FOLDS (owner, 2026-12-17: "collapsable headers now for this drop down overlay thing ...
+ * favorite an overlay and a option to only show favoriates"; "that same functionality needs to extend to this page").
+ * One star list for both; Favorites only and the folds are each place's own.
+ */
+async function stepFavorites(page: Page): Promise<void> {
+  const pressed = (sel: string): Promise<string | null> => page.getAttribute(sel, 'aria-pressed').catch(() => null)
+  await page.click('[data-testid="overlays-page-list-star-xp"]')
+  check('a star on the page is pressed', (await settle(() => pressed('[data-testid="overlays-page-list-star-xp"]'), (v) => v === 'true', { timeoutMs: 5_000 })) === 'true')
+  await page.click('[aria-label="Floating DPS overlays"]')
+  await settle(() => countOf(page, '[data-testid="overlay-menu-xp"]'), (n) => n === 1, { timeoutMs: 10_000 })
+  check('…and the same overlay is starred in the menu', (await pressed('[data-testid="overlay-menu-star-xp"]')) === 'true')
+  await page.click('[data-testid="overlay-menu-favorites-only"]')
+  const only = await settle(() => countOf(page, '[data-testid="overlay-menu-fight"]'), (n) => n === 0, { timeoutMs: 5_000 })
+  check('Favorites only in the menu lists the star and leaves the rest out', only === 0 && (await countOf(page, '[data-testid="overlay-menu-xp"]')) === 1)
+  check('…and says how many it leaves out', (await countOf(page, '[data-testid="overlay-menu-hidden"]')) === 1)
+  await page.click('[data-testid="overlay-menu-favorites-only"]')
+  await page.keyboard.press('Escape')
+  await settle(() => countOf(page, '[data-testid="overlay-menu-xp"]'), (n) => n === 0, { timeoutMs: 10_000 })
+  check("the page keeps its own Favorites only: every row still listed", (await countOf(page, '[data-testid="overlays-page-list-fight"]')) === 1)
+  await page.click('[data-testid="overlays-page-list-group-combat"]')
+  const folded = await settle(() => countOf(page, '[data-testid="overlays-page-list-fight"]'), (n) => n === 0, { timeoutMs: 5_000 })
+  check('a header folds its rows away', folded === 0 && (await page.getAttribute('[data-testid="overlays-page-list-group-combat"]', 'aria-expanded')) === 'false')
+  check('…and still says how many of them are on', /of 5 on|none on/.test(await page.innerText('[data-testid="overlays-page-list-group-combat-on"]')))
+  await page.click('[data-testid="overlays-page-list-group-combat"]')
+  check('pressed again it opens', (await settle(() => countOf(page, '[data-testid="overlays-page-list-fight"]'), (n) => n === 1, { timeoutMs: 5_000 })) === 1)
+  await page.click('[data-testid="overlays-page-list-star-xp"]')
+}
+
 async function stepCombatLink(page: Page): Promise<void> {
   await page.click('[data-testid="overlays-page-open-combat"]')
   const landed = await settle(() => countOf(page, '[data-testid="prefs-section-combat"]'), (n) => n === 1, { timeoutMs: 10_000 })
@@ -92,6 +122,7 @@ async function main(): Promise<void> {
     await stepIndent(page)
     await stepToggle(page, app)
     await stepTitleMenu(page)
+    await stepFavorites(page)
     await stepCombatLink(page)
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
   } catch (err) {

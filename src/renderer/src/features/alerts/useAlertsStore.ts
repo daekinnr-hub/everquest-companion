@@ -35,6 +35,8 @@ export interface AlertsStore {
   alerts: AlertDef[]
   prefs: AlertPrefs
   sortedPacks: SoundPack[]
+  /** the first pack list has arrived (an empty list before it is not "no packs installed") */
+  packsLoaded: boolean
   /**
    * THE USER'S DEFAULT SOUND PACK (JOS-273), or undefined when they have expressed no preference
    * and the shipped pack is therefore what everything means. It is the id whether or not that pack
@@ -73,6 +75,7 @@ export function useAlertsStore(): AlertsStore {
   const [alerts, setAlerts] = useState<AlertDef[]>([])
   const [prefs, setPrefs] = useState<AlertPrefs>({ globalVolume: 0.7, muted: false })
   const [packs, setPacks] = useState<SoundPack[]>([])
+  const [packsLoaded, setPacksLoaded] = useState(false)
   const [packPrefs, setPackPrefs] = useState<SoundPackPrefs>({})
 
   // Live recent-fires history from the alerts module (single source of truth).
@@ -104,6 +107,7 @@ export function useAlertsStore(): AlertsStore {
     setAlerts(a)
     setPrefs(p)
     setPacks(ps)
+    setPacksLoaded(true)
     setPackPrefs(sp)
   }, [])
 
@@ -185,6 +189,7 @@ export function useAlertsStore(): AlertsStore {
     alerts,
     prefs,
     sortedPacks,
+    packsLoaded,
     defaultPackId: packPrefs.defaultPackId,
     setDefaultPack,
     history,

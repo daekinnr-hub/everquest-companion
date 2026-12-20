@@ -177,14 +177,13 @@
     "wikiFix": "Add the blood ink request as its own step with its turn-in and receipt lines, or say it is not part of this quest."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
+  "reviewedAt": "2026-12-12",
   "rulesHash": "7ac95608bd98",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": [
-      "item \"Illweed\": not in our data",
-      "zone \"Cabilis\": not in our data"
+      "item \"Illweed\": not in our data"
     ]
   },
   "verdict": "override",

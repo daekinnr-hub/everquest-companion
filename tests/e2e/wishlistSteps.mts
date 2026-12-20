@@ -15,6 +15,7 @@
 
 import type { Page } from 'playwright-core'
 import { check, countOf, note, settle } from './appHarness.mjs'
+import { eraChip, setEraRow } from './eraFilterSteps.mjs'
 import { textOf, until } from './plannerSteps.mjs'
 
 export const WISH_TAB = '[data-testid="tab-wishlist"]'
@@ -25,7 +26,6 @@ export const WISH_GROUP = '[data-testid="wishlist-group"]'
 export const WISH_GROUP_OUT_OF_ERA = '[data-testid="wishlist-group"][data-out-of-era="true"]'
 export const WISH_REMOVE = '[data-testid="wishlist-remove"]'
 export const WISH_SEARCH = '[data-testid="wishlist-search"] input'
-export const WISH_ERA_TOGGLE = '[data-testid="wishlist-era-toggle"]'
 export const WISH_ERA_HIDDEN = '[data-testid="wishlist-era-hidden"]'
 export const WISH_EMPTY = '[data-testid="wishlist-empty"]'
 export const WISH_COUNT = '[data-testid="wishlist-count"]'
@@ -130,12 +130,12 @@ export async function stepZoneGrouping(page: Page): Promise<void> {
  * The trust invariant that needs the filter ON is asserted by `stepZoneGrouping`, above.
  */
 export async function stepEraOff(page: Page): Promise<void> {
-  if (!check('the wish list offers the shared current-era filter', (await countOf(page, WISH_ERA_TOGGLE)) > 0)) return
+  if (!check('the wish list offers the shared current-era filter', (await countOf(page, eraChip('wishlist'))) > 0)) return
   const before = await countOf(page, WISH_ROW)
   const line = (await countOf(page, WISH_ERA_HIDDEN)) > 0 ? await textOf(page, WISH_ERA_HIDDEN) : ''
   const claimed = Number(/^(\d+)/.exec(line.trim())?.[1] ?? '0')
 
-  await page.click(WISH_ERA_TOGGLE, { timeout: 15_000 })
+  await setEraRow(page, 'wishlist', 'later', true)
   const after = await settle(
     () => countOf(page, WISH_ROW),
     (n) => n === before + claimed,

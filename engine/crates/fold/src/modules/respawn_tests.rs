@@ -9,6 +9,10 @@ use crate::EqModule;
 #[path = "respawn_places_tests.rs"]
 mod places;
 
+/// A starred named mob (`*Deep`) on the clock of its page name's watch (2026-12-17).
+#[path = "respawn_star_tests.rs"]
+mod star;
+
 /// The zone line the stay begins with. Every timestamp below is derived from this one, so the
 /// arithmetic in the assertions reads instead of being a set of magic epochs.
 const T_ZONE: i64 = 1_787_181_000_000;
@@ -343,7 +347,10 @@ fn an_unwatched_mob_learns_its_gaps_from_the_first_sign_of_life_and_publishes_th
 fn one_gap_is_published_so_an_archived_log_can_join_it() {
     // The reader asks for three gaps; a log holding one or two still publishes them, or the
     // archive merge would never see them (owner, 2026-10-25: months of kills count).
-    assert!(learned_of(&camped_unwatched(1)).is_empty(), "one kill, no gap");
+    assert!(
+        learned_of(&camped_unwatched(1)).is_empty(),
+        "one kill, no gap"
+    );
     assert_eq!(
         learned_of(&camped_unwatched(2))[0]["gapsMs"],
         serde_json::json!([570_000])
@@ -427,4 +434,54 @@ fn a_mob_unwatched_mid_gap_still_ends_its_gap_at_its_first_sign_of_life() {
     m.on_event(&ev(&hits_you(3, T_UP)), true);
     m.on_event(&ev(&death(4, T_SECOND_DEATH)), true);
     assert_eq!(learned_of(&m)[0]["gapsMs"], serde_json::json!([570_000]));
+}
+
+#[test]
+fn history_rows_read_a_mob_without_touching_the_watch_list() {
+    // App review 2026-12-13, architecture-4: the log archive read these rows by swapping the live
+    // watch list for batches of mob keys. `history_rows` cuts the same row with nothing swapped.
+    let m = camped_unwatched(4);
+    let rev = m.revision();
+    let rows = m.history_rows(&[
+        "a vis ghoul knight".to_owned(),
+        "a rat nobody killed".to_owned(),
+    ]);
+    assert_eq!(rows.len(), 1, "a key the fold never saw die has no row");
+    assert_eq!(m.revision(), rev, "no revision moved: nothing was defined");
+    assert!(
+        m.watch_rows(NOW).is_empty(),
+        "the watch list is still the player's (empty)"
+    );
+
+    // Byte for byte the row the old swap produced: watch the key with its key as the display.
+    let mut swapped = camped_unwatched(4);
+    crate::Defines::define(
+        &mut swapped,
+        &serde_json::json!({ "watches": [{ "key": "a vis ghoul knight", "display": "a vis ghoul knight" }] }),
+    );
+    assert_eq!(
+        serde_json::to_value(&rows).expect("rows serialize"),
+        serde_json::to_value(swapped.watch_rows(NOW)).expect("rows serialize")
+    );
+    assert_eq!(
+        serde_json::to_value(&rows[0]).expect("a row")["gapsMs"],
+        serde_json::json!([570_000, 570_000, 570_000])
+    );
+}
+
+#[test]
+fn history_rows_ignore_the_players_own_time_and_leave_it_standing() {
+    // The swap watched every key with no custom time, so a learned row never carried the player's
+    // number; the read keeps that, and the player's watch keeps its custom clock.
+    let m = seen_after_a_kill();
+    let history = m.history_rows(&["a vis ghoul knight".to_owned()]);
+    assert_eq!(history.len(), 1);
+    assert_eq!(
+        serde_json::to_value(&history[0]).expect("a row")["customMs"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        serde_json::to_value(only_row(&m)).expect("a row")["customMs"],
+        serde_json::json!(CUSTOM_SEC * 1000)
+    );
 }

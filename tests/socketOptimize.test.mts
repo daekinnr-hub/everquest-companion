@@ -3,8 +3,8 @@
 // lower numbers out; among equals, removal priority to a seat another exaltation can use —
 // which is exactly the augmenting path of a maximum matching). What is pinned:
 //
-//   the matching seats the MAXIMUM number of distinct families (the reseat case: a gem that
-//   fits two slots yields the contested seat to the gem that fits only one);
+//   the matching seats the MAXIMUM number of distinct families (the reseat case: an exaltation that
+//   fits two slots yields the contested seat to the exaltation that fits only one);
 //   a contested family is REPORTED with who beat it where, never silently dropped
 //   (the user's own belt: Burning Affliction III and Summoning Haste III are both belt-only);
 //   R2 holds inside the plan - wrong slot or disjoint classes is no seat at all;
@@ -70,7 +70,7 @@ function seat({ cellId, type, slot, currentName = null, item = 'Host' }: SeatSpe
   }
 }
 
-function gem(name: string, where = 'Bank 1', socketed = false): OwnedExaltation {
+function exaltation(name: string, where = 'Bank 1', socketed = false): OwnedExaltation {
   return { name, key: name.toLowerCase(), where, socketed }
 }
 
@@ -81,7 +81,7 @@ test('the belt contest: two belt-only families, one belt seat - one placed, the 
     row({ key: 'ba gem', name: 'BA Gem', effects: worn('BA Gem', 'Burning Affliction III'), slots: ['WAIST'] }),
     row({ key: 'sh gem', name: 'SH Gem', effects: worn('SH Gem', 'Summoning Haste III'), slots: ['WAIST'] })
   ]
-  const plan = planBoard([gem('BA Gem'), gem('SH Gem')], rows, NOBODY, [seat({ cellId: 'waist', type: 'Worn', slot: 'WAIST' })])
+  const plan = planBoard([exaltation('BA Gem'), exaltation('SH Gem')], rows, NOBODY, [seat({ cellId: 'waist', type: 'Worn', slot: 'WAIST' })])
   assert.equal(plan.placements.length, 1)
   assert.equal(plan.contested.length, 1)
   const c = plan.contested[0]
@@ -92,7 +92,7 @@ test('the belt contest: two belt-only families, one belt seat - one placed, the 
   assert.ok(['Burning Affliction III', 'Summoning Haste III'].includes(c.options[0].heldBy))
 })
 
-test('the reseat rule: a gem that fits two slots yields the contested seat to the gem that fits one', () => {
+test('the reseat rule: an exaltation that fits two slots yields the contested seat to the exaltation that fits one', () => {
   // Flexible fits WAIST and WRIST; Rigid fits only WAIST. A greedy that seats Flexible at WAIST
   // first would bench Rigid; the augmenting path reseats Flexible at WRIST and both are in force.
   const rows = [
@@ -100,14 +100,14 @@ test('the reseat rule: a gem that fits two slots yields the contested seat to th
     row({ key: 'rigid', name: 'Rigid', effects: worn('Rigid', 'Effect B III'), slots: ['WAIST'] })
   ]
   const plan = planBoard(
-    [gem('Flexible'), gem('Rigid')],
+    [exaltation('Flexible'), exaltation('Rigid')],
     rows,
     NOBODY,
     [seat({ cellId: 'waist', type: 'Worn', slot: 'WAIST' }), seat({ cellId: 'wrist1', type: 'Worn', slot: 'WRIST' })]
   )
   assert.equal(plan.placements.length, 2, 'both families in force')
   assert.equal(plan.contested.length, 0)
-  const at = new Map(plan.placements.map((p) => [p.gemName, p.cellLabel]))
+  const at = new Map(plan.placements.map((p) => [p.exaltationName, p.cellLabel]))
   assert.equal(at.get('Rigid'), 'waist')
   assert.equal(at.get('Flexible'), 'wrist1')
 })
@@ -119,7 +119,7 @@ test('R2 holds inside the plan, and a seat already holding its target is not a m
     row({ key: 'war host', name: 'War Host', effects: [], slots: ['WRIST'], classes: ['WAR'] })
   ]
   const plan = planBoard(
-    [gem('Belt Gem', 'socketed in Waist', true), gem('Mnk Gem')],
+    [exaltation('Belt Gem', 'socketed in Waist', true), exaltation('Mnk Gem')],
     rows,
     NOBODY,
     [
@@ -127,7 +127,7 @@ test('R2 holds inside the plan, and a seat already holding its target is not a m
       seat({ cellId: 'wrist1', type: 'Worn', slot: 'WRIST', currentName: null, item: 'War Host' })
     ]
   )
-  // Belt Gem already sits where the plan wants it: no move. Mnk Gem cannot enter the WAR-only
+  // Belt Exaltation already sits where the plan wants it: no move. Mnk Exaltation cannot enter the WAR-only
   // wrist (its socketing would re-restrict the item to MNK): no seat.
   assert.equal(plan.moves.length, 0)
   assert.equal(plan.contested.length, 1)
@@ -142,12 +142,12 @@ test('R2`s third party holds inside the plan: a seat whose combined item the loa
     row({ key: 'war rog host', name: 'War Rog Host', effects: [], slots: ['WRIST'], classes: ['WAR', 'ROG'] })
   ]
   const board = [seat({ cellId: 'wrist1', type: 'Worn', slot: 'WRIST', item: 'War Rog Host' })]
-  const plan = planBoard([gem('RogMnk Gem')], rows, { classes: ['WAR', 'MNK'], deity: null }, board)
+  const plan = planBoard([exaltation('RogMnk Gem')], rows, { classes: ['WAR', 'MNK'], deity: null }, board)
   assert.equal(plan.placements.length, 0)
   assert.equal(plan.contested.length, 1)
   assert.equal(plan.contested[0].noSeat, true)
   // The same board on a character who CAN wear a ROG-only bracer seats it.
-  assert.equal(planBoard([gem('RogMnk Gem')], rows, { classes: ['WAR', 'ROG'], deity: null }, board).placements.length, 1)
+  assert.equal(planBoard([exaltation('RogMnk Gem')], rows, { classes: ['WAR', 'ROG'], deity: null }, board).placements.length, 1)
 })
 
 test('a move names what it replaces, and the higher tier takes the family seat', () => {
@@ -156,48 +156,48 @@ test('a move names what it replaces, and the higher tier takes the family seat',
     row({ key: 'tier3', name: 'Tier3', effects: worn('Tier3', 'Effect A III'), slots: ['WAIST'] })
   ]
   const plan = planBoard(
-    [gem('Tier1', 'socketed in Waist', true), gem('Tier3', 'General 2')],
+    [exaltation('Tier1', 'socketed in Waist', true), exaltation('Tier3', 'General 2')],
     rows,
     NOBODY,
     [seat({ cellId: 'waist', type: 'Worn', slot: 'WAIST', currentName: 'Tier1' })]
   )
   assert.equal(plan.moves.length, 1)
-  assert.equal(plan.moves[0].gemName, 'Tier3')
+  assert.equal(plan.moves[0].exaltationName, 'Tier3')
   assert.equal(plan.moves[0].replacesName, 'Tier1')
 })
 
 test('a placement names the donor that FITS the seat, never the claim`s first donor', () => {
-  // Two donors of the same effect and tier: a SECONDARY-only shield gem and a NECK torque.
-  // The neck seat must be labelled with the torque - naming the shield gem here is the bug the
+  // Two donors of the same effect and tier: a SECONDARY-only shield exaltation and a NECK torque.
+  // The neck seat must be labelled with the torque - naming the shield exaltation here is the bug the
   // user read as "put my secondary-only exaltation into the neck slot".
   const rows = [
     row({ key: 'shield gem', name: 'Shield Gem', effects: worn('Shield Gem', 'Spell Guard II'), slots: ['SECONDARY'] }),
     row({ key: 'neck gem', name: 'Neck Gem', effects: worn('Neck Gem', 'Spell Guard II'), slots: ['NECK'] })
   ]
   const plan = planBoard(
-    [gem('Shield Gem'), gem('Neck Gem')],
+    [exaltation('Shield Gem'), exaltation('Neck Gem')],
     rows,
     NOBODY,
     [seat({ cellId: 'neck', type: 'Worn', slot: 'NECK' })]
   )
   assert.equal(plan.placements.length, 1)
-  assert.equal(plan.placements[0].gemName, 'Neck Gem')
+  assert.equal(plan.placements[0].exaltationName, 'Neck Gem')
 })
 
-test('a seat keeps its own copy: two gems of one effect are not a swap, whichever the dump lists first', () => {
-  // Gem A sits in the waist; Gem B, the same effect at the same tier, is loose. Naming B here is
-  // "socket Gem B replacing Gem A" - a move that grants nothing - and the old `find` named it
+test('a seat keeps its own copy: two exaltations of one effect are not a swap, whichever the dump lists first', () => {
+  // Exaltation A sits in the waist; Exaltation B, the same effect at the same tier, is loose. Naming B here is
+  // "socket Exaltation B replacing Exaltation A" - a move that grants nothing - and the old `find` named it
   // exactly when the dump happened to list B ahead of A.
   const rows = [
     row({ key: 'gem a', name: 'Gem A', effects: worn('Gem A', 'Effect A III'), slots: ['WAIST'] }),
     row({ key: 'gem b', name: 'Gem B', effects: worn('Gem B', 'Effect A III'), slots: ['WAIST'] })
   ]
   const board = [seat({ cellId: 'waist', type: 'Worn', slot: 'WAIST', currentName: 'Gem A' })]
-  const socketedA = gem('Gem A', 'socketed in Waist', true)
-  for (const owned of [[gem('Gem B', 'General 1'), socketedA], [socketedA, gem('Gem B', 'General 1')]]) {
+  const socketedA = exaltation('Gem A', 'socketed in Waist', true)
+  for (const owned of [[exaltation('Gem B', 'General 1'), socketedA], [socketedA, exaltation('Gem B', 'General 1')]]) {
     const plan = planBoard(owned, rows, NOBODY, board)
     assert.equal(plan.placements.length, 1)
-    assert.equal(plan.placements[0].gemName, 'Gem A')
+    assert.equal(plan.placements[0].exaltationName, 'Gem A')
     assert.equal(plan.moves.length, 0, 'the seat already holds a copy of its target')
   }
 })
@@ -210,9 +210,9 @@ test('incumbency breaks ties: the belt keeps its socketed Burning Affliction III
     row({ key: 'sh gem', name: 'SH Gem', effects: worn('SH Gem', 'Summoning Haste III'), slots: ['WAIST'] })
   ]
   const plan = planBoard(
-    // The loose gem deliberately FIRST: processing order must not decide the seat (the bug's
+    // The loose exaltation deliberately FIRST: processing order must not decide the seat (the bug's
     // second appearance - the claim list happened to seat Summoning Haste before the incumbent).
-    [gem('SH Gem', 'General 2'), gem('BA Gem', 'socketed in Waist', true)],
+    [exaltation('SH Gem', 'General 2'), exaltation('BA Gem', 'socketed in Waist', true)],
     rows,
     NOBODY,
     [seat({ cellId: 'waist', type: 'Worn', slot: 'WAIST', currentName: 'BA Gem' })]
@@ -222,7 +222,7 @@ test('incumbency breaks ties: the belt keeps its socketed Burning Affliction III
   assert.equal(plan.contested[0].effect, 'Summoning Haste III')
 })
 
-test('a vacated seat is a CLEAR: the plan names the gem to pull and where its effect now lives', () => {
+test('a vacated seat is a CLEAR: the plan names the exaltation to pull and where its effect now lives', () => {
   // Family X sits at wrist1 but the matching needs wrist1 for family Y (Y fits nowhere else),
   // reseating X at wrist2. The old wrist1 copy must be named as a pull, or X is in force twice.
   const rows = [
@@ -230,7 +230,7 @@ test('a vacated seat is a CLEAR: the plan names the gem to pull and where its ef
     row({ key: 'y gem', name: 'Y Gem', effects: worn('Y Gem', 'Effect Y II'), slots: ['WRIST'] })
   ]
   const plan = planBoard(
-    [gem('X Gem', 'socketed in Wrist', true), gem('X Gem', 'Bank 1'), gem('Y Gem', 'Bank 1')],
+    [exaltation('X Gem', 'socketed in Wrist', true), exaltation('X Gem', 'Bank 1'), exaltation('Y Gem', 'Bank 1')],
     rows,
     NOBODY,
     [seat({ cellId: 'wrist1', type: 'Worn', slot: 'WRIST', currentName: 'X Gem' }), seat({ cellId: 'wrist2', type: 'Worn', slot: 'WRIST' })]
@@ -251,9 +251,9 @@ test('the user`s exact belt board: tier-I incumbency elsewhere must not lend Sum
   ]
   const plan = planBoard(
     [
-      gem('SH3 Gem', 'General 2'),
-      gem('BA Gem', 'socketed in Waist', true),
-      gem('SH1 Gem', 'socketed in Fingers', true)
+      exaltation('SH3 Gem', 'General 2'),
+      exaltation('BA Gem', 'socketed in Waist', true),
+      exaltation('SH1 Gem', 'socketed in Fingers', true)
     ],
     rows,
     NOBODY,
@@ -283,7 +283,7 @@ test('a proc family with two copies holds both hands: two placements, no moves, 
     row({ key: 'sword', name: 'Sword', effects: [], slots: ['PRIMARY', 'SECONDARY'] })
   ]
   const plan = planBoard(
-    [gem('Fangs', 'socketed in Primary', true), gem('Fangs', 'socketed in Secondary', true)],
+    [exaltation('Fangs', 'socketed in Primary', true), exaltation('Fangs', 'socketed in Secondary', true)],
     rows,
     NOBODY,
     hands('Fangs', 'Fangs')
@@ -295,7 +295,7 @@ test('a proc family with two copies holds both hands: two placements, no moves, 
   assert.equal(plan.contested.length, 0)
 })
 
-test('two donors of one proc family, one copy each: each hand names its own gem, never one gem twice', () => {
+test('two donors of one proc family, one copy each: each hand names its own exaltation, never one exaltation twice', () => {
   // Fangs and Claw both proc Lifebite. The claim had "two copies", so the second hand was taken -
   // and both seats were labelled Fangs, because the label took the first donor that fit. One
   // physical Fangs is one seat; the other hand is Claw's.
@@ -304,20 +304,20 @@ test('two donors of one proc family, one copy each: each hand names its own gem,
     row({ key: 'claw', name: 'Claw', effects: proc('Claw', 'Lifebite Combat'), slots: ['PRIMARY', 'SECONDARY'] }),
     row({ key: 'sword', name: 'Sword', effects: [], slots: ['PRIMARY', 'SECONDARY'] })
   ]
-  const plan = planBoard([gem('Fangs'), gem('Claw')], rows, NOBODY, hands(null, null))
+  const plan = planBoard([exaltation('Fangs'), exaltation('Claw')], rows, NOBODY, hands(null, null))
   assert.deepEqual(
-    plan.placements.map((p) => `${p.cellLabel}:${p.gemName}`).sort(),
+    plan.placements.map((p) => `${p.cellLabel}:${p.exaltationName}`).sort(),
     ['primary:Fangs', 'secondary:Claw']
   )
   // Fangs already in the primary, Claw loose: the one move is Claw into the empty hand.
   const seated = planBoard(
-    [gem('Fangs', 'socketed in Primary', true), gem('Claw', 'Bank 1')],
+    [exaltation('Fangs', 'socketed in Primary', true), exaltation('Claw', 'Bank 1')],
     rows,
     NOBODY,
     hands('Fangs', null)
   )
   assert.deepEqual(
-    seated.moves.map((m) => `${m.cellLabel}: socket ${m.gemName}`),
+    seated.moves.map((m) => `${m.cellLabel}: socket ${m.exaltationName}`),
     ['secondary: socket Claw']
   )
   assert.equal(seated.clears.length, 0)
@@ -333,20 +333,20 @@ test('a lower tier of the same proc family keeps the other hand: both weapons fi
     row({ key: 'sword', name: 'Sword', effects: [], slots: ['PRIMARY', 'SECONDARY'] })
   ]
   const kept = planBoard(
-    [gem('Fangs', 'socketed in Primary', true), gem('Claw', 'socketed in Secondary', true)],
+    [exaltation('Fangs', 'socketed in Primary', true), exaltation('Claw', 'socketed in Secondary', true)],
     rows,
     NOBODY,
     hands('Fangs', 'Claw')
   )
   assert.deepEqual(
-    kept.placements.map((p) => `${p.cellLabel}:${p.gemName}:${p.effect}`).sort(),
+    kept.placements.map((p) => `${p.cellLabel}:${p.exaltationName}:${p.effect}`).sort(),
     ['primary:Fangs:Lifebite III', 'secondary:Claw:Lifebite II']
   )
   assert.equal(kept.moves.length, 0)
   assert.equal(kept.clears.length, 0, 'the secondary proc fires on its own weapon')
-  const offered = planBoard([gem('Fangs', 'socketed in Primary', true), gem('Claw')], rows, NOBODY, hands('Fangs', null))
+  const offered = planBoard([exaltation('Fangs', 'socketed in Primary', true), exaltation('Claw')], rows, NOBODY, hands('Fangs', null))
   assert.deepEqual(
-    offered.moves.map((m) => `${m.cellLabel}: socket ${m.gemName}`),
+    offered.moves.map((m) => `${m.cellLabel}: socket ${m.exaltationName}`),
     ['secondary: socket Claw']
   )
   assert.equal(offered.clears.length, 0)
@@ -359,7 +359,7 @@ test('…but a second copy never costs a distinct family its hand', () => {
     row({ key: 'sword', name: 'Sword', effects: [], slots: ['PRIMARY', 'SECONDARY'] })
   ]
   const plan = planBoard(
-    [gem('Fangs', 'socketed in Primary', true), gem('Fangs', 'socketed in Secondary', true), gem('Quake', 'Bank 1')],
+    [exaltation('Fangs', 'socketed in Primary', true), exaltation('Fangs', 'socketed in Secondary', true), exaltation('Quake', 'Bank 1')],
     rows,
     NOBODY,
     hands('Fangs', 'Fangs')
@@ -368,10 +368,10 @@ test('…but a second copy never costs a distinct family its hand', () => {
   assert.equal(plan.contested.length, 0)
   // The owner's board (2026-10-09): the swap is ONE line, "socket Quake - replaces Lifebite", never
   // a second "pull Fangs - it now lives in primary" for the same seat, as if the proc were wasted.
-  assert.deepEqual(plan.moves.map((m) => `${m.gemName} replaces ${m.replacesEffect ?? ''}`), ['Quake replaces Lifebite Combat'])
+  assert.deepEqual(plan.moves.map((m) => `${m.exaltationName} replaces ${m.replacesEffect ?? ''}`), ['Quake replaces Lifebite Combat'])
   assert.equal(plan.clears.length, 0, 'the replaced seat is the move, not a clear')
   // One copy of Fangs is spare once Quake takes a hand: a single copy holds one seat.
-  const single = planBoard([gem('Fangs', 'socketed in Primary', true)], rows, NOBODY, hands('Fangs', null))
+  const single = planBoard([exaltation('Fangs', 'socketed in Primary', true)], rows, NOBODY, hands('Fangs', null))
   assert.equal(single.placements.length, 1)
 })
 
@@ -385,7 +385,7 @@ test('a free seat is taken before an incumbent is asked to move', () => {
     row({ key: 'c', name: 'C', effects: worn('C', 'Effect C'), slots: ['BACK', 'WAIST'] })
   ]
   const plan = planBoard(
-    [gem('A', 'socketed in Neck', true), gem('X'), gem('C')],
+    [exaltation('A', 'socketed in Neck', true), exaltation('X'), exaltation('C')],
     rows,
     NOBODY,
     [
@@ -395,7 +395,7 @@ test('a free seat is taken before an incumbent is asked to move', () => {
     ]
   )
   assert.equal(plan.placements.length, 3)
-  assert.deepEqual(plan.moves.map((m) => `${m.cellLabel}: socket ${m.gemName}`).sort(), [
+  assert.deepEqual(plan.moves.map((m) => `${m.cellLabel}: socket ${m.exaltationName}`).sort(), [
     'back: socket X',
     'waist: socket C'
   ])
@@ -416,11 +416,11 @@ test('one copy granting two families is seated once, and the seat it cannot fill
     }),
     row({ key: 'h', name: 'h', effects: [{ name: 'Gamma', kind: 'focus' }], slots: ['FINGER'] })
   ]
-  const plan = planBoard([gem('g'), gem('h')], rows, NOBODY, [
+  const plan = planBoard([exaltation('g'), exaltation('h')], rows, NOBODY, [
     seat({ cellId: 'ring', type: 'Focus', slot: 'FINGER' }),
     seat({ cellId: 'ring', type: 'Click', slot: 'FINGER' })
   ])
-  assert.deepEqual(plan.placements.map((p) => `${p.type}:${p.gemName}:${p.effect}`).sort(), [
+  assert.deepEqual(plan.placements.map((p) => `${p.type}:${p.exaltationName}:${p.effect}`).sort(), [
     'Click:g:Beta',
     'Focus:h:Gamma'
   ])
@@ -431,7 +431,7 @@ test('one copy granting two families is seated once, and the seat it cannot fill
   )
 })
 
-test('the plan judges an item by ALL its sockets: a WAR-only and a MNK-only gem never share one', () => {
+test('the plan judges an item by ALL its sockets: a WAR-only and a MNK-only exaltation never share one', () => {
   const rows = [
     row({ key: 'war gem', name: 'War Gem', effects: [{ name: 'Effect A', kind: 'focus' }], slots: ['WRIST'], classes: ['WAR'] }),
     row({ key: 'mnk gem', name: 'Mnk Gem', effects: worn('Mnk Gem', 'Effect B'), slots: ['WRIST'], classes: ['MNK'] }),
@@ -439,18 +439,18 @@ test('the plan judges an item by ALL its sockets: a WAR-only and a MNK-only gem 
     row({ key: 'bracer b', name: 'Bracer B', effects: [], slots: ['WRIST'], classes: ['WAR', 'MNK', 'ROG'] })
   ]
   const loadout: Loadout = { classes: ['WAR', 'MNK'], deity: null }
-  const gems = [gem('War Gem'), gem('Mnk Gem')]
+  const exaltations = [exaltation('War Gem'), exaltation('Mnk Gem')]
   const a = [
     seat({ cellId: 'wrist1', type: 'Focus', slot: 'WRIST', item: 'Bracer A' }),
     seat({ cellId: 'wrist1', type: 'Worn', slot: 'WRIST', item: 'Bracer A' })
   ]
-  // One bracer: both gems fit it alone, together they make it unwearable - one is contested.
-  const one = planBoard(gems, rows, loadout, a)
-  assert.deepEqual(one.placements.map((p) => p.gemName), ['War Gem'])
-  assert.deepEqual(one.contested.map((c) => c.gemName), ['Mnk Gem'])
+  // One bracer: both exaltations fit it alone, together they make it unwearable - one is contested.
+  const one = planBoard(exaltations, rows, loadout, a)
+  assert.deepEqual(one.placements.map((p) => p.exaltationName), ['War Gem'])
+  assert.deepEqual(one.contested.map((c) => c.exaltationName), ['Mnk Gem'])
   assert.match(one.contested[0].options[0].heldBy, /other sockets/)
-  // A second bracer with a Worn socket: the matching sends the MNK gem there instead.
-  const two = planBoard(gems, rows, loadout, [...a, seat({ cellId: 'wrist2', type: 'Worn', slot: 'WRIST', item: 'Bracer B' })])
-  assert.deepEqual(two.placements.map((p) => `${p.cellId}:${p.gemName}`).sort(), ['wrist1:War Gem', 'wrist2:Mnk Gem'])
+  // A second bracer with a Worn socket: the matching sends the MNK exaltation there instead.
+  const two = planBoard(exaltations, rows, loadout, [...a, seat({ cellId: 'wrist2', type: 'Worn', slot: 'WRIST', item: 'Bracer B' })])
+  assert.deepEqual(two.placements.map((p) => `${p.cellId}:${p.exaltationName}`).sort(), ['wrist1:War Gem', 'wrist2:Mnk Gem'])
   assert.equal(two.contested.length, 0)
 })

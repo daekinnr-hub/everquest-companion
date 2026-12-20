@@ -1,15 +1,100 @@
 {
   "by": "ai",
-  "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Teria O`Danos (\"Ask Teria O`Danos to pick up the lion meat shipment\")",
-    "the no-step fallback draws it: a step the rules lack: get Einhorst McMannus [Lion Meat Shipment] (\"Tell Einhorst McMannus you will pick up the lion meat shipme\")",
-    "the no-step fallback draws it: a step the rules lack: get Misla McMannus [Lion Meat Shipment] (\"Alternative: ask Misla McMannus for the lion meat shipment f\")",
-    "the no-step fallback draws it: a step the rules lack: give Teria O`Danos [Lion Meat Shipment, Lion Delight] (\"Bring the Lion Meat Shipment back to Teria O`Danos\")",
-    "the hand-ins the fallback draws: hand-in Lion Meat Shipment the rules lack"
-  ],
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
+  "note": "The page says you can get the shipment from either Einhorst or Misla, then bring it back to Teria O`Danos for Lion Delight; the return is in prose.",
+  "override": {
+    "handIns": [
+      {
+        "item": "Lion Meat Shipment"
+      }
+    ],
+    "steps": [
+      {
+        "id": "f199a811",
+        "kind": "talk",
+        "npc": "Teria O`Danos",
+        "order": 0,
+        "say": "pick up me lion meat shipment",
+        "text": "Say \"pick up me lion meat shipment\" to Teria O`Danos",
+        "zone": "Halas"
+      },
+      {
+        "id": "20f9df94",
+        "kind": "talk",
+        "npc": "Einhorst McMannus",
+        "order": 1,
+        "say": "pick up the lion meat shipment for Halas",
+        "text": "Say \"pick up the lion meat shipment for Halas\" to Einhorst McMannus",
+        "zone": "Western Karana"
+      },
+      {
+        "id": "25c509a0",
+        "kind": "talk",
+        "npc": "Einhorst McMannus",
+        "order": 2,
+        "receives": [
+          "Lion Meat Shipment"
+        ],
+        "say": "delivery",
+        "text": "Say \"delivery\" to Einhorst McMannus",
+        "zone": "Western Karana"
+      },
+      {
+        "id": "e850665b",
+        "kind": "talk",
+        "npc": "Misla McMannus",
+        "optional": true,
+        "order": 3,
+        "receives": [
+          "Lion Meat Shipment"
+        ],
+        "say": "pick up the lion meat shipment for Halas",
+        "text": "Alternatively, say \"pick up the lion meat shipment for Halas\" to Misla McMannus",
+        "zone": "Western Karana"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Merchants of Halas",
+            "up": true
+          },
+          {
+            "amount": 7,
+            "faction": "Wolves of the North",
+            "up": true
+          },
+          {
+            "amount": 7,
+            "faction": "Shamen of Justice",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Rogues of the White Rose",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Lion Meat Shipment"
+          }
+        ],
+        "id": "8cba5b54",
+        "kind": "give",
+        "npc": "Teria O`Danos",
+        "order": 4,
+        "receives": [
+          "Lion Delight"
+        ],
+        "text": "Bring the Lion Meat Shipment back to Teria O`Danos",
+        "zone": "Halas"
+      }
+    ]
+  },
   "page": "Lion Meat Shipment Quest",
   "pageRev": 174659,
   "pageid": 15595,
@@ -100,12 +185,17 @@
     ],
     "wikiFix": "Add a Checklist section: ask Teria O`Danos for the shipment (Halas); get the Lion Meat Shipment from Einhorst McMannus or Misla McMannus (Western Karana); return it to Teria O`Danos."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "10077a3f9b9d",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "048a4164b1a2",
   "signals": [
-    "uncoveredHandIn",
-    "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
-  "verdict": "agrees"
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override",
+  "wikiFix": "Add a Checklist section: say 'pick up me lion meat shipment' to Teria O`Danos; get the Lion Meat Shipment from Einhorst McMannus or Misla McMannus (Western Karana); give it to Teria O`Danos (to receive Lion Delight)."
 }

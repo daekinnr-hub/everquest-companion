@@ -9,7 +9,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { listRows, rowKey, type ListRow } from '../src/shared/achievements/listRows'
-import { rowOffsets, windowRange } from '../src/renderer/src/features/achievements/listWindow'
+import { windowRange } from '../src/renderer/src/features/achievements/listWindow'
+import { rowOffsets } from '../src/renderer/src/lib/rowOffsets'
 import type { BookAchievement, BookGroup } from '../src/shared/outputs/achievementBook'
 
 const HEADING = 25

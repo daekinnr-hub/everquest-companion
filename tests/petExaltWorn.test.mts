@@ -1,4 +1,4 @@
-// Worn exaltations for the pet (src/shared/pets/petExaltWorn.ts): a worn gem gives its donor's worn
+// Worn exaltations for the pet (src/shared/pets/petExaltWorn.ts): a worn exaltation gives its donor's worn
 // EFFECT, a spell, so its worth is read off the spell's lines and weighed in the pet's own score.
 // Donors and spell lines are the real ones (items.json and spells.json, 2026-12-03 scrape); Razing
 // Sword of Skarlon's Serpent Sight sits in the owner's Fangol +10.
@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 import type { CarryRow } from '../src/shared/carryAll'
 import type { GearRow } from '../src/shared/planner/gear'
 import { CLASS_ABBRS } from '../src/shared/classCombo'
-import { ownedGems, petExaltItems } from '../src/shared/pets/petExalt'
-import { placedOfItems, statsText, wornAdvice, wornGemRows, wornSpellNames, wornStats, wornValue, type WornContext } from '../src/shared/pets/petExaltWorn'
+import { ownedPetExaltations, petExaltItems } from '../src/shared/pets/petExalt'
+import { placedOfItems, statsText, wornAdvice, wornExaltationRows, wornSpellNames, wornStats, wornValue, type WornContext } from '../src/shared/pets/petExaltWorn'
 import type { PetCandidate, PetPick } from '../src/shared/pets/petPlan'
 import { PET_CLEAVE_PER_SWING, petBaseHit, petFamily, petTierAt } from '../src/shared/pets/petFacts'
 
@@ -52,7 +52,7 @@ const C = {
   razingLoose: at('KeyRing / Augmentation', 'Razing Sword of Skarlon (Exaltation)', 'keyring')
 }
 const CARRY = Object.values(C)
-const GEMS = ownedGems(CARRY, BY_KEY)
+const EXALTATIONS = ownedPetExaltations(CARRY, BY_KEY)
 
 const SHM = petFamily('shm')!
 const TIER = petTierAt(SHM, 50)
@@ -66,7 +66,7 @@ const pick = (cand: PetCandidate, slot: string): PetPick => ({ cand, slot } as P
 const ITEMS = petExaltItems(
   [pick(fromCarry(C.fangol10, FANGOL), 'PRIMARY'), pick(onPet('Belt of the Four Winds +10', BELT_WINDS, 1), 'WAIST'), pick(fromCarry(C.mask, SILVER_MASK), 'FACE')],
   CARRY,
-  GEMS
+  EXALTATIONS
 )
 const wc = (mode: 'damage' | 'tank'): WornContext => ({ petLevel: 46, rule: RULE, dualWield: true, effectsOf: (n) => SPELL_LINES[n], mode, ctx: CTX, placed: placedOfItems(ITEMS) })
 
@@ -80,27 +80,27 @@ test('a worn effect read as stats: points, haste in percent, per tick and "HP re
 })
 
 test("Fangol +10's Serpent Sight gives the pet nothing: Blade of Tactics (Rage of Tallon) goes in its Worn socket", () => {
-  const [fangol] = wornAdvice(ITEMS, GEMS, wc('damage'))
+  const [fangol] = wornAdvice(ITEMS, EXALTATIONS, wc('damage'))
   assert.equal(fangol.now.effect?.name, 'Serpent Sight')
   assert.equal(fangol.now.value?.damage, 0)
-  assert.equal(fangol.best?.gem.name, 'Blade of Tactics')
+  assert.equal(fangol.best?.exaltation.name, 'Blade of Tactics')
   assert.ok((fangol.best?.value.damage ?? 0) > 0)
 })
 
 test('same-name worn effects do not stack: Aura of Battle goes in one pet item, not two', () => {
-  const advice = wornAdvice(ITEMS, GEMS, wc('tank'))
+  const advice = wornAdvice(ITEMS, EXALTATIONS, wc('tank'))
   const auras = advice.filter((a) => a.best?.effect.name === 'Aura of Battle')
   assert.equal(auras.length, 1)
   assert.equal(advice.find((a) => a.item.cand.label === 'Belt of the Four Winds +10')?.now.sure, false, "the pet's belt: its socket is unknown")
 })
 
-test("the ranked list: what each owned worn gem adds to the pet, which pet slots it fits; sight effects are left off; Ragebringer (ROG) fits none", () => {
-  const rows = wornGemRows(ITEMS, GEMS, wc('damage'))
-  const names = rows.map((r) => r.gem.name)
+test("the ranked list: what each owned worn exaltation adds to the pet, which pet slots it fits; sight effects are left off; Ragebringer (ROG) fits none", () => {
+  const rows = wornExaltationRows(ITEMS, EXALTATIONS, wc('damage'))
+  const names = rows.map((r) => r.exaltation.name)
   assert.ok(!names.includes('Razing Sword of Skarlon'), 'Serpent Sight adds nothing a pet counts')
   assert.equal(names[0], 'Blade of Tactics', 'DEX 40 and ATK 30 beat ATK 40 (its haste adds nothing beside the belt)')
-  assert.deepEqual(rows.find((r) => r.gem.name === 'Ragebringer')?.fits, [])
-  assert.deepEqual(rows.find((r) => r.gem.name === 'Blade of Tactics')?.fits, [1])
+  assert.deepEqual(rows.find((r) => r.exaltation.name === 'Ragebringer')?.fits, [])
+  assert.deepEqual(rows.find((r) => r.exaltation.name === 'Blade of Tactics')?.fits, [1])
   assert.ok(!names.includes('Mistmoore Heirloom Ring'), 'Heritage of Mistmoore: mana regen adds no damage, and the resists it costs outweigh its HP regen in Tank')
   const ring = wornValue({ name: 'Heritage of Mistmoore', kind: 'worn' }, wc('damage'))!
   assert.equal(ring.damage, 0)
@@ -116,6 +116,6 @@ test('haste does not stack: Seething Fury is worth its AC and ATK alone beside t
   assert.ok(Math.abs(fury.damage - noHaste.damage) < 1e-9)
 })
 
-test('the spell names to look up: every owned worn gem and every pet item worn effect, once each', () => {
-  assert.deepEqual(wornSpellNames(ITEMS, GEMS), ['Aura of Battle', 'Heritage of Mistmoore', 'Rage of Tallon', 'Seething Fury', 'Serpent Sight'])
+test('the spell names to look up: every owned worn exaltation and every pet item worn effect, once each', () => {
+  assert.deepEqual(wornSpellNames(ITEMS, EXALTATIONS), ['Aura of Battle', 'Heritage of Mistmoore', 'Rage of Tallon', 'Seething Fury', 'Serpent Sight'])
 })

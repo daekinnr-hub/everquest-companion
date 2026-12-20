@@ -10,7 +10,7 @@
  * A row that does not fit is named in `skipped`, never guessed at.
  */
 import { tableRows } from './classWiki'
-import { aaCells } from './generalAas'
+import { aaCells, rankCost, rankText } from './generalAas'
 
 export type AaSection = 'general' | 'archetype' | 'class' | 'special'
 
@@ -77,7 +77,7 @@ function readPlain(scan: AaTableScan, body: string, at: { section: AaSection; cl
     const fault = plainFault(cells)
     const where = at.class === undefined ? at.section : `${at.class} class`
     if (fault !== null) scan.skipped.push(`${where}: ${nameOf(cells)}: ${fault}`)
-    else scan.rows.push({ ...at, name: cells[0], ranks: Number(cells[1]), cost: cells[2], text: cells[3] })
+    else scan.rows.push({ ...at, name: cells[0], ranks: Number(cells[1]), cost: rankCost(cells[2], Number(cells[1])), text: rankText(cells[3], Number(cells[1])) })
   }
 }
 

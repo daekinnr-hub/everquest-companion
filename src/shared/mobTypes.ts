@@ -74,11 +74,22 @@ export interface MobEntry {
   drops?: string[]
   /** item and group names from `|common_loot`: loot the page files as shared with other mobs. */
   commonDrops?: string[]
+  /** each `commonDrops` line's rarity and chance as the page states them ("Ultra Rare · 1%"), by position; '' for none */
+  commonRarity?: string[]
   /**
    * Spawn points from `|location`, in page order. Absent when the page stated no numbers at all
    * — which is the honest answer for the ~20% that say "Various" or "?" (world-model law 1).
    */
   loc?: MobLoc[]
+  /**
+   * The mobs the page names as this one's placeholder, as linked (`|placeholder`, or "Its placeholder
+   * is [[a plaguebone skeleton]]"); never an unlinked name (scripts/sources/mobSpawnFacts.ts).
+   */
+  placeholders?: string[]
+  /** `|respawn_time` verbatim, kept only on a record with a spawn line (a share below 100%, a placeholder, a despawn) */
+  respawn?: string
+  /** a despawn timer the page states for this mob ("despawn after exactly 10 minutes if not aggroed") */
+  despawn?: { minutes: number; unaggroed?: true }
   /** the page is a `{{MerchantPage}}`: a vendor NPC */
   merchant?: true
   /** a merchant page's `|items_sold`: the item page titles it transcludes (`{{:Item}}`), page order, deduped */
@@ -93,6 +104,8 @@ export interface MobEntry {
   noImage?: true
   /** the quest pages `|related_quests` links, as linked; absent when the field is empty or `* None` */
   relatedQuests?: string[]
+  /** the page's own wikitext files it under `[[Category:Raid Encounters]]`: a raid target (owner Q50, 2026-12-08) */
+  raidTarget?: true
   // ---- From the wiki's GitHub data pack (scripts/eoz-import.mts; owner, 2026-11-28) -------------
   // Taken only when the pack holds this page at our revision or a later one, so a delta that reads
   // a newer edit drops them with the record until a pack that has the edit (sources/eozImport.ts).
@@ -223,6 +236,8 @@ export interface MobKnowledge {
   zone?: string
   /** the page's `|known_loot` list. Absent when the page has no such field (e.g. a merchant). */
   dropsWiki?: MobDrop[]
+  /** the page's `|common_loot` the table above does not list (a shared table, often ultra rare), rarity with its chance */
+  dropsCommon?: MobDrop[]
   /** what YOU have looted off it, newest/most-looted first. Absent when you never have. */
   dropsSeen?: MobSeenDrop[]
   /** quests the local catalog ties to this mob. Absent when none do. */

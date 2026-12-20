@@ -62,8 +62,8 @@
     ],
     "wikiFix": "Add a Checklist section with the line: * Hand [[a tattered note]] to [[Belious Naliedin]] at the Wind Spirit's Song."
   },
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "f7d976b663b6",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "5c7919d16ee7",
   "validation": {
     "ok": true,
     "unmatched": [],

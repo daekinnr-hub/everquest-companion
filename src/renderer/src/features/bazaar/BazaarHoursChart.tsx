@@ -1,15 +1,18 @@
-// The Bazaar's time-of-day chart (owner ask, 2026-10-11): the average asking and offered price in
+// The picked item's time-of-day chart (owner ask, 2026-10-11): the average asking and offered price in
 // each four-hour period of the player's clock, beside the price-over-time chart, to see whether an
 // item goes cheaper at night when fewer people are on. Six groups of two bars, the count under each
-// label; hovering a group shows mean, median and count per side. The numbers come from
-// shared/bazaarHours.ts; this file only draws them, in BazaarChart's colours and style.
+// label, and the median of the player's own sales and purchases in that period as a mark; hovering a
+// group says it all. The numbers come from shared/bazaarHours.ts; this file only draws them, in
+// BazaarChart's colours and style.
 
 import { type JSX, useRef, useState } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
+import { coinText } from '@shared/auctionLedger'
 import { formatPlat, type BazaarItem } from '@shared/bazaar'
-import { hoursOf, type HourPoint, type HourSide } from '@shared/bazaarHours'
+import { hoursOf, ownHoursOf, type HourPoint, type HourSide, type OwnHour } from '@shared/bazaarHours'
 import { ChartTooltip, type TooltipRow } from '../../lib/ChartTooltip'
-import { ASK_COLOR, AXIS_TEXT, GRID, OFFER_COLOR, niceMax, useWidth } from './BazaarChart'
+import { ASK_COLOR, AXIS_TEXT, GRID, Mark, OFFER_COLOR, OWN_COLOR } from './auctionMarks'
+import { niceMax, useWidth } from './BazaarChart'
 
 const H = 240
 /** Room under the plot for the period label and its count. */
@@ -24,8 +27,8 @@ interface Geo {
   w: number
 }
 
-function geometry(hours: readonly HourPoint[], w: number): Geo {
-  const means = hours.map((h) => Math.max(h.sell.mean ?? 0, h.buy.mean ?? 0))
+function geometry(hours: readonly HourPoint[], own: readonly OwnHour[], w: number): Geo {
+  const means = [...hours.map((h) => Math.max(h.sell.mean ?? 0, h.buy.mean ?? 0)), ...own.map((o) => Math.max(o.sold.median ?? 0, o.paid.median ?? 0))]
   const top = niceMax(Math.max(...means) * 1.05)
   const pw = w - M.left - M.right
   const ph = H - M.top - M.bottom
@@ -34,8 +37,8 @@ function geometry(hours: readonly HourPoint[], w: number): Geo {
 }
 
 /** One period's two bars, asking left and offered right, each as tall as its mean. */
-function Bars({ h, i, g, hover }: { h: HourPoint; i: number; g: Geo; hover: boolean }): JSX.Element {
-  const bw = Math.max(4, (g.gw - 16) / 2)
+function Bars({ h, own, i, g, hover }: { h: HourPoint; own: OwnHour; i: number; g: Geo; hover: boolean }): JSX.Element {
+  const bw = Math.min(26, Math.max(4, (g.gw - 16) / 2))
   const x0 = g.x(i) + (g.gw - 2 * bw - 4) / 2
   const bar = (side: HourSide, x: number, color: string): JSX.Element | null =>
     side.mean === null ? null : <rect x={x} y={g.y(side.mean)} width={bw} height={Math.max(1, H - M.bottom - g.y(side.mean))} fill={color} opacity={hover ? 1 : 0.85} rx={2} />
@@ -43,11 +46,13 @@ function Bars({ h, i, g, hover }: { h: HourPoint; i: number; g: Geo; hover: bool
     <g>
       {bar(h.sell, x0, ASK_COLOR)}
       {bar(h.buy, x0 + bw + 4, OFFER_COLOR)}
+      {own.sold.median !== null && <Mark kind="sold" x={x0 + bw / 2} y={g.y(own.sold.median)} />}
+      {own.paid.median !== null && <Mark kind="paid" x={x0 + bw * 1.5 + 4} y={g.y(own.paid.median)} />}
     </g>
   )
 }
 
-function Axes({ g, hours }: { g: Geo; hours: readonly HourPoint[] }): JSX.Element {
+function Axes({ g, hours, own }: { g: Geo; hours: readonly HourPoint[]; own: readonly OwnHour[] }): JSX.Element {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * g.top)
   return (
     <g fontSize={11} fill={AXIS_TEXT}>
@@ -65,7 +70,7 @@ function Axes({ g, hours }: { g: Geo; hours: readonly HourPoint[] }): JSX.Elemen
             {h.bucket}
           </text>
           <text x={g.x(i) + g.gw / 2} y={H - 7} textAnchor="middle" opacity={0.7}>
-            n={h.sell.n + h.buy.n}
+            n={h.sell.n + h.buy.n + own[i].sold.n + own[i].paid.n}
           </text>
         </g>
       ))}
@@ -78,30 +83,15 @@ function sideRow(label: string, s: HourSide, color: string): TooltipRow | null {
   return { label, value: `${formatPlat(s.mean)} mean · ${formatPlat(s.median)} median · n=${s.n}`, color }
 }
 
+function ownRows(o: OwnHour): TooltipRow[] {
+  const row = (label: string, s: OwnHour['sold'], color: string): TooltipRow[] => (s.median === null ? [] : [{ label, value: `${coinText(s.median)} median · n=${s.n}`, color }])
+  return [...row('You sold', o.sold, OWN_COLOR.sold), ...row('You paid', o.paid, OWN_COLOR.paid)]
+}
+
 interface Hover {
   i: number
   x: number
   y: number
-}
-
-function Legend(): JSX.Element {
-  const key = (color: string, label: string): JSX.Element => (
-    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-      <Box sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: color }} />
-      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        {label}
-      </Typography>
-    </Stack>
-  )
-  return (
-    <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap' }} useFlexGap>
-      {key(ASK_COLOR, 'Asking (selling)')}
-      {key(OFFER_COLOR, 'Offered (buying)')}
-      <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        Bar: the period&apos;s mean price.
-      </Typography>
-    </Stack>
-  )
 }
 
 export function BazaarHoursChart({ item, ignoreOutliers }: { item: BazaarItem; ignoreOutliers: boolean }): JSX.Element {
@@ -109,22 +99,27 @@ export function BazaarHoursChart({ item, ignoreOutliers }: { item: BazaarItem; i
   const w = useWidth(box)
   const [hov, setHov] = useState<Hover | null>(null)
   const hours = hoursOf(item, ignoreOutliers)
-  const any = hours.some((h) => h.sell.n + h.buy.n > 0)
-  const g = geometry(hours, w)
+  const own = ownHoursOf(item)
+  const any = hours.some((h) => h.sell.n + h.buy.n > 0) || own.some((o) => o.sold.n + o.paid.n > 0)
+  const g = geometry(hours, own, w)
   const hp = hov === null ? undefined : hours[hov.i]
-  const rows = hp === undefined ? [] : [sideRow('Asking', hp.sell, ASK_COLOR), sideRow('Offered', hp.buy, OFFER_COLOR)].flatMap((r) => (r === null ? [] : [r]))
+  const rows = hov === null || hp === undefined ? [] : [...[sideRow('Asking', hp.sell, ASK_COLOR), sideRow('Offered', hp.buy, OFFER_COLOR)].flatMap((r) => (r === null ? [] : [r])), ...ownRows(own[hov.i])]
   return (
     <Stack spacing={1}>
-      <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="bazaar-hours-title">
-        Price by time of day
-      </Typography>
-      <Legend />
+      <Box>
+        <Typography variant="subtitle2" data-testid="bazaar-hours-title">
+          Is it cheaper at some hours?
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          Price by time of day.{item.points.length > 0 ? ' Bar: the average of the offers heard, one per person per day.' : ''}
+        </Typography>
+      </Box>
       <Box ref={box} sx={{ position: 'relative', width: '100%' }} data-testid="bazaar-hours-chart">
         {any ? (
-          <svg width={w} height={H} role="img" aria-label={`${item.item} asking and offered prices by time of day`}>
-            <Axes g={g} hours={hours} />
+          <svg width={w} height={H} role="img" aria-label={`${item.item} prices by time of day`}>
+            <Axes g={g} hours={hours} own={own} />
             {hours.map((h, i) => (
-              <Bars key={h.bucket} h={h} i={i} g={g} hover={hov?.i === i} />
+              <Bars key={h.bucket} h={h} own={own[i]} i={i} g={g} hover={hov?.i === i} />
             ))}
             {hours.map((h, i) => (
               <rect
@@ -144,14 +139,11 @@ export function BazaarHoursChart({ item, ignoreOutliers }: { item: BazaarItem; i
           </svg>
         ) : (
           <Typography variant="body2" sx={{ color: 'text.secondary', py: 2 }}>
-            No quote with a price yet, so nothing to place by time of day.
+            No price yet, so nothing to place by time of day.
           </Typography>
         )}
         {hov !== null && hp !== undefined && rows.length > 0 && <ChartTooltip x={hov.x} y={hov.y} title={hp.bucket} rows={rows} />}
       </Box>
-      <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        Average asking and offered price by time of day, from the quotes kept, one per seller per day.
-      </Typography>
     </Stack>
   )
 }

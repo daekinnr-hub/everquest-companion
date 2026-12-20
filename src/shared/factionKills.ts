@@ -26,6 +26,7 @@ import { byRaiseBest, levelSpan, onePerName, type RaiseKill } from './quests/que
 import { factionNameKey } from './outputs/factions'
 import { factionSquash, isIgnored } from './quests/questMarks'
 import type { SortValue } from './tableSort'
+import type { WaySeen } from './factionWays'
 
 /** The bottom of the scale: a faction there cannot fall further, so a loss on it costs nothing. */
 const FLOOR = -2000
@@ -42,6 +43,8 @@ export interface CareRow {
 export interface Care {
   tone: 'loss' | 'mute'
   why: string
+  /** on a loss you feel: the points the faction has above the floor, the most a run can cost it (factionWays.ts) */
+  room?: number
 }
 
 /** What a loss on a faction (any spelling) means to the player: `careReader`'s answer. */
@@ -56,7 +59,7 @@ export function careReader(rows: readonly CareRow[], ignored: ReadonlySet<string
     if (isIgnored(ignored, faction) || (row !== undefined && ignored.has(row.key))) return { tone: 'mute', why: 'marked Ignore' }
     if (row === undefined) return { tone: 'mute', why: 'not in your faction dump' }
     if (row.standing <= FLOOR) return { tone: 'mute', why: 'already at the bottom (-2000)' }
-    return { tone: 'loss', why: `you: ${String(row.standing)}` }
+    return { tone: 'loss', why: `you: ${String(row.standing)}`, room: row.standing - FLOOR }
   }
 }
 
@@ -92,6 +95,10 @@ export interface FactionKill extends Omit<RaiseKill, 'hits'> {
   sides: KillSide[]
   /** how many of its losses land on a faction you care about */
   losses: number
+  /** what the player's own log saw of this kill raising the faction (shared/factionLogWays.ts) */
+  seen?: WaySeen
+  /** no wiki page lists it: only the player's log saw the kill raise the faction */
+  logOnly?: true
 }
 
 const signed = (n: number): string => (n > 0 ? `+${String(n)}` : n < 0 ? `−${String(-n)}` : '0')

@@ -12,7 +12,7 @@
 // way, and OCR drops colons, joins columns and puts junk at line ends. A number is never guessed;
 // the one repair is Weight's decimal, which the game always prints and OCR loses (3 windows of 3).
 
-import { delevel, tierBarFraction } from './itemDelevel'
+import { delevel, tierBarFraction, windowFixNote } from './itemDelevel'
 import { effectText, petIllusionLine, petIllusionOf } from './itemEffects'
 import { bestLoreLine, withSplitCapital } from './itemLore'
 import { isTabRow, tabRowAt } from './itemTabRow'
@@ -20,6 +20,7 @@ import { CLASS_CODES, codeWords, deityText, editDistance, FLAG_WORDS, isDeityLin
 export { slotOf } from './itemVocab'
 import { statValue, weaponValue, weightValue } from './itemWindowNumbers'
 export { weightValue } from './itemWindowNumbers'
+import { parseSkillMods, skillModsTitle } from './planner/skillMod'
 
 export interface ItemWindowRead {
   /** The coloured name line, a `+N` tier dropped. OCR may run words together; the caller's name wins. */
@@ -40,6 +41,14 @@ export interface ItemWindowRead {
   tier?: number
   /** `statsblock` taken back to +0 by the upgrade rule, when it inverts exactly (itemDelevel.ts). */
   baseStatsblock?: string
+  /** The merge progress the window's Tier bar showed (`16` of `Tier 5  16/32`), kept so windows of other tiers can be combined with it (itemTiers.ts). */
+  fraction?: number
+  /**
+   * A `+N` window read since the Kunark patch fixed upgraded stats showing one point low: the numbers whose
+   * worked-back +0 value is one lower if the fixed window rounds otherwise than the app (itemDelevel.ts
+   * `windowFixNote`). Absent when there are none, and before launch.
+   */
+  oneLower?: string[]
   /** Lines with a label this reader does not place, to show the player. */
   unread: string[]
   /** What the reader corrected or doubts, in words, to show the player. */
@@ -71,7 +80,7 @@ export interface ItemShotReply {
 const FLAG_RE = new RegExp(`\\b(${[...FLAG_WORDS].sort((a, b) => b.length - a.length).map((f) => f.replace(/ /g, '\\s+')).join('|')})\\b`, 'gi')
 
 /** Window label -> the wiki's key. `kind` decides the line it lands on. */
-type Kind = 'attr' | 'save' | 'ac' | 'weapon' | 'wt' | 'size' | 'value' | 'line' | 'bag' | 'effect' | 'effectInfo' | 'skip'
+type Kind = 'attr' | 'save' | 'ac' | 'weapon' | 'wt' | 'size' | 'value' | 'line' | 'bag' | 'effect' | 'effectInfo' | 'skillMod' | 'skip'
 // The window's own labels are the client's strings (eqstr_us.txt 12999-13045: `Weight:`, `End:`,
 // `Dmg Bon:`, `Rec Level:`, `Req Level:` ...). `line` kinds are written as the wiki's pages write them.
 const LABELS: readonly (readonly [string, string, Kind])[] = [
@@ -90,11 +99,17 @@ const LABELS: readonly (readonly [string, string, Kind])[] = [
   ['AC', 'AC', 'ac'],
   ['Base Dmg', 'DMG', 'weapon'], ['Bane Dmg', 'Bane DMG', 'weapon'], ['Backstab Dmg', 'BACKSTAB', 'weapon'], ['Backstab', 'BACKSTAB', 'weapon'], ['Delay', 'Atk Delay', 'weapon'],
   ['Skill', 'Skill', 'weapon'], ['Range', 'Range', 'weapon'], ['Ratio', 'Ratio', 'weapon'], ['Dmg Bon', 'Dmg Bon', 'weapon'],
+  // `Skill Mod: Offense 5 %` (owner's Pawbusting Gloves, 2026-12-09): its own label, longer than `Skill`, so the
+  // weapon's Skill line no longer swallows it ("Skill: Mod: Offense 5"). Written as the pages write it (`skillModLine`).
+  ['Skill Mod', 'Skill Mod', 'skillMod'],
   ['Weight', 'WT', 'wt'], ['Size', 'Size', 'size'], ['Value', 'Value', 'value'], ['Charges', 'Charges', 'line'],
   ['Rec Level', 'Recommended level', 'line'], ['Req Level', 'Required level', 'line'],
   // A mote or fragment of potential (window seen 2026-11-26, Fragment of Grand Potential): the item
   // experience it adds, the highest tier it works on, the spell experience. Written as the window prints them.
   ['Item Upgrade', 'Item Upgrade', 'line'], ['Item Max Tier', 'Item Max Tier', 'line'], ['Spell Upgrade', 'Spell Upgrade', 'line'],
+  // A tier upgrader (owner, 2026-12-10: Void Fragment of the Beyond, `Upgrade: +1 Tier`, `Max Upgrade: 512`,
+  // `Max Tier: 11`). No cached page writes these yet (2026-12-10), so the window's own words, like the mote's.
+  ['Upgrade', 'Upgrade', 'line'], ['Max Upgrade', 'Max Upgrade', 'line'], ['Max Tier', 'Max Tier', 'line'],
   // A container: the pages write `Weight Reduction: 0%` and `Capacity: 6 Size Capacity: SMALL` (205 pages).
   ['Capacity', 'Capacity', 'bag'], ['Size Cap', 'Size Capacity', 'bag'], ['Size Capacity', 'Size Capacity', 'bag'], ['Weight Reduction', 'Weight Reduction', 'bag'],
   ['Focus Effect', 'Focus', 'effect'], ['Click Effect', 'Click', 'effect'], ['Worn Effect', 'Worn', 'effect'],
@@ -116,9 +131,10 @@ const labelOf = (hit: string): readonly [string, string, Kind] | undefined => {
 
 /**
  * A line about the window, not the item: tabs, upgrade widgets, exaltation slots, placement.
- * `Tier` is the upgrade bar's label (OCR may read it `lier8`); a mote's `Item Max Tier: 8` is the item's own.
+ * `Tier` is the upgrade bar's label (OCR may read it `lier8`); a mote's `Item Max Tier: 8` is the item's own,
+ * and so are a tier upgrader's `Max Tier: 11` and `Upgrade: +1 Tier` (Void Fragment of the Beyond).
  */
-const NOT_ITEM = /\b(Exaltation|O\w{0,2}amentation|Unmodified|Modified|Merge|Place\s*Item|(?<!Max\s{0,3})[Tl]ier\s*\d+|(?<!Max\s{0,3})Tier|upgraded|placeable in|Description|Container\W+(?:OPEN|CLOSED))\b/i
+const NOT_ITEM = /\b(Exaltation|O\w{0,2}amentation|Unmodified|Modified|Merge|Place\s*Item|(?<!Max\s{0,3})[Tl]ier\s*\d+|(?<!(?:Max|\+\s?\d+)\s{0,3})Tier|upgraded|placeable in|Description|Container\W+(?:OPEN|CLOSED))\b/i
 
 // ---- small readers ------------------------------------------------------------------------------
 
@@ -129,6 +145,8 @@ const NOT_ITEM = /\b(Exaltation|O\w{0,2}amentation|Unmodified|Modified|Merge|Pla
 export function cleanLine(raw: string, name = false): string {
   return raw
     .replace(/\s+/g, ' ')
+    // the window spaces a percent off its number (`Skill Mod: Offense 5 %`): joined first, or the junk rule below drops it
+    .replace(/(\d) %/g, '$1%')
     // leading tokens with no two letters or digits in a row: `++`, `8`, `S—`, `|`; on the name line, no letter or digit
     .replace(name ? /^(?:[^\sA-Za-z0-9]+\s+)+/ : /^(?:(?![^\s]*[A-Za-z0-9]{2})[^\s]+\s+)+/, '')
     // a trailing lone mark, a lone lower-case letter, or any lone character after a number
@@ -139,8 +157,12 @@ export function cleanLine(raw: string, name = false): string {
 
 const COIN: Record<string, number> = { platinum: 1000, gold: 100, silver: 10, copper: 1 }
 
-/** `4 platinum`, `3 silver 8 copper` -> copper; undefined when no coin word is read. */
+/**
+ * `4 platinum`, `3 silver 8 copper` -> copper; the window's `absolutely nothing` -> 0 (owner, 2026-12-10:
+ * Broken Arrow's Value line was dropped); undefined when neither is read.
+ */
 export function valueCopper(v: string): number | undefined {
+  if (/^\W*(?:absolutely\s+)?nothing\b/i.test(v)) return 0
   let total = 0
   let seen = false
   for (const m of v.matchAll(/(\d+)\s*(platinum|gold|silver|copper)/gi)) {
@@ -223,7 +245,10 @@ export function pairsOf(raw: string): Pair[] {
     // An effect's name runs to the line's end, its cast time and cooldown aside: `Focus Effect Mana
     // Preservation lll` (the colon unread) is no MANA stat (owner, 2026-10-24: Signet Ring of Lord Everling).
     const inEffect = hits.some((h) => h.def[2] === 'effect')
-    if (def !== undefined && (!inEffect || def[2] === 'effectInfo')) hits.push({ def, from, to: (m.index ?? 0) + m[0].length })
+    // A skill mod's skill runs to its `%`: `Skill Mod: Backstab 5 %` names a skill, not a BACKSTAB number.
+    const mod = hits.find((h) => h.def[2] === 'skillMod')
+    const inSkillMod = mod !== undefined && !line.slice(mod.to, from).includes('%')
+    if (def !== undefined && !inSkillMod && (!inEffect || def[2] === 'effectInfo')) hits.push({ def, from, to: (m.index ?? 0) + m[0].length })
   }
   return hits.map((h, i) => ({
     key: h.def[1],
@@ -247,6 +272,8 @@ interface Gathered {
   lines: string[]
   /** A container's Capacity, Size Capacity, Weight Reduction. */
   bag: Map<string, string>
+  /** `Skill Mod: Offense +5%` lines, as the pages write them, under the weapon lines. */
+  skillMods: string[]
   deity?: string
   effects: string[]
   focus?: string
@@ -298,6 +325,18 @@ function effectInfo(effect: Effect | null | undefined, key: string, value: strin
 /** `Rec Level: 10` -> `Recommended level of 10.` (the pages' words); `Charges: 5` as it stands. */
 const wikiLine = (p: Pair): string => (p.key.endsWith('level') ? `${p.key} of ${p.value.replace(/\.$/, '')}.` : `${p.key}: ${p.value}`)
 
+/**
+ * The window's `Offense 5 %` as the pages write a skill mod: `Skill Mod: Offense +5%`, a cap as `(10 Max)`
+ * (planner/skillMod.ts, the reader the Gear tab uses). A value that does not read as a skill and a percent is
+ * kept as read, and the player is told.
+ */
+function skillModLine(g: Gathered, value: string): string {
+  const mods = parseSkillMods([`Skill Mod: ${value}`])
+  if (mods.length > 0) return `Skill Mod: ${skillModsTitle(mods)}`
+  g.notes.push(`Skill Mod read "${value}": check it against the window before saving.`)
+  return `Skill Mod: ${value}`
+}
+
 /** Each kind's place in the gathered lines. */
 const PLACE: Record<Kind, (g: Gathered, p: Pair, lastEffect: Effect | null) => void> = {
   attr: (g, p) => g.attrs.push(`${p.key}: ${noted(g, statValue(p.key, p.value))}`),
@@ -318,6 +357,7 @@ const PLACE: Record<Kind, (g: Gathered, p: Pair, lastEffect: Effect | null) => v
   line: (g, p) => g.lines.push(wikiLine(p)),
   bag: (g, p) => g.bag.set(p.key, p.key === 'Size Capacity' ? noted(g, snap(p.value.split(/\s+/)[0] ?? '', SIZES, 'Size Capacity')) : p.value),
   effectInfo: (_g, p, lastEffect) => effectInfo(lastEffect, p.key, p.value.replace(/\s+seconds?$/i, '')),
+  skillMod: (g, p) => g.skillMods.push(skillModLine(g, p.value)),
   effect: () => undefined,
   skip: () => undefined
 }
@@ -362,7 +402,7 @@ function gatherLine(g: Gathered, effects: Effect[], line: string): void {
 
 /** The stats region, line by line: pairs placed, effects gathered with the info lines under them. */
 function gather(lines: readonly string[]): Gathered {
-  const g: Gathered = { attrs: [], saves: [], weapon: new Map(), lines: [], bag: new Map(), effects: [], unread: [], notes: [], exalts: new Map() }
+  const g: Gathered = { attrs: [], saves: [], weapon: new Map(), lines: [], bag: new Map(), skillMods: [], effects: [], unread: [], notes: [], exalts: new Map() }
   const effects: Effect[] = []
   for (const line of lines) gatherLine(g, effects, line)
   for (const e of effects) {
@@ -398,12 +438,14 @@ function byAttrOrder(attrs: readonly string[]): string[] {
  * The window's own cross-check: Ratio is DMG over Delay (Windstriker 90 / 60 = 1.5). OCR once read
  * `90` as `920` (Malkil's window, one scale of two). When the three disagree and dropping one digit
  * from DMG makes them agree, that DMG is the window's, and the player is told; otherwise they are
- * only told. Ratio's own decimal is lost like Weight's (`1.5` read `15`).
+ * only told. Ratio's own decimal is lost like Weight's (`1.5` read `15`). A weapon with bane damage prints a
+ * second ratio in brackets, bane included (Green Jade Broadsword, 2026-12-08: `Ratio: 0.48 (0.52)`, 12 and
+ * 12 + 1 over 25); the check reads the first, the weapon's own.
  */
 export function checkRatio(w: Map<string, string>): string | undefined {
   const dmg = w.get('DMG')
   const delay = Number(w.get('Atk Delay'))
-  const ratioText = w.get('Ratio')
+  const ratioText = w.get('Ratio')?.replace(/\s*\(.*$/, '')
   if (dmg === undefined || ratioText === undefined || !(delay > 0)) return undefined
   const ratio = Number(weightValue(ratioText))
   const fits = (d: string): boolean => /^\d+$/.test(d) && Math.abs(Number(d) / delay - ratio) < 0.051
@@ -447,6 +489,8 @@ function statsLines(h: Head, g: Gathered): string[] {
   if (flags.length > 0) out.push(flags.join(', '))
   if (g.slot !== undefined) out.push(`Slot: ${g.slot}`)
   out.push(...weaponLines(g.weapon))
+  // Under the slot and weapon lines, above the stats, where the pages put it (Worn Corpse Chopper, Collapsible Fishing Pole).
+  out.push(...g.skillMods)
   if (g.ac !== undefined) out.push(`AC: ${g.ac}`)
   if (g.attrs.length > 0) out.push(byAttrOrder(g.attrs).join('  '))
   if (g.saves.length > 0) out.push(g.saves.join('  '))
@@ -572,7 +616,11 @@ function tierParts(tier: number | undefined, statsblock: string, raw: readonly s
     ? ' "Use the +0 stats" takes every number back by the upgrade rules, each checked by scaling it up again.'
     : ` "Use the +0 stats" takes back all but ${back.inexact.join(', ')}, left as ? for you to fill.`
   const head = `This window is +${String(tier)}: its numbers are the upgraded item's, not the page's.${why}`
-  return { tier, ...(back.block === undefined ? {} : { baseStatsblock: back.block }), checks: [head, ...(bar.note === undefined ? [] : [bar.note]), ...back.notes] }
+  // the game's window shows the fixed numbers since the Kunark patch
+  const oneLower = back.oneLower
+  const fixed = oneLower.length > 0
+  const notes = [head, ...(fixed ? [windowFixNote(oneLower)] : []), ...(bar.note === undefined ? [] : [bar.note]), ...back.notes]
+  return { tier, ...(bar.fraction === undefined ? {} : { fraction: bar.fraction }), ...(back.block === undefined ? {} : { baseStatsblock: back.block }), ...(fixed ? { oneLower } : {}), checks: notes }
 }
 
 /** The flag line (the last line of flag words above Class, never the tab row), Class and Race, with their notes. */

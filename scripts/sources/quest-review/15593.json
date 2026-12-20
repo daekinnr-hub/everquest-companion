@@ -34,16 +34,15 @@
         "zone": "Halas"
       },
       {
-        "id": "c46e5121",
+        "id": "f0c2dda0",
         "kind": "talk",
         "npc": "Dargon McPherson",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Full Bottle of Elixir"
         ],
         "say": "deliver an elixir to young warriors",
-        "text": "Talk to Dargon McPherson: say 'warrior o' the Wolves', then say 'deliver an elixir to young warriors'",
+        "text": "Say \"deliver an elixir to young warriors\" to Dargon McPherson",
         "zone": "Halas"
       },
       {
@@ -613,8 +612,8 @@
     "wikiFix": "Name the minor item in Dargon's reward line, and write Arnis's location in /loc order with a z value."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "24c42b4bac16",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "b703370a1225",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

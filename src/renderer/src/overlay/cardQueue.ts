@@ -34,7 +34,7 @@
 // A card that has begun EXITING cannot be caught by the pointer: it is fading and its hit box is
 // going away, and "sometimes a hover re-opens it" is a worse contract than "the card left".
 
-import { type Dispatch, useCallback, useEffect, useRef } from 'react'
+import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react'
 import { onOverlayPointerExit } from './pointerExit'
 
 /** Enter animation (slide + fade). The reducer does not time it — CSS does — but the components
@@ -172,6 +172,40 @@ export function useQueueMouseCapture(ready: boolean, locked: boolean, hasCards: 
     const ignore = !ready ? true : locked ? !hasCards : false
     window.eqOverlay.setIgnoreMouse(ignore)
   }, [ready, locked, hasCards])
+}
+
+/**
+ * THE ALERT BANNER'S MOUSE RULE (owner, 2026-12-10: "it should not allow clicks except on the X").
+ * PURE, so the table is a unit test.
+ *
+ * `idle` is the queue rule above ("drawing nothing"); main reads it for the opaque strip's
+ * visibility and to publish the x column hot zone only while a line is on screen. `ignore` is
+ * narrower: locked, a line on screen is STILL click-through unless main says the pointer is in the
+ * x column (`overlay:hover`, overlayHotZone.ts 'close'). Unlocked (being moved) keeps the mouse.
+ */
+export function bannerMouseState(
+  ready: boolean,
+  locked: boolean,
+  hasCards: boolean,
+  overClose: boolean
+): { ignore: boolean; idle: boolean } {
+  if (!ready) return { ignore: true, idle: true }
+  if (!locked) return { ignore: false, idle: false }
+  return { ignore: !(hasCards && overClose), idle: !hasCards }
+}
+
+/** `bannerMouseState`, wired: main's hover edges in, one `setIgnoreMouse(ignore, idle)` out. */
+export function useBannerMouseCapture(ready: boolean, locked: boolean, hasCards: boolean): void {
+  const [overClose, setOverClose] = useState(false)
+  useEffect(() => window.eqOverlay.onHover((inside) => setOverClose(inside)), [])
+  // An emptied strip loses its hot zone; a stale "inside" must not capture the next line's arrival.
+  useEffect(() => {
+    if (!hasCards) setOverClose(false)
+  }, [hasCards])
+  useEffect(() => {
+    const s = bannerMouseState(ready, locked, hasCards, overClose)
+    window.eqOverlay.setIgnoreMouse(s.ignore, s.idle)
+  }, [ready, locked, hasCards, overClose])
 }
 
 /**

@@ -100,6 +100,21 @@ async function litByPlay(page: Page, path: string): Promise<boolean> {
   return false
 }
 
+/**
+ * Main's log-read report says the read of `name`'s log is fine: after a switch it reads `reading` on the new log
+ * ("opening the log") and then `ok` ("caught up", measured 2026-12-14), so the re-read has landed and the next line
+ * is read live. Before this, `litByPlay`'s first line was history and its 1 s wait ran out every run.
+ */
+async function readCaughtUp(page: Page, name: string): Promise<boolean> {
+  const read = (): Promise<boolean> =>
+    page.evaluate(async (who) => {
+      const bridge = window as unknown as { eq: { logReadReport: () => Promise<{ wait: string; logFile: string | null }> } }
+      const r = await bridge.eq.logReadReport()
+      return r.wait === 'ok' && (r.logFile ?? '').includes(`_${who}_`)
+    }, name)
+  return settle(read, (ok) => ok, { timeoutMs: 20_000 })
+}
+
 /** Keep a log growing the way a character being actively played does, until stopped. */
 function keepGrowing(path: string): () => void {
   appendTo(path, GROW_LINE)
@@ -290,6 +305,7 @@ async function run(): Promise<void> {
     // `live` false on every `log:character`), which is exactly the state the reporter was staring
     // at — so this is the assertion that taking the offer fixes what they were looking at.
     check('the dot goes dark across the rebuild', await settleGone(page, LIVE_DOT, { timeoutMs: 10_000 }))
+    await readCaughtUp(page, THIRD)
     check(`…and lights again on ${THIRD}'s next line`, await litByPlay(page, thirdPath))
 
     // ── THE ALTERNATION BOUND: at most one ask per LOG, whichever way the pair alternates ─────

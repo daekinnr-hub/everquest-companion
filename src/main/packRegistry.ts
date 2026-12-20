@@ -40,6 +40,32 @@ const REGISTRY_URL = 'https://peonping.github.io/registry/index.json'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000 // 24h
 const MAX_REDIRECTS = 5
 const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024 // 100MB sanity cap
+/** The unpacked tarball's cap: a 100 MB gzip of zeros unpacks to tens of GB and would take the main process down. */
+export const MAX_UNPACKED_BYTES = 300 * 1024 * 1024
+
+/** Gunzip a pack's tarball, refusing one that unpacks past `cap` (a gzip bomb). */
+export function gunzipPack(gz: Buffer, cap = MAX_UNPACKED_BYTES): Buffer {
+  try {
+    return gunzipSync(gz, { maxOutputLength: cap })
+  } catch (err) {
+    if ((err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
+      throw new Error(`archive unpacks to more than ${Math.round(cap / 1024 / 1024)} MB`, { cause: err })
+    }
+    throw err
+  }
+}
+
+/**
+ * A manifest's sound file name as a path under the pack's raw base, or null when it could leave it: a `..`, `.`
+ * or empty segment, and `%`, `?`, `#` or a backslash, which the URL parser can turn into `..` (`%2e%2e`), a
+ * query or a fragment after this check.
+ */
+export function previewSoundPath(file: string): string | null {
+  const rel = file.replace(/^\/+/, '')
+  if (/[%?#\\]/.test(rel)) return null
+  if (rel.split('/').some((seg) => seg === '..' || seg === '.' || seg === '')) return null
+  return rel
+}
 const PREVIEW_CACHE_MAX = 20 // LRU cap for previewed audio bytes
 const AUDIO_MIME: Record<string, string> = {
   '.wav': 'audio/wav',
@@ -206,7 +232,7 @@ function httpGetBuffer(
 
 // ---- minimal tar reader -------------------------------------------------------
 
-interface TarEntry {
+export interface TarEntry {
   name: string
   type: string // '0'/'\0' = file, '5' = dir, 'x'/'g'/'L' = pax/longname (skipped)
   size: number
@@ -228,7 +254,7 @@ function parseOctal(buf: Buffer, offset: number, length: number): number {
  * data block is consumed but not interpreted) — we don't need long names for these
  * packs. Two consecutive zero blocks end the archive.
  */
-function readTar(buf: Buffer): TarEntry[] {
+export function readTar(buf: Buffer): TarEntry[] {
   const out: TarEntry[] = []
   let off = 0
   let zeroBlocks = 0
@@ -418,10 +444,9 @@ export async function fetchPreviewSound(pack: RegistryPack, file: string): Promi
   const mime = AUDIO_MIME[ext]
   if (!mime) return null
 
-  // Path is one of the manifest's own file entries; still normalize + strip any
-  // traversal defensively before joining onto the raw base.
-  const safeRel = file.replace(/\\/g, '/').replace(/^\/+/, '')
-  if (safeRel.split('/').includes('..')) return null
+  // Path is one of the manifest's own file entries; still refuse anything that could leave the raw base.
+  const safeRel = previewSoundPath(file)
+  if (safeRel === null) return null
   try {
     const buf = await httpGetBuffer(`${rawBase(pack)}/${safeRel}`)
     const data: SoundData = { mime, dataBase64: buf.toString('base64') }
@@ -451,40 +476,50 @@ function safeJoin(targetRoot: string, relPath: string): string | null {
 
 /** What the archive walk produced: the raw CESP manifest (if the pack carried one) and how
  *  many audio files were written into the stage dir. */
-interface StagedEntries {
+export interface StagedEntries {
   cespRaw: string | null
   wrote: number
+}
+
+/** A tar entry name a pack may carry: '/'-separated, no backslash (a Windows separator the
+ *  '/'-split basename would keep, so `a/b/..\..\x.mp3` checked whole stays inside the stage
+ *  while its basename climbs out of `sounds/`), no ':' (a drive or an NTFS stream), and no `..`
+ *  segment. */
+function isSafeEntryName(rel: string): boolean {
+  if (rel.includes('\\') || rel.includes(':')) return false
+  return !rel.split('/').includes('..')
 }
 
 /**
  * Write the pack root's files out of the archive into `stageDir`: `openpeon.json` verbatim
  * (kept alongside for provenance) and every audio file flattened under `sounds/`. Throws —
- * after removing the stage dir — on an entry that would escape the target.
+ * after removing the stage dir — on an entry that would escape the target. The path check
+ * runs on the path actually written, not only on the entry's name. Exported for the tests
+ * that feed it a crafted archive.
  */
-function stageEntries(entries: TarEntry[], rootPrefix: string, stageDir: string): StagedEntries {
+export function stageEntries(entries: TarEntry[], rootPrefix: string, stageDir: string): StagedEntries {
+  const unsafe = (name: string): never => {
+    rmSync(stageDir, { recursive: true, force: true })
+    throw new Error(`unsafe archive path: ${name}`)
+  }
   let cespRaw: string | null = null
   let wrote = 0
   for (const entry of entries) {
     if (!entry.name.startsWith(rootPrefix)) continue
     const rel = entry.name.slice(rootPrefix.length)
     if (!rel || rel.endsWith('/')) continue
-
-    const dest = safeJoin(stageDir, rel)
-    if (!dest) {
-      rmSync(stageDir, { recursive: true, force: true })
-      throw new Error(`unsafe archive path: ${entry.name}`)
-    }
+    if (!isSafeEntryName(rel)) unsafe(entry.name)
 
     const base = rel.split('/').pop() ?? rel
     if (rel === 'openpeon.json') {
       cespRaw = entry.data.toString('utf8')
       // keep the original alongside for provenance
-      writeFileSync(dest, entry.data)
+      writeFileSync(safeJoin(stageDir, rel) ?? unsafe(entry.name), entry.data)
       continue
     }
     // Only keep audio files, flattened under sounds/ (matches our manifest paths).
     if (/\.(wav|mp3|ogg)$/i.test(base)) {
-      writeFileSync(join(stageDir, 'sounds', base), entry.data)
+      writeFileSync(safeJoin(join(stageDir, 'sounds'), base) ?? unsafe(entry.name), entry.data)
       wrote++
     }
   }
@@ -557,7 +592,7 @@ export async function installPack(
 
   // 2. Gunzip + tar-extract in memory.
   onProgress({ name, phase: 'extracting' })
-  const tarBuf = gunzipSync(gz)
+  const tarBuf = gunzipPack(gz)
   const entries = readTar(tarBuf)
   if (entries.length === 0) throw new Error('archive contained no files')
 

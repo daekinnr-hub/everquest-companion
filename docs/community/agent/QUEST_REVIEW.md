@@ -12,17 +12,10 @@ Checklist form: the `quest-review` skill (`.claude/skills/quest-review/SKILL.md`
   override never takes it: a moved page still lists it for a re-check. A rules-only move at the same
   revision is no change (the stored reading is compared again, no model). The review runs after every
   delta (wiki-delta skill, "After").
-  - First run (2026-12-05, branch `quest-review-1205`, after the 0.1.64 delta): 4 moved pages, each with
-    another signal too (current: Kobold Molars (Good), Cutthroat Rings, Robe of the Elements Quest;
-    Kunark: Magician Epic Quest): 4 overrides re-decided (2 additive, 2 judged), 0 retired, 0 flagged;
-    only these 4 changed in the pack. Tokens (subagent totals): Haiku 161k (68k, 93k), Sonnet 122k (45k,
-    77k); `prepare` estimated 14k of reader work files.
 - Haiku reads; a reading that only ADDS to the rules (and names only what the page states)
   becomes an override at once. Sonnet judges only a reading that CONTRADICTS the rules.
   - The 2026-12-05 override audit ([../audits/2026-12-05-quest-override-audit.md](../audits/2026-12-05-quest-override-audit.md))
-    measured that bar. Of 700 live overrides, 591 fix something SERIOUS. 376 of those are on pages where the rules
-    read no steps, and 87 of the 376 the no-step fallback already draws right. 109 overrides are MINOR or FACT
-    only. The audit gives a proposed SERIOUS-only bar, the parser rules that would retire the most overrides, and
+    measured that bar ([its counts](../history/QUEST_REVIEW.md#quest-ai-review-override-audit-counts-2026-12-05)). The audit gives a proposed SERIOUS-only bar, the parser rules that would retire the most overrides, and
     owner questions F1 to F6.
 - THE BAR (built 2026-12-05, branch `quest-serious-bar-1205`; owner: "rely on scripting and repeatable code
   first, and the AI review override only if it finds serious issues in our attempted step/node extraction"). Every
@@ -45,20 +38,9 @@ Checklist form: the `quest-review` skill (`.claude/skills/quest-review/SKILL.md`
     Become PvP's "you can now be harmed"). A reading's warn rides onto the rule steps where they are final
     (`withReadingRoles`, triaged on the step), as its notes and labels already did.
   - A step the page needs (2026-12-05, owner: "are these 273 steps needed, do any of the hails require happening before
-    you can say your keywords or turn ins?"). Checked on the page text of every dropped step:
-    - Talks: 114 went (27 bare hails, 81 with words to say, 6 plain talks) on 100 pages. No page says a hail is needed
-      (no "must hail", "hail first", no reply that only comes after a hail; the 3 "hail" words outside the player's say
-      lines are a faction note, a dialogue lead-in and an NPC's "Hail Felwithe!"). The Start card's Say row keeps the
-      hail on 103 of them and every one of the 81 says, in page order. A Guild Summons hail is the plainest case: the note itself says "Give him this note".
-    - Talks the page ties an event to: 2. Grim's Tiger Revenge ("The three tigers spawn after you talk to Grim");
-      Something is Wrrrong ("You have been assigned the task" after "explorrre the island"; "you must use the task
-      system").
-    - Item sources: 111 went on 81 pages. The page makes the source matter on 5: Duster Models ("Duster X spawns 1 min
-      after handing Drekon Vebnebber a Daily Log", "the only trigger to spawn"), Grim's three tigers (spawned by the
-      talk), Nillipuss the Brownie ("a merchant also sells Jum jum that won't work for the quest"), Something is
-      Wrrrong ("the only ones that drop the correct item are the 2 spawns on the north side"), Bandit Sisters (the
-      necklace is "unique to each sister"). Edge, not taken: Paladin Message's Duggin Scumber "will run up and steal
-      the Note" (no spawn word; the Note's hand-in stays).
+    you can say your keywords or turn ins?"). (why: on the page text of every step the bar dropped, no page says a hail
+    is needed; the shapes below held on 2 talks and 7 item sources on 5 pages, see
+    [history](../history/QUEST_REVIEW.md#quest-ai-review-the-bar-needed-step-check-and-first-redecide-run-2026-12-05))
     - The rule (`questReviewNeeded.ts`, closed, from the wikitext, no model): a step is SERIOUS when its words to say are
       followed by "You have been assigned the task" before the next "You say" (a TASK); a talk or item source whose NPC a
       sentence names that says something spawns or appears after, once or when the player hands, gives, talks, hails,
@@ -67,24 +49,8 @@ Checklist form: the `quest-review` skill (`.claude/skills/quest-review/SKILL.md`
       correct one, or each one's is unique (the ONLY SOURCE). The NPC counts by its whole name, or a proper name's first
       word of 4 letters or more that no title is and no other step NPC shares (`Grim`; `Duster` names neither Duster V
       nor Duster X). `compareFor` passes the page's wikitext (`ComparePage.wikitext`); no wikitext reads nothing.
-    - Run (`redecide`, no model): 5 pages agrees -> override (Grim's Tiger Revenge, Something is Wrrrong, Duster Models,
-      Nillipuss the Brownie, Bandit Sisters), 748 unchanged, a second run 0. In the pack 18 of the dropped steps came
-      back (5 talks, 11 sources, 2 hand-ins; step ids gone against d4cd4d128: 273 -> 256); against main_community: 5
-      pages, lost 0, step ids gone 0. Across every stored reading the rule matches 21 steps: 9 on these 5 pages, 12 on
-      6 pages already SERIOUS (Cleric, Druid and Monk Epic, Dragon Scales Quest, The Nitrates and the Assassin, What
-      Happened Here?).
-  - First run (2026-12-05, `redecide`, no model): 753 reviews; 205 changed: 113 overrides retired to `agrees`
-    (108 with steps, 5 field-only), 43 cut to FACT patches (7 of them judged rulings), 47 SERIOUS overrides and 1
-    flagged review only re-validated (the newer name folds settle `unresolved` lines), 1 field-only override lost
-    a MINOR giverLoc. Store before: agrees 51, overrides 700, flagged 2; after: agrees 164, overrides 587 (539 with
-    steps, 47 FACT patches only, 1 owner), flagged 2. In the pack 152 pages changed. The before / after check of
-    every one: no hand-in, quest gate, prereq, standing, say or danger mark lost; the steps that went are hails to
-    a known NPC (114), sources of an item the page hands in (111, its item card shows them), hand-ins a rule step
-    or the no-step fallback makes (82), one plain line; The Sword of Nobility's combine stays, without naming the
-    quest's reward on it. What went: faction hits placed on a dropped step (199 on 52 pages, all on the quest's
-    catalog line, shown "at some step"), optional marks of dropped alternatives (5 pages) and 5 tip notes on
-    dropped steps (Kobold Molars Good and Evil, Paladin Message). The checks' scripts are kept as text beside the
-    audit (`bar-*.mts.txt`); the kept form is `quest-review.sh loss` (below).
+  - The bar's proof scripts are kept as text beside the audit (`bar-*.mts.txt`); the kept form is `quest-review.sh
+    loss` (below).
 - Validation (D14, amended after the trial): a name NOT ON THE PAGE is an invention and rejects
   the reading. A name on the page that our data lacks is kept as the page writes it and listed as
   `unresolved`; a count the page does not state with the item is dropped and listed there too.
@@ -108,34 +74,20 @@ Checklist form: the `quest-review` skill (`.claude/skills/quest-review/SKILL.md`
   shown only what the page states, the compare and `rulesHash` see the rule-read gates, and no stored hash
   moved. An owner or AI override that states a gate's faction wins (a named gate is never renamed); that
   is the route for a gate the rule leaves unnamed or names wrong, never a hand edit of the data.
-- A step's `role` (2026-12-03; first run 2026-12-04, below): on a line that names no NPC or item,
+- A step's `role` (2026-12-03; first run 2026-12-04, [history](../history/QUEST_REVIEW.md#quest-ai-review-role-labels-estimate-and-run-2026-12-03-to-2026-12-04)): on a line that names no NPC or item,
   `action`, `advice` or (since 2026-12-04, "Story lines" below) `story` (READER.md; owner: "the app only needs to show ACTION items"). Never compared, so
   it makes no override and sends no page to a judge; outside `rulesHash` (no rule step states one, so
   no stored hash moved and nothing became due: `status` unchanged). The pack carries a stored reading's
   labels onto the steps they pair with at the page's current revision (`withReadingRoles`,
   questReviewStore.ts); an override's own steps carry theirs. The app reads the label before its own
-  rules (`src/shared/quests/questStepRole.ts`). Getting labels means new readings: `prepare --pages=`
-  of the pages with such lines (49 pages, ~200k tokens of wikitext, measured 2026-12-03; every in-era
-  page ~770k), and a new reading replaces the stored one and is decided again (47 of the 49 carry a
-  live AI override), so it is the owner's call.
+  rules (`src/shared/quests/questStepRole.ts`).
 - The role run (2026-12-04, owner's go). Scope: the in-era pages (current eras and Kunark) whose FINAL
-  pack steps hold a step `isUnlinkedStep` (questStepRole.ts) is true for: 63 of 746 that day (53 current,
-  10 Kunark), 106 such lines. A page with none gains nothing from a label (the app reads `role` only on
+  pack steps hold a step `isUnlinkedStep` (questStepRole.ts) is true for. A page with none gains nothing from a label (the app reads `role` only on
   those steps), so the rest were not read. Pick them with a scratch loop over `loadQuestPack` and pass
   the page ids to `prepare --pages=` (one run reads any era); no selector flag exists.
-- What it gave: 68 pages read in two runs (5 retries of flagged outputs), 62 overrides re-decided, 0 left
-  flagged. On the final steps: 116 lines that link nothing, 64 labelled (42 action, 22 advice), 44 left
-  unlabelled because the step names an NPC or item (a `travel` / `other` step with an `npc` still draws a
-  plain node; the reader leaves `role` off by the brief, the rules decide), 8 unlabelled with no name.
-  11 labels differ from the rules: 10 advice where the rules said action ("Leads to the Thex Mallet
-  Quest", "Optional side quest: ...", a judge's duplicate "Obtain Shackle of Dust" checkbox lines beside
-  the real get steps), 1 action where the rules said advice (The Torrid Corruptor's "Quest for the
-  Soulfire first, ending with..."). One label is doubtful: Spirit Aid's "Complete the Spirit Powder
-  quest before the next step" read advice, so it rides as a note.
 - Traps seen in the run: a Haiku reader left out the required `handIns` / `factionGates` on 4 pages and a
   judge wrote a gate with no `standing` (malformed, the stored review stands); telling the retry's
-  subagents so in the prompt fixed all 5. Tokens (subagent totals, input and output, every turn):
-  Haiku 1.56M, Sonnet 0.79M for the 68 pages; `prepare` estimated 248k of reader wikitext.
+  subagents so in the prompt fixed all 5.
 - Story lines (owner 2026-12-04: "filter them out, but make sure our AI agents extract anything important from
   it"). App side: `src/shared/quests/questStoryNote.ts` (BRANCH_NOTES "STORY IS NO NOTE"), a closed-shape filter
   that drops a note sentence which only tells the story and says nothing a later step does not. AI side (built
@@ -156,36 +108,13 @@ Checklist form: the `quest-review` skill (`.claude/skills/quest-review/SKILL.md`
     2 x 120 + 2). In the app a reader's `advice` keeps its whole line as its note, unsifted (questStepRole.ts
     `heldWords`), and `story` drops the line; the filter keeps serving rule-read text (an override's paired steps
     keep the RULES' text, `toOverrideSteps`) and readings stored before the brief changed.
-  - The run (2026-12-04): `prepare --audit=0 --pages=` of the 12 pages whose note the filter had cut (Azraxs'
-    Legacy, Blessed Oil Quest, Drolvarg Teeth, Peacekeeper Staff Quest, Polar Bear Cloak Quest, Ranger Epic Quest,
-    Taxes, Telescope Lenses, Terrorantula Quest, The Broodling, Tribunal Initiate, Vasty Deep Water): 12 overrides
-    re-decided (9 additive, 3 judged), 0 flagged. On them the filter now cuts 0 story sentences (14 before; 34 are
-    left on other pages, mostly hand-backs "He gives X"); Ranger Epic's "LOTS of running around" carries `story`;
-    the facts stay (Nomsoe and Rodgar are steps, Bidl's "at night", Phiz's Filthy Towel as the Reward). Only these
-    12 pages changed in the pack. Readers now write many places as `note`s (a /loc, "in the Erudin City Library").
-  - Traps: Polar Bear's first reading turned the writer's tale of Karg's path into three "Track Karg's Loop" steps;
-    the roaming / tale line in READER.md came from it and one retry read the page as 2 steps. Blessed Oil's reading
-    keeps a "Hail Whysia Flock" step from the page's dialogue (the night stand-in; harmless, left). The first
-    `finish` failed validate-data on four 121 to 148 character notes (a reader note joined to a triaged tip), the
-    reason for `NOTE_MAX`. Tokens (subagent totals, input and output, every turn): Haiku 386k (two batches 179k and
-    157k, the Polar Bear retry 50k), Sonnet 140k (one batch of 3); `prepare` estimated 42k of reader wikitext.
+  - The runs, their traps (the READER.md roaming / tale line and `NOTE_MAX` came from them) and token counts:
+    [history](../history/QUEST_REVIEW.md#quest-ai-review-story-lines-runs-2026-12-04).
   - Owner rulings on that run (2026-12-04, via the coordinator): /loc and place lines stay as notes; a note of two
     facts up to `NOTE_MAX` is fine; Blessed Oil's Whysia Flock step stays; read again the pages the filter still cut.
-  - The follow-up run (2026-12-04, branch `quest-story-reread-1204`): the 21 pages where the filter still cut story
-    (Aenia and Behroe, Bard Mail, Bard Reports, Blessed Oil, Cat Courier, Chalice of Conquest Quest, Cheslin's
-    Illusion Cards, Coldain Ring Quests, Collier's Weapon Treatment, Death of Lyda Nasin, Eye of Stormhammer,
-    Mechanical Net Delivery, Neonate Cowardice, Piranha Hunting, both Pixie Dust (Kelethin) pages, Putrid
-    Skeletons, Reebo's Carrots, Rogue Redemption, Series C Black Boxes, The Lottery Ticket): 21 overrides (17
-    additive, 4 judged), 0 flagged, only these pages changed. The filter now cuts 3 sentences in the whole pack (34
-    before), all hand-backs on the two checklist pages (Coldain Ring Quests, Mechanical Net Delivery), whose paired
-    steps keep the rules' text. Notes 12 -> 163 on the 21 (rewards "You receive 11 copper", places, spawn times).
-    Lost: Eye of Stormhammer's "Kill some Crushbone Orcs to prove your worth to Tylfon" (the page has it only as
-    Tylfon's words; the reader named the doubt in `problems` and wrote no step). Tokens: Haiku 545k (batches 165k,
-    276k, 104k), Sonnet 207k (one batch of 4); `prepare` estimated 64k of reader wikitext.
   - The owner put that step back (2026-12-04, "it's a real act"): an owner override of Eye of Stormhammer, that
     reading's steps plus "Kill some Crushbone Orcs to prove your worth to Tylfon" before the Gem of Tunare ask (the
-    store's first owner override). validate-data's `stepsFrom` list then gained `owner` and `log` (it had only
-    checklist / walkthrough / ai, though `QuestStepsFrom` and the screen already took them).
+    store's first owner override).
 - The danger mark means something that can hurt the player (owner, 2026-12-02). Every `warn`, rule or
   reading, is triaged on the final steps (`questWarnTriage.ts`, run by `withPageFacts`): it stays only
   in a shape of a closed list (an attack, aggro, KOS, being killed, guards that assist; items lost,
@@ -193,13 +122,43 @@ Checklist form: the `quest-review` skill (`.claude/skills/quest-review/SKILL.md`
   do not give; not while invisible / FD; becoming attackable; a spawned enemy; a trap). Otherwise it
   is a quiet `note` (a tip, a fight remark, a faction fact: the faction marks carry hits), or it goes
   when it is NPC dialogue (first person outside quotes) or empty. `note` is outside `rulesHash` like
-  `warn`; `compare` counts a reading's warn against a rule step's warn or note alike. Measured on the
-  first full review's data: 171 warns on 114 quests became 83 dangers (64 quests), 86 notes, 2
-  dropped. A new danger shape is a code change with a test (`tests/questPackWarnTriage.test.mts`).
+  `warn`; `compare` counts a reading's warn against a rule step's warn or note alike (measured:
+  [history](../history/QUEST_REVIEW.md#quest-ai-review-danger-triage-measurement-2026-12-02)). A new danger shape is a code change with a test (`tests/questPackWarnTriage.test.mts`).
 - An override is keyed to the page's wiki revision (`pageRev`) and the rules' output
   (`rulesHash`). It is applied only at that revision; a moved revision sends the page back.
   When the rules catch up, the override retires to a stamp. Owner and log overrides are never
   dropped silently: a moved revision lists them for a re-check.
+- Override policy (owner, 2026-12-13): "generally we want to eventually fall back to not using ANY override and use the WIKI guides. The overrides are only in [case] the ai reviews find gross (large) issues, or things that are not parsing correctly from our parser." So: no override by default; keep one only for a gross difference or a parse failure, say which in its `note`; a stale owner override is read again and retires unless one of those is found (the quest-review skill, "The override policy").
+- After every delta (owner, 2026-12-13: "every time we get a delta and that delta refresh has updated quest page, shouldn't we be analyzing to see if we can drop or alter our overrides?"): every override whose page revision moved is read again under that policy. `wiki-delta.sh` prints `status` offline, which names them (`AI override whose page moved`, `owner override to re-check`). An AI override goes to a reader as `pageChanged`. An owner or log one used to be only listed; `prepare --recheck` now reads it too (candidates of the era, or the pages named with `--pages`, current revision included), with no stored review in the way. `collect` replaces it and prints `owner/log override read again, <page>: ... retired | replaced by an AI override (...)`, so nothing goes silently; a flagged reading never replaces it. The report then lists each with its edit link and "still needed" or "retirable". Tested in `tests/questReviewRun.test.mts`.
+- An owner override read again: run `loss --base=main_community`; when the rewrite drops steps the owner override carries, put the owner override back from git and re-stamp it at the new revision with `owner --page=... --keep` (it re-validates, dropping what the page no longer states). Magician, Ranger and Shaman Epic Quest owner overrides have stood this way on every re-read (the parser still misses steps on all three; Magician's rewrite drops the Kihun Solstin hail and its say line each time). (why: the re-reads of 2026-12-13 and 2026-12-14, see [history](../history/QUEST_REVIEW.md#quest-ai-review-override-re-reads-after-deltas-2026-12-13-to-2026-12-14))
+- A judge's prompt must say to leave a field it does not replace out of `final`, never empty. (why: 2026-12-14, `"sayLines": []` wiped 59 say lines, see [history](../history/QUEST_REVIEW.md#quest-ai-review-override-re-reads-after-deltas-2026-12-13-to-2026-12-14))
+- An AI override that is wrong where the page and the wiki's other pages settle it becomes an owner override (the AI override's fields, one fix; `loss --base=main_community` must lose 0). A prerequisite the page states that an override dropped is put back (owner, 2026-12-15: "if we are missing a prereq that's supposed to be there yes fix it"). (why: Necromancer Epic Quest and Warrior Pike Quests, see [history](../history/QUEST_REVIEW.md#quest-ai-review-overrides-checked-against-the-cached-pages-2026-12-15))
+- ON A SELF-CONTRADICTING PAGE, THE NEWEST EDIT WINS (owner, 2026-12-14, on the Rogue Epic Quest: "well it's more like
+  the newest edit wins.."), whichever section the line sits in. When neither side changed in any revision we hold, the
+  page's Checklist wins. A witness (the owner's log) still beats both. How the judge sees it: `compare` puts `newerLines`
+  in each judge file (`scripts/sources/questPageEdits.ts`: `git blame` of the committed quest cache, the lines changed
+  since our first copy of the page, newest first, each with the day its delta commit was made; zero wiki requests; no
+  field when git cannot say), and JUDGE.md rule 6 applies it. Readers do not get it: an additive reading never reaches a
+  judge, and a reader's contradiction is the judge's to settle. Tested in `tests/questPageEdits.test.mts`.
+- Rogue Epic Quest (2026-12-14, branch `rogue-epic-1215`, no model; owner: "Reexamine the Rogue Epic Quest. The guide
+  in the app is outdated"): an owner override, the owner's game fact (the rapier chain is "not required to spawn
+  Stanos") over the page's outdated walkthrough: "we need to do a patch to fix this until someone fixes the
+  walkthrough". The record: [history](../history/QUEST_REVIEW.md#quest-ai-review-rogue-epic-quest-2026-12-14).
+  - The spawn matcher (src/shared/quests/questSpawn.ts) also matches a step NPC's short form (why: Rogue Epic's "to spawn
+    Renux", see the history above): `questNpcShortForms`, a name's SHORT FORM is its first word when the name has two words or more and a
+    capital, the word has 4 letters or more, is no article or title (`QUEST_NPC_TITLES`, the list questReviewNeeded.ts now
+    reads too), and opens no other NPC name of the quest nor is one; the page must write it with a capital. Tested with the real lines in `tests/questsSpawn.test.mts`.
+  - The epic keep list (owner's go): an owner override's `notNeeded` names catalog required items (`QuestEntry.requiredItems`,
+    the page's links, a scraped engine input never hand-edited) the quest does not need; it rides onto
+    `QuestDetail.notNeeded` and `questEpicKeep.ts` leaves them off while the override stands. `owner` refuses an item the
+    catalog does not list, `owner --keep` one it no longer lists.
+- An owner override's `guideCuts` (2026-12-14, the Rogue Epic patch): whole passages of the page's wikitext, verbatim,
+  that the Quests tab's Wiki guide leaves out, each replaced by one line saying the app left a passage out
+  (`QUEST_GUIDE_CUT_LINE`, src/shared/quests/questGuide.ts). `owner` refuses a cut that is not on the page exactly once;
+  `owner --keep` refuses one the new revision no longer holds (the walkthrough was fixed: rewrite the override). It rides
+  onto `QuestDetail.guideCuts` like any override field, so it applies only at the override's revision and goes stale with
+  it; the guide's build plugin (`scripts/vite/questGuidePlugin.ts`) cuts only where the detail's `reviewRev` is the cached
+  revision. A cut is no reading the rules can catch up with, so an override holding one never retires by itself.
 - No script calls a model. No network, zero wiki requests. The app never calls a model.
 
 ## Before
@@ -222,13 +181,12 @@ git add scripts/sources/quest-review docs/community/ai-usage/ledger.jsonl src/re
   Nektropos today, Kunark from `KUNARK_LAUNCH`), `--pages="A,B"` (titles or pageids; read even
   without a signal), `--limit=N` (neediest first: no steps, partial steps, prose steps),
   `--audit=N` (signal-free pages by a seeded shuffle, `--seed=`: N, default 20, but no more than
-  10% of the pages selected, at least 5), `--fresh` (drop an open run). It refuses while a run is
+  10% of the pages selected, at least 5), `--fresh` (drop an open run), `--recheck` (read owner/log overrides whose page moved, or that `--pages` names, again; `collect` replaces them and says so). It refuses while a run is
   open (`run.json`).
 - A page whose `{{Delete}}` tag gives a reason (`questHiddenByDefault`, hidden on screen by default) goes
   to no reader or audit unless `--pages` names it (2026-12-02); `prepare` lists them, `status` counts
   them ("wiki {{Delete}} with a reason left unread"). A stored reading is still compared again and a
-  stamp still written, no model. A bare `{{Delete}}` is reviewed like any other page. 14 of the 17
-  tagged pages carry an AI override from the first review; they were left alone.
+  stamp still written, no model. A bare `{{Delete}}` is reviewed like any other page.
 - A page whose revision is unchanged but whose rules moved is compared again against its stored
   `reading` inside `prepare` (its out file is written from the store): no model, no todo file.
   Trap: not when `--pages` names it. A named page is always sent to a reader (`planPage` `forced`).
@@ -248,16 +206,12 @@ git add scripts/sources/quest-review docs/community/ai-usage/ledger.jsonl src/re
   as `ruled` (`contradictionKeys`: "<field>: <what>", the SERIOUS and FACT contradictions with the rules it was
   ruled at); when a rule change moves the page's hash, `carriedRuling` keeps it (re-stamped, cut by the bar) if
   every contradiction it has with the new rules is in `ruled`; a new or changed one sends the page to a judge, as
-  before. Until 2026-12-05 no ruling was carried across any contradiction (2026-12-02 data pass: 15 current-era
-  and 4 Kunark rulings waited for a judge, most moved only by the new `giverLoc` rule). Run for a moved page:
+  before. Run for a moved page:
   `redecide` (any era) or `prepare --audit=0` per era; a page left for a judge: `prepare --audit=0`, `compare`,
   the Sonnet batches it names, `finish`.
-  - First use (2026-12-05): the combine rule moved six judged rulings (Crusader's Tests, Peacekeeper Staff Quest,
-    Rogue Redemption, The Bones of Darak Lightforge, Monk Shackle Quests, Coldain Ring Quests). Their `ruled` lists
-    were measured once against the rules they were ruled at: the rule files before the combine rule, each page's
-    rules hash equal to its stored `rulesHash`, today's compare (a one-time backfill; every later ruling stores its
-    own). All six carried with no new contradiction, zero tokens, their override step ids unchanged; `redecide`
-    gave the other 73 contradicting rulings their `ruled`. A stored override's own step keeps its id and text when
+  - Every ruling stores its own `ruled` (the older ones were backfilled once:
+    [history](../history/QUEST_REVIEW.md#the-loop-delete-tagged-pages-and-ruled-carry-2026-12-02-to-2026-12-05)). A
+    stored override's own step keeps its id and text when
     a re-cut pairs it anew (`toOverrideSteps`), so a carried ruling moves no tick.
 - `compare` reads zones by the zone table's names (`zoneEntryFromCatalog`: a reading's `East Karana`
   is the pack's folded `Eastern Plains of Karana`) and factions spacing-insensitively.
@@ -303,11 +257,17 @@ data ships and stays hidden by the era rule until Kunark is in (D13).
 ## Owner overrides (D15) and the log witness (D17)
 
 - Write a JSON file: `{ "override": { <fields: steps, handIns, factionGates, prereqQuests,
-  giverLoc, sayLines> }, "reason": "contradiction", "note": "...", "wikiFix": "..." }`, then
+  giverLoc, sayLines, options, guideCuts, notNeeded> }, "reason": "contradiction", "note": "...", "wikiFix": "..." }`, then
   `bash scripts/community/quest-review.sh owner --page="The Fiery Avenger" --file=<path>`.
   Validated like an AI override (names on the page and in our data). It REPLACES the page's AI
   review file: state every field you want overridden.
 - Page moved: `owner --page="..." --keep` re-validates it against the new page and re-stamps it.
+- An owner step may state its own `loc` (`{ "y": ..., "x": ... }`): kept only when both numbers are on the page
+  (`locFault`, questReviewValidate.ts), and it wins over the NPC record's spot on the card (questWay.ts). For two NPCs of one
+  name that one NPC record cannot tell apart (2026-12-17, Monk Epic Quest: mad Kaiaren in the undead ruins at -1609, -2679,
+  sane Kaiaren at the lake hut, 305, 2470). The card names them by the page's word before the name ("To: mad Kaiaren",
+  `questNpcQualifier.ts`). That override (`15741.json`) was written by an agent at the owner's request and is stored
+  `by: "owner"` only because the format has no other hand-written value; its `note` says so.
 - `by: "log"` with `evidence` (log lines) for an override the owner's log proves. The log export
   (F4.9) will write `scripts/sources/cache/quest-review/witness/<pageid>.json`; `compare` puts it
   in the judge file, a judge reading resting on it is stored `by: "log"`. Evidence may hold only NPC
@@ -357,12 +317,7 @@ way for rule-read and override steps:
   required items) gets `page` on its info the same way. The page's list rides as `QuestDetail.spellings`
   at build time only (never in the files; outside `rulesHash`: no stored hash moved). The review's corpus
   builds with `fixSpellings: false`: its steps keep the page's spelling, as a reading writes them.
-  Measured 2026-12-05: the spelling step settles 14 names (items `Sleepers Key`, `Falchion of the
-  Koada`Vie`, `Scout Cape`, `Small Pieces of Ore`, `Piece of Medallion`: now with the record's sources
-  and card; NPCs `Neuven F'Lok`, `Will O Wisp`, `Ytyrs the Reborn` and zones `Karnors's Castle`, `West
-  Karanas`, `Qeynos North`, `Qeynos South`, `Neriak 3rd Gate`: shown by our name on 7 pages; the
-  catalog's `Firebeetles`: `page`). Against the trunk pack: 0 of 5563 step ids, 0 node keys, 0 saved
-  ticks moved; 0 rule hashes moved.
+  (measured: [history](../history/QUEST_REVIEW.md#names-our-data-spells-otherwise-measurements-and-the-misspelling-re-read-2026-12-05))
 - A slip no fold settles (`Seamus Felligan`, `Fironia Vie`) is a reader's call (READER.md `spellings`:
   `{ kind, page, means }`). `prepare` puts `near` in the work file: names of the rules, the infobox, the
   page's links and its stored review that no step finds, each with the records `NameIndex.near` finds
@@ -377,10 +332,7 @@ way for rule-read and override steps:
 - The in-our-data checks (`unresolved`) fold as the pack does (2026-12-05; before, they read exact
   names and redirects only): `recordsOf` / `resolverFor` take questResolve.ts's tables (`indexes` on
   the page context) and a faction through `questFactionName` + `squashFactionName` (`knowsFaction`).
-  Measured on the store that day: of 481 stored `not in our data` lines, the faction fold settles 30
-  of 35 (`TempleofSolusekRo`, `ShadowedMen`, ...) and the resolve tables 64 more (zones 31: mostly
-  redirects `Mistmoore`, `Everfrost`; NPCs 15 and items 18: plurals, articles); a stored line goes when
-  its page is decided again.
+  A stored line goes when its page is decided again.
 - A faction name keeps the page's spelling (D14). Every lookup reads it through
   `questFactionName` (src/shared/quests/questFactionNames.ts): the `(Faction)` suffix off, then a
   committed alias table whose every row a committed source proves (a wiki redirect to the faction
@@ -393,16 +345,10 @@ way for rule-read and override steps:
 - What is left: `npx tsx scripts/quest-unresolved.mts` (wiki gap / generic / ambiguous / spell / not an
   NPC / place), kept in `../audits/2026-12-02-quest-data.md` for the Wiki Gaps list. Its last section,
   "Likely misspellings", lists the names a record is `spellingClose` to and prints the
-  `prepare --audit=0 --pages=...` line that reads their pages (5 names on 5 pages on 2026-12-05).
-- The re-read of those 5 (2026-12-05, owner's go, branch `quest-hails-1205`): one Haiku batch, one Sonnet judge (Regal
-  Band of Bathezid Quest). Accepted claims: Beguile Plants Quest `strathebone spider` -> Strathbone spider, Goblin
-  Caster Necklace `Seamus Felligan` -> Shamus Felligan (the two hand-ins now show Shamus, same step ids), Guard of Ik
-  Quest `Fironia Vie` -> Firiona Vie, Regal Band of Bathezid Quest `Warsilik Woods` -> Warslik's Woods. Bard Mail: no
-  claim (the page writes `Tascar Tissleplay` throughout, our record is `Tacar tissleplay`; the reader said the page
-  cannot show which is right), and its reading names no item for "the letter" the older reading drew as `letter`, so
-  `loss` listed the letter's yield and hand-in as LOST; its earlier review was kept (the file from main_community),
-  owner question. 4 overrides (3 additive, 1 judged), 13 step ids moved on the 4 pages (reworded lines). Tokens
-  (subagent totals): Haiku 115k, Sonnet 52k; `prepare` estimated 8k.
+  `prepare --audit=0 --pages=...` line that reads their pages (5 names on 5 pages on 2026-12-05; their re-read:
+  [history](../history/QUEST_REVIEW.md#names-our-data-spells-otherwise-measurements-and-the-misspelling-re-read-2026-12-05)).
+- Open owner question: Bard Mail's NPC (the page writes `Tascar Tissleplay`, our record is `Tacar tissleplay`);
+  its earlier review is kept until the owner rules.
 
 ## Parser rules the first review's overrides asked for (2026-12-02 data pass)
 
@@ -426,23 +372,22 @@ all 913 pages, the stored reviews re-compared by `prepare` with no model):
   the page's `(553, -414)` in `/loc` order.
 - 2026-12-05 (Malkil, Magician Epic): a kill with its drops listed under it yields them and the list
   lines are no steps (`yieldLists`, BRANCH_NOTES "Quests tab data"); READER.md and JUDGE.md say so,
-  and that a kill's drops are never its `needs`. The readers of Crusader's Tests and Monk Shackle
-  Quests had already read it so. Magician Epic's two readings had not: rev 201774 kept a kill with no
-  `receives` beside four `get` steps, and the judged re-read at rev 201913 put the four pages in the
-  kill's `needs`, which draws them as inputs of the kill. The rule moved all three pages' hashes, and
-  all three were judged rulings that contradicted the new rules (Magician Epic only on the kill's
-  `receives`; the other two on older fields), so each went to a judge again: `prepare --audit=0 --era=kunark`
-  (Magician Epic, Monk Shackle Quests) and `prepare --audit=0` (Crusader's Tests), each with no `--pages`,
-  then `compare`, one Sonnet batch, `finish`. All three came back as overrides (branch
-  `mage-epic-step-1205`). Tokens (subagent totals): Sonnet 134k (2 pages) and 103k (1 page), no reader.
-  - Gap the run showed: the briefs say nothing about a combine's ingredients. The rules read none on Monk
-    Shackle Quests' five combines, and neither did its stored reading, so the new judge wrote them with
-    `receives` only. The earlier judge had added the ingredients as `needs`; with them gone, the fingers
-    kill no longer feeds the Iksar Left Hand combine (both hang on the final hand-in). On Crusader's Tests
-    the judge wrote the one checklist line "MAKE SURE TO COMBINE FIRST!!! 4 Sarnak Whelp Head ..." as one
-    kill yielding the Full Pack, where the earlier judge had a separate combine step taking the Sarnak Head
-    Pack.
+  and that a kill's drops are never its `needs` (the run that followed:
+  [history](../history/QUEST_REVIEW.md#parser-rules-the-first-reviews-overrides-asked-for-runs-2026-12-05)).
 
+- 2026-12-18 (owner yes to the Monk Shackle Quests review, A to E; measured on all quest pages, only that page reads
+  differently, its override unchanged): A, a generic `=== Checklist ===` / `=== Checkbox ===` over a block names its part
+  by the `==` section above it (`questChecklist.ts headingAbove`); B, on a page whose `==` sections each hold a checklist
+  and name a quest of it, a quest section with none is read from its walkthrough, a hand-in whose thing no name reads
+  kept in the page's words (`questSectionSteps.ts`; Quest No. 0 (Dust)); C, `Talk to [[an Iksar master]] "Rinmark"`:
+  a capitalised name quoted right after an NPC link, with no verb of saying, is a nickname, not a say (`questStepSaid.ts
+  withoutNickname`); D, `{{X Era Inline}}` under a heading gives that part's steps `era` (`questPartEra.ts`, on the final
+  steps, outside `rulesHash`), and the Quests tab marks them "Out of era" by `eraBadgeOverrides` at today's era, hidden
+  never (`questStepEra.ts`, `QuestEraMark.tsx`); E, `for another [[X]]` is a loot (`FOR_LINK`). Not reached: Clay's
+  hand-in (prose after Clay's own checklist) and Copper's `;*` lines (read as `;` titles, so the section has no steps).
+  The override `15184.json`, written by an agent and stored `by: "owner"`, is stored `by: "ai"` since (its note says
+  so): it now applies only at its `rulesHash`, `redecide` re-stamps it with no model while the rules only add to it,
+  and it retires by itself once the rules read all it states (an owner override never does).
 - 2026-12-05 (owner F6, audit B9): a combine's ingredients are its needs (questCombine.ts `withRecipeNeeds`). A
   combine step (or a plain line that says combine and yields one item) whose result has ONE items.json recipe takes
   it as `needs` (summed quantities, the container when it is an item one holds: `Tome Binder`, never `Dalnir
@@ -451,15 +396,9 @@ all 913 pages, the stored reviews re-compared by `prepare` with no model):
   `withOverrideRecipes`). The step reader reads a combine's result after `to craft`, `for [[X]]`, `into`
   (`COMBINE_RECEIVE_RE`). READER.md and JUDGE.md: "a combine stays its own step; its ingredients are its needs". The
   compare: a combine that states no ingredients makes no claim about them, and a count a reading leaves unstated is
-  MINOR (validation drops a count the page does not state). Measured: 28 pages changed in the pack; 22 only gained a
-  combine's result and ingredients (8 of Totemic Armor's "Make or buy" steps now carry the smithing recipe); the
-  other 6 are the stale rulings below. Not by rule: Crusader's Tests' Sarnak Head Pack combine (its line
+  MINOR (validation drops a count the page does not state). Not by rule: Crusader's Tests' Sarnak Head Pack combine (its line
   names no result and Full Pack of Sarnak Heads has no recipe), Monk Shackle Quests' Full Sack for Master and Pebble
   Filled Box (no recipe), and a prose combine not on a step line (`handedCombines` still writes no step).
-  - Six judged rulings went stale with the moved rules on contradictions the judge had ruled on before (another zone,
-    kind, gate, say); the `ruled` carry (above) kept all six with no judge. Their combines take their recipes by
-    rule on the override's own steps (Monk Shackle Quests: Full First Rite Pack, Iksar Left Hand, Coppernickel Key;
-    Crusader's Tests: Magically Locked Tome, Stupendous Tome, Greenmist Khukri Blade).
 
 ## When the bar or the decide rules change
 
@@ -477,16 +416,11 @@ It fails (exit 1, a LOST line each) on a step whose act the page no longer carri
 task, a spawn or the only working source to (`questReviewNeeded.ts`, the page read from the quest cache) with no head
 step of its kind and NPC, a quest gate, a prereq, a hand-in no longer drawn, a standing, words to say or a danger mark
 no longer stated, a faction hit on no step and not on the catalog line; it notes the rest (steps that went by why, hits now only on the catalog line, notes and
-optional marks on steps that went, step ids gone). Run it after every `redecide`, parser rule or review run. First run
-(2026-12-05, this branch against main_community): 194 pages changed, lost 0; steps that went: hails to a known NPC
-114, sources of an item the page has 111, the same combine 53, the no-step hand-in 53, a hand-in to the same NPC 29,
-bare lines 19, plain lines 2; noted: 199 hits only on the catalog line, 16 notes and 8 optional marks on steps that
-went, 273 step ids gone (the steps the bar dropped).
+optional marks on steps that went, step ids gone). Run it after every `redecide`, parser rule or review run. Its
+runs: [history](../history/QUEST_REVIEW.md#when-the-bar-or-the-decide-rules-change-loss-runs-2026-12-05).
 - Words to say are keyed without the joiner `then` ("what mail, then I am interested" is "what mail; I am interested");
   a step whose id, kind, items and words are still drawn is the same step whatever its NPC is now written as (an accepted
   misspelling renames it). Both were false LOST lines on the 2026-12-05 misspelling re-read.
-- The trunk's pack before branch `quest-hails-1205`, checked against `--base=d4cd4d128` (the pack before the bar), fails
-  the needed-step check with 9 LOST lines: the steps the bar had dropped on the 5 pages above.
 
 ## When `rulesHash`'s definition changes
 
@@ -515,9 +449,8 @@ overrides are skipped and counted.
 - `scripts/sources/questReviewSignals.ts`: the ten need signals (2026-12-02: `getNeverHandedIn`, a get /
   needs step whose item no step hands in or combines; `factionHitNoStep`, catalog changes, two or
   more give / kill steps, none carrying one from the page; 2026-12-05: `pageChanged`, new or changed).
-  `status` prints what each of the three adds on its own (measured: current eras 11 and 4 pages,
-  Kunark 3 and 1, on 2026-12-02; `pageChanged` 0 and 0 on 2026-12-05, the four moved pages carried
-  another signal).
+  `status` prints what each of the three adds on its own (measured:
+  [history](../history/QUEST_REVIEW.md#file-map-signal-counts-2026-12-02-2026-12-05)).
 - `scripts/sources/questStepFacts.ts`: the rules for a step's `factions` and `warn` (D20).
 - `scripts/sources/questReviewTrim.ts`: the reader's cut of the page.
 - `scripts/sources/questReviewSelect.ts`: era scope, page plan, audit shuffle, batches.
@@ -525,6 +458,7 @@ overrides are skipped and counted.
 - `scripts/sources/questReviewRun.ts`: `prepare`, `compare`. `questReviewCollect.ts`: `collect`, `status`, `rehash`, `redecide`, `owner`.
 - `scripts/quest-review-loss.mts`, `scripts/sources/questReviewLoss.ts`: `loss`, the pack against a ref's, what a player loses.
 - `scripts/sources/questReviewNeeded.ts`: the steps a page ties a task, a spawn or the only working source to (the bar's SERIOUS, `loss`'s LOST).
+- `scripts/sources/questPageEdits.ts`: a cached page's lines newer than our first copy (`git blame`), the judge file's `newerLines`.
 - `scripts/sources/questReviewWork.ts`: scratch paths, run state, corpus, ledger.
 - `scripts/sources/questReviewStore.ts`: the review files, `applyQuestReviews`.
 - `scripts/sources/questResolve.ts`: a name as the page spells it, found in our data; the spelling step, `spellingClose`, `NameIndex.near`; `scripts/quest-unresolved.mts`: what is left and the likely misspellings.

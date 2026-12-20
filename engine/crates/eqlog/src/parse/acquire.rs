@@ -21,6 +21,8 @@ pub struct AcquireRes {
     item_inventory: Regex,
     item_overflow: Regex,
     item_fashioned: Regex,
+    item_parcel: Regex,
+    currency_buy: Regex,
 }
 
 impl Default for AcquireRes {
@@ -54,6 +56,12 @@ impl AcquireRes {
                 r"^You have fashioned the items together to create something new: (.+?)\.$",
             )
             .unwrap(),
+            item_parcel: Regex::new(
+                r"^You have received a new parcel delivery containing ([0-9]+) (.+?) from (.+?)!$",
+            )
+            .unwrap(),
+            currency_buy: Regex::new(r"^You receive (.+?) from (.+?) for the +([0-9]+) (.+?)\.$")
+                .unwrap(),
         }
     }
 }
@@ -156,7 +164,28 @@ fn classify_coin(r: &AcquireRes, c: &Ctx, out: &mut Ev) -> bool {
             return true;
         }
     }
-    false
+    classify_currency_buy(r, c, out)
+}
+
+/// `You receive Bixie Stinger from Klok Lagnoz for the  1 Token of Reclamation.` (owner's log, 2026-12-06: the
+/// merchant's Recover tab; the game prints TWO spaces before the amount, as it does in a purchase's price): an item bought with a currency, not coin. An item received `bought`, `source` the
+/// currency and `amount` what it cost. Tried only after every coin sentence failed, so a coin sale
+/// (`You receive 13 platinum 6 gold from Klok Esrek for the Opal(s).`) never lands here: its first clause is coin.
+fn classify_currency_buy(r: &AcquireRes, c: &Ctx, out: &mut Ev) -> bool {
+    let Some(m) = r.currency_buy.captures(c.text) else {
+        return false;
+    };
+    if parse_coins(r, &m[1]).is_some() || m[4].ends_with("(s)") {
+        return false;
+    }
+    let Ok(amount) = m[3].parse::<i64>() else {
+        return false;
+    };
+    item_received(c, out, js_trim(&m[1]), "bought");
+    out.s(Key::Npc, js_trim(&m[2]));
+    out.s(Key::Source, js_trim(&m[4]));
+    out.i(Key::Amount, amount);
+    true
 }
 
 /// The merchant buy. An empty price clause is the free form and is honest as `{}`.
@@ -205,6 +234,17 @@ fn classify_item_arrival(r: &AcquireRes, c: &Ctx, out: &mut Ev) -> bool {
             return false;
         };
         item_received(c, out, js_trim(&m[1]), "overflow");
+        return true;
+    }
+    // `You have received a new parcel delivery containing 1 Earring of Experimentation +4 from Rokky!` (owner's
+    // log: 3 lines): the item waits at a parcel merchant, but it is yours from this line on.
+    if text.starts_with("You have received a new parcel delivery ") {
+        let Some(m) = r.item_parcel.captures(text) else {
+            return false;
+        };
+        item_received(c, out, js_trim(&m[2]), "parcel");
+        out.i(Key::Count, m[1].parse().unwrap_or(1));
+        out.s(Key::Npc, js_trim(&m[3]));
         return true;
     }
     if text.ends_with(" has been placed in your inventory!") && !text.contains(CHAT_QUOTE_MARKER) {

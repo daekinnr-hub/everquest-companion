@@ -16,16 +16,15 @@
     ],
     "steps": [
       {
-        "id": "2cdc1284",
+        "id": "3004018b",
         "kind": "talk",
         "npc": "Weligon Steelherder",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Empty Shark Bag"
         ],
         "say": "I will hunt the diseased shark",
-        "text": "Talk to Weligon Steelherder and say 'I will hunt the diseased shark' to receive the Empty Shark Bag",
+        "text": "Say \"I will hunt the diseased shark.\" to Weligon Steelherder",
         "zone": "Erudin"
       },
       {
@@ -218,8 +217,8 @@
     "wikiFix": "Name the one item handed to Weligon Steelherder in the dialogue as well as the give line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "a92d0d0a9612",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "2e2e572745c3",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

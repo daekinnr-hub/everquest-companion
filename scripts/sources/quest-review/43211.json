@@ -1,0 +1,83 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku"
+  ],
+  "note": "Item page, not a quest walkthrough: the only step is the Alchemy recipe that yields Black Extract; no quest on this page uses it. The recipe names two containers, Medicine Bag and Reinforced Medicine Bag, without saying which one the combine needs.",
+  "override": {
+    "steps": [
+      {
+        "id": "c77a0988",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Empty Vial"
+          },
+          {
+            "item": "Water Flask"
+          },
+          {
+            "item": "Charcoal"
+          }
+        ],
+        "note": "Alchemy, Trivial: 36",
+        "order": 0,
+        "part": "recipes",
+        "receives": [
+          "Black Extract"
+        ],
+        "text": "Combine Empty Vial, Water Flask and Charcoal in Medicine Bag or Reinforced Medicine Bag (Alchemy)"
+      }
+    ]
+  },
+  "page": "Blue Slumber Fungus",
+  "pageRev": 210621,
+  "pageid": 43211,
+  "reading": {
+    "factionGates": [],
+    "handIns": [],
+    "page": "Blue Slumber Fungus",
+    "pageRev": 210621,
+    "prereqQuests": [],
+    "problems": [
+      "Item page, not a quest walkthrough: the only step is the Alchemy recipe that yields Black Extract; no quest on this page uses it.",
+      "The recipe names two containers, Medicine Bag and Reinforced Medicine Bag, without saying which one the combine needs."
+    ],
+    "steps": [
+      {
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "Empty Vial"
+          },
+          {
+            "item": "Water Flask"
+          },
+          {
+            "item": "Charcoal"
+          }
+        ],
+        "note": "Alchemy, Trivial: 36",
+        "part": "recipes",
+        "receives": [
+          "Black Extract"
+        ],
+        "text": "Combine Empty Vial, Water Flask and Charcoal in Medicine Bag or Reinforced Medicine Bag (Alchemy)"
+      }
+    ]
+  },
+  "reason": "prose",
+  "reviewedAt": "2026-12-17",
+  "rulesHash": "e12969f1024d",
+  "signals": [
+    "unaccountedItems",
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override",
+  "wikiFix": "Add a Checklist section ({{CheckboxList}}): one line per step, each naming its NPC and the items handed over (\"Give [[Item]] to [[NPC]]\")."
+}

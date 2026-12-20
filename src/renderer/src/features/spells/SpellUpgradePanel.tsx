@@ -17,7 +17,7 @@
 //
 // A slider would have been the Spellbook's answer and it is the wrong one here. That surface moves
 // a whole table and needs one control; this is ONE spell, the reader is deciding whether to spend
-// 512 motes on it, and every rung between here and there is part of the decision. Eleven rows fit
+// 512 mote points on it, and every rung between here and there is part of the decision. Eleven rows fit
 // on a page. So the page draws the table and marks the rank the log has watched you hold.
 //
 // ── AND IT SAYS HOW WELL IT KNOWS EACH NUMBER ─────────────────────────────────────────────────
@@ -41,6 +41,7 @@ import {
   Typography
 } from '@mui/material'
 import type { SpellDetail } from '@shared/spellDetail'
+import { RAID_ITEM_TIER_TEXT } from '@shared/itemStats'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
 import { SortHeadCell } from '../../lib/SortHeadCell'
@@ -113,7 +114,7 @@ function tierValue(r: SpellTierReading, key: TierCol): SortValue {
   if (key === 'reuse') return r.reuseSeconds
   if (key === 'duration') return r.durationTicks !== undefined && r.durationTicks > 0 ? r.durationTicks : null
   if (key === 'payoff') return r.damage ?? r.heal
-  return r.tier === 0 ? null : r.motesTotal
+  return r.tier === 0 || r.raidIngredient === true ? null : r.motesTotal
 }
 
 /** One rung. The row you are observed to hold is marked, the way the line ladder marks yours. */
@@ -149,7 +150,8 @@ function LadderRow({
       <TableCell align="right">{ticksText(reading.durationTicks)}</TableCell>
       <TableCell align="right">{whole(reading.damage ?? reading.heal)}</TableCell>
       <TableCell align="right" data-testid="spell-tier-motes">
-        {reading.tier === 0 ? '-' : whole(reading.motesTotal)}
+        {/* XI (Rulers of Kunark) is not bought with motes: gear's tier row words, no price. */}
+        {reading.tier === 0 ? '-' : reading.raidIngredient === true ? RAID_ITEM_TIER_TEXT : whole(reading.motesTotal)}
       </TableCell>
     </TableRow>
   )
@@ -180,7 +182,7 @@ export function UpgradeSection({ detail }: { detail: SpellDetail }): JSX.Element
           Upgrades · {UPGRADE_CATEGORY_LABEL[detail.upgradeCategory]}
         </Typography>
         {confidence !== undefined && (
-          <Tooltip title="measured: this app fitted it to the owner's own combat log. reported: a community model's tooltip captures. inferred: that model's own extrapolation. The upgrade system is server-side, so none of it comes from client data.">
+          <Tooltip title="Measured: from real combat logs. Reported: from the tooltip captures of EQL Info, by Amerzel. Inferred: that model's own estimates from them.">
             <Chip
               size="small"
               variant="outlined"
@@ -223,8 +225,8 @@ export function UpgradeSection({ detail }: { detail: SpellDetail }): JSX.Element
               <TableCell align="right">-</TableCell>
             )}
             <SortHeadCell col="motes" state={sort} align="right" testid="spell-tier-sort-motes">
-              <Tooltip title="Total motes spent to stand at this tier. Each tier costs double the last, so the tenth alone costs more than the first nine together.">
-                <span>Motes</span>
+              <Tooltip title="Total upgrade points spent to stand at this tier. Each tier costs double the last, so the tenth alone costs more than the first nine together. How many motes that is depends on their grade: Loot > Motes counts them.">
+                <span>Mote points</span>
               </Tooltip>
             </SortHeadCell>
           </TableRow>

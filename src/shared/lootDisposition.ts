@@ -52,6 +52,17 @@ export function isAcquisition(row: { disposition?: LootDisposition }): boolean {
 }
 
 /**
+ * TRUE when the line itself says the item never reached the bags: auto-sold ('sold') or filed straight
+ * into the Collections book by the Loot window's Auto-collect ('collection', 2026-12-08). Both are real
+ * drops (`isAcquisition` keeps them for every drop surface), and neither is bag loot: held counts, the
+ * Owned column's `Looted`, coin attribution and the export's "looted since" skip them. A collected piece
+ * is owned In collection through the `collectionLog` module and shared/owned.ts instead.
+ */
+export function skippedBags(row: { disposition?: LootDisposition }): boolean {
+  return row.disposition === 'sold' || row.disposition === 'collection'
+}
+
+/**
  * TRUE when the row states an item that arrived AND STAYED — the OWNERSHIP question (answer 4).
  *
  * THE CASE THIS EXISTS FOR (JOS-453). `You looted an Ethereal Mist Gauntlets +4 from High Priest
@@ -75,8 +86,9 @@ export function isAcquisition(row: { disposition?: LootDisposition }): boolean {
  * whose base name is the same one (`itemTierKey` folds the ` +N`; 847 of 847 real combine lines in
  * the sweep create `<same base> +N`, zero cross-base). You finish the line owning one, so the
  * ownership answer is yes. 'currency'/'hoard'/'depot' are ordinary kept storage and the bare
- * dashed loot is the plain case.
+ * dashed loot is the plain case. 'collection' is NOT kept here: the piece went to the Collections
+ * book, never the bags, and its ownership (In collection) comes through shared/owned.ts.
  */
 export function isKept(row: { disposition?: LootDisposition }): boolean {
-  return row.disposition !== 'destroyed' && row.disposition !== 'sold'
+  return !isDestroyed(row) && !skippedBags(row)
 }

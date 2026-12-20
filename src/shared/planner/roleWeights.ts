@@ -13,11 +13,17 @@
 import type { ClassAbbr } from '../classCombo'
 import { GEAR_STAT_KEYS, type GearRow, type GearStatKey, type GearStats } from './gear'
 import type { EquipSlot } from './types'
-import { gearEffectiveHp, gearEffectiveRatio } from './gearScale'
+import { gearEffectiveHp, gearEffectiveRatio, gearRatio } from './gearScale'
+import { MELEE_REFERENCE_LEVEL, offHandWeight } from './meleeModel'
 // The skill vocabulary is NOT restated here — `weaponType.ts` measured it and folded it, and one
 // fold is what keeps the Gear tab's weapon filter and this policy answering the same question.
-import { WEAPON_CATEGORY_MEMBERS, weaponTypeOf } from './weaponType'
+import { gearHandedness, WEAPON_CATEGORY_MEMBERS, weaponTypeOf } from './weaponType'
 import { isShieldLike } from './shield'
+import type { SkillMod } from './skillMod'
+import { skillModCredit, skillModEstimateNote, type SkillModStandIn } from './skillModWorth'
+// A cycle (tierWeights reads `gearHandedness` / `isRangedWeapon` here): both sides are called only
+// inside functions, never while either module evaluates.
+import { RATIO_CHIP_OF, ratioCounts, weaponKindOf } from './tierWeights'
 
 // =================================================================================================
 // ROLE WEIGHTS — two layers: what the FOCUS values, and what the CLASS can even use
@@ -129,6 +135,12 @@ export const CLASS_FACTS: Readonly<Record<ClassAbbr, ClassFacts>> = {
   SHM: WIS_CASTER
 }
 
+/**
+ * A pure caster: an INT caster with no disciplines (ENC, MAG, NEC, WIZ). Owner, 2026-12-12: *"well a cleric may
+ * stil do dps / wiz enc nec / i think those are the pure casters right"*.
+ */
+export const isPureCaster = (abbr: ClassAbbr): boolean => CLASS_FACTS[abbr].manaStat === 'INT' && !CLASS_FACTS[abbr].endurance
+
 /** The union of what is live across a picked trio — or EVERYTHING when nothing is picked (law 1). */
 interface LiveGate {
   manaStats: ReadonlySet<ManaStat>
@@ -139,8 +151,11 @@ interface LiveGate {
 
 const UNKNOWN_GATE: LiveGate = { manaStats: new Set<ManaStat>(['INT', 'WIS']), charisma: true, backstab: true, endurance: true }
 
-function liveGate(classes: readonly ClassAbbr[]): LiveGate {
-  if (classes.length === 0) return UNKNOWN_GATE
+/** Only the character's higher one of INT and WIS gives mana where the classes cast from both (owner, 2026-12-16; `manaStat.ts`). */
+const higherOf = (live: ReadonlySet<ManaStat>, higher: ManaStat | undefined): ReadonlySet<ManaStat> => (live.size > 1 && higher !== undefined ? new Set([higher]) : live)
+
+function liveGate(classes: readonly ClassAbbr[], higher?: ManaStat): LiveGate {
+  if (classes.length === 0) return { ...UNKNOWN_GATE, manaStats: higherOf(UNKNOWN_GATE.manaStats, higher) }
   const manaStats = new Set<ManaStat>()
   let charisma = false
   let backstab = false
@@ -152,7 +167,7 @@ function liveGate(classes: readonly ClassAbbr[]): LiveGate {
     backstab ||= facts.backstab
     endurance ||= facts.endurance
   }
-  return { manaStats, charisma, backstab, endurance }
+  return { manaStats: higherOf(manaStats, higher), charisma, backstab, endurance }
 }
 
 /**
@@ -192,7 +207,7 @@ interface RoleWeights {
   manaStat: number
   /** coefficient on `gearEffectiveHp` (HP + STA); why HP/STA are not in `stats` is below */
   ehp: number
-  /** coefficient on `gearEffectiveRatio` (weapons only — a non-weapon contributes nothing) */
+  /** coefficient on the ratio in the slot (`slotRatio`: weapons only — a non-weapon contributes nothing) */
   ratio: number
   /** what everything that is NOT damage counts for ON A WEAPON ROW (a row stating DMG and DELAY).
    *  A damage focus's weapon is a damage instrument, so its attribute garnish is damped — the
@@ -216,11 +231,17 @@ const SAVE_KEYS: readonly GearStatKey[] = GEAR_STAT_KEYS.filter((k) => k.startsW
  * Change a number here and every surface moves together; there is no second table.
  *
  * WHAT EACH ROW MEANS IN THE GAME, so a number can be argued with rather than guessed at:
- *   * `ratio` (weapons only) — effective DMG over DELAY, the foundation of melee damage; nothing
- *     on a glove competes with it, hence 40 on the melee focuses (20 until 2026-09-04, tuned when
- *     the flat bonus rode beside it at ×3; raised with the bonus fold and again with the
- *     weapon-garnish damp, so a real blade still outranks a breastplate in a damage focus —
- *     see the DMG_BONUS and DEX rows and `weaponGarnish`).
+ *   * `ratio` (weapons only) — DMG over DELAY as it counts IN THE SLOT (`slotRatio`, the wiki's
+ *     model, 2026-12-12): in the main hand and as a two-hander with the wiki's damage bonus over
+ *     2 x delay, in the off hand the plain ratio times the off hand's weight (about half at level
+ *     50: dual wield 210/400 for a warrior, 252/400 for a monk). The foundation of melee damage;
+ *     nothing on a glove competes with it, hence 40 on the melee focuses (20 until 2026-09-04,
+ *     tuned when the flat bonus rode beside it at ×3; raised with the bonus fold and again with the
+ *     weapon-garnish damp, so a real blade still outranks a breastplate in a damage focus — see
+ *     the DMG_BONUS and DEX rows and `weaponGarnish`). NOT RE-TUNED FOR THE WIKI MODEL: at level 50
+ *     every main-hand one-hander's ratio now reads about 0.25 higher (a two-hander's about 0.34,
+ *     the bonus over 2 x delay is flat in delay up to 50), so a main-hand weapon's term grew by
+ *     about that x 40, and an off-hand one's halved. No measurement says the 40 should move.
  *   * HASTE — a straight multiplier on swings, and WORN HASTE DOES NOT STACK, so `roleValue`
  *     credits it only above what the player already owns (the 2026-08-22 ruling, below) — and on
  *     a WEAPON row it prices at NOTHING (fork ruling 2026-09-05, the Fangol case, argued at the
@@ -229,10 +250,13 @@ const SAVE_KEYS: readonly GearStatKey[] = GEAR_STAT_KEYS.filter((k) => k.startsW
  *     weapon is ~11 points, and the flat 4 this table carried priced one haste belt at SIX
  *     weapons — the whole-corpus audit (2026-09-05) had haste gear as the top of every glass-
  *     cannon list, above every actual weapon.
- *   * DMG_BONUS — a flat add per hit, applied AFTER the multiplied roll. It rides through the
- *     ratio (`gearEffectiveRatio`, at its measured 1/17th-of-a-DMG-point worth) and appears in NO
- *     `stats` row (fork decision, kaltinril 2026-09-04): weighted flat at 3 it outranked eight
- *     points of multiplied DMG, and the route sent a level-50 to Unrest for a downgrade.
+ *   * DMG_BONUS — a flat add per main-hand hit, applied AFTER the multiplied roll. It rides through
+ *     the ratio and appears in NO `stats` row (fork decision, kaltinril 2026-09-04: weighted flat at
+ *     3 it outranked eight points of multiplied DMG, and the route sent a level-50 to Unrest for a
+ *     downgrade). SINCE 2026-12-12 it is the wiki's bonus for EVERY weapon of a hand, computed from
+ *     level, DMG, delay and hand at the wiki's 2 x DMG benchmark (`gearEffectiveRatio`,
+ *     `meleeModel.ts`); the page's own "Dmg Bon" (the item window's bonus for the viewer's level)
+ *     is not read, and the old 1/17th-of-a-DMG-point worth (`AVG_HIT_MULTIPLIER`) is retired.
  *   * ATTACK — the number the hit and damage rolls actually read; STR feeds it by proxy, so ATTACK
  *     outweighs STR per point.
  *   * DEX — proc rate, and the accuracy stat for archery and throwing. It does NOT raise melee hit
@@ -538,6 +562,8 @@ export interface RoleContext {
   ownedHaste?: number
   /** the picked classes; EMPTY is unknown and gates nothing (law 1), not "nobody" */
   classes?: readonly ClassAbbr[]
+  /** the one of INT and WIS that gives this character mana, for classes that cast from both (`manaStat.ts`); absent is not known */
+  manaStat?: ManaStat
   /** the dps focuses' defense dial, 0 "Glass Cannon" to 1 "Wooden Sword" (`readsSurvivability`);
    *  absent is `SURVIVABILITY_DEFAULT` (damage-leaning, by ruling), 0.5 IS the table above, and
    *  every other focus ignores it entirely. */
@@ -545,6 +571,32 @@ export interface RoleContext {
   /** the slot the item would be WORN in; absent is "any slot" and reads the weapon block wherever
    *  it is stated (the Gear tab's slot-free score) */
   slot?: EquipSlot
+  /** the row's skill mods (`GearRow.skillMods`), priced as an ESTIMATE by `skillModWorth.ts`; absent prices nothing */
+  skillMods?: readonly SkillMod[]
+  /** the row's weapon skill (`GearRow.skill`): with `slot`, says whether the ratio swings there (`slotRatio`); absent keeps the slot-only reading */
+  skill?: string
+  /** the level the damage bonus and the dual wield cap read (`meleeModel.ts`); absent is `MELEE_REFERENCE_LEVEL` 50. The
+   *  plan route's pool is scored once for every bracket, so it reads the default */
+  level?: number
+  /** the character has the Ambidexterity AA (dual wield chance x 1.32); absent is no */
+  ambidexterity?: boolean
+}
+
+/**
+ * A FOCUS'S WEIGHT ON A SKILL MOD'S STAND-IN STAT (issue #27, owner 2026-12-11: "do what we can with
+ * assumptions on the stats"; the model and its constants are `skillModWorth.ts`). The focus row at the
+ * dial's position, through the class gate: BACKSTAB only with a rogue, the casting stat only with a bar.
+ */
+function standInWeight({ weights, gate }: Pick<Scorer, 'weights' | 'gate'>, standIn: SkillModStandIn): number {
+  if (standIn === 'manaStat') return gate.manaStats.size > 0 ? weights.manaStat : 0
+  return statIsLive(standIn, gate) ? (weights.stats[standIn] ?? 0) : 0
+}
+
+/** The hover's "estimated" note for a row's skill mods under this focus; `undefined` when they add nothing. */
+export function skillModEstimate(mods: readonly SkillMod[] | undefined, role: GearRole, ctx: Pick<RoleContext, 'classes' | 'manaStat' | 'survivability'> = {}): string | undefined {
+  if (mods === undefined || mods.length === 0) return undefined
+  const scorer = scorerOf(role, ctx)
+  return skillModEstimateNote(mods, role, (s) => standInWeight(scorer, s))
 }
 
 /**
@@ -555,9 +607,30 @@ export interface RoleContext {
  */
 const WEAPON_SLOTS: ReadonlySet<EquipSlot> = new Set<EquipSlot>(['PRIMARY', 'SECONDARY', 'RANGE'])
 
-/** The ratio the focus reads in `ctx.slot` — none outside the hands and the range slot. */
-function slotRatio(stats: GearStats, slot: EquipSlot | undefined): number | undefined {
-  return slot === undefined || WEAPON_SLOTS.has(slot) ? gearEffectiveRatio(stats) : undefined
+/**
+ * The ratio the focus reads in `at.slot` — none outside the hands and the range slot, and inside them
+ * THE BEST IN SLOT SHEET'S LAW (hunt 2026-12-11; BRANCH_NOTES "Kept laws"): a weapon of a known kind
+ * counts where `tierWeights.ratioCounts` says it swings — a bow in RANGE only, a melee weapon in the
+ * hands only, a one-hander in SECONDARY only for a dual-wield class (or no class picked), a two-hander
+ * never there. Chill Dagger states RANGE and SECONDARY, and was advised into a cleric's Range on its
+ * melee ratio. A row whose skill names no weapon kind keeps the slot-only reading.
+ *
+ * HOW MUCH, BY THE WIKI'S MODEL (2026-12-12, `meleeModel.ts`): in SECONDARY the plain DMG/delay times
+ * the off hand's weight (no damage bonus, the off hand's dual wield chance and its lost triple
+ * attacks), and nothing when no picked class dual wields; anywhere else the main-hand ratio with the
+ * wiki's damage bonus for the weapon's hand (none for a bow or a row of no known hand).
+ */
+function slotRatio(stats: GearStats, at: RoleAt, scorer: Pick<Scorer, 'classes' | 'level' | 'ambidexterity'>): number | undefined {
+  const { slot } = at
+  if (slot !== undefined && !WEAPON_SLOTS.has(slot)) return undefined
+  const kind = weaponKindOf(at.skill)
+  if (kind !== null && !ratioCounts(RATIO_CHIP_OF[kind], slot, scorer.classes)) return undefined
+  if (slot === 'SECONDARY') {
+    const plain = gearRatio(stats)
+    const weight = offHandWeight(scorer.classes, scorer.level, scorer.ambidexterity).weight
+    return plain === undefined || weight === 0 ? undefined : plain * weight
+  }
+  return gearEffectiveRatio(stats, kind === '1h' || kind === '2h' ? kind : null, scorer.level)
 }
 
 /**
@@ -595,33 +668,40 @@ export function roleValue(stats: GearStats, role: GearRole, ctx: RoleContext = {
 }
 
 /** What a score reads per item beside the focus: the slot it would be worn in, the haste still owned outside it. */
-export type RoleAt = Pick<RoleContext, 'slot' | 'ownedHaste'>
+export type RoleAt = Pick<RoleContext, 'slot' | 'ownedHaste' | 'skillMods' | 'skill'>
 
 /**
  * `roleValue` with the focus and the class gate resolved ONCE (whole-app review 2026-11-06: the
  * plan fold priced ~7k rows per pool and rebuilt the weights, the gate and the stat key list for
  * every one). The same number as `roleValue(stats, role, { ...ctx, ...at })`.
  */
-export function roleValuer(role: GearRole, ctx: Pick<RoleContext, 'classes' | 'survivability'> = {}): (stats: GearStats, at?: RoleAt) => number {
+export function roleValuer(role: GearRole, ctx: Pick<RoleContext, 'classes' | 'manaStat' | 'survivability' | 'level' | 'ambidexterity'> = {}): (stats: GearStats, at?: RoleAt) => number {
   const scorer = scorerOf(role, ctx)
   return (stats, at = {}) => valueOf(stats, scorer, at)
 }
 
 /** A focus's weights, its class gate and the stat keys it prices (HASTE priced apart, `hasteTerm`). */
 interface Scorer {
+  role: GearRole
   weights: RoleWeights
   gate: LiveGate
   keys: readonly GearStatKey[]
+  /** the picked classes, for the off hand's dual-wield rule (`slotRatio`) */
+  classes: readonly ClassAbbr[] | undefined
+  /** the level and Ambidexterity the hands are read at (`slotRatio`) */
+  level: number
+  ambidexterity: boolean
 }
 
-function scorerOf(role: GearRole, ctx: Pick<RoleContext, 'classes' | 'survivability'>): Scorer {
+function scorerOf(role: GearRole, ctx: Pick<RoleContext, 'classes' | 'manaStat' | 'survivability' | 'level' | 'ambidexterity'>): Scorer {
   const weights = focusWeights(role, ctx.survivability)
   const keys = (Object.keys(weights.stats) as GearStatKey[]).filter((key) => key !== 'HASTE')
-  return { weights, gate: liveGate(ctx.classes ?? []), keys }
+  return { role, weights, gate: liveGate(ctx.classes ?? [], ctx.manaStat), keys, classes: ctx.classes, level: ctx.level ?? MELEE_REFERENCE_LEVEL, ambidexterity: ctx.ambidexterity === true }
 }
 
-function valueOf(stats: GearStats, { weights, gate, keys }: Scorer, at: RoleAt): number {
-  const ratio = slotRatio(stats, at.slot)
+function valueOf(stats: GearStats, scorer: Scorer, at: RoleAt): number {
+  const { role, weights, gate, keys } = scorer
+  const ratio = slotRatio(stats, at, scorer)
   // HASTE PRICES AT NOTHING ON A WEAPON ROW (fork ruling, kaltinril 2026-09-05: *"i'd obviously
   // put a haste belt or cape on when i get the fangol"*). Worn haste does not stack, the same
   // percentage lives on belts, capes and gloves, so it is a property of the LOADOUT and not of the
@@ -632,7 +712,8 @@ function valueOf(stats: GearStats, { weights, gate, keys }: Scorer, at: RoleAt):
   const garnish =
     statedTotal(stats, keys, weights, gate) +
     manaTotal(stats, weights, gate) +
-    derivedTotal(stats, weights)
+    derivedTotal(stats, weights) +
+    skillModCredit(at.skillMods, role, (s) => standInWeight(scorer, s))
   // The weapon-garnish damp (see `RoleWeights.weaponGarnish`): damage terms in full, always;
   // everything else at the focus's stated fraction when the row IS a weapon.
   const damp = ratio === undefined ? 1 : (weights.weaponGarnish ?? 1)
@@ -674,14 +755,10 @@ export function hasteCredit(stated: number, ownedHaste: number): number {
   return ownedHaste > 0 ? 0 : stated
 }
 
-/** The mana-stat row, landed on whichever attribute(s) the trio casts from. */
+/** The mana-stat row, landed on the attribute the trio casts from: never two added up, the item's larger one while which gives the mana is not known. */
 function manaTotal(stats: GearStats, weights: RoleWeights, gate: LiveGate): number {
-  let total = 0
-  for (const manaStat of gate.manaStats) {
-    const stated = stats[manaStat]
-    if (stated !== undefined) total += stated * weights.manaStat
-  }
-  return total
+  const stated = [...gate.manaStats].flatMap((s) => stats[s] ?? [])
+  return stated.length === 0 ? 0 : Math.max(...stated) * weights.manaStat
 }
 
 /** Saves and effective HP — the class gates neither. (The ratio is `roleValue`'s own term now:
@@ -793,8 +870,6 @@ export const ROLE_WEAPON_POLICY: Readonly<Record<GearRole, WeaponSlotPolicy>> = 
   dot: {}
 }
 
-const ONE_HAND: ReadonlySet<string> = new Set<string>(WEAPON_CATEGORY_MEMBERS.ONE_HAND)
-const TWO_HAND: ReadonlySet<string> = new Set<string>(WEAPON_CATEGORY_MEMBERS.TWO_HAND)
 const RANGED_TYPES: ReadonlySet<string> = new Set<string>(WEAPON_CATEGORY_MEMBERS.RANGED)
 
 /** A bow or a throwing weapon, by the folded skill — `weaponType.ts` owns the three Throwing spellings. */
@@ -803,18 +878,8 @@ export function isRangedWeapon(skill: string | undefined): boolean {
   return type !== null && RANGED_TYPES.has(type)
 }
 
-/**
- * `'1h'` / `'2h'` / `null` — the handedness of a row, from the skill the wiki stated and the fold
- * `weaponType.ts` already measured. `null` covers "states no skill" and "states a skill that is not
- * a melee weapon" (Archery, Throwing, the one `SHIELD`) with the same answer, because for a
- * weapon-slot constraint neither has been shown to be the thing that was asked for.
- */
-export function gearHandedness(skill: string | undefined): '1h' | '2h' | null {
-  const type = weaponTypeOf(skill)
-  if (type === null) return null
-  if (ONE_HAND.has(type)) return '1h'
-  return TWO_HAND.has(type) ? '2h' : null
-}
+/** The handedness of a row's skill, re-exported from the weapon fold it reads (weaponType.ts). */
+export { gearHandedness }
 
 /** The one shield rule, re-exported so a policy reader has one door — see the census above. */
 export { isShieldLike }

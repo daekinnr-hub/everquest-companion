@@ -10,13 +10,14 @@ import { questStepsProvenance } from '@shared/quests/questPageView'
 import { buildQuestGraph } from '@shared/quests/questGraph'
 import { questCountKey } from '@shared/quests/questEvidence'
 import type { QuestGraph } from '@shared/quests/questGraphTypes'
-import { questOldSteps, readQuestGraphState } from '@shared/quests/questGraphView'
+import { questOldSteps, questStepCount, readQuestGraphState } from '@shared/quests/questGraphView'
 import { questAlsoMentioned, questItemsNeeded } from '@shared/quests/questPlan'
 import type { QuestTabData } from './questData'
 import { useQuestColors } from './questColors'
 import { QuestAlsoMentioned, QuestHeldExportNotice, QuestStillToGet } from './QuestPlanParts'
 import { QuestWhatToDo } from './QuestWhatToDo'
 import { useQuestViewPrefs } from './questViewPrefs'
+import { useQuestGrab } from './useQuestGrab'
 
 export interface QuestStepsSectionProps {
   quest: QuestEntry
@@ -47,11 +48,11 @@ function sparseNoteFor(detail: QuestDetail | undefined): string {
   return "Built from the items the page names (it does not say which are handed in), in no order. A Checklist on the wiki page turns this into steps."
 }
 
-/** The handed-down graph, or one built from the section's own props. */
+/** The handed-down graph (QuestsView's, with the page's earlier quests opened), or one built from the section's own props. */
 function useOwnGraph(p: QuestStepsSectionProps): QuestGraph {
   const { graph, quest, data, progress, evidence, pageState } = p
   const rawOpen = pageState.open
-  const combineYields = useQuestViewPrefs().combineYields
+  const { combineYields, optionalSteps } = useQuestViewPrefs()
   return useMemo(
     () =>
       graph ??
@@ -64,9 +65,9 @@ function useOwnGraph(p: QuestStepsSectionProps): QuestGraph {
         open: readQuestGraphState({ open: rawOpen }).open,
         progress,
         evidence,
-        options: { countKey: questCountKey, combineYields }
+        options: { countKey: questCountKey, combineYields, optionalSteps }
       }),
-    [graph, quest, data, progress, evidence, rawOpen, combineYields]
+    [graph, quest, data, progress, evidence, rawOpen, combineYields, optionalSteps]
   )
 }
 
@@ -78,10 +79,11 @@ export function QuestStepsSection(p: QuestStepsSectionProps): JSX.Element {
   const oldSteps = useMemo(() => questOldSteps(progress, graph, [quest.page]), [progress, graph, quest])
   const needed = useMemo(() => questItemsNeeded(graph, [], data.items), [graph, data])
   const mentioned = useMemo(() => questAlsoMentioned(p.detail?.mentioned, needed), [p.detail, needed])
+  const grab = useQuestGrab({ page: quest.page, graph, data, progress, evidence: p.evidence })
   const prov = questStepsProvenance(p.detail)
+  const steps = questStepCount(graph)
   return (
     <>
-      <QuestHeldExportNotice rows={needed} />
       <QuestWhatToDo
         title="What to do"
         graph={graph}
@@ -90,6 +92,7 @@ export function QuestStepsSection(p: QuestStepsSectionProps): JSX.Element {
         caution={graph.sparse ? '' : prov.caution}
         {...(prov.partialNote === undefined ? {} : { warnNote: prov.partialNote })}
         {...(graph.sparse ? { sparseNote: sparseNoteFor(p.detail) } : {})}
+        grab={{ list: grab, title: quest.name, onOpenItem: p.onOpenItem }}
         pageState={p.pageState}
         onPageState={p.onPageState}
         onOpenNode={p.onOpenNode}
@@ -98,6 +101,7 @@ export function QuestStepsSection(p: QuestStepsSectionProps): JSX.Element {
         onClearOld={(key) => setTick([key], null)}
       />
       <QuestStillToGet rows={needed} data={data} colors={colors} onOpenItem={p.onOpenItem} title="Items needed" empty="The page names no items for this quest." testId="quest-items-needed" />
+      <QuestHeldExportNotice rows={needed} nothingLeft={steps.total > 0 && steps.done === steps.total} />
       <QuestAlsoMentioned names={mentioned} data={data} onOpenItem={p.onOpenItem} />
     </>
   )

@@ -61,7 +61,8 @@ The following buffs have a permanent duration; this means that they normally do 
 {{SpellHoverLink|Call of Bones|Call of Bones (31)}},&nbsp;
 {{SpellHoverLink|Greater Shielding|Greater Shielding (33)}},&nbsp;
 {{SpellHoverLink|Arch Shielding|Arch Shielding (41)}},&nbsp;
-{{SpellHoverLink|Lich|Lich (48)}}
+{{SpellHoverLink|Lich|Lich (48)}},&nbsp;
+{{SpellHoverLink|Demi Lich|Demi Lich (56)}}
 
 === Paladin ===
 {{SpellHoverLink|Yaulp|Yaulp (9)}},&nbsp;
@@ -91,7 +92,8 @@ The following buffs have a permanent duration; this means that they normally do 
 {{SpellHoverLink|Dark Temptation|Dark Temptation (32)}},&nbsp;
 {{SpellHoverLink|Scream of Death|Scream of Death (37)}},&nbsp;
 {{SpellHoverLink|Shadow Sight|Shadow Sight (40)}},&nbsp;
-{{SpellHoverLink|Breath of the Dead|Breath of the Dead (45)}}
+{{SpellHoverLink|Breath of the Dead|Breath of the Dead (45)}},&nbsp;
+{{SpellHoverLink|Bobbing Corpse|Bobbing Corpse (55)}}
 
 === Shaman ===
 {{SpellHoverLink|Frenzy|Frenzy (16)}},&nbsp;

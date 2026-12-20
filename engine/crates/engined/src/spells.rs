@@ -16,26 +16,41 @@
 //! The file is allowed to be missing — a folder of logs with no EverQuest behind it is a real
 //! configuration, and it produces a card that says so rather than a refusal.
 //!
-//! The read is lazy, on a connection thread, exactly once. Never on the ingest thread: 38 MB and a
-//! few hundred milliseconds of parsing on the thread that tails the log is the class of stall this
-//! program exists to remove. Never at attach, which would put a third of a second onto every
-//! character switch to serve a question nobody may ask. [`std::sync::OnceLock`] is the whole
-//! mechanism, and a failure is memoised too, so a missing file is answered instantly forever.
+//! The read is lazy, on a connection thread, once per state of the file. Never on the ingest
+//! thread: 38 MB and a few hundred milliseconds of parsing on the thread that tails the log is the
+//! class of stall this program exists to remove. Never at attach, which would put a third of a
+//! second onto every character switch to serve a question nobody may ask. The parse is memoised
+//! under the file's stamp (size and mtime), a failure too, so a missing file is answered from the
+//! memo for as long as it stays missing.
 //!
-//! Nothing is cached across a process, so there is nothing to invalidate: a client patch that
-//! rewrites `spells_us.txt` is followed by a game launch and a fresh engine. What it will not do is
-//! notice a patch mid-session, which costs a restart the player has already performed.
+//! A GAME PATCH REWRITES THE FILE IN PLACE (app review 2026-12-13, architecture-3). The engine
+//! lives as long as the app, and an app left in the tray across a patch kept the old table until
+//! restart. Every ask stats the file (one metadata read, far below the parse) and reads it again
+//! when the stamp has moved; the app's own table (`src/main/resist/spellTableMemo.ts`) follows the
+//! same stamp, so the two do not disagree about which patch they describe.
 
 use crate::spell_files::{resolve, SpellFiles};
 use fold::dbstr::{parse_spell_categories, CategoryNames};
 use fold::spells_us::{parse_spells_us, SpellInfo, SpellTable};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::SystemTime;
 
-/// The client table for one install, read at most once.
+/// What the file looked like when it was read: its length and mtime, or `None` when it could not be
+/// statted. The same key the app's cache and memo use, and deliberately not a hash (38 MB).
+type Stamp = Option<(u64, Option<SystemTime>)>;
+
+/// The file's stamp now.
+fn stamp_of(path: &Path) -> Stamp {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
+/// The client table for one install, read once per state of its file.
 ///
 /// Created at attach (a path join and an empty cell) and filled by whoever asks first. A new attach
-/// makes a new one, so an install change is a new table rather than a stale one to be noticed.
+/// makes a new one, so an install change is a new table rather than a stale one to be noticed; a
+/// patch to the same install is noticed by the stamp.
 #[derive(Debug)]
 pub struct ClientSpells {
     /// `<eqRoot>`, derived from the attach's log path.
@@ -43,8 +58,10 @@ pub struct ClientSpells {
     /// Which table and string table to read under `root` (`spells_us.txt` and `dbstr_us.txt`, or
     /// another language's), settled once on first use. See [`crate::spell_files`].
     files: OnceLock<SpellFiles>,
-    /// The parsed table, or `None` when the file could not be read. Filled once.
-    table: OnceLock<Option<SpellTable>>,
+    /// The parsed table (or `None` when the file could not be read), under the stamp it was read
+    /// at. Empty until the first ask. Held across the parse, so a second asker waits for the first
+    /// parse rather than starting another, as `OnceLock` made it before.
+    table: Mutex<Option<(Stamp, Option<Arc<SpellTable>>)>>,
     /// The spell-category vocabulary, read from `dbstr_us.txt`. Filled once, independently of
     /// `table`: a surface can want the words without the rows and the two files fail separately.
     categories: OnceLock<CategoryNames>,
@@ -74,7 +91,7 @@ impl ClientSpells {
         Some(Self {
             root: root.to_path_buf(),
             files: OnceLock::new(),
-            table: OnceLock::new(),
+            table: Mutex::new(None),
             categories: OnceLock::new(),
         })
     }
@@ -91,12 +108,24 @@ impl ClientSpells {
         self.files.get_or_init(|| resolve(&self.root))
     }
 
-    /// The table, parsing it if nobody has yet. Blocks the calling thread on the first call.
+    /// The table, parsing it if nobody has yet or the file changed since. Blocks the calling thread
+    /// on a parse.
     ///
     /// See the header for why that is a connection thread and never the ingest's, and for why the
-    /// `None` is memoised alongside the `Some`.
-    pub fn table(&self) -> Option<&SpellTable> {
-        self.table.get_or_init(|| read(self.path())).as_ref()
+    /// `None` is memoised alongside the `Some`. The stamp is taken before the read, so a file
+    /// rewritten during it leaves the memo behind the file and the next ask reads it again.
+    pub fn table(&self) -> Option<Arc<SpellTable>> {
+        let path = self.path();
+        let stamp = stamp_of(path);
+        let mut memo = self.table.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((read_at, table)) = memo.as_ref() {
+            if *read_at == stamp {
+                return table.clone();
+            }
+        }
+        let table = read(path).map(Arc::new);
+        *memo = Some((stamp, table.clone()));
+        table
     }
 
     /// One spell, by the name the asker spells it. `None` for a name the table has no row for, and
@@ -105,8 +134,12 @@ impl ClientSpells {
     /// The key is folded here: `spell_canon_key` strips a trailing Roman numeral and lower-cases, so
     /// `Scorching Arrow IV` and `scorching arrow` are one question. It is the same fold the table
     /// was built under, and a caller that pre-folded would be a second opinion about a join key.
-    pub fn spell(&self, name: &str) -> Option<&SpellInfo> {
-        self.table()?.get(&eqlog::names::spell_canon_key(name))
+    ///
+    /// A copy of the row, since the table it came from may be replaced by a patch.
+    pub fn spell(&self, name: &str) -> Option<SpellInfo> {
+        self.table()?
+            .get(&eqlog::names::spell_canon_key(name))
+            .cloned()
     }
 
     /// The words behind the category ids, parsing `dbstr_us.txt` if nobody has yet.
@@ -257,21 +290,61 @@ mod tests {
     }
 
     #[test]
-    fn the_read_happens_once_even_when_the_file_disappears_underneath_it() {
-        // Once per install: the answer does not change when the input does. Nothing re-stats,
-        // nothing re-parses, and a client patch mid-session costs the restart the player has
-        // already performed.
+    fn the_read_happens_once_while_the_file_is_unchanged() {
         let dir = scratch("once");
         let log = dir.join("Logs").join("eqlog_Primitive_freeport.txt");
         let table = dir.join("spells_us.txt");
         std::fs::write(&table, format!("{}\n", row("677", "Tashani", "1", ""))).expect("staged");
         let spells = ClientSpells::beside_log(&log).expect("a derivable path");
-        assert!(spells.spell("Tashani").is_some());
-        std::fs::remove_file(&table).expect("removed");
+        let first = spells.table().expect("a table");
+        let second = spells.table().expect("a table");
         assert!(
-            spells.spell("Tashani").is_some(),
-            "the parsed table outlives the file it was read from"
+            Arc::ptr_eq(&first, &second),
+            "an unchanged file is answered from the memo, not parsed again"
         );
+    }
+
+    #[test]
+    fn a_patch_that_rewrites_the_file_is_read_again() {
+        // App review 2026-12-13, architecture-3: the engine outlives a game patch when the app sits
+        // in the tray, and kept the old table until restart.
+        let dir = scratch("patch");
+        let log = dir.join("Logs").join("eqlog_Primitive_freeport.txt");
+        let table = dir.join("spells_us.txt");
+        std::fs::write(&table, format!("{}\n", row("677", "Tashani", "1", ""))).expect("staged");
+        let spells = ClientSpells::beside_log(&log).expect("a derivable path");
+        assert!(spells.spell("Tashani").is_some());
+        assert!(spells.spell("Chaos Flux").is_none());
+
+        // The patch: new rows, a new length and a later mtime (set, so the test does not depend on
+        // the clock's resolution).
+        std::fs::write(
+            &table,
+            format!(
+                "{}\n{}\n",
+                row("677", "Tashani", "1", ""),
+                row("350", "Chaos Flux", "1", "")
+            ),
+        )
+        .expect("patched");
+        let later = SystemTime::now() + std::time::Duration::from_secs(60);
+        std::fs::File::options()
+            .write(true)
+            .open(&table)
+            .and_then(|f| f.set_modified(later))
+            .expect("a later mtime");
+        assert!(
+            spells.spell("Chaos Flux").is_some(),
+            "the patched file's new row is answered without a restart"
+        );
+        assert_eq!(spells.state(), TableState::Ok);
+
+        // A file that goes away is missing, and one that comes back is read again.
+        std::fs::remove_file(&table).expect("removed");
+        assert_eq!(spells.state(), TableState::Missing);
+        std::fs::write(&table, format!("{}\n", row("677", "Tashani", "1", ""))).expect("back");
+        assert!(spells.spell("Tashani").is_some());
+        assert!(spells.spell("Chaos Flux").is_none());
     }
 
     #[test]

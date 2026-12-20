@@ -25,11 +25,13 @@
 import type { JSX } from 'react'
 import { Slider, Stack, Typography } from '@mui/material'
 import { romanRank } from '@shared/spellLines'
-import { SPELL_MAX_RANK } from '@shared/spellScale'
+import { spellMaxRankNow } from '@shared/eraScope'
 import { Tooltip } from '../../lib/Tooltip'
 
-/** One stop per rank, base included. Ten ranks is the ladder `spellScale` states. */
-const RANK_MARKS = Array.from({ length: SPELL_MAX_RANK + 1 }, (_, i) => ({ value: i }))
+/** One stop per rank, base included, up to today's cap (X, XI from Rulers of Kunark: `spellMaxRankNow`). */
+function rankMarks(top: number): { value: number }[] {
+  return Array.from({ length: top + 1 }, (_, i) => ({ value: i }))
+}
 
 /** What the label says at a position. Base is a real answer and gets words of its own. */
 export function rankSimulationLabel(rank: number): string {
@@ -37,13 +39,14 @@ export function rankSimulationLabel(rank: number): string {
 }
 
 export interface SpellRankSliderProps {
-  /** 0 is base; 1..10 are the mote ranks the game prints as I..X. */
+  /** 0 is base; 1..10 are the mote ranks the game prints as I..X, and XI from Rulers of Kunark. */
   rank: number
   onChange: (next: number) => void
 }
 
 export default function SpellRankSlider({ rank, onChange }: SpellRankSliderProps): JSX.Element {
   const base = rank <= 0
+  const top = spellMaxRankNow()
   return (
     <Stack spacing={0} sx={{ mb: 0.5 }} data-testid="best-spells-rank">
       <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', minWidth: 0 }}>
@@ -64,9 +67,9 @@ export default function SpellRankSlider({ rank, onChange }: SpellRankSliderProps
       <Slider
         size="small"
         min={0}
-        max={SPELL_MAX_RANK}
+        max={top}
         step={1}
-        marks={RANK_MARKS}
+        marks={rankMarks(top)}
         value={rank}
         data-testid="best-spells-rank-slider"
         aria-label="Simulated mote rank"

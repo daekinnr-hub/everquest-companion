@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The infobox names the zone Northern Karana and the walkthrough names North Karana. The Gem Chopper faction hit for taking the box is in the page's prose only, with no receipt line or amount. The page says '(Exact Locs Needed)' for the quest mobs, and gives none.",
+  "note": "The walkthrough is one prose paragraph: Dexlin gives the tin box, four crumpled skeletons are combined into the bone box, Dexlin returns the brownie bones box, Narron Jenork gives the boots.",
   "override": {
     "handIns": [
       {
@@ -41,7 +42,7 @@
         "zone": "North Karana"
       },
       {
-        "id": "bb9e1083",
+        "id": "e04e615d",
         "kind": "craft",
         "needs": [
           {
@@ -53,11 +54,10 @@
           }
         ],
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Box Full Of Tiny Bones"
         ],
-        "text": "Combine four Very Tiny Crumpled Skeletons in the Empty Tin Box to create the Box Full Of Tiny Bones"
+        "text": "Loot Box Full Of Tiny Bones"
       },
       {
         "gives": [
@@ -230,8 +230,11 @@
     "wikiFix": "Make the zone name match: use North Karana in the infobox, or Northern Karana in the walkthrough."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "fc3da880337c",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Box Full Of Tiny Bones\": kind craft against the rules' loot"
+  ],
+  "rulesHash": "bf464ed6f3a9",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"
@@ -242,5 +245,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Make the zone name match: use North Karana in the infobox, or Northern Karana in the walkthrough."
+  "wikiFix": "Add a Checklist: Say 'I am a brave fighter' to [[Watchman Dexlin]]; Kill [[a tiny skeleton]] x4; Combine in [[Empty Tin Box (Tiny Skeletons)]]; Give [[Box Full Of Tiny Bones]] to Dexlin; Give [[Box of Undead Brownie Bones]] to [[Narron Jenork]]. Use one zone name (North Karana or Northern Karana)."
 }

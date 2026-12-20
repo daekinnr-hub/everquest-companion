@@ -17,6 +17,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  COST_CUT_MAX_TIER,
+  SPELL_MOTE_MAX_RANK,
   CONFIDENCE_LABEL,
   UPGRADE_CATEGORIES,
   UPGRADE_CATEGORY_LABEL,
@@ -35,7 +37,8 @@ import {
   type UpgradeCategory,
   type UpgradeFacts
 } from '../src/shared/spellUpgrade'
-import { SPELL_MAX_RANK, scaleSpellDamage, scaleSpellHeal } from '../src/shared/spellScale'
+import { scaleSpellDamage, scaleSpellHeal } from '../src/shared/spellScale'
+import { spellMaxRankNow } from '../src/shared/eraScope'
 
 /** A fact set with everything off, so each case states only what it is about. */
 function facts(over: Partial<UpgradeFacts>): UpgradeFacts {
@@ -194,10 +197,10 @@ test('only the offensive categories carry a resist row', () => {
 // =================================================================================================
 
 test('motes double per tier and the total is one less than the next rung', () => {
-  const perTier = Array.from({ length: SPELL_MAX_RANK }, (_, i) => motesToReach(i + 1))
+  const perTier = Array.from({ length: SPELL_MOTE_MAX_RANK }, (_, i) => motesToReach(i + 1))
   assert.deepEqual(perTier, [1, 2, 4, 8, 16, 32, 64, 128, 256, 512])
   assert.deepEqual(
-    Array.from({ length: SPELL_MAX_RANK + 1 }, (_, i) => motesSpentAt(i)),
+    Array.from({ length: SPELL_MOTE_MAX_RANK + 1 }, (_, i) => motesSpentAt(i)),
     [0, 1, 3, 7, 15, 31, 63, 127, 255, 511, 1023]
   )
   // The fact that makes the Upgrades tab worth building: the last rung costs more than the first
@@ -208,9 +211,9 @@ test('motes double per tier and the total is one less than the next rung', () =>
 test('there is no rung below 0 or above the cap to buy', () => {
   assert.equal(motesToReach(0), 0)
   assert.equal(motesToReach(-3), 0)
-  assert.equal(motesToReach(SPELL_MAX_RANK + 1), 0)
+  assert.equal(motesToReach(SPELL_MOTE_MAX_RANK + 1), 0)
   assert.equal(motesSpentAt(-1), 0)
-  assert.equal(motesSpentAt(99), motesSpentAt(SPELL_MAX_RANK))
+  assert.equal(motesSpentAt(99), motesSpentAt(SPELL_MOTE_MAX_RANK))
 })
 
 // =================================================================================================
@@ -241,12 +244,35 @@ test('tier 0 is byte-identical to the base it was handed', () => {
 
 test('the ladder is the full 0..10 and its mote columns agree with the curve', () => {
   const ladder = spellTierLadder(NUKE)
-  assert.equal(ladder.length, SPELL_MAX_RANK + 1)
+  assert.equal(ladder.length, spellMaxRankNow() + 1)
   for (const [i, row] of ladder.entries()) {
     assert.equal(row.tier, i)
     assert.equal(row.motesForTier, motesToReach(i))
     assert.equal(row.motesTotal, motesSpentAt(i))
   }
+})
+
+test('rank 11: the mana cut stops at 10, every other figure still moves', () => {
+  // Patch notes 2026-12-08, word for word: "Rank 11 spells and disciplines get every normal rank-up
+  // improvement, except for a further mana or endurance cost reduction."
+  assert.equal(COST_CUT_MAX_TIER, 10)
+  const nuke = spellTierLadder(NUKE, 11)
+  assert.equal(nuke.length, 12)
+  assert.equal(nuke[11].mana, nuke[10].mana)
+  assert.equal(nuke[10].mana, 160) // 200 x (1 - 0.02 x 10): the cut does reach 10
+  assert.ok(nuke[11].castSeconds! < nuke[10].castSeconds!)
+  assert.ok(nuke[11].damage! > nuke[10].damage!)
+  assert.equal(nuke[11].resistAdjust, nuke[10].resistAdjust! - UNIVERSAL_RATES.resistPerTier)
+  const slow = spellTierLadder({ category: 'nuke', mana: 500, recoverySeconds: 10, reuseSeconds: 60 }, 11)
+  assert.equal(slow[11].mana, slow[10].mana)
+  assert.ok(slow[11].recoverySeconds! < slow[10].recoverySeconds!)
+  assert.ok(slow[11].reuseSeconds! < slow[10].reuseSeconds!)
+  const buff = spellTierLadder({ category: 'buff', mana: 100, castSeconds: 4, durationTicks: 1440 }, 11)
+  assert.equal(buff[11].mana, 60)
+  assert.equal(buff[10].mana, 60)
+  assert.ok(buff[11].durationTicks! > buff[10].durationTicks!)
+  // The surfaces draw 0..10 before Kunark (TEST_DAY) and 0..11 from launch (spellRankKunark.test.mts).
+  assert.equal(spellTierLadder(NUKE).length, spellMaxRankNow() + 1)
 })
 
 test('recovery rounds to the nearest 0.1 with an exact half going DOWN', () => {
@@ -311,7 +337,7 @@ test('the ladder prints the SAME magnitude the Leveling tab`s rank slider prints
     const nuke = spellTierLadder({ category: 'nuke', damage: amount })
     const tick = spellTierLadder({ category: 'dot', damage: amount })
     const heal = spellTierLadder({ category: 'heal', heal: amount })
-    for (let tier = 2; tier <= SPELL_MAX_RANK; tier++) {
+    for (let tier = 2; tier <= spellMaxRankNow(); tier++) {
       assert.equal(nuke[tier].damage, scaleSpellDamage(amount, tier))
       assert.equal(tick[tier].damage, scaleSpellDamage(amount, tier, true))
       assert.equal(heal[tier].heal, scaleSpellHeal(amount, tier))
@@ -414,7 +440,7 @@ test('a line at tier 1 is offered tier 2, never tier 1 again', () => {
 
 test('there is no return past the cap, and none where nothing moves', () => {
   const ladder = spellTierLadder({ category: 'buff', durationTicks: 100, mana: 50 })
-  assert.equal(nextTierReturn(ladder, SPELL_MAX_RANK, (r) => r.durationTicks ?? 0), null)
+  assert.equal(nextTierReturn(ladder, spellMaxRankNow(), (r) => r.durationTicks ?? 0), null)
   // A buff valued on its MAGNITUDE returns nothing at any rung - which is the whole point.
   assert.equal(nextTierReturn(ladder, 3, (r) => r.damage ?? 0), null)
   // …but valued on its duration it returns plenty.

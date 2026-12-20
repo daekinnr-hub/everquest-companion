@@ -17,6 +17,7 @@ import {
   standingFloor,
   turnInsToReach
 } from '../src/renderer/src/features/factions/factionRepeatRank'
+import { foldInventory } from '../src/renderer/src/lib/itemName'
 import questsJson from '../src/renderer/src/data/eqlegends/quests.json'
 import type { QuestData, QuestEntry } from '../src/shared/types'
 
@@ -117,4 +118,17 @@ test('rungs and reach', () => {
   assert.equal(turnInsToReach(undefined, 500, 5), undefined, 'no points')
   assert.equal(turnInsToReach(0, 500, undefined), undefined, 'no stated amount')
   assert.equal(heldOfCounts({ 'leatherfoot raider skullcap': 9 })('Leatherfoot Raider Skullcap (drop)'), 9)
+})
+
+test('heldOfCounts looks the item up by its counting key', () => {
+  assert.equal(heldOfCounts(foldInventory({ foo: 2 }))('Foo +1'), 2)
+  assert.equal(heldOfCounts(foldInventory({ foo: 2 }))('FOO'), 2)
+})
+
+test('heldOfCounts of the folded export finds an item whose export row is a tier or starred', () => {
+  assert.equal(heldOfCounts(foldInventory({ 'foo +1': 2 }))('Foo'), 2)
+  assert.equal(heldOfCounts(foldInventory({ 'foo*': 3 }))('Foo'), 3)
+  assert.equal(heldOfCounts(foldInventory({ 'foo*': 3 }))('Foo (drop)'), 3, 'the wiki disambiguator is tried bare')
+  assert.equal(heldOfCounts(foldInventory({ 'foo*': 3 }))('Bar'), 0)
+  assert.deepEqual(foldInventory({ 'foo*': 1, foo: 2 }), { foo: 3 })
 })

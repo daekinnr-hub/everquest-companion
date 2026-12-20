@@ -99,7 +99,9 @@ export function normalizeToastConfig(v: unknown): ToastOverlayConfig {
  * It carries no item card — a level is not a reward you can hold — so it is the first kind whose
  * click target is the card itself rather than an embedded reward block.
  */
-export type ToastKind = 'bossKill' | 'skyQuestComplete' | 'levelUp' | 'intro'
+// 'tokenWasted' (owner, 2026-12-06, the token card's layout C): a Dungeon Crawl the game refused the token task for,
+// because a Dungeon Crawlers Reincarnation Token is already held. No item card; a click opens the Leveling tab.
+export type ToastKind = 'bossKill' | 'skyQuestComplete' | 'levelUp' | 'tokenWasted' | 'intro'
 
 /**
  * The kinds a PRODUCER may send over `toast:show` — deliberately NOT every member of the union.
@@ -109,7 +111,7 @@ export type ToastKind = 'bossKill' | 'skyQuestComplete' | 'levelUp' | 'intro'
  * draw. The union is what the CARD can render; this list is what the CHANNEL accepts, and they
  * are not the same question.
  */
-export const TOAST_KINDS: ToastKind[] = ['bossKill', 'skyQuestComplete', 'levelUp']
+export const TOAST_KINDS: ToastKind[] = ['bossKill', 'skyQuestComplete', 'levelUp', 'tokenWasted']
 
 /**
  * The reward item, as the toast draws it. Everything is RESOLVED IN MAIN and pre-formatted:

@@ -30,6 +30,22 @@ export async function stepLevelSort(page: Page): Promise<void> {
   check('a third click returns the list to its own order', back === before)
 }
 
+/** The level range (components/LevelRange.tsx) narrows the list to its levels, and emptied it lists everything again. */
+export async function stepLevelRange(page: Page): Promise<void> {
+  const before = await pages(page)
+  const min = '[data-testid="quests-level-min"]'
+  const max = '[data-testid="quests-level-max"]'
+  await page.fill(min, '40')
+  await page.fill(max, '45')
+  const within = (xs: number[]): boolean => xs.length > 0 && xs.every((x) => x >= 40 && x <= 45)
+  const kept = await settle(() => levels(page), within, { timeoutMs: 10_000 })
+  check('levels 40 to 45 lists only those', within(kept), kept.slice(0, 8).join(','))
+  await page.fill(min, '')
+  await page.fill(max, '')
+  const back = await settle(() => pages(page), (p) => p === before, { timeoutMs: 10_000 })
+  check('both boxes emptied lists everything again', back === before)
+}
+
 /** Under the Epic chip, with no search, the Monk Epic Quest's row names Celestial Fists, its last reward. */
 export async function stepFinalReward(page: Page): Promise<void> {
   const count = (): Promise<string> => page.evaluate(() => document.querySelector('[data-testid="quests-count"]')?.textContent ?? '')

@@ -48,6 +48,7 @@ import type { EquipSlot, ExtractTier, SocketType } from '@shared/planner/types'
 // exist. Type-only imports are erased and keep the alias.
 import { extractionCost } from '../../../../shared/planner/rules'
 import { ERA_LABEL, currentEra, eraRank, zoneEra, zoneLeftOut, type Era } from '../../../../shared/planner/era'
+import { eraViewOf, zoneHiddenHere, type EraAsk, type EraView } from '../../../../shared/eraView'
 import type { EraSubject } from './plannerData'
 import type { PlannerSource } from './sourceIndex'
 import type { DonorProgress } from './plannerProgress'
@@ -129,8 +130,8 @@ export interface FarmRow extends FarmNeed {
 
 /** What the rollup needs to know about the surface it is being drawn on. */
 export interface FarmGrouping {
-  /** the shared "Current era" toggle. ON ⇒ a donor never leads with a zone you cannot reach. */
-  eraOnly: boolean
+  /** the tab's Era choice: a donor never leads with a zone you cannot reach, or one the tab leaves out */
+  eraOnly: EraAsk
 }
 
 export interface FarmGroup {
@@ -203,9 +204,8 @@ function primaryZone(zones: readonly string[], weights: ReadonlyMap<string, numb
  * if there are none does every zone become a candidate again, which is exactly the old behaviour
  * for the wholesale-out-of-era donor the filter has already hidden.
  */
-function candidateZones(zones: readonly string[], eraOnly: boolean): readonly string[] {
-  if (!eraOnly) return zones
-  const inEra = zones.filter((z) => !farmZone(z).outOfEra)
+function candidateZones(zones: readonly string[], era: EraView): readonly string[] {
+  const inEra = zones.filter((z) => !zoneHiddenHere(z, era) && (era.later || !farmZone(z).outOfEra))
   return inEra.length > 0 ? inEra : zones
 }
 
@@ -215,6 +215,7 @@ function candidateZones(zones: readonly string[], eraOnly: boolean): readonly st
  */
 export function groupNeeds(needs: readonly FarmNeed[], opts: FarmGrouping): FarmGroup[] {
   const weights = zoneWeights(needs)
+  const era = eraViewOf(opts.eraOnly)
   const zones = new Map<string, FarmRow[]>()
   const tails = new Map<FarmGroupKind, FarmRow[]>()
 
@@ -227,8 +228,8 @@ export function groupNeeds(needs: readonly FarmNeed[], opts: FarmGrouping): Farm
       else tails.set(kind, [row])
       continue
     }
-    const primary = primaryZone(candidateZones(need.zones, opts.eraOnly), weights)
-    const row: FarmRow = { ...need, also: need.zones.filter((z) => z !== primary).map(farmZone) }
+    const primary = primaryZone(candidateZones(need.zones, era), weights)
+    const row: FarmRow = { ...need, also: need.zones.filter((z) => z !== primary && !zoneHiddenHere(z, era)).map(farmZone) }
     const list = zones.get(primary)
     if (list) list.push(row)
     else zones.set(primary, [row])

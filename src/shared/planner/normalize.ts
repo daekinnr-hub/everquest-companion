@@ -80,8 +80,11 @@ interface ClassTokens {
   excluded: ClassAbbr[]
 }
 
-/** Hand-verified class typos → the code (one page: Bracers of Erollisi, `RND` for RNG, 2026-10-10). */
-const CLASS_RENAMES: Record<string, ClassAbbr> = { RND: 'RNG' }
+/**
+ * Hand-verified class typos → the code (Bracers of Erollisi, `RND` for RNG, 2026-10-10; Coif of Wrath, `BERbr>` for
+ * `BER<br>`, 2026-12-17; Swamp Leather Mask, `BNRD` for BRD, the one leather class its list lacks, 2026-12-18).
+ */
+const CLASS_RENAMES: Record<string, ClassAbbr> = { RND: 'RNG', 'BERBR>': 'BER', BNRD: 'BRD' }
 
 /** One pass over the `Class:` tokens, sorting them into the four things the wiki can say. */
 function readClassTokens(raw: string[]): ClassTokens {

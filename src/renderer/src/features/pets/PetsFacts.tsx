@@ -1,15 +1,14 @@
 // pets/PetsFacts.tsx: the Pet Den's Pet facts section: each pet type at the tier your level casts
-// (the Pet Guide, rev 201842), and the rules the tab leans on with their evidence. The Exaltations
+// (the Pet Guide, rev 201842), and a closed "How this tab works" fold of the rules it leans on. The Exaltations
 // section is PetExaltations.tsx.
 
 import { useMemo, useState, type JSX } from 'react'
-import { Box, Chip, Link, Paper, Slider, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
-import { levelCapNow } from '@shared/eraScope'
+import { Box, Link, Paper, Slider, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { levelCapNow, spellMaxRankNow } from '@shared/eraScope'
 import { romanRank } from '@shared/spellLines'
-import { SPELL_MAX_RANK } from '@shared/spellScale'
 import { Tooltip } from '../../lib/Tooltip'
 import { SpellName } from '../../lib/SpellName'
-import { petFactRows, PET_RULES, type PetFactRow, type PetRule, type RuleStatus } from '@shared/pets/petRules'
+import { petFactRows, PET_RULE_LINES, type PetFactRow } from '@shared/pets/petRules'
 import { wikiPageUrl } from '@shared/wiki'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
@@ -44,7 +43,7 @@ function LevelRankSliders({ level, rank, cap, onLevel, onRank }: { level: number
       </Box>
       <Box sx={{ minWidth: 220, flex: '1 1 220px' }}>
         <Typography variant="caption" color="text.secondary">{`Pet spell rank: ${rankWord(rank)}`}</Typography>
-        <Slider size="small" min={0} max={SPELL_MAX_RANK} step={1} marks value={rank} aria-label="Pet spell rank" data-testid="pets-facts-rank" onChange={(_e, v) => onRank(typeof v === 'number' ? v : v[0])} />
+        <Slider size="small" min={0} max={spellMaxRankNow()} step={1} marks value={rank} aria-label="Pet spell rank" data-testid="pets-facts-rank" onChange={(_e, v) => onRank(typeof v === 'number' ? v : v[0])} />
       </Box>
     </Stack>
   )
@@ -79,17 +78,23 @@ function FactsTable({ d }: { d: PetsData }): JSX.Element {
     <>
       <LevelRankSliders level={level} rank={rank} cap={cap} onLevel={setLevel} onRank={setRank} />
       <Box sx={{ overflowX: 'auto' }}>
-        <Table size="small" data-testid="pets-facts">
+        <Table size="small" data-testid="pets-facts" sx={{ '& .MuiTableCell-root': { px: 0.5, fontSize: 13 } }}>
           <TableHead>
             <TableRow>
-              {head('pet', 'Pet')}{head('pair', 'Classes')}{head('spell', 'Spell at this level')}{head('own', 'Your rank')}{head('at', 'Cast at', true)}{head('level', 'Pet level', true)}
-              {head('dmg', 'Damage', true)}{head('delay', 'Delay', true)}{head('dw', 'Dual wield', true)}{head('duals', 'Dual wields yet')}{head('cleave', 'Cleave', true)}
+              {head('pet', 'Pet')}{head('pair', 'Classes')}{head('spell', 'Spell')}{head('own', 'Your rank')}{head('at', 'Cast at', true)}{head('level', 'Pet lvl', true)}
+              {head('dmg', 'Damage', true)}{head('delay', 'Delay', true)}{head('dw', 'Dual wield', true)}{head('duals', 'Duals yet')}{head('cleave', 'Cleave', true)}
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.family.id} selected={d.types.includes(r.family.id)} sx={{ opacity: r.yours ? 1 : 0.7 }} data-testid="pets-facts-row">
-                <TableCell>{r.family.name}</TableCell>
+                {r.family.from === undefined ? (
+                  <TableCell>{r.family.name}</TableCell>
+                ) : (
+                  <Tooltip title={r.family.from}>
+                    <TableCell>{r.family.name}</TableCell>
+                  </Tooltip>
+                )}
                 <TableCell>{r.family.pair.join('/')}</TableCell>
                 <TableCell sx={{ color: 'text.secondary' }}>
                   <SpellName name={`${r.tier.spell}${r.rank > 0 ? ` ${romanRank(r.rank)}` : ''}`} testId="pets-facts-spell" />
@@ -99,12 +104,12 @@ function FactsTable({ d }: { d: PetsData }): JSX.Element {
                 <Tooltip title={`Spell pet level ${String(r.tier.petLevel)} + rank ${String(r.rank)}, never above your level`}>
                   <TableCell align="right">{r.petLevel}</TableCell>
                 </Tooltip>
-                <Tooltip title={`Base ${String(r.tier.dmg)} x (1 + ${String(r.rank)}/10), before the weapon`}>
-                  <TableCell align="right">{Math.round(r.damage * 10) / 10}</TableCell>
+                <Tooltip title={r.damage === null ? 'Not known yet: no source states this pet\'s damage' : `Base ${String(r.tier.dmg)} x (1 + ${String(r.rank)}/10), before the weapon`}>
+                  <TableCell align="right">{r.damage === null ? 'unknown' : Math.round(r.damage * 10) / 10}</TableCell>
                 </Tooltip>
-                <TableCell align="right">{`${(r.tier.delay / 10).toFixed(1)} s`}</TableCell>
+                <TableCell align="right">{r.tier.delay === null ? 'unknown' : `${(r.tier.delay / 10).toFixed(1)} s`}</TableCell>
                 <DwCell r={r} measured={d.measuredDw} />
-                <TableCell>{r.dualsYet === 'unknown' ? 'unknown' : r.dualsYet === 'yes' ? 'yes' : `no (from pet level ${String(r.family.dualWieldFrom)})`}</TableCell>
+                <TableCell>{r.dualsYet === 'unknown' ? 'unknown' : r.dualsYet === 'yes' ? 'yes' : `no (from lvl ${String(r.family.dualWieldFrom)})`}</TableCell>
                 <Tooltip title="Cleave hits at the target per main-hand swing, measured for this kind of pet">
                   <TableCell align="right">{r.petLevel < 5 ? 'none yet' : r.cleave.toFixed(2)}</TableCell>
                 </Tooltip>
@@ -117,35 +122,21 @@ function FactsTable({ d }: { d: PetsData }): JSX.Element {
   )
 }
 
-type RuleCol = 'rule' | 'status' | 'evidence'
-const RULE_SORT: ColumnSortSpec<RuleCol> = { keys: ['rule', 'status', 'evidence'], initial: null, natural: namesUpNumbersDown<RuleCol>(['rule', 'status', 'evidence']) }
-const ruleValue = (r: PetRule, k: RuleCol): SortValue => (k === 'rule' ? r.rule : k === 'status' ? r.status : r.evidence)
-const STATUS_COLOR: Record<RuleStatus, 'success' | 'info' | 'warning' | 'error' | 'default'> = { Verified: 'success', Seen: 'success', Wiki: 'info', 'Game news': 'info', Unknown: 'error' }
-
-function RulesTable(): JSX.Element {
-  const sort = useColumnSort(TABLE_SORT_KEYS.petsRules, RULE_SORT)
-  const rows = useMemo(() => sortByColumn(PET_RULES, sort.sort, ruleValue, (r) => r.rule), [sort.sort])
+/** "How this tab works": each rule the tab leans on as one plain sentence, closed by default. How sure we
+ *  are and the evidence are developer notes (owner 2026-12-06: "These feel like developer messages that no one
+ *  cares about"): they live in docs/community/agent/MEASURED.md and shared/pets/petRules.ts, not on screen. */
+function HowItWorks(): JSX.Element {
   return (
-    <Box sx={{ overflowX: 'auto' }}>
-      <Table size="small" data-testid="pets-rules">
-        <TableHead>
-          <TableRow>
-            <SortHeadCell col="rule" state={sort}>Rule</SortHeadCell>
-            <SortHeadCell col="status" state={sort}>How sure</SortHeadCell>
-            <SortHeadCell col="evidence" state={sort}>Evidence</SortHeadCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.rule}>
-              <TableCell sx={{ maxWidth: 360 }}>{r.rule}</TableCell>
-              <TableCell><Chip size="small" variant="outlined" color={STATUS_COLOR[r.status]} label={r.status} /></TableCell>
-              <TableCell sx={{ color: 'text.secondary' }}>{r.evidence}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Box>
+    <details data-testid="pets-how-it-works">
+      <summary style={{ cursor: 'pointer' }}>
+        <Typography component="span" variant="subtitle2" sx={{ fontWeight: 700 }}>How this tab works</Typography>
+      </summary>
+      <Box component="ul" sx={{ m: 0, mt: 1, pl: 3 }}>
+        {PET_RULE_LINES.map((rule) => (
+          <Typography component="li" variant="body2" key={rule} sx={{ mb: 0.5 }}>{rule}</Typography>
+        ))}
+      </Box>
+    </details>
   )
 }
 
@@ -163,8 +154,7 @@ export function PetsFacts({ d }: { d: PetsData }): JSX.Element {
         <FactsTable d={d} />
       </Paper>
       <Paper variant="outlined" sx={{ p: 2 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Rules the tab leans on</Typography>
-        <RulesTable />
+        <HowItWorks />
       </Paper>
     </Box>
   )

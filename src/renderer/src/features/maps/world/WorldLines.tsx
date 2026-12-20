@@ -43,6 +43,7 @@ export const WorldLinks = memo(function WorldLinks({ links, pos, k, line, theme,
         const q = pos[l.b]
         if (p === undefined || q === undefined) return null
         const hot = hover !== null && (l.a === hover || l.b === hover)
+        if (l.quiet === true && !hot) return null
         const op = hover === null ? theme.linkOp : hot ? 1 : theme.linkOp * 0.35
         const ww = hot ? w * 1.6 : w
         const xy = { x1: f(p.x), y1: f(p.y), x2: f(q.x), y2: f(q.y) }

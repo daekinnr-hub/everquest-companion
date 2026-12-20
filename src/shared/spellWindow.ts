@@ -19,6 +19,7 @@
 // for the file's and the wiki's 1.50), and Recovery, Level and Reflectable have no page field.
 
 import type { ClientSpellFacts } from './gaps'
+import { RANK_NUMERALS } from './spellKey'
 
 export interface SpellWindowRead {
   /** The window's title, when the snip has it: the spell's name. */
@@ -183,11 +184,12 @@ function spellLabelName(lines: readonly string[]): string | undefined {
   return name === '' ? undefined : name
 }
 
-/** OCR's reading of a rank after the name: `I`..`X`, or the `I` read as a bar, an l, a one (`Burst of Flame | t`). */
+/** OCR's reading of a rank after the name: `I`..`XI`, or the `I` read as a bar, an l, a one (`Burst of Flame | t`). */
 const RANK_TOKEN = /^\s*([IVX]{1,4}|[|l1!]{1,3})(?=\s|$)/
 
-/** The ranks that may follow a row's name: the names to ask the install about (`Clarity II` is a spell of its own). */
-export const RANKS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'] as const
+/** The ranks that may follow a row's name: the names to ask the install about (`Clarity II` is a spell of its own).
+ *  The one numeral table (`spellKey.RANK_NUMERALS`, I..XI). */
+export const RANKS = RANK_NUMERALS
 
 /**
  * An upgraded rank after the row's name on the `Spell:` line (owner, 2026-10-21: `Burst of Flame I`,

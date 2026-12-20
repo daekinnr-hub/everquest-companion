@@ -196,3 +196,70 @@ export function scoreQuery(query: string[], hay: string[]): number | null {
   const coverage = matched / query.length
   return (sum / query.length) * coverage
 }
+
+// ---- "did you mean": a typed word corrected to a word the names hold ---------------------------
+//
+// For a search box that matches SUBSTRINGS (the Gear tab's) rather than scoring: when the text
+// matches nothing, each word no name holds is swapped for its nearest name word, and the box
+// shows those results with a "searched for ... instead" line (owner, 2026-12-08: "imbured
+// fighter" finds Imbued Fighters Staff). Exact results always win: the caller asks only when the
+// typed text matched nothing.
+
+/** Shortest typed word that may be corrected: one edit on a three-letter word reaches too much. */
+export const MIN_CORRECT_LEN = 4
+
+/** Each lowercased word of the names (`tokenize`) → how many names hold it. */
+export function wordCounts(names: Iterable<string>): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const name of names) {
+    for (const word of new Set(tokenize(name))) counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
+  return counts
+}
+
+/** Edit budget keyed on the TYPED word: 1 for four or five letters, 2 from six. */
+function correctBudget(typed: number): number {
+  if (typed < MIN_CORRECT_LEN) return 0
+  return typed < 6 ? 1 : 2
+}
+
+/** The vocabulary word nearest `word` within its budget: fewest edits, then the commonest, then A to Z. */
+function nearestWord(word: string, vocab: ReadonlyMap<string, number>): string | undefined {
+  const budget = correctBudget(word.length)
+  let best: string | undefined
+  let bestD = budget + 1
+  let bestN = 0
+  for (const [cand, n] of vocab) {
+    if (cand.length < MIN_CORRECT_LEN) continue
+    const d = damerauLevenshtein(word, cand, budget)
+    if (d > budget) continue
+    if (d < bestD || (d === bestD && (n > bestN || (n === bestN && best !== undefined && cand < best)))) {
+      best = cand
+      bestD = d
+      bestN = n
+    }
+  }
+  return best
+}
+
+/**
+ * The typed words with each unknown one swapped for its nearest vocabulary word, or `null` when
+ * nothing changed. A word is left as typed when `known` says the search can already match it (by
+ * default: some vocabulary word contains it, the substring rule), when it is shorter than
+ * `MIN_CORRECT_LEN`, when it holds anything but letters, or when no word is within its budget.
+ */
+export function correctWords(
+  words: readonly string[],
+  vocab: ReadonlyMap<string, number>,
+  known: (word: string) => boolean = (w) => [...vocab.keys()].some((v) => v.includes(w))
+): string[] | null {
+  let changed = false
+  const out = words.map((word) => {
+    if (word.length < MIN_CORRECT_LEN || !/^[a-z]+$/.test(word) || known(word)) return word
+    const fixed = nearestWord(word, vocab)
+    if (fixed === undefined) return word
+    changed = true
+    return fixed
+  })
+  return changed ? out : null
+}

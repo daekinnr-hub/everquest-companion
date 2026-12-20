@@ -35,16 +35,15 @@
         "zone": "Surefall Glade"
       },
       {
-        "id": "571267af",
+        "id": "804ee2f0",
         "kind": "kill",
         "npc": "Mammoth",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Mammoth's Hide",
           "Bayle List II"
         ],
-        "text": "Kill Mammoth and loot Mammoth's Hide and Bayle List II",
+        "text": "Kill Mammoth and loot Mammoth's Hide, Bayle List II",
         "warn": "Killing Mammoth will incur a big negative faction hit for the residents of Surefall."
       },
       {
@@ -193,8 +192,8 @@
     "wikiFix": "Add a Checklist section with the kill, the hide turn-in and the list turn-in, and state the single turn-in rule and the list's result as plain lines."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "23a88ffc911e",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "4e288d963715",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

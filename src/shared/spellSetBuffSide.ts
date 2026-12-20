@@ -69,6 +69,7 @@ import {
 import { SELF_CASTER, keepByCaster, partyCandidates, type PartyMember } from './spellParty'
 import { isUtilityBuff } from './spellLineRef'
 import { durationMsAt } from './spellMetrics'
+import { lowestGain } from './spellRankLevel'
 import { spellStatText, type SpellStatGrant } from './spellStats'
 import type { StackSpellView } from './spellStack'
 import type { SeenConflicts } from './buffConflictsSeen'
@@ -220,10 +221,12 @@ function gemOf(
   at: { rank: number; upgrade?: UpgradeHint; also: readonly string[] }
 ): SuggestedGem {
   const line = q.rows.get(c.name)?.line
+  const gain = lowestGain(c.at)
   return {
     name: c.name,
     ...(c.iconId === undefined ? {} : { iconId: c.iconId }),
-    level: Math.min(...c.at.map((p) => p.level)),
+    level: gain.gainedAt,
+    ...(gain.loweredAt === undefined ? {} : { loweredAt: gain.loweredAt }),
     ...(line === undefined ? {} : { line }),
     classes: c.at.map((p) => p.cls),
     ...(at.rank > 0 ? { rank: at.rank } : {}),

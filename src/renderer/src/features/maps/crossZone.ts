@@ -45,6 +45,7 @@ import type { MobEntry } from '@shared/types'
 import { scoreQuery, tokenize } from '../../../../shared/fuzzy'
 import { zoneShortNameFromCatalog } from '../../../../shared/zones'
 import { mobOutOfEra } from '../../../../shared/mobEra'
+import { EVERY_RELEASE, lookupView, mobHidden, zoneHiddenHere, type EraView } from '../../../../shared/eraView'
 import { mobPins } from './mobPins'
 import { zoneLabel } from './zoneOptions'
 
@@ -95,6 +96,8 @@ export interface CrossZoneRow {
 export interface JumpTarget {
   zone: ZoneShort
   at: { x: number; y: number } | null
+  /** how far a jump from the whole-zone view zooms in, when not the search's own (`MapBody.JUMP_ZOOM`) */
+  zoom?: number
 }
 
 /** The jump a row stands for, or null when there is no map on the other side of it. */
@@ -200,16 +203,21 @@ export function searchMobsAcrossZones(args: {
   /** Stems an installed pack provides. EMPTY means "not known yet", never "nothing is installed". */
   installed: ReadonlySet<ZoneShort>
   limit?: number
+  /** the Maps tab's Era choice: a release it leaves out is not found (what is not out yet still is, chipped) */
+  era?: EraView
 }): CrossZoneRow[] {
   const query = tokenize(args.query)
   if (query.length === 0) return []
+  const era = lookupView(args.era ?? EVERY_RELEASE)
   const hay = haystacks(args.catalog)
   const rows: CrossZoneRow[] = []
   for (let i = 0; i < args.catalog.length; i += 1) {
     const score = scoreQuery(query, hay[i])
     if (score == null) continue
     const entry = args.catalog[i]
+    if (mobHidden(entry, era)) continue
     for (const zoneRaw of entry.zones ?? []) {
+      if (zoneHiddenHere(zoneRaw, era)) continue
       const row = mobRow(entry, zoneRaw, score, args.installed)
       if (row.zone != null && row.zone === args.here) continue
       rows.push(row)
@@ -233,10 +241,12 @@ export function crossZoneRows(args: {
   here: ZoneShort | null
   installed: ReadonlySet<ZoneShort>
   limit?: number
+  era?: EraView
 }): CrossZoneRow[] {
+  const era = args.era ?? EVERY_RELEASE
   const limit = args.limit ?? CROSS_ZONE_LIMIT
   const mobs = searchMobsAcrossZones({ ...args, limit })
   // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 8: MapSearchHit comes from a corpus still bundled in the renderer (mobs/posky/bosses JSON). Moves behind knowledge queries when that surface cuts over.
-  const labels = args.hits.filter((h) => h.zone !== args.here).map(labelRow)
+  const labels = args.hits.filter((h) => h.zone !== args.here && !zoneHiddenHere(zoneLabel(h.zone), era)).map(labelRow)
   return [...mobs, ...labels].sort(byRank).slice(0, limit)
 }

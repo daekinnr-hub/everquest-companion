@@ -4,11 +4,14 @@
 import { createContext, useContext, useEffect, useState, type JSX } from 'react'
 import { Box, Chip } from '@mui/material'
 import { procLine, type PetCandidate, type PetNote } from '@shared/pets/petPlan'
+import type { PetMode } from '@shared/pets/petScore'
 import { procEmptied } from '@shared/pets/petSockets'
 import type { ZoneShort } from '@shared/maps'
 import type { EquipSlot } from '@shared/planner/types'
 import type { View } from '../../appViews'
 import type { MobTarget } from '../mobs/mobTarget'
+import { ViewToggle } from '../../components/ViewToggle'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { Tooltip } from '../../lib/Tooltip'
 import { copyText } from '../../lib/clipboard'
@@ -43,14 +46,15 @@ export function ItemName({ label }: { label: string }): JSX.Element {
         onClick={open ? () => open(label) : undefined}
         sx={{ background: 'none', border: 0, p: 0, font: 'inherit', color: '#c9b6ff', cursor: open ? 'pointer' : 'default', textAlign: 'left', textDecoration: 'underline dotted', textUnderlineOffset: '3px' }}
       >
+        <ItemIcon name={label} size={16} inline hold={false} sx={{ mr: 0.5 }} />
         {label}
       </Box>
     </KnownItemTooltip>
   )
 }
 
-/** A pet copy's proc line text: the line, and where the app learned the socket (a bag readout or your note). */
-function procText(cand: PetCandidate | null, petLevel: number | null): { text: string; tooHigh: boolean } | null {
+/** A pet copy's proc line text (null: no line): the line, and where the app learned the socket (a bag readout or your note). */
+export function procText(cand: PetCandidate | null, petLevel: number | null): { text: string; tooHigh: boolean } | null {
   const proc = cand ? procLine(cand.proc, petLevel, cand.refused === true) : null
   const seen = cand?.sockets?.noted.Proc
   const from = seen === undefined ? '' : seen.by === 'you' ? '; noted by you' : `; sockets read ${stamp(seen.at)}`
@@ -85,6 +89,27 @@ export function PetCheck(): JSX.Element {
   )
 }
 
+/** What each score counts. */
+export const SCORE_TIP: Record<PetMode, string> = {
+  damage: 'Damage per pet round over a bare pet: weapon ratio, haste, STR, ATK, DEX',
+  tank: 'Tank points: AC, HP, STA, AGI and resists'
+}
+
+/** Damage or Tank: one choice for the whole Pet Den (Best gear, the wishlist, the Best in slot sheet). */
+export function PetModeToggle({ mode, onMode, testId }: { mode: PetMode; onMode: (m: PetMode) => void; testId: string }): JSX.Element {
+  return (
+    <ViewToggle
+      label="Gear the pet for"
+      value={mode}
+      options={[
+        { value: 'damage', label: 'Damage', testId: `${testId}-damage` },
+        { value: 'tank', label: 'Tank', testId: `${testId}-tank` }
+      ]}
+      onChange={onMode}
+    />
+  )
+}
+
 /** A place in words; a click copies "item - place". */
 export function CopyPlace({ label, where }: { label: string; where: string }): JSX.Element {
   const [done, setDone] = useState(false)
@@ -108,7 +133,7 @@ export function CopyPlace({ label, where }: { label: string; where: string }): J
   )
 }
 
-const NOTE_COLOR: Record<PetNote['kind'], 'error' | 'warning' | 'info' | 'success' | 'default'> = {
+export const NOTE_COLOR: Record<PetNote['kind'], 'error' | 'warning' | 'info' | 'success' | 'default'> = {
   unused: 'error',
   viaYou: 'info',
   worn: 'default',

@@ -22,6 +22,21 @@ pub fn launch_ms(clock: &Clock) -> i64 {
     clock.parse_eq_timestamp("Tue Jul 28 00:00:00 2026")
 }
 
+/// THE KUNARK FLAG'S INSTANT, epoch ms: 2026-12-08 14:00:00 UTC, the start of the launch downtime
+/// ("Servers will come down Tuesday, December 8, 2026 at 6:00 AM PT"; owner, 2026-12-07: "at the start
+/// time of the outage forward we assume kunark settings"). The same moment for every player: a line's
+/// stamp is the PC's wall clock with no zone, and the parser has already read it into epoch ms through
+/// the zone the app states on attach (`ClockHint`, `clock.rs`), so `ev.ts()` compares against this
+/// directly. `KUNARK_LAUNCH` in `src/shared/planner/statCaps.ts` is the app's copy: change both.
+pub const KUNARK_LAUNCH_MS: i64 = 1_796_738_400_000;
+
+/// Is Rulers of Kunark live at `ts` (an event's epoch ms)? A line whose stamp did not read (`ts` 0) is
+/// never live; each caller decides what that doubtful case means for its own rule.
+#[must_use]
+pub fn kunark_live_at(ts: i64) -> bool {
+    ts >= KUNARK_LAUNCH_MS
+}
+
 /// Stateful, single-character. Feed it every primary event in stream order.
 pub struct EpochDetector {
     launch_ms: i64,
@@ -86,6 +101,32 @@ mod tests {
         assert!(d.observe(&at(101)).is_none());
         d.reset();
         assert!(d.observe(&at(101)).is_some());
+    }
+
+    #[test]
+    fn kunark_is_live_from_14_00_utc_whatever_the_zone_the_stamp_was_written_in() {
+        // 2026-12-08 14:00:00Z is 06:00 PST and 09:00 EST: the last second before is pre-Kunark.
+        let la = Clock::new(eqlog::Tz::get("America/Los_Angeles").unwrap());
+        let ny = Clock::new(eqlog::Tz::get("America/New_York").unwrap());
+        let utc = Clock::new(eqlog::Tz::UTC);
+        for (clock, before, at) in [
+            (&la, "Tue Dec 08 05:59:59 2026", "Tue Dec 08 06:00:00 2026"),
+            (&ny, "Tue Dec 08 08:59:59 2026", "Tue Dec 08 09:00:00 2026"),
+            (&utc, "Tue Dec 08 13:59:59 2026", "Tue Dec 08 14:00:00 2026"),
+        ] {
+            assert_eq!(clock.parse_eq_timestamp(at), KUNARK_LAUNCH_MS, "{at}");
+            assert!(
+                !kunark_live_at(clock.parse_eq_timestamp(before)),
+                "{before}"
+            );
+            assert!(kunark_live_at(clock.parse_eq_timestamp(at)), "{at}");
+        }
+        // Local midnight is no longer the switch: 00:00 Dec 8 in New York is still before launch.
+        assert!(!kunark_live_at(
+            ny.parse_eq_timestamp("Tue Dec 08 00:00:00 2026")
+        ));
+        // No readable stamp is never live.
+        assert!(!kunark_live_at(0));
     }
 
     #[test]

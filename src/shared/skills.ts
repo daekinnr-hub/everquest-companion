@@ -13,6 +13,8 @@ export interface SkillRow {
   skill: string
   /** The newest level the log stated. It can be lower than an earlier one. */
   value: number
+  /** The largest level the log stated (engine `best`, 2026-12-12); absent from state and archives older than it. */
+  best?: number
   lastTs: number
   /** Raises this session; 0 when the skill has not gone up in it. */
   sessionUps: number
@@ -25,6 +27,21 @@ export interface SkillRow {
 
 export interface SkillsSnap {
   rows: SkillRow[]
+}
+
+/** The largest level a row can tell: its `best`, else the larger of its newest and first level. */
+export function skillBest(row: Pick<SkillRow, 'value' | 'best' | 'firstValue'>): number {
+  return Math.max(row.best ?? 0, row.value, row.firstValue ?? 0)
+}
+
+/** Every logged skill's largest level, by lower-case name: what the Best in slot planner reads (`meleeModel.LoggedSkills`). */
+export function loggedSkillsOf(rows: readonly SkillRow[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const r of rows) {
+    const k = r.skill.toLowerCase()
+    out[k] = Math.max(out[k] ?? 0, skillBest(r))
+  }
+  return out
 }
 
 export function isTradeskillRow(row: SkillRow): boolean {

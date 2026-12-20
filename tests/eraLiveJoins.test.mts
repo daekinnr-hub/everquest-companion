@@ -1,6 +1,6 @@
 // MAIN'S ERA JOINS FOLLOW A LIVE SCOPE CHANGE (2026-11-29, Kunark readiness plan item 7, "Left"):
 // the spell marks and the gear index's layer 3 used to read `currentEra()` once, at build, so a box
-// in Preferences > Expansions or the Dec 8 midnight flip reached them only on the next app start.
+// in Preferences > Expansions or the Dec 8 launch flip reached them only on the next app start.
 //
 // Spells: main marks the catalog at the fixed build era; `shared/spellEra.ts` lifts a mark whose
 // banner names an expansion that has opened (the `mobOutOfEra` pattern). Gear: layer 3 and the two
@@ -21,7 +21,8 @@ import { eraDerivations, plannerIndex } from '../src/main/planner/indexCurrent'
 import type { SpellEntry } from '../src/shared/types'
 import type { ExpansionId } from '../src/shared/expansions'
 
-const DEC_8 = new Date(2026, 11, 8, 12, 0, 0)
+/** Dec 8, after the launch instant (14:00 UTC) in every zone: 10:00 PST, 13:00 EST, 18:00 UTC. */
+const DEC_8 = new Date(Date.UTC(2026, 11, 8, 18, 0, 0))
 
 /** Run `fn` on `day` with these unticked releases, then put everything back. */
 function on<T>(day: Date, excluded: ExpansionId[], fn: () => T): T {
@@ -63,14 +64,16 @@ test('liftUnlockEra: the same objects when nothing lifts, a copy without the mar
   assert.equal(sloths.outOfEra, true, 'the build mark is left as main sent it')
 })
 
-test('liftedUnlocks follows the scope: the Dec 8 flip lifts, unticking Kunark marks again', () => {
+test('liftedUnlocks follows the scope: Kunark lifts, unticking Kunark marks again', () => {
   const data: LevelUnlockData = { spells: [row('Sloths Healing', { outOfEra: true, eraTag: 'Kunark' })], skills: {} }
-  const today = liftedUnlocks(data)
-  assert.equal(today, data, 'classic on TEST_DAY: nothing lifts')
-  assert.equal(liftedUnlocks(data), today, 'the same scope hands back the same object')
-  on(DEC_8, [], () => assert.equal(liftedUnlocks(data).spells[0].outOfEra, undefined))
+  on(DEC_8, ['kunark'], () => {
+    const unticked = liftedUnlocks(data)
+    assert.equal(unticked, data, 'Kunark unticked: nothing lifts')
+    assert.equal(liftedUnlocks(data), unticked, 'the same scope hands back the same object')
+  })
+  assert.equal(liftedUnlocks(data).spells[0].outOfEra, undefined, 'Kunark ticked by default')
   on(DEC_8, ['kunark'], () => assert.equal(liftedUnlocks(data).spells[0].outOfEra, true))
-  assert.equal(liftedUnlocks(data).spells[0].outOfEra, true, 'back on TEST_DAY')
+  assert.equal(liftedUnlocks(data).spells[0].outOfEra, undefined, 'back to the default')
 })
 
 test('main marks at the build era: the mark does not move with the clock, the lift does', () => {
@@ -88,7 +91,7 @@ test('the real catalog: Sloths Healing on the card and in the unlock dataset fol
   const data = buildLevelUnlocks()
   const sloths = data.spells.find((s) => s.name === 'Sloths Healing')
   assert.equal(sloths?.eraTag, 'Kunark', 'the banner crosses the wire')
-  assert.equal(buildSpellDetail(db, 'Sloths Healing').outOfEra, true)
+  on(DEC_8, ['kunark'], () => assert.equal(buildSpellDetail(db, 'Sloths Healing').outOfEra, true))
   on(DEC_8, [], () => {
     assert.equal('outOfEra' in buildSpellDetail(db, 'Sloths Healing'), false, 'the card is read per hover')
     assert.equal(liftedUnlocks(data).spells.find((s) => s.name === 'Sloths Healing')?.outOfEra, undefined)
@@ -115,10 +118,17 @@ test('versionedMemo: one build per version, a rebuild when it moves, forget for 
   assert.equal(memo.get(build).n, 3)
 })
 
-test('gear layer 3 rebuilds on a scope change: a Kunark start-zone quest edge leaves on Dec 8', () => {
-  const classic = eraDerivations()
-  const index = plannerIndex()
-  assert.equal(eraDerivations(), classic, 'kept while the scope holds')
+test('gear layer 3 rebuilds on a scope change: a Kunark start-zone quest edge leaves with Kunark ticked', () => {
+  setExpansionPrefs({ excluded: ['kunark'] })
+  let classic: ReturnType<typeof eraDerivations>
+  let index: ReturnType<typeof plannerIndex>
+  try {
+    classic = eraDerivations()
+    index = plannerIndex()
+    assert.equal(eraDerivations(), classic, 'kept while the scope holds')
+  } finally {
+    setExpansionPrefs({ excluded: [] })
+  }
   const walled = [...classic].filter(([, d]) => d.basis === 'quest' && d.verdict === 'out-of-era' && d.detail === 'East Cabilis')
   assert.ok(walled.length > 0, 'the corpus has East Cabilis quest walls')
   on(DEC_8, [], () => {

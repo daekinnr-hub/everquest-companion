@@ -199,7 +199,7 @@ test('labels: a fixed card by its name, an added widget by its own title or its 
   const { layout, id } = addOverviewWidget(defaultOverviewLayout(), 'bazaar', { text: 'rapier', dir: 'sell', minPrice: 1000 }, seq(0.8))
   const e = overviewEntry(layout, id ?? '')
   assert.ok(e)
-  assert.equal(overviewEntryLabel(e), 'Bazaar: rapier, selling, 1K and up')
+  assert.equal(overviewEntryLabel(e), 'Trade chat: rapier, selling, 1K and up')
   const dps = overviewEntry(layout, 'dps')
   assert.ok(dps)
   assert.equal(overviewEntryLabel(dps), 'Damage')

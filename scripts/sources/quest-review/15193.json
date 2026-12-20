@@ -1,57 +1,21 @@
 {
   "by": "ai",
+  "minor": [
+    "a hail to a known NPC: a step the rules lack: talk Captain Rottgrime (\"Hail Captain Rottgrime and say you shall not allow those sar\")",
+    "where a handed item comes from: a step the rules lack: loot a Sarnak berzerker [A Sarnak War Braid] (\"Kill a sarnak berzerker for A Sarnak War Braid (four needed)\")"
+  ],
   "models": [
     "haiku"
   ],
   "note": "The reward line 'You receive a .' names no item; the reward is named only in a struck-through note. The gate's faction is not named in its line; the page's Required Faction section points to The New Worker, where the Venril Sathir faction is raised. A struck-through note says a Guard of the Marines stops the turn-in; the strike suggests it is old, so it is not read as a step.",
   "override": {
-    "steps": [
+    "stepFacts": [
       {
-        "id": "674030ae",
-        "kind": "talk",
-        "npc": "Captain Rottgrime",
-        "order": 0,
-        "part": "Walkthrough",
-        "say": "I shall not allow those sarnaks to overtake the Danak shipyards.",
-        "text": "Hail Captain Rottgrime and say you shall not allow those sarnaks to overtake the Danak shipyards",
-        "zone": "The Overthere"
-      },
-      {
-        "id": "e5d23942",
-        "kind": "loot",
-        "npc": "a Sarnak berzerker",
-        "order": 1,
-        "part": "Walkthrough",
-        "receives": [
-          "A Sarnak War Braid"
-        ],
-        "text": "Kill a sarnak berzerker for A Sarnak War Braid (four needed)",
-        "zone": "The Overthere"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Venril Sathir (Faction)",
-            "up": true
-          }
-        ],
         "gate": {
           "standing": "Dubious",
           "text": "Requires Dubious (or better) faction for turn-in of braids."
         },
-        "gives": [
-          {
-            "count": 4,
-            "item": "A Sarnak War Braid"
-          }
-        ],
-        "id": "e896b385",
-        "kind": "give",
-        "npc": "Captain Rottgrime",
-        "order": 2,
-        "part": "Walkthrough",
-        "text": "Hand in 4 A Sarnak War Braids to Captain Rottgrime",
-        "zone": "The Overthere"
+        "id": "7c4e9ae2"
       }
     ]
   },
@@ -120,8 +84,8 @@
     "wikiFix": "Name the reward in the 'You receive a' line and name the faction in the Dubious sentence."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "2da780709569",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "d91556e0b9eb",
   "signals": [
     "walkthroughNoSteps",
     "factionWordNoGate"

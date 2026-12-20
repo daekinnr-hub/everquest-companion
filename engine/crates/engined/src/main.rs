@@ -30,6 +30,8 @@
 /// The budgets this build enforces, served live off the running generation so the panel and a bug
 /// report state what this machine did.
 mod budgets;
+/// The fold checkpoint's file: its key, the log's fingerprint, the write (plan 2026-12-05 P2).
+mod checkpoint;
 /// THE LOG CLOCK: which zone a generation parses stamps through, and how far it disagrees with
 /// this machine's.
 mod clock;

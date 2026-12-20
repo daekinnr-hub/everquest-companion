@@ -26,6 +26,9 @@ import type { FactionLines } from '../../shared/factionLogEngine'
 import type { RespawnRow } from '../../shared/respawn'
 import { SEGMENT_VERSION, type Segment, type SegmentLog, type SegmentModule } from '../../shared/logArchive/segment'
 import { captureRead, readFailure } from './captureReads'
+import type { LogAloneResult } from './refold'
+import type { SecondFold } from './secondEngine'
+import type { StashedBucket } from './engineBuckets'
 
 export interface EngineHealth {
   status: string
@@ -40,6 +43,9 @@ export interface Attached {
 
 export interface CaptureDeps {
   on: () => boolean
+  /** Why this character cannot be captured although the switch is on (several logs folded as one:
+   *  `MERGED_LOGS_NOT_ARCHIVED`), or null. Absent: nothing stops it. */
+  refused?: () => string | null
   attached: () => Attached | null
   health: () => Promise<EngineHealth>
   /** One module's served snapshot, or null when the engine has no such module. */
@@ -55,7 +61,7 @@ export interface CaptureDeps {
   /** Every remembered mob's learned respawn rows, given the modules just taken; null when unread. */
   respawnHistory?: (modules: Record<string, SegmentModule>) => Promise<RespawnRow[] | null>
   readPrefix: (path: string, bytes: number) => Promise<SegmentLog>
-  producedBy: () => { app: string; engine: string }
+  producedBy: () => Segment['producedBy']
 }
 
 /** `factionLines`: the engine's faction lines for the segment's bytes, kept out of the segment (the
@@ -119,14 +125,14 @@ async function historyIfStill(deps: CaptureDeps, before: EngineHealth, modules: 
   return unmoved(before, now) ? rows : null
 }
 
-function toSegment(deps: CaptureDeps, character: string, log: SegmentLog, t: Taken): Segment {
+function toSegment(producedBy: Segment['producedBy'], character: string, log: SegmentLog, t: Taken): Segment {
   return {
     v: SEGMENT_VERSION,
     id: segmentId(character, log),
     character,
     state: 'captured',
     log,
-    producedBy: deps.producedBy(),
+    producedBy,
     archivePath: null,
     modules: t.modules,
     ...(t.fights === null ? {} : { fights: t.fights }),
@@ -141,6 +147,13 @@ function stillAttached(deps: CaptureDeps, expected: Attached | undefined): boole
   return now !== null && now.character === expected.character && samePath(now.logPath, expected.logPath)
 }
 
+/** Why nothing may be captured at all: the switch is off, or the character is refused (`refused`). */
+function refusal(deps: CaptureDeps): CaptureResult | null {
+  if (!deps.on()) return { ok: false, reason: 'Summarize and archive log is off' }
+  const refused = deps.refused?.() ?? null
+  return refused === null ? null : { ok: false, reason: refused.replace(/\.$/, '') }
+}
+
 const CHANGED: CaptureResult = { ok: false, reason: 'the character changed while the archive was getting ready' }
 
 /**
@@ -152,7 +165,8 @@ const CHANGED: CaptureResult = { ok: false, reason: 'the character changed while
  * capture.
  */
 export async function captureSegment(deps: CaptureDeps, expected?: Attached): Promise<CaptureResult> {
-  if (!deps.on()) return { ok: false, reason: 'Summarize and archive log is off' }
+  const no = refusal(deps)
+  if (no !== null) return no
   const a = deps.attached()
   if (a === null) return { ok: false, reason: 'no character is attached' }
   if (!stillAttached(deps, expected)) return CHANGED
@@ -167,7 +181,65 @@ export async function captureSegment(deps: CaptureDeps, expected?: Attached): Pr
     const log = await deps.readPrefix(a.logPath, before.mark?.offset ?? 0)
     const respawnHistory = await historyIfStill(deps, before, taken.modules)
     if (!stillAttached(deps, expected)) return CHANGED
-    return { ok: true, segment: toSegment(deps, a.character, log, { ...taken, respawnHistory }), factionLines: taken.factionLines }
+    return { ok: true, segment: toSegment(deps.producedBy(), a.character, log, { ...taken, respawnHistory }), factionLines: taken.factionLines }
   }
   return { ok: false, reason: 'the log kept growing while it was being read; try again in a quiet moment' }
+}
+
+// ---------------------------------------------------------------------------------------------
+// ONE LOG ON ITS OWN (a character with several names, Rulers of Kunark aliases, 2026-12-08).
+//
+// The running engine folds all of the character's logs as one, so `captureSegment` refuses it. This
+// capture never asks the running engine: it takes the log's length now, folds exactly those bytes of
+// that one file in a second engine (refold.ts `foldLogAlone`) and builds the segment from that fold,
+// so the segment describes the bytes the archive will move out of that file and nothing else.
+//
+// REFUSED, WITH THE REASON, when the switch is off, the log cannot be read or is empty, the second
+// fold fails, or it lacks a module the running engine serves (nothing is moved with a module missing,
+// as `captureReads.ts` rules for the capture above). Otherwise the segment goes to `use` while the
+// second engine still runs; the archive checks there that the log still has that length
+// (`sameLength`) and moves it at once, so a log the game wrote to during the fold is never moved: the
+// lines written meanwhile would be in the archive but in no total.
+
+/** What a capture of one log on its own needs. */
+export interface AloneDeps {
+  on: () => boolean
+  /** The file's length now, or null when it cannot be read. */
+  size: (path: string) => number | null
+  /** Fold bytes [0, bytes) of the log alone, its buckets filed under `character`, handing `use` what it read while the
+   *  second engine runs (refold.ts `foldLogAlone`). */
+  fold: <T>(logPath: string, bytes: number, character: string, use: (log: SegmentLog, fold: SecondFold) => Promise<T>) => Promise<LogAloneResult<T>>
+  /** The captured modules the running engine serves; a fold lacking one is refused. */
+  required: () => readonly string[]
+  producedBy: () => Segment['producedBy']
+}
+
+export type AloneCapture<T> = { ok: true; value: T; buckets: Record<string, StashedBucket> } | { ok: false; reason: string }
+
+/** The segment of a fold, or why it cannot stand for the log. */
+function aloneSegment(deps: AloneDeps, character: string, log: SegmentLog, fold: SecondFold): Segment | { reason: string } {
+  const missing = deps.required().filter((m) => !Object.hasOwn(fold.modules, m))
+  if (missing.length > 0) return { reason: `the read of this log on its own did not give ${missing.join(', ')}` }
+  const taken: Taken = { modules: fold.modules, fights: fold.fights ?? null, respawnHistory: fold.respawnHistory ?? null, factionLines: null }
+  return toSegment(deps.producedBy(), character, log, taken)
+}
+
+/** Take one log's segment, in state `captured`, from a second engine's fold of it alone, and hand it to `use` while that
+ *  engine still runs. Nothing is written here. */
+export async function captureLogAlone<T>(deps: AloneDeps, character: string, logPath: string, use: (segment: Segment) => Promise<T>): Promise<AloneCapture<T>> {
+  if (!deps.on()) return { ok: false, reason: 'Summarize and archive log is off' }
+  const bytes = deps.size(logPath)
+  if (bytes === null) return { ok: false, reason: 'the log could not be read' }
+  if (bytes <= 0) return { ok: false, reason: 'the log is empty; there is nothing to keep yet' }
+  const r = await deps.fold(logPath, bytes, character, async (log, fold) => {
+    const segment = aloneSegment(deps, character, log, fold)
+    return 'reason' in segment ? segment : { used: await use(segment) }
+  })
+  if (!r.ok) return r
+  return 'reason' in r.value ? { ok: false, reason: r.value.reason } : { ok: true, value: r.value.used, buckets: r.buckets }
+}
+
+/** The log still has the length its segment was taken at: nothing was written to it since. */
+export function sameLength(deps: Pick<AloneDeps, 'size'>, logPath: string, segment: Segment): boolean {
+  return deps.size(logPath) === segment.log.bytes
 }

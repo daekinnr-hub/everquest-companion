@@ -70,3 +70,31 @@ fn the_guards_kills_make_up_the_37_and_the_npc_pet_does_not_count() {
     assert_eq!(state["live"]["inside"], false);
     assert_eq!(state["live"]["count"], 37);
 }
+
+/// The Dungeon Crawl 100% mark's run (owner, 2026-12-08: "We want to accurately calculate the
+/// number of mobs in a DC that are required to complete it"). `tests/fixtures/dc-mark-city-of-mist.log`
+/// is the owner's City of Mist crawl of 2026-12-08 (instance 31), trimmed to the lines the module
+/// reads (zone, creating instance, completion, slain and pet-claim lines; the full stretch folds to
+/// the same state) and the character renamed `Primitive`. The hub's zone line (13:44:14) is not the
+/// run; the instance's (13:44:53) is; the completion (14:21:45) ends it at 164 counted kills, each
+/// listed with its time, name and credit. `dc-mark-city-of-mist.run.json` is the golden the app's
+/// `tests/crawlMark.test.mts` reads, so both sides are held to one file.
+#[test]
+fn the_mark_run_lists_every_counted_kill_between_its_bounds() {
+    let state = fold_fixture("dc-mark-city-of-mist.log");
+    let live = &state["live"];
+    assert_eq!(live["zone"], "The City of Mist");
+    assert_eq!(live["instance"], 31);
+    assert_eq!(live["count"], 164);
+    assert_eq!(live["kills"].as_array().map(Vec::len), Some(164));
+    assert_eq!(
+        state["runs"][0].get("kills"),
+        None,
+        "the runs copy drops the list"
+    );
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/fixtures/dc-mark-city-of-mist.run.json");
+    let golden: Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("the golden")).expect("JSON");
+    assert_eq!(live, &golden);
+}

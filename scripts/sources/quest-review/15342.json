@@ -20,16 +20,15 @@
         "zone": "Oggok"
       },
       {
-        "id": "1a60c5bc",
+        "id": "d6ab4d6f",
         "kind": "talk",
         "npc": "Chef Dooga",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Preserved Leg"
         ],
         "say": "I will deliver froglok legs",
-        "text": "Say 'I will deliver froglok legs' to Chef Dooga",
+        "text": "Say \"I will deliver froglok legs\" to Chef Dooga",
         "zone": "Oggok"
       },
       {
@@ -150,8 +149,8 @@
     "wikiFix": "Name the reward items in the reward list and label the Chef Dooga location as /loc."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "b316078b8d21",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "48bdeef47b22",
   "validation": {
     "ok": true,
     "unmatched": [],

@@ -906,8 +906,3 @@ export function poisonSlowAlertDefs(packId: string = GROUP_PACK_ID): AlertDef[] 
   const group = ALERT_GROUPS.find((g) => g.id === POISON_SLOW_GROUP_ID)
   return group ? alertGroupDefs(group, packId) : []
 }
-
-/** Every def id a group would create (for the created/partially-created chip state). */
-export function alertGroupDefIds(group: AlertGroup): string[] {
-  return group.defs.map((d) => d.id)
-}

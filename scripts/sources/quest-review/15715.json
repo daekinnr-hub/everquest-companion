@@ -227,8 +227,8 @@
     "wikiFix": "Split the prisoner choice into two Checklist lines and name who receives the Traitor's Heart."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "ffbd13d95955",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "efcc570af167",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

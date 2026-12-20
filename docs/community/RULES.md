@@ -1,9 +1,8 @@
 # Rules for this fork
 
 These rules bind every person and every AI agent working in this clone. They sit alongside
-`AGENTS.md`, the code manual the original author wrote. Where the two touch on branches, merges
-or trust, this file wins: `AGENTS.md` describes the original repo's way of working and carries
-only a one-line pointer to this file.
+`AGENTS.md`, the code manual (originally the author's, maintained by the fork since 2026-12-15,
+rule 14). Where the two touch on branches, merges or trust, this file wins.
 
 Since 2026-10-26 the fork is its own project on one trunk (owner: "the original person we forked
 from may never come back, there are already multiple competing tools ... we need to be able to
@@ -134,7 +133,6 @@ and 4).
     A change that touches only documentation (Markdown under `docs/`, `CLAUDE.md`, a README)
     merges without the gate, and no test may read those files, so a docs change never needs a
     test fix (owner, 2026-10-28: "documentation changes should never require a test fix").
-    `AGENTS.md` is the exception: a word-count test reads it (rule 14).
 
 12. **Every adoption is recorded.** A third-party PR that was looked at, on this repo or on the
     original's, gets a row in `ADOPTIONS.md` whether it was adopted or deferred: number, title,
@@ -149,10 +147,7 @@ and 4).
     the day's new issues to about 10 or more, ours stay in `ISSUES.md` and only players' reports
     go on GitHub, so the tracker is not flooded. Otherwise `ISSUES.md` is only for offline issues
     (those not tracked on this repo's GitHub) and the original repo's sweep (owner, 2026-12-05:
-    "ISSUES.md is mainly for any offline issues, we should start putting all issues into github
-    that are not being worked/fixed ... I don't wnat to flood the issues and scare people"; and
-    "it's only for issues we are not tracking in issues on github"; the full words are in
-    `ISSUES.md`).
+    "I don't wnat to flood the issues and scare people"; the full words are in `ISSUES.md`).
 
 ## Files left as the original wrote them, and the wiki
 
@@ -160,12 +155,11 @@ and 4).
     notes; the fork's own notes are generated into `src/shared/communityReleaseNotes.ts`. If the
     original's `main` is ever merged, take its version of the file whole.
 
-14. **`AGENTS.md` is left as the original author wrote it.** The fork's one five-word pointer
-    line is its only edit. `tests/agentsDoc.test.mts` caps the file at 20,000 words and it sits
-    five under (2026-11-19: 19,995 by the test's own count), so nothing can be added without
-    turning the suite red. Fork rules live here, not there; `CLAUDE.md` at the root is the hook
-    that carries the full pointer. Whether the fork takes the file over and rewrites it is the
-    owner's decision, still open.
+14. **The fork maintains `AGENTS.md` as its code manual** (owner, 2026-12-15: "clean the docs up
+    then for things we don't use"). This file still wins on branches, merges and trust; `CLAUDE.md`
+    at the root is the hook that carries the pointer. History does not go into `AGENTS.md`: the
+    original author's moved sections are in `docs/agents-archive.md`, the fork's dated records in
+    `docs/community/history/`.
 
 15. **The wiki is not ours to hammer.** No new network fetches ship without the owner's
     sign-off (the creator's sign-off is no longer needed, owner 2026-09-28). Data refreshes are
@@ -224,8 +218,7 @@ and 4).
 
 20. **Players report to this repo.** Its issues page is linked from the app. The fix lands on
     `main_community`. A report is filed on the original repo only when the owner asks (rule 9);
-    until 2026-11-19 a report whose cause was in the original code was filed there too (owner,
-    2026-10-09), and ISSUES.md keeps those links.
+    ISSUES.md links the ones filed there before 2026-11-19.
 
 ## How code is written
 

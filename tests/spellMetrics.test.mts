@@ -203,14 +203,25 @@ test('R4 the metrics arithmetic — damage, dps and per mana, on the real rows',
   )
   assert.deepEqual(dot, { damage: 650, damagePerMana: 6.5, dps: 10.3, dot: true, overSec: 60 })
 
-  // Chloroplast: a pure HoT — 16 per tick at L50 over 16 minutes (160 ticks), 200 mana, 6s cast.
-  const hot = metrics(entry('Chloroplast'), 50)
-  // hps is over cast PLUS the whole duration: 2560 / (6 + 960) = 2.65. Its 1.5s recast is carried
+  // Chloroplast: a pure HoT — 15 per tick at L50 over 16 minutes (160 ticks), 200 mana, 6s cast.
+  // Its row as the page stated it on 2026-12-14, inline (the page's ramp moves with the wiki: to 16 (L50)
+  // before 2026-12-12), so the arithmetic is pinned on fixed numbers: 10 + 8*11/16.
+  const hot = metrics(
+    {
+      effects: ['Increase Hitpoints by 10 (L39) to 18 (L55) per tick', 'Increase Endurance by 7 (L39) to 10 (L50) per tick'],
+      mana: 200,
+      castTimeMs: 6000,
+      durationMs: 960_000,
+      recastMs: 1500
+    },
+    50
+  )
+  // hps is over cast PLUS the whole duration: 2400 / (6 + 960) = 2.48. Its 1.5s recast is carried
   // on the record but changes nothing — a re-use timer inside the duration buys no extra ticks.
   assert.deepEqual(hot, {
-    heal: 2560,
-    healPerMana: 12.8,
-    hps: 2.7,
+    heal: 2400,
+    healPerMana: 12,
+    hps: 2.5,
     hot: true,
     overSec: 960,
     recastMs: 1500
@@ -295,11 +306,12 @@ test('R7 the whole committed catalog reads without producing a number nobody can
   assert.ok(hpLinesRead > 500, `read ${String(hpLinesRead)} hitpoint lines`)
   assert.ok(withMetrics > 300, `${String(withMetrics)} spells carry figures`)
   assert.ok(hpLinesDeclined > 0, 'the max-HP family is declined rather than silently absent')
-  // Every declined shape is a max-HP statement, a stacking blocker or an uncomputed calc.
+  // Every declined shape is a max-HP statement, a stacking blocker, an uncomputed calc, or (since
+  // the 2026-12-12 delta's Tunare's Renewal, `by up to 2925`) a ceiling the page states no figure under.
   for (const shape of declined) {
     assert.match(
       shape,
-      /max\s+hit\s?points?|Stacking:|UNKNOWN CALC|\(pet_level\)/i,
+      /max\s+hit\s?points?|Stacking:|UNKNOWN CALC|\(pet_level\)|by up to N$/i,
       `unread hitpoint shape: ${shape}`
     )
   }

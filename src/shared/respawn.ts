@@ -63,7 +63,10 @@
 // zone the fold is currently in (`RespawnSnap.zone`, which is the module's own zone-stay state —
 // the same field that decides whether a gap counts, never a second tracker): the floating window
 // shows that zone and nothing else, and the Timers tab defaults to it with an explicit all-zones
-// view for editing. `respawnInZone` below is the ONE comparison both surfaces call.
+// view for editing. Since 2026-11-03 the floating window, and since 2026-12-14 the Timers tab and
+// Overview's "Respawns here" (owner: "don't restrict by difficulty, show all +0 through +4"), hold
+// every tier and instance of that zone: `respawnInZoneAllTiers` in respawnTiers.ts.
+// `respawnInZone` below is the exact-place comparison; no surface reads it any more.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 // SEEN: THE LOG NAMED IT, SO THE ROW SAYS SO (owner ruling, 2026-08-10, prototype round 3)
@@ -348,6 +351,9 @@
 // writes through) gets the same promise: main restores a kept number onto a name the list newly
 // watches and sets aside the number of one it stopped watching (`respawnWithWatchList`).
 
+import { respawnLateMs, respawnRangeText } from './respawnLate'
+import { mobKey } from './mobKey'
+
 /** Which rung of the ladder produced the estimate on a row. `'none'` = no rung had anything. */
 export type RespawnSource = 'custom' | 'observed' | 'wiki' | 'none'
 
@@ -517,12 +523,16 @@ export function normalizeRespawnPrefs(raw: unknown): RespawnPrefs {
 }
 
 /**
- * The ONE spelling of a stored mob key: trimmed, lowercased, at most 64 chars, `''` for anything
- * that is not a string. Every write in shared/respawnWatchList.ts lands on it, so a row's `key`, a
- * hand-edited settings file and a kept number all meet on the same entry (world-model law 2).
+ * The ONE spelling of a stored mob key: the mob key (`mobKey`: trimmed, lowercased, quotes folded,
+ * the named-mob `*` dropped), at most 64 chars, `''` for anything that is not a string. Every write
+ * in shared/respawnWatchList.ts lands on it, so a row's `key`, a hand-edited settings file and a
+ * kept number all meet on the same entry (world-model law 2). The engine keys its clocks and reads
+ * the stored list through the same fold (`respawn.rs`), so a watch on `Deep` (its page, the Maps tab)
+ * starts on `You have slain *Deep!`, and a watch stored before 2026-12-17 as `*deep` or with a
+ * backtick reads as the key its kills now carry, with nothing rewritten.
  */
 export function canonRespawnKey(raw: unknown): string {
-  return typeof raw === 'string' ? raw.trim().toLowerCase().slice(0, 64) : ''
+  return typeof raw === 'string' ? mobKey(raw).slice(0, 64) : ''
 }
 
 /** A typed respawn in whole seconds, or undefined when it is not one the editor would accept. */
@@ -701,6 +711,10 @@ export interface RespawnRow {
   wikiPage?: string
   /** How many deaths of this mob this fold has counted in this zone. */
   kills: number
+  /** How long you were out of the clock's place since `baseTs`, in absences that ended (`respawn_away.rs`). */
+  awayMs?: number
+  /** Since when you are out of it now. Absent while you stand in it. */
+  awaySince?: number
 }
 
 /** A mob you recently killed, offered in the view as a one-click watch. */
@@ -747,26 +761,12 @@ export interface RespawnLearned {
   wikiPage?: string
 }
 
-/**
- * The delta is a WHOLE snapshot. Rows are bounded (RESPAWN_MAX_ROWS) and change on nearly every
- * death anyway, so a per-row merge would buy nothing and cost a second definition of the state.
- */
-export type RespawnDelta = RespawnSnap
-
 export const EMPTY_RESPAWN_SNAP: RespawnSnap = {
   v: RESPAWN_SHAPE_VERSION,
   zone: '',
   rows: [],
   recent: [],
   prefs: DEFAULT_RESPAWN_PREFS
-}
-
-export function respawnBaselineStale(state: RespawnSnap, delta: RespawnDelta): boolean {
-  return state.v !== delta.v
-}
-
-export function mergeRespawnDelta(_state: RespawnSnap, delta: RespawnDelta): RespawnSnap {
-  return delta
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -860,6 +860,12 @@ export interface RespawnReading {
   /** How long ago it came due. Zero until it does. */
   overdueMs: number
   /**
+   * HOW MUCH LATER THAN THE ESTIMATE IT CAN STILL BE, because you were out of the place and nobody
+   * may have stayed (`respawnLate.ts`). Absent when the estimate stands alone. `remainingMs` and `due` stay
+   * the EARLIEST time: the clock itself never moves on a guess about who was in the zone.
+   */
+  lateMs?: number
+  /**
    * THE LOG HAS NAMED THIS MOB SINCE THE CLOCK STARTED, RECENTLY ENOUGH TO STILL MEAN IT. This is
    * the one thing on the row that is an OBSERVATION rather than an estimate, so every surface leads
    * with it — see the header. It is true whether or not the clock has run out: a sighting while the
@@ -909,12 +915,14 @@ export function respawnReading(row: RespawnRow, nowMs: number): RespawnReading {
     return { elapsedMs, fraction: 0, due: false, overdueMs: 0, seen, seenAgoMs, stale }
   }
   const left = row.estimateMs - elapsedMs
+  const lateMs = respawnLateMs(row, row.estimateMs, nowMs)
   return {
     elapsedMs,
     remainingMs: left > 0 ? left : 0,
     fraction: Math.min(1, Math.max(0, left / row.estimateMs)),
     due: left <= 0,
     overdueMs: left < 0 ? -left : 0,
+    ...(lateMs > 0 ? { lateMs } : {}),
     seen,
     seenAgoMs,
     stale: !seen && -left > RESPAWN_LINGER_MS
@@ -1063,6 +1071,9 @@ export function respawnProvenance(row: RespawnRow, fmt: (ms: number | null | und
   if (respawnFloored(row)) parts.push('The wiki floor lifted it.')
   if (row.source === 'observed' && agreedUnderWiki(row)) parts.push('Your kills agree, so the wiki time is not used.')
   if (row.basis === 'sighting') parts.push('Re-based on a sighting you confirmed.')
+  if (row.awayMs !== undefined || row.awaySince !== undefined) {
+    parts.push('You left the zone since. An empty zone respawns slower: the later time is for that, the first for a zone somebody stayed in.')
+  }
   parts.push(`Killed ${String(row.kills)} time${row.kills === 1 ? '' : 's'} here.`)
   return parts.join(' ')
 }
@@ -1189,7 +1200,9 @@ export function respawnClockLabel(
   if (r.seen) return 'UP'
   if (r.stale) return row.estimateMs === undefined ? RESPAWN_AWAITING_LABEL : RESPAWN_LONG_DUE_LABEL
   if (row.estimateMs === undefined) return `+${fmt(r.elapsedMs)}`
-  return r.due ? `due ${fmt(r.overdueMs)} ago` : fmt(r.remainingMs ?? 0)
+  const range = respawnRangeText(r)
+  if (range !== undefined) return range
+  return r.due ? `due ${fmt(r.overdueMs - (r.lateMs ?? 0))} ago` : fmt(r.remainingMs ?? 0)
 }
 
 /**

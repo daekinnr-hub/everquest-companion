@@ -16,13 +16,14 @@
 // `{ status: 'error' }` with the player's words, so the panel never spins forever.
 
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { IPC } from '../../shared/ipc'
 import { folderPictures, keptPictureFile, PICTURE_FOLDER, pictureFileName, pictureRoot, type FolderPictures, type PictureKeep, type PictureKind, type PictureSave } from '../../shared/mobPicture'
 import { readNameplate, type NameplateReading } from '../shot/nameplate'
 import { deleteSafely, pictureIn, writeSafely } from '../shot/pictureFiles'
 import { bgraToRgba, isNearSolid, type Rgba } from '../shot/pixels'
+import { writeFileDurable } from '../telemetry/durableWrite'
 
 /** A pasted picture past this is not a game screenshot (a 4K screen is 33 MB of pixels). */
 export const MAX_PICTURE_BYTES = 40 * 1024 * 1024
@@ -55,7 +56,8 @@ function settings(): PictureSettings {
 
 function setSettings(patch: PictureSettings): void {
   try {
-    writeFileSync(SETTINGS(), JSON.stringify({ ...settings(), ...patch }))
+    // temp file, flush, rename: a kill mid-write leaves the old folders, never a torn file
+    writeFileDurable(app.getPath('userData'), SETTINGS(), JSON.stringify({ ...settings(), ...patch }))
   } catch {
     // Only the remembered folders are lost.
   }

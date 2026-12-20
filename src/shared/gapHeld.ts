@@ -21,8 +21,9 @@ import { itemTierKey } from './itemStats'
 import { atTiers, heldTiers, lowTier } from './gapHeldTier'
 import { perObject } from './gapMemo'
 import { visibleGaps, type GapRow } from './gaps'
-import { isDestroyed } from './lootDisposition'
+import { isDestroyed, skippedBags } from './lootDisposition'
 import type { OwnershipEntry, OwnershipPlace } from './planner/ownership'
+import { ownedNote } from './owned'
 import type { LootEvent } from './types'
 
 /** The log's two folds after an export's instant: what dropped since (gross) and what was destroyed since. */
@@ -37,7 +38,7 @@ const sinceOf = perObject((_loot: readonly LootEvent[]) => new Map<number, HeldS
  * `computeHeldCountsAfter` and `computeDestroyedAfter` (posky/heldCounts.ts) in ONE pass over the
  * ledger, kept per (ledger object, instant): the held index took two full scans per loot push per
  * character (whole-app review 2026-11-06). The rules are theirs: rows strictly after `after`; a
- * sold or combined row is nothing; a destroy counts on the destroyed side, every other row on the
+ * sold, auto-collected or combined row is nothing; a destroy counts on the destroyed side, every other row on the
  * loot side, by `count`; the key is `itemTierKey`, which `heldIndex` keys both maps by.
  */
 export function heldSince(loot: readonly LootEvent[], after: number): HeldSince {
@@ -46,13 +47,29 @@ export function heldSince(loot: readonly LootEvent[], after: number): HeldSince 
   if (hit !== undefined) return hit
   const out: HeldSince = { loot: {}, destroyed: {} }
   for (const e of loot) {
-    if (e.ts <= after || e.disposition === 'sold' || e.disposition === 'combined') continue
+    if (e.ts <= after || skippedBags(e) || e.disposition === 'combined') continue
     const side = isDestroyed(e) ? out.destroyed : out.loot
     const k = itemTierKey(e.item)
     side[k] = (side[k] ?? 0) + (e.count ?? 1)
   }
   byAt.set(after, out)
   return out
+}
+
+/**
+ * `since` with the merchant sales after the export taken off too (the Quests held count takes them
+ * off, questEvidenceStore.ts). Sales are the ATTACHED character's, this launch's (useQuestSales);
+ * the ledger's own sold rows are already nothing in `heldSince`. Same key, `itemTierKey`.
+ */
+export function heldSinceLessSales(since: HeldSince, sales: readonly { item: string; count: number; ts: number }[], after: number): HeldSince {
+  const later = sales.filter((s) => s.ts > after)
+  if (later.length === 0) return since
+  const destroyed = { ...since.destroyed }
+  for (const s of later) {
+    const k = itemTierKey(s.item)
+    destroyed[k] = (destroyed[k] ?? 0) + s.count
+  }
+  return { loot: since.loot, destroyed }
 }
 
 /** One place and how many copies it holds. */
@@ -90,10 +107,15 @@ export interface GapHeld {
 /** Every holder of each item, keyed by `itemTierKey`. */
 export type HeldIndex = ReadonlyMap<string, readonly GapHeld[]>
 
-/** Is the export at `path` this character's own (`Name_server-Inventory.txt`), not another's fallback? */
-export function isOwnExport(path: string | null, name: string, server: string): boolean {
+/**
+ * Is the export at `path` this character's own (`Name_server-Inventory.txt`), not another's fallback?
+ * `name` may be every name of the character's alias group (shared/characterAliases.ts `groupNames`):
+ * an export under any of them is its own.
+ */
+export function isOwnExport(path: string | null, name: string | readonly string[], server: string): boolean {
   const file = (path ?? '').split(/[\\/]/).pop()?.toLowerCase() ?? ''
-  return file.startsWith(`${name}_${server}-`.toLowerCase())
+  const names = typeof name === 'string' ? [name] : name
+  return names.some((n) => file.startsWith(`${n}_${server}-`.toLowerCase()))
 }
 
 /** The words for a place, in the order a player looks (on you, your bags, then the stores). */
@@ -104,11 +126,13 @@ const PLACE_WORD: Record<OwnershipPlace, string> = {
   sharedBank: 'shared bank',
   personalDepot: 'depot',
   keyring: 'keyring',
-  unknown: 'unfiled'
+  unknown: 'unfiled',
+  // a piece in the collection book (shared/owned.ts): held, for the screenshot list too (owner, 2026-12-08: "sure")
+  collection: 'in collection'
 }
 const PLACE_ORDER = Object.keys(PLACE_WORD) as OwnershipPlace[]
 /** Where a destroyed copy most likely came from: the bags, then the rest in reading order. */
-const DESTROY_ORDER: OwnershipPlace[] = ['inventory', ...PLACE_ORDER.filter((p) => p !== 'inventory')]
+const DESTROY_ORDER: OwnershipPlace[] = ['inventory', ...PLACE_ORDER.filter((p) => p !== 'inventory' && p !== 'collection')]
 
 type Counts = Map<OwnershipPlace, number>
 
@@ -213,7 +237,8 @@ const SIDE_OF: Record<OwnershipPlace, Exclude<HeldWhere, 'any'> | null> = {
   bank: 'bank',
   sharedBank: 'bank',
   personalDepot: 'bank',
-  unknown: null
+  unknown: null,
+  collection: null
 }
 
 /** Does this holder have a copy in `where`? */
@@ -284,7 +309,20 @@ function placesText(h: GapHeld): string {
 export function heldLine(h: GapHeld): string {
   if (h.also === true && h.who !== undefined) return `Also on ${h.who}: ${String(h.total)} (${placesText(h)})${atTiers(h)}.`
   if (h.tiers !== undefined) return `${holder(h)} ${String(h.total)} (${placesText(h)})${atTiers(h)}: not the +0 the page needs.`
+  // Only the collection book holds it (owner, 2026-12-08, "take it out to screenshot": "sure").
+  const note = h.parts.length > 0 && h.parts.every((p) => p.place === 'collection') ? ownedNote('collection') : null
+  if (note !== null) return `${holder(h)} ${String(h.total)} (${placesText(h)}): ${note.action} to screenshot it for the wiki now.`
   return `${holder(h)} ${String(h.total)} (${placesText(h)}): screenshot it for the wiki now.`
+}
+
+/**
+ * The line once the row holds its item window's reading: where the copies are and at what tier, nothing
+ * asked (owner, 2026-12-13: "You hold 1 (in collection) at +4: not the +0 the page needs." said again
+ * what the card's +N line says).
+ */
+export function heldPasted(h: GapHeld): string {
+  if (h.also === true && h.who !== undefined) return heldLine(h)
+  return `${holder(h)} ${String(h.total)} (${placesText(h)})${atTiers(h)}.`
 }
 
 /** An update row's line: where it is, no screenshot asked (its page copies no reading). */

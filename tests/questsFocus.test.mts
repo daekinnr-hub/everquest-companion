@@ -69,7 +69,25 @@ test('Blessing of Nobility, SoulFire held and the standing met: ticked input, on
   // no faction dump: what cannot be checked is a condition, never "Can't yet"
   const unknown = focusOf(NOBILITY, build({ soulfire: 1 }, { [`${Q}|s:${Q}:dason`]: true }), {})
   assert.equal(unknown.status.tone, 'unknown')
-  assert.equal(unknown.status.text, 'Ready if: you have Deepwater Knights Warmly (no faction dump to check)')
+  assert.equal(unknown.status.text, 'Ready if: you have Deepwater Knights Warmly (no faction export to check)')
+  // an export loaded that lacks the faction says so, not "no export" (owner, 2026-12-07)
+  const other = { 'Priests of Life': 'Ally' }
+  const noRow = focusOf(NOBILITY, build({ soulfire: 1 }, { [`${Q}|s:${Q}:dason`]: true }, other), other)
+  assert.equal(noRow.status.text, 'Ready if: you have Deepwater Knights Warmly (your faction export has no row for it)')
+})
+
+test('a gate naming no faction says the wiki page does not say which, export loaded or not (owner, 2026-12-07)', () => {
+  const B = 'Bat Wing F'
+  const batSteps = [step({ id: 'bat', part: 'Main', kind: 'give', text: 'Give the Bat Wing', npc: 'Niola Impholder', gives: [{ item: 'Bat Wing' }], receives: ['Gold'], gate: { standing: 'Indifferent', text: 'Indifferent' } })]
+  const batDetails: QuestDetailIndex = { ...details, [B]: detailWith(batSteps) }
+  const standings = { 'Priests of Life': 'Ally' }
+  const g = buildQuestGraph(input([entry(B)], { details: batDetails, progress: { ticks: {}, plan: [], pins: [] }, evidence: { ...EMPTY_QUEST_EVIDENCE, held: { 'bat wing': 1 }, standings } }))
+  const gate = g.nodes.find((n) => n.kind === 'gate')
+  const give = g.nodes.find((n) => n.kind !== 'gate' && n.kids.includes(gate?.key ?? ''))
+  assert.ok(gate !== undefined && give !== undefined)
+  const ctx: QuestFocusCtx = { byKey: g.byKey, standings, details: batDetails }
+  assert.match(questFocus(give, ctx).status.text, /\(the wiki page doesn't say which faction\)$/)
+  assert.equal(questFocus(gate, ctx).status.text, "Can't check: the wiki page doesn't say which faction: tick it when you have it")
 })
 
 test('a step taking several things: "1 of 4 in hand", each input ticked, the unmet ones say where they come from', () => {

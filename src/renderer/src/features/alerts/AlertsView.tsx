@@ -21,6 +21,7 @@
 
 import { type JSX, useCallback, useState } from 'react'
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -357,6 +358,12 @@ export default function AlertsView({
         onOpenImport={() => setImportOpen(true)}
         onReset={reset.request}
       />
+
+      {store.packsLoaded && sortedPacks.length === 0 && (
+        <Alert severity="warning" data-testid="alerts-no-packs" action={<Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={() => setSoundSurface('packs')}>Sound packs</Button>}>
+          No sound pack is installed, so alerts that play a sound stay silent. Install one, or switch an alert to a spoken voice.
+        </Alert>
+      )}
 
       {/* What the app has noticed and would like to offer — see OfferStrips above. */}
       <OfferStrips store={store} />

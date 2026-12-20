@@ -36,9 +36,6 @@ import {
   defaultColumnPx,
   gearCellText,
   gearCellTitle,
-  gearTableLayout,
-  maxPercentColumns,
-  numericColumnWidth,
   numericUnits,
   sortWithin,
   statText,
@@ -110,6 +107,12 @@ test('spelling noise folds: case, spacing, a sign, a decimal, a skill that start
   assert.deepEqual(parseSkillMods(['Skill Mod: 1H Slashing +4%']), [{ skill: '1H Slashing', percent: 4 }])
   assert.deepEqual(parseSkillMods(['Skill Mod: Hand-to-Hand +3% (6 Max)']), [{ skill: 'Hand-to-Hand', percent: 3, cap: 6 }])
   assert.deepEqual(parseSkillMods(['Skill Mod: Sense  Traps 15%']), [{ skill: 'Sense Traps', percent: 15 }])
+  // The colon moved past the skill (2026-12-10 delta: Boots of Concentration, Chardoki Golem Frame).
+  assert.deepEqual(parseSkillMods(['Skill Mod Channeling: 3%']), [{ skill: 'Channeling', percent: 3 }])
+  assert.deepEqual(parseSkillMods(['Skill Mod Block: +3% (6 Max)']), [{ skill: 'Block', percent: 3, cap: 6 }])
+  // No skill named: nothing to read, a zero included (Guard Captain's Mallet), never a 0% mod.
+  assert.deepEqual(parseSkillMods(['Skill Mod: 0']), [])
+  assert.deepEqual(parseSkillMods(['Skill Mod: ?']), [])
 })
 
 test('the words: a cell says `Fishing +5%`, the hover adds the cap, the sort reads the largest percent', () => {
@@ -149,10 +152,13 @@ test('no skill mod the corpus states with a NUMBER is dropped by the parser', ()
       if (parseSkillMods([flag]).length === 0) unread.push(flag)
     }
   }
-  // Measured 2026-11-20: 7 pages state one, and the one left unread is `Skill Mod: ?`.
+  // Measured 2026-11-20: 7 pages state one, and the one left unread is `Skill Mod: ?`. The 2026-12-10
+  // delta added `Skill Mod: 0` (Guard Captain's Mallet): a number with no skill, the window's empty field,
+  // set aside like `?` (a number that names a skill must still parse).
   console.log('skill mod pages', pages.size, 'unread', unread)
   assertCorpusFloor(pages.size, 7, 'pages stating a skill mod')
-  assert.deepEqual(unread.filter((flag) => /\d/.test(flag)), [], 'a flag that states a number must parse')
+  const NO_SKILL = /^\s*skill\s*mod\s*:\s*[+-]?0+\s*%?\s*$/i
+  assert.deepEqual(unread.filter((flag) => /\d/.test(flag) && !NO_SKILL.test(flag)), [], 'a flag that states a number must parse')
 })
 
 test('a gear row carries its skill mods exactly when its flags state one, and absent otherwise', () => {
@@ -278,33 +284,11 @@ test('it sorts by the percent both ways, name breaks ties, and a row that states
   assert.deepEqual(scaled.map((r) => sortValue(r, 'SKILL_MOD')), ALL.map((r) => sortValue(r, 'SKILL_MOD')))
 })
 
-test('it takes TWO numeric columns` room, in both layouts, and the sums still add up', () => {
+test('it takes TWO numeric columns` room in the pixel defaults', () => {
   assert.equal(columnUnits('SKILL_MOD'), 2)
   assert.equal(columnUnits('STR'), 1)
   const picked = columnsFor(['AC', 'HP', 'SKILL_MOD'], { key: 'AC', dir: 'desc' })
   assert.equal(numericUnits(picked), 4)
-  const pct = (s: string): number => Number(s.replace('%', ''))
-  const px = (s: string): number => Number(s.replace('px', ''))
-
-  // Percentage mode: twice a numeric share, and the numeric columns together stay in their budget
-  // (what `gearColumnPrefs.test.mts` sums for the plain columns, with the wide one in the sum).
-  const percent = gearTableLayout(numericUnits(picked), true)
-  assert.equal(percent.mode, 'percent')
-  assert.equal(pct(percent.wide), 2 * pct(percent.numeric))
-  assert.equal(numericColumnWidth(percent, 'SKILL_MOD'), percent.wide)
-  assert.equal(numericColumnWidth(percent, 'AC'), percent.numeric)
-  const identity = [percent.wish, percent.slot, percent.classes, percent.zone, percent.zoneLevel, percent.mob, percent.owned]
-  const stated = [...picked.map((c) => numericColumnWidth(percent, c.key)), ...identity].reduce((sum, w) => sum + pct(w), 0)
-  assert.ok(stated <= 85, `the item column keeps its share: ${String(stated)}% stated`)
-
-  // Pixel mode: twice the pixels, and the table's floor counts it twice.
-  const core = columnsFor([...CORE_COLUMNS, 'SKILL_MOD'], { key: 'AC', dir: 'desc' })
-  assert.equal(numericUnits(core), CORE_COLUMNS.length + 2)
-  assert.ok(numericUnits(core) > maxPercentColumns(true), 'the core plus it is past the percentage line with the drop trio drawn')
-  const pixel = gearTableLayout(numericUnits(core), true)
-  assert.equal(pixel.mode, 'pixel')
-  assert.equal(px(pixel.wide), 2 * px(pixel.numeric))
-  assert.equal(gearTableLayout(numericUnits(core), true, false).mode, 'percent', 'and inside it with the trio off')
   assert.equal(defaultColumnPx('SKILL_MOD'), 2 * defaultColumnPx('STR'), 'a dragged table gives it the same double room')
 })
 

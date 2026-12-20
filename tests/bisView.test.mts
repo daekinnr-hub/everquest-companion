@@ -5,18 +5,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GearRow } from '../src/shared/planner/gear'
-import { CHIP_KEYS, boardToText, uniformBoard, type TierChip } from '../src/shared/planner/tierChips'
+import { BOARD_STATS, CHIP_KEYS, boardToText, laneOf, uniformBoard, type TierChip } from '../src/shared/planner/tierChips'
+import { sourceText } from '../src/shared/planner/sourceText'
 import { defaultBoard } from '../src/shared/planner/tierDefaults'
 import { conversionsFor, deriveChips, type TierModel } from '../src/shared/planner/tierWeights'
-import { CAPPED_ATTRIBUTES, defaultBisPrefs, LEGENDS_STAT_CAP, activeSetup, tankResistTargets, withCaps, clampLevel, typedLevel, sanitizeBisPrefs, matchesSaved, sanitizeSaved, withCleared, withLoadedBoard, withPasted, withSavedBoard, withSplit } from '../src/renderer/src/features/gear/bisPrefs'
-import { budgetText, chipHint, chipValueText, compareRows, hasteNote, loadoutTotals, ownedCopies, sourceText, termText, totalsRows } from '../src/renderer/src/features/gear/bisText'
+import { CAPPED_ATTRIBUTES, defaultBisPrefs, LEGENDS_STAT_CAP, activeSetup, tankResistTargets, withCaps, clampLevel, typedLevel, typedNumber, clampSpellHaste, sanitizeBisPrefs, matchesSaved, sanitizeSaved, withCleared, withLoadedBoard, withPasted, withSavedBoard, withSplit } from '../src/renderer/src/features/gear/bisPrefs'
+import { budgetText, chipHint, chipValueText, compareHints, compareRows, hasteNote, loadoutTotals, ownedCopies, termText, totalsRows } from '../src/renderer/src/features/gear/bisText'
 import { levelCapNow } from '../src/shared/eraScope'
 import { sortValue } from '../src/renderer/src/features/gear/gearFilter'
 import type { GearOwnershipMap } from '../src/renderer/src/features/gear/gearOwnership'
 
 function model(classes: GearRow['classes'] = []): TierModel {
   const conv = conversionsFor(classes, 60)
-  return { conv, units: Object.fromEntries(CHIP_KEYS.map((c) => [c, 1])) as Record<TierChip, number>, typicalBudget: new Map(), valuesOf: (it) => deriveChips(it, conv) }
+  return { conv, units: Object.fromEntries(BOARD_STATS.map((c) => [c, 1])) as TierModel['units'], typicalBudget: new Map(), valuesOf: (it) => deriveChips(it, conv) }
 }
 
 function row(name: string, over: Partial<GearRow> = {}): GearRow {
@@ -36,35 +37,30 @@ test('stored prefs: anything odd reads as its default; a board must name every c
   assert.equal(p.era, false)
   assert.equal(p.owned, true)
   assert.equal(sanitizeBisPrefs({ step: 3 }).step, 4)
-  assert.equal(clampLevel(Number.NaN), 50)
-  assert.equal(defaultBisPrefs().level, 50, 'characters are level 50 at most (owner, 2026-11-25)')
-  assert.equal(clampLevel(60, new Date(2026, 11, 7, 23, 59)), 50, 'a stored 60 comes down to 50 before Kunark')
-  assert.equal(clampLevel(60, new Date(2026, 11, 8)), 55, 'and to 55 from its local launch day')
-  assert.equal(clampLevel(53, new Date(2026, 11, 8)), 53)
+  assert.equal(clampLevel(Number.NaN), 55, 'no number reads as the cap')
+  assert.equal(defaultBisPrefs().level, 55, 'a new board is at the cap: 55 (Rulers of Kunark)')
+  assert.equal(clampLevel(60), 55, 'a stored 60 comes down to 55')
+  assert.equal(clampLevel(53), 53)
   assert.equal(sanitizeBisPrefs({ level: 60 }).level, levelCapNow(), 'clamped on load')
-  assert.equal(defaultBisPrefs(new Date(2026, 11, 7, 23, 59)).level, 50, 'a new board is at the cap: 50 before Kunark')
-  assert.equal(defaultBisPrefs(new Date(2026, 11, 8)).level, 55, 'and 55 from its local launch day')
-  assert.equal(clampLevel(Number.NaN, new Date(2026, 11, 8)), 55, 'no number reads as the cap that day')
 })
 
 test('the Level box: emptied to retype, it keeps the stored level instead of putting 1 under the typing (audit 2026-11-27 gear-4)', () => {
-  const before = new Date(2026, 11, 7)
   // What the box stores as the player clears 50 and types 4, then 5.
   let level = 50
-  for (const text of ['5', '', '4', '45']) level = typedLevel(text, before) ?? level
+  for (const text of ['5', '', '4', '45']) level = typedLevel(text) ?? level
   assert.equal(level, 45)
-  assert.equal(typedLevel('', before), undefined, 'an empty box stores nothing')
-  assert.equal(typedLevel('  ', before), undefined)
-  assert.equal(typedLevel('4', before), 4)
-  assert.equal(typedLevel('99', before), 50, 'a number past the cap still comes down to it')
-  assert.equal(typedLevel('0', before), 1)
+  assert.equal(typedLevel(''), undefined, 'an empty box stores nothing')
+  assert.equal(typedLevel('  '), undefined)
+  assert.equal(typedLevel('4'), 4)
+  assert.equal(typedLevel('99'), 55, 'a number past the cap still comes down to it')
+  assert.equal(typedLevel('0'), 1)
 })
 
 test('the board in force follows the classes until the player edits it', () => {
   assert.equal(activeSetup(defaultBisPrefs(), ['RNG']).board.DEX, 'S')
-  assert.equal(activeSetup(defaultBisPrefs(), ['WAR']).board.MANA, 'Off')
+  assert.equal(laneOf(activeSetup(defaultBisPrefs(), ['WAR']).board, 'MANA'), 'Off')
   const own = { ...defaultBisPrefs(), board: uniformBoard('C') }
-  assert.equal(activeSetup(own, ['WAR']).board.MANA, 'C', 'an edited board is the player\'s')
+  assert.equal(laneOf(activeSetup(own, ['WAR']).board, 'MANA'), 'C', 'an edited board is the player\'s')
 })
 
 test('split resists: the five take the RESISTS lane, joined RESISTS takes the best of the five', () => {
@@ -117,7 +113,7 @@ test('owned copies count every wearable copy the dump names', () => {
 test('totals: summed, haste the best one, the best lane first, a reached cap marked', () => {
   const m = model(['WAR'])
   const rows = [{ stats: { DEX: 5, HASTE: 21 } }, { stats: { DEX: 7, HASTE: 36, AC: 10 } }]
-  const totals = loadoutTotals(rows, m, false)
+  const totals = loadoutTotals(rows, m, { board: uniformBoard('C'), split: false })
   assert.deepEqual(totals, { DEX: 12, HASTE: 36, AC: 10 })
   const setup = { board: { ...uniformBoard('Off'), DEX: 'S' as const, AC: 'C' as const, HASTE: 'A' as const }, step: 4 as const, split: false, caps: { DEX: 12 } }
   const out = totalsRows(totals, { DEX: 3 }, setup)
@@ -125,7 +121,7 @@ test('totals: summed, haste the best one, the best lane first, a reached cap mar
   assert.equal(out[0].cap, '12 capped')
   assert.equal(out[0].worn, '3')
   assert.equal(out[2].worn, '-')
-  assert.equal(loadoutTotals(rows, m, false, 25).HASTE, 25, 'item haste down to the room left under the cap')
+  assert.equal(loadoutTotals(rows, m, { board: uniformBoard('C'), split: false }, 25).HASTE, 25, 'item haste down to the room left under the cap')
 })
 
 test('spell haste: 0 by default, stored whole between 0 and 100 (owner, 2026-11-25)', () => {
@@ -180,9 +176,38 @@ test('named tier lists: saved resolved, same name replaced, sorted, sanitized, l
 
 test('the hover compare: board stats either item states, best lane first, ratios only where they swing', () => {
   const setup = { board: { ...uniformBoard('Off'), DEX: 'S' as const, AC: 'C' as const, RATIO_1H: 'A' as const }, step: 4 as const, split: false, caps: {} }
-  const rows = compareRows({ DEX: 9, AC: 5, STR: 4, RATIO_1H: 0.4 }, { DEX: 9, AC: 8 }, setup, () => false)
+  const rows = compareRows({ DEX: 9, AC: 5, STR: 4, RATIO_1H: 0.4 }, { DEX: 9, AC: 8 }, setup, { ratioShown: () => false })
   assert.deepEqual(rows.map((r) => [r.chip, r.best, r.worn, r.ahead]), [['DEX', '+9', '+9', 'same'], ['AC', '+5', '+8', 'worn']], 'STR is Unassigned, the ratio does not swing here')
-  assert.equal(compareRows({ RATIO_1H: 0.4 }, {}, setup, () => true)[0].worn, '-')
+  assert.equal(compareRows({ RATIO_1H: 0.4 }, {}, setup, { ratioShown: () => true })[0].worn, '-')
+  assert.deepEqual(rows.map((r) => r.diff), ['=', '\u22123'], 'the Diff column (owner, 2026-12-12)')
+})
+
+test('the Diff column: signed, at the places each stat is written to, and it adds up beside the rounded values', () => {
+  const setup = { board: { ...uniformBoard('S') }, step: 4 as const, split: false, caps: {} }
+  const diff = (chip: TierChip, best: number, worn: number): string | undefined => compareRows({ [chip]: best }, { [chip]: worn }, setup, { ratioShown: () => true })[0].diff
+  assert.equal(diff('RESISTS', 4.2, 5.4), '\u22121.2')
+  assert.equal(diff('HASTE', 0, 50), '\u221250%')
+  assert.equal(diff('RATIO_1H', 0.8, 0.55), '+0.25')
+  assert.equal(diff('HP', 209.5, 62.4), '+148', '210 and 62 are shown')
+  assert.equal(diff('HP', 10.2, 10), '=')
+})
+
+test('the hover compare says what is inside HP and Mana, as the cards do (owner 2026-12-12: where did the STA go)', () => {
+  const m = model()
+  const setup = { board: { ...uniformBoard('Off'), HP: 'A' as const, MANA_INT: 'B' as const, MANA_WIS: 'B' as const, STR: 'C' as const }, step: 4 as const, split: false, caps: {} }
+  const hammerhead = row('Hammerhead Helm', { stats: { STR: 17, STA: 17, AC: 26 } })
+  const crown = row('Crown of Rile', { stats: { STR: 40, INT: 24, WIS: 24, MANA: 90, HP: 150 } })
+  const rows = compareRows(m.valuesOf(crown), m.valuesOf(hammerhead), setup, { ratioShown: () => false, best: crown, worn: hammerhead })
+  const hp = rows.find((r) => r.chip === 'HP')
+  const mana = rows.find((r) => r.chip === 'MANA')
+  assert.match(hp?.worn ?? '', /^\+\d+ \(STA 17\)$/, 'worn HP is STA only, and says so')
+  assert.match(mana?.best ?? '', /\(WIS 24, INT 24\)$/)
+  assert.equal(mana?.worn, '-')
+  assert.equal(rows.find((r) => r.chip === 'STR')?.best, '+40', 'other stats are unchanged')
+  const hints = compareHints(rows, m.conv, 55)
+  assert.equal(hints.length, 2)
+  assert.match(hints[0], /^Includes STA: 1 STA is .* HP for your classes at level 55\.$/)
+  assert.deepEqual(compareHints(compareRows({ STR: 4 }, {}, setup, { ratioShown: () => false }), m.conv, 55), [])
 })
 
 test('the haste note says why haste counted less: it does not stack', () => {
@@ -205,9 +230,19 @@ test("targets are the board's caps: set several, clear one, tanking resists, the
   const res = rows.find((r) => r.chip === 'RESISTS')
   assert.equal(res?.capValue, 200, 'a target shows even when neither loadout states the stat')
   assert.equal(rows.find((r) => r.chip === 'STR')?.wornReached, true)
-  const byDefault = totalsRows({ STR: 600 }, { STR: 200 }, { ...setup, board: { ...setup.board, STR: 'A' } }, { STR: 510 })
+  const byDefault = totalsRows({ STR: 600 }, { STR: 200 }, { ...setup, board: { ...setup.board, STR: 'A' } }, { defaults: { STR: 510 } })
   const strRow = byDefault.find((r) => r.chip === 'STR')
   assert.deepEqual([strRow?.cap, strRow?.capValue, strRow?.capDefault], ['510 capped', undefined, 510], 'the default cap shows with no target set')
-  const own = totalsRows({ STR: 600 }, {}, { ...setup, board: { ...setup.board, STR: 'A' }, caps: { STR: 700 } }, { STR: 510 })
+  const own = totalsRows({ STR: 600 }, {}, { ...setup, board: { ...setup.board, STR: 'A' }, caps: { STR: 700 } }, { defaults: { STR: 510 } })
   assert.equal(own.find((r) => r.chip === 'STR')?.cap, '700', 'a target wins over the default')
+})
+
+test('typedNumber: the spell haste and margin boxes commit only a whole value, clamped; an empty or half-typed box commits nothing', () => {
+  assert.equal(typedNumber('', clampSpellHaste), undefined)
+  assert.equal(typedNumber('  ', clampSpellHaste), undefined)
+  assert.equal(typedNumber('-', clampSpellHaste), undefined)
+  assert.equal(typedNumber('4', clampSpellHaste), 4)
+  assert.equal(typedNumber('45', clampSpellHaste), 45)
+  assert.equal(typedNumber('150', clampSpellHaste), 100)
+  assert.equal(typedNumber('12.6', clampSpellHaste), 13)
 })

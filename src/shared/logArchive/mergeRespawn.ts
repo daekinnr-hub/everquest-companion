@@ -83,6 +83,9 @@ function joinRow(older: RespawnRow, newer: RespawnRow): RespawnRow {
 /** An archived row for a mob the live list still watches, numbered with today's custom value. */
 function archivedRow(row: RespawnRow, customMs: number | undefined): RespawnRow {
   const out: RespawnRow = { ...row }
+  // When that log ended you were in or out of the place; today's log cannot say what came after.
+  delete out.awayMs
+  delete out.awaySince
   if (customMs === undefined) delete out.customMs
   else out.customMs = customMs
   return withEstimate(out)

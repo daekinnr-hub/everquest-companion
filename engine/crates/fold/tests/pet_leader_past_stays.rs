@@ -127,7 +127,10 @@ fn a_guess_settled_by_a_leader_line_moves_in_the_closed_stay_too() {
         rows.contains(&row("allyPet", "Pet (Zarartik) - Kamas", 400)),
         "{rows:?}"
     );
-    assert!(rows.iter().all(|r| !r.1.contains("Malkil (guessed)")), "{rows:?}");
+    assert!(
+        rows.iter().all(|r| !r.1.contains("Malkil (guessed)")),
+        "{rows:?}"
+    );
 }
 
 const BOUND: &str = "[Fri Nov 20 21:00:00 2026] Zarartik says, 'My leader is Malkil.'";
@@ -145,7 +148,19 @@ const HIT_3: &str =
 /// through any number of `/pet leader`.
 #[test]
 fn a_pets_lifetap_on_itself_does_not_take_it_off_the_meter() {
-    let rows = stay(&[ZONE_B, MINE_B, BOUND, HIT_1, LIFETAP, HIT_2, BOUND_AGAIN, HIT_3], "zone");
+    let rows = stay(
+        &[
+            ZONE_B,
+            MINE_B,
+            BOUND,
+            HIT_1,
+            LIFETAP,
+            HIT_2,
+            BOUND_AGAIN,
+            HIT_3,
+        ],
+        "zone",
+    );
     assert!(
         rows.contains(&row("allyPet", "Pet (Zarartik) - Malkil", 142)),
         "the three swings, and not the 6 it did to itself: {rows:?}"
@@ -162,5 +177,8 @@ fn a_melee_swing_at_its_own_name_is_still_a_twin() {
         .filter(|r| r.0 == "allyPet")
         .map(|r| r.2)
         .sum();
-    assert_eq!(pet, 100, "nothing after the twin line is credited: {rows:?}");
+    assert_eq!(
+        pet, 100,
+        "nothing after the twin line is credited: {rows:?}"
+    );
 }

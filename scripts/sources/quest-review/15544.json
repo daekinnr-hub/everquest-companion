@@ -201,8 +201,8 @@
     "wikiFix": "Move the Moggok's Right Eye branch into its own section marked unsolved, and name the item in Lenka's reward line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "3dd233ebd8b5",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "05cc75af4916",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

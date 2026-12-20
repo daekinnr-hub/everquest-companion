@@ -1,5 +1,5 @@
 // macros/ButtonSelection.tsx — picking several buttons at once on a character's page, across pages,
-// and what can be done with them: copy or move them to another loadout's empty buttons, tag them,
+// and what can be done with them: copy or move them to another loadout's empty buttons, tag or delete them,
 // or save them as a group to put on any character later (a group is a tag: TagGroups.tsx).
 
 import { type JSX, useCallback, useState } from 'react'
@@ -56,7 +56,7 @@ interface ToggleProps {
 /** "Select", on the page row. */
 export function SelectToggle({ selection, disabled, onStart }: ToggleProps): JSX.Element {
   return (
-    <Tooltip title="Pick several buttons to copy, move, tag or save as a group together.">
+    <Tooltip title="Pick several buttons to copy, move, tag, delete or save as a group together.">
       <span>
         <Button
           size="small"
@@ -282,12 +282,14 @@ function TagDialog({ store, set, selected, group, onClose }: TagDialogProps): JS
 interface BarProps extends GroupProps {
   page: number
   selection: Selection
+  /** Take the selected macros off their buttons (they stay in the library). */
+  onDelete: () => void
 }
 
 type Asking = 'copy' | 'move' | 'tag' | 'save'
 
 /** The bar under the page row while selecting: the count and what to do with the buttons. */
-export function SelectionBar({ store, file, files, set, page, selection, selected }: BarProps): JSX.Element {
+export function SelectionBar({ store, file, files, set, page, selection, selected, onDelete }: BarProps): JSX.Element {
   const [asking, setAsking] = useState<Asking | null>(null)
   const none = selected.length === 0
   const close = (): void => {
@@ -328,6 +330,13 @@ export function SelectionBar({ store, file, files, set, page, selection, selecte
         {action('move', 'Move to...')}
         {action('save', 'Save as group...')}
         {action('tag', 'Tag...')}
+        <Tooltip title="Takes them off these buttons. They stay in your library.">
+          <span>
+            <Button size="small" variant="outlined" color="error" disabled={none} onClick={onDelete} data-testid="macro-group-delete">
+              Delete
+            </Button>
+          </span>
+        </Tooltip>
       </Stack>
       {(asking === 'copy' || asking === 'move') && (
         <PlaceDialog

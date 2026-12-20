@@ -1,6 +1,6 @@
 // QUESTS LAYOUT — pure geometry for the quest graph (src/shared/quests/questLayout.ts, questBubbles.ts).
 //
-// Pins: do-first on the left and the reward on the right; parents at their kids' mean row; the used-by
+// Pins: do-first on the left and the reward on the right (which row: tests/questsRows.test.mts); the used-by
 // column; and, over many random DAGs, the v4 bubble rules: no two nodes overlap, no two bubbles
 // intersect, no bubble covers a foreign node, every zoned node sits in exactly one bubble, each label in
 // its own band. Grouped mode keeps a zone's run in one bubble where the dependency order allows (owner
@@ -24,7 +24,7 @@ import { RZ, input, zimel } from './questsGraphFixtures.mts'
 
 const box = (n: { x: number; y: number; w: number; h: number }): Rect => ({ x1: n.x, y1: n.y, x2: n.x + n.w, y2: n.y + n.h })
 
-test("Zimel's Blades: reward on the right, leaves on the left, parents at their kids' mean", () => {
+test("Zimel's Blades: reward on the right, leaves on the left, an only kid on its step's row", () => {
   const g = buildQuestGraph(input([zimel]))
   const l = layoutQuestGraph(g, { availWidth: 1200 })
   const at = (k: string) => l.byKey.get(k)!
@@ -166,7 +166,10 @@ test('rows are as many as the tallest column, not the leaf count; the top row is
   const tallest = Math.max(...[0, 1, 2].map((c) => two.nodes.filter((n) => n.col === c).length))
   const rows = Math.max(...l.nodes.map((n) => n.row)) + 1
   assert.ok(rows <= tallest, `rows ${String(rows)} within the tallest column ${String(tallest)}`)
-  assert.equal(Math.min(...l.nodes.filter((n) => n.col === 0).map((n) => n.row)), 0, 'the first column starts at the top')
+  // the step fed by the first column is the last of its own, so the column stands beside it, not at the top (owner
+  // 2026-12-16: "why stack this step way up at the top instead of directly to the left?")
+  const fed = l.byKey.get('a')!.row
+  assert.ok(l.nodes.filter((n) => n.col === 0).some((n) => n.row === fed), 'a box of the first column is level with the step it feeds')
   assert.ok(l.height <= 14 + tallest * 78 + 14)
 })
 

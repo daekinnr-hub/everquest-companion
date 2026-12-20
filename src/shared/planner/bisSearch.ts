@@ -4,7 +4,8 @@
 // WHAT MAKES IT MORE THAN "THE TOP ROW OF EVERY CELL": three couplings between cells. (1) An item
 // flagged Lore is placed at most once across the whole sheet, ANY cells included (Malkil,
 // 2026-11-24: *"respect Lore Equipped when determining if multiple of a single item can be
-// equipped"*), and in owned-only mode an item fills at most as many cells as copies owned. (2) A
+// equipped"*), and in owned-only mode an item fills at most as many cells as copies owned (in best overall, an
+// item the character holds as many as held, one not held once: `bisSheet.copiesOf`, owner 2026-12-17). (2) A
 // two-hander in PRIMARY closes SECONDARY. (3) Worn haste does not stack, so the loadout is paid for
 // its single best haste once, not once per item. (4) A bow in RANGE puts the cell's arrow in AMMO
 // (owner, 2026-11-25: *"If a bow is equipped in the ranged slot an arrow should be equipped in the
@@ -20,6 +21,14 @@
 // item and ignoring every other positive haste gives a value at or below the true one for every
 // loadout, equal to it when the forced item is the loadout's best haste, so the maximum over the
 // enumeration is exact.
+//
+// TWO-HANDER OR A PAIR, BY THE WIKI'S DUAL WIELD CALCULATOR (eqlwiki "Skill Dual Wield" rev 171562,
+// 2026-12-12): nothing here is weapon arithmetic. Each candidate's `base` is its points IN ITS CELL
+// (`bisSheet.damageFirst`, `tierWeights.cellRatio`): in PRIMARY a one-hander's or a two-hander's ratio
+// with its own damage bonus, in SECONDARY a one-hander's plain ratio times the off hand's weight. So the
+// two-hander variant weighs the 2H's ratio against main hand + weighted off hand, and the assignment
+// places a pair's two one-handers whichever way round scores more, the calculator's "tests both
+// one-handed arrangements".
 //
 // PURE, no imports.
 
@@ -59,6 +68,11 @@ export interface SearchResult {
 /** Points one haste percent is worth on the board (lane weight / unit); 0 when HASTE is Off. */
 export interface HasteRate {
   perPercent: number
+  /**
+   * The haste the loadout must hold in one item, when it can (`bisSheet.hasteFloor`; owner, 2026-12-12:
+   * *"yes always at least 1 haste item"*). Absent or 0: none.
+   */
+  floor?: number
 }
 
 /** A candidate with its index in the cell's own list, so a variant can filter without losing it. */
@@ -214,17 +228,19 @@ function holds(cells: readonly SearchCell[], lists: readonly (readonly Option[])
 const VARIANTS: readonly (readonly [boolean, boolean])[] = [[false, false], [false, true], [true, false], [true, true]]
 
 function hasteChoices(lists: readonly (readonly Option[])[], rate: HasteRate): (Forced | null)[] {
-  const out: (Forced | null)[] = [null]
-  if (rate.perPercent <= 0) return out
+  const floor = rate.floor ?? 0
+  const out: (Forced | null)[] = floor > 0 ? [] : [null]
+  if (rate.perPercent <= 0 && floor <= 0) return out
   lists.forEach((list, cell) => {
-    for (const option of list) if (option.cand.haste > 0) out.push({ cell, option })
+    for (const option of list) if (option.cand.haste > 0 && option.cand.haste >= floor) out.push({ cell, option })
   })
   return out
 }
 
 function solve(lists: readonly (readonly Option[])[], forced: Forced | null, rate: HasteRate): Omit<SearchResult, 'bow'> {
   const left = new Map<string, number>()
-  for (const list of lists) for (const o of list) left.set(o.cand.key, o.cand.copies)
+  // the most any entry allows: a locked entry may allow more copies than the same item elsewhere (`lockedLists`)
+  for (const list of lists) for (const o of list) left.set(o.cand.key, Math.max(left.get(o.cand.key) ?? 0, o.cand.copies))
   let total = 0
   if (forced !== null) {
     const c = forced.option.cand
@@ -237,9 +253,20 @@ function solve(lists: readonly (readonly Option[])[], forced: Forced | null, rat
   return { choice, total: total + value }
 }
 
-/** The best loadout over the cells: exact, see the file header. */
+/**
+ * The best loadout over the cells: exact, see the file header. With a haste `floor` the forced item must
+ * reach it, so the best of those loadouts wins; when none can, the plain answer stands.
+ */
 export function searchLoadout(cells: readonly SearchCell[], rate: HasteRate): SearchResult {
-  let best: SearchResult = { choice: cells.map(() => -1), total: 0, bow: false }
+  if ((rate.floor ?? 0) > 0) {
+    const held = bestOver(cells, rate, { choice: cells.map(() => -1), total: Number.NEGATIVE_INFINITY, bow: false })
+    if (held.total > Number.NEGATIVE_INFINITY) return held
+  }
+  return bestOver(cells, { perPercent: rate.perPercent }, { choice: cells.map(() => -1), total: 0, bow: false })
+}
+
+function bestOver(cells: readonly SearchCell[], rate: HasteRate, start: SearchResult): SearchResult {
+  let best = start
   for (const [twoHand, bow] of VARIANTS) {
     const lists = variant(cells, twoHand, bow)
     if ((twoHand && !holds(cells, lists, (c) => c.isPrimary)) || (bow && !holds(cells, lists, (c) => c.isRange === true))) continue

@@ -64,7 +64,6 @@ import {
   MAX_DERIVED_COLUMNS,
   PICKABLE_COLUMNS,
   columnLabel,
-  numericWidth,
   statText,
   visibleColumns
 } from '../src/renderer/src/features/gear/gearColumns'
@@ -180,8 +179,9 @@ test('the STRUCTURED filters are set memberships; the numbers ride the search bo
   // about — toolbar real estate. So the shape pinned here is: every structured field is still a
   // set membership or a flag (`ignoreHaste` is the 2026-08-15 addition — a knob on the DERIVED
   // scores, not a row filter), and the one place a number can filter is `text`.
+  // `deityOn` (2026-12-15) is a flag: the deity rule's off switch, drawn as the Deity chip.
   const keys = Object.keys(DEFAULT_GEAR_FILTERS).sort()
-  assert.deepEqual(keys, ['classes', 'effect', 'eraOnly', 'ignoreHaste', 'ownedOnly', 'slots', 'text', 'weaponTypes', 'zones'])
+  assert.deepEqual(keys, ['classes', 'deityOn', 'effect', 'eraOnly', 'ignoreHaste', 'ownedOnly', 'slots', 'text', 'weaponTypes', 'zones'])
   // …and "absent is not zero" holds in the SORT and in a THRESHOLD alike (its own tests below).
   assert.equal(sortValue(THELVORN, 'HASTE'), undefined, 'no HASTE line is not 0% haste')
   assert.equal(sortValue(CLUB, 'HASTE'), 10)
@@ -543,7 +543,7 @@ test('the columns are the core, plus whatever is being SORTED on', () => {
   assert.deepEqual(visibleColumns({ key: 'name', dir: 'asc' }).map((c) => c.key), [...CORE_COLUMNS])
 })
 
-test('the derivation can add at most ONE column, and the widths always fit the pane', () => {
+test('the derivation can add at most ONE column', () => {
   // The cap became a CONSTANT with the thresholds (gearColumns.ts): a list whose only source is the
   // sort key cannot exceed core+1, so there is nothing left to cap. This asserts the new ceiling
   // over the WHOLE vocabulary rather than over one example — no sort key can widen it past five.
@@ -557,13 +557,6 @@ test('the derivation can add at most ONE column, and the widths always fit the p
   assert.equal(visibleColumns({ key: 'STR', dir: 'desc' }).length, CORE_COLUMNS.length + MAX_DERIVED_COLUMNS)
   assert.equal(MAX_DERIVED_COLUMNS, 1, 'the derivation adds the sort key and nothing else')
 
-  const widest = CORE_COLUMNS.length + MAX_DERIVED_COLUMNS
-  const pct = Number(numericWidth(widest).replace('%', ''))
-  assert.ok(pct * widest <= 60, `${String(widest)} columns at ${String(pct)}% overflow the table`)
-  // The ceiling: a small set never fattens its numeric columns - the item name takes the slack.
-  assert.equal(numericWidth(4), '6.5%')
-  assert.equal(numericWidth(1), '8%')
-  assert.equal(numericWidth(10), '5%', 'past the floor the clamp holds - pixel mode owns that case')
 })
 
 test('a cell states what the item states - blank is "states none", never a zero', () => {
@@ -583,4 +576,14 @@ test('a cell states what the item states - blank is "states none", never a zero'
   assert.equal(statText(undefined, 'EFF_HP'), '', 'and states-neither is blank, like every other key')
   assert.equal(columnLabel('EFF_HP'), 'EFF HP')
   assert.ok(columnLabel('EFF_HP').length < columnLabel('SV_DISEASE').length, 'shorter than a header this table already draws')
+})
+
+test('the deity gate: a row naming other deities is out; an unknown deity or an unrestricted row stays', () => {
+  const bertox = row({ key: 'veil', name: 'Veil of Bertox', deities: ['bertoxxulous'] })
+  const plain = row({ key: 'plain', name: 'Plain Cap' })
+  assert.equal(matchesGear(bertox, filters({}), { deity: 'tunare' }), false)
+  assert.equal(matchesGear(bertox, filters({}), { deity: 'bertoxxulous' }), true)
+  assert.equal(matchesGear(bertox, filters({}), { deity: null }), true)
+  assert.equal(matchesGear(bertox, filters({}), {}), true)
+  assert.equal(matchesGear(plain, filters({}), { deity: 'tunare' }), true)
 })

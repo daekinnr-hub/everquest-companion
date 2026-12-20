@@ -1,10 +1,11 @@
 // gear/GearFilterBar.tsx — the Gear tab's two toolbar rows.
 //
-// TWO ROWS, EACH `nowrap`, AND THAT IS THE flexWrap LAW rather than a layout preference: wrapping
-// converts content overflow into HEIGHT, so a bar that wraps turns a toolbar into a growing block
-// and pushes the table it filters off the bottom of the pane. Two DELIBERATE rows is not wrapping
-// — it is a stated shape, and the first holds controls that never shrink beside exactly one thing
-// that may (the search box).
+// TWO ROWS, WHICH WRAP ONLY WHEN THE WINDOW FORCES THEM TO. Each row is a stated shape (the first
+// holds controls that never shrink beside exactly one thing that may, the search box), and since
+// 2026-12-11 both rows may wrap instead of being cut off at the right edge of a narrow window. That
+// is safe where the old `nowrap` law was written against a growing toolbar: the multi-select
+// pickers now hold one line each (`ChipMultiSelect` caps its chips at "+N"), so a wrap adds a row
+// only when the controls truly do not fit, and the table below keeps its room otherwise.
 //
 // THE SPLIT IS BY QUESTION, not by fit. The first row asks WHICH ITEMS — name, slots, weapon type,
 // classes, effect kind, era, owned. The second asks WHAT THEY READ, and since JOS-302 that is one
@@ -56,15 +57,16 @@ import { EQUIP_SLOTS } from '@shared/planner/types'
 import { WEAPON_PICK_LABEL } from '@shared/planner/weaponType'
 import { classDisplayName } from '@shared/spellLevels'
 import ChipMultiSelect from '../../components/ChipMultiSelect'
-import { currentEraLabel } from '../planner/plannerData'
 import { SOCKET_LABEL } from '../planner/plannerGroups'
 import UpgradeSlider from './UpgradeSlider'
 import { GEAR_WEAPON_PICKS, type EffectFilter, type GearFilters } from './gearFilter'
 import { gearZoneLabel, zoneOptionsWith } from './gearZones'
 import type { GearControl } from './gearPrefs'
 import type { GearClasses } from './gearData'
-import { EraWarning } from '../../components/EraWarning'
+import { EraFilterChip } from '../../components/EraFilterChip'
+import { FilterChip } from '../../components/FilterChip'
 import { ClearFilters } from '../../lib/ClearFilters'
+import { deityLabel } from '@shared/planner/deity'
 
 /** The effect select's options, in the donor vocabulary plus the two a socket cannot express. */
 const EFFECT_OPTIONS: { value: EffectFilter; label: string }[] = [
@@ -75,34 +77,6 @@ const EFFECT_OPTIONS: { value: EffectFilter; label: string }[] = [
   { value: 'focus', label: SOCKET_LABEL.focus },
   { value: 'click', label: SOCKET_LABEL.click }
 ]
-
-/** The bar's ON/OFF idiom, lifted verbatim from EffectFilterBar: one chip, lit when the filter is on. */
-function ToggleChip({
-  label,
-  hint,
-  on,
-  testId,
-  onToggle
-}: {
-  label: string
-  hint: string
-  on: boolean
-  testId: string
-  onToggle: () => void
-}): JSX.Element {
-  return (
-    <Chip
-      size="small"
-      label={label}
-      data-testid={testId}
-      title={hint}
-      color={on ? 'primary' : 'default'}
-      variant={on ? 'filled' : 'outlined'}
-      onClick={onToggle}
-      sx={{ flexShrink: 0 }}
-    />
-  )
-}
 
 export interface GearFilterBarProps {
   filters: GearFilters
@@ -124,6 +98,12 @@ export interface GearFilterBarProps {
    * (the JOS-297 law — which also keeps this an honest hide: irrelevant means WITHOUT EFFECT).
    */
   hasteRelevant: boolean
+  /**
+   * The character's folded deity key (`useDeity`), or null when nothing has stated one. While known, the "Deity: X"
+   * chip is ALWAYS drawn (owner, 2026-12-15: nothing is hidden without a control to bring it back), whatever the
+   * Controls picker hides, because it narrows the list; a click turns the rule off and on.
+   */
+  deity: string | null
 }
 
 /** The three closed-list narrowings of WHO a row is: its slots, its weapon kind, its effect kind. */
@@ -187,9 +167,9 @@ function SelectRow({ filters, setFilters, visible }: Pick<GearFilterBarProps, 'f
 }
 
 /** WHICH ITEMS: name, slot, classes, effect kind, era. Search is always drawn — see the header. */
-function IdentityRow({ filters, setFilters, text, setText, classes, visible, hasteRelevant }: Omit<GearFilterBarProps, 'upgrade' | 'zoneOptions'>): JSX.Element {
+function IdentityRow({ filters, setFilters, text, setText, classes, visible, hasteRelevant, deity }: Omit<GearFilterBarProps, 'upgrade' | 'zoneOptions'>): JSX.Element {
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
       <TextField
         size="small"
         label="Search gear"
@@ -226,27 +206,20 @@ function IdentityRow({ filters, setFilters, text, setText, classes, visible, has
       )}
 
       {visible.has('era') && (
-        <ToggleChip
-          label="Current era"
-          testId="gear-era-toggle"
-          on={filters.eraOnly}
-          onToggle={() => setFilters({ ...filters, eraOnly: !filters.eraOnly })}
-          hint={`Hide items from outside ${currentEraLabel()}`}
-        />
+        <EraFilterChip tab="gear" later={!filters.eraOnly} onLater={(later) => setFilters({ ...filters, eraOnly: !later })} />
       )}
-      {visible.has('era') && <EraWarning />}
 
       {/* THE OWNER'S CHECKBOX (JOS-285). It belongs on the WHICH ITEMS row, beside era and class:
           all three ask who a row is, none of them asks what it reads. The hint states both
           witnesses and the one thing a player would otherwise have to guess — that "not counted"
           key rings exist; which ones, over their own dump, is on the Owned column's header. */}
       {visible.has('owned') && (
-        <ToggleChip
+        <FilterChip
           label="Owned or looted"
           testId="gear-owned-toggle"
           on={filters.ownedOnly}
-          onToggle={() => setFilters({ ...filters, ownedOnly: !filters.ownedOnly })}
-          hint="Keep only what your newest /outputfile inventory dump names or your loot history saw. Some key rings are not counted - see the Owned column."
+          onChange={(ownedOnly) => setFilters({ ...filters, ownedOnly })}
+          title="Keep only what your newest /outputfile inventory dump names or your loot history saw. Some key rings are not counted - see the Owned column."
         />
       )}
 
@@ -254,12 +227,12 @@ function IdentityRow({ filters, setFilters, text, setText, classes, visible, has
           row is the upgrade simulation, and this chip is about the SCORES — it reads better beside
           the other verdict chips. Drawn only while something on screen reads the derived scores. */}
       {visible.has('haste') && hasteRelevant && (
-        <ToggleChip
+        <FilterChip
           label="Ignore haste"
           testId="gear-haste-toggle"
           on={filters.ignoreHaste}
-          onToggle={() => setFilters({ ...filters, ignoreHaste: !filters.ignoreHaste })}
-          hint="Leave haste out of EFF DMG and BEST"
+          onChange={(ignoreHaste) => setFilters({ ...filters, ignoreHaste })}
+          title="Leave haste out of EFF DMG and BEST"
         />
       )}
 
@@ -273,6 +246,16 @@ function IdentityRow({ filters, setFilters, text, setText, classes, visible, has
           title="What the app currently infers you are running. Click to read the table for it."
           onClick={classes.adopt}
           sx={{ flexShrink: 0 }}
+        />
+      )}
+
+      {deity !== null && (
+        <FilterChip
+          label={`Deity: ${deityLabel(deity)}`}
+          testId="gear-deity-toggle"
+          on={filters.deityOn}
+          onChange={(deityOn) => setFilters({ ...filters, deityOn })}
+          title={filters.deityOn ? 'Hiding items your deity cannot use. Click to show them.' : 'Click to hide items your deity cannot use.'}
         />
       )}
     </Stack>
@@ -291,9 +274,9 @@ function IdentityRow({ filters, setFilters, text, setText, classes, visible, has
  *  comes and goes. The fourth multi-select, and the same control again: the picks UNION, an empty
  *  pick is no filter, and the options are ZONES, never the wiki's spellings of them — three
  *  spellings of Unrest are one pick (gearZones.ts holds the measurement). */
-function NumbersRow({ filters, setFilters, zoneOptions, upgrade, visible }: Omit<GearFilterBarProps, 'text' | 'setText' | 'classes' | 'hasteRelevant'>): JSX.Element {
+function NumbersRow({ filters, setFilters, zoneOptions, upgrade, visible }: Omit<GearFilterBarProps, 'text' | 'setText' | 'classes' | 'hasteRelevant' | 'deity'>): JSX.Element {
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'nowrap', minWidth: 0 }}>
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1, minWidth: 0 }}>
       {visible.has('zone') && (
         <ChipMultiSelect
           options={zoneOptionsWith(zoneOptions, filters.zones)}
@@ -318,7 +301,7 @@ function NumbersRow({ filters, setFilters, zoneOptions, upgrade, visible }: Omit
 const NUMBERS_CONTROLS: readonly GearControl[] = ['zone', 'upgrade']
 
 export default function GearFilterBar(props: GearFilterBarProps): JSX.Element {
-  const { filters, setFilters, text, setText, classes, zoneOptions, upgrade, visible, hasteRelevant } = props
+  const { filters, setFilters, text, setText, classes, zoneOptions, upgrade, visible, hasteRelevant, deity } = props
   return (
     <Stack spacing={1} sx={{ mb: 1, flexShrink: 0 }}>
       <IdentityRow
@@ -329,6 +312,7 @@ export default function GearFilterBar(props: GearFilterBarProps): JSX.Element {
         classes={classes}
         visible={visible}
         hasteRelevant={hasteRelevant}
+        deity={deity}
       />
       {NUMBERS_CONTROLS.some((c) => visible.has(c)) && (
         <NumbersRow filters={filters} setFilters={setFilters} zoneOptions={zoneOptions} upgrade={upgrade} visible={visible} />

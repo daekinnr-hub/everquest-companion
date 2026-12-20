@@ -8,6 +8,7 @@ import {
   isEpicQuest,
   questClassSet,
   questClassesLabel,
+  questEraFacet,
   questFacets,
   questFiltersActive,
   questLockLabel,
@@ -27,6 +28,11 @@ import {
   questStepParts,
   standingRank
 } from '../src/shared/quests/questPageView'
+import { questReleasesHidden } from '../src/shared/quests/questBrowseHidden'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { QuestHiddenLine } from '../src/renderer/src/features/quests/QuestHiddenLine'
+import { withReactGlobal } from './reactGlobal.mts'
 import type { QuestEntry } from '../src/shared/types'
 import type { QuestDetailIndex, QuestNpcIndex } from '../src/shared/quests/types'
 
@@ -139,7 +145,6 @@ test('filters: zone, class, my classes, faction, level, flags, steps', () => {
   assert.deepEqual(names(browseQuests(QUESTS, f({ repeatable: true }), ctx)), ['a Bard Song'])
   assert.deepEqual(names(browseQuests(QUESTS, f({ exp: true }), ctx)), ["Zimel's Blades (SoulFire)"])
   assert.deepEqual(names(browseQuests(QUESTS, f({ steps: true }), ctx)), ["Zimel's Blades (SoulFire)"])
-  assert.deepEqual(names(browseQuests(QUESTS, f({ era: '(none)' }), ctx)), ['Bandit Sash'])
 })
 
 test('the Epic chip lists out-of-era epics locked with the day their era opens', () => {
@@ -174,7 +179,8 @@ test('facets count the in-era quests, alphabetical', () => {
   const facets = questFacets(QUESTS, OUT)
   assert.deepEqual(facets.zones.map((z) => [z.value, z.count]), [['North Freeport', 2], ['Qeynos Hills', 1]])
   assert.deepEqual(facets.factions.map((z) => z.value), ['Freeport Militia', 'Priests of Marr'])
-  assert.deepEqual(facets.eras.map((z) => [z.value, z.count]), [['era:classic', 2], ['(none)', 1]])
+  // No era menu: the tab's Era chip is the era control (2026-12-12).
+  assert.equal('eras' in facets, false)
 })
 
 test('stored filters are sanitized; active means more than a search', () => {
@@ -185,6 +191,8 @@ test('stored filters are sanitized; active means more than a search', () => {
   assert.equal(s.epic, false)
   assert.equal(s.zone, '')
   assert.equal(s.steps, true)
+  // An Era menu pick stored by an older build is dropped, so it cannot narrow the list unseen.
+  assert.equal('era' in sanitizeQuestFilters({ era: 'era:classic' }), false)
   assert.equal(questFiltersActive(f({ query: 'x' })), false)
   assert.equal(questFiltersActive(f({ exp: true })), true)
 })
@@ -254,14 +262,51 @@ test('a search whose hits wait for their era says so, the epics one click away',
   assert.equal(browseQuests(qs, { ...EMPTY_QUEST_FILTERS }, { details: {}, pins: [], myClasses: [], outOfEra: () => true }).later, undefined)
 })
 
-test('the era filter names eras the app way, tokens of one era merged', () => {
-  const qs: QuestEntry[] = [
-    { name: 'A', page: 'A', eraTag: 'Paineel' },
-    { name: 'B', page: 'B', eraTag: 'Temple' },
-    { name: 'C', page: 'C', eraTag: 'Classic' }
-  ]
-  const facets = questFacets(qs, () => false)
-  assert.equal(facets.eras.length, 1)
-  assert.deepEqual([facets.eras[0].label, facets.eras[0].count], ['Classic', 3])
-  assert.equal(browseQuests(qs, { ...EMPTY_QUEST_FILTERS, era: facets.eras[0].value }, { details: {}, pins: [], myClasses: [], outOfEra: () => false }).rows.length, 3)
+test("a quest's era banner is named the app way, tokens of one era merged", () => {
+  for (const tag of ['Paineel', 'Temple', 'Classic']) assert.deepEqual(questEraFacet(tag), { value: 'era:classic', label: 'Classic' })
+  assert.equal(questEraFacet(undefined).label, 'No era stated')
+})
+
+test('not out yet: counted always (not only while searching), each rule alone; "Also show what is not out yet" lists them locked', () => {
+  // Warrior Epic (Epics) and Dragon Scales (Kunark) are out of era on the sample's Classic server.
+  const off = browseQuests(QUESTS, EMPTY_QUEST_FILTERS, ctx)
+  assert.equal(off.notOutYet, 2)
+  // A filter that refuses one of them too: it is counted under neither.
+  assert.equal(browseQuests(QUESTS, f({ zone: 'North Freeport' }), ctx).notOutYet, undefined)
+  // The Epic chip already lists the epic (locked): only the Kunark quest is hidden, and the chip refuses it anyway.
+  assert.equal(browseQuests(QUESTS, f({ epic: true }), ctx).notOutYet, undefined)
+  // The switch brings them back, locked with the day their era opens, and the count goes.
+  const on = browseQuests(QUESTS, f({ later: true }), ctx)
+  assert.equal(on.notOutYet, undefined)
+  assert.equal(on.rows.length, off.rows.length + 2)
+  assert.ok(names(on).includes('Dragon Scales Quest'))
+  assert.equal(on.locked, 2)
+  assert.equal(on.scope, off.scope + 2)
+  // Stored, off by default, and Clear filters puts it back (it counts as a filter).
+  assert.equal(sanitizeQuestFilters({}).later, false)
+  assert.equal(sanitizeQuestFilters({ later: true }).later, true)
+  assert.equal(questFiltersActive(f({ later: true })), true)
+})
+
+test("the Era chip's unticked releases: the count is what the other rules would still list", () => {
+  const listed = QUESTS.filter((q) => q.page !== 'Bandit Sash' && q.page !== 'Dragon Scales Quest')
+  // Bandit Sash comes back with its release; Dragon Scales is out of era too, so it is counted under neither.
+  assert.equal(questReleasesHidden(QUESTS, listed, EMPTY_QUEST_FILTERS, ctx), 1)
+  assert.equal(questReleasesHidden(QUESTS, listed, f({ later: true }), ctx), 2)
+  assert.equal(questReleasesHidden(QUESTS, listed, f({ cls: 'BRD' }), ctx), 0)
+  assert.equal(questReleasesHidden(QUESTS, QUESTS, EMPTY_QUEST_FILTERS, ctx), 0)
+  // And not-out-yet over the listed quests never counts a quest of an unticked release.
+  assert.equal(browseQuests(listed, EMPTY_QUEST_FILTERS, ctx).notOutYet, 1)
+})
+
+test('the line under the count: "N hidden: not out yet · Show", the unticked releases counted with their Show, nothing at 0', (t) => {
+  withReactGlobal(t)
+  const draw = (result: ReturnType<typeof browseQuests>, releases: number): string =>
+    renderToStaticMarkup(createElement(QuestHiddenLine, { result, releases, onShowLater: () => undefined, onShowReleases: () => undefined, onShowEpics: () => undefined }))
+  const html = draw(browseQuests(QUESTS, EMPTY_QUEST_FILTERS, ctx), 3)
+  assert.match(html, /data-testid="quests-not-out-hidden"[^>]*>2 hidden: not out yet/)
+  assert.match(html, /data-testid="quests-not-out-hidden-show"/)
+  assert.match(html, /data-testid="quests-releases-hidden"[^>]*>3 hidden: expansion unticked in Era/)
+  assert.match(html, /data-testid="quests-releases-hidden-show"/, 'Show ticks every release (review 2026-12-16)')
+  assert.equal(draw(browseQuests(QUESTS, f({ later: true }), ctx), 0), '')
 })

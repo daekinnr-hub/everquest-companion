@@ -9,6 +9,7 @@ import type { LevelHere, WishHere } from '@shared/worldMap/layers'
 import { levelLine } from '@shared/worldMap/layers'
 import type { FurtherRow, NeighbourRow, StopRow } from '@shared/worldMap/panel'
 import type { WorldStep } from '@shared/worldMap/steps'
+import { ItemIcon } from '../../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../../lib/KnownItemTooltip'
 
 /** The plan's quest colours (the Quests tab's plan dots). */
@@ -70,6 +71,11 @@ export function StopCards({ rows, onZone, ...rest }: { rows: readonly StopRow[];
               {r.travel}
             </Box>
           )}
+          {r.trick !== undefined && (
+            <Box sx={{ ...dim, pl: 3.75, color: 'info.main', cursor: 'help' }} title={r.trick.why} data-testid="world-stop-trick">
+              {r.trick.text}
+            </Box>
+          )}
           <Box data-testid="world-stop" data-zone={r.zone} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, mt: 0.75, bgcolor: 'action.hover' }}>
             <Stack direction="row" spacing={1} onClick={() => onZone(r.zone)} sx={{ alignItems: 'center', px: 1.25, py: 0.75, cursor: 'pointer' }}>
               <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: '#d9b25f', color: '#15130d', fontWeight: 700, fontSize: 12, display: 'grid', placeItems: 'center', flex: 'none' }}>{r.no}</Box>
@@ -127,6 +133,7 @@ export function WishList({ wishes, onOpenItem }: { wishes: readonly WishHere[]; 
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }} data-testid="world-wishes">
         {wishes.map((w) => (
           <Box component="li" key={w.itemKey} sx={{ py: 0.4, fontSize: 13 }}>
+            <ItemIcon name={w.item} size={16} inline sx={{ mr: 0.5 }} />
             <KnownItemTooltip name={w.item} clickThrough>
               <Link component="button" type="button" color="secondary" onClick={() => onOpenItem(w.item)} data-testid="world-wish-item">
                 {w.item}

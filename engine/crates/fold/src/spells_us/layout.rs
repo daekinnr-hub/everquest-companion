@@ -17,6 +17,10 @@
 //! rows, the slots at 190, shift 18. Measured on the owner's install against the 2026-11-16 parse
 //! (48,297 rows joined by id): every column a reader takes stayed put. No code change was needed.
 //!
+//! THE 2026-12-15 GAME PATCH ADDED ONE MORE, right before the slots (raw 190): 192-field rows, the
+//! slots at 191, shift 19. Measured on the owner's install against the 2026-12-09 file: 73,870 of
+//! 74,033 rows are equal with raw column 190 removed. No code change was needed.
+//!
 //! The layout is read from the file: the effect-slot list (`1|35|1|0|100|0$2|...`) is the first
 //! such field at 172 or later, and the majority over a sample of rows says how far it has moved,
 //! so an unpatched client and the tests' 173-field rows parse exactly as before.
@@ -36,13 +40,17 @@ fn is_slot_list(s: &str) -> bool {
 }
 
 /// How many columns past 172 the effect slots sit: 0 in an unpatched file, 1 since the 2026-10-13
-/// patch, 17 on 2026-11-16, 18 since 2026-12-01. The most common answer over the sample; a tie goes
-/// to the smaller.
+/// patch, 17 on 2026-11-16, 18 on 2026-12-01, 19 since 2026-12-15. The most common answer over
+/// the sample; a tie goes to the smaller.
 #[must_use]
 pub fn shift(text: &str) -> usize {
     let mut votes: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
     for line in text.split('\n').take(SAMPLE_ROWS) {
-        let at = line.split('^').enumerate().skip(OLD_SLOTS).find(|(_, f)| is_slot_list(f));
+        let at = line
+            .split('^')
+            .enumerate()
+            .skip(OLD_SLOTS)
+            .find(|(_, f)| is_slot_list(f));
         if let Some((i, _)) = at {
             *votes.entry(i - OLD_SLOTS).or_default() += 1;
         }
@@ -127,6 +135,19 @@ mod tests {
         assert_eq!(shift(&text), 18);
         let line = row(191, 190);
         let f = unshift(line.split('^').collect(), 18);
+        assert_eq!(f.len(), 173);
+        assert!(is_slot_list(f[OLD_SLOTS]), "the slots are back at 172");
+        assert_eq!((f[75], f[78], f[126], f[143]), ("76", "79", "127", "144"));
+        assert_eq!(f[51], "51", "the class levels never moved");
+    }
+
+    /// The 2026-12-15 patch: 192 fields, one more column right before the slots, the slots at 191.
+    #[test]
+    fn the_2026_12_15_layout_is_shift_19_and_every_read_field_is_back() {
+        let text = [row(192, 191), row(192, 191), row(191, 190)].join("\n");
+        assert_eq!(shift(&text), 19);
+        let line = row(192, 191);
+        let f = unshift(line.split('^').collect(), 19);
         assert_eq!(f.len(), 173);
         assert!(is_slot_list(f[OLD_SLOTS]), "the slots are back at 172");
         assert_eq!((f[75], f[78], f[126], f[143]), ("76", "79", "127", "144"));

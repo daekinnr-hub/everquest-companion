@@ -20,7 +20,8 @@ Opened 2026-11-20. Requirements: `../requirements/macro-editor.md`. Status at th
   `Page10Button4=E13,@-1,0000000000000000,0,,`. **Measured 2026-11-20** (the owner's bar against the
   file, five buttons): `E<n>` is a ZERO-BASED macro slot, `n = (page - 1) * 12 + (button - 1)`, 0 to
   119. No name is stored, so a hotbar button fires whatever sits in that slot. Values from 120 up
-  (`E229`, `E2136`, `E6120`) are something else.
+  (`E229`, `E2136`, `E6120`) are something else: AAs, measured 2026-12-07 (MEASURED.md, "In-game
+  macros", every kind of hotbar button; the read-only Hotbars view).
 - The macro window is a list with a search box, a "show blank" box and "New Macro: add a new macro
   in the first blank slot" (`uifiles/default/EQUI_ActionsWindow.xml`). Its edit window has a name,
   five lines and twenty colour buttons, numbered 0 to 19 (`EQUI_SocialEditWnd.xml`). Neither file

@@ -72,6 +72,12 @@ test('batches close at 10 pages or 120 KB of wikitext; a bigger page goes alone'
   const item = (n: number, bytes: number): BatchItem => ({ file: `f${String(n)}`, page: `p${String(n)}`, bytes, fullBytes: bytes * 2, fileBytes: bytes + 400 })
   const small = Array.from({ length: 23 }, (_, i) => item(i, 1000))
   assert.deepEqual(makeBatches(small, { maxPages: 10, maxBytes: 120_000 }).map((b) => b.files.length), [10, 10, 3])
+  // spread: a small run goes one page to an agent, a big one keeps the page cap (READER_CAPS spreads over 8)
+  assert.deepEqual(makeBatches(small.slice(0, 8), { maxPages: 10, maxBytes: 120_000, spread: 8 }).map((b) => b.files.length), [1, 1, 1, 1, 1, 1, 1, 1])
+  assert.deepEqual(makeBatches(small.slice(0, 20), { maxPages: 10, maxBytes: 120_000, spread: 8 }).map((b) => b.files.length), [3, 3, 3, 3, 3, 3, 2])
+  assert.deepEqual(makeBatches(small, { maxPages: 10, maxBytes: 120_000, spread: 8 }).map((b) => b.files.length), [3, 3, 3, 3, 3, 3, 3, 2])
+  const big = Array.from({ length: 100 }, (_, i) => item(i, 1000))
+  assert.deepEqual(makeBatches(big, { maxPages: 10, maxBytes: 120_000, spread: 8 }).map((b) => b.files.length), Array(10).fill(10))
   const mixed = [item(1, 50_000), item(2, 50_000), item(3, 50_000), item(4, 165_000), item(5, 1000)]
   const b = makeBatches(mixed, { maxPages: 10, maxBytes: 120_000 })
   assert.deepEqual(b.map((x) => x.pages), [['p1', 'p2'], ['p3'], ['p4'], ['p5']])

@@ -64,6 +64,7 @@ import { mobKey } from '@shared/mobKey'
 import { gapMobKey } from '@shared/gapMemo'
 import type { MobEntry } from '@shared/mobTypes'
 import type { GearRow } from '@shared/planner/gear'
+import type { ManaStat } from '@shared/planner/roleWeights'
 import type { WishList } from '@shared/planner/wishlist'
 import {
   candidatePool,
@@ -77,16 +78,24 @@ import {
   type QuestSource
 } from '@shared/planner/progressionPlan'
 import { ownershipKey } from '@shared/planner/ownership'
+import { planDeityHidden } from '@shared/planner/planDeityHidden'
+import { planEraHidden, type PlanEraHidden } from '@shared/planner/planEraHidden'
 import { eraCached } from '@shared/planner/eraCache'
 import { mobLevelIndex, zoneLevelProfile, type ZoneLevels } from '@shared/planner/zoneLevels'
 import questsJson from '../../data/eqlegends/quests.json'
 import poskyJson from '../../data/eqlegends/posky.json'
 import { MOB_CATALOG } from '../mobs/mobSearch'
 import type { PlanReach } from '../gear/areaMemory'
+import { useLeftOut } from '../gear/gearData'
+import { eraView, type EraView } from '@shared/eraView'
+import { leftOutHere } from '../planner/plannerData'
 import type { GearOwnershipMap } from '../gear/gearOwnership'
 import { useWishlist } from '../wishlist/useWishlist'
 import { wishFromGear } from '../wishlist/wishSearch'
 import { ownedKeysOf, ownedSide, ownedUpgrades, type OwnedKeys, type OwnedUpgrade } from './planOwned'
+import { useDeity } from '../character/useDeity'
+import { useBoolPref } from '../combat/useCombatPrefs'
+import type { PlanDeity } from './PlanHiddenLine'
 
 // ---- the catalog folds ------------------------------------------------------------------------
 
@@ -235,11 +244,19 @@ export function mobEntryOf(page: string): MobEntry | undefined {
 /** What the player told the header. The level arrives separately because it can be UNSTATED. */
 export interface PlanPicks {
   classes: readonly ClassAbbr[]
+  /** the one of INT and WIS that gives the mana (`RoleContext.manaStat`); undefined while not known */
+  manaStat?: ManaStat
   role: GearRole
   reach: PlanReach
-  eraOnly: boolean
+  /** the tab's Era choice (`lib/useEraFilter.ts`) */
+  era: EraView
   /** the dps focuses' defense dial (`RoleContext.survivability`), 0.5 when the slider is home */
   survivability: number
+  /**
+   * The deity that gates the pool (`wearable`): the log's, or null while it is unknown or the Deity chip is off (owner,
+   * 2026-12-15: nothing is hidden without a control to bring it back). Null gates nothing.
+   */
+  deity: string | null
 }
 
 /** What is owned, as a slot key: the join is a new object per mount, its content is not. */
@@ -260,8 +277,8 @@ function keptPool(scope: PlanScope, corpora: PlanCorpora): PlanCandidate[] {
     slot = { last: null }
     POOLS.set(corpora, slot)
   }
-  const { classes, role, eraOnly, survivability } = scope
-  return kept(slot, [classes.join(' '), role, eraOnly, survivability], () => candidatePool(scope, corpora))
+  const { classes, manaStat, role, eraOnly, survivability, deity } = scope
+  return kept(slot, [classes.join(' '), manaStat, role, eraOnly, survivability, deity ?? null], () => candidatePool(scope, corpora))
 }
 
 /**
@@ -282,19 +299,21 @@ function keptPool(scope: PlanScope, corpora: PlanCorpora): PlanCandidate[] {
 export function usePlanCorpora(
   rows: readonly GearRow[],
   ownership: GearOwnershipMap | null,
-  picks: Pick<PlanPicks, 'role' | 'classes' | 'survivability' | 'eraOnly'>
+  picks: Pick<PlanPicks, 'role' | 'classes' | 'manaStat' | 'survivability' | 'era'>
 ): PlanCorpora {
   // Destructured so the memos key on the values and not on the pick object's identity. The era
   // chip picks which zone profiles the route reads (out-of-era mobs are no evidence while it is on).
-  const { role, classes, survivability, eraOnly } = picks
+  const { role, classes, manaStat, survivability, era } = picks
+  const eraOnly = !era.later
+  const leftOut = useLeftOut(era)
   const keys = useMemo(() => ownedKeysOf(ownership), [ownership])
   // Keyed on the ARRAY identity, which `useGearIndex` holds stable for the life of the window, so
   // this 6,766-entry map is built once per window and never per pick — `useGearCompare` builds the
   // same map next door for the hover cards and for the same reason.
   const byKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows])
   const side = useMemo(
-    () => ownedSide(keys, byKey, { role, classes, survivability }),
-    [keys, byKey, role, classes, survivability]
+    () => ownedSide(keys, byKey, { role, classes, manaStat, survivability }),
+    [keys, byKey, role, classes, manaStat, survivability]
   )
   // The log's evidence version: the two folds are taken again when it moves (`eraCached`), and
   // the corpora with them, so a flagged mob the player met is evidence again.
@@ -302,21 +321,23 @@ export function usePlanCorpora(
   return useMemo(
     () => {
       const owned = ownedSignature(keys)
-      // `side` is a function of the owned keys, the corpus and the three scope values, all in the key.
-      const key = [rows, owned, eraOnly, met, role, classes.join(' '), survivability]
+      // `side` is a function of the owned keys, the corpus and the four scope values, all in the key.
+      const key = [rows, owned, era, met, role, classes.join(' '), manaStat, survivability]
       return kept(owned === OWNS_NOTHING ? CORPORA_BARE : CORPORA_OWNED, key, () => ({
         gear: rows,
         profiles: zoneProfiles(eraOnly),
+        leftOut,
         mobLevel: (name: string) => mobLevelOf(name, eraOnly),
         con: conBand,
         owned: keys.held,
         questSources: questSourcesOf,
         ownedBestBySlot: side.bars,
-        ownedHaste: side.haste
+        ownedHaste: side.haste,
+        ...(side.worn === undefined ? {} : { ownedWorn: side.worn })
       }))
     },
     // `met` is in the key because it keys the era verdicts both folds read through mobOutOfEra.
-    [rows, keys, side, eraOnly, met, role, classes, survivability]
+    [rows, keys, side, era, eraOnly, leftOut, met, role, classes, manaStat, survivability]
   )
 }
 
@@ -329,15 +350,43 @@ export function usePlanCorpora(
 export function useOwnedUpgrades(
   rows: readonly GearRow[],
   ownership: GearOwnershipMap | null,
-  picks: Pick<PlanPicks, 'role' | 'classes' | 'survivability'>
+  picks: Pick<PlanPicks, 'role' | 'classes' | 'manaStat' | 'survivability' | 'deity'>
 ): OwnedUpgrade[] {
-  const { role, classes, survivability } = picks
+  // The deity gates what may be advised (`wearable`, the Exaltations screen's rule); null while unknown or switched off.
+  const { role, classes, manaStat, survivability, deity } = picks
   const keys = useMemo(() => ownedKeysOf(ownership), [ownership])
   const byKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows])
   return useMemo(() => {
-    const scope = { role, classes, survivability }
+    const scope = { role, classes, manaStat, survivability, deity }
     return ownedUpgrades(keys, byKey, ownedSide(keys, byKey, scope), scope)
-  }, [keys, byKey, role, classes, survivability])
+  }, [keys, byKey, role, classes, manaStat, survivability, deity])
+}
+
+/** The Deity chip's state (`PlanHiddenLine.tsx`): the log's deity, the stored switch (on by default), and the deity that gates. */
+export function usePlanDeity(): PlanDeity {
+  const known = useDeity()
+  const [on, setOn] = useBoolPref('eq.plan.deityOn', true)
+  return { known, on, setOn, deity: on ? known : null }
+}
+
+/** What the Deity chip keeps out of the plan (`planner/planDeityHidden.ts`), on the pool's own inputs. */
+export function usePlanDeityHidden(picks: PlanPicks, corpora: PlanCorpora): number {
+  const { classes, manaStat, role, era: eraOnly, survivability, deity } = picks
+  return useMemo(() => planDeityHidden({ classes, manaStat, role, eraOnly, survivability, deity }, corpora), [classes, manaStat, role, eraOnly, survivability, deity, corpora])
+}
+
+/**
+ * What the Era chip keeps out of the plan (`planner/planEraHidden.ts`): Current era and the unticked releases, each
+ * alone. The pool is `usePlanRoute`'s own, read back from its slot, so only the items left out are pooled again.
+ */
+export function usePlanEraHidden(picks: PlanPicks, corpora: PlanCorpora): PlanEraHidden {
+  const { classes, manaStat, role, era: eraOnly, survivability, deity } = picks
+  return useMemo(() => {
+    const scope = { classes, manaStat, role, eraOnly, survivability, deity }
+    const later = eraOnly.later || eraOnly.off.size === 0 ? undefined : eraView(true, eraOnly.off)
+    const leftOutLater = later === undefined ? undefined : (row: GearRow): boolean => leftOutHere(row, later)
+    return planEraHidden(scope, corpora, { pool: keptPool(scope, corpora), leftOutLater })
+  }, [classes, manaStat, role, eraOnly, survivability, deity, corpora])
 }
 
 /**
@@ -357,7 +406,8 @@ export function usePlanRoute(
   corpora: PlanCorpora,
   list: WishList
 ): PlanBracket[] {
-  const { classes, role, reach, eraOnly, survivability } = picks
+  // The pool's deity gate (`wearable`); null (unknown, or the Deity chip off) gates nothing.
+  const { classes, manaStat, role, reach, era: eraOnly, survivability, deity } = picks
   const entries = list.entries
   // A wish to WEAR is the statement rule 9 honours. A donor wish wants the item for an effect to
   // melt into an exaltation (owner report, 2026-10-03: Drakescale Belt, wished for Extended
@@ -368,13 +418,13 @@ export function usePlanRoute(
     return keys
   }, [entries])
   const pool = useMemo(
-    () => keptPool({ classes, role, eraOnly, survivability }, corpora),
-    [classes, role, eraOnly, survivability, corpora]
+    () => keptPool({ classes, manaStat, role, eraOnly, survivability, deity }, corpora),
+    [classes, manaStat, role, eraOnly, survivability, deity, corpora]
   )
   return useMemo(() => {
     if (level === null) return []
-    return routeFromPool({ level, classes, role, reach, eraOnly, survivability }, corpora, pool, wished)
-  }, [level, classes, role, reach, eraOnly, survivability, corpora, pool, wished])
+    return routeFromPool({ level, classes, manaStat, role, reach, eraOnly, survivability, deity }, corpora, pool, wished)
+  }, [level, classes, manaStat, role, reach, eraOnly, survivability, deity, corpora, pool, wished])
 }
 
 /**

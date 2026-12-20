@@ -2,12 +2,14 @@
 // eight zones, the developer's average run per zone when the developer's route is shown, the fastest
 // five starred. Sources: the patch notes, the FAQ, and the developer's log (a New Sebilis crawl logged
 // no task update). The zone list follows the date (`tokenCrawlZones`): the classic eight until Rulers
-// of Kunark (Dec 8, 2026), the Kunark FAQ's eight from that day, with the words to match.
+// of Kunark (Dec 8, 2026), the Kunark FAQ's eight from that day, with the words to match. Under My log a
+// "This token" column ticks the zones the running token task has counted, with N of 5 and how many are left
+// (owner, 2026-12-08, on a tracker of the crawls finished toward the token: "uh, sure?").
 
 import { memo, useMemo, type JSX } from 'react'
 import { Box, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import { formatGuideHours, zoneKind, type CrawlRow } from '@shared/levelingGuide'
-import { KUNARK_TOKEN_CRAWL_ZONES, TOKEN_CRAWLS, tokenCrawlZones, tokenRulesText, tokenZones, type TokenZone } from '@shared/levelingGuideToken'
+import { TOKEN_CRAWLS, tokenCrawlZones, tokenRulesText, tokenZones, towardText, type TokenZone } from '@shared/levelingGuideToken'
 import { isHiddenZone } from '@shared/levelingGuideZones'
 import type { PlayerCrawls } from '@shared/levelingGuideClimbs'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
@@ -32,7 +34,8 @@ function tokenValue(z: TokenZone, key: TokenSort): SortValue {
   return z.pick ? 1 : 0
 }
 
-function TokenRow({ z, timed, hidden }: { z: TokenZone; timed: boolean; hidden: boolean }): JSX.Element {
+/** `done`: the running token task counted this zone (true / false), or null when the column is not shown. */
+function TokenRow({ z, timed, hidden, done }: { z: TokenZone; timed: boolean; hidden: boolean; done: boolean | null }): JSX.Element {
   const tier = z.fastest !== null && z.fastest.version !== z.zone ? zoneKind(z.fastest.version) : null
   return (
     <TableRow data-testid="guide-token-zone" sx={z.pick ? { '& td': { color: 'primary.main', fontWeight: 600 } } : undefined}>
@@ -51,6 +54,7 @@ function TokenRow({ z, timed, hidden }: { z: TokenZone; timed: boolean; hidden: 
           <TableCell>{z.pick ? '★' : hidden ? 'hidden' : ''}</TableCell>
         </>
       )}
+      {done !== null && <TableCell data-testid="guide-token-done">{done ? '✓' : ''}</TableCell>}
     </TableRow>
   )
 }
@@ -60,7 +64,7 @@ const WHO = { mine: { runs: 'Your runs', who: 'You', whose: 'your' }, dev: { run
 
 /** What the player's runs rest on, and which counted toward a token. */
 function crawlNote(c: PlayerCrawls): string {
-  if (!c.exact) return 'A run is read from its Reward Chest loot, timed from entering the zone (this part of your log was read before the engine kept completions).'
+  if (!c.exact) return 'A run is read from its Reward Chest loot, timed from entering the zone (older log: crawl completions not recorded).'
   const counted = `${String(c.counted)} of your ${String(c.runs)} runs counted toward a token${c.held > 0 ? `, ${String(c.held)} while you already held one` : ''}${c.tokens > 0 ? `; ${String(c.tokens)} token${c.tokens === 1 ? '' : 's'} handed over` : ''}.`
   return `Each run is a completion line, timed from entering the zone. ${counted}`
 }
@@ -76,23 +80,25 @@ function GuideTokenCard({
   hidden: readonly string[]
 }): JSX.Element {
   const isHidden = (zone: string): boolean => isHiddenZone(zone, hidden)
-  // Today's eight, read at render so the card moves over at midnight on Dec 8 (a new array then).
+  // Today's eight, read at render so the card moves over at the launch instant (Dec 8, 14:00 UTC) (a new array then).
   const list = tokenCrawlZones()
-  const kunark = list === KUNARK_TOKEN_CRAWL_ZONES
   const { zones: listed, zonesRun, hoursPerToken } = useMemo(() => tokenZones(dc, (z) => isHiddenZone(z, hidden), list), [dc, hidden, list])
   const sortState = useColumnSort(TABLE_SORT_KEYS.guideTokens, TOKEN_SORT)
   const zones = useMemo(() => sortByColumn(listed, sortState.sort, tokenValue, (z) => z.zone), [listed, sortState.sort])
   const timed = dc.length > 0
   const w = mine === null ? WHO.dev : WHO.mine
   const how = mine === null ? 'Run time is from entering the crawl to its reward line.' : crawlNote(mine)
+  // the running task's zones: only from completion lines (an older archive's chest proxy knows no task)
+  const task = mine?.exact === true ? mine : null
+  const done = (zone: string): boolean | null => (task === null ? null : !task.holding && task.toward.includes(zone))
   return (
     <Paper variant="outlined" sx={{ p: 1.5, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1, minWidth: 0 }} data-testid="guide-token-card">
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-          Reincarnation token: {TOKEN_CRAWLS} Dungeon Crawls in these {list.length} {kunark ? 'Kunark ' : ''}zones
+          Reincarnation token: {TOKEN_CRAWLS} Dungeon Crawls in these {list.length} Kunark zones
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="guide-token-rules">
-          {tokenRulesText(kunark)}
+          {tokenRulesText()}
         </Typography>
       </Box>
       <Box sx={{ overflowX: 'auto' }}>
@@ -115,11 +121,12 @@ function GuideTokenCard({
                   </SortHeadCell>
                 </>
               )}
+              {task !== null && <TableCell>This token</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
             {zones.map((z) => (
-              <TokenRow key={z.zone} z={z} timed={timed} hidden={isHidden(z.zone)} />
+              <TokenRow key={z.zone} z={z} timed={timed} hidden={isHidden(z.zone)} done={done(z.zone)} />
             ))}
           </TableBody>
         </Table>
@@ -136,7 +143,13 @@ function GuideTokenCard({
           )}{' '}
           {how}
         </Typography>
-      ) : (
+      ) : null}
+      {task !== null && (
+        <Typography variant="body2" data-testid="guide-token-toward">
+          {towardText(task.toward, task.holding)}
+        </Typography>
+      )}
+      {timed ? null : (
         <Typography variant="body2" sx={{ color: 'text.disabled' }}>
           Your log shows no Dungeon Crawl yet.
         </Typography>

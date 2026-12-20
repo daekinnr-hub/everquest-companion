@@ -3,53 +3,56 @@
   "models": [
     "haiku"
   ],
-  "note": "The infobox gives Minimum Level 40+ and Classes All; the walkthrough states no level or class requirement in its own text. The page gives no drop rate, spawn timer or respawn for Xalgoz or the Chancellor of Di`Zok. The two item sources are named only in the 'Dugroz wants' list; the dialogue names 'a vampire's fang' and 'a jade weapon' and does not name the mobs. The After turn in line has a blank name (___) where the player's name would be.",
+  "note": "No spawn or respawn information is given for Xalgoz or the Chancellor of Di`Zok. The Walkthrough dialogue ('a vampire's fang', 'a jade weapon') describes the items without their item names; the checklist-style lines give the item names.",
   "override": {
     "giverLoc": {
-      "x": -4023,
-      "y": 411
+      "x": -1775,
+      "y": -254
     },
     "handIns": [
       {
         "item": "Xalgozian Fang"
       },
       {
-        "item": "Jade Chokidai Prod"
+        "item": "Green Jade Chokidai Prod"
       }
     ],
     "steps": [
       {
-        "id": "7674e9fa",
+        "id": "112d45ef",
         "kind": "talk",
+        "note": "just north of the medium settlement in the southeast of the Swamp of No Hope",
         "npc": "Dugroz",
         "order": 0,
         "part": "Walkthrough",
-        "say": "Hail, Dugroz",
-        "text": "Hail Dugroz in the tunnel to Trakanon's Teeth by the froglok temple, then ask what work and what keys, and what small favor",
+        "say": "What small favor?",
+        "text": "Say \"What small favor?\" to Dugroz",
         "zone": "Swamp of No Hope"
       },
       {
-        "id": "6ed09169",
+        "id": "5a492c81",
         "kind": "kill",
+        "note": "a vampire who haunts the ruins of Kaesora",
         "npc": "Xalgoz",
         "order": 1,
         "part": "Dugroz wants",
         "receives": [
           "Xalgozian Fang"
         ],
-        "text": "Kill Xalgoz in the depths of Kaesora to loot a Xalgozian Fang (a vampire's fang)",
+        "text": "Kill Xalgoz in the depths of Kaesora for a Xalgozian Fang",
         "zone": "Kaesora"
       },
       {
-        "id": "9e12a630",
+        "id": "95fa8d89",
         "kind": "kill",
+        "note": "At the back of the Sarnak fort; make sure it is the Green Jade Chokidai Prod, not the Jade Chokidai Prod",
         "npc": "Chancellor of Di`Zok",
         "order": 2,
         "part": "Dugroz wants",
         "receives": [
-          "Jade Chokidai Prod"
+          "Green Jade Chokidai Prod"
         ],
-        "text": "Kill the Chancellor of Di`Zok at the back of the Sarnak fort by the Lake of Ill Omen to loot a Jade Chokidai Prod (a jade weapon stained by the blood of a chokidai)",
+        "text": "Kill the Chancellor of Di`Zok for a Green Jade Chokidai Prod",
         "zone": "Lake of Ill Omen"
       },
       {
@@ -58,75 +61,77 @@
             "item": "Xalgozian Fang"
           },
           {
-            "item": "Jade Chokidai Prod"
+            "item": "Green Jade Chokidai Prod"
           }
         ],
-        "id": "af6b7a59",
+        "id": "72b05667",
         "kind": "give",
+        "note": "This key is soulbound.",
         "npc": "Dugroz",
         "order": 3,
         "part": "Dugroz wants",
         "receives": [
           "Key to Charasis"
         ],
-        "text": "Give Dugroz the Xalgozian Fang and the Jade Chokidai Prod to receive the Key to Charasis (a.k.a. Howling Stones); the key is soulbound",
-        "warn": "Ensure you hand the items to Dugroz, and not Dugroz's Pet who sits very close Dugroz"
+        "text": "Give the Xalgozian Fang and the Green Jade Chokidai Prod to Dugroz",
+        "warn": "Hand the items to Dugroz, not Dugroz's Pet who sits very close to him"
       }
     ]
   },
   "page": "Key to Charasis Quest",
-  "pageRev": 30309,
+  "pageRev": 204353,
   "pageid": 15130,
   "reading": {
     "factionGates": [],
     "giverLoc": {
-      "x": -4023,
-      "y": 411
+      "x": -1775,
+      "y": -254
     },
     "handIns": [
       {
         "item": "Xalgozian Fang"
       },
       {
-        "item": "Jade Chokidai Prod"
+        "item": "Green Jade Chokidai Prod"
       }
     ],
     "page": "Key to Charasis Quest",
-    "pageRev": 30309,
+    "pageRev": 204353,
     "prereqQuests": [],
     "problems": [
-      "The infobox gives Minimum Level 40+ and Classes All; the walkthrough states no level or class requirement in its own text.",
-      "The page gives no drop rate, spawn timer or respawn for Xalgoz or the Chancellor of Di`Zok.",
-      "The two item sources are named only in the 'Dugroz wants' list; the dialogue names 'a vampire's fang' and 'a jade weapon' and does not name the mobs.",
-      "The After turn in line has a blank name (___) where the player's name would be."
+      "No spawn or respawn information is given for Xalgoz or the Chancellor of Di`Zok.",
+      "The Walkthrough dialogue ('a vampire's fang', 'a jade weapon') describes the items without their item names; the checklist-style lines give the item names."
     ],
     "steps": [
       {
         "kind": "talk",
+        "note": "just north of the medium settlement in the southeast of the Swamp of No Hope",
         "npc": "Dugroz",
         "part": "Walkthrough",
-        "say": "Hail, Dugroz",
-        "text": "Hail Dugroz in the tunnel to Trakanon's Teeth by the froglok temple, then ask what work and what keys, and what small favor",
+        "say": "What small favor?",
+        "text": "Say \"What small favor?\" to Dugroz",
         "zone": "Swamp of No Hope"
       },
       {
         "kind": "kill",
+        "note": "a vampire who haunts the ruins of Kaesora",
         "npc": "Xalgoz",
         "part": "Dugroz wants",
         "receives": [
           "Xalgozian Fang"
         ],
-        "text": "Kill Xalgoz in the depths of Kaesora to loot a Xalgozian Fang (a vampire's fang)",
+        "text": "Kill Xalgoz in the depths of Kaesora for a Xalgozian Fang",
         "zone": "Kaesora"
       },
       {
         "kind": "kill",
+        "note": "At the back of the Sarnak fort; make sure it is the Green Jade Chokidai Prod, not the Jade Chokidai Prod",
         "npc": "Chancellor of Di`Zok",
         "part": "Dugroz wants",
         "receives": [
-          "Jade Chokidai Prod"
+          "Green Jade Chokidai Prod"
         ],
-        "text": "Kill the Chancellor of Di`Zok at the back of the Sarnak fort by the Lake of Ill Omen to loot a Jade Chokidai Prod (a jade weapon stained by the blood of a chokidai)",
+        "text": "Kill the Chancellor of Di`Zok for a Green Jade Chokidai Prod",
         "zone": "Lake of Ill Omen"
       },
       {
@@ -135,34 +140,38 @@
             "item": "Xalgozian Fang"
           },
           {
-            "item": "Jade Chokidai Prod"
+            "item": "Green Jade Chokidai Prod"
           }
         ],
         "kind": "give",
+        "note": "This key is soulbound.",
         "npc": "Dugroz",
         "part": "Dugroz wants",
         "receives": [
           "Key to Charasis"
         ],
-        "text": "Give Dugroz the Xalgozian Fang and the Jade Chokidai Prod to receive the Key to Charasis (a.k.a. Howling Stones); the key is soulbound",
-        "warn": "Ensure you hand the items to Dugroz, and not Dugroz's Pet who sits very close Dugroz"
+        "text": "Give the Xalgozian Fang and the Green Jade Chokidai Prod to Dugroz",
+        "warn": "Hand the items to Dugroz, not Dugroz's Pet who sits very close to him"
       }
     ],
-    "wikiFix": "Add a Checklist with the two kills (Xalgoz in Kaesora, the Chancellor of Di`Zok in Lake of Ill Omen) and the hand-in to Dugroz, each with its zone and a drop note."
+    "wikiFix": "Add a Checklist section: say 'What small favor?' to Dugroz; kill Xalgoz in Kaesora; kill the Chancellor of Di`Zok at the Lake of Ill Omen sarnak fort; hand both items to Dugroz."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "007636a64d81",
+  "reviewedAt": "2026-12-13",
+  "rulesHash": "21f825d012b4",
   "signals": [
     "proseSteps",
     "uncoveredHandIn",
-    "unaccountedItems"
+    "unaccountedItems",
+    "pageChanged"
   ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": []
+    "unresolved": [
+      "item \"Green Jade Chokidai Prod\": not in our data"
+    ]
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist with the two kills (Xalgoz in Kaesora, the Chancellor of Di`Zok in Lake of Ill Omen) and the hand-in to Dugroz, each with its zone and a drop note."
+  "wikiFix": "Add a Checklist section: say 'What small favor?' to Dugroz; kill Xalgoz in Kaesora; kill the Chancellor of Di`Zok at the Lake of Ill Omen sarnak fort; hand both items to Dugroz."
 }

@@ -68,6 +68,7 @@ import { wikiPageUrl } from '@shared/wiki'
 import { MobCard, useMobKnowledge } from '../../lib/hoverCards'
 import { fmtDuration } from '../buffs/format'
 import { mainMobLookup } from './mobLookup'
+import { MAIN_CARD_DROPS } from '../../lib/mainCardDrops'
 import { useSetSharedName } from './useRespawn'
 
 /**
@@ -218,7 +219,7 @@ export function RespawnEditDialog({
           {/* THE HOVER CARD ITSELF — same component, same lookup door, same note (which since round
               9 carries every measured gap and the wiki default as lines of its own). */}
           <Box>
-            <MobCard mob={row.display} note={respawnCardNote(row, fmtDuration)} lookup={mainMobLookup} />
+            <MobCard mob={row.display} note={respawnCardNote(row, fmtDuration)} lookup={mainMobLookup} drops={MAIN_CARD_DROPS} />
           </Box>
           <WikiLine row={row} page={row.wikiPage ?? data?.page} />
           <CalculatedLine row={row} />

@@ -70,6 +70,16 @@ test('each follow-up runs only when a change reaches it; the cached readers, ima
     assert.deepEqual(era?.args, ['--fresh', 'f.json'])
     const ledger = followUps(root, { items: false, mobs: false, spells: false, titles: new Set() }, 'f.json').at(-1)
     assert.deepEqual(ledger?.node, ['--expose-gc'])
+    // wiki-delta.sh builds the pack and the ledger once, after the second pack import (--quest-pack-after).
+    const later = followUps(root, { items: false, mobs: false, spells: false, titles: new Set() }, 'f.json', { templates: false, files: null, questPackAfter: true }).map((f) => f.script)
+    assert.deepEqual(later, always.filter((s) => s !== 'build-quest-pack.mts' && s !== 'gen-data-weight.mts').map((s) => `scripts/${s}`))
+    // Only the offline generators are stamped (sources/genStamp.ts); a script that reads the wiki always runs.
+    const all = followUps(root, { items: true, mobs: true, spells: true, titles: new Set(['Shadow Knight']) }, 'f.json')
+    assert.deepEqual(
+      all.filter((f) => f.stamped).map((f) => f.script.replace('scripts/', '')),
+      ['gen-mob-factions.mts', 'gen-mob-races.mts', 'scrape-wiki-files.ts', 'gen-engine-spell-overlay.mts', 'build-quest-pack.mts', 'gen-data-weight.mts']
+    )
+    assert.equal(loud.find((f) => f.script === 'scripts/scrape-wiki-files.ts')?.stamped, undefined, 'a --fresh file list asks the wiki')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

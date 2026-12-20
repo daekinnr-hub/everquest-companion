@@ -325,7 +325,11 @@ fn build(spells: Vec<SpellEntry>) -> SpellDb {
         if let Some(msg) = s.msg_wears_off.as_deref() {
             push_candidate_map(&mut wears_off, msg, i, &spells);
         }
-        if let Some(suf) = s.msg_cast_on_other.as_deref().and_then(cast_on_other_suffix) {
+        if let Some(suf) = s
+            .msg_cast_on_other
+            .as_deref()
+            .and_then(cast_on_other_suffix)
+        {
             suffixes.note(suf, i, keyed, &spells);
         }
     }
@@ -382,7 +386,10 @@ fn push_candidate_map(
 
 fn push_candidate_vec(list: &mut Vec<usize>, i: usize, spells: &[SpellEntry]) {
     let key = spell_canon_key(&spells[i].name);
-    if !list.iter().any(|&e| spell_canon_key(&spells[e].name) == key) {
+    if !list
+        .iter()
+        .any(|&e| spell_canon_key(&spells[e].name) == key)
+    {
         list.push(i);
     }
 }
@@ -485,8 +492,14 @@ mod key_tests {
         let db = super::load();
         let key = crate::names::spell_canon_key("O`Keil's Radiation");
         assert_eq!(key, "okeils radiation");
-        assert_eq!(db.by_key_get(&key).map(|s| s.name.as_str()), Some("O`Keil's Radiation"));
+        assert_eq!(
+            db.by_key_get(&key).map(|s| s.name.as_str()),
+            Some("O`Keil's Radiation")
+        );
         let key = crate::names::spell_canon_key("Turgur's Insects");
-        assert_eq!(db.by_key_get(&key).map(|s| s.name.as_str()), Some("Turgur's Insects"));
+        assert_eq!(
+            db.by_key_get(&key).map(|s| s.name.as_str()),
+            Some("Turgur's Insects")
+        );
     }
 }

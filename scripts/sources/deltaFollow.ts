@@ -15,6 +15,7 @@ import type { WikiRespawn } from '../../src/shared/respawnWiki'
 import { dedupe, rowsFromBatch } from '../scrape-respawns'
 import { changedPages } from './deltaApi'
 import { CLASS_PAGES } from './deltaPages'
+import { runStamped } from './genStamp'
 import { mobPagesFrom } from './mobCache'
 
 const RESPAWNS = 'src/main/data/respawns.json'
@@ -53,6 +54,11 @@ export interface WikiFeeds {
   templates: boolean
   /** a JSON file of the changed File: titles, or null when none changed */
   files: string | null
+  /**
+   * The caller builds the quest pack and re-measures the byte ledger after its own last step (wiki-delta.sh does,
+   * after the second pack import), so they are left out here rather than built twice.
+   */
+  questPackAfter?: boolean
 }
 
 /** One file and the script, run from the repo root, that brings it up to date. */
@@ -62,23 +68,35 @@ export interface FollowUp {
   args?: string[]
   /** node flags the script needs (the ledger measures with --expose-gc) */
   node?: string[]
+  /** offline and deterministic: skipped while its stamp matches (sources/genStamp.ts) */
+  stamped?: true
 }
 
 /** A committed file, or `absent` where this checkout does not carry it (the build then has nothing to refresh). */
 const readJson = (root: string, file: string, absent: unknown = null): unknown =>
   existsSync(join(root, file)) ? JSON.parse(readFileSync(join(root, file), 'utf8')) : absent
 
+/** The Quests tab's three files, derived from quests.json, items.json, mobs.json and the caches, then the byte ledger. */
+const PACK_AND_LEDGER: FollowUp[] = [
+  { file: QUEST_PACK, script: 'scripts/build-quest-pack.mts', stamped: true },
+  { file: 'src/main/data/dataWeight.generated.json', script: 'scripts/gen-data-weight.mts', node: ['--expose-gc'], stamped: true }
+]
+
 /** The scripts a run's changes call for, in the order they run. `fresh` lists the changed titles. */
 export function followUps(root: string, c: Changed, fresh: string, wiki: WikiFeeds = { templates: false, files: null }): FollowUp[] {
   const touched = (pages: Iterable<string>): boolean => [...pages].some((t) => c.titles.has(t))
   const out: FollowUp[] = []
   if (c.mobs) {
-    out.push({ file: 'src/renderer/src/data/eqlegends/mobFactions.json', script: 'scripts/gen-mob-factions.mts' })
-    out.push({ file: 'src/renderer/src/data/eqlegends/mobRaces.json', script: 'scripts/gen-mob-races.mts' })
+    out.push({ file: 'src/renderer/src/data/eqlegends/mobFactions.json', script: 'scripts/gen-mob-factions.mts', stamped: true })
+    out.push({ file: 'src/renderer/src/data/eqlegends/mobRaces.json', script: 'scripts/gen-mob-races.mts', stamped: true })
   }
   if (touched(CLASS_PAGES)) out.push({ file: 'src/main/data/classes.json', script: 'scripts/scrape-classes.ts' })
   // A mob page's image is re-read with it, so the noImage marks are redone after every fold.
-  out.push({ file: 'scripts/sources/cache/files/files.json', script: 'scripts/scrape-wiki-files.ts', args: wiki.files ? ['--fresh', wiki.files] : ['--offline'] })
+  out.push(
+    wiki.files
+      ? { file: 'scripts/sources/cache/files/files.json', script: 'scripts/scrape-wiki-files.ts', args: ['--fresh', wiki.files] }
+      : { file: 'scripts/sources/cache/files/files.json', script: 'scripts/scrape-wiki-files.ts', args: ['--offline'], stamped: true }
+  )
   const rendered = wiki.templates ? ['--refresh'] : []
   out.push({ file: POSKY, script: 'scripts/scrape-posky.ts', args: rendered })
   out.push({ file: BOSSES, script: 'scripts/scrape-bosses.ts', args: rendered })
@@ -88,15 +106,12 @@ export function followUps(root: string, c: Changed, fresh: string, wiki: WikiFee
   if (c.items || c.mobs || c.spells) {
     out.push({ file: 'src/main/data/pageEra.json', script: 'scripts/scrape-page-era.ts', args: ['--fresh', fresh] })
   }
-  if (c.spells) out.push({ file: 'engine/crates/eqlog/data/spell-overlay.json', script: 'scripts/gen-engine-spell-overlay.mts' })
+  if (c.spells) out.push({ file: 'engine/crates/eqlog/data/spell-overlay.json', script: 'scripts/gen-engine-spell-overlay.mts', stamped: true })
   out.push({ file: IMAGES, script: 'scripts/fetch-wiki-images.mts' })
-  // The Quests tab's three files are derived from quests.json, items.json, mobs.json and the caches: rebuilt after every fold.
-  out.push({ file: QUEST_PACK, script: 'scripts/build-quest-pack.mts' })
-  out.push({ file: 'src/main/data/dataWeight.generated.json', script: 'scripts/gen-data-weight.mts', node: ['--expose-gc'] })
-  return out
+  return wiki.questPackAfter === true ? out : [...out, ...PACK_AND_LEDGER]
 }
 
-/** Run each in turn; the files whose script is missing here or failed. */
+/** Run each in turn (a stamped one only when its inputs changed); the files whose script is missing here or failed. */
 export function runFollowUps(root: string, list: readonly FollowUp[]): string[] {
   const stale: string[] = []
   for (const f of list) {
@@ -106,8 +121,9 @@ export function runFollowUps(root: string, list: readonly FollowUp[]): string[] 
       continue
     }
     console.log(`\n→ ${f.file}: ${[f.script, ...(f.args ?? [])].join(' ')}`)
-    const r = spawnSync(process.execPath, [...(f.node ?? []), '--import', 'tsx', f.script, ...(f.args ?? [])], { cwd: root, stdio: 'inherit' })
-    if (r.status !== 0) stale.push(f.file)
+    const run = { script: f.script, args: f.args, node: f.node }
+    const status = f.stamped ? runStamped(root, run).status : spawnSync(process.execPath, [...(f.node ?? []), '--import', 'tsx', f.script, ...(f.args ?? [])], { cwd: root, stdio: 'inherit' }).status
+    if (status !== 0) stale.push(f.file)
   }
   return stale
 }
@@ -163,7 +179,12 @@ export function changedBosses(root: string, titles: ReadonlySet<string>): string
 }
 
 /** The whole stage. Returns the files left stale (a script missing or failed). */
-export async function followDelta(root: string, c: Changed, since: string, mobs: readonly { page: string; name: string }[]): Promise<string[]> {
+export async function followDelta(
+  root: string,
+  c: Changed,
+  run: { since: string; mobs: readonly { page: string; name: string }[]; questPackAfter?: boolean }
+): Promise<string[]> {
+  const { since, mobs, questPackAfter = false } = run
   const stale: string[] = []
   if (c.mobs) {
     const left = writeRespawns(root, mobs)
@@ -182,7 +203,8 @@ export async function followDelta(root: string, c: Changed, since: string, mobs:
   const files = fileTitles.length > 0 ? join(dir, 'files.json') : null
   if (files) writeFileSync(files, JSON.stringify(fileTitles))
   try {
-    return [...stale, ...runFollowUps(root, followUps(root, c, fresh, { templates, files }))]
+    if (questPackAfter) console.log('\nThe quest pack and the byte ledger are left to the caller, after its last step (--quest-pack-after).')
+    return [...stale, ...runFollowUps(root, followUps(root, c, fresh, { templates, files, questPackAfter }))]
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

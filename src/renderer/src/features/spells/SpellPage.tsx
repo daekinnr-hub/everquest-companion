@@ -40,6 +40,7 @@ import {
 import type { AppRouting, NavBack } from '../../appRouting'
 import type { View } from '../../appViews'
 import { SpellCardBody, SpellTooltip, useSpellDetail } from '../../lib/SpellCard'
+import { ClassLevelText, OwnSpellLevelText, useOwnSpellLevels } from '../../lib/SpellLevelText'
 import { useRestored, useViewPart } from '../../lib/useViewHistory'
 import { useBackTarget } from '../../appBack'
 // SECTIONS 5 TO 7 (docs/plans/spell-upgrades-and-loadout.md §4.4), in their own files because this
@@ -48,6 +49,7 @@ import { useBackTarget } from '../../appBack'
 // these are what it DOES, what upgrading buys, and what carries it.
 import { GrantsSection, UpgradeSection } from './SpellUpgradePanel'
 import SpellItemsSection from './SpellItemsSection'
+import SpellSourceSection from './SpellSourceSection'
 import { OutOfEraChip } from '../leveling/UnlockList'
 import { frontDoorView } from '../../appLanding'
 
@@ -73,8 +75,8 @@ function LadderRow({ step, combo }: { step: SpellLineStep; combo: readonly Class
       data-here={step.queried ? 'yes' : 'no'}
       sx={{ alignItems: 'baseline', py: 0.25, opacity: step.queried ? 1 : 0.92 }}
     >
-      <Typography variant="caption" sx={{ color: 'text.secondary', width: 28, flexShrink: 0 }}>
-        {step.level}
+      <Typography variant="caption" sx={{ color: 'text.secondary', minWidth: 28, flexShrink: 0 }}>
+        <OwnSpellLevelText name={step.name} level={step.level} />
       </Typography>
       {step.queried ? (
         <Typography variant="body2" sx={{ fontWeight: 700 }} data-testid="spell-line-here">
@@ -89,7 +91,7 @@ function LadderRow({ step, combo }: { step: SpellLineStep; combo: readonly Class
       <OutOfEraChip outOfEra={step.outOfEra} />
       <Box sx={{ flexGrow: 1 }} />
       <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="spell-line-when">
-        {when}
+        {step.yoursAt === null ? when : <>you: <OwnSpellLevelText name={step.name} level={step.yoursAt} /></>}
       </Typography>
     </Stack>
   )
@@ -152,6 +154,8 @@ function LineSection({ detail }: { detail: SpellDetail }): JSX.Element | null {
  * rendered in exactly that order.
  */
 function ClassSection({ detail }: { detail: SpellDetail }): JSX.Element | null {
+  // From Rulers of Kunark your own rank of this spell lowers its levels (`spellRankLevel.ts`).
+  const own = useOwnSpellLevels(detail.name ?? '', detail.classLevels)
   if (detail.classLevels.length === 0) {
     return (
       <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="spell-classes-none">
@@ -165,7 +169,7 @@ function ClassSection({ detail }: { detail: SpellDetail }): JSX.Element | null {
         Classes
       </Typography>
       <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.5 }}>
-        {detail.classLevels.map((c) => {
+        {own.map((c) => {
           const mine = spellClassIsYours(detail, c.cls)
           return (
             <Chip
@@ -176,7 +180,7 @@ function ClassSection({ detail }: { detail: SpellDetail }): JSX.Element | null {
               data-mine={mine ? 'yes' : 'no'}
               color={mine ? 'primary' : 'default'}
               variant={mine ? 'filled' : 'outlined'}
-              label={`${c.cls} ${String(c.level)}`}
+              label={<ClassLevelText pair={c} />}
             />
           )
         })}
@@ -237,6 +241,9 @@ function PageSections({ detail }: { detail: SpellDetail }): JSX.Element {
       {/* SECTION 7 - what carries it, worn / click / focus / proc. */}
       {detail.itemSources !== undefined && <Divider />}
       <SpellItemsSection sources={detail.itemSources} />
+      {/* SECTION 8 - where to get it: the wiki's vendors and the log's, and the wiki row a page lacks. */}
+      <Divider />
+      <SpellSourceSection name={detail.name ?? ''} />
     </>
   )
 }

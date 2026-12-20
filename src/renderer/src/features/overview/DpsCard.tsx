@@ -61,8 +61,9 @@ import { supportLine } from '../combat/headlineClock'
 import { LIVE_SELECTION, fightScopeOptions, meterDrill, type Drill } from '../combat/dashboardData'
 import { DrillCrumb, MeterRows, crumbOf } from '../combat/MeterRows'
 import { meterPanel, panelRate, panelTotals, type MeterPanel } from '../combat/petRows'
-import { scopeRate, scopeSources, scopeTotals } from '../combat/meterScope'
-import { useMeterScope, usePetLayout, usePetPack } from '../combat/useCombatPrefs'
+import { scopeModeRate, scopeSources, scopeTotals } from '../combat/meterScope'
+import { useDpsMode, useMeterScope, usePetLayout, usePetPack } from '../combat/useCombatPrefs'
+import { DPS_ROWS_TAG, dpsClock, type DpsClock, type DpsMode } from '../../../../shared/meterDpsMode'
 import { useModule } from '../../lib/useModule'
 import { selfMeterLabel, withSelfLabel } from '../combat/selfMeterLabel'
 import { useShowSelfName } from '../combat/useSelfMeterName'
@@ -98,14 +99,19 @@ interface ScopedView {
   total: number
   dps: number
   activeDps: number
+  /** the segment's active seconds, the divisor of a drill's lane rates (`petRows.nestedRows`). */
+  activeSec: number
+  /** the DPS mode's clock (shared/meterDpsMode.ts), handed to the row builder. */
+  clock: DpsClock
 }
 
-function scopedView(seg: SegmentView, scope: MeterScope, roster: RosterSnap): ScopedView {
+function scopedView(seg: SegmentView, scope: MeterScope, roster: RosterSnap, dpsMode: DpsMode): ScopedView {
   const rows = scopeSources(seg.entities, scope, roster)
   const share = scopeTotals(seg.entities, rows, seg.outTotal, seg.outDps)
   const { dps: activeDps } = scopeTotals(seg.entities, rows, seg.outTotal, seg.activeDps)
-  // Under You the rate is over your own clock, as your row's is (meterScope.scopeRate).
-  return { rows, total: share.total, dps: scopeRate(seg, scope, roster, share), activeDps }
+  // Under You the rate is over your own clock in Active, as your row's is (meterScope.scopeRate).
+  const dps = scopeModeRate(dpsMode, seg, { scope, roster }, share)
+  return { rows, total: share.total, dps, activeDps, activeSec: seg.activeSec, clock: dpsClock(dpsMode, seg, 'out') }
 }
 
 /**
@@ -131,10 +137,19 @@ interface RowLook {
 
 function cardBody(v: ScopedView, combine: boolean, drill: Drill | null, look: RowLook): CardBody {
   const rows = withSelfLabel(v.rows, look.selfLabel)
-  const panel = meterPanel(rows, combine, meterDrill(drill), look.pack)
+  const panel = meterPanel(rows, combine, meterDrill(drill), { pack: look.pack, activeSec: v.activeSec, clock: v.clock })
   const { total } = panelTotals(panel, v.total, v.dps)
   const dps = panelRate(panel, v.dps)
-  return { panel, view: { rows, total, dps, activeDps: panelTotals(panel, v.total, v.activeDps).dps } }
+  return { panel, view: { ...v, rows, total, dps, activeDps: panelTotals(panel, v.total, v.activeDps).dps } }
+}
+
+/**
+ * The mode the card shows: Both is Fight here. A third-width card has no room for Both's two figure
+ * columns (owner, 2026-12-13: Both was "ugly and duplicated"; the Combat tab and the overlay print
+ * them as columns), so its rows print the fight figure and its caption says `Rows: Fight DPS`.
+ */
+function cardDpsMode(mode: DpsMode): DpsMode {
+  return mode === 'both' ? 'fight' : mode
 }
 
 function OpenInCombat({ onOpenCombat }: { onOpenCombat: (f: CombatFocus) => void }): JSX.Element {
@@ -206,7 +221,7 @@ function selfCharName(snap: CharacterSnap | null): string | null {
 export function DpsCard({ snap, onOpenCombat }: DpsCardProps): JSX.Element {
   const head = fightScopeOptions(snap?.segments ?? []).head
   const seg = snap?.selected ?? null
-  // The glance card draws "With its owner" as "Inside your bar": one bar per owner, the pet inside it,
+  // The glance card draws "With its owner" as "Inside its owner's bar": one bar per owner, the pets inside it,
   // which is what a quarter-width card has room for (plans/DONE/2026-10-20-meter-pet-split.md).
   const combinePetRow = usePetLayout()[0] !== 'separate'
   // WHOSE damage — the app-wide preference (JOS-115), applied here exactly as it is on the Combat
@@ -246,7 +261,9 @@ export function DpsCard({ snap, onOpenCombat }: DpsCardProps): JSX.Element {
   const selfLabel = selfMeterLabel(selfName, useShowSelfName())
   // "<Owner>'s Pets" (combatPrefs.PETS_TOGETHER_KEY): the card follows it like the other meters.
   const pack = usePetPack(selfName)
-  const body = seg ? cardBody(scopedView(seg, meterScope, roster), combinePetRow, drill, { selfLabel, pack }) : null
+  // Fight | Active | Both, the key every damage meter reads (combatPrefs.DPS_MODE_KEY).
+  const dpsMode = cardDpsMode(useDpsMode()[0])
+  const body = seg ? cardBody(scopedView(seg, meterScope, roster, dpsMode), combinePetRow, drill, { selfLabel, pack }) : null
 
   return (
     // The link down is offered even with nothing to show: "there are no fights" is a thing the
@@ -266,9 +283,12 @@ export function DpsCard({ snap, onOpenCombat }: DpsCardProps): JSX.Element {
             {formatRate(body.view.dps)}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary', mb: 0.75 }} data-testid="overview-dps-support">
-            {/* total · the headline's own clock · active-time DPS: the secondary stat, never the
+            {/* total · the headline's own clock · busy-time DPS: the secondary stat, never the
                 headline (law 7). */}
-            {supportLine(body.view, seg.durationSec)}
+            {/* …then which DPS the ROWS are (meterDpsMode.DPS_ROWS_TAG), last and worded as the
+                rows', because under Group and Everyone the headline above stays the fight-length
+                share in every mode; a screenshot still says which rows it shows. */}
+            {supportLine(body.view, seg.durationSec)} · <span data-testid="overview-dps-mode">{DPS_ROWS_TAG[dpsMode]}</span>
           </Typography>
           {/* The inline per-ability stats a reader expanded are remembered beside the drill they
               sit inside (JOS-116); the provider is how that answer reaches the shared SkillBar

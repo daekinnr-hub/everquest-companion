@@ -4,58 +4,20 @@
 // (tesseract.js, local). The icon checks need the game's icon sheets, which are never committed: they
 // run where an EverQuest install is found (EQ_ROOT, else the default install path) and skip elsewhere.
 
+// The icon checks are in tests/shotIcons.test.mts and the nameplates in tests/shotNameplate.test.mts (split
+// on 2026-12-14 so the three run side by side); the readers all three share are in tests/shotReaders.mts.
+
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { decodeTga } from '../src/main/shot/gameTextures.ts'
-import { buildIconIndex, iconSheets, readIconIndex, sheetsFingerprint, SheetCells, writeIconIndex, type IconIndex } from '../src/main/shot/iconIndex.ts'
 import { readLines, stopOcr } from '../src/main/shot/ocr.ts'
-import { readItemShot, type ItemShot, type ShotReaders } from '../src/main/shot/readItemShot.ts'
+import type { ItemShot } from '../src/main/shot/readItemShot.ts'
 import { keptAfter, shotKind } from '../src/shared/itemShotKeep.ts'
 import type { ItemShotReply } from '../src/shared/itemWindow.ts'
 import { itemPage } from '../src/shared/wikiPage.ts'
 import { readSpellWindow } from '../src/shared/spellWindow.ts'
 import { readPng } from './shotPng.mts'
-import { imageGaps } from '../src/shared/gapImages.ts'
-import { pictureFile } from '../src/shared/mobPicture.ts'
-import { readNameplate, showsName } from '../src/main/shot/nameplate.ts'
-
-const SHOTS = join(import.meta.dirname, 'fixtures', 'shots')
-const EQ_ROOT = process.env.EQ_ROOT ?? 'C:/Users/Public/Daybreak Game Company/Installed Games/EverQuest Legends'
-const UI = join(EQ_ROOT, 'uifiles')
-const HAS_INSTALL = iconSheets(join(UI, 'default')).length > 0
-const NO_INSTALL = HAS_INSTALL ? false : 'no EverQuest install with icon sheets here (set EQ_ROOT)'
-
-let index: Promise<IconIndex | null> | null = null
-function installIndex(): Promise<IconIndex | null> {
-  index ??= (async () => {
-    const sheets = iconSheets(join(UI, 'default'))
-    if (sheets.length === 0) return null
-    const fp = sheetsFingerprint(sheets)
-    const cache = join(tmpdir(), 'eq-companion-test-icon-index.bin')
-    const cached = readIconIndex(cache, fp)
-    if (cached !== null) return cached
-    const built = await buildIconIndex(sheets)
-    writeIconIndex(cache, fp, built)
-    return built
-  })()
-  return index
-}
-
-const cells = new SheetCells(join(UI, 'default'))
-const textures = ['default/wnd_bg_dark_rock.tga', 'default/wnd_bg_mid_rock.tga', 'default/wnd_bg_light_rock.tga'].flatMap((f) => {
-  const p = join(UI, f)
-  const t = existsSync(p) ? decodeTga(readFileSync(p)) : null
-  return t === null ? [] : [t]
-})
-const readers: ShotReaders = { index: installIndex, cell: (id) => cells.cell(id), textures: () => textures }
-/** Text only: no icon index, so the text tests run anywhere. */
-const textOnly: ShotReaders = { index: () => Promise.resolve(null), cell: () => null, textures: () => [] }
-
-const read = (file: string, r: ShotReaders): Promise<ItemShot> => readItemShot(readPng(join(SHOTS, file)), r)
-const lines = (s: ItemShot): string[] => s.read.statsblock.split('\n').filter(Boolean)
+import { font, lines, NO_GDI, read, SHOTS, textOnly } from './shotReaders.mts'
 
 after(() => stopOcr())
 
@@ -133,87 +95,50 @@ test("BURST OF FLAME, THE SPELL DISPLAY WINDOW (THE OWNER'S, 2026-10-21): NAME, 
   assert.equal(r.fields.msg_cast_on_other, 'Someone singes as the Burst of Flame hits them.')
 })
 
-/** The icon each picture shows (the owner's pages and items.json), and the rank it must reach. */
-const ICONS: readonly [string, number, number][] = [
-  ['ruined-robe.png', 1126, 1],
-  ['ruined-robe-icon.png', 1126, 1],
-  ['black-lizard-scale.png', 1225, 1],
-  // OCR read the icon's edge as a word (`By Class: ALL`) and placed the box over the pane's border:
-  // 6911 (the same lump in brown) won until the Class word itself placed it (owner, 2026-10-21).
-  ['lizardman-mystic-scale.png', 1233, 1],
-  // 95 against 1,015 for the runner-up (the owner's window, 2026-10-21)
-  ['vial-of-swamp-water.png', 705, 1],
-  // a translucent window over the scene at a larger UI scale (Malkil's): 212 against 1,020
-  ['surefall-fletching-kit.png', 883, 1],
-  // Ten classes wrap `BST` onto a row of its own between Class and Race: read as one line pitch, the
-  // box was twice the size and took in the title bar (owner, 2026-11-18: no dagger offered). 305 against 1,112.
-  ['jibbles-stiletto.png', 591, 1],
-  // The same wrap, twelve classes (the owner's kept picture; 938 and 939 led, the belt 4th): 116 against 837.
-  ['sergeants-leather-belt.png', 563, 1],
-  // `CLASS` in the name: the box was placed from the title bar (602 led at 1,479). 123 against 663.
-  ['class-1-steel-hooked-arrow.png', 598, 1],
-  // 597 and 1104 are one bow in two colours: a tie the picker shows, top two.
-  ['windstriker-ground.png', 1104, 2],
-  ['windstriker-sky.png', 1104, 2]
-]
-
-for (const [file, id, within] of ICONS) {
-  test(`ICON: ${file} FINDS ${String(id)} WITHIN THE TOP ${String(within)}`, { skip: NO_INSTALL }, async () => {
-    const s = await read(file, readers)
-    const rank = s.icons.findIndex((h) => h.id === id) + 1
-    assert.ok(rank >= 1 && rank <= within, `rank ${String(rank)}: ${JSON.stringify(s.icons)}`)
-  })
-}
-
-test("A LIZARDMAN SCOUT (THE OWNER'S PICTURE): THE NAMEPLATE IS FOUND, AND THE FILE IS NAMED AFTER THE IN-GAME NAME, NOT THE PAGE TITLE", async () => {
-  // As mobs.json holds the page: title "A lizard man scout", its own imagefilename npc_a_lizard_man_scout.png.
-  const page = { page: 'A lizard man scout', name: 'a lizardman scout', image: 'npc_a_lizard_man_scout.png', noImage: true as const }
-  const [row] = imageGaps({ 'a lizardman scout': { display: 'a lizardman scout', count: 3 } } as never, [], [page])
-  assert.equal(pictureFile(row), 'npc_a_lizardman_scout.png')
-  // Read as it stands the busy scene gives noise; the near-white nameplate reading finds the name.
-  const img = readPng(join(SHOTS, 'a-lizardman-scout-npc.png'))
-  assert.equal(await showsName(img, row.name), true)
-  assert.equal(await showsName(img, 'a gnoll pup'), false)
+test("BROKEN ARROW (THE OWNER'S, 2026-12-10): SIZE, CLASS, RACE, NO WEIGHT LINE, AND THE VALUE `absolutely nothing` IS ZERO", { skip: NO_GDI }, async () => {
+  const s = await read('broken-arrow.png', { ...textOnly, ...font })
+  // The window prints no Weight line, so none is written.
+  assert.deepEqual(lines(s), ['Size: MEDIUM<br>', 'Class: ALL<br>', 'Race: ALL<br>'])
+  assert.equal(s.read.name, 'Broken Arrow')
+  assert.equal(s.read.valueCopper, 0)
 })
 
-/**
- * The owner's merchants (2026-10-23: "why don't the vendors have descriptions ... 1. screenshot"): the
- * role under the name, white on Trooni Thimblethumb's plate and green on Raul's, whose plain reading
- * is junk (`LT Raul rs b`) until the green fill is read. A mob's plate has none.
- */
-test("A MERCHANT'S NAMEPLATE GIVES THE ROLE UNDER ITS NAME (Trooni Thimblethumb, Raul)", async () => {
-  assert.deepEqual(await readNameplate(readPng(join(SHOTS, 'trooni-thimblethumb-npc.png')), 'Trooni Thimblethumb', true), { shown: true, subtitle: 'Tailoring Supplies' })
-  assert.deepEqual(await readNameplate(readPng(join(SHOTS, 'raul-npc.png')), 'Raul', true), { shown: true, subtitle: 'Tailoring Supplies' })
-  assert.deepEqual(await readNameplate(readPng(join(SHOTS, 'a-white-wolf-npc.png')), 'a white wolf', true), { shown: true })
+test("WAR-HARDENED LEGPLATES +1 (THE OWNER'S, 2026-12-10): THE TIER BAR `Tier 1  0 / 2` IS READ, SO THE +0 BLOCK IS EXACT AND IS THE WIKI PAGE'S", { skip: NO_GDI }, async () => {
+  // OCR read the bar's row with the Merge and Place buttons as `tern | TEE`; every merge progress of
+  // tier 1 was tried and AC, STA, END and WT were left `?`. The page: AC 40, STA +25, END +100, WT 8.0.
+  const s = await read('war-hardened-legplates-1.png', { ...textOnly, ...font })
+  assert.equal(s.read.tier, 1)
+  assert.ok(s.read.checks?.includes('Merge progress 0/2 from the Tier bar.'), JSON.stringify(s.read.checks))
+  assert.deepEqual(s.read.baseStatsblock?.split('\n').filter(Boolean), [
+    'Lore Equipped, No Trade<br>',
+    'Slot: LEGS<br>',
+    'AC: 40<br>',
+    'STA: +25  END: +100  End Regen: +6<br>',
+    'SV MAGIC: +10  SV FIRE: +5  SV COLD: +5<br>',
+    'Size: LARGE WT: 8.0<br>',
+    'Class: WAR PAL SHD<br>',
+    'Race: ALL<br>'
+  ])
+  // The same bar on Cap of the Arcanist +1 settles its MANA: +125, as its page says (was "any of +119, +125").
+  const cap = await read('cap-of-the-arcanist-1.png', { ...textOnly, ...font })
+  assert.ok(cap.read.baseStatsblock?.includes('STA: +10  MANA: +125<br>'), cap.read.baseStatsblock)
+  assert.ok(!cap.read.baseStatsblock.includes('?'), cap.read.baseStatsblock)
 })
 
-/** The owner's white wolf over snow (2026-10-22): a grey-con nameplate, grey letters, dark outline. */
-test('A GREY NAMEPLATE OVER SNOW IS FOUND (a white wolf)', async () => {
-  const img = readPng(join(SHOTS, 'a-white-wolf-npc.png'))
-  assert.equal(await showsName(img, 'a white wolf'), true)
-  assert.equal(await showsName(img, 'a gnoll pup'), false)
-})
-
-/** The wolf's grey letters recoloured (test only): the con colour can be any of seven (owner, 2026-10-22). */
-function recolour(img: { w: number; h: number; data: Uint8Array }, rgb: readonly [number, number, number]): { w: number; h: number; data: Uint8Array } {
-  const d = new Uint8Array(img.data)
-  for (let y = 55; y < 115; y++) {
-    for (let x = 100; x < 470; x++) {
-      const i = (y * img.w + x) * 4
-      const [r, g, b] = [d[i], d[i + 1], d[i + 2]]
-      if (Math.max(r, g, b) - Math.min(r, g, b) > 18 || Math.min(r, g, b) < 90 || Math.max(r, g, b) > 190) continue
-      const k = r / 160
-      d.set([Math.min(255, rgb[0] * k), Math.min(255, rgb[1] * k), Math.min(255, rgb[2] * k)], i)
-    }
-  }
-  return { w: img.w, h: img.h, data: d }
-}
-
-test('A NAMEPLATE IN ANY CON COLOUR IS FOUND (red, blue, green)', async () => {
-  const img = readPng(join(SHOTS, 'a-white-wolf-npc.png'))
-  for (const rgb of [[230, 40, 40], [40, 60, 240], [40, 220, 40]] as const) {
-    assert.equal(await showsName(recolour(img, rgb), 'a white wolf'), true, String(rgb))
-  }
+test("VOID FRAGMENT OF THE BEYOND (THE OWNER'S, 2026-12-10): THE THREE UPGRADE LINES AND No Storage ARE KEPT", { skip: NO_GDI }, async () => {
+  // OCR alone reads `Max Tier: 1`; the game's font reads the 11, as the app reads it.
+  const s = await read('void-fragment-of-the-beyond.png', { ...textOnly, ...font })
+  assert.deepEqual(lines(s), [
+    'No Trade, No Storage, No Destroy<br>',
+    'Upgrade: +1 Tier<br>',
+    'Max Upgrade: 512<br>',
+    'Max Tier: 11<br>',
+    'Size: TINY<br>',
+    'Class: ALL<br>',
+    'Race: ALL<br>'
+  ])
+  assert.deepEqual(s.read.unread, [])
+  assert.equal(s.read.name, 'Void Fragment of the Beyond')
 })
 
 /** The owner's upgraded and invoked Burst of Flame windows (2026-10-21): each is the base spell's page. */
@@ -324,7 +249,7 @@ test("PETAMORPH WAND: MUMMY (THE OWNER'S, 2026-10-23): THE WINDOW AND ITS LORE T
   assert.equal(
     page,
     [
-      '{{Classic Era}}',
+      '{{Classic Era}}', // no drop zone: Classic, the editor corrects it (owner, 2026-12-08)
       '<onlyinclude>{{Itempage',
       '|itemname = Petamorph Wand: Mummy',
       '|lucy_img_ID = 1282',

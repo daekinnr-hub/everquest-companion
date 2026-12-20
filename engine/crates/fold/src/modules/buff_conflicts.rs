@@ -352,19 +352,28 @@ mod tests {
 
     #[test]
     fn a_login_clears_the_rows_and_keeps_the_pairs() {
-        let mut m = fold(&["Your Strength spell did not take hold. (Blocked by Harnessing of Spirit.)"]);
+        let mut m =
+            fold(&["Your Strength spell did not take hold. (Blocked by Harnessing of Spirit.)"]);
         m.on_event(
             &line("sessionStart", 2, "Welcome to EverQuest Legends!"),
             false,
         );
         m.on_event(
-            &line("unknown", 3, "Your strength spell did not take hold. (Blocked by harnessing of Spirit.)"),
+            &line(
+                "unknown",
+                3,
+                "Your strength spell did not take hold. (Blocked by harnessing of Spirit.)",
+            ),
             false,
         );
         let p = pairs(&m);
         assert_eq!(p.as_array().unwrap().len(), 1);
         assert_eq!(
-            (p[0]["spell"].clone(), p[0]["count"].clone(), p[0]["lastTs"].clone()),
+            (
+                p[0]["spell"].clone(),
+                p[0]["count"].clone(),
+                p[0]["lastTs"].clone()
+            ),
             (json!("Strength"), json!(2), json!(3))
         );
         assert_eq!(m.snapshot()["state"]["since"], json!(1));

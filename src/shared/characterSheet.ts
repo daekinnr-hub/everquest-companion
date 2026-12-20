@@ -81,8 +81,10 @@ import {
   type InventoryDump,
   type InventoryEntry
 } from './outputs/inventory'
-import { SOCKET_TYPE_OF_INDEX } from './planner/inventorySlots'
+import { AMPLIFICATION_SOCKET_INDEX, SOCKET_TYPE_OF_INDEX, amplificationOf } from './planner/inventorySlots'
 import { ownershipKey } from './planner/ownership'
+import type { GearStatKey, GearStats } from './planner/gear'
+import { wornRepeats, wornSource, wornStatsWords } from './planner/wornEffect'
 
 // ---- the grid ------------------------------------------------------------------------
 
@@ -134,11 +136,6 @@ export const SHEET_SLOTS: readonly SheetSlotDef[] = [
   { id: 'any2', token: 'Any Slot', nth: 1, label: 'Any Slot', column: 'bottom' }
 ]
 
-/** The cells of one column, in render order. */
-export function slotsInColumn(column: SheetColumn): SheetSlotDef[] {
-  return SHEET_SLOTS.filter((s) => s.column === column)
-}
-
 // ---- what is in a cell ---------------------------------------------------------------
 
 /** One worn item, as the dump states it. */
@@ -158,6 +155,9 @@ export interface SheetItem {
    *  printed as `Empty`; a socket the file printed no row for at all is simply absent here, and
    *  the surface reads its open/locked state off the item's ` +N` instead. */
   sockets: SheetSocket[]
+  /** the +11 Amplification slot (`AMPLIFICATION_SOCKET_INDEX`) as the dump states it: the exaltation's
+   *  base name, null for a stated `Empty`, absent when the file printed no row for it */
+  amplification?: string | null
 }
 
 /** One transferable socket of a worn item: which socket, and what the client says is in it. */
@@ -217,6 +217,11 @@ function socketsOf(entry: InventoryEntry): SheetSocket[] {
   return out.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))
 }
 
+/** An exaltation sitting in the Amplification slot of a +11 item, wherever that item is (a bag's 11th slot is not one). */
+function amplifies(entry: InventoryEntry, parent: InventoryEntry | undefined): boolean {
+  return entry.path[entry.path.length - 1] === AMPLIFICATION_SOCKET_INDEX && (parent?.parsedName.tier ?? 0) >= 11
+}
+
 /** One `(Exaltation)` row of the dump: which gem, and where the file says it sits. */
 export interface OwnedExaltation {
   /** the donor item's base name, ` (Exaltation)` already split off */
@@ -256,15 +261,18 @@ export function placeWords(entry: InventoryEntry): string {
 /**
  * Every exaltation copy the dump names, wherever it names one: worn sockets, bags, the bank, the
  * Storage > Exaltations stash (`Augmentation` rows of the `KeyRing` table), and any other section
- * that spells the ` (Exaltation)` suffix. Sections outside the Location table keep their section name as the `where`, because
+ * that spells the ` (Exaltation)` suffix, except one in a +11 item's Amplification slot (its own copy,
+ * fused there, adding what is not known yet: not a gem to plan, count or move). Sections outside the Location table keep their section name as the `where`, because
  * this fold reports the file rather than interpreting it. Computed main-side (the dump is in
  * hand there) and shipped on `CharacterSheet` for the cleanup advisor to join against the gear
  * index — the advisor itself lives renderer-side (`features/character/exaltationAudit.ts`).
  */
 export function ownedExaltations(dump: InventoryDump): OwnedExaltation[] {
   const out: OwnedExaltation[] = []
+  const amplifying = new Set<InventoryEntry>()
+  for (const host of walkEntries(dump.items)) for (const c of host.children) if (amplifies(c, host)) amplifying.add(c)
   for (const entry of walkEntries(dump.items)) {
-    if (entry.empty || !entry.parsedName.exaltation) continue
+    if (entry.empty || !entry.parsedName.exaltation || amplifying.has(entry)) continue
     const name = entry.parsedName.base
     const socketed = entry.section === PRIMARY_ITEM_SECTION && entry.place.kind === 'equip' && entry.path.length === 1
     out.push({ name, key: ownershipKey(name), where: placeWords(entry), socketed })
@@ -286,6 +294,8 @@ function sheetItem(entry: InventoryEntry): SheetItem {
     exaltations: exaltationsOf(entry),
     sockets: socketsOf(entry)
   }
+  const amplification = amplificationOf(entry)
+  if (amplification !== undefined) item.amplification = amplification
   if (parsed.tier !== undefined) item.tier = parsed.tier
   return item
 }
@@ -408,6 +418,35 @@ export interface GearTotals {
   counted: number
   /** worn items the committed DB knew nothing about; their stats are in NO total above */
   unknown: number
+  /**
+   * THE WORN EFFECTS (owner, 2026-12-14: worn-effect stats count): one row per worn item whose worn
+   * effect (its Worn socket's exaltation, else its own) adds a stat or is not known. Their stats are IN
+   * the totals above, once per effect (`planner/wornEffect.ts` rule 3).
+   */
+  worn: WornEffectRow[]
+}
+
+/** One worn item's worn effect, as the gear panel lists it. */
+export interface WornEffectRow {
+  /** the worn item's name */
+  item: string
+  /** the effect's name */
+  name: string
+  /** "+12 AC, +10 ATK"; empty when not known */
+  text: string
+  /** counted: in the totals; repeat: another item gives the same effect, counted there; unknown: the spell list lacks it */
+  state: 'counted' | 'repeat' | 'unknown'
+  /** the effect came from an exaltation in the Worn socket (its name) */
+  exaltation?: string
+}
+
+/** A worn item's worn effect, read main-side: its Worn socket's exaltation, else its own (`wornEffect.wornInSocket`). */
+export interface SheetWornEffect {
+  name: string
+  /** what it adds beyond the item's own block; absent = the spell list lacks it (counts nothing) */
+  stats?: GearStats
+  /** the exaltation in the Worn socket that gives it */
+  exaltation?: string
 }
 
 /**
@@ -473,6 +512,14 @@ export interface WornItemBlock {
   tier?: number | undefined
   /** the committed DB's stat block; `undefined` is an item the DB had nothing for */
   block?: ItemStatBlock | undefined
+  /** its +11 Amplification slot holds an exaltation (`SheetItem.amplification` a name): it reads amplified */
+  amplified?: boolean
+  /** worn in the Ammo slot: it gives no stats there (owner, 2026-12-13), so the sum leaves it out */
+  ammo?: boolean
+  /** the item's name, for the worn-effect list */
+  item?: string
+  /** its worn effect in force (`SheetWornEffect`); absent when it has none */
+  wornEffect?: SheetWornEffect
 }
 
 /**
@@ -482,7 +529,7 @@ export interface WornItemBlock {
  * base state, which `scaleStatBlock` answers with an equal block (a copy, never a rewrite).
  */
 export function wornBlock(worn: WornItemBlock): ItemStatBlock | undefined {
-  return worn.block ? scaleStatBlock(worn.block, upgradeStateForTier(worn.tier)) : undefined
+  return worn.block ? scaleStatBlock(worn.block, upgradeStateForTier(worn.tier, worn.amplified === true)) : undefined
 }
 
 /**
@@ -499,6 +546,7 @@ export function sumGear(worn: readonly WornItemBlock[]): GearTotals {
   let unknown = 0
 
   for (const item of worn) {
+    if (item.ammo === true) continue
     const block = wornBlock(item)
     if (!block) {
       unknown += 1
@@ -510,12 +558,61 @@ export function sumGear(worn: readonly WornItemBlock[]): GearTotals {
     foldStats(block.saves, saves, unsummed)
   }
 
+  const effects = foldWorn(worn, { stats, saves, unsummed })
+  ac += effects.ac
+
   return {
     ac,
     stats: ordered(stats),
     saves: [...saves.values()].sort((a, b) => a.label.localeCompare(b.label)),
     unsummed: [...unsummed.values()].sort((a, b) => a.label.localeCompare(b.label)),
     counted,
-    unknown
+    unknown,
+    worn: effects.rows
   }
+}
+
+/** A gear stat key as the item pages spell it, so a worn effect's stat folds into the same row as the items'. */
+function blockKey(key: GearStatKey): string {
+  const spelled: Partial<Record<GearStatKey, string>> = { MP: 'MANA', HP_REGEN: 'HP REGEN', MANA_REGEN: 'MANA REGEN', END_REGEN: 'END REGEN' }
+  return spelled[key] ?? key.replace('_', ' ')
+}
+
+/**
+ * The worn effects folded into the totals, once per effect (the highest rank of a family counts; Ammo gives
+ * nothing), and the list the panel draws. AC adds to `ac`; haste is a percent, stated beside the items' own.
+ */
+function foldWorn(
+  worn: readonly WornItemBlock[],
+  into: { stats: Map<string, GearStat>; saves: Map<string, GearStat>; unsummed: Map<string, GearUnsummed> }
+): { ac: number; rows: WornEffectRow[] } {
+  const live = worn.map((w) => (w.ammo === true || w.block === undefined ? undefined : w.wornEffect))
+  const repeats = wornRepeats(live.map((e) => wornSource(e)))
+  let ac = 0
+  const rows: WornEffectRow[] = []
+  live.forEach((e, i) => {
+    if (e === undefined) return
+    const base = { item: worn[i].item ?? '', name: e.name, ...(e.exaltation === undefined ? {} : { exaltation: e.exaltation }) }
+    if (e.stats === undefined) {
+      rows.push({ ...base, text: '', state: 'unknown' })
+      return
+    }
+    const text = wornStatsWords(e.stats)
+    if (text === '') return
+    if (repeats.has(i)) {
+      rows.push({ ...base, text, state: 'repeat' })
+      return
+    }
+    rows.push({ ...base, text, state: 'counted' })
+    const items: ItemStat[] = []
+    const saves: ItemStat[] = []
+    for (const [k, v] of Object.entries(e.stats) as [GearStatKey, number][]) {
+      if (k === 'AC') ac += v
+      else if (k === 'HASTE') items.push({ key: 'HASTE', value: `${String(v)}%` })
+      else (k.startsWith('SV_') ? saves : items).push({ key: blockKey(k), value: v >= 0 ? `+${String(v)}` : String(v) })
+    }
+    foldStats(items, into.stats, into.unsummed)
+    foldStats(saves, into.saves, into.unsummed)
+  })
+  return { ac, rows }
 }

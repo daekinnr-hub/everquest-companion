@@ -27,7 +27,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GearRow } from '../src/shared/planner/gear'
-import { gearBisValue, gearEffectiveDamage, gearRatio } from '../src/shared/planner/gearScale'
+import { gearBisValue, gearEffectiveDamage, gearEffectiveRatio, gearRatio } from '../src/shared/planner/gearScale'
 import { roleValue } from '../src/shared/planner/roleWeights'
 import type { ItemUpgradeState } from '../src/shared/itemUpgrade'
 import { scaleAll, sortGearRows, sortValue } from '../src/renderer/src/features/gear/gearFilter'
@@ -64,11 +64,13 @@ test('EFF DMG is the dps focus, the weapon output enters ONCE as the ratio, and 
   // The weapon's only input is its ratio, so the score IS the weighted ratio — proving raw DMG is
   // not summed beside it. The weight is read back off `roleValue` with a unit ratio rather than
   // restated, so a retune moves both sides of this equality together.
-  const ratio = gearRatio(WEAPON.stats)
-  assert.ok(ratio !== undefined)
+  // The ratio is the main-hand one: the wiki's damage bonus for a 1H at the reference level 50
+  // rides in it (2026-12-12, `gearEffectiveRatio`), so it is read back off the same function.
+  const ratio = gearEffectiveRatio(WEAPON.stats, '1h')
+  assert.ok(ratio !== undefined && ratio > (gearRatio(WEAPON.stats) ?? 0))
   const ratioWeight = roleValue({ DMG: 1, DELAY: 1 }, 'dps')
   assert.equal(sortValue(WEAPON, 'EFF_DMG'), Math.round(ratio * ratioWeight * 1000) / 1000)
-  assert.equal(gearEffectiveDamage(WEAPON.stats), roleValue(WEAPON.stats, 'dps'), 'the shim IS the role model')
+  assert.equal(gearEffectiveDamage(WEAPON.stats, {}, WEAPON.skill), roleValue(WEAPON.stats, 'dps', { skill: WEAPON.skill }), 'the shim IS the role model')
 
   // A stat-only item still scores — offense stats contribute without any weapon block.
   const strOnly = gearEffectiveDamage({ STR: 10 })

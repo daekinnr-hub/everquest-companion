@@ -206,6 +206,42 @@ pub struct SpellRow {
     /// ever uses it in.
     pub msg_cast_on_other_suffix: Option<String>,
     pub msg_wears_off: Option<String>,
+    /// Where the catalog's target lands it, for the Buffs overlay's missing-buff reminder.
+    pub target: TargetFacts,
+}
+
+/// Where the catalog's target type lands a spell, as the missing-buff reminder reads it. Flattened
+/// into the buffs snapshot's `BuffStat`, each sent only when true.
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetFacts {
+    /// The catalog's `Pet` / `Summoned Pet` target: the game lands it on your pet and nothing else
+    /// (Burnout). The reminder looks for it on the pet, never on you.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pet_only: bool,
+    /// A group or area target ([`lands_on_group`]): one cast covers you, so the reminder judges it
+    /// on you and never remembers where it was cast (owner, 2026-12-17).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lands_on_group: bool,
+}
+
+impl TargetFacts {
+    fn of(target_type: Option<&str>) -> Self {
+        let t = target_type.unwrap_or("").trim();
+        TargetFacts {
+            pet_only: t.eq_ignore_ascii_case("pet") || t.eq_ignore_ascii_case("summoned pet"),
+            lands_on_group: lands_on_group(t),
+        }
+    }
+}
+
+/// A target type that covers more than one: a group (`Group`, `Group v1`, `Group v2`, `Party`) or an
+/// area (`PB AE`, `Targeted AE`, `AE Bard`, `PBAOE`). `Group Member` and `Target Group Member or
+/// Self` are one target.
+pub fn lands_on_group(target_type: &str) -> bool {
+    let t = target_type.trim().to_ascii_lowercase();
+    matches!(t.as_str(), "group" | "group v1" | "group v2" | "party")
+        || t.split_whitespace().any(|w| w == "ae" || w == "pbaoe")
 }
 
 /// The projected catalog. An empty one is exactly the TS's absent `db?`: every read answers
@@ -265,6 +301,7 @@ impl SpellFacts {
                         .as_deref()
                         .and_then(cast_on_other_suffix),
                     msg_wears_off: s.msg_wears_off.clone(),
+                    target: TargetFacts::of(s.target_type.as_deref()),
                 },
             );
         }

@@ -20,6 +20,11 @@
 // for: every character in the Logs folder and the group roster's members. Each event carries the wiki
 // page our committed data names for its zone, NPC and item when it names one for certain (titles.ts),
 // and the stamp of that data (`catalogVersion`).
+//
+// THE CHARACTER NAME (owner, 2026-12-17): sent only while the player's credit switch is on
+// (`setDropObsCreditName`, off by default), as `characterName` on each event of a batch built then
+// (drain.ts, THE CHARACTER NAME). The name is the one the events were read for (the attached log's
+// character, `readEvents`), so a batch never carries another character's name.
 
 import { app, safeStorage } from 'electron'
 import { join } from 'node:path'
@@ -53,7 +58,7 @@ import { KILL_ID_PREFIX, LIMITS, type ObsEvent, type LootRowIn } from './events'
 import { createEventCache } from './eventCache'
 import { killedMobKeys, killRows } from './killRows'
 import { createTitleResolver, type TitleResolver } from './titles'
-import { loadStateAndMark, saveState, saveStep, type DiskMark, type ObsState } from './state'
+import { forgetSignInFields, loadStateAndMark, saveSignInErased, saveState, saveStep, signOutFields, type DiskMark, type ObsState } from './state'
 
 /** Sessions that stopped on an assertion start fresh at the next launch: a lapsed session, not a fault. */
 const LAUNCH_CLEARS = new Set(['assertuserfailed', 'assertnameduserfailed'])
@@ -68,6 +73,8 @@ let loop: DrainLoop | null = null
 let running = false
 /** Manual mode: a Send press is working through what was waiting. */
 let pushing = false
+/** Bumped by Sign out, Delete and Save: a sign-in that was under way when one came is dropped. */
+let signInGen = 0
 
 function st(): ObsState {
   if (state === null) {
@@ -103,12 +110,17 @@ function saveDrainStep(): void {
 
 async function credentials(): Promise<{ username: string; password: string } | null> {
   const s = st()
-  if (s.username === '' || s.passwordEnc === '' || !(await safeStorage.isAsyncEncryptionAvailable())) return null
+  const enc = s.passwordEnc
+  if (s.username === '' || enc === '' || !(await safeStorage.isAsyncEncryptionAvailable())) return null
   try {
-    const out = await safeStorage.decryptStringAsync(Buffer.from(s.passwordEnc, 'base64'))
+    const out = await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'))
+    // Deleted or changed while it was decrypting: never write the old one back.
+    if (s.passwordEnc !== enc) return null
     // The OS rotated its key: store the password under the new one.
     if (out.shouldReEncrypt) {
-      s.passwordEnc = (await safeStorage.encryptStringAsync(out.result)).toString('base64')
+      const again = (await safeStorage.encryptStringAsync(out.result)).toString('base64')
+      if (s.passwordEnc !== enc) return null
+      s.passwordEnc = again
       save()
     }
     return { username: s.username, password: out.result }
@@ -161,17 +173,23 @@ async function readKills(): Promise<ReturnType<typeof killRows>> {
  *  the owner's history held main about 1.2 s, once per batch (2026-12-05). */
 const eventCache = createEventCache()
 
+/** The events a read found, and the character they are (the name the credit switch would send). */
+interface EventsRead {
+  events: ObsEvent[]
+  character: string
+}
+
 /** Every sendable event in the loot and kills the engine serves, newest first; null when the loot
  *  cannot be read (kills that cannot be read are simply none this time). */
-async function readEvents(): Promise<ObsEvent[] | null> {
+async function readEvents(): Promise<EventsRead | null> {
   const ch = getActiveCharacter()
   if (ch === null) return null
   const snap = await serveModuleSnapshot(LOOT_MODULE)
   if (snap === null || !Array.isArray(snap.state)) return null
   const rows = (snap.state as unknown[]).filter(isRow)
   const kills = await readKills()
-  const ctx = { server: ch.server, character: ch.name, players: await playerNames(), now: Date.now(), titles: titleResolver(), catalogVersion: catalogVersion() }
-  return eventCache.events(rows, ctx, kills)
+  const ctx = { server: ch.server, character: ch.name, names: ch.aliases ?? [], players: await playerNames(), now: Date.now(), titles: titleResolver(), catalogVersion: catalogVersion() }
+  return { events: await eventCache.events(rows, ctx, kills), character: ch.name }
 }
 
 /** The modules a new event can come from without its cursor moving nothing else would (drain.ts
@@ -192,15 +210,15 @@ function readKey(): string {
  * too. Read again every IDLE_RECHECK_MS regardless, for drain.ts `IdleMark`'s reasons (a cursor
  * missed while the engine restarts, a credited kill a beat after its cursor, the history switch).
  */
-let eventsMemo: { at: number; key: string; events: ObsEvent[] } | null = null
+let eventsMemo: { at: number; key: string; read: EventsRead } | null = null
 
-async function currentEvents(): Promise<ObsEvent[] | null> {
+async function currentEvents(): Promise<EventsRead | null> {
   // Taken BEFORE the read: a cursor that moves during it makes the next key differ, never hides.
   const key = readKey()
-  if (eventsMemo !== null && eventsMemo.key === key && Date.now() - eventsMemo.at < IDLE_RECHECK_MS) return eventsMemo.events
-  const events = await readEvents()
-  eventsMemo = events === null ? null : { at: Date.now(), key, events }
-  return events
+  if (eventsMemo !== null && eventsMemo.key === key && Date.now() - eventsMemo.at < IDLE_RECHECK_MS) return eventsMemo.read
+  const read = await readEvents()
+  eventsMemo = read === null ? null : { at: Date.now(), key, read }
+  return read
 }
 
 /** The newest refused reports, newest first, for the card's list. */
@@ -269,9 +287,12 @@ async function tick(): Promise<void> {
 /** One drain step: read the events (none while a batch is in flight), send, book. `key` is
  *  `idleKey` when the events are read, null when they are not. */
 async function step(s: ObsState, key: string | null): Promise<void> {
-  const events = s.inFlight === null ? await currentEvents() : []
+  const read = s.inFlight === null ? await currentEvents() : { events: [], character: '' }
+  const events = read === null ? null : read.events
   const nothingReady = key !== null && events !== null && readyEvents(s, events).length === 0
-  const deps: DrainDeps = { state: s, save: saveDrainStep, client, events: () => events, credentials, clientVersion: clientVersion(), now: Date.now, cache }
+  // The switch is read when the batch is built (drain.ts), for the character these events are.
+  const creditName = (): string | null => (s.creditName && read !== null && read.character !== '' ? read.character : null)
+  const deps: DrainDeps = { state: s, save: saveDrainStep, client, events: () => events, credentials, clientVersion: clientVersion(), now: Date.now, cache, creditName }
   const before = { delivered: s.delivered.length, kept: Object.keys(s.kept).length }
   const outcome = await drainOnce(deps)
   idleMark = nothingReady && outcome === 'idle' ? { key, at: Date.now() } : null
@@ -316,7 +337,7 @@ function counts(s: ObsState, events: ObsEvent[] | null): Pick<DropObsStatus, 're
 
 export async function dropObsStatus(): Promise<DropObsStatus> {
   const s = st()
-  const events = await currentEvents()
+  const events = (await currentEvents())?.events ?? null
   const counted = counts(s, events)
   return {
     mode: modeOf(s),
@@ -333,7 +354,9 @@ export async function dropObsStatus(): Promise<DropObsStatus> {
     lastSuccessAt: s.lastSuccessAt,
     msLeft: msLeft(s, counted.ready),
     signedInAs: s.signedInAs,
-    keptItems: keptItems(s)
+    keptItems: keptItems(s),
+    creditName: s.creditName,
+    creditAs: getActiveCharacter()?.name ?? ''
   }
 }
 
@@ -371,6 +394,7 @@ export async function saveDropObsAccount(username: string, password: string): Pr
   if (password === '' && s.passwordEnc === '') return reply(false, 'Enter the Bot password.')
   // A changed sign-in has not worked yet: the card asks again before it shows a name.
   if (name !== s.username || password !== '') s.signedInAs = ''
+  signInGen += 1
   s.username = name
   if (password !== '') s.passwordEnc = (await safeStorage.encryptStringAsync(password)).toString('base64')
   s.stopped = null
@@ -409,6 +433,15 @@ export async function setDropObsMode(mode: DropObsMode): Promise<DropObsReply> {
   return reply(true, MODE_SAID[mode])
 }
 
+/** The credit switch (owner, 2026-12-17): the character's name goes with each batch built while it is
+ *  on; off, a batch in flight loses its name before it goes again (drain.ts). Sends nothing itself. */
+export async function setDropObsCreditName(on: boolean): Promise<DropObsReply> {
+  const s = st()
+  s.creditName = on
+  save()
+  return reply(true, on ? 'Your character name goes with your reports from now on.' : 'Your character name is no longer sent.')
+}
+
 /** Manual mode's button: send everything waiting at the drain's pace (a batch every 30 s, drain.ts,
  *  PACING), then stop. */
 export async function sendDropObsNow(): Promise<DropObsReply> {
@@ -421,28 +454,46 @@ export async function sendDropObsNow(): Promise<DropObsReply> {
   return reply(true, 'Sending. It carries on while the app is open, then stops.')
 }
 
-/** Remove the saved sign-in and turn sending off. What the wiki already took stays booked, so
- *  signing in again never sends it twice. */
-export async function forgetDropObsAccount(): Promise<DropObsReply> {
+/** Sign out (owner, 2026-12-07): the loot sender's wiki session ends and sending turns off, so the
+ *  drain does not sign straight back in; the saved user name and password stay, so Sign in needs no
+ *  retyping. The Publish session is ended beside it (ipc/dropObs.ts). */
+export async function signOutDropObs(): Promise<DropObsReply> {
   const s = st()
-  s.enabled = false
-  s.manual = false
+  signInGen += 1
+  signOutFields(s)
   pushing = false
-  s.username = ''
-  s.passwordEnc = ''
-  s.signedInAs = ''
-  s.stopped = null
-  s.lastError = null
-  s.failures = 0
-  s.nextAttemptAt = 0
   client.forget()
   cache.status = null
   save()
-  return reply(true, 'Sign-in removed. Nothing is sent.')
+  return reply(true, 'Signed out. Sending is off. Your Bot password is still saved, so signing in again needs no retyping.')
+}
+
+/** Delete stored credentials (owner, 2026-12-07): the user name, the encrypted password and the
+ *  account name removed from every file this module writes (state.ts `saveSignInErased` checks the
+ *  files after), sending off. What the wiki already took stays booked, so signing in again never
+ *  sends it twice. The Publish session is ended beside it (ipc/dropObs.ts). */
+export async function forgetDropObsAccount(): Promise<DropObsReply> {
+  const s = st()
+  signInGen += 1
+  forgetSignInFields(s)
+  pushing = false
+  client.forget()
+  cache.status = null
+  if (file !== null) {
+    try {
+      onDisk = saveSignInErased(file, s)
+    } catch (err) {
+      // The message names a file, never a value.
+      logWarn('[drop observations] could not delete the saved sign-in:', err instanceof Error ? err.message : String(err))
+      return reply(false, `The sign-in is gone from the app, but its file could not be cleaned (${err instanceof Error ? err.message : 'write failed'}). Close the app and delete wiki-observations.json from the app's data folder.`)
+    }
+  }
+  return reply(true, 'Stored credentials deleted. No Bot user name or password is kept on this computer. Nothing is sent.')
 }
 
 /** Sign in and ask the wiki's status: the account name and whether the drop database takes reports. */
 export async function testDropObs(): Promise<DropObsReply> {
+  const gen = signInGen
   const creds = await credentials()
   if (creds === null) return reply(false, 'Save the Bot password first.')
   const s = st()
@@ -450,6 +501,10 @@ export async function testDropObs(): Promise<DropObsReply> {
     client.forget()
     const account = await client.signIn(creds.username, creds.password)
     const status = await client.status()
+    if (gen !== signInGen) {
+      client.forget()
+      return await reply(false, 'The saved sign-in changed while signing in. Sign in again if you still want to.')
+    }
     cache.status = status.enabled && status.available ? status : null
     cache.at = Date.now()
     s.stopped = null

@@ -29,6 +29,7 @@
 
 import type { Page } from 'playwright-core'
 import { check, countOf, note, settle } from './appHarness.mjs'
+import { eraChip, setEraRow } from './eraFilterSteps.mjs'
 
 /**
  * HOW THIS SPEC ENTERS, since JOS-324 collapsed four nav rows into one.
@@ -42,7 +43,6 @@ export const NAV = '[data-testid="nav-gear"]'
 export const TAB = '[data-testid="tab-planner"]'
 export const VIEW = '[data-testid="planner-view"]'
 export const EFFECT_LIST = '[data-testid="planner-effect-list"]'
-export const ERA_TOGGLE = '[data-testid="planner-era-toggle"]'
 /**
  * The wish control on a donor row. Since JOS-326 it writes a WISH, not a socket; since JOS-343 it
  * TOGGLES, which is why this selector had to grow a second exclusion.
@@ -178,10 +178,10 @@ async function heightAfterToggle(page: Page, was: number): Promise<number> {
  * and switching it back must land on exactly the height it started at.
  */
 export async function stepEra(page: Page): Promise<void> {
-  if (!check('the effect browser offers the current-era filter', (await countOf(page, ERA_TOGGLE)) > 0)) return
+  if (!check('the effect browser offers the current-era filter', (await countOf(page, eraChip('planner'))) > 0)) return
   const filtered = await listHeight(page)
 
-  await page.click(ERA_TOGGLE, { timeout: 15_000 })
+  await setEraRow(page, 'planner', 'later', true)
   const unfiltered = await heightAfterToggle(page, filtered)
   check(
     'the era filter is ON by default and hides out-of-era donors (turning it off can only reveal more)',
@@ -190,7 +190,7 @@ export async function stepEra(page: Page): Promise<void> {
   )
 
   // Put it back: the rest of the run should see the default surface.
-  await page.click(ERA_TOGGLE, { timeout: 15_000 })
+  await setEraRow(page, 'planner', 'later', false)
   const again = await heightAfterToggle(page, unfiltered)
   check('…and switching it back on restores exactly the filtered list', again === filtered, `${String(again)}px`)
 }

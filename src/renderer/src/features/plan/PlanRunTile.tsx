@@ -223,7 +223,7 @@ function TargetRow({
       data-testid="plan-target"
       data-item-key={target.key}
       data-wished={target.wished ? 'true' : undefined}
-      title={`${target.name} - ${witnessText(target)}`}
+      title={`${target.name} - ${witnessText(target)}${target.estimate === undefined ? '' : ` - ${target.estimate}`}`}
       sx={{ minWidth: 0, py: 0.25, pl: 1 }}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'nowrap', minWidth: 0 }}>
@@ -257,6 +257,7 @@ function TargetRow({
             name={target.name}
             wished={target.wished}
             testId="plan-target-wish"
+            iconOnly
             onToggle={() => {
               onToggleWish(target)
             }}

@@ -259,11 +259,6 @@ export function draftsAsSets(sets: readonly SpellSetDraft[]): SavedSpellSet[] {
   return sets.map((s, i) => ({ slot: s.slot ?? SPELL_SET_SLOTS + i + 1, name: s.name, gems: s.gems }))
 }
 
-/** For each likeness pair named by set name, the key of the second set (the one "Delete" offers). */
-export function draftKeyByName(sets: readonly SpellSetDraft[], name: string): string | null {
-  return sets.find((s) => s.name === name)?.key ?? null
-}
-
 /** Why a send or a restore did not happen. Each has its own sentence (`writeResultText`). */
 export type SpellSetWriteRefusal =
   | 'no-folder'

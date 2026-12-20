@@ -170,19 +170,19 @@ test('THE MAPS ARE EMITTED, AND THE MAPS DO NOT SHIP — both halves, read off t
     /'!\*\*\/\*\.\{o,obj,map,ts,tsx\}'/,
     'electron-builder must keep excluding *.map — it is what keeps the maps out of the installer'
   )
-  // …and CI keeps them, privately, keyed by version. A release asset would publish them.
-  const ci = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8')
-  assert.equal(
-    (ci.match(/name: sourcemaps-/g) ?? []).length,
-    2,
-    'both jobs upload a sourcemap artifact'
-  )
-  assert.match(ci, /name: sourcemaps-\$\{\{ github\.ref_name \}\}/, 'the release one is keyed by TAG')
-  assert.equal(
-    /gh release upload[^\n]*\.map/.test(ci),
-    false,
-    'sourcemaps must never become a public release asset'
-  )
+  // …and the release never publishes them. community-release.yml publishes only through
+  // scripts/community/publish-release.sh, whose `gh release create` names the assets one by one.
+  // (`.blockmap` is not `.map`: the pattern needs the dot right before `map`.)
+  const ci = readFileSync(join(ROOT, '.github', 'workflows', 'community-release.yml'), 'utf8')
+  assert.equal(/gh release (create|upload)/.test(ci), false, 'the workflow publishes only through publish-release.sh')
+  assert.match(ci, /run: bash scripts\/community\/publish-release\.sh --publish/)
+  assert.equal(/\.map\b/.test(ci), false, 'sourcemaps must never become a public release asset')
+  const publish = readFileSync(join(ROOT, 'scripts', 'community', 'publish-release.sh'), 'utf8').replace(/\r\n/g, '\n')
+  const uploads = publish.match(/gh release (create|upload)(?:[^\n]*\\\n)*[^\n]*/g) ?? []
+  assert.ok(uploads.length > 0, 'publish-release.sh creates the release')
+  for (const command of uploads) {
+    assert.equal(/\.map\b/.test(command), false, `sourcemaps must never become a public release asset: ${command}`)
+  }
 })
 
 test('ROUND TRIP: every emitted bundle has a map beside it', (t) => {

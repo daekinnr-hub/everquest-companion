@@ -1,0 +1,25 @@
+{
+  "picks": [
+    {
+      "faction": "Brood of Kotiz",
+      "line": "The easiest way to gain faction with them is to slay the Outcast Iksar of The Forsaken faction.",
+      "links": [
+        "The Forsaken"
+      ]
+    },
+    {
+      "faction": "Karana Residents",
+      "line": "In Everquest legends, the fastest way to max this faction is to complete the quest Blackburrow Stout Shipment.",
+      "links": [
+        "Blackburrow Stout Shipment"
+      ]
+    },
+    {
+      "faction": "The Dead",
+      "line": "The fastest way to raise this is to do the quest: Messages For Neriak the notes are not lore and you get +10 the dead for each note.",
+      "links": [
+        "Messages For Neriak"
+      ]
+    }
+  ]
+}

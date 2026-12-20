@@ -54,8 +54,11 @@ them (the reasons are in `plans/BASICALLY_DONE/2026-11-19-own-project.md`, Part 
 
 ## Why the tag is `community-<version>`
 
-A GitHub Release always creates a tag. `.github/workflows/build.yml` runs its `release` job on
-any `v*` tag. That job is the original repo's release path: it expects the original app's file
+A GitHub Release always creates a tag. Only `community-*` tags start a release on `main_community`.
+The original's `.github/workflows/build.yml` ran its `release` job on any `v*` tag; it was removed
+from `main_community` on 2026-12-15, but a tag starts the workflows of the commit it points at, so
+a `v*` tag on an older commit (or on `main`) would still run it. That job is the original repo's
+release path: it expects the original app's file
 names (`latest.yml`, `everquest-companion-Setup-<version>.exe`), which this repo's
 `electron-builder.yml` never produces, so a `v0.1.N` tag here would publish nothing: the
 job fails, at the latest when it looks for those files after the build. `community-0.1.N`
@@ -64,73 +67,74 @@ below).
 
 ## Procedure
 
+**The steps are the `community-release` skill's** (`.claude/skills/community-release/SKILL.md`),
+and its numbers are the ones to cite: section 0 the gates before anything, 1.1 to 1.7 before the
+tag, 2 the tag, 3 watching the run, 4 trying and promoting, 5 failures, 6 after. This file does not
+repeat them; it keeps the reasons, what the workflow does, and the numbered outline below, whose
+numbers older notes and scripts still cite ("RELEASING.md step 1"). Two scripts do the mechanical
+part, each with `--dry-run`: `scripts/community/release-bump.sh` (skill steps 1.4 to 1.6, and
+`--draft-notes`) and `scripts/community/release-tag.sh` (skill steps 1.7 to 3).
+
 **Two gates come first** (owner, 2026-10-22: "i never told you to release something, we should
 ALWAYS do a delta scrape before a release"): a release is cut only on the owner's explicit word to
-release, and only after a delta scrape has brought the data up to today's wiki. test.31 went out
-without either. Say "GitHub release" for this and "local build" for anything that stays on the
-owner's PC; ask "Publish GitHub release 0.1.N now?" and wait (owner: "be specific about releases
-going forward ... say github release").
+release, and only after a delta scrape has brought the data up to today's wiki (why: see
+[history](history/RELEASING.md#procedure-two-gates-test31-2026-10-22)). The owner's own request to release IS that word: the chain runs through the tag and
+the watched run without a confirming question, and he is never asked "release now?" unprompted; the
+agent waits for him to say it (skill step 0.1, with the 2026-10-24 ruling behind it).
 
 **The GitHub pack compare AND the delta, every release** (owner, 2026-10-25: "wiki github pack
-from eoz and delta scrape should always run before a release"; "should run when i ask"): first
-`npx tsx scripts/eoz-compare.mts`, then the delta with `--titles-from-compare` (DATA_REFRESH.md;
-it also reads the wiki pages the compare found our scrape never listed; the first run after
-2026-10-29 adds `--all-pages`), both on every release, then
-the compare once more over the refreshed data with `--release`, which exits 1 while anything is
-behind. No age of the pack
-stands in for the delta (the 2026-10-23 five-hour rule is withdrawn). The same pair runs whenever
-the owner asks for a delta or a data refresh, with no condition attached.
+from eoz and delta scrape should always run before a release"; "should run when i ask"): the
+compare, the delta with `--titles-from-compare`, then the compare once more with `--release`, which
+exits 1 while anything is behind (`wiki-delta.sh` does all three; DATA_REFRESH.md). No age of the
+pack stands in for the delta. The same pair runs
+whenever the owner asks for a delta or a data refresh, with no condition attached. At release prep
+a delta that is hours old runs again (owner, 2026-12-09; skill step 0.2): "once a day" never ships
+hours-stale wiki data.
 
 **The two tradeskill guides, every release, after the delta** (owner, 2026-11-20: "as part of the
 delta refresh we do from the wiki every time we release can we do a fresh pull from the google
 sheets"): `npx tsx scripts/community/guides-pull.mts` in a work tree off `main_community`, once the
-delta has merged (DATA_REFRESH.md, "The two tradeskill guides").
+delta has merged (DATA_REFRESH.md, "The two tradeskill guides"; its three outcomes are in the
+`wiki-delta` skill, "After").
 
-- "Byte for byte the last good copy": nothing to commit.
-- "Written": read the diff, commit `scripts/sources/cache/guides` and
-  `src/main/data/tradeskillGuides.json`, merge before the version bump.
-- "REFUSED" (exit 1): nothing was written; the release ships the last good copy. A `[change]`
-  refusal (a tab gone or new, over 10% of a tab's rows lost, over 30% changed) is taken with
-  `--accept` once the owner has read the diff. A `[response]`, `[content]` or `[layout]` refusal is
-  never taken by a flag: report it to the owner.
+**Why the gate starts before the bump** (owner, 2026-12-14: "how come it takes us 2-4 hours to get a
+release out"; 2026-12-15: "as long as it doesn't miss something"): `release-gate.sh` runs every lane
+at once (the e2e wall, 8 to 10 minutes), on the final trunk
+while the notes are written; the bump then changes only the version, the notes and docs, which
+`release-carry.mts` proves from the changed lines, so the gate's green result carries to the bumped
+tree and only typecheck, lint, the unit suite and the version specs run again (about 2 minutes).
+Anything merged after the bump is code the carry cannot vouch for, so the full gate runs again
+(0.1.76: 602 s): the bump waits for the final trunk (skill step 1.4). Since 2026-12-15 the delta,
+its quest review, the guides and the developer's route can ride one branch gated once on its tip
+(`delta-gate.sh --final`): merged `--no-ff` into a trunk that has not moved, the merge has the
+tip's tree and the trunk's gate is that green stamp (agent/DATA_REFRESH.md, "One release-prep
+branch"; skill step 0.2).
 
 Since 2026-10-08 a release is built and published by GitHub Actions
-(`.github/workflows/community-release.yml`) when a `community-<version>` tag is pushed, as the
-creator's releases are by `build.yml` on a `v*` tag. Nothing is built on the owner's machine. The
-step-by-step checklist is the `community-release` skill (`.claude/skills/community-release/SKILL.md`).
+(`.github/workflows/community-release.yml`) when a `community-<version>` tag is pushed (the
+creator's were by `build.yml` on a `v*` tag; removed from the fork 2026-12-15). Nothing is built
+on the owner's machine.
 
 **Pushing branches never releases anything** (owner, 2026-10-08: branches go up between
-releases without starting a version). Only the `community-*` tag starts `community-release.yml`;
-`build.yml` builds on a push to `main` (a CI check that publishes nothing) and releases only on a
-`v*` tag, which the fork never pushes. Pushing `main_community` starts no workflow at all, so it is
-pushed whenever the work is done and tested, and a release is only ever the deliberate tag in
-step 4.
+releases without starting a version). Only the `community-*` tag starts `community-release.yml`.
+The original's `build.yml` (on a push to `main` and on `v*` tags, neither of which the fork pushes)
+was removed on 2026-12-15. Pushing `main_community` starts no workflow at all, so it is
+pushed whenever the work is done and tested, and a release is only ever the deliberate tag (step 4
+below, skill section 2).
 
-1. **Prepare** as for any tester build: read the previous build's notes commit (`Community build
-   0.1.N:`, or `Test build 0.1.0-test.N:` before 0.1.55), check no finished work branch is left
-   unmerged, bump `package.json` to the next plain `0.1.N` and write the notes as a commit titled
-   `Community build 0.1.N: <one line>` on a work branch off `main_community`, with a `NEW IN 0.1.N`
-   section (they become the release notes, so they are written for players,
-   and hold only what changed since the previous version plus the known issues: the cumulative
-   list, the release body's `WHAT THIS BUILD ADDS` section, lives once, on the test.20 release, and
-   every later release links to it). Then regenerate the in-app What's new list on the same branch,
-   `node scripts/community/community-release-notes.mjs`, and commit
-   `src/shared/communityReleaseNotes.ts` (the unit suite fails without it). Merge the branch into
-   `main_community`, and run the full suite there (RULES.md rule 11; `agent/WORKFLOW.md`, Gate):
-   typecheck, lint, `bash scripts/community/known-reds.sh` (the unit suite with only the known reds
-   allowed; the list is empty since 2026-11-27, so the suite must be green; about 1.5 to 2
-   minutes), `cargo test --workspace` when an engine input changed since the last release
-   (`bash scripts/community/engine-changed.sh community-<previous>` prints yes), and
-   the e2e suite, `npm run test:e2e` (about 10 minutes; its one known red is in BRANCHES.md).
-2. **The owner says to release.** A release is public the moment it exists and may be mirrored or
-   indexed, so this is always the owner's word. Once promoted (step 7) it reaches every install from
-   test.20 on within hours.
-3. **Push** `main_community` to `origin`.
-4. **Tag and push the tag:** `git tag community-<version> main_community` and
-   `git push origin community-<version>`.
-5. **The workflow** checks the tag names the `package.json` version; runs typecheck, lint and the
-   unit suite (only the known reds in `scripts/community/known-reds.txt` may fail, by name; none
-   are listed since 2026-11-27); builds
+The outline, each step pointing at the skill:
+
+1. **Prepare, gate, bump, carry:** skill steps 1.1 to 1.6 (the previous notes, unmerged work, the
+   gate started on the final trunk, the notes, `release-bump.sh`, the carry and `--rerun` after a
+   red). The notes commit `Community build 0.1.N: <one line>` is the release body players read, and
+   `src/shared/communityReleaseNotes.ts` (What's new) is generated from it.
+2. **The owner's word:** skill step 0.1.
+3. **Push** `main_community` to `origin`: skill step 1.7 (`release-tag.sh` does it first).
+4. **Tag and push the tag:** skill section 2 (`release-tag.sh`).
+5. **What the workflow does** (only here): it checks the tag names the `package.json` version; runs
+   typecheck, lint and the unit suite (`known-reds.sh`: only the known reds in
+   `scripts/community/known-reds.txt` may fail, by name, none are listed since 2026-11-27, and a
+   failing test runs again alone once, so a load flake does not stop the release); builds
    the engine and the installer on a clean Windows runner (signed, and every signature checked,
    once the six `AZURE_*` secrets exist; unsigned until then, "Code signing" below); then runs
    `scripts/community/publish-release.sh --publish`, which checks the installer, its `test.yml` and
@@ -139,18 +143,29 @@ step 4.
    version's notes commit, and that the tag has no release yet, then creates the release, **not
    marked Latest**, with the installer, `test.yml`, the blockmap, the previous release's blockmap
    (under the `-ce-` name the updater asks for, copied once from the `-test-` one for the first CE
-   release) and `SHA256SUMS.txt`.
-6. **Try it before anyone gets it.** The feed still serves the previous release:
-   `gh release view --repo kaltinril/everquest-companion` with no tag must print the previous tag.
-   On a test install (never the owner's own), point `resources\app-update.yml`'s `url` at
-   `https://github.com/kaltinril/everquest-companion/releases/download/community-<version>/` and
-   let the real updater take it.
-7. **Promote, on the owner's word:**
-   `gh release edit community-<version> --repo kaltinril/everquest-companion --latest`. This is the
-   step that reaches players, within hours, and it has no undo: `allowDowngrade` is off, so from
-   here a fault is fixed by the next version.
+   release) and `SHA256SUMS.txt`. Its last job runs `scripts/community/verify-release.sh --tag
+   community-<version>` (also runnable by hand on a staged release): it downloads the release as
+   GitHub serves it and stops unless it carries exactly those five assets, `SHA256SUMS.txt` matches
+   the installer, `test.yml`'s version, sha512 and size match the installer, and the release marked
+   Latest is still the previous one. Watching it: skill section 3.
+   The npm and cargo caches it restores are saved on `main_community` by
+   `.github/workflows/community-cache-seed.yml` (twice a week and by hand): a tag run cannot read a
+   cache another tag saved. Both restore by prefix (`npm-release-<os>-`, `cargo-release-<os>-`), so a
+   release bump's lockfile change still finds the newest seeded cache; npm ci and cargo fetch only
+   what changed. Run it by hand (`gh workflow run community-cache-seed.yml --repo
+   kaltinril/everquest-companion --ref main_community`) only after a big dependency or toolchain change.
+6. **Try it before anyone gets it** on a test install, never the owner's own, WHEN the release
+   changes the installer or update path (`electron-builder.yml`, `build/installer.nsh` or another
+   installer script, the updater code in `src/main`, the `electron` / `electron-builder` /
+   `electron-updater` versions): skill section 4 has the check. Otherwise the test install is skipped
+   and the release report says so; the CI job "Verify the published release" checks every file the
+   updater reads (`test.yml` sha512 and size against the installer, `SHA256SUMS.txt`, the five
+   assets). The feed still serves the previous release until step 7.
+7. **Promote, on the owner's word:** skill section 4. This is the step that reaches players, within
+   hours, and it has no undo: `allowDowngrade` is off, so from here a fault is fixed by the next
+   version. The owner is never asked to promote; his own words say when.
 8. **Share** <https://github.com/kaltinril/everquest-companion/releases/latest>, which follows the
-   release marked Latest.
+   release marked Latest: skill section 6.
 
 **Fallback, when Actions is unavailable:** `npm run dist` in this clone (never a junctioned
 worktree, RULES.md rule 16), then `scripts/community/publish-release.sh` as a dry run and again
@@ -165,8 +180,7 @@ unpromoted. Deleting a release is the owner's call.
 **Wanted since 2026-12-05** (owner: "i dont' care about putting it on the store, i just want it
 signed"), through Azure Artifact Signing, Basic tier, US$9.99 a month, under the owner's legal name
 as an individual. The research, prices and what players see are in
-[plans/2026-12-05-code-signing.md](plans/2026-12-05-code-signing.md). It was shelved from
-2026-10-07 for the cost.
+[plans/2026-12-05-code-signing.md](plans/2026-12-05-code-signing.md).
 
 **The pipeline is ready and switched by the secrets** (since 2026-12-05). Until the six
 secrets below exist, `community-release.yml` builds the same unsigned installer as before. Once they
@@ -277,12 +291,9 @@ the end of the month in progress). Files already signed stay valid (timestamped)
   is [MS-STORE.md](MS-STORE.md), parked: it signs only the Store's MSIX, never this installer, and the owner
   wants the installer signed (2026-12-05). Free signing services (SignPath Foundation) require an
   OSI licence, which the original code's FSL is not (until it converts in 2028).
-- **Auto-update: on since test.20**, without signing. What it took: the generic `publish` block
-  above, `publisherName` dropped from the TEST build (with it every unsigned update is rejected),
-  the `TEST_BUILD` early-out in `src/main/updater.ts` removed, and the publish script uploading
-  `test.yml` and the installer's `.blockmap` with every release, and the test package renamed
-  `everquest-companion-test` so it has its own install folder and updater cache (a one-click
-  install is named after the package; before test.20 both apps shared one folder). A release reaches
+- **Auto-update: on since test.20**, without signing. No `publisherName` in the build: with it
+  every unsigned update is rejected (how it was switched on:
+  [history](history/RELEASING.md#not-done-auto-update-what-it-took-test20)). A release reaches
   installs only once it is marked Latest (step 7), and an install older than test.20 never updates: those players
   download once by hand. Each release also carries the previous release's `.blockmap`, so an
   install one version behind downloads only what changed; one further behind gets the whole
@@ -301,6 +312,5 @@ the end of the month in progress). Files already signed stay valid (timestamped)
     never changed. An install seeded by an earlier build gets the imported sounds on its next
     launch, once.
 - **The front page** is the root `README.md` on `main_community`, the default branch since
-  2026-10-09. Until 2026-11-19 it was `.github/README.md`, shown by GitHub in place of the original
-  app's README at the root; that copy is removed and the root page is the project's own, so there
-  is one front page.
+  2026-10-09. It is the one front page: there is no `.github/README.md`
+  ([history](history/RELEASING.md#not-done-the-front-page-github-readme-2026-11-19)).

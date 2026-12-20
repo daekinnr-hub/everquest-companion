@@ -8,7 +8,7 @@
 //! and a schema edit that lands without regenerating turns the protocol-codegen staleness
 //! test red on this side and tests/protocolSchema.test.mts red on the other.
 //!
-//! schema-digest: sha256:3e0aeca0e64a762d2e4d28a2d364ab14c217ab346cb873e24030d79a79a307d7
+//! schema-digest: sha256:bcc80d5222c62ede418fc7ce11ce613414a1846fc525382858ceda0781512d66
 #![allow(missing_docs, clippy::all, clippy::pedantic)]
 
 ///One alert, EXACTLY AS THE STORE HOLDS IT — `src/shared/alertTypes.ts AlertDef`. The protocol states nothing about its shape, and that is the `ModuleState`/`Cells` argument at full strength rather than a shortcut. Two reasons, and the second is the load-bearing one. (1) The field set is the STORE's contract: a def carries an id, a name, an enabled flag, a trigger grammar and a sound reference that the engine's evaluator reads, plus volume, audio channel, speech phrase, banner colour, notes and the early-warning offset that belong entirely to the app — and an alert growing a field must not be a protocol change or turn a whole push into `badParams`. (2) A DEFINITION ROUND-TRIPS: the fold republishes the pushed list as the `alerts` module's own `defs`, which is what the app's alert list is drawn from, so a typed protocol shape that quietly dropped an unlisted field would REWRITE THE USER'S ALERTS as they passed through the engine. Typed-where-cheap is not cheap here. The engine reads what it needs with its own reader (`fold::modules::alerts_rules::Rule::compile`), exactly as the fold reads an event.
@@ -407,9 +407,11 @@ pub enum ClientMessage {
     KnowledgeMobRequest(KnowledgeMobRequest),
     KnowledgeSpellRequest(KnowledgeSpellRequest),
     KnowledgeSearchRequest(KnowledgeSearchRequest),
+    KnowledgeTradeRequest(KnowledgeTradeRequest),
     KnowledgeDefineRequest(KnowledgeDefineRequest),
     SessionMarkAddRequest(SessionMarkAddRequest),
     RespawnConfirmSightingRequest(RespawnConfirmSightingRequest),
+    RespawnHistoryRequest(RespawnHistoryRequest),
     ResistLevelsRequest(ResistLevelsRequest),
     ResistSpellRequest(ResistSpellRequest),
     SpellsSearchRequest(SpellsSearchRequest),
@@ -526,6 +528,11 @@ impl ::std::convert::From<KnowledgeSearchRequest> for ClientMessage {
         Self::KnowledgeSearchRequest(value)
     }
 }
+impl ::std::convert::From<KnowledgeTradeRequest> for ClientMessage {
+    fn from(value: KnowledgeTradeRequest) -> Self {
+        Self::KnowledgeTradeRequest(value)
+    }
+}
 impl ::std::convert::From<KnowledgeDefineRequest> for ClientMessage {
     fn from(value: KnowledgeDefineRequest) -> Self {
         Self::KnowledgeDefineRequest(value)
@@ -539,6 +546,11 @@ impl ::std::convert::From<SessionMarkAddRequest> for ClientMessage {
 impl ::std::convert::From<RespawnConfirmSightingRequest> for ClientMessage {
     fn from(value: RespawnConfirmSightingRequest) -> Self {
         Self::RespawnConfirmSightingRequest(value)
+    }
+}
+impl ::std::convert::From<RespawnHistoryRequest> for ClientMessage {
+    fn from(value: RespawnHistoryRequest) -> Self {
+        Self::RespawnHistoryRequest(value)
     }
 }
 impl ::std::convert::From<ResistLevelsRequest> for ClientMessage {
@@ -1019,6 +1031,12 @@ pub struct ConCardMessage {
     ///The level the con line stated. Every con line in the real log states one; absent when this one did not.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub level: ::std::option::Option<i64>,
+    ///The line ended ` (loot locked)`, the game's tail on a starred named mob's con (`*Deep scowls at you, ... (Lvl: 58) (loot locked)`). Absent rather than false when it did not, as `rare` is.
+    #[serde(
+        rename = "lootLocked",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub loot_locked: ::std::option::Option<bool>,
     ///The mob's display name as the log printed it, whitespace-collapsed and capped (`cappedName`) — a rendering guarantee, not taste: a 40 kB mob name cannot push a card off the screen.
     pub name: ::std::string::String,
     ///The ` - a rare creature - ` infix was on the line. Absent rather than false when it was not, which is the shape the app's payload has.
@@ -1888,7 +1906,7 @@ impl ::std::convert::TryFrom<::std::string::String> for HealthResultStatus {
 #[serde(deny_unknown_fields)]
 pub struct Hello {
     pub op: HelloOp,
-    ///The version the CLIENT was generated against. A mismatch is fatal by ruling: both sides log and the connection closes. Version skew is a build error, not a runtime state to recover from.
+    ///The version the CLIENT was generated against. A mismatch is fatal by ruling: both sides log and the connection closes. Version skew is a build error, not a runtime state to recover from. Bump `x-protocolVersion` on any change an older build cannot read, and adding a field to any request is such a change, because the engine denies unknown fields: an engine built before the field rejects every request that carries it (2026-12-08: `priorLogs` and `characterKey` on `session.attach`, unbumped, made an older source-built engine refuse every attach; version 2 is that bump).
     #[serde(rename = "protocolVersion")]
     pub protocol_version: i64,
     pub token: Token,
@@ -2587,6 +2605,77 @@ impl ::std::convert::TryFrom<::std::string::String> for KnowledgeSpellRequestOp 
         value.parse()
     }
 }
+///`KnowledgeTradeParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KnowledgeTradeParams {
+    ///What was said, without the speaker, the channel or the quotes.
+    pub message: ::std::string::String,
+    ///Spells of the player's own spells_us.txt the message may name, for one the committed catalog lacks.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub spells: ::std::vec::Vec<::std::string::String>,
+}
+///Which spell scrolls one chat message offers (owner, 2026-12-16). The app's live-line watch hands over the words of a line that names a `Spell:` or `Song:` item; the Bazaar's own trade reader (`fold::modules::bazaar_offers`) says whether they offer it, so there is one reader of trade chat and it is not in the app. Committed data only: no fold is asked.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KnowledgeTradeRequest {
+    pub id: RequestId,
+    pub op: KnowledgeTradeRequestOp,
+    pub params: KnowledgeTradeParams,
+}
+///`KnowledgeTradeRequestOp`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum KnowledgeTradeRequestOp {
+    #[serde(rename = "knowledge.trade")]
+    KnowledgeTrade,
+}
+impl ::std::fmt::Display for KnowledgeTradeRequestOp {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::KnowledgeTrade => f.write_str("knowledge.trade"),
+        }
+    }
+}
+impl ::std::str::FromStr for KnowledgeTradeRequestOp {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "knowledge.trade" => Ok(Self::KnowledgeTrade),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for KnowledgeTradeRequestOp {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for KnowledgeTradeRequestOp {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///The scrolls offered, in the order named. Empty for a want, a question, a link with no offer word and a spell the app does not know: none of those is an error.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KnowledgeTradeResult {
+    pub scrolls: ::std::vec::Vec<OfferedScroll>,
+}
 ///One character log, as `src/shared/types.ts CharacterRef` describes it - field for field, because this reply IS what the app's picker has always been handed and a served shape that differed by a name would make the engine-absent arm a second contract. THE NAME AND SERVER ARE READ OFF THE FILENAME and nothing else: `eqlog_<Character>_<server>.txt`, split at the FIRST underscore after the prefix, which is the app's own `parseLogName` regex stated as a rule - a character whose name contains an underscore is not a thing EverQuest allows, and a SERVER containing one is, so the split must be leftmost and the remainder must be the server.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -2929,6 +3018,19 @@ pub struct ModuleSnapshotResult {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct NoParams {}
+///`OfferedScroll`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct OfferedScroll {
+    ///Absent when the message offers it and does not say for what (`anyone need`).
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub deal: ::std::option::Option<ScrollDeal>,
+    ///Platinum, when one price was plainly stated.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub price: ::std::option::Option<f64>,
+    ///The spell's name as the app's list spells it, without `Spell:`.
+    pub spell: ::std::string::String,
+}
 ///ONE BUDGET: what it is called, what it allows, what it measured, and the verdict - render-ready, which is ruling 4 applied to a diagnostic rather than to a list. `limit` and `measured` are STRINGS the engine formatted, not numbers with a unit the caller has to know, and that is deliberate on three counts: the two budgets in this build are measured in different units (bytes per second, microseconds) so a shared numeric field would need a unit discriminant nobody reads; the comparison that produces `verdict` is arithmetic and ruling 4 puts arithmetic on this side of the wire; and a third budget can ship without one line changing in the renderer. Locale is fixed en-US per ruling 25. A budget carries no name, no path and no log content by construction - it is a rate, a latency and a verdict, which is exactly the set the telemetry bright line admits.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -3120,6 +3222,36 @@ pub struct PerfBudgetsResult {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct PerfIngest {
+    ///How long the landing's checkpoint took to serialize on the ingest thread, before the world went live. Absent when none was written.
+    #[serde(
+        rename = "checkpointMs",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub checkpoint_ms: ::std::option::Option<i64>,
+    ///Why the read was whole when a checkpoint was looked for and not used (none yet, the engine was updated, a setting changed, the log is not the one it was written for, ...). Absent when the read resumed or no checkpoint applies (no state folder).
+    #[serde(
+        rename = "fullRead",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub full_read: ::std::option::Option<::std::string::String>,
+    ///How long restoring the fold checkpoint took. Absent when the read did not resume.
+    #[serde(
+        rename = "restoreMs",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub restore_ms: ::std::option::Option<i64>,
+    ///Dev builds only: the background full read's verdict on a resumed read (equal, or the first difference). Absent until it has one, and always in an installed build.
+    #[serde(
+        rename = "resumeCheck",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub resume_check: ::std::option::Option<::std::string::String>,
+    ///THE FOLD CHECKPOINT (plan 2026-12-05 P2): the byte of the log the read resumed from, the end of what the restored checkpoint covered. Absent for a read from byte 0. `scanMs` then includes the restore, and `scanBytes` counts from byte 0.
+    #[serde(
+        rename = "resumedAt",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub resumed_at: ::std::option::Option<i64>,
     ///Bytes read by the scan, up to the mark it landed on. Absent while the scan is still running.
     #[serde(
         rename = "scanBytes",
@@ -3701,8 +3833,10 @@ pub enum ReplyResult {
     CombatSearchFightsResult(CombatSearchFightsResult),
     KnowledgeResult(KnowledgeResult),
     KnowledgeSearchResult(KnowledgeSearchResult),
+    KnowledgeTradeResult(KnowledgeTradeResult),
     SessionMarkAck(SessionMarkAck),
     RespawnConfirmAck(RespawnConfirmAck),
+    RespawnHistoryResult(RespawnHistoryResult),
     ResistLevelsResult(ResistLevelsResult),
     ResistSpellResult(ResistSpellResult),
     SpellsSearchResult(SpellsSearchResult),
@@ -3773,6 +3907,11 @@ impl ::std::convert::From<KnowledgeSearchResult> for ReplyResult {
         Self::KnowledgeSearchResult(value)
     }
 }
+impl ::std::convert::From<KnowledgeTradeResult> for ReplyResult {
+    fn from(value: KnowledgeTradeResult) -> Self {
+        Self::KnowledgeTradeResult(value)
+    }
+}
 impl ::std::convert::From<SessionMarkAck> for ReplyResult {
     fn from(value: SessionMarkAck) -> Self {
         Self::SessionMarkAck(value)
@@ -3781,6 +3920,11 @@ impl ::std::convert::From<SessionMarkAck> for ReplyResult {
 impl ::std::convert::From<RespawnConfirmAck> for ReplyResult {
     fn from(value: RespawnConfirmAck) -> Self {
         Self::RespawnConfirmAck(value)
+    }
+}
+impl ::std::convert::From<RespawnHistoryResult> for ReplyResult {
+    fn from(value: RespawnHistoryResult) -> Self {
+        Self::RespawnHistoryResult(value)
     }
 }
 impl ::std::convert::From<ResistLevelsResult> for ReplyResult {
@@ -4460,6 +4604,98 @@ impl ::std::convert::TryFrom<::std::string::String> for RespawnDefineRequestOp {
         value.parse()
     }
 }
+///The mob keys to read, canonical (lowercased) as `RespawnWatch.key` spells them. Bounded like the watch list it replaces the swap of (200), and refused by name rather than truncated past it, as `resist.levels` refuses its own bound.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RespawnHistoryParams {
+    pub keys: ::std::vec::Vec<::std::string::String>,
+}
+///EVERY LEARNED RESPAWN ROW OF THESE MOBS, WITHOUT TOUCHING THE WATCH LIST (app review 2026-12-13, architecture-4). The respawn fold remembers the gaps of every mob it saw die but publishes a clock row only for a watched one. The log archive's capture keeps every remembered mob's rows, and it used to read them by pushing `respawn.define` with batches of mob keys and putting the player's list back afterwards, so every window watching the list (the Respawn overlay, Timers, the alert watcher) could see a batch of strangers for those seconds. This is a READ: the fold cuts each history entry of these keys into the row a plain watch would give it (no time of the player's own, no shared name), and `respawn.define` stays the player's list throughout. Answered from the fold on the ingest thread, through the same door and deadline as `module.snapshot`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RespawnHistoryRequest {
+    pub id: RequestId,
+    pub op: RespawnHistoryRequestOp,
+    pub params: RespawnHistoryParams,
+}
+///`RespawnHistoryRequestOp`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum RespawnHistoryRequestOp {
+    #[serde(rename = "respawn.history")]
+    RespawnHistory,
+}
+impl ::std::fmt::Display for RespawnHistoryRequestOp {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::RespawnHistory => f.write_str("respawn.history"),
+        }
+    }
+}
+impl ::std::str::FromStr for RespawnHistoryRequestOp {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "respawn.history" => Ok(Self::RespawnHistory),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for RespawnHistoryRequestOp {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RespawnHistoryRequestOp {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///One row per remembered (zone, mob) of the keys asked about, unordered; a key the fold never saw die has none. `respawnHistory` is this shape's own word, so the op guard matrix can tell it from every other result, and it is required even when empty.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RespawnHistoryResult {
+    #[serde(rename = "respawnHistory")]
+    pub respawn_history: ::std::vec::Vec<RespawnHistoryRow>,
+}
+///One row exactly as the respawn module publishes it in its snapshot's `rows` (`src/shared/respawn.ts RespawnRow`). The protocol states nothing about its shape, for `ModuleState`'s reason: the field set belongs to the module that publishes it.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct RespawnHistoryRow(pub ::serde_json::Map<::std::string::String, ::serde_json::Value>);
+impl ::std::ops::Deref for RespawnHistoryRow {
+    type Target = ::serde_json::Map<::std::string::String, ::serde_json::Value>;
+    fn deref(&self) -> &::serde_json::Map<::std::string::String, ::serde_json::Value> {
+        &self.0
+    }
+}
+impl ::std::convert::From<RespawnHistoryRow>
+    for ::serde_json::Map<::std::string::String, ::serde_json::Value>
+{
+    fn from(value: RespawnHistoryRow) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+    for RespawnHistoryRow
+{
+    fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+        Self(value)
+    }
+}
 ///`src/shared/respawn.ts RespawnPrefs`. An object rather than a bare array because that is the shape the store holds and the shape a later preference would grow into.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct RespawnPrefs {
@@ -4646,15 +4882,79 @@ impl ::std::str::FromStr for RowKey {
         Ok(Self(value.to_string()))
     }
 }
+///`ScrollDeal`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ScrollDeal {
+    #[serde(rename = "sale")]
+    Sale,
+    #[serde(rename = "free")]
+    Free,
+}
+impl ::std::fmt::Display for ScrollDeal {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Sale => f.write_str("sale"),
+            Self::Free => f.write_str("free"),
+        }
+    }
+}
+impl ::std::str::FromStr for ScrollDeal {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "sale" => Ok(Self::Sale),
+            "free" => Ok(Self::Free),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ScrollDeal {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ScrollDeal {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///`SessionAttachParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct SessionAttachParams {
+    ///The key this character's resist-ledger and message-overlay buckets are filed under (`<primary>_<server>`, lower-cased, the app's `characterId`). Given with `priorLogs` so one character folded from several logs files ONE bucket, under the name its earlier attaches already used. ABSENT MEANS THE LOG'S OWN `<name>_<server>`, as always.
+    #[serde(
+        rename = "characterKey",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub character_key: ::std::option::Option<::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub clock: ::std::option::Option<ClockHint>,
     ///Absolute path to the EverQuest log file. The engine never discovers a path of its own and never reads a settings file — the app owns discovery and pushes the answer in.
     #[serde(rename = "logPath")]
     pub log_path: ::std::string::String,
+    ///THE CHARACTER'S OTHER LOGS (Rulers of Kunark aliases: one character per server, several names, each name writing its own `eqlog_<Name>_<server>.txt`). Absolute paths of the other names' logs. The scan folds them and `logPath` as ONE history, every file's lines merged by their stamps (a line without a stamp stays behind its file's last stamped line; equal stamps keep the file last read from first), each file read as its own file and never written. Only `logPath` is tailed after the scan, and every offset the engine reports (the mark, the checkpoint) is `logPath`'s own. ABSENT OR EMPTY MEANS ONE LOG, byte for byte the fold this attach always made.
+    #[serde(
+        rename = "priorLogs",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub prior_logs: ::std::vec::Vec<::std::string::String>,
     ///WHERE THE ENGINE'S OWN PERSISTED KNOWLEDGE LIVES — Electron's `userData` directory, pushed in because the engine cannot derive it (boundary verdict 4, cutover ledger item 6). Two artifacts are read out of it at attach and written back on the engine's own cadence: `resist-ledger.json` and `message-overlay.json`, both in the app's EXISTING format, verbatim, so the two implementations can hold the same file. IT IS A FIELD OF THE ATTACH RATHER THAN A `*.define`, and the distinction is load-bearing twice over. A define may arrive mid-fold and this may not: the seed has to be in place BEFORE the first byte is folded, because a bucket seeded after the fold began would be added to the fold's own output — the JOS-231 doubling — and because `begin_source` can only discard a bucket it already has. And a state dir that could be changed halfway through a fold would mean the engine could be told to write this log's ledger somewhere else mid-flight, which is not a thing with an honest meaning. It rides `logPath` because it is the same KIND of fact: this world, folded from this log, filed beside this profile. ABSENT MEANS NO PERSISTENCE AT ALL — nothing is read, nothing is written, and the fold is exactly the file-free one the equivalence oracle records. That is the default and it is what every non-app client (the parity runner, every test) gets by saying nothing.
     #[serde(
         rename = "stateDir",
@@ -5522,4 +5822,4 @@ pub mod error {
 /// `HelloReply::protocol_version`. A mismatch is FATAL by ruling - both sides log and the
 /// connection closes. Version skew is a build error, not a runtime state to recover from,
 /// because both sides generate from this one artifact.
-pub const PROTOCOL_VERSION: i64 = 1;
+pub const PROTOCOL_VERSION: i64 = 2;

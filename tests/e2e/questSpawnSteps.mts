@@ -26,7 +26,7 @@ export async function stepSpawn(page: Page): Promise<void> {
   check("the Miragul kill's panel says what spawns him first", status.includes('Spawn first:') && status.includes('Lich of Miragul (spawns Miragul)'), status)
   await shoot(page, 'quest-spawn-first', PANEL)
   await page.keyboard.press('Escape')
-  const lich = await page.evaluate((s) => [...document.querySelectorAll(s)].find((n) => (n.getAttribute('title') ?? '').includes('Lich of Miragul'))?.getAttribute('data-key') ?? '', NODE)
+  const lich = await page.evaluate((s) => [...document.querySelectorAll(s)].find((n) => (n.getAttribute('data-tip') ?? '').includes('Lich of Miragul'))?.getAttribute('data-key') ?? '', NODE)
   check('the hand-in to the Lich of Miragul is drawn', lich !== '', lich)
   if (lich === '') return
   await page.click(nodeSel(lich))

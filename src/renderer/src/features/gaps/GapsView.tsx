@@ -9,7 +9,7 @@
 // visible rows on the clipboard as tab-separated text.
 
 import { type JSX, useCallback, useMemo, useState } from 'react'
-import { Box, Button, Checkbox, CircularProgress, FormControlLabel, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { GAPS_MODULE_ID, GAP_DOMAINS, GAP_DOMAIN_HELP, GAP_DOMAIN_LABELS, GAP_SHOWN_NOUN, gapsAsText, hiddenBy, visibleGaps, type GapDomain, type GapRow, type GapsSnap } from '@shared/gaps'
 import { tabLineText } from '@shared/logReadWords'
@@ -17,51 +17,56 @@ import { useTabLine } from '../../components/LogReadInline'
 import { heldCaption, type HeldFilter, type HeldPick } from '@shared/gapHeld'
 import { GAP_SHOW_WORDS, jobCaption, type GapShow } from '@shared/gapJob'
 import { wikiPageText } from '@shared/wikiPage'
+import { wikiPageEra } from '@shared/gapPageEra'
 import { Tooltip } from '../../lib/Tooltip'
 import { copyText } from '../../lib/clipboard'
 import { withAskedSamples } from './useRowSamples'
 import { useMarkGapsTabMounted } from '../../lib/gapsTabMounted'
 import GapsTable from './GapsTable'
 import { GAPS_DATA_DATE, PAGE_EXTRAS } from './useGapsData'
-import { AllCharactersBox, CharactersLine } from './AllCharactersControls'
+import { AllCharactersBox, CharactersLine, DaysHiddenNote } from './AllCharactersControls'
 import type { HideUncertain } from './useHideUncertain'
 import { AddQuestButton, QuestScopes } from './ForcedQuests'
 import { SuggestedQuests } from './SuggestedQuests'
+import SpellVendorUpdates from './SpellVendorUpdates'
 import { UnsortedLine } from './UnsortedPictures'
 import { useGrouping } from './useGrouping'
 import { useGapsList } from './useGapsList'
 import { useGapsOverlayFeed } from './useGapsOverlayFeed'
 import CaptureBar from './CaptureBar'
 import { itemRowNames } from '@shared/itemShotKeep'
+import { unbrokenDays } from '@shared/localDay'
 import GroupHeaderControls from './GroupHeaderControls'
 import { SpellFiguresLine } from './SpellFiguresLine'
+import { LootToWikiLine } from './LootToWikiLine'
+import { MarkedPlayers } from './MarkedPlayers'
+import { FilterChip, FilterChips } from '../../components/FilterChip'
+import { ViewToggle } from '../../components/ViewToggle'
 
 // One line (owner, 2026-10-11): the how is in the module header, not on the page. Since 2026-10-18
 // the line says what the chosen domain's rows are (GAP_DOMAIN_HELP); since 2026-10-21 the hint is its
 // tooltip (owner: "we just hit them with so much text to read").
 const CLICK_HINT = 'Click a row for where it was seen.'
 
-const CHIP_CONTEXT = { dataDate: GAPS_DATA_DATE, isMob: PAGE_EXTRAS.isMob }
+/** One list, or "Group by zone, then mob" (useGrouping). */
+const ROWS_OPTIONS = [
+  { value: 'list', label: 'One list', testId: 'gaps-one-list' },
+  { value: 'zone', label: 'By zone, then mob', testId: 'gaps-grouped' }
+] as const
 
-/** A small checkbox with a caption, the tab's toolbar control. */
-function Pref({ label, checked, onChange, testId, disabled }: { label: string; checked: boolean; onChange: (on: boolean) => void; testId: string; disabled?: boolean }): JSX.Element {
-  return (
-    <FormControlLabel
-      sx={{ mr: 0 }}
-      control={<Checkbox size="small" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} sx={{ p: 0.5 }} data-testid={testId} />}
-      label={<Typography variant="caption">{label}</Typography>}
-    />
-  )
-}
+const CHIP_CONTEXT = { dataDate: GAPS_DATA_DATE, isMob: PAGE_EXTRAS.isMob }
 
 /** "Zone I'm in (<zone>)", the Achievements tab's control: only the rows seen in that place, any tier. */
 function ZoneHere({ zone, checked, onChange }: { zone: string | null; checked: boolean; onChange: (on: boolean) => void }): JSX.Element {
   return (
-    <Tooltip title={zone === null ? 'No zone in the log yet; zone once and this fills in.' : `Only what was seen in ${zone} or another tier of it.`}>
-      <span>
-        <Pref label={zone === null ? "Zone I'm in" : `Zone I'm in (${zone})`} checked={checked} onChange={onChange} disabled={zone === null} testId="gaps-zone-here" />
-      </span>
-    </Tooltip>
+    <FilterChip
+      label={zone === null ? "Zone I'm in" : `Zone I'm in (${zone})`}
+      on={checked}
+      onChange={onChange}
+      disabled={zone === null}
+      title={zone === null ? 'No zone in the log yet; zone once and this fills in.' : `Only what was seen in ${zone} or another tier of it.`}
+      testId="gaps-zone-here"
+    />
   )
 }
 
@@ -113,11 +118,7 @@ function ShowPicker({ show, onShow }: { show: GapShow; onShow: (s: GapShow) => v
 /** "Hide uncertain": the rows whose very existence as a gap is in doubt (shared/gaps.ts `uncertainGap`). */
 function HideUncertainBox({ state }: { state: HideUncertain }): JSX.Element {
   return (
-    <Tooltip title="Hides one-word names you only hailed or conned, which may be players.">
-      <span>
-        <Pref label="Hide uncertain" checked={state.hide} onChange={state.setHide} testId="gaps-hide-uncertain" />
-      </span>
-    </Tooltip>
+    <FilterChip label="Hide uncertain" on={state.hide} onChange={state.setHide} title="Hides one-word names you only hailed or conned, which may be players." testId="gaps-hide-uncertain" />
   )
 }
 
@@ -163,6 +164,7 @@ function DomainToggle({
         if (next !== null) onPick(next)
       }}
       data-testid="gaps-domain"
+      sx={{ flexWrap: 'wrap', maxWidth: '100%' }}
     >
       {GAP_DOMAINS.map((d) => (
         <ToggleButton key={d} value={d} sx={{ textTransform: 'none', px: 1.5 }}>
@@ -206,7 +208,7 @@ function ShownLine({
         {hidden > 0 ? `, ${hidden} done hidden` : ''}
         {uncertain > 0 ? `, ${uncertain} uncertain hidden` : ''}
         {held > served ? `, top ${served} listed` : ''}
-        {tail}. Wiki data from {GAPS_DATA_DATE}.
+        {tail}. Wiki data from {unbrokenDays(GAPS_DATA_DATE)}.
       </Typography>
     </Tooltip>
   )
@@ -255,6 +257,8 @@ export default function GapsView(): JSX.Element {
   // files, the kept screenshots) and what each row still lacks come from the list (useGapReady).
   const { sightings, needed } = readiness
   const pageText = useCallback((row: GapRow) => wikiPageText(row, loot, kills, sightings), [loot, kills, sightings])
+  // The era that text carries, for the open row's Classic / Kunark choice (owner, 2026-12-10).
+  const pageEra = useCallback((row: GapRow) => wikiPageEra(row, loot, kills, sightings), [loot, kills, sightings])
   // "Group by zone, then mob" (owner ask, 2026-10-18), its heading order and its folds (useGrouping).
   const group = useGrouping(sorted, loot, zone)
 
@@ -268,6 +272,7 @@ export default function GapsView(): JSX.Element {
   const held = snap.totals[domain] ?? 0
   const served = visibleGaps(rows ?? [], domain, '').length
   const hidden = sure.rows.length - visible.length
+  const view = { domain, query, zone, later: list.later }
 
   // A full-height column whose last child, the table box, is the page's only scroller (GapsTable).
   // A quest row's Copy reads its live page against the same page context; Add quest / Add talk name quests (ForcedQuests).
@@ -294,27 +299,35 @@ export default function GapsView(): JSX.Element {
           sx={{ minWidth: 220 }}
           slotProps={{ htmlInput: { 'data-testid': 'gaps-search' } }}
         />
-        <ZoneHere
-          zone={current}
-          checked={hereOnly}
-          onChange={(on) => {
-            setHereOnly(on)
-            setCopied(null)
-          }}
-        />
         <ShowPicker show={job.show} onShow={job.setShow} />
         <HeldPicker pick={mine.pick} onPick={mine.setPick} domain={domain} />
-        <Pref label="Group by zone, then mob" checked={group.grouped} onChange={group.setGrouped} testId="gaps-grouped" />
-        <Pref label="Show done" checked={showDone} onChange={setShowDone} testId="gaps-show-done" />
-        <HideUncertainBox state={sure} />
+        <ViewToggle label="Rows" value={group.grouped ? 'zone' : 'list'} options={ROWS_OPTIONS} onChange={(v) => group.setGrouped(v === 'zone')} />
+        <FilterChips>
+          <ZoneHere
+            zone={current}
+            checked={hereOnly}
+            onChange={(on) => {
+              setHereOnly(on)
+              setCopied(null)
+            }}
+          />
+          <FilterChip label="Show done" on={showDone} onChange={setShowDone} testId="gaps-show-done" />
+          <HideUncertainBox state={sure} />
+        </FilterChips>
         <AllCharactersBox on={allChars.on} onChange={allChars.setOn} days={allChars.days} onDays={allChars.setDays} working={allChars.others === undefined || joining} />
         <ListActions domain={domain} onCopy={() => void copy()} disabled={visible.length === 0} copied={copied} />
       </Stack>
       {domain === 'quest' && <SuggestedQuests query={query} zone={zone} />}
+      {domain === 'spell' && <SpellVendorUpdates />}
       {domain === 'quest' && <UnsortedLine />}
       {domain === 'item' && <CaptureBar rows={itemNames} />}
       {domain === 'figure' && <SpellFiguresLine />}
-      <ShownLine counts={{ visible: visible.length, held, served, hidden, uncertain: sure.hidden }} domain={domain} zone={zone} mine={mineWords(mine.pick, mine.active, allChars.on) + GAP_SHOW_WORDS[job.show]} tail={allChars.caption} />
+      <LootToWikiLine domain={domain} />
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', flexWrap: 'wrap' }} useFlexGap>
+        <ShownLine counts={{ visible: visible.length, held, served, hidden, uncertain: sure.hidden }} domain={domain} zone={zone} mine={mineWords(mine.pick, mine.active, allChars.on) + GAP_SHOW_WORDS[job.show]} tail={allChars.caption} />
+        <MarkedPlayers all={snap.rows} players={playerList} view={view} />
+        <DaysHiddenNote older={list.data.older} players={playerList.players} view={view} days={allChars.days} onDays={allChars.setDays} />
+      </Stack>
       {allChars.on && <CharactersLine live={allChars.liveLabel} others={allChars.others} failed={allChars.failed} />}
       <GapsTable
         entries={group.entries}
@@ -322,6 +335,7 @@ export default function GapsView(): JSX.Element {
         sort={sort}
         onSort={onSort}
         pageText={pageText}
+        pageEra={pageEra}
         needed={needed}
         done={marks.done}
         onDone={marks.toggle}

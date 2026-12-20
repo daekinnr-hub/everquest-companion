@@ -17,8 +17,9 @@ import type { AlertDef } from '../../shared/types'
 import type { FireMessage } from '../../shared/dataServer/protocol.generated'
 import { DEFAULT_ALERT_PACK_ID, DEFAULT_ALERT_SOUNDS } from '../data/defaultPacks'
 import { setOwnFires } from '../dataServer/ownFires'
-import { captureSize, gameWindow, readCapture } from '../shot/captureRead'
+import { captureSize, gameWindow, readCapture, type CaptureRead } from '../shot/captureRead'
 import { bgraToRgba, cropRgba, type Box, type Rgba } from '../shot/pixels'
+import type { ShotReaders } from '../shot/readItemShot'
 import { getMainWindow } from '../windows'
 import { READERS } from './shotIpc'
 
@@ -74,19 +75,47 @@ function windowPng(img: Rgba, box: Box): Uint8Array | undefined {
   }
 }
 
+/** One grab of the game's window, read; an open currency window's rows go to the Loot tab's Currencies table (owner,
+ *  2026-12-06), an open Parcels window's to the Auction House ledger. What becomes of the item windows is the caller's. */
+async function readGame(readers: ShotReaders): Promise<{ name: string; img: Rgba; read: CaptureRead } | { error: string }> {
+  const got = await grabGame()
+  if ('error' in got) return got
+  if (got.img === null) return { error: 'The capture was empty.' }
+  const read = await readCapture(got.img, readers)
+  if (read.currency !== undefined) tellMain(IPC.onShotCurrency, { ...read.currency, at: Date.now() })
+  // An open Parcels window's rows go to the Auction House ledger (owner, 2026-12-18).
+  if (read.parcels !== undefined) tellMain(IPC.onShotParcels, read.parcels)
+  return { name: got.name, img: got.img, read }
+}
+
+/** A read for another feature's own button (ipc/moteScreen.ts): the answer goes to the caller, nothing is kept for the
+ *  Gaps tab. One capture runs at a time, whoever asked. */
+export async function readGameOnce(readers: ShotReaders): Promise<CaptureRead | { error: string }> {
+  if (busy) return { error: 'A screenshot is being read already. Try again in a moment.' }
+  busy = true
+  try {
+    const got = await readGame(readers)
+    return 'error' in got ? got : got.read
+  } catch (e) {
+    return { error: `Could not capture: ${e instanceof Error ? e.message : String(e)}` }
+  } finally {
+    busy = false
+  }
+}
+
 async function capture(via: 'macro' | 'overlay'): Promise<void> {
   const t0 = performance.now()
   const ms = (): number => Math.round(performance.now() - t0)
   busy = true
   tellMain(IPC.onShotCapturing)
   try {
-    const got = await grabGame()
-    if ('error' in got || got.img === null) {
-      keep({ at: new Date().toISOString(), via, error: 'error' in got ? got.error : 'The capture was empty.', ms: ms() })
+    const got = await readGame(READERS)
+    if ('error' in got) {
+      keep({ at: new Date().toISOString(), via, error: got.error, ms: ms() })
       return
     }
-    const read = await readCapture(got.img, READERS)
-    if (read.windows.length === 0) keep({ at: new Date().toISOString(), via, window: got.name, ms: ms(), error: 'No item window found: snip it and paste on the row.' })
+    const { read } = got
+    if (read.windows.length === 0 && read.currency === undefined && read.parcels === undefined) keep({ at: new Date().toISOString(), via, window: got.name, ms: ms(), error: 'No item window found: snip it and paste on the row.' })
     // Two windows open side by side are two readings, each filed on its own row.
     for (const w of read.windows) {
       const png = windowPng(got.img, w.box)
@@ -124,10 +153,10 @@ function keep(c: Captured): void {
   tellMain(IPC.onShotCaptured)
 }
 
-/** A notice to the main window (the Gaps tab's capture bar), when it is open. */
-function tellMain(channel: string): void {
+/** A notice to the main window (the Gaps tab's capture bar, the currency reads), when it is open. */
+function tellMain(channel: string, payload?: unknown): void {
   const w = getMainWindow()
-  if (w && !w.isDestroyed()) w.webContents.send(channel)
+  if (w && !w.isDestroyed()) w.webContents.send(channel, payload)
 }
 
 export function registerShotCaptureIpc(): void {

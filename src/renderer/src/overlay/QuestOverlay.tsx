@@ -12,7 +12,8 @@
 // The sort, Ready, Focus and Status picks live in this window's own saved config (`questOverlay`), like
 // the Sky quest overlay's Icons chip. The legend colours are the tab's (`eq.questMarkColors`). The
 // Status section at the foot shows the newest quest item events (questOverlayStatus.tsx). A step whose
-// spot the quest data states carries a map-marker button that copies a `/waypoint` to it (questWayCopy.ts).
+// spot the quest data states carries a map-marker button that copies a `/waypoint` to it (questWayCopy.ts); a step
+// with words to say carries a `/say` chip that copies the game command (questSayCopy.tsx).
 //
 // MUI-FREE, plain divs and inline styles, like every file in this bundle.
 
@@ -41,10 +42,14 @@ import {
   type QuestOverlayView as QuestOverlayViewT
 } from '@shared/quests/questOverlayView'
 import { OverlayHeader } from './OverlayHeader'
+import { Segment, SegmentGroup, ToolsRow } from './OverlaySegments'
 import { FOOTER_ROW, OverlayContent } from './overlayScale'
 import { QuestOverlayRowLine } from './questOverlayRow'
 import { QuestOverlayStatus } from './questOverlayStatus'
 import { QuestTreeList } from './questOverlayTreeList'
+import { QuestOverlayGrab } from './questOverlayGrab'
+import { questGrabLeft, type QuestGrab, type QuestGrabTicks } from '@shared/quests/questGrabList'
+import { useQuestGrabTicks } from '../features/quests/questGrabTicks'
 import { HoverCardLayer } from './hoverCardLayer'
 import { questHereEmptyText, questHereTail, questNoZoneText, questOverlayTreeView, questTreePages, type QuestOverlayTreeView as QuestOverlayTreeViewT } from '@shared/quests/questOverlayTree'
 import { TextScaleStepper } from './TextScaleStepper'
@@ -52,13 +57,15 @@ import { type OverlayChrome, useOverlayChrome } from './useOverlayChrome'
 import { useSharedStorage } from './useSharedStorage'
 import { CopyNote } from './CopyNote'
 import { useQuestWayCopy } from './questWayCopy'
+import { useQuestSayCopy, type QuestSayCopyState } from './questSayCopy'
 import { OVERLAY_FONT } from '../../../shared/overlayFont'
 
 /** A quest gold, apart from the meters' darker gold and the other windows' accents. */
 const ACCENT = '#e2c96b'
 const ACCENT_BG = 'rgba(226,201,107,0.2)'
 const DIM = 'rgba(255,255,255,0.5)'
-const EDGE = 'rgba(255,255,255,0.18)'
+/** A pressed switch in the tools row (OverlaySegments.tsx): the quest gold and its wash. */
+const SEG_ACCENT = { color: ACCENT, bg: ACCENT_BG }
 
 const DEFAULT_COLORS = readMarkColors(null)
 
@@ -73,21 +80,6 @@ function requestTick(row: QuestOverlayRow): void {
   }
 }
 
-function Segment({ on, testid, aria, onClick, children }: { on: boolean; testid: string; aria: string; onClick: () => void; children: string }): JSX.Element {
-  return (
-    <button
-      type="button"
-      data-testid={testid}
-      aria-pressed={on}
-      aria-label={aria}
-      onClick={onClick}
-      style={{ font: 'inherit', fontSize: 10, padding: '2px 7px', border: 'none', borderLeft: testid.endsWith('zone') ? `1px solid ${EDGE}` : 'none', cursor: 'pointer', whiteSpace: 'nowrap', color: on ? ACCENT : DIM, background: on ? ACCENT_BG : 'transparent' }}
-    >
-      {children}
-    </button>
-  )
-}
-
 type KnobPatch = Partial<QuestOverlayKnobs>
 
 /** This zone: disabled, with the reason on hover, while the app does not know the player's zone. */
@@ -95,17 +87,16 @@ function HereSegment({ on, known, onClick }: { on: boolean; known: boolean; onCl
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
     <span onMouseEnter={known ? undefined : (e) => setAnchor(e.currentTarget)} onMouseLeave={() => setAnchor(null)} style={{ display: 'flex' }}>
-      <button
-        type="button"
-        data-testid="quest-overlay-here"
-        aria-pressed={on && known}
-        aria-label={known ? (on ? 'Show steps in every zone' : 'Show only the steps in your zone') : 'The app does not know your zone yet'}
+      <Segment
+        on={on}
+        testid="quest-overlay-here"
+        aria={known ? (on ? 'Show steps in every zone' : 'Show only the steps in your zone') : 'The app does not know your zone yet'}
+        accent={SEG_ACCENT}
         disabled={!known}
         onClick={onClick}
-        style={{ font: 'inherit', fontSize: 10, padding: '2px 7px', border: 'none', cursor: known ? 'pointer' : 'default', whiteSpace: 'nowrap', color: on && known ? ACCENT : DIM, opacity: known ? 1 : 0.5, background: on && known ? ACCENT_BG : 'transparent' }}
       >
         This zone
-      </button>
+      </Segment>
       {anchor !== null && (
         <HoverCardLayer anchor={anchor} onDismiss={() => setAnchor(null)}>
           <div data-testid="quest-overlay-here-why" style={{ background: 'rgba(14,17,21,0.97)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 6, padding: '5px 8px', fontSize: 10.5, color: '#f2f2f2' }}>
@@ -117,38 +108,65 @@ function HereSegment({ on, known, onClick }: { on: boolean; known: boolean; onCl
   )
 }
 
+/** The Grab from bank switch: how many items are still to fetch, and whether the list stands in place of the steps. */
+interface GrabSwitch {
+  list: QuestGrab
+  ticks: QuestGrabTicks
+  on: boolean
+  left: number
+  toggle: () => void
+}
+
+/** The switch over the payload's list; null while there is nothing to fetch. */
+function useGrabSwitch(list: QuestGrab | undefined): GrabSwitch | null {
+  const ticks = useQuestGrabTicks()
+  const [on, setOn] = useState(false)
+  return list === undefined ? null : { list, ticks, on, left: questGrabLeft(list, ticks), toggle: () => setOn(!on) }
+}
+
+/** The title bar's words: the steps' name and count, or the list's. */
+const overlayHead = (grab: GrabSwitch | null, sort: QuestOverlaySort, tail: string | undefined): { title: string; tail: string | undefined } =>
+  grab?.on === true ? { title: 'Grab from bank', tail: `${String(grab.left)} to fetch` } : { title: sort === 'zone' ? 'Quests by zone' : 'Next quest steps', tail }
+
 /** The switches under the title bar, while the overlay takes clicks (the Zone & loot tools row). */
-function QuestTools({ k, set, noDrag, zoneKnown }: { k: QuestOverlayKnobs; set: (v: KnobPatch) => void; noDrag: React.CSSProperties; zoneKnown: boolean }): JSX.Element {
+function QuestTools({ k, set, noDrag, zoneKnown, grab }: { k: QuestOverlayKnobs; set: (v: KnobPatch) => void; noDrag: React.CSSProperties; zoneKnown: boolean; grab: GrabSwitch | null }): JSX.Element {
   const { sort, ready } = k
   return (
-    <div style={{ ...noDrag, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, padding: '3px 8px', borderBottom: '1px solid rgba(255,255,255,0.08)', flexShrink: 0 }}>
-      <span style={{ display: 'flex', border: `1px solid ${EDGE}`, borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
-        <Segment on={sort === 'next'} testid="quest-overlay-sort-next" aria="Sort by what is next" onClick={() => set({ sort: 'next' })}>
+    <ToolsRow noDrag={noDrag}>
+      <SegmentGroup>
+        <Segment on={sort === 'next'} testid="quest-overlay-sort-next" aria="Sort by what is next" accent={SEG_ACCENT} onClick={() => set({ sort: 'next' })}>
           Next
         </Segment>
-        <Segment on={sort === 'zone'} testid="quest-overlay-sort-zone" aria="Sort by the closest zone" onClick={() => set({ sort: 'zone' })}>
+        <Segment on={sort === 'zone'} testid="quest-overlay-sort-zone" aria="Sort by the closest zone" accent={SEG_ACCENT} divided onClick={() => set({ sort: 'zone' })}>
           Closest zone
         </Segment>
-      </span>
-      <span style={{ display: 'flex', border: `1px solid ${EDGE}`, borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
-        <Segment on={ready} testid="quest-overlay-ready" aria={ready ? 'Show every open step' : 'Show only steps you are ready for'} onClick={() => set({ ready: !ready })}>
+      </SegmentGroup>
+      <SegmentGroup>
+        <Segment on={ready} testid="quest-overlay-ready" aria={ready ? 'Show every open step' : 'Show only steps you are ready for'} accent={SEG_ACCENT} onClick={() => set({ ready: !ready })}>
           Ready
         </Segment>
-      </span>
-      <span style={{ display: 'flex', border: `1px solid ${EDGE}`, borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
-        <Segment on={k.focus} testid="quest-overlay-focus" aria={k.focus ? 'Show every step' : 'Show only the current step and the next two'} onClick={() => set({ focus: !k.focus })}>
+      </SegmentGroup>
+      <SegmentGroup>
+        <Segment on={k.focus} testid="quest-overlay-focus" aria={k.focus ? 'Show every step' : 'Show only the current step and the next two'} accent={SEG_ACCENT} onClick={() => set({ focus: !k.focus })}>
           Focus
         </Segment>
-      </span>
-      <span style={{ display: 'flex', border: `1px solid ${EDGE}`, borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
-        <Segment on={k.status} testid="quest-overlay-status-toggle" aria={k.status ? 'Hide the quest item status' : 'Show the quest item status'} onClick={() => set({ status: !k.status })}>
+      </SegmentGroup>
+      <SegmentGroup>
+        <Segment on={k.status} testid="quest-overlay-status-toggle" aria={k.status ? 'Hide the quest item status' : 'Show the quest item status'} accent={SEG_ACCENT} onClick={() => set({ status: !k.status })}>
           Status
         </Segment>
-      </span>
-      <span style={{ display: 'flex', border: `1px solid ${EDGE}`, borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
+      </SegmentGroup>
+      <SegmentGroup>
         <HereSegment on={k.here} known={zoneKnown} onClick={() => set({ here: !k.here })} />
-      </span>
-    </div>
+      </SegmentGroup>
+      {grab !== null && (
+        <SegmentGroup>
+          <Segment on={grab.on} testid="quest-overlay-grab" aria={grab.on ? 'Back to the steps' : 'Show what to grab from the bank'} accent={SEG_ACCENT} onClick={grab.toggle}>
+            {`Grab (${String(grab.left)})`}
+          </Segment>
+        </SegmentGroup>
+      )}
+    </ToolsRow>
   )
 }
 
@@ -172,9 +190,14 @@ function QuestFooter({ bgAlpha, textScale, patch, noDrag }: { bgAlpha: number; t
   )
 }
 
-/** The note a waypoint copy leaves (CopyNote.tsx, the Zone & loot overlay's), while it lasts. */
-function WayNote({ note }: { note: string | null }): JSX.Element | null {
-  return note === null ? null : <CopyNote text={note} testId="quest-overlay-note" />
+/** The notes a waypoint copy and a `/say` copy leave (CopyNote.tsx, the Zone & loot overlay's), while they last. */
+function CopyNotes({ way, say }: { way: string | null; say: string | null }): JSX.Element {
+  return (
+    <>
+      {way !== null && <CopyNote text={way} testId="quest-overlay-note" />}
+      {say !== null && <CopyNote text={say} testId="quest-overlay-say-note" />}
+    </>
+  )
 }
 
 function FootLine({ text, testId }: { text: string | undefined; testId: string }): JSX.Element | null {
@@ -200,6 +223,8 @@ interface ListProps {
   onRevealQuest: (page: string) => void
   /** a row's map-marker button: copy a waypoint to its spot */
   onWay: (row: QuestOverlayRow) => void
+  /** a row's `/say` chips: copy the words to say */
+  say: Pick<QuestSayCopyState, 'copied' | 'copy'>
 }
 
 function emptyLine(p: ListProps): string {
@@ -220,7 +245,7 @@ function QuestList(p: ListProps): JSX.Element {
         </div>
       )}
       {tree !== null ? (
-        <QuestTreeList lines={tree.lines} {...(tree.next === undefined ? {} : { next: tree.next })} m={m} interactive={interactive} onTick={requestTick} onToggleQuest={p.onToggleQuest} onRevealQuest={p.onRevealQuest} onWay={p.onWay} />
+        <QuestTreeList lines={tree.lines} {...(tree.next === undefined ? {} : { next: tree.next })} m={m} interactive={interactive} onTick={requestTick} onToggleQuest={p.onToggleQuest} onRevealQuest={p.onRevealQuest} onWay={p.onWay} say={p.say} />
       ) : (
         view.groups.map((g) => (
           <div key={g.label} data-testid="quest-overlay-group" data-zone={g.zone ?? ''}>
@@ -230,7 +255,7 @@ function QuestList(p: ListProps): JSX.Element {
               </div>
             )}
             {g.rows.map((r, i) => (
-              <QuestOverlayRowLine key={r.key} row={r} index={i} m={m} sub={p.sort === 'next' ? 'zone' : 'for'} interactive={interactive} onTick={requestTick} focus={p.focus} onWay={p.onWay} />
+              <QuestOverlayRowLine key={r.key} row={r} index={i} m={m} sub={p.sort === 'next' ? 'zone' : 'for'} interactive={interactive} onTick={requestTick} focus={p.focus} onWay={p.onWay} say={p.say} />
             ))}
           </div>
         ))
@@ -239,6 +264,11 @@ function QuestList(p: ListProps): JSX.Element {
       <FootLine text={questNoZoneText(counts.noZone)} testId="quest-overlay-no-zone" />
     </>
   )
+}
+
+/** The steps, or the Grab from bank list in their place. */
+function QuestBody({ grab, ...list }: ListProps & { grab: GrabSwitch | null }): JSX.Element {
+  return grab?.on === true ? <QuestOverlayGrab grab={grab.list} ticks={grab.ticks} interactive={list.interactive} /> : <QuestList {...list} />
 }
 
 /** What the list draws under the switches: This zone first (it follows the player live through the
@@ -314,7 +344,9 @@ export default function QuestOverlay(): JSX.Element {
     set({ revealed: toggledCollapsed(k.revealed, page) })
   }
   usePrunePlanPages(payload, k, set)
+  const grab = useGrabSwitch(payload.grab)
   const way = useQuestWayCopy()
+  const say = useQuestSayCopy()
   useNoStaleFocus()
 
   return (
@@ -343,21 +375,20 @@ export default function QuestOverlay(): JSX.Element {
     >
       <OverlayHeader
         tag="QUEST"
-        title={sort === 'zone' ? 'Quests by zone' : 'Next quest steps'}
+        {...overlayHead(grab, sort, here === undefined ? questOverlayTail(view, ready) : questHereTail(payload.rows, here))}
         titleColor={ACCENT}
-        tail={here === undefined ? questOverlayTail(view, ready) : questHereTail(payload.rows, here)}
         tailTitle="Open steps of your Quests tab plan"
         iconAccentBg={ACCENT_BG}
         chrome={{ locked, hovering, dragRegion, noDrag, toggleLock, capture }}
       />
-      {!locked && <QuestTools k={k} set={set} noDrag={noDrag} zoneKnown={zone !== undefined} />}
+      {!locked && <QuestTools k={k} set={set} noDrag={noDrag} zoneKnown={zone !== undefined} grab={grab} />}
       {/* the main window's word that the log's ticks are still coming: one quiet line, no tooltip */}
       <FootLine text={payload.logNote} testId="quest-overlay-log-note" />
 
       <OverlayContent textScale={textScale} testId="quest-overlay-rows" locked={locked} capture={capture}>
-        <QuestList payload={payload} view={view} tree={tree} sort={sort} focus={k.focus} here={here} m={m} interactive={!locked} onToggleQuest={onToggleQuest} onRevealQuest={onRevealQuest} onWay={way.copy} />
+        <QuestBody grab={grab} payload={payload} view={view} tree={tree} sort={sort} focus={k.focus} here={here} m={m} interactive={!locked} onToggleQuest={onToggleQuest} onRevealQuest={onRevealQuest} onWay={way.copy} say={say} />
       </OverlayContent>
-      <WayNote note={way.note} />
+      <CopyNotes way={way.note} say={say.note} />
       {k.status && <QuestOverlayStatus />}
 
       {!locked && <QuestFooter bgAlpha={bgAlpha} textScale={textScale} patch={patch} noDrag={noDrag} />}

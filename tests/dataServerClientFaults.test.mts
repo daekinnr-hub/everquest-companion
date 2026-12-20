@@ -7,6 +7,7 @@
 // the file-size ceiling.
 
 import { test } from 'node:test'
+import { PROTOCOL_VERSION } from '../src/shared/dataServer/protocol.generated'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -71,7 +72,7 @@ function handTransport(): {
   }
 }
 
-const HELLO_OK: EngineMessage = { kind: 'hello', ok: true, engineVersion: '0.1.0', protocolVersion: 1 }
+const HELLO_OK: EngineMessage = { kind: 'hello', ok: true, engineVersion: '0.1.0', protocolVersion: PROTOCOL_VERSION }
 
 // ---- 1. a message too large ----------------------------------------------------------------------
 

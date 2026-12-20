@@ -48,6 +48,7 @@ import { launchOnFixture, stageFixture } from './logFixture.mjs'
 // three overlays whose WINDOW IS THE CARD, so the one step is shared between their three specs
 // rather than written out three times — its header carries the whole argument.
 import { stepStripBgSlider, stepStripScalesWithText } from './stripScaleSteps.mjs'
+import { shootWindow } from './windowShot.mjs'
 
 const ROW = '[data-testid="alert-row"]'
 const LINE = '[data-testid="banner-line"]'
@@ -224,6 +225,20 @@ async function stepTextIsCentered(banner: Page): Promise<void> {
   )
 }
 
+/**
+ * THE LINE IS SET IN THE APP'S SANS FACE (2026-12-12): the banner names no font of its own, and with no overlay font
+ * picked its window's body named none either, so the sentence read in the browser's serif default (Times New Roman).
+ * The body font is the overlay stack now (overlay/fontPick.ts), the pick when there is one.
+ */
+async function stepTextIsSans(app: ElectronApplication, banner: Page): Promise<void> {
+  const family = await banner.evaluate((sel) => {
+    const text = document.querySelector(sel)
+    return text ? getComputedStyle(text).fontFamily : ''
+  }, '[data-testid="banner-text"]')
+  check('the banner line draws in the overlay sans stack, never the serif default', /segoe ui|inter/i.test(family) && !/times/i.test(family), family)
+  await shootWindow(app, banner, 'alert-banner-line')
+}
+
 /** The row's toggle tames ONE alert: no line, from a control that opened nothing. */
 async function stepPerAlertSwitchHides(page: Page, banner: Page): Promise<void> {
   const before = (await lineTexts(banner)).length
@@ -304,6 +319,7 @@ async function main(): Promise<void> {
       await stepControlsAppear(page)
       const name = await stepFiringRendersALine(page, banner)
       await stepTextIsCentered(banner)
+      await stepTextIsSans(app, banner)
       // …and with a line on screen, the window at 200% has to be the same banner, twice the size:
       // a raid call that wrapped because the window did not grow is the defect this ticket is about.
       await stepStripScalesWithText(app, banner, 'alertBanner', 'alert banner')

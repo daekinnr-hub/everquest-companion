@@ -22,21 +22,11 @@
 // a promise's resolution value, not a property of `window`, not a store key, not an attribute. It
 // dies with the renderer, and a respawned engine mints a new one regardless (spawn contract rule 5).
 //
-// ── THE GATE ──────────────────────────────────────────────────────────────────────────────────
+// ── THERE IS NO GATE (JOS-499 item 9) ─────────────────────────────────────────────────────────
 //
-// `engineEnabled` is a STATIC boolean read from `process.env`, exactly like `isE2E` in index.ts,
-// and for its reasons: the variable is fixed before the process starts,
-// the renderer has no `process` of its own, and an IPC round trip would make every consumer async
-// for an answer that cannot change. It is a READOUT, never a grant — main registers the handler
-// unconditionally and refuses when no engine is running, so a renderer that ignored this flag would
-// find `{ok:false}` on the other side of the door.
-//
-// AND IT READS THE FLAG THE WAY MAIN DOES, THROUGH THE SAME PREDICATE (JOS-495). The default is ON
-// now, and a readout still comparing `=== '1'` would answer FALSE on every ordinary launch — so
-// `engineProvider.tsx` would never even attempt the connect that `rendererBroker.ts` was standing
-// ready to serve, and the renderer half of the cutover would be dark in exactly the builds it is
-// meant to run in. The mismatch would be silent at both ends: main refuses nothing, the renderer
-// asks nothing. `shared/dataServer/engineFlags.ts` is why the two cannot drift.
+// `engineEnabled`, the static readout of `EQC_ENGINE`, is deleted with the flag (see
+// `engineBridge` below). Main registers the handler unconditionally and refuses when no engine is
+// running, so the renderer finds `{ok:false}` on the other side of the door.
 
 import { ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'

@@ -22,6 +22,7 @@
 
 use super::consider::mob_key;
 use super::gaps_players::{faction_reply, speaker_of, Players};
+use super::gaps_speaker::said_by_speaker;
 use crate::event::{Event, Kind};
 use crate::message_overlay::message_text_of;
 use crate::EqModule;
@@ -76,11 +77,11 @@ fn you_said(text: &str) -> Option<&str> {
     text.strip_prefix("You say, '")?.strip_suffix('\'')
 }
 
-/// `Vira says, 'I will ...'` from `Vira` → `I will ...`; None for a corpse (`Vira's corpse says`).
+/// `Vira says, 'I will ...'` from `Vira` → `I will ...`; None for a corpse (`Vira's corpse says`). An
+/// emote run into the say is the NPC's reply too (`Bondl Felligan suddenly becomes completely sober and
+/// says, 'Very well, shaman, please come with me.'`, owner 2026-12-08: the Shaman Epic's talk step).
 fn reply_of<'a>(text: &'a str, npc: &str) -> Option<&'a str> {
-    text.strip_prefix(npc)?
-        .strip_prefix(" says, '")?
-        .strip_suffix('\'')
+    said_by_speaker(text, npc)
 }
 
 impl NpcTalkModule {

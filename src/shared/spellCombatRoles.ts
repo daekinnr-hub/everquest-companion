@@ -114,6 +114,8 @@ export interface RoleGem {
   line?: string
   classes: readonly ClassAbbr[]
   role: CombatRole
+  /** From Rulers of Kunark: the level the player's rank lowered the stated level to (`spellRankLevel.ts`). */
+  loweredAt?: number
   /** "Slow", "Cure poison", "Heal" ... */
   why: string
 }
@@ -248,6 +250,7 @@ function gemOf(pick: LineRefPick, r: RoleHit): RoleGem {
     name: pick.name,
     ...(pick.iconId === undefined ? {} : { iconId: pick.iconId }),
     level: pick.gainedAt,
+    ...(pick.loweredAt === undefined ? {} : { loweredAt: pick.loweredAt }),
     ...(pick.line === undefined ? {} : { line: pick.line }),
     classes: pick.classes,
     role: r.role,

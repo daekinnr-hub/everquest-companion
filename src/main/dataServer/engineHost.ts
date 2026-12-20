@@ -9,65 +9,22 @@
 // the only file in `src/main/dataServer` that anybody would have to rewrite to run the engine some
 // other way.
 //
-// THE FLAG IS AN ESCAPE HATCH NOW, NOT A SWITCH (JOS-495, the owner's cutover ruling). `EQC_ENGINE=0`
-// in the environment turns this OFF. Anything else turns it ON — and "anything else" is above all
-// the UNSET variable that every ordinary launch has, in dev and in the packaged app alike. THE
-// ENGINE IS THE PRODUCT; the flag is what you reach for when you need it gone.
+// THERE IS NO FLAG (JOS-499 item 9). `EQC_ENGINE`, `EQC_ENGINE_SERVE` and `EQC_ENGINE_ALERTS` are
+// deleted with the TypeScript fold they used to select (`dataServer/README.md`): the engine is the
+// product, and a launch without one is the product unable to answer, not a different mode of it.
 //
-// THAT IS THE EXACT INVERSION OF WHAT THIS HEADER USED TO ARGUE, and the old argument is not being
-// quietly deleted — it was right for its phase and its phase is over. Default-off is how you carry
-// a feature while you are still deciding about it, and the deciding is done: packaged builds have
-// SHIPPED the binary since JOS-473, the whole e2e suite has run engine-on since JOS-490, the shim
-// answers three of the app's own reads, the engine makes the sound, and the parity probe has been
-// comparing the two folds on every rebuild for as long as any of it. A flag nobody sane leaves off
-// is not a switch, it is a diagnostic.
-//
-// WHAT SURVIVES FROM THE OLD ARGUMENT IS THE SHAPE. It is still an environment variable rather than
-// a store preference or a vite `define`, and for reasons the inversion does not touch:
-//   * a STORE PREFERENCE would be a user-facing switch for the app's own architecture — nothing a
-//     user can act on, and a support answer nobody should ever have to give;
-//   * a VITE DEFINE would need the owner to restart `npm run dev` to change (AGENTS.md's rule), and
-//     the whole point of an escape hatch is that a developer reaches for it in one shell;
-//   * an env var read at boot is a FACT ABOUT HOW THE PROCESS WAS STARTED, so a diagnosis that
-//     needs the engine gone gets it by starting the process differently rather than by editing one.
-// `=1` still means on, and not as a compatibility special case — it is simply not `'0'`
-// (`shared/dataServer/engineFlags.ts`, which owns the comparison for all five readers of it).
-//
-// THE E2E HARNESS IS NOT A SPECIAL CASE HERE, and that is still deliberate. `EQ_E2E` is not a gate
-// on this file: the flags are a thing a developer sets in a shell, and since JOS-490 the harness is
-// a developer who always sets them (`appWindow.mts ENGINE_ON`). That forcing became REDUNDANT with
-// this ticket and is kept anyway — belt and braces across the default flip — while the one spec
-// whose subject is the engine's ABSENCE opts out by name with `EQC_ENGINE=0`. The rule this repo
-// actually keeps is that the test mode changes as little about the product as possible, and a
-// harness that names what it wants changes nothing at all.
-//
-// TWO NARROWER FLAGS LIVE INSIDE THIS ONE and neither means anything without it: `EQC_ENGINE_SERVE`
-// lets the engine answer the app's READS (serveShim.ts for the answers, serveDeltas.ts for the
-// notification that there is a newer one), and `EQC_ENGINE_ALERTS` lets it make a SOUND
-// (alertsAudio.ts). Both default ON beside this one and both are taken away the same way, by `=0`
-// — which is what makes "is this the serve path or the audio path?" two launches rather than a
-// build. They are read by their own files and reached only from inside the guard below, which is
-// the same one-gate rule the client and the broker keep: this file decides whether there is an
-// engine at all, and nothing else re-asks that question.
-//
-// AND SINCE JOS-479 THE FLAG BUYS ONE MORE THING: the app's own CLIENT. `engineClientHost.ts`
-// connects to the launch this file supervises, attaches the engine to the log this process is
-// tailing, and runs the parity probe. It is armed from inside the guard below and torn down beside
-// the supervisor, so `EQC_ENGINE` remains the single switch for the whole feature — a second gate
-// would be a second thing to forget.
-//
-// WHAT IT LOOKS LIKE WITH NO BINARY — UNCHANGED BY THE FLIP, AND THAT IS THE POINT. The supervisor
-// probes, finds nothing, logs one line naming what it looked for, and stops. No error-store entry,
-// no retry storm, no crash. Absence is a CONDITION here, not a failure. Which of the two worlds a
-// launch is therefore in is decided by the DISK and not by the flag, and the two answers are:
-//   * A DEV CHECKOUT THAT HAS NOT RUN `cargo build` gets exactly the app it got before this ticket
-//     — TypeScript fold, TypeScript reads, TypeScript alerts — because default-on asks for an
-//     engine that is not there and gets the same silent nothing it always did. Nobody has to know
-//     the default moved to keep working in this tree.
+// WHAT IT LOOKS LIKE WITH NO BINARY. The supervisor probes, finds nothing, logs one line naming what
+// it looked for, and stops. No error-store entry, no retry storm, no crash. Absence is a CONDITION
+// here, not a failure, and it is decided by the DISK:
+//   * A DEV CHECKOUT THAT HAS NOT RUN `cargo build` has no engine, and its reads come back empty
+//     (`tests/e2e/engine-absent.e2e.mts` is the contract).
 //   * A PACKAGED BUILD HAS THE BINARY, always, and has since JOS-473 (`extraResources` copies
 //     `resources/engine/engined.exe` beside the asar, the first path `engineBinaryCandidates`
-//     probes, and `build:engine` fails the build rather than shipping without it). So default-on in
-//     a shipped app means the engine actually runs, which is the entire content of this ticket.
+//     probes, and `build:engine` fails the build rather than shipping without it).
+//
+// SINCE JOS-479 THE SUPERVISOR ALSO ARMS the app's own CLIENT: `engineClientHost.ts` connects to
+// the launch this file supervises and attaches the engine to the log this process is tailing. It
+// is torn down beside the supervisor.
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
@@ -131,31 +88,6 @@ const CONNECT_TIMEOUT_MS = 2_000
 let supervisor: EngineSupervisor | null = null
 
 /**
- * Is the engine wanted on this launch at all? ONE variable, read at boot — and WANTED BY DEFAULT
- * since JOS-495, so the honest reading of this function is "did anybody ask for it to be gone?".
- *
- * Answering `true` is not a claim that an engine EXISTS: `engineSupervisorStatus()` below
- * distinguishes the two absences, and the header says why a checkout with no binary is the ordinary
- * state rather than a broken one.
- */
-/**
- * THE FLAG IS GONE (JOS-499 item 9), and what replaces it is nothing rather than `true`.
- *
- * `EQC_ENGINE=0` meant "run the app on its own fold". The fold is deleted, so the configuration
- * it selected does not exist: a launch without an engine is not a different MODE of the product,
- * it is the product unable to answer, which this release makes honest everywhere a read lands.
- * Keeping the variable would ship a switch whose only remaining effect is a blank app.
- *
- * WHAT STILL DISTINGUISHES THE ABSENCES is `engineSupervisorStatus()` below, and it is now the
- * only thing that has to: `'absent'` is a build carrying no binary — the ordinary state of a
- * checkout that has not run `cargo build` — and every other status is a real engine somewhere in
- * its life. There is no third case left to report.
- */
-export function engineWanted(): boolean {
-  return true
-}
-
-/**
  * Where the engine supervisor is right now — `null` when this launch never wanted one.
  *
  * THE PERFORMANCE PANEL'S GATE (JOS-483), and the two absences it distinguishes are the whole
@@ -190,6 +122,8 @@ function resolveEngineBinary(): string | null {
     appPath: app.getAppPath(),
     resourcesPath: process.resourcesPath ?? '',
     cwd: process.cwd(),
+    // An installed app runs the engine it shipped with, never a checkout's cargo build.
+    packaged: app.isPackaged,
     // THE HARNESS NAMES ITS OWN BINARY (JOS-501), and only the harness: read under `EQ_E2E=1`
     // alone, the same standing the staged EQ install has. The suite pays for a release build and
     // must assert against the binary it paid for rather than against whatever the resolver's
@@ -400,7 +334,10 @@ export function spawnEngineProcess(binPath: string): ChildProcess {
   return spawn(binPath, [], {
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
-    cwd: dirOf(binPath)
+    cwd: dirOf(binPath),
+    // A dev app verifies every read the engine resumes from its fold checkpoint with a background
+    // full read (plan 2026-12-05, A8: dev only); an installed build does not.
+    ...(app.isPackaged ? {} : { env: { ...process.env, EQC_VERIFY_RESUME: '1' } })
   })
 }
 

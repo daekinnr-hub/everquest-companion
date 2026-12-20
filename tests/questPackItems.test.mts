@@ -16,6 +16,7 @@ import { QUEST_ITEM_SOURCE_ORDER } from '../src/shared/quests/types'
 import type { QuestItemIndex } from '../src/shared/quests/types'
 import { questItemKinds, questItemTags } from '../src/shared/quests/questItemTags'
 import type { MobEntry } from '../src/shared/mobTypes'
+import { zoneIsPlace } from '../src/shared/zones'
 
 // The committed files are slim (no `usedBy`, no step ids): read them the way the tab does.
 const { items: ITEMS, npcs: NPCS } = loadQuestPack({ details: questDetailsJson, items: questItemsJson, npcs: questNpcsJson, quests: questsJson.quests })
@@ -33,10 +34,14 @@ Zatok in Grobb at Gunthak's Belch - Loc: 154, -280
   const rows = parseSoldBy(block)
   assert.deepEqual(rows, [
     { vendor: 'Henna Treghost', zone: 'East Freeport', loc: { y: -246, x: -874 } },
-    { vendor: 'Praps Gemshard', zone: 'Crystal Caverns', area: 'by the forge', loc: { y: -250, x: 370, z: -424 } },
+    { vendor: 'Praps Gemshard', zone: 'Crystal Caverns', area: 'by the forge', loc: { y: -250, x: 370, z: -424 }, velious: true },
     { vendor: 'Klok Scaleroot' }
   ])
-  assert.deepEqual(rows.map((r) => fromTuple(toTuple(r))), rows)
+  // the extract keeps no Vel mark (items.json carries it)
+  assert.deepEqual(
+    rows.map((r) => fromTuple(toTuple(r))),
+    rows.map(({ velious: _vel, ...r }) => r)
+  )
 })
 
 test('a ground spawn is read from the page\'s own drop list or notes, not from a line about another item', () => {
@@ -52,6 +57,15 @@ test('a ground spawn is read from the page\'s own drop list or notes, not from a
   assert.equal(groundSpawnOf(page('|playercrafted = \n* [[Brewing]]\n:: {{SmIcon|966}} 1 x [[Gray Colored Ice]] - Ground Spawn'), 'Spine Poison Extract'), undefined)
   assert.equal(groundSpawnOf(page("|notes = [[Turgan's Note]] is a ground spawn in [[Kithicor Woods]]."), 'Icon of the Reliant'), undefined)
   assert.equal(groundSpawnOf(page('|notes = Put in the [[Harpsichord String]] (ground spawns in the castle) and click Combine.'), 'Nektropos Library Key'), undefined)
+})
+
+test('a row carries every zone of its mob when the one it states does not say it all', () => {
+  const pup = ITEMS['Gnoll Pup Scalp'].sources.find((r) => r.from === 'A gnoll pup')
+  assert.equal(pup?.zone, 'Various', "the wiki's own word stays")
+  assert.deepEqual([...(pup?.zones ?? [])].sort(), ['Blackburrow', 'Everfrost Peaks', 'North Qeynos', 'Qeynos Hills'])
+  for (const [name, info] of Object.entries(ITEMS)) {
+    for (const r of info.sources) if (r.zones !== undefined) assert.ok(r.zones.length > 1 || !zoneIsPlace(r.zone), `${name}: \`zones\` says more than \`zone\` does`)
+  }
 })
 
 test('every source kind has committed rows, and a row states what its kind is for', () => {
@@ -81,15 +95,19 @@ test('the tags the tab shows: one per kind of source, and "none" for an item no 
   assert.deepEqual(questItemTags(unknown), ['none'])
 })
 
-test('rows are capped per kind, in the fixed order, and counts hold the real totals', () => {
+test('rows are capped per kind and era (capPerEra), in the fixed order, and counts hold the real totals', () => {
+  const eraOf = (s: { outOfEra?: true; eraTag?: string }): string => (s.outOfEra === true ? `out:${s.eraTag ?? ''}` : 'in')
   for (const [name, info] of Object.entries(ITEMS)) {
     const order = info.sources.map((s) => QUEST_ITEM_SOURCE_ORDER.indexOf(s.kind))
     assert.deepEqual(order, [...order].sort((a, b) => a - b), `${name}: sources in the fixed order`)
     for (const kind of QUEST_ITEM_SOURCE_ORDER) {
-      const shown = info.sources.filter((s) => s.kind === kind).length
-      assert.ok(shown <= MAX_ROWS, `${name}: at most ${String(MAX_ROWS)} ${kind} rows`)
+      const rows = info.sources.filter((s) => s.kind === kind)
+      const perEra = new Map<string, number>()
+      for (const r of rows) perEra.set(eraOf(r), (perEra.get(eraOf(r)) ?? 0) + 1)
+      for (const [era, n] of perEra) assert.ok(n <= MAX_ROWS, `${name}: at most ${String(MAX_ROWS)} ${kind} rows of ${era}`)
       const total = info.counts?.[kind]
-      if (total !== undefined) assert.ok(total > shown && (shown === MAX_ROWS || shown === REWARD_ROWS), `${name}: ${kind} total over its rows`)
+      const full = [...perEra.values()].some((n) => n === MAX_ROWS || n === REWARD_ROWS)
+      if (total !== undefined) assert.ok(total > rows.length && full, `${name}: ${kind} total over its rows`)
     }
   }
   // Some item drops from more mobs than the rows show, and some item is used by several quests.

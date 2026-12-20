@@ -35,9 +35,11 @@ The updater reads `https://github.com/kaltinril/everquest-companion/releases/lat
 `test.yml` in it and stop updating. So every voice release is created with BOTH `--prerelease` and
 `--latest=false`, and is never promoted. Checked: `publish-release.sh` finds the previous release
 with `gh release view` (GitHub's latest), which never returns a pre-release; the community-release
-skill and workflow only touch `community-*` tags. `build.yml` runs its publish job on `v*` tags,
-which `voice-*` matches, so its trigger excludes `!voice-*` (pinned by
-`tests/speechRuntimePack.test.mts`): create voice tags only on a commit that has that line.
+skill and workflow only touch `community-*` tags, and `tests/speechRuntimePack.test.mts` fails if
+any workflow gains another tag trigger. The original's `build.yml` (removed 2026-12-15) ran its
+publish job on `v*` tags, which `voice-*` matches; from f2dc011d0 on its trigger excluded
+`!voice-*`. A tag starts the workflows of the commit it points at, so create a voice tag only on a
+`main_community` commit from 2026-12-15 on (no `build.yml`), or at least f2dc011d0.
 
 ## Rebuild and publish (when onnxruntime-node or phonemizer changes)
 

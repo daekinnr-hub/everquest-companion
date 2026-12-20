@@ -6,6 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { assertCorpusFloor } from './corpusFloor.mts'
 import { createTitleResolver, itemTitleKey, type TitleData } from '../src/main/dropObs/titles'
 
 const FIXTURE: TitleData = {
@@ -98,14 +99,28 @@ const shipped = (): TitleData => {
 }
 
 test('THE SHIPPED DATA resolves what it names for certain and refuses what it does not', () => {
-  const r = createTitleResolver(shipped())
-  assert.equal(r.zone('Befallen'), 'Befallen')
-  assert.equal(r.zone('The Plane of Hate'), 'Plane of Hate')
-  assert.equal(r.zone('Chardok'), undefined)
-  assert.equal(r.npc('a bandit', 'The Eastern Plains of Karana'), 'A bandit (Eastern Karana)')
-  assert.equal(r.npc('a bandit', 'Befallen'), undefined)
-  assert.equal(r.npc('Lord Nagafen', "Nagafen's Lair"), 'Lord Nagafen')
-  assert.equal(r.item('Shin Greaves +2'), 'Shin Greaves')
-  assert.equal(r.item('Bar of Ronium'), 'A Bar of Ronium')
-  assert.equal(r.item('Bone Chips'), undefined, "Bone Chips (Golin's) answers to the same name")
+  // Properties over the shipped files, not named rows: which pages exist moves with the wiki (the 2026-12-12 delta
+  // moved `Chardok (Pre-Revamp)` to `Chardok`). The rules, refusals and aliases are pinned on FIXTURE above.
+  const data = shipped()
+  const r = createTitleResolver(data)
+  // A title is never ANOTHER page than the one asked about: a zone page, an item page, a mob in its own zone.
+  assert.deepEqual(data.zonePages.filter((z) => r.zone(z) !== z && r.zone(z) !== undefined), [], 'a zone page titled as another')
+  const items = Object.values(data.items)
+  assert.deepEqual(items.filter((x) => r.item(x.page) !== x.page && r.item(x.page) !== undefined).map((x) => x.page), [], 'an item page titled as another')
+  const shared = new Map<string, number>()
+  for (const m of data.mobs) shared.set(m.name.toLowerCase(), (shared.get(m.name.toLowerCase()) ?? 0) + 1)
+  const placed = data.mobs.filter((m) => (m.zones?.length ?? 0) === 1)
+  assert.deepEqual(placed.filter((m) => ![m.page, undefined].includes(r.npc(m.name, m.zones?.[0] ?? ''))).map((m) => m.page), [], 'a mob titled as another page')
+  // ...and the shipped data still names most of them for certain (floors at the 2026-12-14 counts: 123 zone pages,
+  // 11,783 item pages, 7,629 of the mobs whose name and zone are their own).
+  assertCorpusFloor(data.zonePages.filter((z) => r.zone(z) === z).length, 123, 'zone pages that are their own title')
+  assertCorpusFloor(items.filter((x) => r.item(x.page) === x.page).length, 11_783, 'item pages that are their own title')
+  const lone = placed.filter((m) => shared.get(m.name.toLowerCase()) === 1)
+  assertCorpusFloor(lone.filter((m) => r.npc(m.name, m.zones?.[0] ?? '') === m.page).length, 7629, 'mobs titled in their own zone')
+  // A name two item pages answer to is refused (Bone Chips and Bone Chips (Golin's) are such a pair), however many.
+  const byName = new Map<string, Set<string>>()
+  for (const x of items) for (const n of [x.page, x.name ?? '']) if (n !== '') byName.set(itemTitleKey(n), (byName.get(itemTitleKey(n)) ?? new Set()).add(x.page))
+  const twice = [...byName].filter(([, pages]) => pages.size > 1).map(([n]) => n)
+  assert.ok(twice.length > 0, 'no name two pages answer to: the refusal is not exercised')
+  assert.deepEqual(twice.filter((n) => r.item(n) !== undefined), [], 'a name two pages answer to got a title')
 })

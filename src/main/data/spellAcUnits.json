@@ -1,0 +1,667 @@
+{
+ "about": "Wiki AC effect lines rewritten in the numbers the game spell window prints: the client value / 4, floored (MEASURED.md Spells). Read by src/main/data/spellCorrectionsAcUnits.ts. Do not edit: re-run the generator.",
+ "generator": "scripts/community/gen-spell-ac-units.mts",
+ "count": 110,
+ "rows": [
+  {
+   "spell": "Aegis",
+   "from": "Increase AC by 34",
+   "to": "Increase AC by 28",
+   "client": "115/100/0"
+  },
+  {
+   "spell": "Aegolism",
+   "from": "Increase AC by 54",
+   "to": "Increase AC by 45",
+   "client": "180/100/180"
+  },
+  {
+   "spell": "Armor of Faith",
+   "from": "Increase AC by 24 (L39) to 25 (L44)",
+   "to": "Increase AC by 20 (L39) to 21 (L44)",
+   "client": "41/102/85"
+  },
+  {
+   "spell": "Armor of Protection",
+   "from": "Increase AC by 15",
+   "to": "Increase AC by 12",
+   "client": "50/100/50"
+  },
+  {
+   "spell": "Armor of the Faithful",
+   "from": "Increase AC by 6",
+   "to": "Increase AC by 18",
+   "client": "75/100/75"
+  },
+  {
+   "spell": "Asystole",
+   "from": "Decrease AC by 16 (L44) to 18 (L50)",
+   "to": "Decrease AC by 15 (L44) to 15 (L50)",
+   "client": "-60/100/60"
+  },
+  {
+   "spell": "Augment",
+   "from": "Increase AC by 17 (L56) to 18 (L60)",
+   "to": "Increase AC by 14 (L56) to 15 (L60)",
+   "client": "1/102/0"
+  },
+  {
+   "spell": "Augment Death",
+   "from": "Increase AC by 10 (L39) to 12 (L50)",
+   "to": "Increase AC by 8 (L39) to 10 (L50)",
+   "client": "15/101/40"
+  },
+  {
+   "spell": "Augmentation",
+   "from": "Increase AC by 5 (L29) to 9 (L50)",
+   "to": "Increase AC by 4 (L29) to 7 (L50)",
+   "client": "5/101/30"
+  },
+  {
+   "spell": "Augmentation of Death",
+   "from": "Increase AC by 14 (L55) to 15 (L60)",
+   "to": "Increase AC by 11 (L55) to 12 (L60)",
+   "client": "20/101/50"
+  },
+  {
+   "spell": "Berserker Madness I",
+   "from": "Increase AC by 0 (L1) to 6 (L40)",
+   "to": "Increase AC by 0 (L1) to 5 (L40)",
+   "client": "1/101/21"
+  },
+  {
+   "spell": "Berserker Madness II",
+   "from": "Increase AC by 0 (L1) to 7 (L48)",
+   "to": "Increase AC by 0 (L1) to 6 (L48)",
+   "client": "1/101/25"
+  },
+  {
+   "spell": "Berserker Madness III",
+   "from": "Increase AC by 0 (L1) to 16 (L54)",
+   "to": "Increase AC by 0 (L1) to 13 (L54)",
+   "client": "1/102/55"
+  },
+  {
+   "spell": "Berserker Madness IV",
+   "from": "Increase AC by 0 (L1) to 18 (L59)",
+   "to": "Increase AC by 0 (L1) to 15 (L59)",
+   "client": "1/102/60"
+  },
+  {
+   "spell": "Bladecoat",
+   "from": "Increase AC by 37",
+   "to": "Increase AC by 31",
+   "client": "126/100/0"
+  },
+  {
+   "spell": "Blessing of Temperance",
+   "from": "Increase Armor Class by 160",
+   "to": "Increase Armor Class by 40",
+   "client": "160/100/160"
+  },
+  {
+   "spell": "blessing of the grove",
+   "from": "Increase AC by 30",
+   "to": "Increase AC by 25",
+   "client": "100/100/100"
+  },
+  {
+   "spell": "Bond of the Wild",
+   "from": "Increase AC by 11",
+   "to": "Increase AC by 12",
+   "client": "20/101/50"
+  },
+  {
+   "spell": "Bravery",
+   "from": "Increase AC by 9 (L24) to 10 (L30)",
+   "to": "Increase AC by 8 (L24) to 8 (L30)",
+   "client": "20/101/35"
+  },
+  {
+   "spell": "Brittle Haste I",
+   "from": "Decrease AC by 1 (L1) to 13 (L40)",
+   "to": "Decrease AC by 1 (L1) to 11 (L40)",
+   "client": "-5/102/45"
+  },
+  {
+   "spell": "Brittle Haste II",
+   "from": "Decrease AC by 1 (L1) to 15 (L48)",
+   "to": "Decrease AC by 1 (L1) to 13 (L48)",
+   "client": "-5/102/53"
+  },
+  {
+   "spell": "Brittle Haste III",
+   "from": "Decrease AC by 1 (L1) to 17 (L54)",
+   "to": "Decrease AC by 1 (L1) to 14 (L54)",
+   "client": "-5/102/59"
+  },
+  {
+   "spell": "Brittle Haste IV",
+   "from": "Decrease AC by 1 (L1) to 19 (L60)",
+   "to": "Decrease AC by 1 (L1) to 16 (L60)",
+   "client": "-5/102/65"
+  },
+  {
+   "spell": "Bulwark of Faith",
+   "from": "Increase AC by 37",
+   "to": "Increase AC by 31",
+   "client": "125/100/0"
+  },
+  {
+   "spell": "Burst of Strength",
+   "from": "Increase AC by 7",
+   "to": "Increase AC by 6",
+   "client": "25/100/0"
+  },
+  {
+   "spell": "Call of Earth",
+   "from": "Increase AC by 20",
+   "to": "Increase AC by 21",
+   "client": "30/102/85"
+  },
+  {
+   "spell": "Celestial Tranquility",
+   "from": "Increase AC by 12",
+   "to": "Increase AC by 10",
+   "client": "40/100/0"
+  },
+  {
+   "spell": "Center",
+   "from": "Increase AC by 5 (L9) to 6 (L14)",
+   "to": "Increase AC by 4 (L9) to 5 (L14)",
+   "client": "13/101/20"
+  },
+  {
+   "spell": "Cessation of Cor",
+   "from": "Decrease AC by 19 (L56) to 21 (L60)",
+   "to": "Decrease AC by 17 (L56) to 17 (L60)",
+   "client": "-70/100/70"
+  },
+  {
+   "spell": "Cloud",
+   "from": "Increase AC by 9 (L20) to 10 (L25)",
+   "to": "Increase AC by 7 (L20) to 8 (L25)",
+   "client": "10/102/35"
+  },
+  {
+   "spell": "Composition of Ervaj",
+   "from": "Increase AC by 9 (L60) to 9 (L65)",
+   "to": "Increase AC by 7 (L60) to 7 (L65)",
+   "client": "10/121/0"
+  },
+  {
+   "spell": "Daring",
+   "from": "Increase AC by 7 (L19) to 9 (L26)",
+   "to": "Increase AC by 6 (L19) to 7 (L26)",
+   "client": "17/101/30"
+  },
+  {
+   "spell": "Denon's Disruptive Discord",
+   "from": "Decrease AC by 5 (L18) to 18 (L60)",
+   "to": "Decrease AC by 4 (L18) to 15 (L60)",
+   "client": "-1/102/0"
+  },
+  {
+   "spell": "Disempower",
+   "from": "Decrease AC by 6 (L14) to 9 (L28)",
+   "to": "Decrease AC by 5 (L14) to 7 (L28)",
+   "client": "-16/101/30"
+  },
+  {
+   "spell": "Dizzy I",
+   "from": "Decrease AC by 3 (L1) to 15 (L40)",
+   "to": "Decrease AC by 2 (L1) to 12 (L40)",
+   "client": "-10/102/50"
+  },
+  {
+   "spell": "Dizzy II",
+   "from": "Decrease AC by 3 (L1) to 17 (L48)",
+   "to": "Decrease AC by 2 (L1) to 14 (L48)",
+   "client": "-10/102/58"
+  },
+  {
+   "spell": "Dizzy III",
+   "from": "Decrease AC by 3 (L1) to 19 (L54)",
+   "to": "Decrease AC by 2 (L1) to 16 (L54)",
+   "client": "-10/102/64"
+  },
+  {
+   "spell": "Dizzy IV",
+   "from": "Decrease AC by 3 (L1) to 21 (L60)",
+   "to": "Decrease AC by 2 (L1) to 17 (L60)",
+   "client": "-10/102/70"
+  },
+  {
+   "spell": "Dyn's Dizzying Draught",
+   "from": "Decrease AC by 9 (L29) to 15 (L49)",
+   "to": "Decrease AC by 7 (L29) to 12 (L49)",
+   "client": "-1/102/50"
+  },
+  {
+   "spell": "Elemental Rhythms",
+   "from": "Increase AC by 2 (L9) to 6 (L60)",
+   "to": "Increase AC by 1 (L9) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Enfeeblement",
+   "from": "Decrease AC by 3",
+   "to": "Decrease AC by 2",
+   "client": "-10/100/0"
+  },
+  {
+   "spell": "Feral Spirit",
+   "from": "Increase AC by 7 (L19) to 14 (L65)",
+   "to": "Increase AC by 6 (L19) to 11 (L65)",
+   "client": "15/101/0"
+  },
+  {
+   "spell": "Fixation of Ro",
+   "from": "Decrease AC by 15 (L44) to 18 (L60)",
+   "to": "Decrease AC by 13 (L44) to 15 (L60)",
+   "client": "-30/101/0"
+  },
+  {
+   "spell": "Focus Death",
+   "from": "Increase AC by 2",
+   "to": "Increase AC by 5",
+   "client": "12/109/20"
+  },
+  {
+   "spell": "Fortitude",
+   "from": "Increase AC by 17 (L55) to 18 (L60)",
+   "to": "Increase AC by 14 (L55) to 15 (L60)",
+   "client": "30/101/60"
+  },
+  {
+   "spell": "Frostbite",
+   "from": "Decrease AC by 15",
+   "to": "Decrease AC by 12",
+   "client": "-50/100/0"
+  },
+  {
+   "spell": "Fury of the Chosen",
+   "from": "Increase AC by 20",
+   "to": "Increase AC by 5",
+   "client": "20/100/0"
+  },
+  {
+   "spell": "Greater Shielding",
+   "from": "Increase AC by 28 (L34) to 29 (L39)",
+   "to": "Increase AC by 17 (L34) to 18 (L39)",
+   "client": "36/102/75"
+  },
+  {
+   "spell": "Guard",
+   "from": "Increase AC by 18 (L29) to 19 (L34)",
+   "to": "Increase AC by 15 (L29) to 16 (L34)",
+   "client": "31/102/65"
+  },
+  {
+   "spell": "Guardian",
+   "from": "Increase AC by 23 (L44) to 24 (L45)",
+   "to": "Increase AC by 19 (L44) to 20 (L45)",
+   "client": "35/102/80"
+  },
+  {
+   "spell": "Haze",
+   "from": "Increase AC by 3 (L4) to 4 (L8)",
+   "to": "Increase AC by 3 (L4) to 3 (L8)",
+   "client": "11/101/15"
+  },
+  {
+   "spell": "Heart Flutter",
+   "from": "Decrease AC by 7 (L16) to 9 (L24)",
+   "to": "Decrease AC by 7 (L16) to 7 (L24)",
+   "client": "-30/100/30"
+  },
+  {
+   "spell": "Heroic Bond",
+   "from": "Increase AC by 18 (L52) to 19 (L60)",
+   "to": "Increase AC by 15 (L52) to 16 (L60)",
+   "client": "35/101/65"
+  },
+  {
+   "spell": "Heroism",
+   "from": "Increase AC by 18 (L52) to 19 (L60)",
+   "to": "Increase AC by 15 (L52) to 16 (L60)",
+   "client": "35/101/65"
+  },
+  {
+   "spell": "Holy Armor",
+   "from": "Increase AC by 6",
+   "to": "Increase AC by 5",
+   "client": "15/102/20"
+  },
+  {
+   "spell": "Ice Rend",
+   "from": "Decrease AC by 9",
+   "to": "Decrease AC by 7",
+   "client": "-30/100/30"
+  },
+  {
+   "spell": "Immolate",
+   "from": "Decrease AC by 10 (L29) to 18 (L50)",
+   "to": "Decrease AC by 9 (L29) to 11 (L50)",
+   "client": "-10/102/45"
+  },
+  {
+   "spell": "Incapacitate",
+   "from": "Decrease AC by 22 (L44) to 30 (L50)",
+   "to": "Decrease AC by 18 (L44) to 20 (L50)",
+   "client": "-30/102/80"
+  },
+  {
+   "spell": "Intensify Death",
+   "from": "Increase AC by 6 (L24) to 8 (L48)",
+   "to": "Increase AC by 5 (L24) to 6 (L48)",
+   "client": "15/109/27"
+  },
+  {
+   "spell": "Jonthan's Whistling Warsong",
+   "from": "Increase AC by 2 (L7) to 10 (L60)",
+   "to": "Increase AC by 2 (L7) to 8 (L60)",
+   "client": "5/101/0"
+  },
+  {
+   "spell": "Largo's Melodic Binding",
+   "from": "Decrease AC by 4 (L20) to 10 (L60)",
+   "to": "Decrease AC by 3 (L20) to 8 (L60)",
+   "client": "-5/101/0"
+  },
+  {
+   "spell": "Lesser Shielding",
+   "from": "Increase AC by 6 (L8) to 9 (L18)",
+   "to": "Increase AC by 5 (L8) to 7 (L18)",
+   "client": "12/102/30"
+  },
+  {
+   "spell": "Listless Power",
+   "from": "Decrease AC by 11 (L29) to 15 (L50)",
+   "to": "Decrease AC by 9 (L29) to 15 (L50)",
+   "client": "-10/102/60"
+  },
+  {
+   "spell": "Major Shielding",
+   "from": "Increase AC by 16 (L24) to 23 (L28)",
+   "to": "Increase AC by 14 (L24) to 15 (L28)",
+   "client": "32/102/60"
+  },
+  {
+   "spell": "McVaxius' Berserker Crescendo",
+   "from": "Increase AC by 6 (L42) to 9 (L60)",
+   "to": "Increase AC by 5 (L42) to 7 (L60)",
+   "client": "1/101/0"
+  },
+  {
+   "spell": "Mist",
+   "from": "Increase AC by 6 (L12) to 7 (L16)",
+   "to": "Increase AC by 5 (L12) to 6 (L16)",
+   "client": "9/102/25"
+  },
+  {
+   "spell": "Nature's Melody",
+   "from": "Increase AC by 15",
+   "to": "Increase AC by 12",
+   "client": "50/100/0"
+  },
+  {
+   "spell": "Natureskin",
+   "from": "Increase AC by 18 (L57) to 19 (L60)",
+   "to": "Increase AC by 15 (L57) to 16 (L60)",
+   "client": "5/102/65"
+  },
+  {
+   "spell": "Nillipus' March of the Wee",
+   "from": "Increase AC by 9",
+   "to": "Increase AC by 8",
+   "client": "32/100/0"
+  },
+  {
+   "spell": "Niv's Harmonic",
+   "from": "Increase AC by 24",
+   "to": "Increase AC by 20",
+   "client": "80/100/0"
+  },
+  {
+   "spell": "Obscure",
+   "from": "Increase AC by 12 (L29) to 13 (L34)",
+   "to": "Increase AC by 10 (L29) to 11 (L34)",
+   "client": "11/102/45"
+  },
+  {
+   "spell": "Obsidian Shatter",
+   "from": "Decrease AC by 6",
+   "to": "Decrease AC by 5",
+   "client": "-20/100/0"
+  },
+  {
+   "spell": "Phantom Armor",
+   "from": "Increase AC by 21 (L52) to 22 (L60)",
+   "to": "Increase AC by 17 (L52) to 18 (L60)",
+   "client": "45/101/75"
+  },
+  {
+   "spell": "Phantom Chain",
+   "from": "Increase AC by 12 (L29) to 13 (L34)",
+   "to": "Increase AC by 10 (L29) to 11 (L34)",
+   "client": "11/102/45"
+  },
+  {
+   "spell": "Phantom Leather",
+   "from": "Increase AC by 8 (L16) to 9 (L20)",
+   "to": "Increase AC by 7 (L16) to 7 (L20)",
+   "client": "20/101/30"
+  },
+  {
+   "spell": "Phantom Plate",
+   "from": "Increase AC by 17 (L44) to 18 (L48)",
+   "to": "Increase AC by 14 (L44) to 15 (L48)",
+   "client": "36/101/60"
+  },
+  {
+   "spell": "Protection of the Glades",
+   "from": "Increase AC by 24",
+   "to": "Increase AC by 20",
+   "client": "25/102/80"
+  },
+  {
+   "spell": "Psalm of Cooling",
+   "from": "Increase AC by 3 (L33) to 6 (L60)",
+   "to": "Increase AC by 3 (L33) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Psalm of Mystic Shielding",
+   "from": "Increase AC by 4 (L41) to 6 (L60)",
+   "to": "Increase AC by 3 (L41) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Psalm of Purity",
+   "from": "Increase AC by 4 (L37) to 6 (L60)",
+   "to": "Increase AC by 3 (L37) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Psalm of Vitality",
+   "from": "Increase AC by 3 (L29) to 6 (L60)",
+   "to": "Increase AC by 3 (L29) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Psalm of Warmth",
+   "from": "Increase AC by 3 (L25) to 6 (L60)",
+   "to": "Increase AC by 2 (L25) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Purifying Rhythms",
+   "from": "Increase AC by 2 (L13) to 6 (L60)",
+   "to": "Increase AC by 2 (L13) to 5 (L60)",
+   "client": "5/109/0"
+  },
+  {
+   "spell": "Rage of Tallon",
+   "from": "Increase AC by 12",
+   "to": "Increase AC by 10",
+   "client": "40/100/40"
+  },
+  {
+   "spell": "Resolution",
+   "from": "Increase AC by 15 (L44) to 16 (L50)",
+   "to": "Increase AC by 13 (L44) to 13 (L50)",
+   "client": "30/101/55"
+  },
+  {
+   "spell": "Ro's Fiery Sundering",
+   "from": "Decrease AC by 5 (L39) to 7 (L60)",
+   "to": "Decrease AC by 4 (L39) to 6 (L60)",
+   "client": "-10/109/0"
+  },
+  {
+   "spell": "Savage Spirit",
+   "from": "Increase AC by 15 (L44) to 16 (L50)",
+   "to": "Increase AC by 13 (L44) to 13 (L50)",
+   "client": "30/101/55"
+  },
+  {
+   "spell": "Screaming Mace",
+   "from": "Increase AC by 6",
+   "to": "Increase AC by 5",
+   "client": "20/100/0"
+  },
+  {
+   "spell": "Seething Fury",
+   "from": "Increase AC by 9",
+   "to": "Increase AC by 7",
+   "client": "30/100/30"
+  },
+  {
+   "spell": "Shade",
+   "from": "Increase AC by 15 (L39) to 16 (L44)",
+   "to": "Increase AC by 12 (L39) to 13 (L44)",
+   "client": "11/102/55"
+  },
+  {
+   "spell": "Shadow",
+   "from": "Increase AC by 19",
+   "to": "Increase AC by 16",
+   "client": "65/100/65"
+  },
+  {
+   "spell": "Shadow Vortex",
+   "from": "Decrease AC by 9 (L20) to 12 (L30)",
+   "to": "Decrease AC by 7 (L20) to 10 (L30)",
+   "client": "-10/102/40"
+  },
+  {
+   "spell": "Shield of Words",
+   "from": "Increase AC by 31",
+   "to": "Increase AC by 26",
+   "client": "105/100/0"
+  },
+  {
+   "spell": "Shielding",
+   "from": "Increase AC by 15 (L16) to 18 (L21)",
+   "to": "Increase AC by 10 (L16) to 11 (L21)",
+   "client": "24/102/45"
+  },
+  {
+   "spell": "Shifting Shield",
+   "from": "Increase AC by 17 (L34) to 18 (L35)",
+   "to": "Increase AC by 14 (L34) to 15 (L35)",
+   "client": "25/102/60"
+  },
+  {
+   "spell": "Shroud of Pain",
+   "from": "Decrease AC by 15 (L50) to 18 (L59)",
+   "to": "Decrease AC by 12 (L50) to 15 (L59)",
+   "client": "-1/102/60"
+  },
+  {
+   "spell": "Shroud of the Spirits",
+   "from": "Increase AC by 26 (L54) to 28 (L60)",
+   "to": "Increase AC by 22 (L54) to 23 (L60)",
+   "client": "35/102/100"
+  },
+  {
+   "spell": "Song of the Deep Seas",
+   "from": "Increase AC by 15",
+   "to": "Increase AC by 12",
+   "client": "50/100/0"
+  },
+  {
+   "spell": "Spirit Armor",
+   "from": "Increase AC by 11 (L16) to 13 (L24)",
+   "to": "Increase AC by 9 (L16) to 11 (L24)",
+   "client": "21/102/45"
+  },
+  {
+   "spell": "Spirit Quickening",
+   "from": "Increase AC by 19 (L50) to 21 (L65)",
+   "to": "Increase AC by 16 (L50) to 18 (L65)",
+   "client": "40/101/0"
+  },
+  {
+   "spell": "Temperance",
+   "from": "Increase Armor Class by 160",
+   "to": "Increase Armor Class by 40",
+   "client": "160/100/160"
+  },
+  {
+   "spell": "Turtle Skin",
+   "from": "Increase AC by 5 (L11) to 8 (L18)",
+   "to": "Increase AC by 7 (L11) to 8 (L18)",
+   "client": "17/102/35"
+  },
+  {
+   "spell": "Valor",
+   "from": "Increase AC by 12 (L34) to 13 (L40)",
+   "to": "Increase AC by 10 (L34) to 11 (L40)",
+   "client": "25/101/45"
+  },
+  {
+   "spell": "Verses of Victory",
+   "from": "Increase AC by 15",
+   "to": "Increase AC by 12",
+   "client": "50/100/50"
+  },
+  {
+   "spell": "Vilia's Verses of Celerity",
+   "from": "Increase AC by 5 (L36) to 8 (L60)",
+   "to": "Increase AC by 4 (L36) to 7 (L60)",
+   "client": "1/101/0"
+  },
+  {
+   "spell": "Voice of the Berserker",
+   "from": "Increase AC by 24",
+   "to": "Increase AC by 20",
+   "client": "45/102/80"
+  },
+  {
+   "spell": "Yaulp",
+   "from": "Increase AC by 6",
+   "to": "Increase AC by 5",
+   "client": "20/100/0"
+  },
+  {
+   "spell": "Yaulp II",
+   "from": "Increase AC by 8",
+   "to": "Increase AC by 7",
+   "client": "30/100/0"
+  },
+  {
+   "spell": "Yaulp III",
+   "from": "Increase AC by 12",
+   "to": "Increase AC by 10",
+   "client": "40/100/0"
+  },
+  {
+   "spell": "Yaulp IV",
+   "from": "Increase AC by 15",
+   "to": "Increase AC by 12",
+   "client": "50/100/0"
+  }
+ ]
+}

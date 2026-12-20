@@ -1,27 +1,11 @@
 {
   "by": "ai",
+  "minor": [
+    "the giver position: giver at -14, 202 the rules lack"
+  ],
   "models": [
     "haiku"
   ],
-  "note": "The reward is 'a random piece of patchwork or tattered armor' and the page names no items, so the step has no receives. Sir Morgan is placed at a Qeynos road marker (-14, 202, 4), but the note also gives a patrol route from (-300, -2700) to (-300, -26.5) and says he is not on the path between those two points; the giver position is ambiguous.",
-  "override": {
-    "giverLoc": {
-      "x": 202,
-      "y": -14
-    },
-    "steps": [
-      {
-        "coin": "5 gold",
-        "id": "0c76b8eb",
-        "kind": "give",
-        "npc": "Sir Morgan",
-        "order": 0,
-        "part": "Walkthrough",
-        "text": "Hand Sir Morgan 5 gold pieces to randomly receive a piece of patchwork or tattered armor",
-        "zone": "Eastern Plains of Karana"
-      }
-    ]
-  },
   "page": "Sir Morgan's Armor",
   "pageRev": 125274,
   "pageid": 15149,
@@ -50,14 +34,7 @@
       }
     ]
   },
-  "reason": "ambiguous",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "60cb0de8e1a0",
-  "validation": {
-    "ok": true,
-    "unmatched": [],
-    "unresolved": []
-  },
-  "verdict": "override",
-  "wikiFix": "Add a Checklist section ({{CheckboxList}}): one line per step, each naming its NPC and the items handed over (\"Give [[Item]] to [[NPC]]\")."
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "11872a553930",
+  "verdict": "agrees"
 }

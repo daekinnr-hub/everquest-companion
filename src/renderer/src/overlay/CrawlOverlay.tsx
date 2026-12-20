@@ -7,14 +7,16 @@
 // stays on screen after it finishes, with the time it took, until the next instance starts. Who made
 // the kills, and the NPC pets left out, is a small line under the count: overlays carry no tooltip
 // (JOS-358, tests/overlayTooltipPolicy.test.mts), so the hover lives on the main window's line.
+// Under it, the zone's rares with this run's ticks (CrawlRaresList.tsx, owner 2026-12-08).
 //
 // MUI-FREE, plain divs and inline styles, like every file in this bundle.
 
 import { type JSX, useMemo } from 'react'
-import { CRAWL_KILLS_MODULE, EMPTY_CRAWL_KILLS, asCrawlKillsSnap, crawlStatus, type CrawlKillsSnap, type CrawlStatus } from '@shared/crawlKills'
+import { CRAWL_KILLS_MODULE, EMPTY_CRAWL_KILLS, asCrawlKillsSnap, crawlStatus, type CrawlKillsSnap, type CrawlRun, type CrawlStatus } from '@shared/crawlKills'
 import { OVERLAY_FONT } from '../../../shared/overlayFont'
 import { goodBadVar } from '../../../shared/goodBad'
 import { BgFooter } from './BgFooter'
+import { CrawlRaresList } from './CrawlRaresList'
 import { OverlayHeader } from './OverlayHeader'
 import { OverlayContent } from './overlayScale'
 import { useOverlayChrome } from './useOverlayChrome'
@@ -32,7 +34,7 @@ function where(s: CrawlStatus): string {
   return s.inside ? 'In progress' : 'Away from the instance'
 }
 
-function CrawlBody({ s }: { s: CrawlStatus }): JSX.Element {
+function CrawlBody({ s, run }: { s: CrawlStatus; run: CrawlRun }): JSX.Element {
   const need = s.need.required
   const pct = need ? Math.min(1, s.count / need) : 0
   return (
@@ -56,13 +58,15 @@ function CrawlBody({ s }: { s: CrawlStatus }): JSX.Element {
           {line}
         </div>
       ))}
+      <CrawlRaresList run={run} />
     </div>
   )
 }
 
 export default function CrawlOverlay(): JSX.Element {
   const raw = useOverlayModule<CrawlKillsSnap>(CRAWL_KILLS_MODULE, EMPTY_CRAWL_KILLS)
-  const status = useMemo(() => crawlStatus(asCrawlKillsSnap(raw)), [raw])
+  const snap = useMemo(() => asCrawlKillsSnap(raw), [raw])
+  const status = useMemo(() => crawlStatus(snap), [snap])
   const { locked, bgAlpha, textScale, hovering, patch, toggleLock, capture, dragRegion, noDrag } = useOverlayChrome()
   const tail = status ? `${String(status.count)} / ${status.need.required === null ? '?' : String(status.need.required)}` : undefined
 
@@ -92,8 +96,8 @@ export default function CrawlOverlay(): JSX.Element {
         chrome={{ locked, hovering, dragRegion, noDrag, toggleLock, capture }}
       />
       <OverlayContent textScale={textScale} testId="crawl-overlay-body" locked={locked} capture={capture}>
-        {status ? (
-          <CrawlBody s={status} />
+        {status && snap.live ? (
+          <CrawlBody s={status} run={snap.live} />
         ) : (
           <div data-testid="crawl-overlay-empty" style={{ fontSize: 10.5, color: DIM, padding: '8px 2px' }}>
             Enter a Dungeon Crawl to start counting its kills.

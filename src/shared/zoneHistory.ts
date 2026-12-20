@@ -21,6 +21,7 @@
 import type { ZoneShort } from './maps'
 import type { ProgressionSnap } from './progressionTypes'
 import { rangeStats } from './progressionStats'
+import { isAcquisition } from './lootDisposition'
 import { firstLootAt } from './lootRates'
 import type { LootEvent } from './types'
 import { isFragment, isMote } from './xpOverlay'
@@ -318,6 +319,9 @@ function zoneSeries(
   walk(coinTs, (i) => { add('coin', coinTs[i], snap.coinCopper?.[i] ?? 0) })
   for (let i = firstLootAt(loot, range.t0); i < loot.length && loot[i].ts < range.t1; i++) {
     const ev = loot[i]
+    // A destroy rides the loot lane but is no drop (lootDisposition.ts), the same refusal
+    // lootRates' inWindow makes.
+    if (!isAcquisition(ev)) continue
     if (isMote(ev.item)) add('motes', ev.ts, ev.count ?? 1, ev.zone ?? zoneAt(snap, ev.ts))
     else if (isFragment(ev.item)) add('fragments', ev.ts, ev.count ?? 1, ev.zone ?? zoneAt(snap, ev.ts))
   }

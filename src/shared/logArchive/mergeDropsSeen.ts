@@ -8,6 +8,7 @@
 // under every spelling the mob answers to, and joined to the served list the way `drops_across`
 // joins two spellings: counts add, last seen takes the later, the first spelling recorded is kept.
 
+import { perObject } from '../gapMemo'
 import { mobKey } from '../mobKey'
 import type { MobSeenDrop } from '../types'
 
@@ -37,18 +38,47 @@ function add(into: Map<string, MobSeenDrop>, item: string, count: number, lastTs
   if (lastTs > prev.lastTs) prev.lastTs = lastTs
 }
 
-/** What `rows` (loot rows, oldest first) say was looted off any of `spellings`. */
-export function dropsFromLoot(rows: readonly unknown[], spellings: readonly string[]): MobSeenDrop[] {
+/**
+ * Where each mob's rows stand in one loot list, by `mobKey` of the corpse, built once per list: folding
+ * every row's source for every mob asked cost about 30 ms of main a mob over 46,000 archived rows, and
+ * Raid Targets asks for 40 at once. An archive that changes is parsed again, so it is a new list and
+ * gets its own index (`perObject`'s contract: nothing edits a parsed segment in place).
+ */
+const rowsByMob = perObject((rows: readonly unknown[]): ReadonlyMap<string, readonly number[]> => {
+  const out = new Map<string, number[]>()
+  rows.forEach((raw, i) => {
+    const source = raw === null || typeof raw !== 'object' ? undefined : (raw as LootLike).source
+    if (typeof source !== 'string') return
+    const key = mobKey(source)
+    const at = out.get(key)
+    if (at === undefined) out.set(key, [i])
+    else at.push(i)
+  })
+  return out
+})
+
+/** One list's rows for these mobs, in the list's own order (the first spelling recorded is the one kept). */
+function rowsOf(rows: readonly unknown[], keys: ReadonlySet<string>): LootLike[] {
+  const index = rowsByMob(rows)
+  const at = [...keys].flatMap((key) => index.get(key) ?? [])
+  if (keys.size > 1) at.sort((a, b) => a - b)
+  return at.map((i) => rows[i] as LootLike)
+}
+
+function dropsAcross(lists: readonly (readonly unknown[])[], spellings: readonly string[]): MobSeenDrop[] {
   const keys = new Set(spellings.map(mobKey))
   const out = new Map<string, MobSeenDrop>()
-  for (const raw of rows) {
-    if (raw === null || typeof raw !== 'object') continue
-    const r = raw as LootLike
-    if (typeof r.item !== 'string' || r.item.trim() === '' || typeof r.source !== 'string') continue
-    if (r.disposition === 'destroyed' || typeof r.ts !== 'number' || !keys.has(mobKey(r.source))) continue
+  for (const r of lists.flatMap((rows) => rowsOf(rows, keys))) {
+    if (typeof r.item !== 'string' || r.item.trim() === '') continue
+    if (r.disposition === 'destroyed' || typeof r.ts !== 'number') continue
     add(out, r.item, typeof r.count === 'number' ? r.count : 1, r.ts)
   }
   return [...out.values()].sort(byEngineOrder)
+}
+
+/** What `rows` (loot rows, oldest first) say was looted off any of `spellings`. */
+export function dropsFromLoot(rows: readonly unknown[], spellings: readonly string[]): MobSeenDrop[] {
+  return dropsAcross([rows], spellings)
 }
 
 /** `older` then `newer`, one row per item. Neither input is changed. */
@@ -67,8 +97,7 @@ export function withArchivedDrops(
   archivedLoot: readonly unknown[],
   spellings: readonly string[]
 ): { seen?: MobSeenDrop[] } {
-  const rows = archivedLoot.flatMap((state) => (Array.isArray(state) ? (state as unknown[]) : []))
-  const old = dropsFromLoot(rows, spellings)
+  const old = dropsAcross(archivedLoot.filter((state) => Array.isArray(state)), spellings)
   if (old.length === 0) return box
   return { seen: mergeDropsSeen(old, box.seen ?? []) }
 }

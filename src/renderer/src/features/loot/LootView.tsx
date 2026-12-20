@@ -29,7 +29,7 @@
 // means. What the hover used to say is not lost — clicking a row (or a pickup chip) opens the
 // drill-down, which is where the item window and its quest/recipe knowledge live anyway.
 
-import { type JSX, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type JSX, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Box, Snackbar, Stack } from '@mui/material'
 import type { ItemKnowledge, LootEvent } from '@shared/types'
 import type { EngineClient } from '@shared/dataServer/client'
@@ -37,9 +37,12 @@ import type { ZoneShort } from '@shared/maps'
 import type { NavBack } from '../../appRouting'
 import type { MobTarget } from '../mobs/mobTarget'
 import { useBackTarget } from '../../appBack'
-import { useFilterState, useHistoryState, useRestored, useViewPart } from '../../lib/useViewHistory'
+import { useFilterState, useHistoryScroll, useHistoryState, useRestored, useViewPart } from '../../lib/useViewHistory'
 import { useWindowedRows } from '../../lib/useWindowedRows'
 import { itemCountKey } from '../../lib/itemName'
+import { lootOf } from '../../lib/lootedByYou'
+import { itemDisplayName } from '@shared/itemDisplayName'
+import type { MapFocus } from '../maps/mapFocus'
 import type { InventoryRow } from '../inventory/reconcile'
 import { useInventoryRows } from '../posky/useProgress'
 import { ItemDetailPane } from './ItemDetailPane'
@@ -50,7 +53,7 @@ import { LootTable, type LootTableContext } from './LootTables'
 // The chrome around the table — the toolbar, the caption and the notices — plus the two pieces of
 // view state that belong to them. JOS-160 moved it out when this file crossed its measured line
 // ceiling; nothing changed in the move.
-import { LootNotices, LootSourceToggle, LootSummary, LootToolbar, useGroupByItem, useLootSort, type LootSource } from './LootChrome'
+import { LootNotices, LootSourceToggle, LootSummary, LootToolbar, pickKinds, useGroupByItem, useLootKindFilters, useLootSort, type LootSource } from './LootChrome'
 // THE DATA-SERVER SURFACE (JOS-484). The context is READ DIRECTLY rather than through
 // `useEngineClient`, and that is the whole gate: it holds null on every launch without a live engine
 // — which is every launch a user makes — so the toggle below never renders and the engine ledger is
@@ -70,7 +73,7 @@ import { useSliceLootRates } from './useSliceLootRates'
 import { SliceBar } from '../timeslice/SliceBar'
 import { useTimeslice, type TimesliceState } from '../timeslice/useTimeslice'
 import type { Timeslice } from '@shared/timeslice'
-import { effectiveRange, ledgerSpan, sliceLedger, type LedgerSpan } from '@shared/lootSlice'
+import { effectiveRange, ledgerSpan, lootZoneSlice, sliceLedger, type LedgerSpan } from '@shared/lootSlice'
 import { kept, type Kept } from '../../lib/kept'
 import { characterEpoch } from '../../lib/characterEpoch'
 import { lootSearchFromTab } from '@shared/lootSavedSearch'
@@ -85,6 +88,17 @@ import { ClearFilters } from '../../lib/ClearFilters'
 // membership can; under a covering range the cut is the ledger itself, same array.
 const spanSlot: Kept<LedgerSpan | null> = { last: null }
 const slicedSlot: Kept<LootEvent[]> = { last: null }
+
+/** One cached cut feeds the ledger, notable pickups and item details. */
+function slicedLootHistory(history: LootEvent[], slice: Timeslice): LootEvent[] {
+  const span = kept(spanSlot, [history], () => ledgerSpan(history))
+  const eff = effectiveRange(slice, span)
+  return kept(
+    slicedSlot,
+    [history, eff.t0, eff.t1, slice.zoneKey, slice.zoneExactKey, characterEpoch()],
+    () => sliceLedger(history, slice, span)
+  )
+}
 
 /**
  * THE LEDGER'S SLICE BAR, INCLUDING THE SESSION SPLIT (JOS-436).
@@ -131,6 +145,8 @@ export interface LootViewProps {
    *  Sky quest's page on the Plane of Sky tab (App's `openQuest`). */
   onOpenMob?: (t: MobTarget) => void
   onOpenMapZone?: (zone: ZoneShort) => void
+  /** the Maps tab on a merchant's own pin */
+  onOpenMapAt?: (focus: MapFocus) => void
   onOpenQuest?: (key: string) => void
 }
 
@@ -140,7 +156,19 @@ interface LootDetail {
   open: (item: string) => void
   /** ITEM → ITEM, in place: a reward named on one page opens its own page. See `useLootDetail`. */
   hop: (item: string) => void
+  /** the item whose page `hop` left, which Back returns to; null on the first page of the visit */
+  from: string | null
+  /** Back to that item, where it was scrolled */
+  back: () => void
   close: () => void
+  /** the item page's scroller */
+  pageRef: React.RefObject<HTMLDivElement | null>
+}
+
+/** An item page a hop left behind, and where it was scrolled. */
+interface LeftItem {
+  item: string
+  top: number
 }
 
 /**
@@ -168,12 +196,25 @@ function useLootDetail(
   const restoredScroll = useRestored<number>('loot', 'scroll')
   const savedScroll = useRef(restoredScroll ?? 0)
   useViewPart('loot', 'scroll', () => (selected === null ? (scrollRef.current?.scrollTop ?? 0) : savedScroll.current))
+  // THE ITEMS HOPPED THROUGH (owner, 2026-12-16: every link of the item page, "with Back returning here"): a reward or a
+  // recipe opens its page in place, and Back walks the items before it leaves the page.
+  const [trail, setTrail] = useHistoryState<readonly LeftItem[]>('loot', 'itemTrail', [])
+  const pageRef = useRef<HTMLDivElement>(null)
+  useHistoryScroll('loot', 'itemScroll', pageRef)
+  // Where the next item page opens: the top for a new one, its old place on Back. Null: leave the scroller alone.
+  const nextTop = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (nextTop.current === null || pageRef.current === null) return
+    pageRef.current.scrollTop = nextTop.current
+    nextTop.current = null
+  }, [selected])
 
   // An inbound focus opens the detail pane, then is consumed. Keyed on the NONCE, not the item's
   // identity — the same item asked for twice must open twice.
   useEffect(() => {
     if (focusItem == null) return
     savedScroll.current = 0
+    setTrail([])
     setSelected(focusItem)
     onFocusConsumed?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,18 +236,40 @@ function useLootDetail(
       // IS where back goes — and whatever a link parked before belongs to a journey that ended
       // when they started browsing here (navOrigin.ts).
       nav?.clear()
+      setTrail([])
       setSelected(item)
     },
-    [nav, scrollRef, setSelected]
+    [nav, scrollRef, setSelected, setTrail]
   )
+  // A hop parks no tab: the origin behind the page and the ledger's scroll stay where they were, and the item it left
+  // goes on the trail.
+  const hop = useCallback(
+    (item: string) => {
+      if (selected === null || item === selected) return
+      const top = pageRef.current?.scrollTop ?? 0
+      nextTop.current = 0
+      setTrail((t) => [...t, { item: selected, top }])
+      setSelected(item)
+    },
+    [selected, setSelected, setTrail]
+  )
+  const last = trail.at(-1)
   return {
     selected,
     open,
-    // A hop parks nothing and saves nothing, by the spell drilldown's rule (appRouting.ts): you
-    // did not travel, so the trail behind you — the parked origin and the ledger's scroll — is
-    // still the trail behind you, and ONE Back leaves the whole excursion.
-    hop: (item: string) => setSelected(item),
-    close: () => setSelected(null)
+    hop,
+    from: last?.item ?? null,
+    back: () => {
+      if (last === undefined) return
+      nextTop.current = last.top
+      setTrail(trail.slice(0, -1))
+      setSelected(last.item)
+    },
+    close: () => {
+      setTrail([])
+      setSelected(null)
+    },
+    pageRef
   }
 }
 
@@ -218,20 +281,23 @@ function useLootDetail(
 interface TakeoverProps {
   item: string
   events: LootEvent[]
+  /** the whole ledger, unsliced: the drop chance's drops (its kills are the whole record) */
+  history: LootEvent[]
   slice: Timeslice
   detail: LootDetail
   nav?: NavBack
-  /** countKey → reconciled inventory row, so the pane can state what the export vouches for. */
+  /** countKey → reconciled inventory row, for what came after the export and a currency's own count. */
   invByKey: Map<string, InventoryRow>
   onOpenMob?: (t: MobTarget) => void
   onOpenMapZone?: (zone: ZoneShort) => void
+  onOpenMapAt?: (focus: MapFocus) => void
   onOpenQuest?: (key: string) => void
 }
 
 function LootDetailTakeover(p: TakeoverProps): JSX.Element {
-  const { item, events, slice, detail, nav, invByKey } = p
-  // Back consults the origin stack FIRST and falls back to closing the pane — the whole JOS-43
-  // contract in one line. `nav.back()` reports whether it navigated, so a natively opened drill
+  const { item, events, history, slice, detail, nav, invByKey } = p
+  // Back returns to the item a hop left, then consults the origin stack, then closes the pane (the JOS-43
+  // contract). `nav.back()` reports whether it navigated, so a natively opened drill
   // (nothing parked) behaves exactly as it did before.
   //
   // ONE expression, read by TWO things (JOS-201): the arrow below, and the mouse's Back button,
@@ -242,29 +308,39 @@ function LootDetailTakeover(p: TakeoverProps): JSX.Element {
   // The tab it returns to comes back as it was left (the mob page whose drop dialog sent the reader
   // here opens on that page): the history entry carries it (lib/viewHistory.ts).
   const back = (): boolean => {
-    if (!nav?.back()) detail.close()
+    if (detail.from !== null) detail.back()
+    else if (!nav?.back()) detail.close()
     return true
   }
   useBackTarget(back)
+  // The item's WHOLE record, then its slice cut by the same shared rule the ledger's was (`sliceLedger`): the
+  // drill-down's counts read the slice, the drop chance the whole record (its kills are the whole record,
+  // ItemDetailProps.chanceEvents). Under All the slice is the history itself and the chance needs nothing extra.
+  // Every +N of the item, as the hover card's "You looted it" and the copies you hold count them; the page says which.
+  const itemHistory = lootOf(history, item)
+  const whole = events === history
+  const cut = useMemo(() => (whole ? itemHistory : sliceLedger(itemHistory, slice, ledgerSpan(itemHistory))), [whole, itemHistory, slice])
   return (
     <ItemDetailPane
       item={item}
       // NOT sliced, unlike `events` below, and deliberately: an inventory export is a single
       // observation of what you hold NOW and carries no timestamps at all (JOS-160). Cutting it to
       // a window would be inventing dates the file does not have.
-      owned={invByKey.get(itemCountKey(item))?.inv}
+      held={invByKey.get(itemCountKey(item))}
       // SLICED, like the ledger it came from: the drill-down's counts, its mob table and its
       // per-zone rates all describe the stretch the control says they do.
-      // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives LootEvent. Becomes a view descriptor when the source lands.
-      events={events.filter((e) => e.item.toLowerCase() === item.toLowerCase())}
+      events={cut}
+      chanceEvents={whole ? undefined : itemHistory}
       slice={slice}
       stats={itemStats[itemCountKey(item)]}
       isQuestItem={questItemNames.has(itemCountKey(item))}
       onBack={back}
       onList={detail.close}
-      origin={nav?.origin?.label ?? null}
+      origin={detail.from === null ? (nav?.origin?.label ?? null) : itemDisplayName(detail.from)}
+      scrollRef={detail.pageRef}
       onOpenMob={p.onOpenMob}
       onOpenMapZone={p.onOpenMapZone}
+      onOpenMapAt={p.onOpenMapAt}
       onOpenQuest={p.onOpenQuest}
       onOpenItem={detail.hop}
     />
@@ -357,14 +433,14 @@ function engineLedger(p: {
   )
 }
 
-/** "Pin to Overview": the search box and the slice's zone, as a Loot search widget. A native
+/** "Pin to Overview": the search box and the zone shown, with its tiers, as a Loot search widget. A native
  *  title, no popper: this toolbar mounts none (the header's JOS-127 rule). */
-function LootPin({ search, zoneName }: { search: TermSearch; zoneName: string | null }): JSX.Element {
+function LootPin({ search, slice }: { search: TermSearch; slice: Timeslice }): JSX.Element {
   return (
     <PinToOverview
       type="loot"
-      settings={() => lootSearchFromTab({ query: search.text, terms: search.terms, mode: search.mode, zoneName })}
-      hint="Add this search and the slice's zone as a Loot search widget on Overview."
+      settings={() => lootSearchFromTab({ query: search.text, terms: search.terms, mode: search.mode, zoneName: slice.zoneName, everyTier: slice.zoneKey !== null && slice.zoneScope === 'allTiers' })}
+      hint="Add this search and its zone as a Loot search widget on Overview, without the filter chips."
       testId="loot-pin-overview"
       plainTitle
     />
@@ -384,12 +460,12 @@ export default function LootView(props: LootViewProps = {}): JSX.Element {
     reloadInventory,
     inventoryInfo
   } = useInventoryRows()
-  // The search and the two toggles ride the history entry a link leaves (lib/viewHistory.ts).
+  // The search and the kind chips ride the history entry a link leaves (lib/viewHistory.ts).
+  const [zone, setZone] = useFilterState('loot', 'zone', '')
   const [search, setSearch] = useFilterState<TermSearch>('loot', 'search', EMPTY_TERM_SEARCH)
   const [groupByItem, setGroupByItem] = useGroupByItem()
-  const [questOnly, setQuestOnly] = useFilterState('loot', 'questOnly', false)
+  const kinds = useLootKindFilters()
   const [sort, onSort] = useLootSort()
-  const [showInventoryOnly, setShowInventoryOnly] = useFilterState('loot', 'inventoryOnly', false)
   const [toast, setToast] = useState<string | null>(null)
   // WHICH WORLD THIS LEDGER READS (JOS-484) — component state, because it is a comparison somebody
   // is making right now and not a preference anybody keeps (LootChrome's LootSourceToggle).
@@ -399,33 +475,28 @@ export default function LootView(props: LootViewProps = {}): JSX.Element {
   // `rangeStats` over this very slice, and a second subscription to the same module is how a
   // numerator and a denominator end up describing two different snapshots.
   const timeslice = useTimeslice()
-  const { prog, slice } = timeslice
+  const { prog } = timeslice
+  const slice = useMemo(() => lootZoneSlice(timeslice.slice, zone), [timeslice.slice, zone])
   // THE SLICE IS APPLIED ONCE, HERE, and everything below reads the result — the ledger, the
   // grouped counts, the notable strip and the drill-down's events. `sliceLedger` runs the shared
   // membership test (`shared/timeslice.inSlice`), half-open exactly like `rangeStats`, so a row is
   // in this table if and only if the same instant is inside the range the xp numbers were measured
   // over. Under `All` it keeps every row, and hands back the ledger itself (the slots above).
-  const span = kept(spanSlot, [history], () => ledgerSpan(history))
-  const eff = effectiveRange(slice, span)
-  const sliced = kept(
-    slicedSlot,
-    [history, eff.t0, eff.t1, slice.zoneKey, slice.zoneExactKey, characterEpoch()],
-    () => sliceLedger(history, slice, span)
-  )
+  const sliced = slicedLootHistory(history, slice)
   // THE WHOLE history goes in, not `sliced`: the hook applies the slice through the same membership
   // test `inSlice` is, so the caption's count and the caption's rate cannot disagree about what
   // "inside this slice" means (useSliceLootRates' header states the argument).
   const rates = useSliceLootRates(history, slice, prog)
-  const { knowledgeByKey, strip } = useNotableStrip(sliced)
   const rows = useLootRows({
     history: sliced,
     inventoryRows,
     search,
-    questOnly,
-    showInventoryOnly,
+    ...pickKinds(kinds),
+    zoneRestricted: zone !== '',
     sort
   })
-  const { events, grouped, groupRows, invOnlySource, invOnlyRows, invByKey } = rows
+  const { events, grouped, groupRows, invOnlySource, invOnlyRows, invByKey, eraHidden, tradeskillHidden } = rows
+  const { knowledgeByKey, strip } = useNotableStrip(sliced, kinds.hideTradeskill, rows.isTradeskill)
 
   const onReload = async (): Promise<void> => setToast(await reloadInventory())
 
@@ -434,8 +505,8 @@ export default function LootView(props: LootViewProps = {}): JSX.Element {
 
   const selected = detail.selected
   if (selected !== null) {
-    const p = { item: selected, events: sliced, slice, detail, nav: props.nav, invByKey }
-    return <LootDetailTakeover {...p} onOpenMob={props.onOpenMob} onOpenMapZone={props.onOpenMapZone} onOpenQuest={props.onOpenQuest} />
+    const p = { item: selected, events: sliced, history, slice, detail, nav: props.nav, invByKey }
+    return <LootDetailTakeover {...p} onOpenMob={props.onOpenMob} onOpenMapZone={props.onOpenMapZone} onOpenMapAt={props.onOpenMapAt} onOpenQuest={props.onOpenQuest} />
   }
 
   const served = { client: engineClient, source, setSource, knowledgeByKey, onSelect: detail.open }
@@ -450,7 +521,7 @@ export default function LootView(props: LootViewProps = {}): JSX.Element {
       {/* ABOVE the toolbar and on its own row: it governs everything below it, including the
           filters, and it must never be crowded into the same line as the search box (the
           compact-bar contract — controls never shrink). */}
-      <LootSliceBar {...timeslice} />
+      <LootSliceBar {...timeslice} slice={slice} />
 
       {/* Dev only, and gated on a LIVE CONNECTION rather than on a flag — see LootChrome. */}
       {engineClient !== null && <LootSourceToggle source={source} setSource={setSource} />}
@@ -460,24 +531,27 @@ export default function LootView(props: LootViewProps = {}): JSX.Element {
         setSearch={setSearch}
         groupByItem={groupByItem}
         setGroupByItem={setGroupByItem}
-        questOnly={questOnly}
-        setQuestOnly={setQuestOnly}
+        {...kinds}
+        zone={zone}
+        setZone={setZone}
+        history={history}
         invOnlyCount={invOnlySource.length}
-        showInventoryOnly={showInventoryOnly}
-        onToggleInventoryOnly={() => setShowInventoryOnly((v) => !v)}
+        eraHidden={eraHidden}
+        tradeskillHidden={tradeskillHidden}
         countSource={countSource}
         setCountSource={setCountSource}
         onReload={() => void onReload()}
         pin={
           <>
             <ClearFilters view="loot" />
-            <LootPin search={search} zoneName={slice.zoneName} />
+            <LootPin search={search} slice={slice} />
           </>
         }
       />
 
       <LootSummary
         eventCount={sliced.length}
+        listedCount={events.length}
         totalCount={history.length}
         slice={slice}
         uniqueCount={grouped.length}

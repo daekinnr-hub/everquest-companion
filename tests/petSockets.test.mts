@@ -1,7 +1,7 @@
 // What sits in the pet's item sockets (src/shared/pets/petSockets.ts; owner, 2026-12-05: "Let the
 // app note them, or ask them to put them in the same bag, and do the output before/after they are
 // in the bag?"). The bag readout is driven through the real dump parser and carryAll over an
-// export written the way the game writes one (tabs, an Empty row per empty socket, a gem under its
+// export written the way the game writes one (tabs, an Empty row per empty socket, an exaltation under its
 // host as `<bag>-Slot<n>-Slot7..10`), holding the owner's Fangol +10 with Earthen Blade in its Proc
 // socket and Razing Sword of Skarlon in Worn, beside an item that is not the pet's.
 
@@ -11,7 +11,7 @@ import { parseInventoryDump } from '../src/main/outputs/inventoryParse'
 import { carryAll, type CarryRow } from '../src/shared/carryAll'
 import type { GearRow } from '../src/shared/planner/gear'
 import type { PetGearRead } from '../src/shared/characterTypes'
-import { ownedGems, petExaltItems, socketEffect, socketText, socketVerdict, type PetExaltItem, type PetSocketKind } from '../src/shared/pets/petExalt'
+import { ownedPetExaltations, petExaltItems, socketEffect, socketText, socketVerdict, type PetExaltItem, type PetSocketKind } from '../src/shared/pets/petExalt'
 import { procLine, petWornRows, type PetPick } from '../src/shared/pets/petPlan'
 import { refusedProcIds } from '../src/shared/pets/petProcs'
 import { autoReadoutDue, bagReadout, bagWords, exaltNamesFor, forgetSocket, noteSocket, notedProc, notedSocketsFor, procEmptied, recordOfReadout, sanitizePetSockets, withoutPetCopies, type PetSocketRecord } from '../src/shared/pets/petSockets'
@@ -66,7 +66,7 @@ const CHECK: PetGearRead = { ts: EXPORT_AT + 60_000, items: [{ slot: 'Primary', 
 const pick = (r: ReturnType<typeof petWornRows>[number]): PetPick => ({ cand: r.candidate!, slot: r.slot! })
 const sock = (it: PetExaltItem, k: PetSocketKind) => it.sockets.find((s) => s.kind === k)!
 const itemsFor = (rec: PetSocketRecord | null, check: PetGearRead = CHECK): PetExaltItem[] =>
-  petExaltItems(petWornRows(check, BY_KEY, rec).map(pick), CARRY, ownedGems(CARRY, BY_KEY))
+  petExaltItems(petWornRows(check, BY_KEY, rec).map(pick), CARRY, ownedPetExaltations(CARRY, BY_KEY))
 
 test('THE BAG READOUT: the bag holding the pet\'s Fangol +10 gives its four sockets; the other item is ignored; the cloak not in the bag stays unread', () => {
   const r = bagReadout(CHECK, CARRY, EXPORT_AT)
@@ -105,7 +105,7 @@ test("Best gear's proc line uses the readout: Earthen Blade's Haste at 25, not F
   assert.equal(procLine(before.proc, 46)?.text, "Proc: Fangol's Breath (base) needs 50, pet 46; a swapped proc may differ")
   const rec = recordOfReadout(bagReadout(CHECK, CARRY, EXPORT_AT), EXPORT_AT)
   const after = petWornRows(CHECK, BY_KEY, rec)[0].candidate!
-  assert.deepEqual(after.proc, { gem: 'Earthen Blade', effect: 'Haste', reqLevel: 25, socketed: true })
+  assert.deepEqual(after.proc, { exaltation: 'Earthen Blade', effect: 'Haste', reqLevel: 25, socketed: true })
   assert.deepEqual(procLine(after.proc, 46), { text: 'Proc: Haste (Earthen Blade) needs 25', tooHigh: false })
   assert.equal(after.sockets?.noted.Proc?.by, 'bag')
 })
@@ -116,7 +116,7 @@ test('A NOTE BY HAND is marked as yours, takes a name our data lacks, and a late
   const noted = noteSocket(read, cloakWorn, 'Razing Sword of Skarlon (Exaltation)', EXPORT_AT + 5_000)
   const [fangol, cloak] = itemsFor(noted)
   const c = sock(cloak, 'Worn').content
-  assert.ok(c.state === 'noted' && c.by === 'you' && c.gem === 'Razing Sword of Skarlon', 'the (Exaltation) suffix is dropped')
+  assert.ok(c.state === 'noted' && c.by === 'you' && c.exaltation === 'Razing Sword of Skarlon', 'the (Exaltation) suffix is dropped')
   assert.equal(socketText(sock(cloak, 'Worn')), 'Razing Sword of Skarlon: Serpent Sight')
   assert.equal(socketText(sock(fangol, 'Proc')), 'Earthen Blade: Haste', 'the readout of the other item stays')
   // Free text our data lacks: something is there, what it does is not known.
@@ -164,7 +164,7 @@ test('the bag chosen: the one holding most of the pet\'s items, then the emptier
   const none = bagReadout(CHECK, rowsOf([HEAD, item('General 1', 'Backpack', 17005, 8), item('General 1-Slot1', 'Rusty Short Sword', 5013)].join('\n')), 1)
   assert.deepEqual(none, { bag: null, found: [], missing: ['Fangol +10', "Brewer's Mesh Cloak +7"], took: [], entries: [], others: 0 })
   assert.equal(bagReadout(null, CARRY, 1).bag, null, 'no check: nothing to match')
-  // A loose gem in the bag is no pet item, and an item at +2 has only its Focus and Click sockets open.
+  // A loose exaltation in the bag is no pet item, and an item at +2 has only its Focus and Click sockets open.
   const low = rowsOf([HEAD, item('Bank4', 'Large Bag', 17003, 8), item('Bank4-Slot1', 'Fangol +2', 11621), item('Bank4-Slot2', 'Fangol (Exaltation)', 11621)].join('\n'))
   const r = bagReadout({ ts: 1, items: [{ slot: 'Primary', name: 'Fangol +2' }] }, low, 1)
   assert.equal(r.bag, 'Bank4')
@@ -183,8 +183,8 @@ test('two copies of one name on the pet: the first in the check takes the first 
   const rec = recordOfReadout(bagReadout(check, rowsOf(text), 9), 9)
   const [a, b] = petWornRows(check, BY_KEY, rec)
   assert.deepEqual([a.candidate?.sockets?.nth, b.candidate?.sockets?.nth], [0, 1])
-  assert.equal(a.candidate?.sockets?.noted.Worn?.gem, 'Razing Sword of Skarlon')
-  assert.equal(b.candidate?.sockets?.noted.Worn?.gem, null)
+  assert.equal(a.candidate?.sockets?.noted.Worn?.exaltation, 'Razing Sword of Skarlon')
+  assert.equal(b.candidate?.sockets?.noted.Worn?.exaltation, null)
 })
 
 test('the proc a note gives: an empty Proc socket is no proc; a name our data lacks is said so; no note leaves the base proc', () => {
@@ -195,7 +195,7 @@ test('the proc a note gives: an empty Proc socket is no proc; a name our data la
   const cloakEmpty = noteSocket(null, { item: "Brewer's Mesh Cloak +7", nth: 0, kind: 'Proc' }, null, 5)
   assert.equal(procEmptied(petWornRows(CHECK, BY_KEY, cloakEmpty)[1].candidate!), false, 'a cloak never had a proc: no news')
   const free = noteSocket(null, { item: 'Fangol +10', nth: 0, kind: 'Proc' }, 'Mystery Blade', 5)
-  assert.deepEqual(notedProc(FANGOL, notedSocketsFor(free, 'Fangol +10', 0, BY_KEY), BY_KEY), { gem: 'Mystery Blade', effect: 'not in the item data', reqLevel: undefined, socketed: true })
+  assert.deepEqual(notedProc(FANGOL, notedSocketsFor(free, 'Fangol +10', 0, BY_KEY), BY_KEY), { exaltation: 'Mystery Blade', effect: 'not in the item data', reqLevel: undefined, socketed: true })
   assert.equal(notedProc(FANGOL, notedSocketsFor(null, 'Fangol +10', 0, BY_KEY), BY_KEY), undefined)
   assert.deepEqual(notedSocketsFor(rec, 'Fangol +10', 1, BY_KEY), {}, 'another copy of the name is another socket set')
 })
@@ -216,15 +216,15 @@ test("the note's pick list: the donors our data has for that socket kind, by nam
   assert.deepEqual(exaltNamesFor([...BY_KEY.values()], 'Focus'), [])
 })
 
-test("UNTIL THE NEXT EXPORT the readout's bag copies are the pet's: out of storage and the gems you own, so the pet's own gem is never offered to itself", () => {
+test("UNTIL THE NEXT EXPORT the readout's bag copies are the pet's: out of storage and the exaltations you own, so the pet's own exaltation is never offered to itself", () => {
   const r = bagReadout(CHECK, CARRY, EXPORT_AT)
   assert.deepEqual(r.took, [{ location: 'General 9-Slot1', item: 'Fangol +10' }])
   const rec = recordOfReadout(r, EXPORT_AT)
   const kept = withoutPetCopies(CARRY, rec, EXPORT_AT, CHECK)
-  assert.ok(!kept.some((c) => c.location.startsWith('General 9-Slot1')), 'the Fangol +10 and its two gems go')
+  assert.ok(!kept.some((c) => c.location.startsWith('General 9-Slot1')), 'the Fangol +10 and its two exaltations go')
   assert.ok(kept.some((c) => c.location === 'General 9-Slot2' && c.name === 'Rusty Short Sword'), "the item that is not the pet's stays")
   assert.equal(kept.length, CARRY.length - 3)
-  assert.ok(!ownedGems(kept, BY_KEY).some((g) => g.name === 'Earthen Blade'), "the pet's Earthen Blade is not a gem you own")
+  assert.ok(!ownedPetExaltations(kept, BY_KEY).some((g) => g.name === 'Earthen Blade'), "the pet's Earthen Blade is not an exaltation you own")
   // A newer export (the items given back), no readout, or a check that no longer names the item: rows as they are.
   assert.equal(withoutPetCopies(CARRY, rec, EXPORT_AT + 1, CHECK), CARRY)
   assert.equal(withoutPetCopies(CARRY, null, EXPORT_AT, CHECK), CARRY)
@@ -259,7 +259,7 @@ test('THE TRICK IS READ BY ITSELF (owner, 2026-12-06: "If the user does the tric
   assert.equal(kept.auto, true)
   assert.equal(sanitizePetSockets(JSON.parse(JSON.stringify(kept)) as unknown)?.auto, true)
   assert.equal(autoReadoutDue(kept, r, EXPORT_AT), false, 'already read')
-  assert.equal(petWornRows(CHECK, BY_KEY, kept)[0].candidate?.proc?.gem, 'Earthen Blade', "his Fangol's proc is the gem in it")
+  assert.equal(petWornRows(CHECK, BY_KEY, kept)[0].candidate?.proc?.exaltation, 'Earthen Blade', "his Fangol's proc is the exaltation in it")
   assert.equal(autoReadoutDue(kept, r, EXPORT_AT + 60_000), true, 'a newer export is read again')
   const note = noteSocket(kept, { item: 'Fangol +10', nth: 0, kind: 'Proc' }, 'Fangol', EXPORT_AT + 90_000)
   assert.equal(autoReadoutDue(note, r, EXPORT_AT + 60_000), false, 'a note made after the export is never overwritten')

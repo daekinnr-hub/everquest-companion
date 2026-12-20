@@ -25,7 +25,9 @@ import type { ComboClasses } from '@shared/levelUnlocks'
 import { classDisplayName } from '@shared/spellLevels'
 import { ownClassPin, readOwnClasses, readOwnClassPins, sameClassSet, withOwnClassPin } from '@shared/spellParty'
 import ChipMultiSelect from '../../components/ChipMultiSelect'
+import { primaryName, savedName } from '@shared/characterAliases'
 import { useModule } from '../../lib/useModule'
+import { useAliasAware } from '../../lib/activeAliases'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
 
 /** The single pin from before pins were per character. Read as the fallback, never written. */
@@ -47,11 +49,13 @@ export interface LoadoutClassesState {
 export function useLoadoutClasses(): LoadoutClassesState {
   const detectedCombo = useCurrentComboClasses()
   const detected = detectedCombo.resolved
-  // The same name the Spellbook's pins are filed under, `'*'` while no character is attached.
-  const me = useModule<CharacterSnap>('character')?.character?.name ?? '*'
+  // The same name the Spellbook's pins are filed under (the alias group's primary), `'*'` while no
+  // character is attached. A pin an alias saved under its own name still reads (`savedName`).
+  const who = useAliasAware(useModule<CharacterSnap>('character')?.character ?? null)
+  const me = who === null ? '*' : primaryName(who)
   const [pins, setPins] = useState(() => readOwnClassPins(localStorage.getItem(PINS_KEY)))
   const [legacy] = useState(() => readOwnClasses(localStorage.getItem(KEY)))
-  const pinned = useMemo(() => ownClassPin(pins, me, legacy), [pins, me, legacy])
+  const pinned = useMemo(() => ownClassPin(pins, who === null ? '*' : savedName(pins, who), legacy), [pins, who, legacy])
   const set = useCallback(
     (next: ClassAbbr[]) => {
       const after = withOwnClassPin(pins, me, next)

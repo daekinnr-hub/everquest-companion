@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // File-system-free (`text -> InventoryDump`, nothing else), mirroring the
-// `parseInventoryText`/`loadInventory` and `parseMap`/`packs` splits. That is what lets
+// `inventoryHeldCounts`/`loadInventory` and `parseMap`/`packs` splits. That is what lets
 // tests/outputsInventory.test.mts run under plain `node --import tsx --test` with no
 // Electron and never skip. File RESOLUTION lives in `discovery.ts`, watching in
 // `watch.ts`, and the MEANING of every field in `shared/outputs/inventory.ts` — read that
@@ -210,8 +210,8 @@ export function parseInventoryDump(text: string): InventoryDump {
 }
 
 /**
- * The flat held-counts view of a dump's text — EXACTLY what `parseInventoryText`
- * (inventory/parseInventory.ts) returns, expressed here so the equivalence test can call
+ * The flat held-counts view of a dump's text — EXACTLY the derivation `loadInventory`
+ * (inventory/parseInventory.ts) applies, expressed here so the equivalence test can call
  * the production code path without dragging in the fs/Electron layer above it.
  */
 export function inventoryHeldCounts(text: string): HeldCounts {

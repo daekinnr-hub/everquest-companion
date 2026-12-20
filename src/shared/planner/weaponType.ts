@@ -150,6 +150,19 @@ export function weaponTypeOf(skill: string | undefined): WeaponType | null {
   return SKILL_TYPES.get(normalizeSkillToken(skill)) ?? null
 }
 
+/**
+ * `'1h'` / `'2h'` / `null` — the handedness of a row, from the skill the wiki stated and the fold
+ * above. `null` covers "states no skill" and "states a skill that is not a melee weapon" (Archery,
+ * Throwing, the one `SHIELD`) with the same answer, because for a weapon-slot constraint neither has
+ * been shown to be the thing that was asked for.
+ */
+export function gearHandedness(skill: string | undefined): '1h' | '2h' | null {
+  const type = weaponTypeOf(skill)
+  if (type === null) return null
+  if (WEAPON_CATEGORY_MEMBERS.ONE_HAND.includes(type)) return '1h'
+  return WEAPON_CATEGORY_MEMBERS.TWO_HAND.includes(type) ? '2h' : null
+}
+
 /** Does this one pick cover this type? A type covers itself; a category covers its members. */
 export function pickCoversType(pick: WeaponPick, type: WeaponType): boolean {
   if (!isWeaponCategory(pick)) return pick === type

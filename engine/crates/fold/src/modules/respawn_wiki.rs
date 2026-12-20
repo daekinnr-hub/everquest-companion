@@ -3,6 +3,7 @@
 //! Out of `respawn.rs` (the factoring ratchet, JOS-523): the clocks and the learned evidence both
 //! read the floor.
 
+use crate::modules::consider::mob_key;
 use serde::Deserialize;
 
 /// One row of `data/respawns.json`. `seconds` is absent on roughly a fifth of the rows: the grammar
@@ -35,6 +36,15 @@ pub fn wiki() -> &'static std::collections::HashMap<String, WikiRespawn> {
             serde_json::from_str(RESPAWNS_JSON).expect("respawns.json is not readable");
         data.rows.into_iter().map(|r| (r.key.clone(), r)).collect()
     })
+}
+
+/// The wiki row for a clock's key (the mob key since 2026-12-17, so `*Deep`'s clock is `deep`).
+/// Tried as it is, then through [`mob_key`], the join key the catalog's rows were written in, for a
+/// caller holding a key an older fold wrote (`*deep`), which has no row of its own but is the page
+/// `Deep`.
+pub fn wiki_row(key: &str) -> Option<&'static WikiRespawn> {
+    let rows = wiki();
+    rows.get(key).or_else(|| rows.get(&mob_key(key)))
 }
 
 /// The floor under rung 2: the wiki time, lowered to the gap the player's kills agree on when that

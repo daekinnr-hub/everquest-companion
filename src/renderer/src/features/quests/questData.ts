@@ -2,9 +2,10 @@
 // (quests.json, the file the Factions tab reads) and the three quest pack files. Dynamic imports, so
 // nothing here is parsed at app start.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { QuestData, QuestEntry } from '@shared/types'
-import { loadQuestPack } from '@shared/quests/questPackCodec'
+import { loadQuestPack } from '../../../../shared/quests/questPackCodec'
+import { withCabilisTrialSteps } from '../../../../shared/quests/questTrials'
 import type { QuestDetailIndex, QuestItemIndex, QuestNpcIndex } from '@shared/quests/types'
 
 export interface QuestTabData {
@@ -23,10 +24,7 @@ export interface QuestDataState extends QuestTabData {
 
 const EMPTY: QuestTabData = { quests: [], byPage: new Map(), details: {}, items: {}, npcs: {} }
 
-let loaded: QuestTabData | null = null
-let pending: Promise<QuestTabData> | null = null
-
-async function load(): Promise<QuestTabData> {
+async function readQuestFiles(): Promise<QuestTabData> {
   const [catalog, details, items, npcs] = await Promise.all([
     import('../../data/eqlegends/quests.json'),
     import('../../data/eqlegends/questDetails.json'),
@@ -40,52 +38,96 @@ async function load(): Promise<QuestTabData> {
   return {
     quests,
     byPage: new Map(quests.map((q) => [q.page, q])),
-    details: pack.details,
+    // a Trial of Cabilis whose reward no step yields ends in a derived "Currently Unknown" step (questTrials.ts)
+    details: withCabilisTrialSteps(quests, pack.details),
     items: pack.items,
     npcs: pack.npcs
   }
 }
 
+const LOADING: QuestDataState = { ...EMPTY, loading: true }
+const FAILED: QuestDataState = { ...EMPTY, loading: false, error: 'Could not read the quest data. Restart the app to try again.' }
+
+/** The window's one copy of the quest data, as a store every reader subscribes to. */
+export interface QuestDataStore {
+  /** the data if it has loaded */
+  now: () => QuestTabData | null
+  /** load it (once for the session; a failed load is tried again on the next ask) */
+  load: () => Promise<QuestTabData>
+  subscribe: (onChange: () => void) => () => void
+  /** loading, then the same loaded object for the session (or the failure) */
+  snapshot: () => QuestDataState
+}
+
+/**
+ * The load-once store behind `useQuestData` (`read` is a parameter so a test can hand it a fake).
+ *
+ * A STORE, NOT A COMPONENT'S OWN STATE (owner, 2026-12-08: "it shouldn't take minutes for the overlay to
+ * display what's already showing on the quests page"). The hook used to copy the data into each
+ * component's `useState` and load it in an effect that returned early when the data had already landed.
+ * A reader rendered while the load was out, whose effect ran only after another reader's load had
+ * landed (the overlay feed, mounted from a lazy chunk while the Quests tab loaded the data, its commit
+ * held by Suspense's reveal throttle), kept `loading: true` for as long as it stayed mounted: the overlay
+ * said "Loading your quests…" while the tab drew the plan. Every reader now reads one snapshot through
+ * `useSyncExternalStore`, which re-reads it after subscribing, so a load that lands between a render and
+ * its subscription is seen.
+ */
+export function createQuestDataStore(read: () => Promise<QuestTabData>): QuestDataStore {
+  let loaded: QuestTabData | null = null
+  let pending: Promise<QuestTabData> | null = null
+  let state = LOADING
+  const subs = new Set<() => void>()
+  const publish = (next: QuestDataState): void => {
+    if (next === state) return
+    state = next
+    for (const s of [...subs]) s()
+  }
+  const load = (): Promise<QuestTabData> => {
+    if (loaded) return Promise.resolve(loaded)
+    if (pending === null) {
+      // a retry after a failure says loading again while it reads
+      publish(LOADING)
+      pending = read().then(
+        (data) => {
+          loaded = data
+          publish({ ...data, loading: false })
+          return data
+        },
+        (e: unknown) => {
+          pending = null
+          publish(FAILED)
+          throw e
+        }
+      )
+    }
+    return pending
+  }
+  return {
+    now: () => loaded,
+    load,
+    subscribe: (onChange) => {
+      subs.add(onChange)
+      if (loaded === null) load().catch(() => undefined)
+      return () => {
+        subs.delete(onChange)
+      }
+    },
+    snapshot: () => state
+  }
+}
+
+const store = createQuestDataStore(readQuestFiles)
+
 /** The data if it has loaded, for a reader that loads it only when it needs it (the item warning). */
-export const questDataNow = (): QuestTabData | null => loaded
+export const questDataNow = (): QuestTabData | null => store.now()
 
 /** Load the data (once for the session; a failed load is tried again on the next ask). */
-export function loadQuestData(): Promise<QuestTabData> {
-  if (loaded) return Promise.resolve(loaded)
-  pending ??= load()
-  return pending.then(
-    (data) => {
-      loaded = data
-      return data
-    },
-    (e: unknown) => {
-      pending = null
-      throw e
-    }
-  )
-}
+export const loadQuestData = (): Promise<QuestTabData> => store.load()
 
 /** The tab's data; `loading` until the first load lands, then the same object for the session. */
 export function useQuestData(): QuestDataState {
-  const [state, setState] = useState<QuestDataState>(() => (loaded ? { ...loaded, loading: false } : { ...EMPTY, loading: true }))
-  useEffect(() => {
-    if (loaded) return
-    let live = true
-    loadQuestData().then(
-      (data) => {
-        if (live) setState({ ...data, loading: false })
-      },
-      () => {
-        if (live) setState({ ...EMPTY, loading: false, error: 'Could not read the quest data. Restart the app to try again.' })
-      }
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  return state
+  return useSyncExternalStore(store.subscribe, store.snapshot)
 }
-
 
 /** What a reader of the page ids takes: the quest details, and whether they have loaded (the seam's shape). */
 export interface QuestIdData {
@@ -102,6 +144,15 @@ const NOT_LOADED: QuestIdData = { loading: true, details: {} }
  * wait; the Quests tab says why).
  */
 export function useQuestIdDataWhen(want: boolean): QuestIdData {
+  const data = useQuestDataWhen(want)
+  return useMemo(() => (data === null ? NOT_LOADED : { loading: false, details: data.details }), [data])
+}
+
+/**
+ * The quest data for a reader outside the Quests tab, loaded only from the moment `want` turns true (the Gaps tab's
+ * Items, gapQuestGifts.ts); null until it lands, then the session's one copy. A failed load stays null.
+ */
+export function useQuestDataWhen(want: boolean): QuestTabData | null {
   const [data, setData] = useState<QuestTabData | null>(questDataNow)
   useEffect(() => {
     if (!want || data !== null) return
@@ -116,5 +167,5 @@ export function useQuestIdDataWhen(want: boolean): QuestIdData {
       live = false
     }
   }, [want, data])
-  return useMemo(() => (data === null ? NOT_LOADED : { loading: false, details: data.details }), [data])
+  return data
 }

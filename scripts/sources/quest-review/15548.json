@@ -48,14 +48,13 @@
         "zone": "East Freeport"
       },
       {
-        "id": "72199ae6",
+        "id": "74d49277",
         "kind": "loot",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Locked Book"
         ],
-        "text": "Loot the Locked Book"
+        "text": "Loot Locked Book"
       },
       {
         "factions": [
@@ -187,8 +186,8 @@
     "wikiFix": "Name the faction in the Required Faction row, and add a Checklist section: kill Lydl Mastat, loot the Locked Book, return it to Hemia Skemner."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "7816f2b4a4c7",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "1f4119df47e5",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

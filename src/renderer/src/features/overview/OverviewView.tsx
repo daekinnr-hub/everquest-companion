@@ -298,10 +298,11 @@ export default function OverviewView({
       {!hydrating && (
         <ZoneStrip
           right={
-            <>
+            // the pair wraps as one (the visual review, 2026-12-12: at 1000 px Customize dropped alone to a second row)
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, flexWrap: 'nowrap', flexShrink: 0 }}>
               <OverviewEditToggle editing={editing} disabled={layout === null} onToggle={toggleEditing} />
               <OverviewCustomize layout={layout} onSave={save} onEditSettings={setSettingsFor} />
-            </>
+            </Box>
           }
         />
       )}

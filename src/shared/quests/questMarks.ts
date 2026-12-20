@@ -231,9 +231,12 @@ export const marksLoud = (m: QuestNodeMarks): boolean => caredHurts(m).length > 
 
 const amt = (a: number | undefined): string => (a === undefined ? '' : ` (${a > 0 ? '+' : ''}${String(a)})`)
 
+/** A gate whose page names a standing but no faction ("requires Indifferent"): said the same everywhere. */
+export const QUEST_NO_FACTION_NAMED = "the wiki page doesn't say which faction"
+
 /** "Needs Knights of Truth Warmly (you: Amiable, not met)". */
 export function needWords(x: QuestNeedMark): string {
-  const you = x.state === 'unknown' ? (x.faction === undefined ? 'the page names no faction' : 'your standing is unknown: load a faction dump') : `${needYou(x)}${x.state === 'met' ? ', met' : ', not met'}`
+  const you = x.state === 'unknown' ? (x.faction === undefined ? QUEST_NO_FACTION_NAMED : 'your standing is unknown: load a faction dump') : `${needYou(x)}${x.state === 'met' ? ', met' : ', not met'}`
   const from = x.inferredFrom === undefined ? '' : `; faction inferred from ${x.inferredFrom}`
   return `Needs ${x.faction ?? 'a faction'} ${x.standing} (${you}${from})`
 }

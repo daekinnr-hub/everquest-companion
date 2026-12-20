@@ -16,7 +16,7 @@ import type { QuestGraph } from '../src/shared/quests/questGraphTypes'
 import { questOverlayFocus, questOverlayRows } from '../src/shared/quests/questOverlay'
 import { hydrateQuestPack, type QuestPackFiles } from '../src/shared/quests/questPackCodec'
 import { questStepLacks } from '../src/shared/quests/questReady'
-import { questNpcFold, questSpawnPairs, questSpawnSays } from '../src/shared/quests/questSpawn'
+import { questNpcFold, questNpcShortForms, questSpawnPairs, questSpawnSays } from '../src/shared/quests/questSpawn'
 import { EMPTY_QUEST_EVIDENCE, type QuestStep } from '../src/shared/quests/types'
 import type { QuestEntry } from '../src/shared/types'
 import { detailWith, entry, input, step } from './questsGraphFixtures.mts'
@@ -52,6 +52,42 @@ test('a name that must not match: "Lich of Miragul" is not Miragul, and "Stanos 
   const pairs = questSpawnPairs(steps).map((p) => `${p.spawner.id}>${p.target.id}`)
   // the Lich's own steps are never spawned by the Lich; only the long name is the one Anson spawns
   assert.deepEqual(pairs, ['anson>long'])
+})
+
+test('the short form, from the real lines: "to spawn Renux" is Renux Herkanor; a lower-case, shared or title word is no name', () => {
+  const s = (id: string, text: string, npc: string, order: number): { id: string; text: string; npc: string; order: number; note?: string } => ({ id, text, npc, order })
+  const noted = (x: ReturnType<typeof s>, note: string): ReturnType<typeof s> => ({ ...x, note })
+  const pairs = (steps: ReturnType<typeof s>[]): string[] => questSpawnPairs(steps).map((p) => `${p.spawner.id}>${p.target.id}`)
+  // Rogue Epic Quest's Checklist (rev 204770) and Stanos' Head: the owner, "spawns a mob Renux Herkanor which you kill"
+  assert.deepEqual(pairs([s('yendar', 'Give Tattered Parchment and Book of Souls to Yendar Starpyre to spawn Renux. Kill Renux Herkanor , loot Translated Parchment and, if it drops, Jagged Diamond Dagger*.', 'Yendar Starpyre', 9), s('renux', 'Kill Renux Herkanor', 'Renux Herkanor', 10)]), ['yendar>renux'])
+  // Wizard Epic Quest, Cleric Epic Quest, Coldain Ring Quests (its note: "Doldigun respawns when the giant named Valorankt Zekkin dies")
+  assert.deepEqual(pairs([s('dargon', 'Give note to Dargon to spawn Arantir, then hail him.', 'Dargon', 1), s('arantir', 'Give Arantir Karondor the Blue Crystal Staff, Gnarled Staff, and Staff of Gabstik', 'Arantir Karondor', 2)]), ['dargon>arantir'])
+  assert.deepEqual(pairs([s('omat', 'Give Heart of Zordak Ragefire to Omat Vastsea – receive Orb of Vapor (Do NOT do this until ready to turn all orbs into Jhassad, as this step spawns Jhassad for the final turn in)', 'Omat Vastsea', 1), s('jhassad', 'Give Jhassad Oceanson the three orbs', 'Jhassad Oceanson', 2)]), ['omat>jhassad'])
+  assert.deepEqual(pairs([noted(s('val', 'Kill Valorankt Zekkin so Doldigun Steinwielder respawns', 'Valorankt Zekkin', 1), 'Doldigun respawns when the giant named Valorankt Zekkin dies'), s('dold', 'Kill Doldigun Steinwielder', 'Doldigun Steinwielder', 2)]), ['val>dold'])
+  // Druid Epic Quest: "corrupted" is lower case and opens five NPC names; Shaman Epic Quest: "spawn the spirit" is a lesser
+  // spirit, not Spirit Sentinel; Princess Lenya (Quest): "The princess spawns" is a title in lower case
+  assert.deepEqual(pairs([noted(s('calf', 'Kill corrupted wooly mammoth (level 30) in Everfrost Peaks', 'corrupted wooly mammoth', 1), 'To spawn the corrupted mammoth, kill wooly mammoth calves (placeholders) until you spawn the tainted wooly mammoth.'), noted(s('sea', 'Kill Corrupted Seahorse (level 53) in Kedge Keep', 'Corrupted Seahorse', 2), 'To spawn the corrupted seahorse, kill seahorses until you spawn a tainted seahorse'), s('cyc', 'Kill Corrupted seafury cyclops (level 52)', 'Corrupted seafury cyclops', 3)]), [])
+  assert.deepEqual(pairs([noted(s('peg', 'Kill Peg Leg', 'Peg Leg', 1), 'Have the cleric pull the mob, in this case Peg Leg, and kill him to spawn the spirit.'), s('sent', 'Give the booklet to the Spirit Sentinel', 'Spirit Sentinel', 2)]), [])
+  assert.deepEqual(pairs([noted(s('fish', 'Find a royal fish in Lake Rathetear and say hail to it', 'a royal fish', 1), 'The princess spawns in place of the royal fish.'), s('lenya', 'Give Princess Lenya Thex the note', 'Princess Lenya Thex', 2)]), [])
+  assert.deepEqual([...questNpcShortForms(['Renux Herkanor', 'Stanos', 'Stanos Herkanor', 'Corrupted Seahorse', 'Corrupted brownie', 'Lord Grimrot', 'Peg Leg', 'a lesser spirit'])], [['renux herkanor', 'renux']])
+})
+
+test('Rogue Epic: the Yendar hand-in waits before the Renux kill it spawns, never on the final turn-in', () => {
+  const R = 'Rogue S'
+  const steps = [
+    step({ id: 'tat', part: 'Travel', kind: 'give', text: 'Take Scribbled Parchment to Yendar Starpyre. Receive Tattered Parchment.', npc: 'Yendar Starpyre', gives: [{ item: 'Scribbled Parchment' }], receives: ['Tattered Parchment'] }),
+    step({ id: 'book', part: 'Book of Souls', kind: 'get', text: 'Obtain Book of Souls', needs: [{ item: 'Book of Souls' }] }),
+    step({ id: 'yendar', part: 'Renux', kind: 'give', text: 'Give Tattered Parchment and Book of Souls to Yendar Starpyre to spawn Renux.', npc: 'Yendar Starpyre', gives: [{ item: 'Tattered Parchment' }, { item: 'Book of Souls' }] }),
+    step({ id: 'renux', part: 'Renux', kind: 'kill', text: 'Kill Renux Herkanor', npc: 'Renux Herkanor', receives: ['Translated Parchment'] }),
+    step({ id: 'box', part: 'General', kind: 'give', text: 'Return Translated Parchment to Stanos Herkanor. Receive a Sealed Box.', npc: 'Stanos Herkanor', gives: [{ item: 'Translated Parchment' }], receives: ['Sealed Box'] }),
+    step({ id: 'final', part: 'Final', kind: 'give', text: 'Turn in Sealed Box to Stanos Herkanor to receive Ragebringer!', npc: 'Stanos Herkanor', gives: [{ item: 'Sealed Box' }], receives: ['Ragebringer'] })
+  ]
+  const g = buildQuestGraph(input([entry(R, { rewards: [{ name: 'Ragebringer' }] })], { details: { [R]: detailWith(steps) } }))
+  const yendar = `s:${R}:yendar`
+  const kill = 'i:translated parchment'
+  assert.ok(must(g.byKey, kill).kids.includes(yendar), 'the kill waits on the hand-in that spawns Renux')
+  assert.deepEqual(must(g.byKey, yendar).spawns, ['Renux Herkanor'])
+  assert.ok(!must(g.byKey, `r:${R}`).kids.includes(yendar), 'not on the final turn-in')
 })
 
 const Q = 'Avenger S'

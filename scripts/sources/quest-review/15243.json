@@ -1,9 +1,9 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Bilrio Surecut (\"Talk to Bilrio Surecut in Kelethin and ask him to craft the \")",
-    "the no-step fallback draws it: a step the rules lack: kill Sandgiant Husam [Kilij Plans] (\"Kill Sandgiant Husam in South Ro and loot the Kilij Plans\")",
-    "the no-step fallback draws it: a step the rules lack: give Bilrio Surecut [Kilij Plans, Enchanted Gold Bar, Brazen Brass Kilij] (\"Hand Bilrio Surecut the kilij plans and 3 enchanted gold bar\")"
+    "a hail to a known NPC: a step the rules lack: talk Bilrio Surecut (\"Talk to Bilrio Surecut in Kelethin and ask him to craft the \")",
+    "where a handed item comes from: a step the rules lack: kill Sandgiant Husam [Kilij Plans] (\"Kill Sandgiant Husam in South Ro and loot the Kilij Plans\")",
+    "a reward on a step: step \"Give Kilij Plans, 3x Enchanted Gold Bar to Bilrio \": receives Brazen Brass Kilij the rules lack"
   ],
   "models": [
     "haiku"
@@ -89,7 +89,7 @@
     ],
     "wikiFix": "Write the hand-in line with names: Hand [[Bilrio Surecut]] the [[Kilij Plans]] and 3 [[Enchanted Gold Bar]]."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "45d07805c317",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "428f83d8f1c6",
   "verdict": "agrees"
 }

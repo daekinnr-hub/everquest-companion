@@ -58,8 +58,9 @@ Everything is per-character: switch characters and the app re-reads that log.
   you die. Healing has its own meters.
 - **Loot:** a running history of what you looted, and what each item is for: which quests use
   it, what it turns in for, which recipes consume it.
-- **Bazaar:** what trade chat asks and offers, per item: price by day and by time of day, a
-  predicted price, who is buying or selling, and a watchlist that alerts.
+- **Auction House:** what you sold and bought there, with a running total, beside what trade chat
+  asks and offers, per item: price by day and by time of day, a predicted price, who is buying or
+  selling, and a watchlist that alerts.
 - **Wiki Gaps:** the names your log mentions that the wiki data has no record of, with a Copy
   button that drafts the wiki page.
 - **Buffs:** remaining time on your buffs and debuffs, learned from the log, and which of your
@@ -122,7 +123,7 @@ you play.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="docs/screenshots/bazaar.png"><img src="docs/screenshots/bazaar.png" alt="The Bazaar tab: Mithril Champion Arrows with the asking price, a predicted price, price by day and by time of day, and who has been buying"></a><br><b>Bazaar.</b> Trade-chat prices per item, by day and by time of day, a predicted price, and who is buying or selling.</td>
+    <td width="50%" valign="top"><a href="docs/screenshots/bazaar.png"><img src="docs/screenshots/bazaar.png" alt="The Bazaar tab: Mithril Champion Arrows with the asking price, a predicted price, price by day and by time of day, and who has been buying"></a><br><b>Auction House (before it read your own sales).</b> Trade-chat prices per item, by day and by time of day, a predicted price, and who is buying or selling.</td>
     <td width="50%" valign="top"><a href="docs/screenshots/leveling.png"><img src="docs/screenshots/leveling.png" alt="The Leveling tab: AA points earned, spent and unspent, AA pace, level over time, the best spells at level 50, and the AA abilities held"></a><br><b>Leveling.</b> Level and AA pace, the AA ranks you hold, and your best spells at your level.</td>
   </tr>
   <tr>
@@ -230,6 +231,12 @@ taken in. Read these in order:
 3. [`AGENTS.md`](AGENTS.md): the code manual, written by the original author. Where it and the
    rules disagree, the rules win.
 
+Building from source: install Node 24 and Rust from [rustup.rs](https://rustup.rs), then run
+`npm ci` and `npm run deps:electron` ([docs/community/README.md](docs/community/README.md), step 1,
+has the details). `npm run dev` and `npm start` first check that the data engine
+(`engine/target/release/engined.exe`) was built from the current engine sources, and rebuild it
+when it was not.
+
 ## License
 
 The fork's own work is MIT: see [`licenses/LICENSE-MIT`](licenses/LICENSE-MIT). The original code by Josh Moyers
@@ -260,9 +267,11 @@ app. The same credit is in the app itself, under **Preferences**, then **Thanks*
 The text of the **EverQuest Legends Wiki** (eqlwiki.com) is licensed
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), as its
 [About page](https://eqlwiki.com/index.php?title=Project:About) states; the item, mob, spell
-and quest data this app builds from it is credited to that wiki. The Quests tab's **Wiki guide** shows
-quest pages' own text under that license, with the page, its revision, its contributors and the
-license named on every page shown.
+and quest data this app builds from it is credited to that wiki. A few item fields the scrape lacks
+are filled from the wiki's own **Eye of Zomm** data pack
+([Maergoth/EQL-EOZ](https://github.com/Maergoth/EQL-EOZ), its `dataset` branch). The Quests tab's
+**Wiki guide** shows quest pages' own text under that license, with the page, its revision, its
+contributors and the license named on every page shown.
 
 The **Tradeskills** section builds on two guides written by players, copied into the app at
 build time and checked again at every release (`scripts/community/guides-pull.mts`):
@@ -277,4 +286,33 @@ The default **Alan Rickman** voice pack, which the app downloads on first launch
 [utensils/openpeon-alan-rickman-soundpack](https://github.com/utensils/openpeon-alan-rickman-soundpack)
 and is licensed CC-BY-4.0. Packs you install from the in-app browser carry their own
 licenses and attribution (see each pack's manifest); none of them are part of this
-repository.
+repository. The **natural voice** for spoken alerts is the **Kokoro-82M** model by hexgrad
+(Apache-2.0), downloaded when you turn it on from this fork's byte-identical mirror of
+[thewh1teagle/kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)'s `model-files-v1.0` (MIT).
+
+Other guides and tools the app learned from (none of them is affiliated with this app; the same
+credits are in the app under **Preferences**, then **Thanks**, and on the screen that uses each):
+
+- [**Almar's Guides**](https://almarsguides.com/) by **Almar**: Best in
+  slot's starting stat tiers for your classes are our reading of his classic class guides (they give
+  advice in prose, not tiers). On screen: the (i) beside **Start from**.
+- [**EQLogParser**](https://github.com/kauffman12/EQLogParser) by **kauffman12**: the damage meter's
+  **Fight** DPS mode times a fight as its raid time does, and our log reader was checked against its
+  rules (ripostes, pets named after their owner, heals, fizzles). On screen: **Preferences**,
+  **Combat**, *How DPS is timed*.
+- [**EQL Info**](https://amerzel.github.io/eql-info/) by **Amerzel**: the spell upgrade rates marked
+  *Reported* come from its tooltip captures, and its port of the stacking check was read beside ours.
+  On screen: a spell's upgrade table.
+- [**EQEmu**](https://github.com/EQEmu/Server): the buff stacking check is a port of its stacking rules
+  (`CheckStackConflict`), run over your own EverQuest spell file. On screen: the (i) beside the
+  stacking line of the suggested buffs.
+- [**TrioForge**](https://github.com/dumpstering/trioforge) by **dumpstering**: it pointed us to the
+  game's own class tables. Best in slot reads HP and mana a point from your EverQuest's
+  `Resources/basedata.txt` (our own reading of the file and your log; nothing of theirs is copied).
+  On screen: the menus of the **HP** and **Mana** chips on **Best in slot**.
+- The official [**EverQuest Legends patch notes**](https://www.everquestlegends.com/patch-notes) by
+  **Daybreak**: rules and changes the app applies where the wiki has not caught up, such as AA
+  corrections on the **AAs** tab, the weekly raid lockout reset (Tuesday 8 AM Pacific), the Void
+  Fragment of the Beyond's line on **Void motes**, renamed spells and a removed voidling.
+- The **Maps** tab draws the map files in your own EverQuest folder (such as Brewall's maps) and shows
+  the credit each map file carries; no map is shipped with the app.

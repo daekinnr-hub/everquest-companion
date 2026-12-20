@@ -144,6 +144,26 @@ test("an NPC by a looser spelling counts only when the quest's zones settle one 
   assert.equal(npcs['the Orc Prophet'].page, 'Orc Prophet')
 })
 
+test('an NPC name with a (Zone) qualifier matches only a page in that zone, never the bare name elsewhere', () => {
+  // The committed pages behind Beastlord Patriarch Tests' `a froglok tuk warrior (Swamp of No Hope)`:
+  // until 2026-12-18 the qualifier was dropped and the bare name took the Upper Guk page.
+  const guk = mob('A froglok tuk warrior', { name: 'a froglok tuk warrior', zones: ['Upper Guk'], level: '11 - 13', factions: ['Frogloks of Guk'], otherNames: ['A froglok tuk warrior (Upper Guk)'] })
+  const sonh = mob('Froglok tuk warrior', { name: 'froglok tuk warrior', zones: ['Swamp of No Hope'], level: '11 - 13', factions: ['Frogloks of Kunark'] })
+  const npcs = buildQuestNpcs({
+    quests: [{ name: 'B', page: 'B', startZone: 'Cabilis', relatedNpcs: ['a froglok tuk warrior (Swamp of No Hope)', 'a froglok tuk warrior (Lake of Ill Omen)', 'a froglok tuk warrior (Upper Guk)', 'a froglok tuk warrior (-211, -884)'] }],
+    details: {},
+    mobs: [guk, sonh],
+    redirects: []
+  })
+  assert.deepEqual(npcs['a froglok tuk warrior (Swamp of No Hope)'], { zones: ['Swamp of No Hope'], level: '11 - 13', factions: ['Frogloks of Kunark'], page: 'Froglok tuk warrior' })
+  // no page of the bare name in that zone: not in our data, never another zone's page
+  assert.deepEqual(npcs['a froglok tuk warrior (Lake of Ill Omen)'], { noPage: true })
+  // a page title (an other name) is still the page as written
+  assert.deepEqual(npcs['a froglok tuk warrior (Upper Guk)'].zones, ['Upper Guk'])
+  // a position is no zone: the bare name as before
+  assert.deepEqual(npcs['a froglok tuk warrior (-211, -884)'].zones, ['Upper Guk'])
+})
+
 test('the unresolved list: a generic word, a group or a placeholder, never a proper name', () => {
   for (const name of ['letter', 'his head', 'Head', 'Journal', 'the Dice']) assert.ok(isGenericItem(name), name)
   for (const name of ['Bag of Zombie Flesh', "Anehan's Report"]) assert.ok(!isGenericItem(name), name)

@@ -132,6 +132,8 @@ export interface RunState {
   pages: RunPage[]
   stamps: RunPage[]
   recheck: string[]
+  /** owner or log overrides `prepare --recheck` read again: `collect` replaces them (a stored run from before has none) */
+  rechecked?: string[]
   signalCounts: Record<string, number>
   budget: RunBudget
   decided: QuestReview[]
@@ -174,7 +176,7 @@ export function loadCorpus(root: string): Corpus {
   // the rules as the page states them: no gate named by questGateFaction.ts (a reader would only echo it),
   // names as the page spells them (a reading writes them so), the rules' own misspellings in `spellings`, no spawn
   // notes (questSpawnNotes.ts: a rule step's note would change what a reading's warn is compared with)
-  const rules = buildQuestPack(inputs, where, [], { nameGates: false, fixSpellings: false, spawnNotes: false }).details
+  const rules = buildQuestPack(inputs, where, [], { nameGates: false, fixSpellings: false, spawnNotes: false, statedCounts: false }).details
   const idOf = new Map(inputs.members.map((m) => [m.title, m.pageid]))
   const ingredientsOf = (name: string): string[] => (findItem(inputs.items, inputs.names, name)?.craftedBy ?? []).flatMap((r) => r.ingredients.map((i) => i.name))
   return { root, work: root, inputs, rules, quests: new Map(inputs.quests.map((q) => [q.page, q])), idOf, titleOf: new Map(inputs.members.map((m) => [m.pageid, m.title])), ingredientsOf }
@@ -211,7 +213,7 @@ export function catalogView(q: QuestEntry): Record<string, unknown> {
 /** The rules' reading in the reader's own shape (no ids, positions, checklist copy or say lines). */
 export function rulesView(d: QuestDetail): Record<string, unknown> {
   // A kill's hits from our mob data are not on the page: the reader must not copy them (D14).
-  const steps = d.steps?.map(({ id: _i, order: _o, group: _g, loc: _l, container: _c, factions, ...s }) => {
+  const steps = d.steps?.map(({ id: _i, order: _o, loc: _l, container: _c, factions, ...s }) => {
     const own = factions?.filter((f) => f.from !== 'mob')
     return own?.length ? { ...s, factions: own } : s
   })

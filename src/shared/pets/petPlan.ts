@@ -20,8 +20,9 @@ import type { EquipSlot } from '../planner/types'
 import { parseItemName } from '../outputs/inventory'
 import { upgradeStateForTier } from '../itemUpgrade'
 import type { PetGearRead } from '../characterTypes'
+import { carryCopy, COLLECTION_LANE, IN_COLLECTION, ownedNote, type OwnedNote } from '../owned'
 import { isTwoHand, itemValue, meleeRatio, setValue, type PetMode, type PetScoreContext, type Placed } from './petScore'
-import { procOfCopy, procTooHigh, socketedProcGems, type PetProc } from './petProcs'
+import { procOfCopy, procTooHigh, socketedProcExaltations, type PetProc } from './petProcs'
 import { copyKey, notedProc, notedSocketsFor, type PetCopySockets, type PetSocketRecord } from './petSockets'
 
 /** One copy of an item the pet could be given: on the pet now, or somewhere in storage. */
@@ -37,12 +38,14 @@ export interface PetCandidate {
   onPet: boolean
   /** worn by the player now */
   worn: boolean
-  /** the proc this copy fires: the socketed gem's when the dump shows one, else the item's own */
+  /** the proc this copy fires: the socketed exaltation's when the dump shows one, else the item's own */
   proc: PetProc | null
   /** a pet weapon the game refused its proc since the newest check (petProcs `refusedProcIds`) */
   refused?: boolean
   /** a pet copy's sockets as a bag readout or a note by hand recorded them (petSockets.ts) */
   sockets?: PetCopySockets
+  /** a piece from a place with words of its own (shared/owned.ts `ownedNote`): "In collection", "take it out of the collection window" */
+  note?: OwnedNote
 }
 
 export type PetUse = 'pet' | 'you' | null
@@ -84,6 +87,7 @@ const PLACE_RULES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
 
 /** A dump location in words. A key ring row reads as its ring ("Equipment key ring"). */
 export function placeText(row: Pick<CarryRow, 'location' | 'lane'>): string {
+  if (row.lane === COLLECTION_LANE) return IN_COLLECTION
   if (row.lane === 'keyring') {
     const ring = row.location.split(' / ').pop() ?? ''
     return ring === 'Augmentation' ? 'Exaltations storage' : `${ring} key ring`.trim()
@@ -100,7 +104,7 @@ export function placeText(row: Pick<CarryRow, 'location' | 'lane'>): string {
 const SOCKET_WORDS: Readonly<Record<string, string>> = { '7': 'focus', '8': 'click', '9': 'worn', '10': 'proc' }
 
 /** The lanes that are this character's own storage. */
-const STORAGE_LANES = new Set(['worn', 'bags', 'bank', 'keyring'])
+const STORAGE_LANES = new Set(['worn', 'bags', 'bank', 'keyring', COLLECTION_LANE])
 
 /** The gear index keyed the way a dump name joins it (`itemKey`: base name, lowercased). */
 export function gearByKey(rows: readonly GearRow[]): Map<string, GearRow> {
@@ -120,16 +124,25 @@ function scaledCopy(name: string, byKey: ReadonlyMap<string, GearRow>): GearRow 
 /** Every equippable copy in the character's storage, at its +N. */
 export function storageCandidates(carry: readonly CarryRow[], byKey: ReadonlyMap<string, GearRow>): PetCandidate[] {
   const out: PetCandidate[] = []
-  const gems = socketedProcGems(carry, byKey)
+  const exaltations = socketedProcExaltations(carry, byKey)
   for (const c of carry) {
     if (!STORAGE_LANES.has(c.lane) || c.name.endsWith(' (Ornamentation)') || /-Slot\d+-Slot\d+$/.test(c.location)) continue
     if (c.lane === 'worn' && c.location.includes('-Slot')) continue
     const row = scaledCopy(c.name, byKey)
     if (row === null) continue
-    const proc = procOfCopy(row, gems.get(c.line), byKey)
-    out.push({ id: `inv:${String(c.line)}`, label: c.name, row, where: placeText(c), onPet: false, worn: c.lane === 'worn', proc })
+    const proc = procOfCopy(row, exaltations.get(c.line), byKey)
+    const note = ownedNote(c.lane, carryCopy(c))
+    out.push({ id: `inv:${String(c.line)}`, label: c.name, row, where: placeText(c), onPet: false, worn: c.lane === 'worn', proc, ...(note === null ? {} : { note }) })
   }
   return out
+}
+
+/** The collection book's pieces (shared/owned.ts `collectionCarryRows`) less any the pet's check shows it
+ *  wearing: a piece on the pet is not in the export either, so the book's rule alone would call it collected. */
+export function collectedNotOnPet(rows: readonly CarryRow[], gear: PetGearRead | null): CarryRow[] {
+  if (gear === null || gear.items.length === 0) return [...rows]
+  const onPet = new Set(gear.items.map((it) => copyKey(it.name).split('|')[0]))
+  return rows.filter((r) => !onPet.has(copyKey(r.name).split('|')[0]))
 }
 
 // ---- the pet's own gear ---------------------------------------------------------------------
@@ -154,7 +167,7 @@ export interface PetWornRow {
 }
 
 /**
- * The check's rows joined to the item data. The check names no gems, so a copy on the pet carries its
+ * The check's rows joined to the item data. The check names no exaltations, so a copy on the pet carries its
  * base proc unless the socket record (a bag readout or a note, petSockets.ts) says what is in it.
  */
 export function petWornRows(gear: PetGearRead | null, byKey: ReadonlyMap<string, GearRow>, sockets: PetSocketRecord | null = null): PetWornRow[] {
@@ -182,6 +195,17 @@ export function wornCandidates(rows: readonly PetWornRow[]): PetCandidate[] {
 // ---- the plan ------------------------------------------------------------------------------
 
 const PAIRED: ReadonlySet<EquipSlot> = new Set<EquipSlot>(['EAR', 'WRIST', 'FINGER'])
+
+/**
+ * Pets never use the Range or Ammo slot: they do not shoot (Malkil, 2026-12-08: Best gear gave the
+ * pet Bow of the Underfoot +10 for Range on its stats, taking one of its few slots). The plan never
+ * fills either, the storage table and the wishlist leave items that fit only there out, and a bow
+ * the pet holds now is a Take out.
+ */
+const NO_PET_SLOTS: ReadonlySet<EquipSlot> = new Set<EquipSlot>(['RANGE', 'AMMO'])
+
+/** The wear slots a pet can use an item in: its own slots without Range and Ammo. */
+export const petSlots = (row: GearRow): EquipSlot[] => row.slots.filter((s) => !NO_PET_SLOTS.has(s))
 
 function slotFree(slot: EquipSlot, picks: readonly Placed[]): boolean {
   const used = picks.filter((p) => p.slot === slot).length
@@ -222,7 +246,9 @@ const MIN_SWAP_SHARE = 0.01
 /** Lore Equipped: the pet wears one copy at most (patch 2026-09-15, "pets respect Lore Equipped"). */
 const loreEquipped = (row: GearRow): boolean => row.flags.some((f) => f.toLowerCase() === 'lore equipped')
 
-function canPlace(picks: readonly PetPick[], cand: PetCandidate, slot: EquipSlot): boolean {
+/** May `cand` join `picks` in this wear slot: one a pet uses, free, no second copy of a Lore Equipped item, the hands not blocked. */
+export function canPlace(picks: readonly PetPick[], cand: PetCandidate, slot: EquipSlot): boolean {
+  if (NO_PET_SLOTS.has(slot)) return false
   const placed = placedOfPicks(picks)
   if (!slotFree(slot, placed)) return false
   if (loreEquipped(cand.row) && picks.some((p) => p.cand.row.key === cand.row.key)) return false
@@ -396,7 +422,7 @@ export function petNotes(cand: PetCandidate, use: PetUse): PetNote[] {
  */
 export function procLine(proc: PetProc | null, petLevel: number | null, refused = false): { text: string; tooHigh: boolean } | null {
   if (proc === null) return null
-  const name = proc.socketed ? `${proc.effect} (${proc.gem})` : `${proc.effect} (base)`
+  const name = proc.socketed ? `${proc.effect} (${proc.exaltation})` : `${proc.effect} (base)`
   const lvl = proc.reqLevel === undefined ? '' : ` needs ${String(proc.reqLevel)}`
   const tooHigh = procTooHigh(proc, petLevel)
   const pet = (tooHigh || refused) && petLevel !== null ? `, pet ${String(petLevel)}` : ''
@@ -440,16 +466,43 @@ export function petTableRows(pool: readonly PetCandidate[], rule: PetWearRule, c
   }))
 }
 
+/** What the storage table is asked for: the tab's slot and search, the pet's worn switch, and the table's own. */
+export interface PetTableAsk {
+  slot: EquipSlot | 'ALL'
+  query: string
+  includeWorn: boolean
+  /** list what the pets cannot wear too (the "N hidden: your pets cannot wear · Show" switch) */
+  all?: boolean
+}
+
+/** Can the pets wear it in this slot (any of theirs for 'ALL'): a class fits (`petUse`), and it is not Range or Ammo only. */
+export function petTableWears(r: PetTableRow, slot: EquipSlot | 'ALL'): boolean {
+  const slots = petSlots(r.cand.row)
+  return r.use !== null && (slot === 'ALL' ? slots.length > 0 : slots.includes(slot))
+}
+
+/**
+ * The table's rows: in the slot, matching every word typed, and wearable by the pets unless `all`. Nothing is hidden
+ * without a way back (owner, 2026-12-15): `cannotWear` is how many of the rows the other filters list the pets cannot
+ * wear, kept off unless `all` and marked when listed.
+ */
+export function petTableView(rows: readonly PetTableRow[], ask: PetTableAsk): { rows: PetTableRow[]; cannotWear: number } {
+  const { slot, includeWorn, all = false } = ask
+  const words = ask.query.toLowerCase().split(/\s+/).filter(Boolean)
+  const out: PetTableRow[] = []
+  let cannotWear = 0
+  for (const r of rows) {
+    if ((!includeWorn && r.cand.worn) || (slot !== 'ALL' && !r.cand.row.slots.includes(slot)) || !words.every((w) => r.hay.includes(w))) continue
+    const wears = petTableWears(r, slot)
+    if (!wears) cannotWear++
+    if (wears || all) out.push(r)
+  }
+  return { rows: out, cannotWear }
+}
+
 /** The table's filter: wearable by the pets, in the slot, matching every word typed. */
 export function filterPetTable(rows: readonly PetTableRow[], slot: EquipSlot | 'ALL', query: string, includeWorn: boolean): PetTableRow[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return rows.filter(
-    (r) =>
-      r.use !== null &&
-      (includeWorn || !r.cand.worn) &&
-      (slot === 'ALL' || r.cand.row.slots.includes(slot)) &&
-      words.every((w) => r.hay.includes(w))
-  )
+  return petTableView(rows, { slot, query, includeWorn }).rows
 }
 
 /** The plan's pool: the pet's gear and the storage copies the pets can wear. */

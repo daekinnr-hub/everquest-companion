@@ -229,6 +229,8 @@ export interface AppRouting {
    * Back to the plan). World is the landing view anyway; this parks it so a zone parked before is not used.
    */
   openWorldMap: () => void
+  /** The Maps tab's Where to level view, ANCHORED (Leveling's "Where to level" tab, owner 2026-12-09). */
+  openWhereToLevel: () => void
   /**
    * The Quests tab's plan with one step's panel open, ANCHORED (a step on the World map: Back returns to
    * the map). The step's graph node key is parked and taken once as the Quests view mounts.
@@ -393,6 +395,10 @@ export function useAppRouting(view: View, setView: (v: View) => void): AppRoutin
     parkMapsView('world')
     linkTo('maps', true)
   }, [linkTo])
+  const openWhereToLevel = useCallback(() => {
+    parkMapsView('advice')
+    linkTo('maps', true)
+  }, [linkTo])
   const openViewBack = useCallback((v: View) => linkTo(v, true), [linkTo])
   const openQuestStep = useCallback(
     (key: string) => {
@@ -448,10 +454,11 @@ export function useAppRouting(view: View, setView: (v: View) => void): AppRoutin
       openMapZone,
       openMapAt,
       openWorldMap,
+      openWhereToLevel,
       openQuestStep,
       openViewBack
     }),
-    [selectView, nav, spell, mob, quest, level, combat, loot, tradeskill, faction, questPage, openGearSearch, openMapZone, openMapAt, openWorldMap, openQuestStep, openViewBack]
+    [selectView, nav, spell, mob, quest, level, combat, loot, tradeskill, faction, questPage, openGearSearch, openMapZone, openMapAt, openWorldMap, openWhereToLevel, openQuestStep, openViewBack]
   )
 }
 

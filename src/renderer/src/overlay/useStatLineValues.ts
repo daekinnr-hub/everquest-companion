@@ -22,6 +22,7 @@ import { fmtDuration } from '../features/buffs/format'
 import { useSecondsClock } from '../lib/useSecondsClock'
 import { useOverlayModule } from './useOverlayModule'
 import { useOverlayCombat } from './useOverlayCombat'
+import { useDpsMode } from '../features/combat/useCombatPrefs'
 import { useOverlayProgression, useSettledProgression, useSlowClock } from './XpOverlay'
 import { xpOverlayView } from './xpRows'
 import {
@@ -81,7 +82,9 @@ function useProgressValues(ids: readonly StatLineId[]): Values {
 /** Your DPS in the fight the meters show; no combat poll unless DPS is picked. */
 function useDpsValue(on: boolean): StatValue {
   const snap = useOverlayCombat(undefined, on)
-  return useMemo(() => dpsValue(snap?.selected, snap?.roster ?? EMPTY_ROSTER), [snap])
+  // The meters' DPS mode (Fight | Active | Both), so the line states the number the meter shows.
+  const [mode] = useDpsMode()
+  return useMemo(() => dpsValue(snap?.selected, snap?.roster ?? EMPTY_ROSTER, mode), [snap, mode])
 }
 
 /** The buff ending soonest, from the Buffs overlay's rows and allow-list. */

@@ -19,9 +19,11 @@ import {
   memberKeyOf,
   scopeHealers,
   scopeHealing,
+  scopeHiddenReason,
   scopeRate,
   scopeSources,
-  scopeTotals
+  scopeTotals,
+  scopedOutCount
 } from '../src/renderer/src/features/combat/meterScope'
 import { meterPanel, panelRate } from '../src/renderer/src/features/combat/petRows'
 import { EMPTY_ROSTER, type RosterSnap } from '../src/shared/roster'
@@ -111,8 +113,9 @@ test('You scope keeps you and your pets, and nothing else', () => {
 test('Group scope keeps the members the roster names, and drops the ones it does not', () => {
   // Dranix left the group (or the user removed him). His damage is still RECORDED — it is
   // simply not in this scope's answer, and Everyone below still shows it.
+  // A filtered list comes back ranked by DPS (shared/meterRank.ts), so Rykkerr's 60 is above the pet's 40.
   const kept = scopeSources(ROWS, 'group', roster('rykkerr'))
-  assert.deepEqual(kept.map((r) => r.id), ['you', 'pet:fluffy#1', 'member:rykkerr'])
+  assert.deepEqual(kept.map((r) => r.id), ['you', 'member:rykkerr', 'pet:fluffy#1'])
 })
 
 test('Everyone keeps every recorded source, including ex-members', () => {
@@ -268,4 +271,20 @@ test('shared/roster.ts ScopeKind still spells the same set as shared/combat.ts S
     union(src('../src/shared/roster.ts'), 'ScopeKind'),
     union(src('../src/shared/combat.ts'), 'SourceKind')
   )
+})
+
+test('the meter says how many rows the scope keeps off, and Everyone brings exactly those back', () => {
+  const group = roster('rykkerr')
+  const you = scopeSources(ROWS, 'you', group)
+  const grouped = scopeSources(ROWS, 'group', group)
+  const everyone = scopeSources(ROWS, 'everyone', group)
+  assert.equal(scopedOutCount(ROWS, you), 3)
+  assert.equal(scopedOutCount(ROWS, grouped), 2)
+  assert.equal(scopedOutCount(ROWS, everyone), 0, 'Everyone hides nothing')
+  assert.equal(everyone.length - grouped.length, scopedOutCount(ROWS, grouped))
+  assert.equal(scopedOutCount(ROWS, scopeSources(ROWS, 'group', EMPTY_ROSTER)), 0, 'Group with no roster shows everyone')
+  assert.equal(scopedOutCount(HEALERS, scopeHealers(HEALERS, 'group', group)), 1)
+  assert.equal(scopeHiddenReason('you', group), 'not you or your pets')
+  assert.equal(scopeHiddenReason('group', group), 'outside your group')
+  assert.equal(scopeHiddenReason('group', emptySeenRoster), 'outside your group')
 })

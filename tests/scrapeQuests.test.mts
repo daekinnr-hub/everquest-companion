@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildCatalog, nonQuestReason, queryBlock, stalePages } from '../scripts/scrape-quests'
+import { questItemTitles } from '../scripts/sources/questItemTitles'
 import { parseQuestPage, titleKey } from '../scripts/sources/questPage'
 import questsJson from '../src/renderer/src/data/eqlegends/quests.json'
 import type { QuestData } from '../src/shared/types'
@@ -61,7 +62,7 @@ test('quests.json is what the committed quest cache parses to', () => {
   const dir = join(import.meta.dirname, '../scripts/sources/cache/quests')
   const json = (name: string): unknown => JSON.parse(readFileSync(join(dir, name), 'utf8'))
   const pages = json('quest-pages.json') as { pageid: number; ns: number; title: string }[]
-  const titles = new Set(json('item-titles.json') as string[])
+  const titles = questItemTitles(json('item-titles.json') as string[])
   const text = (p: { pageid: number }): string => readFileSync(join(dir, `page-${p.pageid}.wikitext`), 'utf8')
   const run = buildCatalog(pages, text, (t) => titles.has(titleKey(t)))
   assert.deepEqual(run.failed, [])

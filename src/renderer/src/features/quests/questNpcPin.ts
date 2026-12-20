@@ -15,42 +15,18 @@
 // the link is offered only when exactly ONE of them has a pin on the NPC's zone map: two pinned pages
 // for one name would be a guess.
 
+import type { EraAsk } from '@shared/eraView'
 import type { MobEntry } from '@shared/types'
 import type { QuestNpcInfo } from '@shared/quests/types'
 // RELATIVE value imports, the rule for node-tested pure modules (mapFocus.ts): tests/zoneLinkOpener.test.mts.
-import { mobKey } from '../../../../shared/mobKey'
 import { pinTarget, type MapFocus } from '../maps/mapFocus'
 import { MOB_CATALOG } from '../mobs/mobSearch'
-
-/** Catalog rows by page title, by every other title they answer to, and by in-game name, all `mobKey`ed. */
-type NameIndex = Map<string, MobEntry[]>
-
-const INDEXES = new WeakMap<readonly MobEntry[], NameIndex>()
-
-function nameIndex(catalog: readonly MobEntry[]): NameIndex {
-  const known = INDEXES.get(catalog)
-  if (known !== undefined) return known
-  const ix: NameIndex = new Map()
-  const put = (name: string, m: MobEntry): void => {
-    const key = mobKey(name)
-    const list = ix.get(key)
-    if (list === undefined) ix.set(key, [m])
-    else if (!list.includes(m)) list.push(m)
-  }
-  for (const m of catalog) {
-    put(m.page, m)
-    put(m.name, m)
-    for (const other of m.otherNames ?? []) put(other, m)
-  }
-  INDEXES.set(catalog, ix)
-  return ix
-}
+import { mobRowsNamed } from '../mobs/mobNameIndex'
 
 /** Every catalog row the NPC's name may be: the page the pack named, then the name as any title or in-game name. */
 function rowsFor(name: string, info: QuestNpcInfo, catalog: readonly MobEntry[]): Set<MobEntry> {
-  const ix = nameIndex(catalog)
-  const named = info.page === undefined ? [] : (ix.get(mobKey(info.page)) ?? [])
-  return new Set([...named, ...(ix.get(mobKey(name)) ?? [])])
+  const named = info.page === undefined ? [] : mobRowsNamed(info.page, catalog)
+  return new Set([...named, ...mobRowsNamed(name, catalog)])
 }
 
 /**
@@ -58,7 +34,7 @@ function rowsFor(name: string, info: QuestNpcInfo, catalog: readonly MobEntry[])
  * NPC's (first) zone. `eraOnly` is the Maps tab's "Current era only" switch; `catalog` is injectable
  * for the node tests, callers pass nothing.
  */
-export function questNpcPin(name: string, info: QuestNpcInfo | undefined, eraOnly: boolean, catalog: readonly MobEntry[] = MOB_CATALOG): MapFocus | null {
+export function questNpcPin(name: string, info: QuestNpcInfo | undefined, eraOnly: EraAsk, catalog: readonly MobEntry[] = MOB_CATALOG): MapFocus | null {
   const zone = info?.zones?.[0]
   if (info === undefined || info.noPage === true || zone === undefined) return null
   const rows = rowsFor(name, info, catalog)

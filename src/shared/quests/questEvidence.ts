@@ -16,8 +16,11 @@
 import type { LootEvent, TurnInEvent } from '../types'
 import type { ConsiderFaction } from '../considerFaction'
 import { mobKey } from '../mobKey'
+import { isAcquisition } from '../lootDisposition'
 import { factionNameKey } from '../outputs/factions'
 import type { QuestCon, QuestCorpseEvidence, QuestEvidence, QuestHandInEvidence, QuestInventoryExport, QuestKillEvidence, QuestLootEvidence } from './types'
+import type { CraftingSnap } from '../crafting'
+import { otherAcquiredFrom, type ArrivalRoads } from './questEverAcquired'
 
 interface Counted {
   item: string
@@ -86,14 +89,32 @@ export function handInsFrom(turnIns: readonly TurnInEvent[], itemCountKey: ItemK
   return out
 }
 
-/** The newest loot of each item, by counting key. Sold and destroyed lines still prove it was looted. */
+/** The newest loot of each item, by counting key, and how many the log ever shows looted (stacks counted: the side
+ *  panel's "Looted 3 times", questEverAcquired.ts, owner 2026-12-06). A sold line still proves it was looted; a destroy
+ *  row (`You successfully destroyed N X.`) is the item leaving the bags, not a loot, so it is skipped (lootDisposition.ts,
+ *  answer 2; review of 0.1.66). */
 export function lootedFrom(loot: readonly LootEvent[], itemCountKey: ItemKey): Record<string, QuestLootEvidence> {
   const out: Record<string, QuestLootEvidence> = {}
   for (const e of loot) {
+    if (!isAcquisition(e)) continue
     const k = itemCountKey(e.item)
     const prev = out[k]
-    if (prev !== undefined && prev.ts >= e.ts) continue
-    out[k] = { ts: e.ts, ...(e.source ? { source: e.source } : {}), ...(e.zone ? { zone: e.zone } : {}) }
+    const count = (prev?.count ?? 0) + Math.max(1, e.count ?? 1)
+    if (prev !== undefined && prev.ts >= e.ts) {
+      prev.count = count
+      continue
+    }
+    out[k] = { ts: e.ts, count, ...(e.source ? { source: e.source } : {}), ...(e.zone ? { zone: e.zone } : {}) }
+  }
+  return out
+}
+
+/** The newest arrival per item key by any road but loot (bought, crafted, given, received: questEverAcquired.ts
+ *  `otherAcquiredFrom`, the side panel's own fold): with the loot, when the log last shows the item received. */
+export function arrivedFrom(crafting: CraftingSnap | null | undefined, arrivals: ArrivalRoads | null | undefined, key: ItemKey): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [k, roads] of Object.entries(otherAcquiredFrom(crafting, arrivals, key))) {
+    out[k] = Math.max(...Object.values(roads).map((r) => r.ts))
   }
   return out
 }
@@ -160,6 +181,8 @@ export interface HeldRow {
   consumed?: number
   /** the number is the currency ledger's, which already took every hand-in off (`InventoryRow.ledger`) */
   ledger?: boolean
+  /** how many of `net` the log credited after the export (`InventoryRow.sinceExport`, owner 2026-12-06) */
+  sinceExport?: number
 }
 
 /** The hand-ins the log holds, for taking off what the Sky ledger did not already discount. */
@@ -264,7 +287,10 @@ export function heldFromRows(
   const h = handTotals(hand)
   const dumpKnown = readsDump !== false && h.dumpAt !== undefined
   for (const r of rows) {
-    const from = readsDump !== false && r.inv > 0 && (readsDump === 'only' || r.inv >= r.log) ? 'inventory' : 'loot'
+    // export only: a row the log credited after the export (tracking between exports, 2026-12-06) is still the export
+    // witness's own count, so it owes only the hand-ins and sales after the export, never the older ones
+    const since = readsDump === 'only' && (r.sinceExport ?? 0) > 0
+    const from = since || (readsDump !== false && r.inv > 0 && (readsDump === 'only' || r.inv >= r.log)) ? 'inventory' : 'loot'
     const net = heldAfterHandIns(r, from, { ...rowGiven(r.key, h.given, h.sold, h.dumpAt), counted: h.counted || r.ledger === true, dumpKnown })
     if (net > 0) fileHeld(out, h.fold(r.key), net, from)
   }
@@ -329,6 +355,8 @@ export interface QuestEvidenceInput {
   /** `handInsFrom(turnIns)` already folded, when the caller holds it (so a rebuild keeps its identity) */
   handIns?: QuestHandInEvidence[]
   loot: readonly LootEvent[]
+  /** `arrivedFrom(crafting, progression)` (the caller keeps it while those columns stand still) */
+  arrived?: Record<string, number>
   standings: Record<string, string>
   standingPoints?: Record<string, number>
   cons?: Record<string, QuestCon>
@@ -340,6 +368,8 @@ export interface QuestEvidenceInput {
   reads?: QuestEvidence['reads']
   /** the engine's `npcTalk` rows: each NPC line that answered the player's say (shared/npcTalk.ts) */
   talks?: QuestEvidence['talks']
+  /** the engine's `hails` rows: each NPC the player hailed (shared/hails.ts) */
+  hails?: QuestEvidence['hails']
 }
 
 export function buildQuestEvidence(x: QuestEvidenceInput): QuestEvidence {
@@ -348,6 +378,7 @@ export function buildQuestEvidence(x: QuestEvidenceInput): QuestEvidence {
     ...(x.heldFrom ? { heldFrom: x.heldFrom } : {}),
     handIns: x.handIns ?? handInsFrom(x.turnIns, x.itemKey),
     looted: lootedFrom(x.loot, x.itemKey),
+    ...(x.arrived === undefined ? {} : { arrived: x.arrived }),
     corpses: corpsesFrom(x.loot),
     standings: x.standings,
     ...(x.standingPoints === undefined ? {} : { standingPoints: x.standingPoints }),
@@ -355,6 +386,7 @@ export function buildQuestEvidence(x: QuestEvidenceInput): QuestEvidence {
     ...(x.kills === undefined ? {} : { kills: x.kills }),
     ...(x.inventory === undefined ? {} : { inventory: x.inventory }),
     ...(x.reads === undefined ? {} : { reads: x.reads }),
-    ...(x.talks === undefined ? {} : { talks: x.talks })
+    ...(x.talks === undefined ? {} : { talks: x.talks }),
+    ...(x.hails === undefined ? {} : { hails: x.hails })
   }
 }

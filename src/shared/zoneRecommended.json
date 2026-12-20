@@ -1,0 +1,3017 @@
+{
+  "source": {
+    "page": "Recommended Levels and ZEM List",
+    "pageid": 4,
+    "revid": 215587
+  },
+  "levels": [
+    {
+      "page": "North Qeynos",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "qeynos2"
+    },
+    {
+      "page": "South Qeynos",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "qeynos"
+    },
+    {
+      "page": "Qeynos Aqueducts",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "1 - 10",
+      "levels": [
+        {
+          "min": 1,
+          "max": 10
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "qcat"
+    },
+    {
+      "page": "Qeynos Hills",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 10",
+      "levels": [
+        {
+          "min": 1,
+          "max": 10
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "inefficient"
+        },
+        {
+          "level": 10,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "qeytoqrg"
+    },
+    {
+      "page": "Surefall Glade",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "qrg"
+    },
+    {
+      "page": "Blackburrow",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "5 - 15",
+      "levels": [
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "inefficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "inefficient"
+        },
+        {
+          "level": 25,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "blackburrow"
+    },
+    {
+      "page": "Halas",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "halas"
+    },
+    {
+      "page": "Everfrost Peaks",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 12",
+      "levels": [
+        {
+          "min": 1,
+          "max": 12
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        },
+        {
+          "level": 40,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "everfrost"
+    },
+    {
+      "page": "Permafrost",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "15 - 50",
+      "levels": [
+        {
+          "min": 15,
+          "max": 50
+        }
+      ],
+      "marks": [],
+      "stem": "permafrost"
+    },
+    {
+      "page": "Western Karana",
+      "label": "Western Plains of Karana",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "7 - 15",
+      "levels": [
+        {
+          "min": 7,
+          "max": 15
+        }
+      ],
+      "marks": [],
+      "stem": "qey2hh1"
+    },
+    {
+      "page": "Northern Karana",
+      "label": "Northern Plains of Karana",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "7 - 15",
+      "levels": [
+        {
+          "min": 7,
+          "max": 15
+        }
+      ],
+      "marks": [],
+      "stem": "northkarana"
+    },
+    {
+      "page": "Eastern Karana",
+      "label": "Eastern Plains of Karana",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "10 - 25",
+      "levels": [
+        {
+          "min": 10,
+          "max": 25
+        }
+      ],
+      "marks": [],
+      "stem": "eastkarana"
+    },
+    {
+      "page": "Southern Karana",
+      "label": "Southern Plains of Karana",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "17 - 35",
+      "levels": [
+        {
+          "min": 17,
+          "max": 35
+        }
+      ],
+      "marks": [],
+      "stem": "southkarana"
+    },
+    {
+      "page": "Splitpaw Lair",
+      "label": "The Lair of Splitpaw",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "30 - 45",
+      "levels": [
+        {
+          "min": 30,
+          "max": 45
+        }
+      ],
+      "marks": [
+        {
+          "level": 15,
+          "fit": "inefficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "efficient"
+        },
+        {
+          "level": 35,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "paw"
+    },
+    {
+      "page": "Lake Rathetear",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "15 - 25",
+      "levels": [
+        {
+          "min": 15,
+          "max": 25
+        }
+      ],
+      "marks": [],
+      "stem": "lakerathe"
+    },
+    {
+      "page": "Rathe Mountains",
+      "region": "Antonica",
+      "type": [
+        "City",
+        "Hills"
+      ],
+      "levelText": "1 - 25; 35-45",
+      "levels": [
+        {
+          "min": 1,
+          "max": 25
+        },
+        {
+          "min": 35,
+          "max": 45
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "efficient"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "rathemtn"
+    },
+    {
+      "page": "Gorge of King Xorbb",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "10 - 25",
+      "levels": [
+        {
+          "min": 10,
+          "max": 25
+        }
+      ],
+      "marks": [],
+      "stem": "beholder"
+    },
+    {
+      "page": "Runnyeye",
+      "label": "The Liberated Citadel of Runnyeye",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "10 - 35",
+      "levels": [
+        {
+          "min": 10,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "runnyeye"
+    },
+    {
+      "page": "Misty Thicket",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 10",
+      "levels": [
+        {
+          "min": 1,
+          "max": 10
+        }
+      ],
+      "marks": [],
+      "stem": "misty"
+    },
+    {
+      "page": "Rivervale",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "rivervale"
+    },
+    {
+      "page": "Kithicor Forest",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 40",
+      "levels": [
+        {
+          "min": 1,
+          "max": 40
+        }
+      ],
+      "marks": [],
+      "stem": "kithicor"
+    },
+    {
+      "page": "Highpass Hold",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "20 - 30",
+      "levels": [
+        {
+          "min": 20,
+          "max": 30
+        }
+      ],
+      "marks": [],
+      "stem": "highpass"
+    },
+    {
+      "page": "High Keep",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "20 - 30",
+      "levels": [
+        {
+          "min": 20,
+          "max": 30
+        }
+      ],
+      "marks": [],
+      "stem": "highkeep"
+    },
+    {
+      "page": "Oggok",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "oggok"
+    },
+    {
+      "page": "The Feerrott",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 10",
+      "levels": [
+        {
+          "min": 1,
+          "max": 10
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "feerrott"
+    },
+    {
+      "page": "Cazic Thule",
+      "label": "Temple of Cazic-Thule",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "15 - 40",
+      "levels": [
+        {
+          "min": 15,
+          "max": 40
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "cazicthule"
+    },
+    {
+      "page": "Innothule Swamp",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "innothule"
+    },
+    {
+      "page": "Grobb",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "grobb"
+    },
+    {
+      "page": "Upper Guk",
+      "label": "The City of Guk",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "5 - 30",
+      "levels": [
+        {
+          "min": 5,
+          "max": 30
+        }
+      ],
+      "marks": [
+        {
+          "level": 5,
+          "fit": "inefficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "guktop"
+    },
+    {
+      "page": "Lower Guk",
+      "label": "The Ruins of Old Guk",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "30 - 50",
+      "levels": [
+        {
+          "min": 30,
+          "max": 50
+        }
+      ],
+      "marks": [
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "efficient"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        },
+        {
+          "level": 40,
+          "fit": "efficient"
+        },
+        {
+          "level": 45,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "gukbottom"
+    },
+    {
+      "page": "South Ro",
+      "label": "Southern Desert of Ro",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "5 - 15",
+      "levels": [
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "marks": [],
+      "stem": "sro"
+    },
+    {
+      "page": "Oasis of Marr",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "10 - 20",
+      "levels": [
+        {
+          "min": 10,
+          "max": 20
+        }
+      ],
+      "marks": [],
+      "stem": "oasis"
+    },
+    {
+      "page": "North Ro",
+      "label": "Northern Desert of Ro",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 15",
+      "levels": [
+        {
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "marks": [],
+      "stem": "nro"
+    },
+    {
+      "page": "Ocean of Tears",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "10 - 45",
+      "levels": [
+        {
+          "min": 10,
+          "max": 45
+        }
+      ],
+      "marks": [],
+      "stem": "oot"
+    },
+    {
+      "page": "East Freeport",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "freporte"
+    },
+    {
+      "page": "West Freeport",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "freportw"
+    },
+    {
+      "page": "North Freeport",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "freportn"
+    },
+    {
+      "page": "East Commonlands",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 15",
+      "levels": [
+        {
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "marks": [],
+      "stem": "ecommons"
+    },
+    {
+      "page": "West Commonlands",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "5 - 15",
+      "levels": [
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "marks": [],
+      "stem": "commons"
+    },
+    {
+      "page": "Befallen",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "5 - 20",
+      "levels": [
+        {
+          "min": 5,
+          "max": 20
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "inefficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "inefficient"
+        },
+        {
+          "level": 30,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "befallen"
+    },
+    {
+      "page": "Nektulos Forest",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 20",
+      "levels": [
+        {
+          "min": 1,
+          "max": 20
+        }
+      ],
+      "marks": [],
+      "stem": "nektulos"
+    },
+    {
+      "page": "Neriak Foreign Quarter",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "neriaka"
+    },
+    {
+      "page": "Neriak Commons",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "neriakb"
+    },
+    {
+      "page": "Neriak Third Gate",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "neriakc"
+    },
+    {
+      "page": "Lavastorm Mountains",
+      "region": "Antonica",
+      "type": [
+        "Open"
+      ],
+      "levelText": "10 - 25",
+      "levels": [
+        {
+          "min": 10,
+          "max": 25
+        }
+      ],
+      "marks": [],
+      "stem": "lavastorm"
+    },
+    {
+      "page": "Najena",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "20 - 35",
+      "levels": [
+        {
+          "min": 20,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        },
+        {
+          "level": 35,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "najena"
+    },
+    {
+      "page": "Solusek's Eye",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "19 - 35",
+      "levels": [
+        {
+          "min": 19,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        },
+        {
+          "level": 35,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "soldunga"
+    },
+    {
+      "page": "Temple of Solusek Ro",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "50 - 50",
+      "levels": [
+        {
+          "min": 50,
+          "max": 50
+        }
+      ],
+      "marks": [],
+      "stem": "soltemple"
+    },
+    {
+      "page": "Nagafen's Lair",
+      "region": "Antonica",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "40 - 50",
+      "levels": [
+        {
+          "min": 40,
+          "max": 50
+        }
+      ],
+      "marks": [
+        {
+          "level": 35,
+          "fit": "inefficient"
+        },
+        {
+          "level": 40,
+          "fit": "efficient"
+        },
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "soldungb"
+    },
+    {
+      "page": "New Sebilis Expedition",
+      "region": "Antonica",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "newsebexp"
+    },
+    {
+      "page": "The Arena",
+      "region": "Antonica",
+      "type": [
+        "50 - 50"
+      ],
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "arena"
+    },
+    {
+      "page": "Erud's Crossing",
+      "region": "Odus",
+      "type": [
+        "Open"
+      ],
+      "levelText": "5 - 15",
+      "levels": [
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "inefficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "erudsxing"
+    },
+    {
+      "page": "Erudin",
+      "region": "Odus",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "erudnext"
+    },
+    {
+      "page": "Erudin",
+      "label": "Erudin Palace",
+      "region": "Odus",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "erudnint"
+    },
+    {
+      "page": "Toxxulia Forest",
+      "region": "Odus",
+      "type": [
+        "Open"
+      ],
+      "levelText": "1 - 7",
+      "levels": [
+        {
+          "min": 1,
+          "max": 7
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 40,
+          "fit": "special"
+        },
+        {
+          "level": 45,
+          "fit": "special"
+        },
+        {
+          "level": 50,
+          "fit": "special"
+        }
+      ],
+      "stem": "tox"
+    },
+    {
+      "page": "Kerra Island",
+      "region": "Odus",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 15",
+      "levels": [
+        {
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "inefficient"
+        },
+        {
+          "level": 10,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "kerraridge"
+    },
+    {
+      "page": "Paineel",
+      "region": "Odus",
+      "type": [
+        "City"
+      ],
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "inefficient"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        },
+        {
+          "level": 35,
+          "fit": "inefficient"
+        },
+        {
+          "level": 40,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 45,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 50,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "paineel"
+    },
+    {
+      "page": "The Warrens",
+      "region": "Odus",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "5 - 30",
+      "levels": [
+        {
+          "min": 5,
+          "max": 30
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 5,
+          "fit": "inefficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        },
+        {
+          "level": 35,
+          "fit": "notRecommended"
+        }
+      ],
+      "stem": "warrens"
+    },
+    {
+      "page": "Stonebrunt Mountains",
+      "region": "Odus",
+      "type": [
+        "Open"
+      ],
+      "levelText": "15 - 40",
+      "levels": [
+        {
+          "min": 15,
+          "max": 40
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        },
+        {
+          "level": 35,
+          "fit": "inefficient"
+        },
+        {
+          "level": 40,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 45,
+          "fit": "special"
+        }
+      ],
+      "stem": "stonebrunt"
+    },
+    {
+      "page": "The Hole",
+      "region": "Odus",
+      "type": [
+        "Dungeon"
+      ],
+      "levelText": "40 - 60",
+      "levels": [
+        {
+          "min": 40,
+          "max": 60
+        }
+      ],
+      "marks": [
+        {
+          "level": 25,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 30,
+          "fit": "inefficient"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        },
+        {
+          "level": 40,
+          "fit": "efficient"
+        },
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "hole"
+    },
+    {
+      "page": "Butcherblock Mountains",
+      "region": "Faydwer",
+      "levelText": "1 - 15",
+      "levels": [
+        {
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "butcher"
+    },
+    {
+      "page": "North Kaladim",
+      "region": "Faydwer",
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "kaladimb"
+    },
+    {
+      "page": "South Kaladim",
+      "region": "Faydwer",
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "kaladima"
+    },
+    {
+      "page": "Dagnor's Cauldron",
+      "region": "Faydwer",
+      "levelText": "10 - 20",
+      "levels": [
+        {
+          "min": 10,
+          "max": 20
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "inefficient"
+        },
+        {
+          "level": 15,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "cauldron"
+    },
+    {
+      "page": "The Estate of Unrest",
+      "region": "Faydwer",
+      "levelText": "10 - 35",
+      "levels": [
+        {
+          "min": 10,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        },
+        {
+          "level": 20,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "unrest"
+    },
+    {
+      "page": "Kedge Keep",
+      "region": "Faydwer",
+      "levelText": "35 - 50",
+      "levels": [
+        {
+          "min": 35,
+          "max": 50
+        }
+      ],
+      "marks": [
+        {
+          "level": 35,
+          "fit": "inefficient"
+        },
+        {
+          "level": 40,
+          "fit": "efficient"
+        },
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "kedge"
+    },
+    {
+      "page": "Crushbone",
+      "region": "Faydwer",
+      "levelText": "5 - 20",
+      "levels": [
+        {
+          "min": 5,
+          "max": 20
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "notRecommended"
+        },
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "efficient"
+        },
+        {
+          "level": 15,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "crushbone"
+    },
+    {
+      "page": "Northern Felwithe",
+      "region": "Faydwer",
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "felwithea"
+    },
+    {
+      "page": "Southern Felwithe",
+      "region": "Faydwer",
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "felwitheb"
+    },
+    {
+      "page": "Greater Faydark",
+      "region": "Faydwer",
+      "levelText": "1 - 10",
+      "levels": [
+        {
+          "min": 1,
+          "max": 10
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "gfaydark"
+    },
+    {
+      "page": "Lesser Faydark",
+      "region": "Faydwer",
+      "levelText": "5 - 15",
+      "levels": [
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 5,
+          "fit": "efficient"
+        },
+        {
+          "level": 10,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "lfaydark"
+    },
+    {
+      "page": "Mistmoore Castle",
+      "label": "The Castle of Mistmoore",
+      "region": "Faydwer",
+      "levelText": "15 - 40",
+      "levels": [
+        {
+          "min": 15,
+          "max": 40
+        }
+      ],
+      "marks": [
+        {
+          "level": 20,
+          "fit": "inefficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "mistmoore"
+    },
+    {
+      "page": "Steamfont Mountains",
+      "region": "Faydwer",
+      "levelText": "1 - 15",
+      "levels": [
+        {
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 1,
+          "fit": "efficient"
+        },
+        {
+          "level": 5,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "steamfont"
+    },
+    {
+      "page": "Ak'Anon",
+      "region": "Faydwer",
+      "levelText": "1 - 5",
+      "levels": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "marks": [],
+      "stem": "akanon"
+    },
+    {
+      "page": "Plane of Fear",
+      "region": "Planes",
+      "levelText": "45 - 55",
+      "levels": [
+        {
+          "min": 45,
+          "max": 55
+        }
+      ],
+      "marks": [
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "note": "Cannot enter before level 46",
+      "stem": "fearplane"
+    },
+    {
+      "page": "Plane of Hate",
+      "region": "Planes",
+      "levelText": "45 - 55",
+      "levels": [
+        {
+          "min": 45,
+          "max": 55
+        }
+      ],
+      "marks": [
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "note": "Cannot enter before level 46",
+      "stem": "hateplane"
+    },
+    {
+      "page": "Plane of Sky",
+      "region": "Planes",
+      "levelText": "45 - 55",
+      "levels": [
+        {
+          "min": 45,
+          "max": 55
+        }
+      ],
+      "marks": [
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "note": "Cannot enter before level 46",
+      "stem": "airplane"
+    },
+    {
+      "page": "Plane of Growth",
+      "region": "Planes",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "growthplane"
+    },
+    {
+      "page": "Plane of Mischief",
+      "region": "Planes",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "mischiefplane"
+    },
+    {
+      "page": "Field of Bone",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "fieldofbone"
+    },
+    {
+      "page": "Swamp of No Hope",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "swampofnohope"
+    },
+    {
+      "page": "Lake of Ill Omen",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "lakeofillomen"
+    },
+    {
+      "page": "Cabilis",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "cabeast"
+    },
+    {
+      "page": "Kurn's Tower",
+      "region": "Rulers of Kunark",
+      "levelText": "15",
+      "levels": [
+        {
+          "min": 15,
+          "max": 15
+        }
+      ],
+      "marks": [
+        {
+          "level": 15,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "kurn"
+    },
+    {
+      "page": "Warsliks Woods",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "warslikswood"
+    },
+    {
+      "page": "Timorous Deep",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "timorous"
+    },
+    {
+      "page": "Tomar's Terrorfields",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "firiona"
+    },
+    {
+      "page": "Frontier Mountains",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "frontiermtns"
+    },
+    {
+      "page": "Dalnir",
+      "region": "Rulers of Kunark",
+      "levelText": "20 - 25",
+      "levels": [
+        {
+          "min": 20,
+          "max": 25
+        }
+      ],
+      "marks": [
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "dalnir"
+    },
+    {
+      "page": "The Overthere",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "overthere"
+    },
+    {
+      "page": "Kaesora",
+      "region": "Rulers of Kunark",
+      "levelText": "20 - 35",
+      "levels": [
+        {
+          "min": 20,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "efficient"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "kaesora"
+    },
+    {
+      "page": "Trakanon's Teeth",
+      "region": "Rulers of Kunark",
+      "levelText": "20 - 30",
+      "levels": [
+        {
+          "min": 20,
+          "max": 30
+        }
+      ],
+      "marks": [
+        {
+          "level": 20,
+          "fit": "efficient"
+        },
+        {
+          "level": 25,
+          "fit": "efficient"
+        },
+        {
+          "level": 30,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "trakanon"
+    },
+    {
+      "page": "Emerald Jungle",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "emeraldjungle"
+    },
+    {
+      "page": "Mines of Nurga",
+      "region": "Rulers of Kunark",
+      "levelText": "30 - 35",
+      "levels": [
+        {
+          "min": 30,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 30,
+          "fit": "efficient"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "nurga"
+    },
+    {
+      "page": "Temple of Droga",
+      "region": "Rulers of Kunark",
+      "levelText": "30 - 35",
+      "levels": [
+        {
+          "min": 30,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 30,
+          "fit": "efficient"
+        },
+        {
+          "level": 35,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "droga"
+    },
+    {
+      "page": "Dreadlands",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "dreadlands"
+    },
+    {
+      "page": "City of Mist",
+      "region": "Rulers of Kunark",
+      "levelText": "35",
+      "levels": [
+        {
+          "min": 35,
+          "max": 35
+        }
+      ],
+      "marks": [
+        {
+          "level": 35,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "citymist"
+    },
+    {
+      "page": "Burning Wood",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "burningwood"
+    },
+    {
+      "page": "Karnor's Castle",
+      "region": "Rulers of Kunark",
+      "levelText": "40 - 45",
+      "levels": [
+        {
+          "min": 40,
+          "max": 45
+        }
+      ],
+      "marks": [
+        {
+          "level": 40,
+          "fit": "efficient"
+        },
+        {
+          "level": 45,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "karnor"
+    },
+    {
+      "page": "Skyfire Mountains",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "skyfire"
+    },
+    {
+      "page": "Howling Stones",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "charasis"
+    },
+    {
+      "page": "Chardok",
+      "region": "Rulers of Kunark",
+      "levelText": "50",
+      "levels": [
+        {
+          "min": 50,
+          "max": 50
+        }
+      ],
+      "marks": [
+        {
+          "level": 50,
+          "fit": "efficient"
+        }
+      ],
+      "stem": "chardok"
+    },
+    {
+      "page": "Old Sebilis",
+      "region": "Rulers of Kunark",
+      "levelText": "45 - 50",
+      "levels": [
+        {
+          "min": 45,
+          "max": 50
+        }
+      ],
+      "marks": [
+        {
+          "level": 45,
+          "fit": "efficient"
+        },
+        {
+          "level": 50,
+          "fit": "efficient"
+        },
+        {
+          "level": 55,
+          "fit": "inefficient"
+        }
+      ],
+      "stem": "sebilis"
+    },
+    {
+      "page": "Veeshan's Peak",
+      "region": "Rulers of Kunark",
+      "levelText": "",
+      "levels": [],
+      "marks": [],
+      "stem": "veeshan"
+    },
+    {
+      "page": "Crystal Caverns",
+      "region": "Velious",
+      "levelText": "30-45",
+      "levels": [
+        {
+          "min": 30,
+          "max": 45
+        }
+      ],
+      "marks": [],
+      "stem": "crystal"
+    },
+    {
+      "page": "Eastern Wastes",
+      "region": "Velious",
+      "levelText": "30-50",
+      "levels": [
+        {
+          "min": 30,
+          "max": 50
+        }
+      ],
+      "marks": [],
+      "stem": "eastwastes"
+    },
+    {
+      "page": "Iceclad Ocean",
+      "region": "Velious",
+      "levelText": "25-35",
+      "levels": [
+        {
+          "min": 25,
+          "max": 35
+        }
+      ],
+      "marks": [],
+      "stem": "iceclad"
+    },
+    {
+      "page": "Thurgadin",
+      "region": "Velious",
+      "levelText": "1-60",
+      "levels": [
+        {
+          "min": 1,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "thurgadina"
+    },
+    {
+      "page": "Great Divide",
+      "region": "Velious",
+      "levelText": "30-50",
+      "levels": [
+        {
+          "min": 30,
+          "max": 50
+        }
+      ],
+      "marks": [],
+      "stem": "greatdivide"
+    },
+    {
+      "page": "Tower of Frozen Shadow",
+      "region": "Velious",
+      "levelText": "28-56",
+      "levels": [
+        {
+          "min": 28,
+          "max": 56
+        }
+      ],
+      "marks": [],
+      "stem": "frozenshadow"
+    },
+    {
+      "page": "Kael Drakkel",
+      "region": "Velious",
+      "levelText": "40-60",
+      "levels": [
+        {
+          "min": 40,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "kael"
+    },
+    {
+      "page": "Cobalt Scar",
+      "region": "Velious",
+      "levelText": "40-55",
+      "levels": [
+        {
+          "min": 40,
+          "max": 55
+        }
+      ],
+      "marks": [],
+      "stem": "cobaltscar"
+    },
+    {
+      "page": "Skyshrine",
+      "region": "Velious",
+      "levelText": "35-60",
+      "levels": [
+        {
+          "min": 35,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "skyshrine"
+    },
+    {
+      "page": "The Wakening Land",
+      "region": "Velious",
+      "levelText": "40-55",
+      "levels": [
+        {
+          "min": 40,
+          "max": 55
+        }
+      ],
+      "marks": [],
+      "stem": "wakening"
+    },
+    {
+      "page": "Icewell Keep",
+      "region": "Velious",
+      "levelText": "50-60",
+      "levels": [
+        {
+          "min": 50,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "thurgadinb"
+    },
+    {
+      "page": "Velketor's Labyrinth",
+      "region": "Velious",
+      "levelText": "50-65",
+      "levels": [
+        {
+          "min": 50,
+          "max": 65
+        }
+      ],
+      "marks": [],
+      "stem": "velketor"
+    },
+    {
+      "page": "Dragon Necropolis",
+      "region": "Velious",
+      "levelText": "50-60",
+      "levels": [
+        {
+          "min": 50,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "necropolis"
+    },
+    {
+      "page": "Siren's Grotto",
+      "region": "Velious",
+      "levelText": "50-60",
+      "levels": [
+        {
+          "min": 50,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "sirens"
+    },
+    {
+      "page": "Western Wastes",
+      "region": "Velious",
+      "levelText": "50-60",
+      "levels": [
+        {
+          "min": 50,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "westwastes"
+    },
+    {
+      "page": "Temple of Veeshan",
+      "region": "Velious",
+      "levelText": "55-60",
+      "levels": [
+        {
+          "min": 55,
+          "max": 60
+        }
+      ],
+      "marks": [],
+      "stem": "templeveeshan"
+    },
+    {
+      "page": "Sleeper's Tomb",
+      "region": "Velious",
+      "levelText": "60+",
+      "levels": [
+        {
+          "min": 60
+        }
+      ],
+      "marks": [],
+      "stem": "sleeper"
+    }
+  ],
+  "zem": [
+    {
+      "page": "Befallen",
+      "stem": "befallen",
+      "value": 119,
+      "percent": 159,
+      "text": "119 (159%)"
+    },
+    {
+      "page": "Blackburrow",
+      "stem": "blackburrow",
+      "value": 119,
+      "percent": 159,
+      "text": "119 (159%)"
+    },
+    {
+      "page": "Burning Wood",
+      "stem": "burningwood",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Butcherblock Mountains",
+      "stem": "butcher",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Cazic Thule (Zone)",
+      "stem": "cazicthule",
+      "value": 128,
+      "percent": 170,
+      "text": "128 (170%)"
+    },
+    {
+      "page": "Chardok",
+      "stem": "chardok",
+      "value": 85,
+      "percent": 113,
+      "text": "85 (113%)"
+    },
+    {
+      "page": "Chardok (Post-Revamp)",
+      "stem": "chardok",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "City of Mist",
+      "stem": "citymist",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Cobalt Scar",
+      "stem": "cobaltscar",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Crushbone",
+      "stem": "crushbone",
+      "value": 119,
+      "percent": 159,
+      "text": "119 (159%)"
+    },
+    {
+      "page": "Crystal Caverns",
+      "stem": "crystal",
+      "value": 110,
+      "percent": 147,
+      "text": "110 (147%)"
+    },
+    {
+      "page": "Dagnor's Cauldron",
+      "stem": "cauldron",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Dalnir",
+      "stem": "dalnir",
+      "value": 101,
+      "percent": 135,
+      "text": "101 (135%)"
+    },
+    {
+      "page": "Dragon Necropolis",
+      "stem": "necropolis",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Dreadlands",
+      "stem": "dreadlands",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Eastern Wastes",
+      "stem": "eastwastes",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Emerald Jungle",
+      "stem": "emeraldjungle",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Everfrost Peaks",
+      "stem": "everfrost",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Field of Bone",
+      "stem": "fieldofbone",
+      "value": 83,
+      "percent": 110,
+      "text": "83 (110%)"
+    },
+    {
+      "page": "Firiona Vie",
+      "stem": "firiona",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Frontier Mountains",
+      "stem": "frontiermtns",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Gorge of King Xorbb",
+      "stem": "beholder",
+      "value": 128,
+      "percent": 171,
+      "text": "128 (171%)"
+    },
+    {
+      "page": "Great Divide",
+      "stem": "greatdivide",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Highpass Hold",
+      "stem": "highpass",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Howling Stones",
+      "stem": "charasis",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Iceclad Ocean",
+      "stem": "iceclad",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Icewell Keep",
+      "stem": "thurgadinb",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Kael Drakkel",
+      "stem": "kael",
+      "value": 85,
+      "percent": 113,
+      "text": "85 (113%)"
+    },
+    {
+      "page": "Kaesora",
+      "stem": "kaesora",
+      "value": 115.5,
+      "percent": 154,
+      "text": "115.5 (154%)"
+    },
+    {
+      "page": "Karnor's Castle",
+      "stem": "karnor",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Kedge Keep",
+      "stem": "kedge",
+      "value": 139,
+      "percent": 185,
+      "text": "Raised to 139 (185%)"
+    },
+    {
+      "page": "Kerra Island",
+      "stem": "kerraridge",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Kithicor Forest",
+      "stem": "kithicor",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Kurn's Tower",
+      "stem": "kurn",
+      "value": 128,
+      "percent": 171,
+      "text": "128 (171%)"
+    },
+    {
+      "page": "Lake Rathetear",
+      "stem": "lakerathe",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Lavastorm Mountains",
+      "stem": "lavastorm",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Lower Guk",
+      "stem": "gukbottom",
+      "value": 86,
+      "percent": 115,
+      "text": "86 (115%)"
+    },
+    {
+      "page": "Mines of Nurga",
+      "stem": "nurga",
+      "value": 96,
+      "percent": 128,
+      "text": "96 (128%)"
+    },
+    {
+      "page": "Mistmoore Castle",
+      "stem": "mistmoore",
+      "value": 97,
+      "percent": 129,
+      "text": "97 (129%)"
+    },
+    {
+      "page": "Misty Thicket",
+      "stem": "misty",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Nagafen's Lair",
+      "stem": "soldungb",
+      "value": 86,
+      "percent": 115,
+      "text": "86 (115%)"
+    },
+    {
+      "page": "Najena",
+      "stem": "najena",
+      "value": 119,
+      "percent": 159,
+      "text": "119 (159%)"
+    },
+    {
+      "page": "Northern Plains of Karana",
+      "stem": "northkarana",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Oasis of Marr",
+      "stem": "oasis",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Ocean of Tears",
+      "stem": "oot",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Oggok",
+      "stem": "oggok",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Old Sebilis",
+      "stem": "sebilis",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Permafrost",
+      "stem": "permafrost",
+      "value": 144,
+      "percent": 192,
+      "text": "Raised to 144 (192%)"
+    },
+    {
+      "page": "Plane of Fear",
+      "stem": "fearplane",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Plane of Growth",
+      "stem": "growthplane",
+      "value": 90,
+      "percent": 120,
+      "text": "90 (120%)"
+    },
+    {
+      "page": "Plane of Hate",
+      "stem": "hateplane",
+      "value": 86,
+      "percent": 115,
+      "text": "86 (115%)"
+    },
+    {
+      "page": "Plane of Mischief",
+      "stem": "mischiefplane",
+      "value": 105,
+      "percent": 140,
+      "text": "105 (140%)"
+    },
+    {
+      "page": "Plane of Sky",
+      "stem": "airplane",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Qeynos Hills",
+      "stem": "qeytoqrg",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Rathe Mountains",
+      "stem": "rathemtn",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Runnyeye",
+      "stem": "runnyeye",
+      "value": 128,
+      "percent": 171,
+      "text": "128 (171%)"
+    },
+    {
+      "page": "Siren's Grotto",
+      "stem": "sirens",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Skyfire Mountains",
+      "stem": "skyfire",
+      "value": 86,
+      "percent": 115,
+      "text": "86 (115%)"
+    },
+    {
+      "page": "Skyshrine",
+      "stem": "skyshrine",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Sleeper's Tomb",
+      "stem": "sleeper",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Southern Desert of Ro",
+      "stem": "sro",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Southern Karana",
+      "stem": "southkarana",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Splitpaw Lair",
+      "stem": "paw",
+      "value": 128,
+      "percent": 170,
+      "text": "128 (170%)"
+    },
+    {
+      "page": "Stonebrunt Mountains",
+      "stem": "stonebrunt",
+      "value": 83,
+      "percent": 110,
+      "text": "83 (110%)"
+    },
+    {
+      "page": "Temple of Droga",
+      "stem": "droga",
+      "value": 96,
+      "percent": 128,
+      "text": "96 (128%)"
+    },
+    {
+      "page": "Temple of Veeshan",
+      "stem": "templeveeshan",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "The Estate of Unrest",
+      "stem": "unrest",
+      "value": 113,
+      "percent": 150,
+      "text": "113 (150%)"
+    },
+    {
+      "page": "The Feerrott",
+      "stem": "feerrott",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "The Northern Desert of Ro",
+      "stem": "nro",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "The Overthere",
+      "stem": "overthere",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "The Wakening Land",
+      "stem": "wakening",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "The Warrens",
+      "stem": "warrens",
+      "value": 128,
+      "percent": 171,
+      "text": "128 (171%)"
+    },
+    {
+      "page": "Thurgadin",
+      "stem": "thurgadina",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Timorous Deep",
+      "stem": "timorous",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Tower of Frozen Shadow",
+      "stem": "frozenshadow",
+      "value": 122,
+      "percent": 163,
+      "text": "122 (163%)"
+    },
+    {
+      "page": "Toxxulia Forest",
+      "stem": "tox",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Trakanon's Teeth",
+      "stem": "trakanon",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Upper Guk",
+      "stem": "guktop",
+      "value": 119,
+      "percent": 159,
+      "text": "119 (159%)"
+    },
+    {
+      "page": "Veeshan's Peak",
+      "stem": "veeshan",
+      "value": 86,
+      "percent": 115,
+      "text": "86 (115%)"
+    },
+    {
+      "page": "Velketor's Labyrinth",
+      "stem": "velketor",
+      "value": 94,
+      "percent": 125,
+      "text": "94 (125%)"
+    },
+    {
+      "page": "Warsliks Woods",
+      "stem": "warslikswood",
+      "value": 82.5,
+      "percent": 110,
+      "text": "82.5 (110%)"
+    },
+    {
+      "page": "Western Karana",
+      "stem": "qey2hh1",
+      "value": 100,
+      "percent": 133,
+      "text": "100 (133%)"
+    },
+    {
+      "page": "Western Wastes",
+      "stem": "westwastes",
+      "value": 86,
+      "percent": 115,
+      "text": "86 (115%)"
+    }
+  ]
+}

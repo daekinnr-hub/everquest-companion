@@ -1,0 +1,153 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku"
+  ],
+  "note": "The Walkthrough section is empty; the Summary is the only source of the slay steps. The Summary does not say the slays can be done in any order.",
+  "override": {
+    "steps": [
+      {
+        "id": "d981fff5",
+        "kind": "buy",
+        "note": "Reading the book starts the quest, adding it to your quest log",
+        "npc": "a forbidden scribe",
+        "order": 0,
+        "part": "Treatise on the Summoner Arte Text",
+        "receives": [
+          "Treatise on the Summoner Arte"
+        ],
+        "text": "Buy the Treatise on the Summoner Arte from a forbidden scribe"
+      },
+      {
+        "id": "ee8528de",
+        "kind": "kill",
+        "npc": "Atheling Plague",
+        "order": 1,
+        "text": "Slay Atheling Plague, who is skilled in the ways of the Summoner Arte. (Burning Woods)",
+        "zone": "Burning Woods"
+      },
+      {
+        "id": "33648ad1",
+        "kind": "kill",
+        "npc": "Soothsayer Dregzak",
+        "order": 2,
+        "text": "Slay Soothsayer Dregzak, who is skilled in the ways of the Summoner Arte. (Temple of Droga)",
+        "zone": "Temple of Droga"
+      },
+      {
+        "id": "906bf25c",
+        "kind": "kill",
+        "npc": "Xalgoz",
+        "order": 3,
+        "text": "Slay Xalgoz, who is skilled in the ways of the Summoner Arte. (Kaesora)",
+        "zone": "Kaesora"
+      },
+      {
+        "id": "0a77b74f",
+        "kind": "kill",
+        "npc": "Chancellor of Di`Zok",
+        "order": 4,
+        "text": "Slay Chancellor of Di`Zok, who is skilled in the ways of the Summoner Arte. (Lake of Ill Omen)",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "id": "1eab18ec",
+        "kind": "kill",
+        "npc": "Caller of Sathir",
+        "order": 5,
+        "text": "Slay Caller of Sathir, who is skilled in the ways of the Summoner Arte. (Karnor's Castle)",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "id": "dff77a6d",
+        "kind": "kill",
+        "npc": "Emperor Chottal",
+        "order": 6,
+        "text": "Slay Emperor Chottal, who is skilled in the ways of the Summoner Arte. (The Ruins of Sebilis)",
+        "zone": "The Ruins of Sebilis"
+      }
+    ]
+  },
+  "page": "Summoner Arte Quest",
+  "pageRev": 204659,
+  "pageid": 73749,
+  "reading": {
+    "factionGates": [],
+    "handIns": [],
+    "page": "Summoner Arte Quest",
+    "pageRev": 204659,
+    "prereqQuests": [],
+    "problems": [
+      "The Walkthrough section is empty; the Summary is the only source of the slay steps.",
+      "The Summary does not say the slays can be done in any order."
+    ],
+    "steps": [
+      {
+        "kind": "buy",
+        "note": "Reading the book starts the quest, adding it to your quest log",
+        "npc": "a forbidden scribe",
+        "part": "Treatise on the Summoner Arte Text",
+        "receives": [
+          "Treatise on the Summoner Arte"
+        ],
+        "text": "Buy the Treatise on the Summoner Arte from a forbidden scribe"
+      },
+      {
+        "kind": "kill",
+        "npc": "Atheling Plague",
+        "part": "Summary",
+        "text": "Slay Atheling Plague",
+        "zone": "Burning Woods"
+      },
+      {
+        "kind": "kill",
+        "npc": "Soothsayer Dregzak",
+        "part": "Summary",
+        "text": "Slay Soothsayer Dregzak",
+        "zone": "Temple of Droga"
+      },
+      {
+        "kind": "kill",
+        "npc": "Xalgoz",
+        "part": "Summary",
+        "text": "Slay Xalgoz",
+        "zone": "Kaesora"
+      },
+      {
+        "kind": "kill",
+        "npc": "Chancellor of Di`Zok",
+        "part": "Summary",
+        "text": "Slay Chancellor of Di`Zok",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "kind": "kill",
+        "npc": "Caller of Sathir",
+        "part": "Summary",
+        "text": "Slay Caller of Sathir",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "kind": "kill",
+        "npc": "Emperor Chottal",
+        "part": "Summary",
+        "text": "Slay Emperor Chottal",
+        "zone": "The Ruins of Sebilis"
+      }
+    ],
+    "wikiFix": "Fill the empty Walkthrough section, or state that the Summary is the walkthrough."
+  },
+  "reason": "missing",
+  "reviewedAt": "2026-12-14",
+  "rulesHash": "2d70ceeb87f2",
+  "signals": [
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override",
+  "wikiFix": "Fill the empty Walkthrough section, or state that the Summary is the walkthrough."
+}

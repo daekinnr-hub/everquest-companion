@@ -17,7 +17,7 @@ export async function stepGateName(page: Page): Promise<void> {
   await page.waitForSelector(nodeSel(DWK), { timeout: 15_000 }).catch(() => undefined)
   const gates = await page.evaluate((s) => [...document.querySelectorAll(s)].map((n) => n.getAttribute('data-key') ?? ''), `${NODE}[data-kind="gate"]`)
   check('The Fiery Avenger draws one Deepwater Knights gate and no gate naming no faction', gates.length === 1 && gates[0] === DWK, gates.join(' | '))
-  const title = (await page.getAttribute(nodeSel(DWK), 'title')) ?? ''
+  const title = (await page.getAttribute(nodeSel(DWK), 'data-tip')) ?? ''
   check("the gate's hover says the page names the faction", title.includes('the page names Deepwater Knights for these turn-ins'), title)
   await shoot(page, 'fiery-gate-named', '[data-testid="quest-steps"]')
   await page.click(nodeSel(DWK))

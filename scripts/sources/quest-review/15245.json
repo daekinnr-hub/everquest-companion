@@ -4,7 +4,7 @@
     "haiku",
     "sonnet"
   ],
-  "note": "Geeda hands out a Useless Token (not a Scout Coin); it goes to Kelynn for a Sealed Note, which goes back to Geeda for the Scout Cape. The page warns Kelynn appears removed.",
+  "note": "The page's token is the Useless Token (the parser had Geeda's Scout Coin); Kelynn gives the Sealed Note, and Geeda gives the Scout Cape (written Scout Cape in her line, unlinked). The page warns Kelynn appears removed.",
   "override": {
     "handIns": [
       {
@@ -16,14 +16,15 @@
     ],
     "steps": [
       {
-        "id": "102aad43",
+        "id": "6a7cbda1",
         "kind": "talk",
         "npc": "Geeda",
         "order": 0,
         "receives": [
           "Useless Token"
         ],
-        "text": "Ask Geeda to assist the scouts and receive the Useless Token",
+        "say": "I have contributed to the Scouts' cause",
+        "text": "Say \"I have contributed to the Scouts' cause\" to Geeda",
         "zone": "Greater Faydark"
       },
       {
@@ -143,22 +144,21 @@
     "wikiFix": "Link the reward as [[Scouts Cape]] in Geeda's final line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
     "handIns: hand-in drops Geeda's Scout Coin",
-    "steps: step \"Give Useless Token to Kelynn\": gives drops Geeda's Scout Coin"
+    "steps: step \"Give Useless Token to Kelynn\": gives drops Geeda's Scout Coin",
+    "steps: step \"Say \"I have contributed to the Scouts' cause\" to G\": receives drops Geeda's Scout Coin"
   ],
-  "rulesHash": "24e9522b9ddc",
+  "rulesHash": "03a356c648b7",
   "signals": [
     "uncoveredHandIn"
   ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": [
-      "item \"Scout Cape\": not in our data"
-    ]
+    "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist: Receive [[Useless Token]] from [[Geeda]]; Give [[Useless Token]] to [[Kelynn]] (to receive [[Sealed Note]]); Give [[Sealed Note]] to [[Geeda]] (to receive [[Scouts Cape]])."
+  "wikiFix": "Add a Checklist section: Say \"I have contributed to the Scouts' cause\" to [[Geeda]] (to receive [[Useless Token]]); Give [[Useless Token]] to [[Kelynn]] (to receive [[Sealed Note]]); Give [[Sealed Note]] to [[Geeda]] (to receive [[Scouts Cape]]). Link the reward as [[Scouts Cape]]."
 }

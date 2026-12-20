@@ -8,7 +8,7 @@ import { useOverlayModule } from './useOverlayModule'
 
 const NO_CHARACTER: CharacterSnap = { character: null }
 const CHOOSE_SPELL = 'Choose a spell'
-const fmtPpm = (value: number | null): string => value === null ? '—' : value.toFixed(1)
+const fmtPpm = (value: number | null): string => value === null ? '-' : value.toFixed(1)
 const countFormat = new Intl.NumberFormat()
 
 function readSpell(key: string | null): string {
@@ -129,7 +129,7 @@ function RatesForCharacter({ data, invocation, locked, compact, storageKey, scop
     {!locked && storageKey && <SpellPicker spell={spell} choices={spellChoices} onPick={pick} />}
     <div className="accuracy-proc-summary" data-testid="spellblade-summary">
       <div><strong>{spell || 'Spell Blade'}</strong><small>Your Spell Blade estimate · invocation {state} now</small></div>
-      <div><strong>{fmtPpm(bladePpm)} PPM</strong><small>{bladeCount ?? '—'} {bladeCount === 1 ? 'proc' : 'procs'} · {fmtDur(data?.spellBladeMeleeSec ?? 0)} melee</small></div>
+      <div><strong>{fmtPpm(bladePpm)} PPM</strong><small>{bladeCount ?? '-'} {bladeCount === 1 ? 'proc' : 'procs'} · {fmtDur(data?.spellBladeMeleeSec ?? 0)} melee</small></div>
     </div>
     <ActorRates name="You" seconds={data?.ownMeleeSec} rows={rows} />
     {!rows.length && <div className="accuracy-empty">No procs attributed to you.</div>}

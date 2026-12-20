@@ -21,6 +21,7 @@ import { useEffect, useRef } from 'react'
 import type { ComboInterval } from '@shared/classCombo'
 import { comboClassesAt, levelUpSubtitle, unlocksAtLevel } from '@shared/levelUnlocks'
 import type { LevelEvent, LevelingSnap } from '@shared/types'
+import { OBSERVED_SPELL_RANKS_MODULE_ID, type ObservedSpellRanksSnap } from '@shared/spellRanks'
 import { useModule } from '../../lib/useModule'
 import { useComboIntervals } from '../profiles/ClassComboData'
 import { levelUnlocks } from './useLevelUnlocks'
@@ -38,8 +39,8 @@ function newestDing(levels: readonly LevelEvent[]): number | null {
  * title never waits on it in practice, and if the pull failed the card still celebrates the
  * level with no subtitle rather than not celebrating at all.
  */
-async function fireLevelUpToast(ding: LevelEvent, intervals: readonly ComboInterval[]): Promise<void> {
-  const data = await levelUnlocks()
+async function fireLevelUpToast(ding: LevelEvent, intervals: readonly ComboInterval[], ranks: ObservedSpellRanksSnap | null): Promise<void> {
+  const data = await levelUnlocks(ranks)
   const unlocks = unlocksAtLevel(data, comboClassesAt(intervals, ding.ts), ding.level)
   window.eq.showToast({
     // The ding's own timestamp is the dedupe key: the same level reached twice (a loadout swap
@@ -61,6 +62,11 @@ export function useLevelUpToast(): void {
   const intervals = useComboIntervals()
   const intervalsRef = useRef(intervals)
   intervalsRef.current = intervals
+  // The player's observed spell ranks, read at fire time too: from Rulers of Kunark they lower the
+  // levels the counts join on (`shared/spellRankLevel.ts`).
+  const ranks = useModule<ObservedSpellRanksSnap>(OBSERVED_SPELL_RANKS_MODULE_ID)
+  const ranksRef = useRef(ranks)
+  ranksRef.current = ranks
   // null = "no baseline yet"; the first snapshot sets it and celebrates nothing.
   const baselineRef = useRef<number | null>(null)
 
@@ -80,7 +86,7 @@ export function useLevelUpToast(): void {
     if (baseline === null) return
     // eslint-disable-next-line eqc/no-domain-munging -- JOS-459 cutover ledger item 3: no served view source answers this yet, so the renderer still derives LevelEvent. Becomes a view descriptor when the source lands.
     for (const ding of state.levels.filter((l) => l.ts > baseline).sort((a, b) => a.ts - b.ts)) {
-      void fireLevelUpToast(ding, intervalsRef.current)
+      void fireLevelUpToast(ding, intervalsRef.current, ranksRef.current)
     }
   }, [state])
 }

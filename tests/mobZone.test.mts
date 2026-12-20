@@ -294,3 +294,22 @@ test('mobsInZone cache: keyed by the catalog OBJECT — another catalog is its o
   assert.deepEqual(mobsInZone('Innothule Swamp', other).map((r) => r.page), ['p6', 'p8'])
   assert.equal(mobsInZone('Innothule Swamp', CATALOG).length, 1)
 })
+
+// =============================================================================
+// 3. DRUSELLA SATHIR IS IN KARNOR'S CASTLE (the wiki page still says Howling Stones)
+// =============================================================================
+
+test("Drusella Sathir: parsed from a page that still says Howling Stones, her zone is Karnor's Castle", async () => {
+  const { parseMobPage } = await import('../scripts/sources/mobPage')
+  const wt = '{{Kunark Era}}{{Namedmobpage\n| level = 55\n| zone = [[Howling Stones]]\n}}'
+  assert.deepEqual(parseMobPage('Drusella Sathir', wt)?.zones, ["Karnor's Castle"])
+  assert.deepEqual(parseMobPage('Someone Else', wt)?.zones, ['Howling Stones'])
+})
+
+test("Drusella Sathir: the committed catalog lists her in Karnor's Castle and not Howling Stones", () => {
+  const mobs = (mobsJson as { mobs: MobEntry[] }).mobs
+  const d = mobs.find((m) => m.page === 'Drusella Sathir')
+  assert.deepEqual(d?.zones, ["Karnor's Castle"])
+  assert.ok(mobsInZone("Karnor's Castle", mobs).some((m) => m.page === 'Drusella Sathir'))
+  assert.ok(!mobsInZone('Howling Stones', mobs).some((m) => m.page === 'Drusella Sathir'))
+})

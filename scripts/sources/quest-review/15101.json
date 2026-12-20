@@ -196,15 +196,14 @@
         "zone": "Lake Rathetear"
       },
       {
-        "id": "c9dd9049",
+        "id": "2bf6e9be",
         "kind": "kill",
         "npc": "a wooly mammoth",
         "order": 7,
-        "part": "Everfrost Region",
         "receives": [
           "Mammoth Rib Bone"
         ],
-        "text": "Kill a wooly mammoth for Mammoth Rib Bone",
+        "text": "Kill a wooly mammoth",
         "zone": "Everfrost Peaks"
       },
       {
@@ -1212,8 +1211,8 @@
     "wikiFix": "Retitle the 'Reward:' lists as 'Hand in to Vrynn:' or 'Hand in to Kyralynn:', name the zone for Grud, Trug and Punga, and pair each sleeve, leggings and mail list with its Totemic piece."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "bf21a9e8fbc5",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "6ca0f31e9afd",
   "signals": [
     "unaccountedItems"
   ],

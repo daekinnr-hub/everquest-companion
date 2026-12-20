@@ -18,10 +18,10 @@ import { join } from 'path'
 import {
   isOutputFileName,
   outputKind,
-  preferredOutputFile,
+  preferredOutputFileOf,
   type OutputKindId
 } from '../../shared/outputs/kinds'
-import { effectiveEqRoot } from '../log/config'
+import { aliasNamesOf, effectiveEqRoot } from '../log/config'
 import { rootListing } from './rootListing'
 
 /** A candidate dump file with the mtime used to break ties. */
@@ -54,7 +54,9 @@ function candidates(id: OutputKindId): Candidate[] {
 
 /**
  * The newest dump of `id`, preferring the named character's own file. The preference rule (and
- * the reasoning behind its order) is `preferredOutputFile`.
+ * the reasoning behind its order) is `preferredOutputFile`. A character with several names (an
+ * alias group, log/config.ts `aliasNamesOf`) owns the dumps of all of them, newest first
+ * (`preferredOutputFileOf`).
  */
 export function findOutputFile(
   id: OutputKindId,
@@ -62,10 +64,11 @@ export function findOutputFile(
   server?: string
 ): string | null {
   const found = candidates(id)
-  const pick = preferredOutputFile(
+  const names = characterName && server ? aliasNamesOf({ name: characterName, server }) : characterName ? [characterName] : []
+  const pick = preferredOutputFileOf(
     found.map((c) => c.file),
     outputKind(id),
-    characterName,
+    names,
     server
   )
   if (pick === null) return null

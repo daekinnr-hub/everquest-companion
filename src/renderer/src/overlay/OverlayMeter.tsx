@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react'
+import { type JSX, useRef, useState } from 'react'
 import type { OverlayKind } from '@shared/types'
 import type { CombatSnapshot, PetSummonNudge, SegmentView } from '@shared/combat'
 import { formatRate } from '../lib/formatRate'
@@ -10,6 +10,8 @@ import { type OverlaySelectRow } from './OverlaySelect'
 import { OverlayHeader, type OverlayHeaderAction } from './OverlayHeader'
 import { useSessionMarks } from '../features/timeslice/useSessionMarks'
 import { MeterBars } from './meterBars'
+import { MeterDpsTools } from './meterDpsTools'
+import { useToolsRowRoom } from './OverlaySegments'
 import { MeterPane } from './scopeFloor'
 import { PetNudgeCard } from './petNudgeCard'
 import { BgFooter } from './BgFooter'
@@ -183,6 +185,10 @@ export default function OverlayMeter(): JSX.Element {
   const snap = useOverlayCombat(selection === LIVE ? undefined : selection)
   const { locked, bgAlpha, textScale, drill, hovering, patch, setDrill, toggleLock, capture, dragRegion, noDrag } =
     useOverlayChrome()
+  // The Fight | Active | Both row: unlocked, and only while the window has room for it.
+  const shell = useRef<HTMLDivElement>(null)
+  const toolsRoom = useToolsRowRoom(shell, !locked)
+  const dpsTools = !locked && toolsRoom
   // WHOSE damage (docs/plans/group-model.md §2). ONE app-wide preference since JOS-115: the
   // Combat tab, the Overview card and every floating meter read this key, and only
   // Preferences > Combat writes it. The roster itself is the snapshot's, so this window and the
@@ -229,6 +235,7 @@ export default function OverlayMeter(): JSX.Element {
     // the pointer is over its header row (OverlayHeader's `capture`), so the bars themselves stay
     // genuinely click-through — which is what "locked" was always supposed to mean.
     <div
+      ref={shell}
       style={{
         // 100%, NOT 100vw/100vh: the shell fills the window, and a viewport unit inside the
         // scaled content pane resolves against the window and is then zoomed (overlayScale).
@@ -269,6 +276,13 @@ export default function OverlayMeter(): JSX.Element {
         chrome={{ locked, hovering, dragRegion, noDrag, toggleLock, capture }}
       />
 
+      {/* Fight | Active | Both (owner, 2026-12-13), the Quests overlay's switch row: unlocked only,
+          as there, because a locked meter is click-through below its title bar, and only while
+          the window has room for it (at the 140x90 floor it would push A− / A+ off the window;
+          OverlaySegments `useToolsRowRoom`). Without it, the crumb names the mode instead
+          (`modeTag` below). */}
+      {dpsTools && <MeterDpsTools noDrag={noDrag} />}
+
       {/* Bars + mini drill-down. Locked mode RENDERS the remembered drill (the pinned "damage by
           type" breakdown the user plays with) but hands MeterBars no setter, so there are no
           click targets, no pointer cursors and no back chevron — the window stays click-through. */}
@@ -297,6 +311,7 @@ export default function OverlayMeter(): JSX.Element {
           drill={drill}
           setDrill={locked ? null : setDrill}
           live={live}
+          modeTag={!dpsTools}
         />
       </MeterPane>
 

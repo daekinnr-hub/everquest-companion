@@ -17,11 +17,14 @@
 import { createHash } from 'node:crypto'
 import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, rmdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
 import { CAPTURED_MODULES } from '../../shared/logArchive/modules'
-import type { Segment } from '../../shared/logArchive/segment'
+import { segmentLogName, type Segment, type SegmentLog } from '../../shared/logArchive/segment'
 import { foldWithSecondEngine, type SecondFold, type SecondFoldRequest } from './secondEngine'
 import { resolveSpellFiles } from '../resist/spellFiles'
+import { readLogPrefix } from './logPrefix'
+import type { StashedBucket } from './engineBuckets'
 
 /** The client files the engine reads beside an install's `Logs` folder: each source, and the name it is staged as. */
 function tables(from: string): [source: string, staged: string][] {
@@ -51,12 +54,8 @@ export type RefoldResult =
   | { ok: true; fold: SecondFold; stageMs: number; tables: number }
   | { ok: false; reason: string }
 
-/** The live log's name, read back off the archive's (`backup.ts archiveName`). */
-export function liveLogName(segment: Segment): string {
-  const name = basename(segment.archivePath ?? '')
-  const m = /^(eqlog_.+?)_(?:\d{4}-\d{2}-\d{2}|unknown)_to_/i.exec(name)
-  return m !== null ? `${m[1]}.txt` : `eqlog_${segment.character}.txt`
-}
+/** The live log's name, read back off the archive's (`backup.ts archiveName`); one rule, in the shared segment file. */
+export { segmentLogName as liveLogName } from '../../shared/logArchive/segment'
 
 /** Write the first `bytes` bytes of the archive to `dest`; answers their SHA-256 and length. */
 async function gunzipPrefix(archive: string, dest: string, bytes: number): Promise<{ sha256: string; bytes: number }> {
@@ -93,7 +92,7 @@ function copyTables(from: string | null, root: string): number {
 export async function stageSegmentLog(segment: Segment, root: string, tablesRoot: string | null): Promise<{ logPath: string; tables: number } | { reason: string }> {
   if (segment.archivePath === null || !existsSync(segment.archivePath)) return { reason: 'its archive is missing' }
   mkdirSync(join(root, 'Logs'), { recursive: true })
-  const logPath = join(root, 'Logs', liveLogName(segment))
+  const logPath = join(root, 'Logs', segmentLogName(segment))
   const got = await gunzipPrefix(segment.archivePath, logPath, segment.log.bytes)
   if (got.bytes !== segment.log.bytes || got.sha256 !== segment.log.sha256) {
     return { reason: 'its archive does not hold the lines its totals were taken from' }
@@ -110,32 +109,116 @@ function removeIfEmpty(dir: string): void {
   }
 }
 
-/** Fold a segment's archived lines in a second engine and read every module back. */
-export async function refoldSegment(segment: Segment, deps: RefoldDeps): Promise<RefoldResult> {
+/** Run `body` in a fresh temp folder under `deps.workRoot`, removed afterwards whatever happened; a throw is a refusal. */
+async function inWorkRoot<T>(deps: RefoldDeps, body: (root: string) => Promise<T | { ok: false; reason: string }>): Promise<T | { ok: false; reason: string }> {
   mkdirSync(deps.workRoot, { recursive: true })
   const root = mkdtempSync(join(deps.workRoot, 'refold-'))
   try {
-    const began = Date.now()
-    const staged = await stageSegmentLog(segment, root, deps.tablesRoot)
-    if ('reason' in staged) return { ok: false, reason: staged.reason }
-    const stageMs = Date.now() - began
-    const fold = await foldWithSecondEngine({
-      bin: deps.bin,
-      spawn: deps.spawn,
-      logPath: staged.logPath,
-      bytes: segment.log.bytes,
-      modules: CAPTURED_MODULES,
-      defines: deps.defines,
-      clock: deps.clock,
-      timeoutMs: FOLD_TIMEOUT_MS,
-      respawnHistory: true,
-      fights: true
-    })
-    return { ok: true, fold, stageMs, tables: staged.tables }
+    return await body(root)
   } catch (err) {
     return { ok: false, reason: (err as Error).message }
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     removeIfEmpty(deps.workRoot)
   }
+}
+
+/** The second engine's request for a staged log of `bytes` bytes, read whole (`only` absent) or for some modules. */
+function foldRequest(deps: RefoldDeps, logPath: string, bytes: number, only?: readonly string[]): SecondFoldRequest {
+  return {
+    bin: deps.bin,
+    spawn: deps.spawn,
+    logPath,
+    bytes,
+    modules: only ?? CAPTURED_MODULES,
+    defines: deps.defines,
+    clock: deps.clock,
+    timeoutMs: FOLD_TIMEOUT_MS,
+    respawnHistory: only === undefined,
+    fights: only === undefined
+  }
+}
+
+/**
+ * Fold a segment's archived lines in a second engine and read every module back. `only` names the modules to read
+ * instead (the Chat tab reads `chat`, which no segment captures: main/logArchive/chatArchive.ts); then the fight
+ * list and the respawn history are not read either.
+ */
+export function refoldSegment(segment: Segment, deps: RefoldDeps, only?: readonly string[]): Promise<RefoldResult> {
+  return inWorkRoot(deps, async (root) => {
+    const began = Date.now()
+    const staged = await stageSegmentLog(segment, root, deps.tablesRoot)
+    if ('reason' in staged) return { ok: false, reason: staged.reason }
+    const stageMs = Date.now() - began
+    const fold = await foldWithSecondEngine(foldRequest(deps, staged.logPath, segment.log.bytes, only))
+    return { ok: true, fold, stageMs, tables: staged.tables }
+  })
+}
+
+// ---------------------------------------------------------------------------------------------
+// ONE LIVE LOG ON ITS OWN (a character with several names, Rulers of Kunark aliases, 2026-12-08).
+//
+// The running engine folds every name's log as one history, so a capture of it is never one log's
+// segment (capture.ts `refused`). Instead the first `bytes` bytes of ONE name's log are copied into a
+// temp install under the log's own file name (so the fold's own name is that name's) and folded alone
+// in a second engine: the segment then describes exactly the bytes the archive moves out of that file.
+//
+// `use` RUNS WHILE THAT ENGINE STILL RUNS: the caller builds the segment and moves the log there, right
+// after the fold, so the time the game could write to the log between the copy and the move is the
+// fold's, not the minute the buckets take. A `use` that has run is always answered, whatever fails
+// after it: it may have moved the log.
+//
+// ITS RESIST AND MESSAGE BUCKETS COME FROM THAT FOLD TOO. The running engine's bucket for the character
+// holds every name's lines and cannot be split, so the second engine is given a state folder of its own
+// in the temp install, filed under the character's key; once it has written it (`buckets.wait`, its
+// first write lands on the 60th live beat) the bucket is read (`buckets.take`) and kept beside the
+// segment as the single-name archive keeps the running engine's (engineBuckets.ts).
+
+/** Reading the second engine's own resist and message files (engineBuckets.ts `waitForEngineWrite`, `takeBuckets`). */
+export interface BucketReads {
+  wait: (stateDir: string) => Promise<unknown>
+  take: (stateDir: string, key: string) => Record<string, StashedBucket>
+}
+
+export interface LogAloneDeps extends RefoldDeps {
+  /** The character's key (`characterId`), which the fold files its buckets under. */
+  character: string
+  /** Absent: no state folder, no buckets (Back up keeps none). */
+  buckets?: BucketReads
+}
+
+/** What `use` answered, and the fold's buckets (none when not asked for, or not written). */
+export type LogAloneResult<T> = { ok: true; value: T; buckets: Record<string, StashedBucket> } | { ok: false; reason: string }
+
+/** Copy the first `bytes` bytes of the live log into `root` as an install, under its own name. The game only
+ *  appends, so those bytes never change while it writes on; the identity is read off the copy. */
+export async function stageLivePrefix(logPath: string, bytes: number, root: string, tablesRoot: string | null): Promise<{ logPath: string; log: SegmentLog; tables: number }> {
+  mkdirSync(join(root, 'Logs'), { recursive: true })
+  const staged = join(root, 'Logs', basename(logPath))
+  if (bytes > 0) await pipeline(createReadStream(logPath, { start: 0, end: bytes - 1 }), createWriteStream(staged))
+  // Rejects when the copy is short: the log was not the file it was a moment ago.
+  const log = await readLogPrefix(staged, bytes)
+  return { logPath: staged, log, tables: copyTables(tablesRoot, root) }
+}
+
+/** Fold bytes [0, `bytes`) of one live log alone in a second engine, hand `use` what it read while the engine runs,
+ *  then take its buckets when asked. */
+export async function foldLogAlone<T>(logPath: string, bytes: number, deps: LogAloneDeps, use: (log: SegmentLog, fold: SecondFold) => Promise<T>): Promise<LogAloneResult<T>> {
+  let used: { value: T } | null = null
+  const r = await inWorkRoot(deps, async (root) => {
+    const staged = await stageLivePrefix(logPath, bytes, root, deps.tablesRoot)
+    const reads = deps.buckets
+    const stateDir = join(root, 'state')
+    if (reads !== undefined) mkdirSync(stateDir)
+    const state = reads === undefined ? {} : { stateDir, characterKey: deps.character }
+    const beforeStop = async (fold: SecondFold): Promise<void> => {
+      used = { value: await use(staged.log, fold) }
+      if (reads !== undefined) await reads.wait(stateDir)
+    }
+    await foldWithSecondEngine({ ...foldRequest(deps, staged.logPath, bytes), ...state, beforeStop })
+    return { ok: true as const, buckets: reads === undefined ? {} : reads.take(stateDir, deps.character) }
+  })
+  const done = used as { value: T } | null
+  if (done !== null) return { ok: true, value: done.value, buckets: r.ok ? r.buckets : {} }
+  return r.ok ? { ok: false, reason: 'the second engine gave nothing to read' } : r
 }

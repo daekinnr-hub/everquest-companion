@@ -35,7 +35,8 @@ import { ThemeProvider, useTheme, createTheme, type Theme } from '@mui/material/
 const SCALE = 1.15
 
 /** The dense row height the Spellbook's windowing is pinned to, scaled with the type. */
-export const SPELL_ROW_HEIGHT = Math.round(37 * SCALE)
+/** 32 at the outer scale (owner, 2026-12-17: "as SMALL and SHORT as possible"): the name's body1 line and 4 px a side. */
+export const SPELL_ROW_HEIGHT = Math.round(32 * SCALE)
 
 /** `0.75rem` -> `0.8625rem`. Falls back to the caller's own string when a variant states none. */
 function scaled(size: string | number | undefined, fallbackRem: number): string {

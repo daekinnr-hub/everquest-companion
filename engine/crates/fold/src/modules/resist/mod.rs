@@ -781,6 +781,20 @@ impl ResistModule {
         ledger_file::seed_store(&mut self.ledger, sources);
     }
 
+    /// The ledger as the files seeded it, taken out before a checkpoint restore replaces the
+    /// module (`Fold::restore_checkpoint_over_seeds`).
+    pub fn take_seeded_ledger(&mut self) -> ResistLedgerStore {
+        std::mem::take(&mut self.ledger)
+    }
+
+    /// After a checkpoint restore: the seeded ledger back, with `own`'s bucket the checkpoint's.
+    /// Every other source is the files' as they are now, the ledger a full read builds.
+    pub fn adopt_seeded_ledger(&mut self, mut seeded: ResistLedgerStore, own: &str) {
+        let mine = self.ledger.take_bucket(own).unwrap_or_default();
+        seeded.put_bucket(own, mine);
+        self.ledger = seeded;
+    }
+
     /// The user's half of the ledger, as it goes on disk. The shipped baseline's bucket and every
     /// empty bucket are dropped.
     #[must_use]

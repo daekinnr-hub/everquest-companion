@@ -20,7 +20,7 @@ use crate::combat::collate::compare_names;
 use crate::combat::encounter::{encounter_name, Encounter, ACTIVE_MS};
 use crate::combat::healing::{build_healing_view, HealingView};
 use crate::combat::lifecycle::{
-    live_stay_rate, stay_rate, zone_active_sec, zone_duration_sec, StayRate,
+    fight_clock_sec, live_stay_rate, stay_rate, zone_active_sec, zone_duration_sec, StayRate,
 };
 use crate::combat::procviews::{build_procs_view, effect_landings, ProcsView, ProcsViewSpec};
 use crate::combat::rounds::round_confidence;
@@ -846,8 +846,9 @@ struct ViewSpec<'a> {
     end_ts: i64,
     /// Present only for a fight.
     enc: Option<&'a Encounter>,
-    /// A stay's own divisors for the outgoing headline; a fight's are its length and active time.
-    stay: Option<StayRate>,
+    /// The outgoing headline's divisors: a stay's own (`stay_rate`), a fight's Fight DPS clock and its
+    /// busy time. `durationSec` and the incoming rate stay on the segment's length.
+    rate: StayRate,
 }
 
 fn build_view(spec: ViewSpec) -> SegmentView {
@@ -872,11 +873,7 @@ fn build_view(spec: ViewSpec) -> SegmentView {
         })
         .collect();
     incoming_healers.sort_by_key(|h| std::cmp::Reverse(h.total));
-    let (rate_sec, active_rate_sec) = spec
-        .stay
-        .map_or((duration_sec, f64::max(1.0, spec.active_sec)), |r| {
-            (r.sec, r.active_sec)
-        });
+    let (rate_sec, active_rate_sec) = (spec.rate.sec, spec.rate.active_sec);
     SegmentView {
         out_dps: out_total as f64 / rate_sec,
         active_dps: out_total as f64 / active_rate_sec,
@@ -944,7 +941,7 @@ pub fn build_selected(st: &EngineState, id: &str, now: i64) -> Option<SegmentVie
             start_ts: st.zone_start_ts,
             end_ts: st.zone_last_ts,
             enc: None,
-            stay: Some(live_stay_rate(st)),
+            rate: live_stay_rate(st),
         }));
     }
     // A finalized zone session: rebuild its full breakdown from the frozen aggregate.
@@ -963,7 +960,12 @@ pub fn build_selected(st: &EngineState, id: &str, now: i64) -> Option<SegmentVie
             start_ts: zs.start_ts,
             end_ts: zs.last_ts,
             enc: None,
-            stay: Some(stay_rate(zs.finalized_ms, zs.active_ms, zs.agg.loose.ms())),
+            rate: stay_rate(
+                zs.finalized_ms,
+                zs.finalized_clock_ms,
+                zs.active_ms,
+                zs.agg.loose.ms(),
+            ),
         }));
     }
     let is_current = st.current.as_ref().is_some_and(|e| e.id == id);
@@ -971,7 +973,8 @@ pub fn build_selected(st: &EngineState, id: &str, now: i64) -> Option<SegmentVie
         Some(cur) if cur.id == id => Some(cur),
         _ => st.history.iter().find(|h| h.id == id),
     }?;
-    let dur = f64::max(1.0, (e.last_ts - e.start_ts) as f64 / 1000.0);
+    let dur = f64::max(1.0, e.span_ms() as f64 / 1000.0);
+    let active_sec = f64::min(dur, e.active_ms as f64 / 1000.0);
     Some(build_view(ViewSpec {
         id: e.id.clone(),
         kind: "fight",
@@ -979,12 +982,15 @@ pub fn build_selected(st: &EngineState, id: &str, now: i64) -> Option<SegmentVie
         zone: e.zone.clone(),
         agg: &e.agg,
         duration_sec: dur,
-        active_sec: f64::min(dur, e.active_ms as f64 / 1000.0),
+        active_sec,
         active: is_current && now - e.last_ts < ACTIVE_MS,
         st,
         start_ts: e.start_ts,
-        end_ts: e.last_ts,
+        end_ts: e.start_ts + e.span_ms(),
         enc: Some(e),
-        stay: None,
+        rate: StayRate {
+            sec: fight_clock_sec(e),
+            active_sec: f64::max(1.0, active_sec),
+        },
     }))
 }

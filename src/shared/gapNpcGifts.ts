@@ -41,9 +41,10 @@ export interface NpcGift {
   after: string[]
   /** When it was said, the log's stamp; '' for a give line (the engine serves no time for it). */
   at: string
-  /** `words`: the item's name shares words with the say; `order`: paired by time alone; `line`: the game's give line. */
-  by: 'words' | 'order' | 'line'
-  /** A give line's quest, for the words when nothing was said. */
+  /** `words`: the item's name shares words with the say; `order`: paired by time alone; `line`: the game's give line;
+   *  `quest`: a quest page's talk step that hands it over (gapQuestGifts.ts). */
+  by: 'words' | 'order' | 'line' | 'quest'
+  /** A give line's quest, for the words when nothing was said; a quest step's page. */
   quest?: string
 }
 
@@ -220,13 +221,20 @@ export function giftWords(g: NpcGift): string {
   return g.quest === undefined ? 'Gives it to you' : `Gives it to you during the [[${g.quest}]] quest`
 }
 
-/** The row's details line: who, where, what was said, when. */
+/** The row's details line: who, where, what was said, when. A quest step's: whose item it is first. */
 export function giftLine(g: NpcGift): string {
   const zone = g.zone === undefined || g.zone === '' ? '' : ` in ${g.zone}`
   const says = saysOf(g)
+  if (g.by === 'quest') return `${g.quest ?? 'Quest'} item, given by ${g.npc}${zone}${says.length > 0 ? ` when you say ${quoted(says)}` : ''}`
   const when = says.length > 0 ? ` when you said ${quoted(says)}` : g.quest === undefined ? '' : ` during ${g.quest}`
   const at = g.at === '' ? '' : ` (${g.at.slice(0, 16)})`
   return `Given by ${g.npc}${zone}${when}${at}`
+}
+
+/** Where the giver came from, for the note beside it: the player's log, or the quest's wiki page. */
+export function giftSource(g: NpcGift): string {
+  if (g.by === 'quest') return "From the quest's wiki page, check before saving."
+  return g.by === 'order' ? 'From your log by time only, check before saving.' : 'From your log, check before saving.'
 }
 
 /** The page's giver, unless the player left it out (gapEdits.ts `noGiver`); zones as the wiki spells them. */

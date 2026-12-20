@@ -102,6 +102,17 @@ test('segment: listing for one character leaves the others out', () => {
   assert.deepEqual(listSegments(dir, 'primitive_freeport').segments.map((s) => s.id), ['mine'])
 })
 
+test('segment: a file named for another character is not even read when one character is asked (perf review 2026-12-06)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'logarchive-'))
+  writeSegment(dir, segment({ id: 'primitive_freeport-20260801100000-1000' }))
+  // unreadable on purpose: read, it would be listed as skipped
+  writeFileSync(join(dir, 'someone_else-20260801100000-2000.segment.json'), '{not json')
+  const mine = listSegments(dir, 'primitive_freeport')
+  assert.deepEqual(mine.segments.map((s) => s.id), ['primitive_freeport-20260801100000-1000'])
+  assert.deepEqual(mine.skipped, [])
+  assert.equal(listSegments(dir).skipped.length, 1)
+})
+
 test('segment: an id that could leave the folder is refused', () => {
   assert.throws(() => segmentPath('x', '../escape'))
   assert.throws(() => segmentPath('x', '.hidden'))
@@ -144,6 +155,17 @@ test('eligible: rule 2, a live log that begins with the segment holds it back', 
 test('eligible: rule 3, a live log starting before the segment ended may overlap and is held back', () => {
   const r = run([segment()], live('[Wed Aug 05 09:00:00 2026] trimmed by hand\n'))
   assert.deepEqual(r.held, [{ id: 'seg-a', reason: 'overlaps-live-log' }])
+})
+
+test('eligible: a character with several names: rules 2 and 3 read every log the engine folds (aliases)', () => {
+  // The other name's log begins with the segment: the engine read those lines from it.
+  const inPrior = eligibleSegments({ segments: [segment()], character: 'primitive_freeport', live: live(FRESH), alsoFolded: [live('head-of-log-A and since')], sealedThisAttach: new Set() })
+  assert.deepEqual(inPrior.held, [{ id: 'seg-a', reason: 'live-log-contains-it' }])
+  const overlapsPrior = eligibleSegments({ segments: [segment()], character: 'primitive_freeport', live: live(FRESH), alsoFolded: [live('[Wed Aug 05 09:00:00 2026] other name\n')], sealedThisAttach: new Set() })
+  assert.deepEqual(overlapsPrior.held, [{ id: 'seg-a', reason: 'overlaps-live-log' }])
+  // An other name's log that starts after the archive ended changes nothing.
+  const after = eligibleSegments({ segments: [segment()], character: 'primitive_freeport', live: live(FRESH), alsoFolded: [live('[Tue Dec 08 11:15:52 2026] alias\n')], sealedThisAttach: new Set() })
+  assert.deepEqual(after.shown.map((x) => x.id), ['seg-a'])
 })
 
 test('eligible: rule 3, the same second is not an overlap (a live archive starts the next line at once)', () => {

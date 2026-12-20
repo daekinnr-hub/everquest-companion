@@ -25,6 +25,7 @@
 
 import { isClassAbbr, MAX_COMBO_SLOTS, type ClassAbbr } from './classCombo'
 import type { UnlockSpell } from './levelUnlocks'
+import { withBaseLevels } from './spellRankLevel'
 import {
   loadoutCandidates,
   type CandidateQuery,
@@ -328,7 +329,9 @@ export function partyCandidates(
     else if (!held.includes(caster)) held.push(caster)
   }
   for (const c of mine) admit(c, SELF_CASTER)
-  const reach = spells.filter(landsOnOthers)
+  // A group-mate's casting levels are the catalog's: the log shows YOUR ranks, not theirs
+  // (`spellRankLevel.ts withBaseLevels`).
+  const reach = withBaseLevels(spells).filter(landsOnOthers)
   for (const member of party) {
     for (const c of loadoutCandidates(reach, member.classes, weights, query)) admit(c, member.name)
   }

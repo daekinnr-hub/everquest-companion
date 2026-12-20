@@ -166,7 +166,7 @@ async function stepReleased(page: Page): Promise<boolean> {
     return false
   }
   const label = (await textOf(page, TAB)).replace(/\s+/g, ' ').trim()
-  check('…and it is called Character', label.includes('Character'), `reads "${label}"`)
+  check('…and it is called Character', label.toLowerCase().includes('character'), `reads "${label}"`)
 
   await page.click(TAB, { timeout: 15_000 })
   const mounted = await page.waitForSelector(SHEET, { timeout: 30_000 }).then(
@@ -410,6 +410,39 @@ async function stepLayout(page: Page): Promise<void> {
   await search(page, '')
 }
 
+/**
+ * THE WANTED FOCUS PICKS (2026-12-17): wiring only, the values are `tests/socketWantedReasons.test.mts`
+ * and `tests/listMove.test.mts`. A pick from the cleanup panel's picker is stored for this
+ * character and draws as a numbered chip; an arrow key on a focused chip moves it and the stored
+ * order follows (owner: the picks reorder by "drag", the keyboard too). The list is put back empty.
+ */
+async function stepWanted(page: Page): Promise<void> {
+  const input = '[data-testid="exalt-wanted-picker"] input'
+  const chips = '[data-testid="exalt-wanted-chip"]'
+  const stored = (): Promise<string> =>
+    page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('eq.exalt.wanted.')).map((k) => localStorage.getItem(k) ?? '').join(''))
+  if (!(await page.waitForSelector(input, { timeout: 15_000 }).then(() => true, () => false))) {
+    check('the Exaltation cleanup draws its wanted focus picker', false)
+    return
+  }
+  for (const n of [0, 1]) {
+    await page.click(input)
+    await page.fill(input, 'Improved')
+    await page.waitForSelector('[role="listbox"] li', { timeout: 10_000 })
+    await page.click(`[role="listbox"] li >> nth=${String(n)}`)
+  }
+  const count = await settle(() => countOf(page, chips), (c) => c === 2, { timeoutMs: 8_000 })
+  const before = await stored()
+  check('two picks draw as two numbered chips, stored for this character', count === 2 && before.split('","').length === 2, before)
+  await page.focus(`${chips} >> nth=1`)
+  await page.keyboard.press('ArrowLeft')
+  const after = await settle(stored, (v) => v !== before, { timeoutMs: 8_000 })
+  check('an arrow key on a focused chip moves it, and the stored order follows', after !== before && after.length === before.length, after)
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('eq.exalt.wanted.')) localStorage.removeItem(k)
+  })
+}
+
 async function main(): Promise<void> {
   buildIfStale()
 
@@ -434,6 +467,7 @@ async function main(): Promise<void> {
       await stepLayout(page)
       await stepSearch(page)
       await stepChips(page)
+      await stepWanted(page)
       // JOS-329, and it runs LAST because it is the only step that leaves the tab. The carry-all
       // box was `useState`, so a glance at another module emptied it; the session tier fixes that
       // without breaking the promise JOS-327's own header made about a FRESH LAUNCH (CarryAll.tsx

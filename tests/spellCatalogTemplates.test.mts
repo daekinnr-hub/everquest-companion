@@ -360,10 +360,14 @@ test('JOS-318: the corrected ladder rungs carry real sentences, and earn the chi
   // The other side of the row that moved. Snails and Slugs are the two rungs the owner's log can
   // witness, so their stubs are ANSWERED rather than blanked, and the template flags follow from the
   // sentences without anything being taught a new rule.
-  for (const [key, animal] of [['snails healing', 'snail'], ['slugs healing', 'slug']] as const) {
+  // The game's own typo `being` was patched for the slug alone (seen 2026-11-20).
+  for (const [key, animal, verb] of [
+    ['snails healing', 'snail', 'being'],
+    ['slugs healing', 'slug', 'begin']
+  ] as const) {
     const s = db.byKey.get(key)
     assert.ok(s, `${key} must still be in the DB`)
-    assert.equal(s.msgCastOnYou, `You being to feel healed by the ${animal}.`)
+    assert.equal(s.msgCastOnYou, `You ${verb} to feel healed by the ${animal}.`)
     assert.equal(s.msgCastOnOther, `Someone is healed by the spirit of the ${animal}.`)
     assert.equal(s.msgWearsOff, `You feel the ${animal} spirit depart.`)
 

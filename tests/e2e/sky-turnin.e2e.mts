@@ -45,6 +45,7 @@ import type { Page } from 'playwright-core'
 import { buildIfStale, check, countOf, dumpArtifacts, failures, pickSkyCountSource, reportRun, settle } from './appHarness.mjs'
 import { mainWindow, makeUserData, removeUserData } from './appWindow.mjs'
 import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
+import { chipOn } from './chips.mjs'
 
 const NAV_SKY = '[data-testid="nav-posky"]'
 const NAV_OVERVIEW = '[data-testid="nav-overview"]'
@@ -139,13 +140,8 @@ function readyTabCount(page: Page): Promise<number | null> {
   }, TAB_READY)
 }
 
-/** Is JOS-155's toggle ticked? Reads the checkbox itself, never the class on its wrapper. */
-function firstTimeTicked(page: Page): Promise<boolean | null> {
-  return page.evaluate((sel) => {
-    const input = document.querySelector(sel)?.querySelector('input')
-    return input instanceof HTMLInputElement ? input.checked : null
-  }, READY_FIRST_TIME)
-}
+/** Is JOS-155's chip on? */
+const firstTimeTicked = (page: Page): Promise<boolean | null> => chipOn(page, READY_FIRST_TIME)
 
 /** Open the Sky tab and narrow the list to the one quest this spec is about. */
 async function openQuest(page: Page): Promise<boolean> {

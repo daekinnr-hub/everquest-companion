@@ -9,11 +9,13 @@ import type { QuestGraphNode } from '@shared/quests/questGraphTypes'
 import { questSourcesRest, type QuestKillSources } from '@shared/quests/questKillSources'
 import { formatQuestLoc, questLocNumbers } from '@shared/quests/questPageView'
 import { questNpcPage } from '@shared/quests/questWikiPage'
+import type { QuestLoc } from '@shared/quests/types'
 import { CopyLoc } from '../../components/CopyLoc'
 import type { QuestTabData } from './questData'
 import { QuestItemCardOn } from './QuestItemText'
 import type { QuestLinks } from './questPlaces'
-import { NameLink, QuestWikiLink } from './questUi'
+import { NameLink, QuestWikiLink, WitnessNote, ZoneNameLinks } from './questUi'
+import { QuestSpawnLine } from './QuestSpawnLine'
 
 const dim = { color: 'text.secondary' }
 
@@ -26,6 +28,20 @@ function NpcLoc({ npc, zone, data }: { npc: string; zone: string | undefined; da
     <Box component="span" sx={dim}>
       {' · loc '}
       <CopyLoc loc={questLocNumbers(at)} mob={npc} {...(zone === undefined ? {} : { zone })} testId="quest-node-npc-loc">
+        {loc}
+      </CopyLoc>
+    </Box>
+  )
+}
+
+/** A source's spot as the item's data states it (a merchant's `|soldby` row): a click copies its /waypoint. */
+function RowLoc({ name, zone, at }: { name: string; zone: string | undefined; at: QuestLoc }): JSX.Element | null {
+  const loc = formatQuestLoc(at)
+  if (loc === undefined) return null
+  return (
+    <Box component="span" sx={dim}>
+      {' · loc '}
+      <CopyLoc loc={questLocNumbers(at)} mob={name} {...(zone === undefined ? {} : { zone })} testId="quest-node-source-loc">
         {loc}
       </CopyLoc>
     </Box>
@@ -46,11 +62,13 @@ export function QuestDropSources({ n, sources, data, links }: { n: QuestGraphNod
             {zone !== undefined && (
               <>
                 {' · '}
-                <NameLink text={zone} onOpen={() => links.onOpenZone(zone)} />
+                <ZoneNameLinks at={s} onOpen={links.onOpenZone} />
               </>
             )}
             {s.level !== undefined && <Box component="span" sx={dim}>{` · L${s.level}`}</Box>}
-            {s.name === n.npc && <NpcLoc npc={s.name} zone={zone} data={data} />}
+            <WitnessNote row={s} />
+            {s.name === n.npc ? <NpcLoc npc={s.name} zone={zone} data={data} /> : s.loc !== undefined && <RowLoc name={s.name} zone={zone} at={s.loc} />}
+            <QuestSpawnLine name={s.name} data={data} links={links} />
           </Box>
         )
       })}
@@ -58,7 +76,7 @@ export function QuestDropSources({ n, sources, data, links }: { n: QuestGraphNod
         <Box sx={{ mt: 0.25 }}>
           <QuestItemCardOn item={item}>
             <Box component="span" data-testid="quest-node-sources-more" title="">
-              <NameLink text={`+${String(rest)} more sources`} onOpen={() => links.onOpenItem(item)} />
+              <NameLink text={`${String(rest)} more sources`} onOpen={() => links.onOpenItem(item)} />
             </Box>
           </QuestItemCardOn>
         </Box>

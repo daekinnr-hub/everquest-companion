@@ -89,7 +89,7 @@ import { ZONES, zoneKey, type ZoneEntry, type ZoneEra } from '../zones'
 import { eraVersion, wasMet } from '../metInLog'
 import { mobOutOfEra } from '../mobEra'
 import { currentEra, expansionInPlay } from '../eraScope'
-import { EXPANSIONS, type Expansion } from '../expansions'
+import { EXPANSIONS, type Expansion, type ExpansionId } from '../expansions'
 
 /** What the mob era predicate reads off a row (`shared/mobEra.ts mobOutOfEra`). */
 type MobEraRow = Parameters<typeof mobOutOfEra>[0]
@@ -117,7 +117,7 @@ export const ERA_ORDER: readonly Era[] = ['classic', 'kunark', 'velious', 'lucli
 /**
  * What EQ Legends ships for THIS player today: `currentEra()` (`shared/eraScope.ts`). Until
  * 2026-11-28 this was a constant flipped by hand ("WHEN KUNARK LAUNCHES, FLIP THIS ONE LINE"); it
- * now follows the release dates in `shared/expansions.ts` (Kunark from 2026-12-08, local midnight,
+ * now follows the release dates in `shared/expansions.ts` (Kunark from 2026-12-08 14:00 UTC,
  * the same `KUNARK_LAUNCH` the level cap reads) and the player's Preferences > Expansions choices.
  * Everything downstream still compares against one value, so there is still no second opinion.
  * The tests pin the ordering semantics against `eraVerdictAt`, and the date flip against an
@@ -267,6 +267,13 @@ export interface EraDerivation {
    * drop zone, which is what keeps the rest of layer 3 unable to hide a row somebody can walk to.
    */
   definitive?: boolean
+  /**
+   * TRUE when this OUT edge outranks the item's own banner (layer 2) but not a drop zone (layer 1):
+   * an item whose only stated way in is quests, every one of which starts in a zone of a later
+   * expansion (2026-12-12, a tester's report relayed by the owner: Essence Lens, a Western Wastes
+   * quest reward, was bannered Kunark at community-0.1.71 and the banner put it on Best in slot).
+   */
+  overTag?: true
 }
 
 /**
@@ -324,6 +331,27 @@ export function sideExpansionOf(zoneName: string): Expansion | undefined {
   return sideZones().get(zoneKey(zoneName))
 }
 
+/** `zoneExpansion` per zone string: the tables never move, so the answers are kept for good. */
+const ZONE_EXPANSION = new Map<string, ExpansionId | null>()
+
+/**
+ * WHICH RELEASE A ZONE CAME WITH: the zone table's own era, or the side content that added it; null when
+ * the table states neither (a hub, New Sebilis Expedition, a string that is no zone). Not `zoneEra`,
+ * which answers the CURRENT era for a zone the log entered: a classic zone you stood in is still classic.
+ */
+export function zoneExpansion(zoneName: string): ExpansionId | null {
+  const hit = ZONE_EXPANSION.get(zoneName)
+  if (hit !== undefined) return hit
+  const id = sideExpansionOf(zoneName)?.id ?? expansionOfEra(index().get(zoneKey(zoneName))?.era ?? null)
+  ZONE_EXPANSION.set(zoneName, id)
+  return id
+}
+
+/** The release that opens a ladder era, or null (no era, or one no release opens: Luclin). */
+export function expansionOfEra(era: Era | null): ExpansionId | null {
+  return era === null ? null : (EXPANSIONS.find((x) => x.era === era)?.id ?? null)
+}
+
 /** Is this zone side content the player unticked, and never entered? */
 export function zoneLeftOut(zoneName: string): boolean {
   const held = leftAnswers()
@@ -350,21 +378,36 @@ function leftAnswers(): Map<string, boolean> {
 }
 
 /**
- * THE ERA A PAGE THE APP WRITES SHOULD BE BANNERED WITH: the page's own era, never the player's.
- * The earliest era the ZONE TABLE gives any of its zones (not `zoneEra`, which answers "in era for
- * this player" from the log), side content by its release's banner era (Nektropos pages are
- * `{{Classic Era}}`). With no zone that states one (a spell page, an unknown zone) it is
- * `currentEra()`, the old behaviour, and the editor checks it.
+ * THE ERA A PAGE THE APP WRITES SHOULD BE BANNERED WITH: the page's own era, never the player's,
+ * and never today's date (owner, 2026-12-08: "for now lets do Kunark Era if it's in the new zones,
+ * Classic otherwise, and someone else can correct it"). `kunark` when any of its zones is a Kunark
+ * zone in the ZONE TABLE (not `zoneEra`, which answers "in era for this player" from the log; side
+ * content by its release's banner era, Nektropos pages are Classic); `classic` otherwise, including
+ * a page with no zone (a spell page, an unknown zone). The editor corrects a page that is neither.
+ * The zones alone: a page the Gaps tab writes asks `shared/wikiPageEra.ts`, which weighs a page no
+ * zone dates by when it was first seen (owner, 2026-12-10).
  */
 export function pageEra(zoneNames: readonly string[]): Era {
-  let best: Era | null = null
+  return zonePageEra(zoneNames)?.era ?? 'classic'
+}
+
+/**
+ * THE PAGE ERA A ZONE PROVES, and the zone that proves it: `kunark` when any is a Kunark zone in the
+ * zone table, `classic` when one is a classic zone (side content by its release's banner era) and none
+ * is Kunark. Undefined when no zone states an era (none given, an unknown string, a hub or EQL-new zone
+ * that claims none, a later expansion's): the page's era then needs other evidence (owner, 2026-12-10,
+ * War-Hardened Legplates: "this is kunark era why did you give me classic"; shared/wikiPageEra.ts).
+ */
+export function zonePageEra(zoneNames: readonly string[]): { era: 'classic' | 'kunark'; zone: string } | undefined {
+  let classic: string | undefined
   for (const name of zoneNames) {
     const key = zoneKey(name)
     if (key === '') continue
-    const era = index().get(key)?.era ?? sideExpansionOf(name)?.bannerEra ?? null
-    if (era !== null && (best === null || eraRank(era) < eraRank(best))) best = era
+    const era = index().get(key)?.era ?? sideExpansionOf(name)?.bannerEra
+    if (era === 'kunark') return { era, zone: name }
+    if (era === 'classic') classic ??= name
   }
-  return best ?? currentEra()
+  return classic === undefined ? undefined : { era: 'classic', zone: classic }
 }
 
 /** `eraVerdictAt` against what the server actually ships today. The call sites use this one. */
@@ -553,12 +596,33 @@ export function eraBadgeOverrides(tag: string | undefined, era: Era): boolean {
 
 /**
  * IS THIS QUEST OUT OF ERA? Its page banner, read by the one rule: `eraBadgeOverrides` at
- * `currentEra()`. A quest has no drop zones to weigh against the banner, so the banner is the whole
- * of the evidence. An ABSENT tag is `false` (law 1), so a catalog that never read banners behaves as
- * it always did. NOT FOR MOBS — a mob's verdict is `shared/mobEra.ts mobOutOfEra`.
+ * `currentEra()`; side content the player unticked (`questStartLeftOut`); and a start zone of a later
+ * expansion (`questStartsLater`). An ABSENT tag is `false` (law 1), so a catalog that never read
+ * banners behaves as it always did. NOT FOR MOBS — a mob's verdict is `shared/mobEra.ts mobOutOfEra`.
  */
 export function questOutOfEra(quest: { readonly eraTag?: string; readonly startZone?: string }): boolean {
-  return eraBadgeOverrides(quest.eraTag, currentEra()) || questStartLeftOut(quest)
+  return eraBadgeOverrides(quest.eraTag, currentEra()) || questStartLeftOut(quest) || questStartsLater(quest, currentEra())
+}
+
+/**
+ * Does the quest start in a zone of an expansion later than `era`, by the ZONE TABLE? A giver you
+ * cannot walk to is a wall whatever the page's banner says (2026-12-12, a tester's report relayed by
+ * the owner: Essence Lens Quest starts in Western Wastes, a Velious zone, and its page was tagged
+ * Kunark, so its Velious reward counted as in era). One direction only: an early start zone never
+ * pulls a later-bannered quest in. A start zone the player's log entered stays in (owner ruling
+ * 2026-10-17), and a zone the table gives no era (a hub, EQL-new content) says nothing. Nor does a zone
+ * the wiki's own register calls in (`PAGE_ERA`: Stonebrunt Mountains and The Warrens are bucketed
+ * `velious` in the zone table only for their drops, while the wiki's `{{Stonebrunt Era}}` and
+ * `{{Warrens Era}}` say in, and the owner's log entered The Warrens in October). The table, not
+ * `zoneEra`: that answers today's era for a zone the log entered, which would wall a classic zone in a
+ * classic-era view.
+ */
+export function questStartsLater(quest: { readonly startZone?: string }, era: Era): boolean {
+  const zone = quest.startZone
+  if (zone === undefined || zone === '' || wasMet('zones', zone)) return false
+  const entry = index().get(zoneKey(zone))
+  if (entry?.era === undefined || PAGE_ERA[registerKey(entry.short)] === 'in') return false
+  return eraRank(entry.era) > eraRank(era)
 }
 
 /**

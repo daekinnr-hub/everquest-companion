@@ -34,6 +34,9 @@ import {
   INSTRUMENT_FAMILIES,
   ITEMS_RESEARCH,
   isUnfarmable,
+  isUnobtainable,
+  knowledgeWithResearch,
+  withResearchedClasses,
   type InstrumentFamily
 } from '../src/main/itemsResearch'
 import { buildPlannerIndex } from '../src/main/planner/effectIndex'
@@ -196,7 +199,10 @@ const FAMILY_OF: [RegExp, InstrumentFamily][] = [
   [/^(string|stringed)\b/i, 'string'],
   [/^brass\b/i, 'brass'],
   [/^percussion\b/i, 'percussion'],
-  [/^all instrument types$/i, 'all']
+  [/^all instrument types$/i, 'all'],
+  // The all-instrument focus (`Performance Resonance 8`): the Singing Short Sword's page states it beside
+  // "All Instrument Types" since the 2026-12-10 delta.
+  [/^(focus:\s*)?performance resonance\b/i, 'all']
 ]
 const INSTRUMENT_LINE = /resonance|instruments?\b|instrument types/i
 
@@ -205,8 +211,13 @@ function instrumentLines(e: ItemDbEntry): string[] {
   const stats = e.stats
   if (!stats) return []
   const flags = [...stats.flags, ...stats.extras].filter((l) => INSTRUMENT_LINE.test(l))
-  const focus = stats.effects.filter((x) => x.kind === 'focus' && INSTRUMENT_LINE.test(x.name))
-  return [...flags, ...focus.map((x) => x.name)]
+  // One `|focus_effect` may name two foci (Drolvarg Warcaller, 2026-12-10 delta: `Exaltation and
+  // Brass Resonance 15`): each part is read on its own, and only the instrument part claims a family.
+  const focus = stats.effects
+    .filter((x) => x.kind === 'focus')
+    .flatMap((x) => x.name.split(/\s+and\s+/i))
+    .filter((name) => INSTRUMENT_LINE.test(name))
+  return [...flags, ...focus]
 }
 
 /** The family table the corpus states — the set the layer's `instrument` must equal. */
@@ -400,5 +411,45 @@ test('an instrument entry never excludes a donor', () => {
     if (entry.instrument === undefined) continue
     assert.equal(isUnfarmable(entry), false, `${key}: an instrument entry also claims a GM provenance`)
     assert.equal(entry.summoned, undefined, `${key}: an instrument entry also claims summoned`)
+  }
+})
+
+test('NO LIVE SOURCE (2026-12-12): the Necklace of Superiority is unobtainable, not GM-made, and leaves the donor list', () => {
+  // The page still lists Drusella Sathir; the owner's 7 kills of her in Karnor's Castle (Dec 9 and
+  // Dec 11) dropped Venril's old table and never the necklace.
+  const entry = ITEMS_RESEARCH['necklace of superiority']
+  assert.ok(entry, 'the entry is filed')
+  assert.equal(entry.noLiveSource, true)
+  assert.match(entry.source, /7 Drusella Sathir kills/)
+  assert.ok(entry.note !== undefined && entry.note.length > 0, 'a no-live-source claim states its reason')
+  assert.equal(isUnfarmable(entry), false, 'not a GM provenance: the GM pair and its prose tripwire stay apart')
+  const page = pages.get('necklace of superiority')
+  assert.ok(page, 'the corpus still has its page')
+  assert.equal(isUnobtainable(knowledgeWithResearch(page)), true)
+  assert.equal(isUnobtainable({ research: { source: 'x', checkedAt: '2026-12-12' } }), false, 'absent flag, obtainable')
+  // Every noLiveSource entry has a note, and the flag alone is the verdict.
+  for (const [key, e] of Object.entries(ITEMS_RESEARCH)) {
+    if (e.noLiveSource !== true) continue
+    assert.ok(e.note !== undefined && e.note.length > 0, `${key}: a no-live-source claim with no note`)
+    assert.equal(isUnobtainable({ research: e }), true, key)
+  }
+})
+
+test("CLASSES (owner's window, 2026-12-15): the Rod of Annihilation reads Class: MAG wherever its stats are served", () => {
+  // The page states NEC WIZ MAG ENC; the owner's own +11 windows, amplified and not, read MAG. The curated line
+  // replaces the scraped one (as `slots` does) and the scrape is left as it is.
+  const entry = pages.get('rod of annihilation')
+  assert.ok(entry, 'the Rod of Annihilation page is missing from the corpus')
+  assert.deepEqual(entry.stats?.classes, ['NEC', 'WIZ', 'MAG', 'ENC'], 'the scrape is not edited by hand')
+  assert.deepEqual(knowledgeWithResearch(entry).stats?.classes, ['MAG'], 'the gear and donor indexes read MAG')
+  assert.deepEqual(withResearchedClasses(knowledgeFromDb(entry)).stats?.classes, ['MAG'], 'the item window reads MAG')
+  // Nothing else in the block moves, and an item with no class entry is the same record.
+  assert.equal(knowledgeWithResearch(entry).stats?.dmg, 60)
+  const other = knowledgeFromDb(pages.get('golem metal wand')!)
+  assert.equal(withResearchedClasses(other), other)
+  for (const [key, r] of Object.entries(ITEMS_RESEARCH)) {
+    if (r.classes === undefined) continue
+    assert.ok(r.classes.length > 0, `${key}: an empty class line`)
+    assert.ok(/window/i.test(r.source), `${key}: a class line names the window it was read off`)
   }
 })

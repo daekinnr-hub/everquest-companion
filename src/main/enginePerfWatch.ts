@@ -64,11 +64,6 @@ let inFlight = false
  *  memory is what makes the SECOND poll a rate rather than another "measuring". */
 const sampler = createProcessSampler(systemProcessReader())
 
-/** Is the watch armed right now? The IPC's idempotence guard, and a test's seam. */
-export function enginePerfWatching(): boolean {
-  return timer !== null
-}
-
 /**
  * The engine's supervisor status, narrowed to what the panel draws.
  *

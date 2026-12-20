@@ -43,6 +43,8 @@ pub struct CastRes {
     other_cast_begin: Regex,
     cast_fizzle: Regex,
     cast_interrupt: Regex,
+    other_cast_fizzle: Regex,
+    other_cast_interrupt: Regex,
     song_close: Regex,
     buff_fade_pet: Regex,
     buff_fade_self: Regex,
@@ -100,6 +102,9 @@ impl CastRes {
             other_cast_begin: Regex::new(r"^(.+?) begins (?:casting|singing) (.+?)\.$").unwrap(),
             cast_fizzle: Regex::new(r"^Your (.+?) spell fizzles!$").unwrap(),
             cast_interrupt: Regex::new(r"^Your (.+?) spell is interrupted\.$").unwrap(),
+            // Lazy caster: a spell name may hold `'s` (`Kragg's Salve`), a name never does.
+            other_cast_fizzle: Regex::new(r"^(.+?)'s (.+?) spell fizzles!$").unwrap(),
+            other_cast_interrupt: Regex::new(r"^(.+?)'s (.+?) spell is interrupted\.$").unwrap(),
             song_close: Regex::new(r"^You miss a note, bringing your (.+?) to a close!$").unwrap(),
             buff_fade_pet: Regex::new(r"^Your pet's (.+?) spell has worn off\.$").unwrap(),
             buff_fade_self: Regex::new(r"^Your (.+?) spell has worn off\.$").unwrap(),
@@ -139,6 +144,28 @@ fn own_cast_begin(r: &CastRes, c: &Ctx, out: &mut Ev) -> bool {
     true
 }
 
+/// `<Name>'s <Spell> spell is interrupted.` / `<Name>'s <Spell> spell fizzles!` — somebody else's
+/// cast (a player's or a mob's) ending short of landing, `reason` `interrupted` or `fizzled`.
+/// 47,857 and 558 lines in the owner's logs (Aug 12 to Dec 13), every one unknown until 2026-12-13.
+fn other_cast_failed(r: &CastRes, c: &Ctx, out: &mut Ev) -> bool {
+    for (gate, re, reason) in [
+        (Needle::SpellFizzles, &r.other_cast_fizzle, "fizzled"),
+        (Needle::Interrupted, &r.other_cast_interrupt, "interrupted"),
+    ] {
+        if c.has(gate) {
+            if let Some(m) = re.captures(c.text) {
+                out.begin(Kind::OtherCastFailed);
+                out.envelope(c.seq, c.ts, c.raw);
+                out.s(Key::Caster, &norm(&m[1]));
+                out.s(Key::Spell, crate::jsstr::js_trim(&m[2]));
+                out.s(Key::Reason, reason);
+                return true;
+            }
+        }
+    }
+    false
+}
+
 pub fn classify_cast_lifecycle(r: &CastRes, c: &Ctx, out: &mut Ev) -> bool {
     let text = c.text;
     if text.starts_with("You begin ") && own_cast_begin(r, c, out) {
@@ -176,6 +203,9 @@ pub fn classify_cast_lifecycle(r: &CastRes, c: &Ctx, out: &mut Ev) -> bool {
                 return true;
             }
         }
+    }
+    if !text.starts_with("Your ") && other_cast_failed(r, c, out) {
+        return true;
     }
     if text == CAST_RESUMED_LINE {
         out.begin(Kind::CastResumed);
@@ -433,8 +463,34 @@ pub fn classify_stance(r: &CastRes, c: &Ctx, out: &mut Ev) -> bool {
             return true;
         }
     }
-    false
+    classify_arte(c, out)
 }
+
+/// 15638 `You cease the arte.` (no `arte`) and 15642/15644/15646 `You enact the <name> arte.`
+/// (`triumvirate`, `summoner`, `unyielding defensive`): the client's own text (`eqstr_us.txt`),
+/// built before a logged line. An Arte suppresses the stance or invocation, so it is a choice of the
+/// same kind; the fold reads it as a change of the pet allowance (`petcap.rs`).
+fn classify_arte(c: &Ctx, out: &mut Ev) -> bool {
+    if c.text == ARTE_CEASE {
+        out.begin(Kind::ArteChange);
+        out.envelope(c.seq, c.ts, c.raw);
+        return true;
+    }
+    let Some(name) = (c.text.strip_prefix(ARTE_ENACT))
+        .and_then(|rest| rest.strip_suffix(" arte."))
+        .map(crate::jsstr::js_trim)
+        .filter(|name| !name.is_empty())
+    else {
+        return false;
+    };
+    out.begin(Kind::ArteChange);
+    out.envelope(c.seq, c.ts, c.raw);
+    out.s(Key::Arte, &name.to_lowercase());
+    true
+}
+
+const ARTE_CEASE: &str = "You cease the arte.";
+const ARTE_ENACT: &str = "You enact the ";
 
 /// The memorize / forget / spell-set family. Each of the four prefixes returns, match or not.
 pub fn classify_spell_gems(r: &CastRes, c: &Ctx, out: &mut Ev) -> bool {

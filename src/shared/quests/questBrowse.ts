@@ -3,12 +3,17 @@
 // imports only, so the renderer never filters the catalog itself (owner ruling 4).
 //
 // ERA: a quest out of era (`questOutOfEra`, the Factions tab's rule) is not listed, except an epic
-// under the "Epic quests" chip, which is listed locked with the day its era opens.
+// under the "Epic quests" chip, which is listed locked with the day its era opens. The Era chip's "Also
+// show what is not out yet" (`later`, owner 2026-12-15: nothing hidden without a way back) lists them all,
+// locked the same way; while it is off the list counts what it keeps out (`notOutYet`).
 //
 // WIKI DELETED: a page whose `{{Delete}}` tag gives a reason (`questHiddenByDefault`, questWikiDeleted.ts)
 // is out of scope, like an out-of-era quest, unless `showWikiDeleted` is on ("Show not in game", owner
 // 2026-12-02): not listed, not counted in `scope`, not in the facet counts. A pinned one stays listed; a
 // bare `{{Delete}}` stays listed (the UI marks it).
+//
+// TRIALS OF CABILIS (Malkil 2026-12-18, questTrials.ts): a row tag and a chip like the epics', from a curated list
+// keyed by page; no era exception (the trials are Kunark quests and follow the era rule like any other).
 //
 // PINNED = FAVORITE (owner, 2026-12-04; questFavorites.ts): the star's stored list. "Favorites only" lists
 // the favorites alone.
@@ -21,6 +26,7 @@ import { questOutOfEra } from '../questEra'
 import type { QuestEntry } from '../types'
 import type { QuestDetail, QuestDetailIndex } from './types'
 import type { QuestHereMatch } from './questHere'
+import { isCabilisTrial } from './questTrials'
 import { questHiddenByDefault, questWikiDeletedHasReason, questWikiDeletedLabel, questWikiDeletedReason } from './questWikiDeleted'
 
 // ---- classes ----------------------------------------------------------------------------------
@@ -128,11 +134,11 @@ export interface QuestFilters {
   mine: boolean
   /** a faction the quest's receipt moves, '' = any */
   faction: string
-  /** an era banner, case-folded; '' = any, NO_ERA = pages with no banner */
-  era: string
   minLevel: number | null
   maxLevel: number | null
   epic: boolean
+  /** "Trials of Cabilis": only the Iksar class trials (questTrials.ts; Malkil 2026-12-18); absent / false = any */
+  trials?: boolean
   repeatable: boolean
   exp: boolean
   steps: boolean
@@ -143,6 +149,8 @@ export interface QuestFilters {
   favorites: boolean
   /** "Show not in game": list the pages whose {{Delete}} tag gives a reason; absent / false hides them (the default). A bare tag is always listed */
   showWikiDeleted?: boolean
+  /** the Era chip's "Also show what is not out yet": list the out-of-era quests too, locked; absent / false leaves them out (the default) */
+  later?: boolean
 }
 
 export const NO_ERA = '(none)'
@@ -153,16 +161,17 @@ export const EMPTY_QUEST_FILTERS: QuestFilters = {
   cls: '',
   mine: false,
   faction: '',
-  era: '',
   minLevel: null,
   maxLevel: null,
   epic: false,
+  trials: false,
   repeatable: false,
   exp: false,
   steps: false,
   hereOnly: false,
   favorites: false,
-  showWikiDeleted: false
+  showWikiDeleted: false,
+  later: false
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -179,16 +188,17 @@ export function sanitizeQuestFilters(raw: unknown): QuestFilters {
     cls: str(r.cls),
     mine: bool(r.mine),
     faction: str(r.faction),
-    era: str(r.era),
     minLevel: level(r.minLevel),
     maxLevel: level(r.maxLevel),
     epic: bool(r.epic),
+    trials: bool(r.trials),
     repeatable: bool(r.repeatable),
     exp: bool(r.exp),
     steps: bool(r.steps),
     hereOnly: bool(r.hereOnly),
     favorites: bool(r.favorites),
-    showWikiDeleted: bool(r.showWikiDeleted)
+    showWikiDeleted: bool(r.showWikiDeleted),
+    later: bool(r.later)
   }
 }
 
@@ -225,8 +235,6 @@ function levelMatches(q: QuestEntry, f: QuestFilters): boolean {
 
 function facetsMatch(q: QuestEntry, f: QuestFilters): boolean {
   if (f.zone !== '' && q.startZone !== f.zone) return false
-  // a filter stored before eras were merged holds the raw token: it still matches
-  if (f.era !== '' && questEraFacet(q.eraTag).value !== f.era && eraKey(q.eraTag) !== f.era) return false
   if (f.faction !== '' && !(q.factions ?? []).some((h) => h.name === f.faction)) return false
   return levelMatches(q, f)
 }
@@ -238,9 +246,15 @@ interface RowFacts {
   pinned: boolean
 }
 
-function flagsMatch(q: QuestEntry, f: QuestFilters, facts: RowFacts): boolean {
+/** The tag chips: Favorites only, Epic quests, Trials of Cabilis. */
+function tagsMatch(q: QuestEntry, f: QuestFilters, facts: RowFacts): boolean {
   if (f.favorites && !facts.pinned) return false
   if (f.epic && !facts.epic) return false
+  return f.trials !== true || isCabilisTrial(q)
+}
+
+function flagsMatch(q: QuestEntry, f: QuestFilters, facts: RowFacts): boolean {
+  if (!tagsMatch(q, f, facts)) return false
   if (f.repeatable && q.repeatable !== true) return false
   if (f.exp && q.expReward !== true) return false
   return !f.steps || (facts.detail?.steps?.length ?? 0) > 0
@@ -271,6 +285,8 @@ export interface QuestBrowseRow {
   quest: QuestEntry
   pinned: boolean
   epic: boolean
+  /** one of the Trials of Cabilis (questTrials.ts): the row's "Trial of Cabilis" label */
+  trial?: true
   /** set when the quest is out of era (listed only under the Epic chip): "Dec 8" */
   lock?: string
   /** the item the search matched, when it matched no name, giver or zone */
@@ -293,6 +309,8 @@ export interface QuestBrowseResult {
   later?: { count: number; epics: number; era: string }
   /** rows the filters and search would list that are hidden only because their {{Delete}} tag gives a reason ("Show not in game" lists them); absent when none */
   notInGame?: number
+  /** rows the filters and search would list that are hidden only because they are not out yet (`later` lists them); absent when none */
+  notOutYet?: number
 }
 
 export interface QuestBrowseContext {
@@ -326,7 +344,7 @@ interface BrowseRun {
 }
 
 export interface QuestGoneMark {
-  /** "No longer in game" / "Marked for deletion on the wiki" */
+  /** "The wiki has this page marked for deletion", led by "No longer in game" when its reason says so (questWikiDeleted.ts) */
   label: string
   /** the hover: the wiki's reason, or that it gives none */
   hover: string
@@ -337,7 +355,7 @@ export interface QuestGoneMark {
 export function questGoneMark(detail: QuestDetail | undefined): QuestGoneMark | undefined {
   const label = questWikiDeletedLabel(detail)
   if (label === undefined) return undefined
-  const hover = questWikiDeletedHasReason(detail) ? `The wiki marks this page for deletion: ${questWikiDeletedReason(detail) ?? ''}` : 'The wiki marks this page for deletion (it gives no reason)'
+  const hover = questWikiDeletedHasReason(detail) ? `The wiki's reason: ${questWikiDeletedReason(detail) ?? ''}` : 'The wiki gives no reason'
   return { label, hover }
 }
 
@@ -350,13 +368,16 @@ function goneMark(detail: QuestDetail | undefined): Pick<QuestBrowseRow, 'gone'>
 /** The menus, the chips and the class pick all keep the quest. */
 const filtersMatch = (q: QuestEntry, f: QuestFilters, facts: RowFacts, myClasses: readonly ClassAbbr[]): boolean => facetsMatch(q, f) && flagsMatch(q, f, facts) && classMatch(q, f, myClasses)
 
+/** The era rule keeps the quest: in era, or "Also show what is not out yet", or an epic under the Epic chip. */
+const eraKeeps = (out: boolean, epic: boolean, f: QuestFilters): boolean => !out || f.later === true || (f.epic && epic)
+
 /** The row a quest makes; null when a filter or the search drops it, undefined when it is out of scope. */
 function rowOf(q: QuestEntry, run: BrowseRun): QuestBrowseRow | null | undefined {
   const { f, ctx } = run
   const detail = ctx.details[q.page]
   const epic = isEpicQuest(q, detail)
   const out = run.outOfEra(q)
-  if (out && !(f.epic && epic)) return undefined
+  if (!eraKeeps(out, epic, f)) return undefined
   const pinned = run.pins.has(q.page)
   if (!pinned && !f.showWikiDeleted && questHiddenByDefault(detail)) return undefined
   if (!filtersMatch(q, f, { epic, detail, pinned }, ctx.myClasses)) return null
@@ -368,6 +389,7 @@ function rowOf(q: QuestEntry, run: BrowseRun): QuestBrowseRow | null | undefined
     quest: q,
     pinned,
     epic,
+    ...(isCabilisTrial(q) ? { trial: true as const } : {}),
     rank: hit.rank,
     ...(out ? { lock: questLockLabel(q.eraTag, run.now) } : {}),
     ...(hit.item === undefined ? {} : { hit: hit.item }),
@@ -407,6 +429,26 @@ function hiddenNotInGame(q: QuestEntry, run: BrowseRun): boolean {
   return Boolean(rowOf(q, { ...run, f: { ...run.f, showWikiDeleted: true } }))
 }
 
+/** An out-of-era quest that only the era rule hides: "Also show what is not out yet" would list it (filters and search pass). */
+function hiddenNotOut(q: QuestEntry, run: BrowseRun): boolean {
+  if (run.f.later === true || !run.outOfEra(q)) return false
+  return Boolean(rowOf(q, { ...run, f: { ...run.f, later: true } }))
+}
+
+/** What the out-of-scope quests add up to: a search's hits waiting for their era, and what each default alone hides. */
+interface OutTally {
+  hidden: { q: QuestEntry; epic: boolean }[]
+  notInGame: number
+  notOutYet: number
+}
+
+function tallyOut(q: QuestEntry, run: BrowseRun, out: OutTally): void {
+  if (hiddenNotInGame(q, run)) out.notInGame++
+  if (hiddenNotOut(q, run)) out.notOutYet++
+  const later = run.needle === '' ? null : laterHit(q, run)
+  if (later !== null) out.hidden.push({ q, epic: later.epic })
+}
+
 export function browseQuests(quests: readonly QuestEntry[], f: QuestFilters, ctx: QuestBrowseContext): QuestBrowseResult {
   const run: BrowseRun = {
     f,
@@ -417,16 +459,13 @@ export function browseQuests(quests: readonly QuestEntry[], f: QuestFilters, ctx
     needle: f.query.trim().toLowerCase()
   }
   const rows: QuestBrowseRow[] = []
-  const hidden: { q: QuestEntry; epic: boolean }[] = []
+  const out: OutTally = { hidden: [], notInGame: 0, notOutYet: 0 }
   let scope = 0
   let locked = 0
-  let notInGame = 0
   for (const q of quests) {
     const row = rowOf(q, run)
     if (row === undefined) {
-      if (hiddenNotInGame(q, run)) notInGame++
-      const later = run.needle === '' ? null : laterHit(q, run)
-      if (later !== null) hidden.push({ q, epic: later.epic })
+      tallyOut(q, run, out)
       continue
     }
     scope++
@@ -435,8 +474,9 @@ export function browseQuests(quests: readonly QuestEntry[], f: QuestFilters, ctx
     rows.push(row)
   }
   rows.sort(byPinThenName)
-  const later = laterSummary(hidden, f.epic)
-  return { rows, scope, locked, ...(later === undefined ? {} : { later }), ...(notInGame > 0 ? { notInGame } : {}) }
+  const later = laterSummary(out.hidden, f.epic)
+  const { notInGame, notOutYet } = out
+  return { rows, scope, locked, ...(later === undefined ? {} : { later }), ...(notInGame > 0 ? { notInGame } : {}), ...(notOutYet > 0 ? { notOutYet } : {}) }
 }
 
 // ---- facet options ----------------------------------------------------------------------------
@@ -447,9 +487,10 @@ export interface QuestFacetOption {
   count: number
 }
 
+/** The menus' options. The era is the tab's Era chip (EraFilterChip, the app-wide control), not a menu here: the
+ *  old Era menu beside it was the same question twice (2026-12-12). */
 export interface QuestFacets {
   zones: QuestFacetOption[]
-  eras: QuestFacetOption[]
   factions: QuestFacetOption[]
 }
 
@@ -470,15 +511,12 @@ export interface QuestFacetScope {
 /** The filter menus' options with counts, over the quests the list can show (in era; a {{Delete}} page with a reason only with `showWikiDeleted`). */
 export function questFacets(quests: readonly QuestEntry[], outOfEra: (q: QuestEntry) => boolean = (q) => questOutOfEra(q), scope: QuestFacetScope = {}): QuestFacets {
   const zones = new Map<string, QuestFacetOption>()
-  const eras = new Map<string, QuestFacetOption>()
   const factions = new Map<string, QuestFacetOption>()
   for (const q of quests) {
     if (outOfEra(q)) continue
     if (scope.showWikiDeleted !== true && questHiddenByDefault(scope.details?.[q.page])) continue
     if (q.startZone !== undefined && q.startZone !== '') tally(zones, q.startZone, q.startZone)
-    const era = questEraFacet(q.eraTag)
-    tally(eras, era.value, era.label)
     for (const name of new Set((q.factions ?? []).map((h) => h.name))) tally(factions, name, name)
   }
-  return { zones: [...zones.values()].sort(byLabel), eras: [...eras.values()].sort(byLabel), factions: [...factions.values()].sort(byLabel) }
+  return { zones: [...zones.values()].sort(byLabel), factions: [...factions.values()].sort(byLabel) }
 }

@@ -10,6 +10,9 @@
 // Malkil's AA window on RNG/WIZ/MAG (relayed by the owner, 2026-12-01; plans/2026-11-25-aa-window/
 // malkil-rng-wiz-mag-2026-12-01-archetype-*.png) splits the Ranger: Finishing Blow, Ambidexterity and
 // Double Riposte (WIZ and MAG were measured without them), none of the other five.
+// The Kunark patch's new Archetype AAs (2026-12-08) are placed by the run that printed them, not by
+// class: a combo holding every class of such a run has them (`SEEN_IN_RUN`); a combo whose classes all
+// sat in a run that did not print one lacks it (a run lists every AA the combo can see); else 'may apply'.
 
 import type { ClassAbbr } from './classCombo'
 
@@ -23,6 +26,15 @@ export const WAR_OR_MNK_UNSPLIT: readonly string[] = [
 
 /** In every combo measured (20 runs). */
 export const IN_EVERY_RUN: readonly string[] = ['Physical Enhancement']
+
+/**
+ * New Archetype AAs by the `/alt list` run that printed them (the owner's live log, 2026-12-08: 10:05:24
+ * on WAR/MNK/SHM, 10:33:29 on SHD/DRU/WIZ). Which class of the run brings one is not split.
+ */
+export const SEEN_IN_RUN: readonly (readonly [readonly ClassAbbr[], readonly string[]])[] = [
+  [['WAR', 'MNK', 'SHM'], ['Innate Enlightenment', 'Radiant Cure', 'Strikethrough']],
+  [['SHD', 'DRU', 'WIZ'], ['Innate Enlightenment', 'Radiant Cure']]
+]
 
 /** Classes measured without WAR and MNK beside them, so their lists are whole (none of the nine beyond their own). */
 const MEASURED_ALONE: ReadonlySet<ClassAbbr> = new Set<ClassAbbr>(['WIZ', 'MAG', 'ENC', 'RNG'])
@@ -61,10 +73,21 @@ const MEASURED = new Set([...UNSPLIT, ...EVERYONE, ...[...BY_CLASS.values()].fla
 /** Daybreak's 2026-09-22 notes name every class Point Blank Fire is for (RNG, ROG, MNK, BER): never 'may apply'. */
 const SETTLED_BY_NOTES = new Set([fold('Point Blank Fire')])
 
+/** A Kunark AA's fit by the runs (`SEEN_IN_RUN`), or null when it is not one of theirs or they do not settle it. */
+function seenInRunFit(f: string, classes: readonly ClassAbbr[]): ArchetypeFit | null {
+  const printed = (names: readonly string[]): boolean => names.some((n) => fold(n) === f)
+  if (!SEEN_IN_RUN.some(([, names]) => printed(names))) return null
+  if (SEEN_IN_RUN.some(([run, names]) => printed(names) && run.every((c) => classes.includes(c)))) return 'mine'
+  const without = new Set(SEEN_IN_RUN.filter(([, names]) => !printed(names)).flatMap(([run]) => run))
+  return classes.length > 0 && classes.every((c) => without.has(c)) ? 'other' : 'mayApply'
+}
+
 /** Whether these classes have an Archetype AA, as the runs measured it. */
 export function archetypeFit(name: string, classes: readonly ClassAbbr[]): ArchetypeFit {
   const f = fold(name)
   if (EVERYONE.has(f)) return 'mine'
+  const runFit = seenInRunFit(f, classes)
+  if (runFit !== null) return runFit
   if (!MEASURED.has(f)) return 'mayApply'
   if (classes.some((c) => BY_CLASS.get(c)?.has(f) === true)) return 'mine'
   // One of the nine: a class seen only beside WAR and MNK may have it too.

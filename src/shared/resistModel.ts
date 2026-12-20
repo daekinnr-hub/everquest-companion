@@ -57,6 +57,7 @@
 import { spellCanonKey } from './spellKey'
 import {
   LOW_SAMPLE_BELOW,
+  PROVISIONAL_BELOW,
   RESIST_CASTER_KINDS,
   type ResistAxis,
   type ResistCasterKind,
@@ -100,6 +101,12 @@ export { PRIOR_SIGMA, debuffAmount } from './resistTerms'
  */
 export const ALL_RESISTED_MIN_N = 10
 export const ALL_RESISTED_SHARE = 0.9
+
+/**
+ * A spell is judged unobservable only once this many different creatures have resisted it with no
+ * landing seen anywhere (owner, 2026-12-13, option A). See `unobservableSpells`.
+ */
+export const BLIND_MIN_MOBS = 3
 
 
 /** How many damage lines a row holds, whatever they were worth. */
@@ -206,6 +213,8 @@ interface Prepared {
   /** Of the observations that entered the fit, the ones that could have gone either way. */
   nInformative: number
   droppedNoLevel: number
+  /** The level-unknown casts the surfaces still report (`ResistEstimate.levelUnknown`). */
+  levelUnknown: { total: number; resisted: number }
   /** Observations held out of the fit because their spell's landings are not observable. */
   droppedUnobservable: number
   /** Your own casts held out because nothing had yet stated which invocation was up (JOS-387). */
@@ -266,18 +275,28 @@ function noteCastTerms(ev: ResistSpellEvidence, row: ResistRow, total: number): 
  *
  * Axis-agnostic on purpose: whether we can SEE a spell land has nothing to do with which
  * resistance it rolls against.
+ *
+ * AND A SPELL IS ONLY CALLED BLIND ONCE SEVERAL CREATURES HAVE RESISTED IT (owner, 2026-12-13,
+ * review queue section 2 option A: "count resists before a spell has landed anywhere"). The first
+ * cut held a spell out from its first resist until its first landing anywhere, so a spell new to
+ * the log said nothing at all: the owner's Lord of Loathing resisted 19 casts in a row and the label
+ * stayed empty until cast 25. A spell whose landings this app really cannot see is resisted by mob
+ * after mob (Largo's Melodic Binding: 400 resists; clumsiness strike: 37), so `BLIND_MIN_MOBS`
+ * different creatures resisting it with no landing anywhere is still the verdict; before that, its
+ * resists count like any other.
  */
 export function unobservableSpells(rows: readonly ResistRow[]): Set<string> {
-  const seen = new Map<string, { resist: number; land: number }>()
+  const seen = new Map<string, { resist: number; land: number; resistedBy: Set<string> }>()
   for (const row of rows) {
-    const acc = seen.get(row.spellKey) ?? { resist: 0, land: 0 }
+    const acc = seen.get(row.spellKey) ?? { resist: 0, land: 0, resistedBy: new Set<string>() }
     acc.resist += row.resist
     acc.land += row.land + dmgTotalOf(row)
+    if (row.resist > 0) acc.resistedBy.add(row.mobKey)
     seen.set(row.spellKey, acc)
   }
   const out = new Set<string>()
   for (const [key, acc] of seen) {
-    if (acc.resist > 0 && acc.land === 0) out.add(key)
+    if (acc.resist > 0 && acc.land === 0 && acc.resistedBy.size >= BLIND_MIN_MOBS) out.add(key)
   }
   return out
 }
@@ -359,6 +378,20 @@ function isHeldOut(
   return row.casterKind === 'npc' && opts.includeNpcCasters === false
 }
 
+/**
+ * A ROW WITH NO LEVEL STILL SAYS WHAT HAPPENED (owner, 2026-12-13, review queue section 2 option
+ * A). It cannot enter the fit, because `rc` needs both levels, but "it resisted 19 of 19" is a fact
+ * the label can state with `level unknown` beside it instead of staying empty. Only a cast that
+ * could have been resisted counts, and never another player's: the game never prints their
+ * resists, so their rows are landings only (con-card-standing.md, 2026-10-28).
+ */
+function noteLevelUnknown(prep: Prepared, row: ResistRow, info: SpellResistInfo): void {
+  if (row.casterLevel !== null && row.mobLevel !== null) return
+  if (row.casterKind === 'pc' || !isInformativeSpell(info.resistAdj)) return
+  prep.levelUnknown.total += row.resist + row.land + dmgTotalOf(row)
+  prep.levelUnknown.resisted += row.resist
+}
+
 function prepare(rows: readonly ResistRow[], spells: SpellResistTable, opts: EstimateOpts): Prepared {
   const prep: Prepared = {
     terms: [],
@@ -367,6 +400,7 @@ function prepare(rows: readonly ResistRow[], spells: SpellResistTable, opts: Est
     byCaster: blankByCaster(),
     nInformative: 0,
     droppedNoLevel: 0,
+    levelUnknown: { total: 0, resisted: 0 },
     droppedUnobservable: 0,
     droppedUnknownInvocation: 0,
   }
@@ -387,6 +421,7 @@ function prepare(rows: readonly ResistRow[], spells: SpellResistTable, opts: Est
     const term = rowTerm(row, { info, axis: opts.axis, spells, mode })
     if (!term) {
       prep.droppedNoLevel += row.resist + row.land + dmgTotalOf(row)
+      noteLevelUnknown(prep, row, info)
       continue
     }
     // COUNTED SEPARATELY, NOT WEIGHED SEPARATELY (JOS-385): a -250 proc's casts still enter the
@@ -478,6 +513,7 @@ export function estimate(
     fromBaseline,
     fromYou,
     droppedNoLevel: prep.droppedNoLevel,
+    levelUnknown: prep.levelUnknown,
     droppedUnobservable: prep.droppedUnobservable,
     droppedUnknownInvocation: prep.droppedUnknownInvocation,
     byFamily: prep.byFamily,
@@ -514,9 +550,9 @@ export function hasAnswer(n: number): boolean {
 }
 
 /**
- * Does this cell's answer need the quieter caveat beside it? A cell in this band is REPORTED in
- * full — tag, number, interval, count — and merely says, in words, that it is standing on very
- * little. It is a caveat and never a substitute: the ruling that created this function is exactly
+ * Is this cell thin? A cell in this band is REPORTED in full — tag, number, interval, count — and
+ * used to say `low samples` beside it; since 2026-12-13 the surfaces print `likely` and the count
+ * instead (`provisional`, below), and this stays the model's own line for a thin cell. It is a caveat and never a substitute: the ruling that created this function is exactly
  * that the app stopped withholding the answer.
  *
  * IT TAKES THE INFORMATIVE COUNT (JOS-385), and that is the whole of the defect the owner found on
@@ -527,4 +563,13 @@ export function hasAnswer(n: number): boolean {
  */
 export function lowSamples(nInformative: number): boolean {
   return nInformative < LOW_SAMPLE_BELOW
+}
+
+/**
+ * Is this cell's word still provisional (owner, 2026-12-13, review queue section 2 option B)? Under
+ * `PROVISIONAL_BELOW` informative casts the label reads `likely resistant` with its count beside
+ * it; from there on it drops the `likely`. Counted in INFORMATIVE casts for `lowSamples`' reason.
+ */
+export function provisional(nInformative: number): boolean {
+  return nInformative < PROVISIONAL_BELOW
 }

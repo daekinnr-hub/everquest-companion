@@ -18,10 +18,16 @@
 // The ladder is `UnlockSpell.replaces` (from `spellLines.json`), stated on the LATER rung. The
 // forward reading (name -> the rungs that replace it) is built once per catalog (`forwardLadder`).
 //
+// TWO LEVELS SINCE RULERS OF KUNARK (`spellRankLevel.ts`): a pair's `level` is the level the player
+// needs (lowered by an upgraded rank), its `baseLevel` the level the catalog states. Castable reads
+// `level`; which rung is HIGHER reads the stated level (`baseLevelOf`), so a +10 rung that came five
+// levels early never ranks above the rung that really replaces it.
+//
 // Pure and node-tested (tests/spellRungs.test.mts).
 
 import type { ClassAbbr } from './classCombo'
 import type { UnlockSpell } from './levelUnlocks'
+import { baseLevelOf } from './spellRankLevel'
 
 export function castableVia(s: UnlockSpell, cls: ClassAbbr, level: number): boolean {
   return s.at.some((p) => p.cls === cls && p.level <= level)
@@ -60,7 +66,7 @@ export function supersededKeys(
   for (const s of spells) {
     if (!onLadder(s)) continue
     for (const p of s.at) {
-      if (p.level < (top.get(`${s.line}|${p.cls}`) ?? 0)) out.add(`${s.name}|${p.cls}`)
+      if (baseLevelOf(p) < (top.get(`${s.line}|${p.cls}`) ?? 0)) out.add(`${s.name}|${p.cls}`)
     }
   }
   return out
@@ -71,7 +77,7 @@ function onLadder(s: UnlockSpell): s is UnlockSpell & { line: string } {
   return s.line !== undefined && s.lineSet !== true
 }
 
-/** `line|cls` -> the highest level at which that class casts a rung of that line, at this level. */
+/** `line|cls` -> the highest STATED level of a rung of that line the class can cast at this level. */
 function topRungOfLine(
   spells: readonly UnlockSpell[],
   classes: readonly ClassAbbr[],
@@ -83,7 +89,7 @@ function topRungOfLine(
     for (const p of s.at) {
       if (!classes.includes(p.cls) || p.level > level) continue
       const key = `${s.line}|${p.cls}`
-      top.set(key, Math.max(top.get(key) ?? 0, p.level))
+      top.set(key, Math.max(top.get(key) ?? 0, baseLevelOf(p)))
     }
   }
   return top

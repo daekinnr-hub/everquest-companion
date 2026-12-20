@@ -25,19 +25,23 @@ import {
   estimateText,
   evidenceByFamily,
   evidenceText,
-  LOW_SAMPLE_NOTE,
+  LEVEL_UNKNOWN_TEXT,
+  LIKELY_WORD,
   NO_DATA_TEXT,
   NPC_NOT_INCLUDED_NOTE,
   cannotBeResistedNote,
   npcCasterSummary,
   songSummary,
+  resistedText,
   spellDisplayName,
-  splitText
+  splitText,
+  tagText
 } from '../src/renderer/src/features/resists/resistRow'
 import { RESIST_AXIS_COLORS } from '../src/renderer/src/features/resists/resistColors'
-import { hasAnswer, lowSamples } from '../src/shared/resistModel'
+import { hasAnswer, lowSamples, provisional } from '../src/shared/resistModel'
 import {
   LOW_SAMPLE_BELOW,
+  PROVISIONAL_BELOW,
   RESIST_AXES,
   RESIST_AXIS_WORDS,
   type ResistEstimate,
@@ -111,14 +115,32 @@ test('the count says how much of it could have gone either way, when that differ
 })
 
 test('ALWAYS SHOW THE RESULT: a thin cell is qualified, never replaced (owner, 2026-08-16)', () => {
-  // The words themselves, because they are the whole of the ruling as a player meets it: the
-  // caveat is a SECOND thing beside the answer, and the only withheld case is the empty one.
-  assert.equal(LOW_SAMPLE_NOTE, 'low samples')
+  // The only withheld case is the empty one, and it says so in two words.
   assert.equal(NO_DATA_TEXT, 'no data')
-  // It carries no count of its own — every surface prints `n=3` within a few pixels of it.
-  assert.ok(!/\d/.test(LOW_SAMPLE_NOTE), 'the caveat never repeats the count')
-  // No em dash, no acronym: the copy rules apply to a caveat as much as to a row.
-  for (const s of [LOW_SAMPLE_NOTE, NO_DATA_TEXT]) assert.ok(!/[–—]/.test(s), s)
+  assert.ok(!/[–—]/.test(NO_DATA_TEXT))
+})
+
+test('THE LABEL CARRIES ITS COUNT AND SAYS WHEN IT IS PROVISIONAL (owner, 2026-12-13, options A and B)', () => {
+  // `likely resistant · 5 of 6 resisted` under eight casts; the plain word from eight on.
+  assert.equal(PROVISIONAL_BELOW, 8)
+  assert.equal(provisional(1), true)
+  assert.equal(provisional(7), true)
+  assert.equal(provisional(8), false)
+  assert.equal(LIKELY_WORD, 'likely')
+  assert.equal(tagText('resistant', true), 'likely resistant')
+  assert.equal(tagText('very resistant', true), 'likely very resistant')
+  assert.equal(tagText('resistant', false), 'resistant')
+  assert.equal(resistedText({ total: 6, resisted: 5 }), '5 of 6 resisted')
+  assert.equal(resistedText({ total: 1, resisted: 1 }), '1 of 1 resisted')
+  // Casts with no level known: said, with their count, instead of nothing.
+  assert.equal(LEVEL_UNKNOWN_TEXT, 'level unknown')
+  assert.equal(`${LEVEL_UNKNOWN_TEXT} · ${resistedText({ total: 19, resisted: 19 })}`, 'level unknown · 19 of 19 resisted')
+  // Copy rules: no em dash, no acronym, words only, and short (the con card column is 160 px).
+  for (const s of [tagText('very resistant', true), resistedText({ total: 140, resisted: 139 }), LEVEL_UNKNOWN_TEXT]) {
+    assert.ok(!/[–—]/.test(s), s)
+    assert.ok(!/\b(MR|FR|CR|DR|PR)\b/.test(s), s)
+    assert.ok(s.length <= 24, `${s} stays short`)
+  }
 })
 
 test('the threshold the ruling replaced is gone: an answer exists from one observation', () => {

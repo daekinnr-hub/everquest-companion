@@ -1,9 +1,9 @@
 {
-  "scrapedAt": "2026-12-06T11:14:43.442Z",
+  "scrapedAt": "2026-12-19T08:22:35.287Z",
   "targets": [
     {
       "name": "Lord Nagafen",
-      "category": "Open World",
+      "category": "Nagafen's Lair",
       "match": [
         "Lord Nagafen"
       ],
@@ -11,8 +11,35 @@
       "image": "https://wiki.project1999.com/images/thumb/Npc_lord_nagafen.png/300px-Npc_lord_nagafen.png"
     },
     {
+      "name": "King Tranix",
+      "category": "Nagafen's Lair",
+      "match": [
+        "King Tranix"
+      ],
+      "zone": "Nagafen's Lair",
+      "mini": true
+    },
+    {
+      "name": "Warlord Skarlon",
+      "category": "Nagafen's Lair",
+      "match": [
+        "Warlord Skarlon"
+      ],
+      "zone": "Nagafen's Lair",
+      "mini": true
+    },
+    {
+      "name": "Magus Rokyl",
+      "category": "Nagafen's Lair",
+      "match": [
+        "Magus Rokyl"
+      ],
+      "zone": "Nagafen's Lair",
+      "mini": true
+    },
+    {
       "name": "Lady Vox",
-      "category": "Open World",
+      "category": "Permafrost Keep",
       "match": [
         "Lady Vox"
       ],
@@ -21,7 +48,7 @@
     },
     {
       "name": "Master Yael",
-      "category": "Open World",
+      "category": "The Hole",
       "match": [
         "Master Yael"
       ],
@@ -30,7 +57,7 @@
     },
     {
       "name": "Phinigel Autropos",
-      "category": "Open World",
+      "category": "Kedge Keep",
       "match": [
         "Phinigel Autropos"
       ],
@@ -110,7 +137,8 @@
         "Lord of Loathing"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Npc_lord_of_loathing.png"
+      "image": "https://wiki.project1999.com/images/Npc_lord_of_loathing.png",
+      "mini": true
     },
     {
       "name": "Lord of Ire",
@@ -119,7 +147,8 @@
         "Lord of Ire"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Lord_Of_Ire.png"
+      "image": "https://wiki.project1999.com/images/Lord_Of_Ire.png",
+      "mini": true
     },
     {
       "name": "Master of Spite",
@@ -128,7 +157,8 @@
         "Master of Spite"
       ],
       "zone": "Plane of Hate",
-      "image": "https://eqlwiki.com/images/3/3b/Npc_master_of_spite.png"
+      "image": "https://eqlwiki.com/images/3/3b/Npc_master_of_spite.png",
+      "mini": true
     },
     {
       "name": "Mistress of Scorn",
@@ -137,7 +167,8 @@
         "Mistress of Scorn"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Mistress_of_scorn.jpg"
+      "image": "https://wiki.project1999.com/images/Mistress_of_scorn.jpg",
+      "mini": true
     },
     {
       "name": "High Priest M`kari",
@@ -146,7 +177,8 @@
         "High Priest M`kari"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Npc_high_priest_mkari.png"
+      "image": "https://wiki.project1999.com/images/Npc_high_priest_mkari.png",
+      "mini": true
     },
     {
       "name": "Magi P`tasa",
@@ -155,7 +187,8 @@
         "Magi P`tasa"
       ],
       "zone": "Plane of Hate",
-      "image": "https://eqlwiki.com/images/c/c4/Npc_magi_p%60tasa2.png"
+      "image": "https://eqlwiki.com/images/c/c4/Npc_magi_p%60tasa2.png",
+      "mini": true
     },
     {
       "name": "Coercer T`vala",
@@ -164,7 +197,8 @@
         "Coercer T`vala"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Npc_coercer_t%60vala.png"
+      "image": "https://wiki.project1999.com/images/Npc_coercer_t%60vala.png",
+      "mini": true
     },
     {
       "name": "Grandmaster R`Tal",
@@ -173,7 +207,8 @@
         "Grandmaster R`Tal"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Npc_grandmaster_r%60tal.png"
+      "image": "https://wiki.project1999.com/images/Npc_grandmaster_r%60tal.png",
+      "mini": true
     },
     {
       "name": "Ashenbone Broodmaster",
@@ -182,7 +217,8 @@
         "Ashenbone Broodmaster"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Npc_ashenbone_broodmaster.png"
+      "image": "https://wiki.project1999.com/images/Npc_ashenbone_broodmaster.png",
+      "mini": true
     },
     {
       "name": "Avatar of Abhorrence",
@@ -191,7 +227,8 @@
         "Avatar of Abhorrence"
       ],
       "zone": "Plane of Hate",
-      "image": "https://wiki.project1999.com/images/Npc_avatar_of_abhorrence.png"
+      "image": "https://wiki.project1999.com/images/Npc_avatar_of_abhorrence.png",
+      "mini": true
     },
     {
       "name": "Thunder Spirit Princess",
@@ -292,6 +329,342 @@
       ],
       "zone": "Plane of Sky — Efreeti Cycle (Island 8)",
       "image": "https://wiki.project1999.com/images/thumb/Npc_the_hand_of_veeshan.png/200px-Npc_the_hand_of_veeshan.png"
+    },
+    {
+      "name": "Faydedar",
+      "category": "Lake of Ill Omen",
+      "match": [
+        "Faydedar"
+      ],
+      "zone": "Lake of Ill Omen",
+      "era": "kunark",
+      "voidling": {
+        "zone": "Lake of Ill Omen",
+        "loc": [
+          -380.6,
+          -327.86,
+          39.7
+        ],
+        "source": "owner log, voidling con + /loc 2026-12-10 23:20:52"
+      }
+    },
+    {
+      "name": "Drusella Sathir",
+      "category": "Karnor's Castle",
+      "match": [
+        "Drusella Sathir"
+      ],
+      "zone": "Karnor's Castle",
+      "image": "https://eqlwiki.com/images/f/fe/Npc_drusella_sathir.png",
+      "era": "kunark",
+      "voidling": {
+        "zone": "The Dreadlands",
+        "loc": [
+          483.52,
+          -1854.5,
+          26.51
+        ],
+        "source": "owner log, voidling con + /loc 2026-12-09 18:55:30"
+      }
+    },
+    {
+      "name": "Watch Captain Troveg",
+      "category": "Karnor's Castle",
+      "match": [
+        "Watch Captain Troveg"
+      ],
+      "zone": "Karnor's Castle",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Enraged Pawbuster",
+      "category": "Karnor's Castle",
+      "match": [
+        "Enraged Pawbuster"
+      ],
+      "zone": "Karnor's Castle",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Plague Caller of Sathir",
+      "category": "Karnor's Castle",
+      "match": [
+        "Plague Caller of Sathir"
+      ],
+      "zone": "Karnor's Castle",
+      "image": "https://eqlwiki.com/images/thumb/7/7f/Npc_plague_caller_of_sathir.png/900px-Npc_plague_caller_of_sathir.png",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Atrox Protector",
+      "category": "Karnor's Castle",
+      "match": [
+        "Atrox Protector"
+      ],
+      "zone": "Karnor's Castle",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Praesidium Protector",
+      "category": "Karnor's Castle",
+      "match": [
+        "Praesidium Protector"
+      ],
+      "zone": "Karnor's Castle",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Mortiferous Protector",
+      "category": "Karnor's Castle",
+      "match": [
+        "Mortiferous Protector"
+      ],
+      "zone": "Karnor's Castle",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Knight of Sathir",
+      "category": "Karnor's Castle",
+      "match": [
+        "Knight of Sathir"
+      ],
+      "zone": "Karnor's Castle",
+      "image": "https://eqlwiki.com/images/9/93/Npc_knight_of_sathir.png",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Severilous",
+      "category": "Guardians of the Peak",
+      "match": [
+        "Severilous"
+      ],
+      "zone": "The Skyfire Mountains",
+      "image": "https://eqlwiki.com/images/9/98/Npc_severilous.png",
+      "era": "kunark",
+      "voidling": {
+        "zone": "The Skyfire Mountains",
+        "loc": [
+          2731.5,
+          2873.35,
+          -75.41
+        ],
+        "source": "owner log, voidling con + /loc 2026-12-09 20:50:45"
+      }
+    },
+    {
+      "name": "Talendor",
+      "category": "Guardians of the Peak",
+      "match": [
+        "Talendor"
+      ],
+      "zone": "The Skyfire Mountains",
+      "image": "https://eqlwiki.com/images/3/37/Npc_talendor.png",
+      "era": "kunark",
+      "voidling": {
+        "zone": "The Skyfire Mountains",
+        "loc": [
+          2731.5,
+          2873.35,
+          -75.41
+        ],
+        "source": "owner log, voidling con + /loc 2026-12-09 20:50:45"
+      }
+    },
+    {
+      "name": "Gorenaire",
+      "category": "Guardians of the Peak",
+      "match": [
+        "Gorenaire"
+      ],
+      "zone": "The Skyfire Mountains",
+      "image": "https://eqlwiki.com/images/5/5b/Npc_gorenaire.png",
+      "era": "kunark",
+      "voidling": {
+        "zone": "The Skyfire Mountains",
+        "loc": [
+          2731.5,
+          2873.35,
+          -75.41
+        ],
+        "source": "owner log, voidling con + /loc 2026-12-09 20:50:45"
+      }
+    },
+    {
+      "name": "Trakanon",
+      "category": "Sebilis",
+      "match": [
+        "Trakanon"
+      ],
+      "zone": "The Ruins of Sebilis",
+      "image": "https://eqlwiki.com/images/thumb/d/de/Npc_trakanon.jpg/900px-Npc_trakanon.jpg",
+      "era": "kunark",
+      "voidling": {
+        "zone": "The Ruins of Sebilis",
+        "loc": [
+          -1327,
+          93.08,
+          -176.12
+        ],
+        "source": "owner log, voidling con + /loc 2026-12-10 20:58:32"
+      }
+    },
+    {
+      "name": "Tolapumj",
+      "category": "Sebilis",
+      "match": [
+        "Tolapumj"
+      ],
+      "zone": "The Ruins of Sebilis",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Sebilite protector",
+      "category": "Sebilis",
+      "match": [
+        "Sebilite protector"
+      ],
+      "zone": "The Ruins of Sebilis",
+      "image": "https://eqlwiki.com/images/b/b7/Sebilite_protector_2.png",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Queen Velazul Di`Zok",
+      "category": "Chardok",
+      "match": [
+        "Queen Velazul Di`Zok"
+      ],
+      "zone": "Chardok",
+      "era": "kunark",
+      "listName": "Queen Velazu Di`Zok"
+    },
+    {
+      "name": "Overking Bathezid",
+      "category": "Chardok",
+      "match": [
+        "Overking Bathezid"
+      ],
+      "zone": "Chardok",
+      "image": "https://eqlwiki.com/images/thumb/0/0b/Npc_overking_bathezid.png/900px-Npc_overking_bathezid.png",
+      "era": "kunark"
+    },
+    {
+      "name": "Prince Selrach Di`Zok",
+      "category": "Chardok",
+      "match": [
+        "Prince Selrach Di`Zok"
+      ],
+      "zone": "Chardok",
+      "era": "kunark"
+    },
+    {
+      "name": "Loremaster Piza`tak",
+      "category": "Chardok",
+      "match": [
+        "Loremaster Piza`tak"
+      ],
+      "zone": "Chardok",
+      "image": "https://eqlwiki.com/images/thumb/5/50/Npc_loremaster_piza%60tak.png/900px-Npc_loremaster_piza%60tak.png",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Grand Lorekeeper Kino Shai`din",
+      "category": "Chardok",
+      "match": [
+        "Grand Lorekeeper Kino Shai`din"
+      ],
+      "zone": "Chardok",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Grand Advisor Zum`uul",
+      "category": "Chardok",
+      "match": [
+        "Grand Advisor Zum`uul"
+      ],
+      "zone": "Chardok",
+      "image": "https://eqlwiki.com/images/thumb/0/0e/Npc_grand_advisor_zum%60uul.png/900px-Npc_grand_advisor_zum%60uul.png",
+      "era": "kunark",
+      "mini": true
+    },
+    {
+      "name": "Commander Grimsnarl",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Commander Grimsnarl"
+      ],
+      "zone": "Veeshan's Peak",
+      "image": "https://eqlwiki.com/images/f/f1/Npc_commander_grimsnarl.png",
+      "era": "kunark"
+    },
+    {
+      "name": "Venril`s Left Hand",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Venril`s Left Hand"
+      ],
+      "zone": "Veeshan's Peak",
+      "image": "https://eqlwiki.com/images/thumb/9/9a/Npc_venril%60s_left_hand.png/900px-Npc_venril%60s_left_hand.png",
+      "era": "kunark"
+    },
+    {
+      "name": "Venril Sathir",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Venril Sathir"
+      ],
+      "zone": "Veeshan's Peak",
+      "image": "https://eqlwiki.com/images/thumb/4/45/Npc_venril_sathir.png/900px-Npc_venril_sathir.png",
+      "era": "kunark",
+      "level": "65",
+      "onlyInZone": true
+    },
+    {
+      "name": "Nexona",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Nexona"
+      ],
+      "zone": "Veeshan's Peak",
+      "era": "kunark"
+    },
+    {
+      "name": "Hoshkar",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Hoshkar"
+      ],
+      "zone": "Veeshan's Peak",
+      "era": "kunark"
+    },
+    {
+      "name": "Phara Dar",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Phara Dar"
+      ],
+      "zone": "Veeshan's Peak",
+      "era": "kunark"
+    },
+    {
+      "name": "Drolvarg Looters",
+      "category": "Veeshan's Peak",
+      "match": [
+        "Drolvarg Looters"
+      ],
+      "zone": "Veeshan's Peak",
+      "era": "kunark",
+      "onlyInZone": true
     }
   ]
 }

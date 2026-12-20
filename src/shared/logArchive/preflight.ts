@@ -61,6 +61,15 @@ export interface PreflightInput {
   tooLarge?: boolean
 }
 
+/**
+ * Why the running engine is never captured for a character with several names (Rulers of Kunark
+ * aliases): it folds all of their logs as one history (`priorLogs`), so its capture would hold the
+ * other names' lines too. Each name's log is archived on its own instead (main/logArchive/aliasArchive.ts);
+ * this is the capture's own refusal, which no button reaches.
+ */
+export const MERGED_LOGS_NOT_ARCHIVED =
+  'This character has several names, and the app reads all of their logs as one history, so it is not captured from that read. Each name’s log is archived on its own instead.'
+
 /** A restart finishes an archive the last run died in. One this run already failed to finish
  *  gets its reason instead: a restart may meet the same fault, and then the launch recovery puts
  *  the log back whole (rotate.ts `recoverRotation`). */

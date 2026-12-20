@@ -46,14 +46,12 @@ import {
   replayDutyOf,
   pushSample,
   sparklinePoints,
-  stallCause,
-  stallLine,
-  stallOf,
   totalsOf,
   type PerfHudSample,
   type StartupMark,
   type StartupPhase
 } from '../src/shared/perf'
+import { pcBusyPercent, pcCpuTimesOf, STARVED_PC_BUSY_PCT, stallCause, stallLine, stallOf } from '../src/shared/perfStall'
 
 // ------------------------------------------------------------------ per-process aggregation
 
@@ -194,6 +192,30 @@ test('the stall is blamed on GC, on main, or on waiting, by half the stall', () 
   assert.equal(stallCause({ samples: 0, p95Ms: 0, maxMs: 0 }, { spanMs: 0, cpuMs: 0, gcMs: 0 }), 'unknown')
 })
 
+test('a low-CPU stall on a full PC is starved, not waiting: the app runs below normal priority', () => {
+  const lag = { samples: 4, p95Ms: 770, maxMs: 770 }
+  assert.equal(stallCause(lag, { spanMs: 1_270, cpuMs: 60, gcMs: 0, pcBusyPct: 95 }), 'starved')
+  assert.equal(stallCause(lag, { spanMs: 1_270, cpuMs: 60, gcMs: 0, pcBusyPct: STARVED_PC_BUSY_PCT }), 'starved')
+  assert.equal(stallCause(lag, { spanMs: 1_270, cpuMs: 60, gcMs: 0, pcBusyPct: STARVED_PC_BUSY_PCT - 1 }), 'waiting')
+  // A long "GC" on little CPU was a starved collection (the owner's 8.1 s stall: 2453 ms GC, 204 ms CPU).
+  assert.equal(stallCause(lag, { spanMs: 1_270, cpuMs: 60, gcMs: 600, pcBusyPct: 95 }), 'starved')
+  // Main's own work is main's, however full the PC.
+  assert.equal(stallCause(lag, { spanMs: 1_270, cpuMs: 790, gcMs: 20, pcBusyPct: 99 }), 'busy')
+})
+
+test('the whole PC busy share is summed over every core and taken between two readings', () => {
+  const core = (user: number, idle: number) => ({ times: { user, nice: 0, sys: 10, idle, irq: 5 } })
+  const a = pcCpuTimesOf([core(100, 900), core(200, 800)])
+  assert.deepEqual(a, { busyMs: 330, totalMs: 2_030 })
+  const b = pcCpuTimesOf([core(185, 915), core(285, 815)])
+  assert.equal(pcBusyPercent(a, b), 85, '170 busy of 200 ms')
+  assert.equal(pcCpuTimesOf([]), null, 'no cores, nothing measured')
+  assert.equal(pcBusyPercent(null, b), undefined)
+  assert.equal(pcBusyPercent(a, a), undefined, 'no time passed is not an idle PC')
+  const ticks = [{ driftMs: 900, atMs: 2_000, spanMs: 1_400, cpuMs: 0, pcBusyPct: 96 }]
+  assert.deepEqual(stallOf(ticks, []), { spanMs: 1_400, cpuMs: 0, gcMs: 0, pcBusyPct: 96 })
+})
+
 test('the stall line says how long, and the split when it was measured', () => {
   const lag = { samples: 4, p95Ms: 770, maxMs: 770 }
   assert.equal(
@@ -201,6 +223,10 @@ test('the stall line says how long, and the split when it was measured', () => {
     'main event loop held 770 ms (main process CPU 790 ms and garbage collection 20 ms in that 1270 ms: busy)'
   )
   assert.equal(stallLine(lag, undefined), 'main event loop held 770 ms')
+  assert.equal(
+    stallLine(lag, { spanMs: 1_270, cpuMs: 16, gcMs: 0, pcBusyPct: 94 }),
+    'main event loop held 770 ms (main process CPU 16 ms and garbage collection 0 ms in that 1270 ms, whole PC CPU 94% busy: starved)'
+  )
 })
 
 // ------------------------------------------------------------------------------- the ring

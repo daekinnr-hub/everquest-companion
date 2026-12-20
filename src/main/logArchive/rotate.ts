@@ -201,8 +201,11 @@ export async function rotateLog(logPath: string, dir: string, captured: Segment,
       : `the log was not moved (${(err as Error).message}). Nothing has changed.`
     return { ok: false, reason, logTouched: false }
   }
-  writeJournal(dir, { ...j, step: 'moved' })
+  // Inside the try: once the log has moved, a journal write that throws is a failed finish
+  // (logTouched), never a rejection that skips the caller's bucket stash. The 'moving' journal
+  // left behind still names the moved file, so the next launch finishes it.
   try {
+    writeJournal(dir, { ...j, step: 'moved' })
     deps.crashAfter?.('moved')
     return { ok: true, segment: await finishFromMoved(dir, { ...j, step: 'moved' }, deps) }
   } catch (err) {

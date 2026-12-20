@@ -103,21 +103,20 @@ export async function stepHideCarries(page: Page): Promise<void> {
   check('…and to the plan page', plan === 'true', String(plan))
 }
 
-const NOTE_QUESTS = ['Odus Pearls', "Rohand's Brandy", "Guard Shilster's Stout", 'Marr Minnows for Palon', 'Corrupt Guards']
 const noteNode = (page: Page): Promise<string | null> =>
   page.evaluate(() => document.querySelector('[data-testid="quest-node-marks"] [data-mark="note"]')?.closest('[data-testid="quest-node"]')?.getAttribute('data-key') ?? null)
 
 /** A step's quiet note (round 3): the small "i" on the node, its words in the node's hover, a "Note"
- *  line in the step's panel, the legend names it. */
+ *  line in the step's panel, the legend names it. The quest is picked from the shipped pack at run time
+ *  (questNotePick.mts); loaded here only, so the many specs that import this file do not read the pack. */
 export async function stepNote(page: Page): Promise<void> {
-  let key: string | null = null
-  for (const q of NOTE_QUESTS) {
-    if (!(await openQuest(page, q))) continue
-    key = await settle(() => noteNode(page), (k) => k !== null, { timeoutMs: 5_000 })
-    if (key !== null) break
-  }
-  if (!check('a quest with a step note draws the small "i" on that node', key !== null)) return
-  const title = await page.getAttribute(nodeSel(key ?? ''), 'title')
+  const { firstNotedQuest } = await import('./questNotePick.mjs')
+  const quest = firstNotedQuest()
+  if (!check('the shipped quest pack has a listed quest whose graph carries a step note', quest !== null)) return
+  const opened = await openQuest(page, quest ?? '')
+  const key = opened ? await settle(() => noteNode(page), (k) => k !== null, { timeoutMs: 5_000 }) : null
+  if (!check('a quest with a step note draws the small "i" on that node', key !== null, `${String(quest)}${opened ? '' : ' (did not open)'}`)) return
+  const title = await page.getAttribute(nodeSel(key ?? ''), 'data-tip')
   check("the note's words are in the node's hover", (title ?? '').includes('Note: '), String(title))
   check('the note mark is in the legend', (await page.$('[data-testid="quest-legend-entry"][data-mark="note"]')) !== null)
   // the node is highlighted only for a faction it lowers or a danger, never for its note
@@ -216,17 +215,18 @@ async function reloadToList(page: Page): Promise<void> {
 /** Owner, relayed 2026-12-02: pages the wiki tags {{Delete}} are hidden by default, "as long as there
  *  is a (show not in game) or something so they can toggle them on". On the shipped data: a tag with a
  *  reason (Become PvP (Qeynos)) is hidden until the chip is on; a bare tag (Qeynos Badge Quests) stays
- *  listed with its mark; the chip names how many it hides; the choice survives a reload. */
+ *  listed with its mark (owner 2026-12-18: "The wiki has this page marked for deletion" on every one); the chip names how
+ *  many it hides; the choice survives a reload. */
 export async function stepNotInGame(page: Page): Promise<void> {
   if (await page.$('[data-testid="quests-to-list"]')) await page.click('[data-testid="quests-to-list"]')
   await page.fill(SEARCH, 'Qeynos')
   const bare = await settle(() => rowText(page, BARE), (t) => t !== null, { timeoutMs: 15_000 })
   const hidden = await rowText(page, GONE)
   const chip = (await page.textContent(CHIP)) ?? ''
-  check('by default a reasoned {{Delete}} page is hidden and the chip says how many; a bare tag stays, marked', hidden === null && /Show not in game \(\d+\)/.test(chip) && (bare ?? '').includes('Marked for deletion on the wiki'), `chip "${chip}"; bare "${String(bare)}"`)
+  check('by default a reasoned {{Delete}} page is hidden and the chip says how many; a bare tag stays, marked', hidden === null && /Show not in game \(\d+\)/.test(chip) && (bare ?? '').includes('The wiki has this page marked for deletion'), `chip "${chip}"; bare "${String(bare)}"`)
   await page.click(CHIP)
   const shown = await settle(() => rowText(page, GONE), (t) => t !== null, { timeoutMs: 10_000 })
-  check('"Show not in game" lists it with its "No longer in game" mark', (shown ?? '').includes('No longer in game'), String(shown))
+  check('"Show not in game" lists it with its "No longer in game (the wiki has this page marked for deletion)" mark', (shown ?? '').includes('No longer in game (the wiki has this page marked for deletion)'), String(shown))
   await page.mouse.move(0, 0)
   await shoot(page, 'browse-not-in-game', '[data-testid="quests-list"]')
   await reloadToList(page)

@@ -89,7 +89,26 @@ export function unlink(value: string): string {
  * incompatible formats, and the rarity word is what a glanceable card wants.
  */
 export function parseMobLoot(block: string): MobDrop[] {
-  const drops: MobDrop[] = []
+  return lootRows(block).map(({ item, rarity }) => (rarity ? { item, rarity } : { item }))
+}
+
+/**
+ * A `|common_loot` field's drops, each with its rarity AND the DB span's own chance when the line states one:
+ * `{{:Sarnak Skullsplitter}} <span class='drare'>(Ultra Rare)</span> <span class='ddb'>[1] 1x 90% (1%)</span>` is
+ * "Ultra Rare · 1%". Common loot is a shared table, often ultra rare, so the chance is what tells a player it is a long
+ * shot (owner, 2026-12-15). The chance is the last `(N%)` of the `ddb` span; another span shape gives the word alone.
+ */
+export function parseCommonLoot(block: string): MobDrop[] {
+  return lootRows(block).map(({ item, rarity, tail }) => {
+    const chance = /class=['"]ddb['"][^>]*>[^<]*\((\d+(?:\.\d+)?%)\)\s*<\/span>/.exec(tail)?.[1]
+    const text = [rarity, chance].filter((t) => t !== undefined && t !== '').join(' · ')
+    return text === '' ? { item } : { item, rarity: text }
+  })
+}
+
+/** Each loot anchor once (first spelling wins), its rarity word, and its own stretch of the line up to the next anchor. */
+function lootRows(block: string): { item: string; rarity?: string; tail: string }[] {
+  const drops: { item: string; rarity?: string; tail: string }[] = []
   const seen = new Set<string>()
   const marks: { item: string; end: number }[] = []
   for (const m of block.matchAll(LOOT_ANCHOR_RE)) {
@@ -108,7 +127,7 @@ export function parseMobLoot(block: string): MobDrop[] {
     const key = item.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
-    drops.push(rarity ? { item, rarity } : { item })
+    drops.push(rarity ? { item, rarity, tail } : { item, tail })
   }
   return drops
 }
@@ -199,9 +218,23 @@ export interface MobPageFacts {
   levelText?: string
   zone?: string
   dropsWiki?: MobDrop[]
+  /** `|common_loot`'s drops the known table does not list, rarity with the chance (`parseCommonLoot`) */
+  dropsCommon?: MobDrop[]
   quests?: MobQuestUse[]
   /** `|location`'s spawn points, in page order. Absent when it stated no numbers. */
   locations?: MobLoc[]
+}
+
+/** The page's two loot tables: `|known_loot`, then `|common_loot` less what the known one already lists (it wins). */
+function lootFacts(wikitext: string): Pick<MobPageFacts, 'dropsWiki' | 'dropsCommon'> {
+  const out: Pick<MobPageFacts, 'dropsWiki' | 'dropsCommon'> = {}
+  const loot = templateField(wikitext, 'known_loot')
+  const known = loot ? parseMobLoot(loot) : []
+  if (known.length) out.dropsWiki = known
+  const keys = new Set(known.map((d) => d.item.toLowerCase()))
+  const common = parseCommonLoot(templateField(wikitext, 'common_loot') ?? '').filter((d) => !keys.has(d.item.toLowerCase()))
+  if (common.length) out.dropsCommon = common
+  return out
 }
 
 /**
@@ -225,11 +258,7 @@ export function parseMobWikitext(wikitext: string): MobPageFacts {
     const t = zone.split(ZONE_SEP_RE).map(unlink).filter(Boolean).join(', ')
     if (t) out.zone = t
   }
-  const loot = templateField(wikitext, 'known_loot')
-  if (loot) {
-    const drops = parseMobLoot(loot)
-    if (drops.length) out.dropsWiki = drops
-  }
+  Object.assign(out, lootFacts(wikitext))
   const quests = templateField(wikitext, 'related_quests')
   if (quests) {
     const uses = parseMobQuestLinks(quests)

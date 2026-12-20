@@ -5,16 +5,10 @@
 
 import type { ClassAbbr, ComboSnap } from '../classCombo'
 import type { PetGearRead, PetSpellCast } from '../characterTypes'
-import { MAX_PETS, PET_CLEAVE_PER_SWING, PET_FAMILIES, newestPetCasts, petBaseHit, petCleave, petDualWield, petFamily, petLevelOf, petRankOf, petTierAt, type PetFamily, type PetFamilyId, type PetTier } from './petFacts'
+import { MAX_PETS, PET_CLEAVE_PER_SWING, PET_FAMILIES, newestPetCasts, ownTierNeeds, petBackstab, petBaseHit, petCleave, petDualWield, petFamily, petLevelOf, petRankOf, petTierAt, type PetFamily, type PetFamilyId, type PetTier } from './petFacts'
+import { effectiveSpellLevel } from '../spellRankLevel'
 import type { PetScoreContext } from './petScore'
 import type { PetWearRule } from './petPlan'
-
-/** The loadout's resolved classes (a slot the log has not settled is left out). */
-export function loadoutClasses(combo: ComboSnap | null | undefined): ClassAbbr[] {
-  const out: ClassAbbr[] = []
-  for (const s of combo?.current?.slots ?? []) if (s.candidates.length === 1) out.push(s.candidates[0])
-  return out
-}
 
 /** When the loadout those classes come from began (the class detection's current interval), or null. */
 export function loadoutSince(combo: ComboSnap | null | undefined): number | null {
@@ -104,20 +98,41 @@ export function petSetup(ids: readonly PetFamilyId[], mine: readonly ClassAbbr[]
     const cast = summoned.get(family.id)
     if (cast !== undefined) {
       const rank = petRankOf(cast.rank)
-      const cap = level === null ? null : Math.max(level, cast.tier.at)
+      // The caster is at least the level the spell needs: its stated level, lowered by the cast's own
+      // rank from Rulers of Kunark (`spellRankLevel.ts`).
+      const cap = level === null ? null : Math.max(level, effectiveSpellLevel(cast.tier.at, cast.rank))
       pets.push({ family, tier: cast.tier, rank, rankSeen: true, level: petLevelOf(cast.tier, rank, cap), castAt: cast.ts })
       continue
     }
-    const tier = petTierAt(family, level)
+    const tier = petTierAt(family, level, ownTierNeeds(rankOf))
     const seen = rankOf(tier.spell)
     const rank = petRankOf(seen)
     pets.push({ family, tier, rank, rankSeen: seen !== undefined, level: petLevelOf(tier, rank, level) })
   }
   const n = Math.max(1, pets.length)
+  // The fist and the off hand average over the pets whose damage a source states: the epic pet's is
+  // unknown, so it neither drags the fist to 0 nor counts; with no such pet the weapon is judged alone.
+  const hits = pets.flatMap((p) => {
+    const hit = petBaseHit(p.tier, p.rank)
+    return hit === null ? [] : [{ p, hit }]
+  })
+  const known = Math.max(1, hits.length)
   const ctx: PetScoreContext = {
-    baseHit: pets.reduce((a, p) => a + petBaseHit(p.tier, p.rank), 0) / n,
-    dw: pets.reduce((a, p) => a + petDualWield(p.family, p.tier, p.level, { rank: p.rank, measured: measuredDw }), 0) / n,
+    baseHit: hits.reduce((a, h) => a + h.hit, 0) / known,
+    dw: hits.reduce((a, h) => a + petDualWield(h.p.family, h.p.tier, h.p.level, { rank: h.p.rank, measured: measuredDw }), 0) / known,
     cleave: pets.length ? pets.reduce((a, p) => a + petCleave(p.level, p.family), 0) / n : PET_CLEAVE_PER_SWING
+  }
+  // Backstab: only the picked pets with Rogue in their classes (the water pet, the epic pet); its rate
+  // shared over every picked pet like cleave, its fist the backstabbers' own (a weapon's Backstab counts
+  // only above it). A backstabber whose fist is unknown adds no fist; with none known, no backstab is
+  // judged, since a weapon's gain over an unknown fist cannot be told.
+  const stabbers = pets.filter((p) => petBackstab(p.family) > 0)
+  const fists = hits.filter((h) => petBackstab(h.p.family) > 0)
+  if (fists.length) {
+    ctx.backstab = {
+      perSwing: stabbers.reduce((a, p) => a + petBackstab(p.family), 0) / n,
+      fist: fists.reduce((a, h) => a + h.hit, 0) / fists.length
+    }
   }
   const petLevel = pets.length ? Math.min(...pets.map((p) => p.level)) : null
   // No pet picked yet: every summoned pet is a Warrior (the guide), so WAR gear still lists.
@@ -143,6 +158,9 @@ export function newerPetGear(stored: PetGearRead | null, live: PetGearRead | nul
   if (stored === null || live.ts > stored.ts) return live
   return stored
 }
+
+/** Where one character's check is kept (renderer localStorage): `eq.pets.gear.<server>.<name>`, the name the primary's (characterAliases `aliasKeys`). */
+export const petGearKey = (server: string, name: string): string => `eq.pets.gear.${server}.${name}`
 
 /** A stored check read back, or null when it is not one. */
 export function sanitizePetGear(raw: unknown): PetGearRead | null {

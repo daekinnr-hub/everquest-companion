@@ -87,12 +87,25 @@ function IngestFacts({ sample }: { sample: EnginePerfSample }): JSX.Element | nu
     ingest.scanMs === undefined
       ? null
       : `${formatMs(ingest.scanMs)}${ingest.scanBytes === undefined ? '' : ` of ${formatBytes(ingest.scanBytes)}`}`
+  // THE FOLD CHECKPOINT (plan 2026-12-05 P2): where the read began, and why it was whole when a
+  // checkpoint was looked for. Shown here only (owner: the player is told nothing).
+  const read =
+    ingest.resumedAt !== undefined
+      ? `resumed at ${formatBytes(ingest.resumedAt)}${ingest.restoreMs === undefined ? '' : ` (restore ${formatMs(ingest.restoreMs)})`}`
+      : ingest.fullRead === undefined
+        ? null
+        : `whole log: ${ingest.fullRead}`
   return (
     <>
       {ingest.spellDbMs !== undefined && (
         <Fact label="spell db" value={formatMs(ingest.spellDbMs)} />
       )}
       {scan !== null && <Fact label="scan" value={scan} />}
+      {read !== null && <Fact label="read" value={read} />}
+      {ingest.checkpointMs !== undefined && (
+        <Fact label="checkpoint" value={`saved in ${formatMs(ingest.checkpointMs)}`} />
+      )}
+      {ingest.resumeCheck !== undefined && <Fact label="resume check" value={ingest.resumeCheck} />}
     </>
   )
 }

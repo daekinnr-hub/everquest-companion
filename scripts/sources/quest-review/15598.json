@@ -194,8 +194,8 @@
     "wikiFix": "Link the Hall of the Ebon Mask with spaces so the faction name matches the page's other faction names."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "c1c10cdd0f1a",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "3371cb68b9f6",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps",

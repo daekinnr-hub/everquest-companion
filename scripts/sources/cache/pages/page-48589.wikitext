@@ -9,7 +9,7 @@ Baking has several items required for the various recipes.
 
 * '''[[Oven]]''' may be found in any starting city and are usually located near the baking merchants.
 
-* '''[[Spit]]s''' and '''[[Mixing Bowl]]s''' may be found on merchants along with the basic ingredients. Spits work just like portable ovens and can be used as extra storage in a pinch. Mixing bowls, also able to be made by potters, are for cold preparation and are often needed for preliminary steps. In P1999, it's best to switch to the Experiment window before attempting to use these objects.
+* '''[[Spit]]s''' and '''[[Mixing Bowl]]s''' may be found on merchants along with the basic ingredients. Spits work just like portable ovens and can be used as extra storage in a pinch. Mixing bowls, also able to be made by potters, are for cold preparation and are often needed for preliminary steps.
 
 * '''[[Muffin Tin]]s, Cookie Cutters, [[Pie Tin]]s, [[Cake Round]]s, [[Skewers]], [[Pot]]s, and [[Smoker]]s can be made with pottery or blacksmithing skills. Filleting knives, bread tins, non-stick frying pans, and dairy spoons''' require blacksmithing skills to create. All these items are good for multiple uses and will be returned upon both success and failure.
 
@@ -808,7 +808,7 @@ Note: These recipes and trivials were taken from EQTraders near the end of Velio
                 <td>5</td>
                 <td>41</td>
                 <td>STR +2</td>
-              </tr><tr><td>Noodles</td><td>[[Cup of Flour]], [[Water Flask]], Egg</td><td>mixing bowl</td><td>varies</td><td>31</td><td></td></tr><tr> 
+              </tr><tr><td>{{:Noodles}}</td><td>[[Cup of Flour]], [[Water Flask]], Egg</td><td>mixing bowl</td><td>varies</td><td>31</td><td></td></tr><tr> 
                 <td>{{:Orange Flavored Cod}}</td>
                 <td>[[Cobalt Cod]], [[Jug of Oyster Sauces]], [[Kelp Garnish]], [[Emerald Orange]] ([[Skill Forage|foraged]])</td>
                 <td>spit/oven</td>

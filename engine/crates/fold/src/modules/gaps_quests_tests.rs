@@ -35,7 +35,10 @@ fn a_quest_item_knows_its_giver_its_keywords_its_turn_in_and_its_quest() {
     assert!(q.given("Encoded Missive", t(11), Some("Neriak - Foreign Quarter")));
     assert!(q.task("Alchemical Solution", t(11)));
     assert!(q.offered("Encoded Missive", "Dorian G`Wyn", t(200)));
-    assert!(q.trade_done("Dorian G`Wyn"), "the completed trade is the turn-in");
+    assert!(
+        q.trade_done("Dorian G`Wyn"),
+        "the completed trade is the turn-in"
+    );
     assert!(
         !q.offered("Ancient Signet Ring", "Malkil", t(201)),
         "a player is no turn-in"
@@ -89,7 +92,10 @@ fn a_refusal_is_the_players_only_when_said_to_the_player() {
     let mine = "I have no need for this, Testplayer. You can have it back.";
     assert!(!refused_here(other, Some("Testplayer")));
     assert!(refused_here(mine, Some("Testplayer")));
-    assert!(refused_here(other, None), "an unknown player keeps every refusal");
+    assert!(
+        refused_here(other, None),
+        "an unknown player keeps every refusal"
+    );
     assert!(!refused_here("Well met.", Some("Testplayer")));
 }
 
@@ -101,15 +107,29 @@ fn a_refused_or_cancelled_offer_is_no_turn_in_and_a_completed_one_is() {
     let mut q = QuestFacts::default();
     q.set_player(Some("Testplayer"));
     let t = |s: i64| 1_787_000_000_000 + s * 1000;
-    let turned_in = |q: &QuestFacts, item: &str| q.of(item).and_then(|f| serde_json::to_value(f).ok()?.get("turnedInTo").cloned());
+    let turned_in = |q: &QuestFacts, item: &str| {
+        q.of(item)
+            .and_then(|f| serde_json::to_value(f).ok()?.get("turnedInTo").cloned())
+    };
     // Four mushrooms in one trade, each handed back.
-    for (i, item) in ["Spore Mushroom", "Huge Mushroom Head", "Spore Mushroom", "Multi-Colored Fungus"].iter().enumerate() {
+    for (i, item) in [
+        "Spore Mushroom",
+        "Huge Mushroom Head",
+        "Spore Mushroom",
+        "Multi-Colored Fungus",
+    ]
+    .iter()
+    .enumerate()
+    {
         assert!(q.offered(item, "a fallen froglok", t(i as i64)));
     }
     for i in 0..4 {
         assert!(q.refused("a fallen froglok", t(5 + i)));
     }
-    assert!(!q.trade_done("a fallen froglok"), "every offer was handed back");
+    assert!(
+        !q.trade_done("a fallen froglok"),
+        "every offer was handed back"
+    );
     assert_eq!(turned_in(&q, "spore mushroom"), None);
     assert_eq!(turned_in(&q, "huge mushroom head"), None);
     // A trade the player called off.
@@ -119,10 +139,17 @@ fn a_refused_or_cancelled_offer_is_no_turn_in_and_a_completed_one_is() {
     assert_eq!(turned_in(&q, "vial of swamp water"), None);
     // A completed trade stands, and a later cancel does not reach back into it.
     assert!(q.offered("Fresh Fish", "Nikko Canti", t(100)));
-    assert_eq!(turned_in(&q, "fresh fish"), None, "not before its trade completes");
+    assert_eq!(
+        turned_in(&q, "fresh fish"),
+        None,
+        "not before its trade completes"
+    );
     assert!(q.trade_done("Nikko Canti"));
     assert!(!q.cancelled(), "nothing open to take back");
-    assert_eq!(turned_in(&q, "fresh fish"), Some(json!([{ "npc": "Nikko Canti", "n": 1 }])));
+    assert_eq!(
+        turned_in(&q, "fresh fish"),
+        Some(json!([{ "npc": "Nikko Canti", "n": 1 }]))
+    );
 }
 
 /// The owner's log, 2026-10-19: `You offered 1 Pod of Water to a fallen froglok.` then `A fallen froglok
@@ -135,7 +162,10 @@ fn a_refusal_opening_on_a_capitalised_article_takes_the_offer_back() {
     assert!(q.offered("Pod of Water", "a fallen froglok", t(0)));
     assert!(q.refused("A fallen froglok", t(1)));
     assert!(!q.trade_done("a fallen froglok"));
-    assert!(q.of("pod of water").and_then(|f| serde_json::to_value(f).ok()?.get("turnedInTo").cloned()).is_none());
+    assert!(q
+        .of("pod of water")
+        .and_then(|f| serde_json::to_value(f).ok()?.get("turnedInTo").cloned())
+        .is_none());
 }
 
 /// Review E4 (an offer is not an acceptance), the owner's log 2026-10-12 19:34:43: `You offered 1
@@ -148,7 +178,10 @@ fn an_offer_whose_trade_never_completes_is_no_turn_in() {
     // Diggins is shaped like a player name: his [member of 628] line makes him an NPC.
     q.keyword_speakers.insert("Diggins".into());
     assert!(q.offered("Runnyeye Warbeads", "Diggins", t(0)));
-    assert!(q.of("runnyeye warbeads").is_none(), "an open offer is no fact yet");
+    assert!(
+        q.of("runnyeye warbeads").is_none(),
+        "an open offer is no fact yet"
+    );
     // Six minutes later another trade completes with Diggins: the stale offer is gone, not counted.
     assert!(q.offered("Bone Chips", "Diggins", t(360)));
     assert!(q.trade_done("Diggins"));

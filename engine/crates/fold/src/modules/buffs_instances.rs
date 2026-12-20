@@ -132,6 +132,21 @@ impl BuffInstances {
             .any(|(ik, _)| instance_spell_key(ik) == key)
     }
 
+    /// The pet of yours holding this spell, for the wear-off that names none (`Your pet's <X> spell
+    /// has worn off.`): of several, the one it landed on first, as [`BuffInstances::record_fade`]
+    /// closes the oldest landing.
+    pub fn pet_holding(&self, key: &str, pets: &PetEntities) -> Option<String> {
+        let landed = |pet: &str| {
+            let i_key = instance_key(key, pet);
+            (self.open.get(&i_key).map(|o| o.group.oldest_ts()))
+                .or_else(|| self.active.get(&i_key).map(|a| a.started_ts))
+        };
+        (pets.pet_keys())
+            .filter_map(|pet| landed(pet).map(|ts| (ts, pet)))
+            .min_by_key(|(ts, _)| *ts)
+            .map(|(_, pet)| pet.to_string())
+    }
+
     /// Illusion exclusivity: only ONE illusion can be active on an entity at a time. Removes every
     /// illusion-flagged active and open instance bound to `entity_key` except the one being applied
     /// now. Applies to self and pet alike.
@@ -219,10 +234,7 @@ impl BuffInstances {
             if pets.charmed_key.as_deref() == Some(sub) {
                 return Disposition::Charmed;
             }
-            if pets.summoned_key.as_deref() == Some(sub) {
-                return Disposition::Summoned;
-            }
-            return if pets.summoned_key.is_some() {
+            return if !pets.summoned.is_empty() {
                 Disposition::Summoned
             } else {
                 Disposition::Charmed
@@ -234,7 +246,7 @@ impl BuffInstances {
         if pets.charmed_key.is_some() {
             return Disposition::Charmed;
         }
-        if pets.summoned_key.is_some() {
+        if !pets.summoned.is_empty() {
             return Disposition::Summoned;
         }
         Disposition::Zelf

@@ -136,7 +136,7 @@ export default function MobPicture({ row }: { row: GapRow }): JSX.Element {
           setResult(r)
           // A picture under this name, saved now or already in the folder, makes the row Ready.
           if (r.status === 'saved' || r.status === 'exists') setMobPicture(file, r.path)
-          if (r.status === 'saved') refreshFolderPictures()
+          if (r.status === 'saved') refreshFolderPictures(true)
           if (r.status !== 'saved') return
           // The nameplate check runs after the save: OCR of a full screenshot can take seconds.
           setCheck('checking')

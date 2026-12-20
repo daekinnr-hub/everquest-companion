@@ -120,7 +120,11 @@ async function stepControls(overlay: Page): Promise<void> {
   const filtered = await settle(() => mobKeys(overlay), (k) => k.length > 0 && !k.includes('kobold guardian'), { timeoutMs: 10_000 })
   check('the filter narrows the list to mobs dropping the item', filtered.includes('lord nagafen'), filtered.join(','))
   await overlay.fill('[data-testid="zone-loot-filter"]', '')
-  const victim = (await mobKeys(overlay)).find((k) => k.includes('beetle')) ?? ''
+  // The list reads a DEFERRED query (the house search pattern, 2026-12-13): the cleared box redraws
+  // the whole list a render later, so wait for it rather than reading the filtered one.
+  const all = await settle(() => mobKeys(overlay), (k) => k.some((x) => x.includes('beetle')), { timeoutMs: 10_000 })
+  const victim = all.find((k) => k.includes('beetle')) ?? ''
+  if (!check('clearing the filter brings the whole list back', victim !== '', all.join(','))) return
   await overlay.click(`${MOB}[data-k="${victim}"] button[data-act="hide"]`)
   const hidden = await settle(() => sections(overlay), (s) => s.includes('hidden'), { timeoutMs: 10_000 })
   check('the eye moves a mob under Hidden', hidden.includes('hidden') && victim !== '', victim)

@@ -4,7 +4,7 @@
     "haiku",
     "sonnet"
   ],
-  "note": "The page has no Walkthrough content, only section prose; the hand-ins are Tumpy Tonics (4 in all), a Small Lantern and the Pack of Materials. Dwarven Wire is crafted into the pack, not handed in.",
+  "note": "The page tells the quest in sections and bold lines; the Material Pack comes after the say 'I will gather materials.' and the Treant Bow Staff after 'What correct components?', both as says, not separate get steps. Kelethin is on the page but not in our data.",
   "override": {
     "handIns": [
       {
@@ -12,7 +12,6 @@
         "item": "Tumpy Tonics"
       },
       {
-        "count": 1,
         "item": "Small Lantern"
       },
       {
@@ -21,56 +20,42 @@
     ],
     "steps": [
       {
-        "id": "ec3b7941",
-        "kind": "talk",
-        "npc": "Maesyn Trueshot",
-        "order": 0,
-        "part": "Introductions",
-        "say": "Hail Maesyn Trueshot",
-        "text": "Hail Maesyn Trueshot in the Kelethin ranger guild",
-        "zone": "Kelethin"
-      },
-      {
         "gate": {
           "standing": "Amiable",
           "text": "He will progress through dialogue at indifferent but won't hand you the pack until amiably."
         },
-        "id": "109d72df",
-        "kind": "get",
+        "id": "4ad6fc1b",
+        "kind": "talk",
         "npc": "Maesyn Trueshot",
-        "order": 1,
-        "part": "Introductions",
+        "order": 0,
         "receives": [
           "Material Pack"
         ],
-        "text": "Take the Material Pack from Maesyn Trueshot",
+        "say": "I will gather materials.",
+        "text": "Say \"I will gather materials.\" to Maesyn Trueshot",
         "zone": "Kelethin"
       },
       {
-        "id": "7ac43471",
+        "id": "1106fbc2",
         "kind": "talk",
         "npc": "Trantor Everhot",
-        "order": 2,
-        "part": "Dwarven Wire",
+        "order": 1,
         "say": "What dwarven wire?",
         "text": "Ask Trantor Everhot about dwarven wire",
         "zone": "North Kaladim"
       },
       {
-        "id": "d80382d1",
+        "id": "3821db9b",
         "kind": "craft",
         "needs": [
           {
-            "count": 1,
             "item": "Kiola Nut"
           },
           {
-            "count": 1,
             "item": "Water Flask"
           }
         ],
-        "order": 3,
-        "part": "Dwarven Wire",
+        "order": 2,
         "receives": [
           "Tumpy Tonics"
         ],
@@ -110,11 +95,10 @@
             "item": "Tumpy Tonics"
           }
         ],
-        "id": "799e1961",
+        "id": "71fc099b",
         "kind": "give",
         "npc": "Trantor Everhot",
-        "order": 4,
-        "part": "Dwarven Wire",
+        "order": 3,
         "receives": [
           "Dwarven Wire"
         ],
@@ -128,11 +112,10 @@
             "item": "Tumpy Tonics"
           }
         ],
-        "id": "793d9681",
+        "id": "6137b960",
         "kind": "give",
         "npc": "Trantor Everhot",
-        "order": 5,
-        "part": "Dwarven Wire",
+        "order": 4,
         "receives": [
           "Dwarven Wire"
         ],
@@ -144,21 +127,19 @@
           "standing": "Amiable",
           "text": "Make sure he cons amiably or above."
         },
-        "id": "a9d02c38",
+        "id": "f3d60c5c",
         "kind": "talk",
         "npc": "Jyle Windshot",
-        "order": 6,
-        "part": "Treant Wood",
+        "order": 5,
         "say": "I am looking for treant wood.",
         "text": "Ask Jyle Windshot for treant wood",
         "zone": "West Freeport"
       },
       {
-        "id": "f6956ea3",
+        "id": "0ac9d4c4",
         "kind": "buy",
         "npc": "Innkeep Palola",
-        "order": 7,
-        "part": "Treant Wood",
+        "order": 6,
         "receives": [
           "Small Lantern"
         ],
@@ -195,15 +176,14 @@
         ],
         "gives": [
           {
-            "count": 1,
             "item": "Small Lantern"
           }
         ],
-        "id": "c78a4c4a",
+        "id": "29c6f23a",
         "kind": "give",
+        "note": "Give them one at a time; Jyle will eat extras in the same trade.",
         "npc": "Jyle Windshot",
-        "order": 8,
-        "part": "Treant Wood",
+        "order": 7,
         "receives": [
           "Wooden Shards"
         ],
@@ -211,22 +191,20 @@
         "zone": "West Freeport"
       },
       {
-        "id": "34c70ae8",
+        "id": "dd835a0d",
         "kind": "loot",
         "npc": "spiderlings",
-        "order": 9,
-        "part": "Spiderling silk",
+        "order": 8,
         "receives": [
           "Spiderling silk"
         ],
         "text": "Collect Spiderling silk from spiderlings"
       },
       {
-        "id": "1b1d3537",
+        "id": "b9a468b9",
         "kind": "loot",
         "npc": "rogue clockwork",
-        "order": 10,
-        "part": "Micro Servos",
+        "order": 9,
         "receives": [
           "Micro Servo"
         ],
@@ -234,28 +212,23 @@
         "zone": "Steamfont Mountains"
       },
       {
-        "id": "52ba1315",
+        "id": "1669f09a",
         "kind": "craft",
         "needs": [
           {
-            "count": 1,
             "item": "Dwarven Wire"
           },
           {
-            "count": 1,
             "item": "Wooden Shards"
           },
           {
-            "count": 1,
             "item": "Spiderling Silk"
           },
           {
-            "count": 1,
             "item": "Micro Servo"
           }
         ],
-        "order": 11,
-        "part": "The Finale",
+        "order": 10,
         "receives": [
           "Pack of Materials"
         ],
@@ -274,24 +247,23 @@
             "item": "Pack of Materials"
           }
         ],
-        "id": "5fb1ec5e",
+        "id": "34b43922",
         "kind": "give",
         "npc": "Maesyn Trueshot",
-        "order": 12,
-        "part": "The Finale",
+        "order": 11,
         "text": "Give the Pack of Materials to Maesyn Trueshot",
         "zone": "Kelethin"
       },
       {
-        "id": "8842f171",
-        "kind": "get",
+        "id": "42d92262",
+        "kind": "talk",
         "npc": "Maesyn Trueshot",
-        "order": 13,
-        "part": "The Finale",
+        "order": 12,
         "receives": [
           "Treant Bow Staff"
         ],
-        "text": "Receive the Treant Bow Staff from Maesyn Trueshot",
+        "say": "What correct components?",
+        "text": "Say \"What correct components?\" to Maesyn Trueshot",
         "zone": "Kelethin"
       },
       {
@@ -314,7 +286,7 @@
             "item": "Fletching Kit"
           }
         ],
-        "order": 14,
+        "order": 13,
         "receives": [
           "Trueshot Longbow"
         ],
@@ -619,22 +591,20 @@
     "wikiFix": "State the sources of Planing Tool and Fletching Kit, the zone of Tumpy Irontoe, and whether a Wooden Heart can replace Wooden Shards in the Pack."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "bd84691747b1",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "5ca0e53452af",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": [
-      "item \"Tumpy Tonics\": not in our data",
-      "npc \"spiderlings\": not in our data",
       "zone \"Kelethin\": not in our data"
     ]
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section with one line per turn-in; state the sources of Planing Tool and Fletching Kit, the zone of Tumpy Irontoe, and whether a Wooden Heart can replace Wooden Shards."
+  "wikiFix": "Add a Checklist section: say 'I will gather materials.' to [[Maesyn Trueshot]]; Give 2 [[Tumpy Tonics]] twice to [[Trantor Everhot]]; Give [[Small Lantern]] to [[Jyle Windshot]]; Combine the Pack of Materials; Give it to Maesyn; say 'What correct components?'. State where the Planing Tool and Fletching Kit come from."
 }

@@ -368,6 +368,13 @@ pub fn route_dispel_landing(st: &mut EngineState, ts: i64, target: &str, candida
     st.zone_agg.procs.add_dispel(&label);
 }
 
+fn end_blade_interval(st: &mut EngineState) {
+    st.zone_agg.procs.melee_exposure.end_blade_interval();
+    if let Some(enc) = &mut st.current {
+        enc.agg.procs.melee_exposure.end_blade_interval();
+    }
+}
+
 /// Apply a stance/invocation change. Updates the current pair and, if an encounter is open, closes
 /// the prior span at this ts and opens a new one for the timeline's pinned rows.
 ///
@@ -397,10 +404,7 @@ pub fn apply_stance(st: &mut EngineState, group: &'static str, name: &str, ts: i
         return;
     }
     if !is_stance {
-        st.zone_agg.procs.melee_exposure.end_blade_interval();
-        if let Some(enc) = &mut st.current {
-            enc.agg.procs.melee_exposure.end_blade_interval();
-        }
+        end_blade_interval(st);
     }
     let m = crate::combat::state::Modifier {
         name: name.to_string(),

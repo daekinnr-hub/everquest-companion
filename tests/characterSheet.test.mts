@@ -43,7 +43,8 @@ import {
   type WornItemBlock
 } from '../src/shared/characterSheet'
 import { scaleStatBlock, upgradeStateForTier } from '../src/shared/itemUpgrade'
-import type { ItemStatBlock } from '../src/shared/itemStats'
+import { parseStatsBlock, type ItemStatBlock } from '../src/shared/itemStats'
+import { equippedHosts } from '../src/shared/planner/inventorySlots'
 import { buildItemDbIndex, itemKey, type ItemDbFile } from '../src/main/itemsDb'
 
 const REAL_DUMP = readFileSync(
@@ -207,6 +208,17 @@ test('percentages are STATED side by side, never added', () => {
   assert.deepEqual(totals.unsummed, [{ label: 'Haste', values: ['+36%', '+21%'] }])
 })
 
+test('an item worn in the Ammo slot gives no stats; the same item elsewhere does (owner, 2026-12-13)', () => {
+  const item = { block: block({ ac: 5, stats: [{ key: 'STR', value: '+7' }] }) }
+  const inAmmo = sumGear([{ ...item, ammo: true }])
+  assert.equal(inAmmo.ac, 0)
+  assert.deepEqual(inAmmo.stats, [])
+  assert.equal(inAmmo.counted, 0)
+  const elsewhere = sumGear([item])
+  assert.equal(elsewhere.ac, 5)
+  assert.deepEqual(elsewhere.stats, [{ label: 'Strength', total: 7, from: 1 }])
+})
+
 test('integers sum, saves stay split out, and END folds onto ENDURANCE', () => {
   const totals = sumGear([
     worn0({ ac: 21, stats: [{ key: 'STR', value: '+20' }, { key: 'END', value: '10' }], saves: [{ key: 'SV FIRE', value: '+10' }] }),
@@ -366,4 +378,46 @@ test('the known cross-source name gap is SURFACED, not smoothed over (law 12)', 
   // matcher would close that by luck and close others by the same luck, so the sheet reports it.
   // Asserted as a CEILING: a future scrape that adds the page legitimately drives this to 0.
   assert.ok(totals.unknown <= 1, `${String(totals.unknown)} worn items are missing from the corpus`)
+})
+
+// THE +11 AMPLIFICATION SLOT (2026-12-12): a +11 item's `-Slot11` row, as the owner's export of that day writes it.
+test('the +11 Amplification slot is read off -Slot11, kept out of the four sockets and out of the gems to plan', () => {
+  const amp = parseInventoryDump(
+    [
+      'Location\tName\tID\tCount\tSlots',
+      "Primary\tWu's Fist of Mastery +11\t27715\t1\t11",
+      'Primary-Slot8\tGolem Metal Wand (Exaltation)\t14313\t1\t11',
+      "Primary-Slot10\tDoll's Fang (Exaltation)\t181074\t1\t11",
+      "Primary-Slot11\tWu's Fist of Mastery (Exaltation)\t27715\t1\t11",
+      'Secondary\tShort Sword +11\t1\t1\t11',
+      'Secondary-Slot11\tEmpty\t0\t0\t0',
+      'General 1\tBackpack\t17005\t1\t11',
+      'General 1-Slot11\tFishbone Earring (Exaltation)\t10313\t1\t11',
+      "General 2-Slot3\tEngineer's Ring +11\t1545\t1\t11",
+      "General 2-Slot3-Slot11\tEngineer's Ring (Exaltation)\t1545\t1\t11"
+    ].join('\n')
+  )
+  const grid = sheetCells(amp).cells
+  const primary = grid.find((c) => c.id === 'primary')?.item
+  assert.equal(primary?.amplification, "Wu's Fist of Mastery")
+  assert.deepEqual(primary?.sockets.map((s) => s.type), ['Click', 'Proc'], 'the four sockets are untouched')
+  assert.equal(grid.find((c) => c.id === 'secondary')?.item?.amplification, null, 'a stated Empty')
+  // the slot's copy is no gem to plan; a loose exaltation in a bag's 11th slot still is
+  assert.deepEqual(ownedExaltations(amp).map((o) => o.name), ['Golem Metal Wand', "Doll's Fang", 'Fishbone Earring'])
+  // ...and what is worn there is counted amplified: the planner's hosts say so (Best in slot's Worn, the Gear card).
+  const hosts = equippedHosts(amp)
+  assert.equal(hosts.find((h) => h.slot === 'PRIMARY')?.amplified, true)
+  assert.equal(hosts.find((h) => h.slot === 'SECONDARY')?.amplified, undefined, 'an Empty slot is not amplified')
+})
+
+test("THE GEAR SUM COUNTS A WORN +11 AMPLIFIED ONLY WHEN ITS SLOT HOLDS AN EXALTATION (the owner's Engineer's Ring, 2026-12-12)", () => {
+  const ring = parseStatsBlock('Lore Equipped, No Trade\n\nSlot: FINGER\n\nAC: 20\n\nSTR: +5 STA: +5 INT: +5 WIS: +5 AGI: +5 DEX: +5 CHA: +5 HP: +5 MANA: +20 END: +20\n\nSize: TINY WT: 0.1\n\nClass: WAR\n\nRace: ALL')
+  const empty = sumGear([{ tier: 11, block: ring }])
+  const filled = sumGear([{ tier: 11, block: ring, amplified: true }])
+  assert.deepEqual([empty.ac, filled.ac], [42, 46])
+  const val = (t: typeof empty, label: string): number | undefined => t.stats.find((s) => s.label === label)?.total
+  assert.deepEqual(['HP', 'Mana', 'Strength'].map((l) => [val(empty, l), val(filled, l)]), [[16, 17], [42, 46], [16, 17]])
+  assert.deepEqual([empty, filled].map((t) => t.saves.find((s) => s.label === 'SV Void')?.total), [11, 13])
+  // A +10 with the flag set reads as a +10: the slot does not exist below +11.
+  assert.equal(sumGear([{ tier: 10, block: ring, amplified: true }]).ac, sumGear([{ tier: 10, block: ring }]).ac)
 })

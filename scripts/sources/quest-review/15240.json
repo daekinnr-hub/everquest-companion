@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The page says 'take this as payment' and 'the reward item as listed above', but no reward item is listed on the page; the file names none. The line 'The pirates can be found ... then turn it into Styria to get:' ends without the reward text that should follow. The Bracers of Erollisi: 'Return it to me' and 'the pair' disagree on how many are returned, and the page does not say the leader drops them. Erollisi Isle and Seafury island are named in text, not as zone links; the zone is set to the start zone, Ocean of Tears. Styria's position (578, -9357) has no /loc label; it is read as y, x.",
+  "note": "The page's reward is 'a reward item as listed above' but none is listed, and the line before the reward is cut off; Bracers 'it' versus 'the pair' disagree on count.",
   "override": {
     "giverLoc": {
       "x": -9357,
@@ -19,25 +20,23 @@
     ],
     "steps": [
       {
-        "id": "8124581e",
+        "id": "2d86d857",
         "kind": "talk",
         "npc": "Styria Fearnon",
         "order": 0,
-        "part": "Walkthrough",
         "say": "I wish to hunt the pirates.",
         "text": "Tell Styria Fearnon you wish to hunt the pirates",
         "zone": "Ocean of Tears"
       },
       {
-        "id": "bebf0306",
+        "id": "113cb6bb",
         "kind": "kill",
         "npc": "a pirate",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Pirate's Earring"
         ],
-        "text": "Kill pirates on Seafury island (about +780, -5440) until one drops a Pirate's Earring"
+        "text": "Loot Pirate's Earring"
       },
       {
         "factions": [
@@ -72,11 +71,10 @@
             "item": "Pirate's Earring"
           }
         ],
-        "id": "5aa93bc2",
+        "id": "b8095045",
         "kind": "give",
         "npc": "Styria Fearnon",
         "order": 2,
-        "part": "Walkthrough",
         "text": "Turn the Pirate's Earring in to Styria Fearnon for payment",
         "zone": "Ocean of Tears"
       },
@@ -86,13 +84,13 @@
             "item": "Bracers of Erollisi"
           }
         ],
-        "id": "489a79c2",
+        "id": "e27fbc89",
         "kind": "give",
+        "note": "Their leader may have the pair",
         "npc": "Styria Fearnon",
         "optional": true,
         "order": 3,
-        "part": "Walkthrough",
-        "text": "Optional: return the Bracers of Erollisi to Styria Fearnon (from the pirate leader)",
+        "text": "Return the Bracers of Erollisi to Styria Fearnon",
         "zone": "Ocean of Tears"
       }
     ]
@@ -197,18 +195,17 @@
     ],
     "wikiFix": "Add a Checklist section: kill pirates for a Pirate's Earring on Seafury island and turn each in to Styria Fearnon; list the reward item and fix the cut-off line."
   },
-  "reason": "contradiction",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "af517c8d8766",
-  "signals": [
-    "unaccountedItems",
-    "walkthroughNoSteps"
+  "reason": "missing",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Pirate's Earring\": kind kill against the rules' loot"
   ],
+  "rulesHash": "a5331deb8b81",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section: kill pirates for a Pirate's Earring on Seafury island and turn each in to Styria Fearnon; list the reward item and fix the cut-off line."
+  "wikiFix": "List the reward item(s) Styria gives; finish the cut-off 'then turn it into Styria to get:' line; say whether one Bracers or a pair is returned and who drops them; add a Checklist section."
 }

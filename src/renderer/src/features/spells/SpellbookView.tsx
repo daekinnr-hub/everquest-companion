@@ -46,49 +46,47 @@
 //     point of this surface, it is one popper rather than one per cell, and it opens on a 250ms
 //     hover intent rather than on mount.
 
-import { type JSX, memo, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import type { SpellbookSnapshot } from '@shared/outputs/spellbook'
+import { spellbookOwnedKeys, spellbookSpells } from '@shared/spellbookOwnership'
+import OutputKindLine from '../../components/OutputKindLine'
+import { useSpellbookDump } from '../../lib/useSpellbookDump'
 import { useHistoryScroll, useFilterState } from '../../lib/useViewHistory'
-import {
-  Box,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TableSortLabel,
-  Typography,
-  tableCellClasses
-} from '@mui/material'
-import { UPGRADE_CATEGORY_LABEL } from '@shared/spellUpgrade'
-import {
-  PAYOFF_MARKS,
-  spellbookCorpus,
-  spellbookRowsOf,
-  type SpellbookQuery,
-  type SpellbookRow,
-  type SpellbookSort
-} from '@shared/spellbook'
+import { Box, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography } from '@mui/material'
+import { spellbookCorpus, spellbookRowsOf, type SpellbookQuery, type SpellbookRow, type SpellbookSort } from '@shared/spellbook'
 import { useLevelUnlocks } from '../leveling/useLevelUnlocks'
 // THE GEAR TAB'S CLASS-FILTER STATE, under this tab's own key (owner, 2026-09-10). See
 // `useFollowingClasses` for why the shape is shared with Gear and the storage deliberately is not;
 // `SpellClassFilter` for why the Upgrades tab shares this key (owner, 2026-10-20).
 import { useSpellClasses } from './SpellClassFilter'
-import { SpellTooltip } from '../../lib/SpellCard'
 import { useWindowedRows } from '../../lib/useWindowedRows'
+import { useModule } from '../../lib/useModule'
+import { judgedVendorRowsBySpell } from '@shared/spellVendorStock'
+import { SPELL_VENDORS_MODULE, type SpellVendorsSnap } from '@shared/spellVendors'
 import SpellbookToolbar from './SpellbookToolbar'
-import SpellIcon from './SpellIcon'
+import { useColumnFit } from '../../lib/useColumnFit'
+import { FitColGroup, fitTableSx } from '../../lib/FitColGroup'
+import { TABLE_WIDTH_KEYS } from '../../lib/columnResize'
+import { ColumnGrip, ColumnResizeScope, RESET_WIDTHS_LABEL, useColumnWidths } from '../../lib/useColumnResize'
+import { SORT_ICON_SX } from '../../lib/SortHeadCell'
+import { useRawPref } from '../combat/useCombatPrefs'
+import { toggleInOrder } from '../gear/gearPrefs'
+import GearPicker from '../gear/GearPickers'
 import { SPELL_ROW_HEIGHT } from './SpellsTypography'
+import { UNSTATED } from './spellbookFormat'
+import { SPELL_FIT, SPELL_FIT_METRICS, SpellRow } from './SpellbookRow'
 import {
-  classesText,
-  grantsText,
-  headlineFigure,
-  seconds,
-  ticksText,
-  whole,
-  UNSTATED
-} from './spellbookFormat'
+  SPELLBOOK_COLUMN_LABEL,
+  SPELLBOOK_COLUMNS,
+  SPELLBOOK_COLUMNS_KEY,
+  SPELLBOOK_COLUMNS_RESET,
+  DEFAULT_SPELLBOOK_COLUMNS,
+  readSpellbookColumns,
+  shownSpellbookColumns,
+  spellbookFlexColumn,
+  type SpellbookColumn,
+  type SpellbookShown
+} from './spellbookColumns'
 
 /**
  * Dense row height (px) - the number the windowing hook is handed.
@@ -99,189 +97,18 @@ import {
  */
 const ROW_HEIGHT = SPELL_ROW_HEIGHT
 
-/**
- * The fixed-height contract, as one style. See the header.
- *
- * THE FIGURE COLUMNS' DIGITS ARE STATED HERE TOO, once per row rather than as an `sx` on each of
- * the four cells (the lag sweep, 2026-10-11): every `sx` is a style the theme resolves on every
- * render of every row, and a screenful of them was most of what a keystroke paid.
- */
-const FIXED_ROW = {
-  height: ROW_HEIGHT,
-  maxHeight: ROW_HEIGHT,
-  '& td': {
-    py: 0,
-    maxHeight: ROW_HEIGHT,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis'
-  },
-  [`& .${tableCellClasses.alignRight}`]: { fontVariantNumeric: 'tabular-nums' }
-} as const
-
-/** The two faces of a payoff glyph (`PayoffCell`) - one object each, never a literal per glyph. */
-const MARK_ON = { fontFamily: 'monospace', fontWeight: 700, color: 'primary.main' } as const
-const MARK_OFF = { fontFamily: 'monospace', fontWeight: 400, color: 'text.disabled' } as const
-
 /** The rows the first paint draws: none - see `settled` in the view. */
 const NO_ROWS: SpellbookRow[] = []
 
-/** How many columns a spacer has to span. */
-const COLUMN_COUNT = 10
-
-/** The spacer rows that reserve the full scroll height - see `useWindowedRows`. */
-function PadRow({ height }: { height: number }): JSX.Element | null {
+/** The spacer rows that reserve the full scroll height - see `useWindowedRows`. `span`: the columns drawn. */
+function PadRow({ height, span }: { height: number; span: number }): JSX.Element | null {
   if (height <= 0) return null
   return (
     <TableRow style={{ height }}>
-      <TableCell colSpan={COLUMN_COUNT} sx={{ p: 0, border: 0 }} />
+      <TableCell colSpan={span} sx={{ p: 0, border: 0 }} />
     </TableRow>
   )
 }
-
-/**
- * The payoff column: which of the five things a mote tier moves for this row.
- *
- * The owner's question 2 answered ACROSS A LIST rather than one spell at a time, which is the thing
- * a page cannot do for you. A lit glyph is a gain; an unlit one is a gain this spell does not get.
- * Both are drawn, because "M C" with nothing beside it reads as missing data, while a dim `N` beside
- * a bright `M` reads as the fact it is: upgrading this buys mana and not numbers.
- *
- * ONE `title` FOR THE WHOLE CELL rather than one per glyph. Five poppers a row was most of this
- * tab's first paint (see the header), and the legend a reader wants is all five lines anyway.
- */
-function PayoffCell({ row }: { row: SpellbookRow }): JSX.Element {
-  const legend = PAYOFF_MARKS.map(
-    (m) => `${m.glyph}  ${row.payoff[m.key] === true ? m.title : `no change: ${m.title}`}`
-  ).join('\n')
-  return (
-    <Stack
-      direction="row"
-      spacing={0.25}
-      title={legend}
-      data-testid="spellbook-payoff"
-      data-spell={row.name}
-    >
-      {PAYOFF_MARKS.map((m) => {
-        const on = row.payoff[m.key] === true
-        return (
-          <Typography
-            key={m.glyph}
-            variant="body2"
-            component="span"
-            data-testid="spellbook-payoff-mark"
-            data-mark={m.key}
-            data-on={on ? 'yes' : 'no'}
-            sx={on ? MARK_ON : MARK_OFF}
-          >
-            {m.glyph}
-          </Typography>
-        )
-      })}
-    </Stack>
-  )
-}
-
-/**
- * One spell. The name keeps the app's spell card; everything else explains itself with `title`.
- *
- * `memo` on the row object (the lag sweep, 2026-10-11): the rows come from a corpus the view keeps
- * across keystrokes (`spellbookCorpus`), so a spell still on screen after one is the same object
- * and its row is not drawn again - only the rows the keystroke scrolled into view are.
- */
-const SpellRow = memo(function SpellRow({ row }: { row: SpellbookRow }): JSX.Element {
-  const figure = headlineFigure(row)
-  const era = row.outOfEra === true
-  return (
-    <TableRow
-      hover
-      sx={FIXED_ROW}
-      data-testid="spellbook-row"
-      data-spell={row.name}
-      data-tier={row.tier}
-    >
-      <TableCell>
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-          <SpellIcon iconId={row.iconId} />
-          <SpellTooltip name={row.name} placement="right">
-            <Typography
-              variant="body1"
-              noWrap
-              sx={{ color: era ? 'warning.main' : undefined, fontWeight: 600 }}
-              title={era ? 'the wiki places this spell out of era' : undefined}
-              data-testid={era ? 'spellbook-out-of-era' : undefined}
-            >
-              {row.name}
-            </Typography>
-          </SpellTooltip>
-        </Stack>
-      </TableCell>
-      <TableCell>
-        {/* THE CELL SHOWS THE CLASSES YOU PICKED, the hover shows every class that gains it. */}
-        <Typography
-          variant="body2"
-          sx={{ color: 'text.secondary' }}
-          noWrap
-          title={classesText(row.at, row.at.length)}
-        >
-          {classesText(row.shownAt)}
-        </Typography>
-      </TableCell>
-      <TableCell>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }} noWrap data-testid="spellbook-category">
-          {UPGRADE_CATEGORY_LABEL[row.category]}
-        </Typography>
-      </TableCell>
-      {/* THE LINE IS THE GAME'S OWN STACKING GROUP (Malkil, 2026-09-10: *"Maybe if it showed the
-          spell line it would make sense. Possibly have a way to show what spells it replaces as
-          well."*). The `title` is the second half of his ask, and it is also what makes the
-          newest-rank chip stop looking arbitrary: the row that survived says what it superseded. */}
-      <TableCell data-testid="spellbook-line">
-        <Typography
-          variant="body2"
-          sx={{ color: 'text.secondary' }}
-          noWrap
-          title={
-            row.replaces === undefined
-              ? row.line
-              : `${row.line ?? 'no line'}
-replaces ${row.replaces.join(', ')}`
-          }
-        >
-          {row.line ?? UNSTATED}
-        </Typography>
-      </TableCell>
-      {/* THE COLUMN THE OWNER ASKED FOR: what it actually does, in the row itself. */}
-      <TableCell data-testid="spellbook-grants">
-        <Typography variant="body2" noWrap title={row.grants.map((g) => g.line).join('\n')}>
-          {grantsText(row.grants)}
-        </Typography>
-      </TableCell>
-      <TableCell align="right">
-        <Typography variant="body2" data-testid="spellbook-figure" data-kind={figure.label}>
-          {figure.value}
-        </Typography>
-      </TableCell>
-      <TableCell align="right">
-        <Typography variant="body2" data-testid="spellbook-mana">
-          {whole(row.mana)}
-        </Typography>
-      </TableCell>
-      <TableCell align="right">
-        <Typography variant="body2">{seconds(row.castSeconds)}</Typography>
-      </TableCell>
-      {/* DURATION AT THE TIER - one of the few columns the slider genuinely moves on a buff. */}
-      <TableCell align="right">
-        <Typography variant="body2" data-testid="spellbook-duration">
-          {ticksText(row.durationTicks)}
-        </Typography>
-      </TableCell>
-      <TableCell>
-        <PayoffCell row={row} />
-      </TableCell>
-    </TableRow>
-  )
-})
 
 /**
  * A COLUMN YOU CAN SORT BY, which is the Gear tab's idiom brought over (Malkil, 2026-09-10:
@@ -322,6 +149,7 @@ function SortCell({
       data-testid={`spellbook-sort-${id}`}
     >
       <TableSortLabel
+        sx={SORT_ICON_SX}
         active={active}
         direction={active && desc ? 'desc' : 'asc'}
         onClick={() =>
@@ -330,15 +158,83 @@ function SortCell({
       >
         {label}
       </TableSortLabel>
+      <ColumnGrip col={id} />
     </TableCell>
   )
 }
 
+const SOURCE_HEADER_TITLE =
+  "Where to get it: a vendor from the wiki's spell page or one your own log saw offer or sell the scroll (seen by you, at your price), Drop only when the wiki says it drops and no vendor is known, else Unknown. A merchant seen once, and no known vendor of the spell's classes, is marked: it may be a scroll a player sold to it."
+
 const PAYOFF_HEADER_TITLE =
   'What a mote tier buys: N numbers, T duration, M mana, C cast time, R resist. A dim letter is a gain this spell does not get.'
 
+/** A header's alignment and hover, where it has one (the label is `SPELLBOOK_COLUMN_LABEL`). */
+const HEAD: Partial<Record<SpellbookShown, { align?: 'right'; title?: string }>> = {
+  line: { title: 'The spell line, which is the game\'s own stacking group: two spells on one line never both stand. Hover a row to see what it replaces.' },
+  figure: { align: 'right' },
+  mana: { align: 'right' },
+  cast: { align: 'right' },
+  duration: { align: 'right' },
+  upgrade: { title: PAYOFF_HEADER_TITLE },
+  source: { title: SOURCE_HEADER_TITLE }
+}
+
+/**
+ * WHICH COLUMNS ARE DRAWN (spellbookColumns.ts; owner, 2026-12-17): the stored pick or the default, the fit's columns
+ * for it (one identity per pick, so the fit is not worked out again per render), and the column that takes the room left.
+ */
+function useSpellbookColumns(): {
+  chosen: SpellbookColumn[] | null
+  setChosen: (next: SpellbookColumn[] | null) => void
+  shown: readonly SpellbookShown[]
+  fitCols: typeof SPELL_FIT
+  flex: SpellbookShown
+} {
+  const [stored, setStored] = useRawPref(SPELLBOOK_COLUMNS_KEY)
+  const chosen = useMemo(() => readSpellbookColumns(stored), [stored])
+  const shown = useMemo(() => shownSpellbookColumns(chosen), [chosen])
+  const fitCols = useMemo(() => SPELL_FIT.filter((c) => (shown as readonly string[]).includes(c.id)), [shown])
+  const setChosen = (next: SpellbookColumn[] | null): void => setStored(next === null ? null : JSON.stringify(next))
+  return { chosen, setChosen, shown, fitCols, flex: spellbookFlexColumn(shown) }
+}
+
+/** The Columns chip: the Inventory tab's picker (GearPicker), over the Spellbook's columns. Spell is always drawn. */
+function ColumnsPicker({ chosen, onChange }: { chosen: SpellbookColumn[] | null; onChange: (next: SpellbookColumn[] | null) => void }): JSX.Element {
+  const widths = useColumnWidths(TABLE_WIDTH_KEYS.spellbook)
+  return (
+    <GearPicker
+      label="Columns"
+      testId="spellbook-columns"
+      hint="Which columns the table draws. Every one of them sorts."
+      options={SPELLBOOK_COLUMNS}
+      optionLabel={(c: SpellbookColumn) => SPELLBOOK_COLUMN_LABEL[c]}
+      chosen={chosen}
+      fallback={DEFAULT_SPELLBOOK_COLUMNS}
+      resetLabel={SPELLBOOK_COLUMNS_RESET}
+      toggle={(base, c) => toggleInOrder(SPELLBOOK_COLUMNS, base, c)}
+      onChange={onChange}
+      action={{ label: RESET_WIDTHS_LABEL, testId: 'spellbook-reset-widths', disabled: !widths.resized, onClick: widths.resetAll }}
+    />
+  )
+}
+
+/** Why the list is empty: the ownership chips need the book, which may be unread or not there at all. */
+function noHitsText(byOwnership: boolean, book: SpellbookSnapshot | null | undefined): string {
+  if (!byOwnership || book) return 'no spell matches those filters'
+  return book === null ? 'No spellbook export for this character yet. Type /outputfile spellbook in game.' : 'Reading your spellbook…'
+}
+
 export default function SpellbookView(): JSX.Element {
   const data = useLevelUnlocks()
+  const dump = useSpellbookDump()
+  const owned = useMemo(() => spellbookOwnedKeys(dump.book), [dump.book])
+  // The offers, plus a spell the game took out of play that this book has (Conjure Corpse since 2026-12-15).
+  const spells = useMemo(() => spellbookSpells(data, owned), [data, owned])
+  // The merchants the log saw offer or sell each scroll (`spell_vendors.rs`), judged stock or seen once
+  // (`spellVendorStock.ts`) and grouped once per module move.
+  const vendorSnap = useModule<SpellVendorsSnap>(SPELL_VENDORS_MODULE)
+  const seen = useMemo(() => judgedVendorRowsBySpell(vendorSnap, data.spells), [vendorSnap, data.spells])
   // Mounted HERE and passed down, never inside the toolbar: two mounts of one storage key would
   // each hold their own copy and only one would re-read after the other wrote.
   const classes = useSpellClasses()
@@ -359,10 +255,15 @@ export default function SpellbookView(): JSX.Element {
   // THE CORPUS IS READ ONCE per (catalogue, tier, class picks) and a keystroke only filters and
   // orders it - `spellbookCorpus` states the split, and why the rows it hands out are shared.
   const corpus = useMemo(
-    () => spellbookCorpus(data.spells, deferredTier, deferredQuery.classes),
-    [data.spells, deferredTier, deferredQuery.classes]
+    () => spellbookCorpus(spells, deferredTier, deferredQuery.classes, seen),
+    [spells, deferredTier, deferredQuery.classes, seen]
   )
-  const rows = useMemo(() => spellbookRowsOf(corpus, deferredQuery), [corpus, deferredQuery])
+  const rows = useMemo(() => spellbookRowsOf(corpus, deferredQuery, owned), [corpus, deferredQuery, owned])
+  // The widths are the whole corpus's, so a keystroke that narrows the list moves no column.
+  const everyRow = useMemo(() => corpus.map((e) => e.row), [corpus])
+  const cols = useSpellbookColumns()
+  const widths = useColumnWidths(TABLE_WIDTH_KEYS.spellbook)
+  const fit = useColumnFit(cols.fitCols, everyRow, SPELL_FIT_METRICS, widths.user)
   // THE SCREENFUL MOUNTS AFTER THE SHELL HAS PAINTED (the lag sweep, 2026-10-11). The open was one
   // 62-93 ms task, nearly all of it the first screenful's styling; in a transition React slices the
   // row render between tasks and the commit is the rows alone. Mount-only - afterwards a
@@ -386,52 +287,40 @@ export default function SpellbookView(): JSX.Element {
         classes={classes}
         shown={rows.length}
         total={data.spells.length}
+        bookKnown={owned !== null}
+        columns={<ColumnsPicker chosen={cols.chosen} onChange={cols.setChosen} />}
       />
+      {/* Keyed on the dump's time, so a Refresh that finds a newer file shows its age. */}
+      <OutputKindLine key={dump.book?.at ?? 'none'} kind="spellbook" why="Type it in game to filter by the spells you have." quiet loadedAt={dump.readAt} onRefresh={dump.refresh} testId="spellbook-dump-line" />
       {data.spells.length === 0 ? (
         <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="spellbook-empty">
           the spell catalogue has not loaded yet
         </Typography>
       ) : (
         <TableContainer ref={scrollRef} sx={{ flexGrow: 1, minHeight: 0 }}>
-          <Table size="small" stickyHeader>
-            <TableHead>
-              <TableRow>
-                <SortCell id="name" label="Spell" query={query} onQuery={setQuery} />
-                <SortCell id="level" label="Classes" query={query} onQuery={setQuery} />
-                <SortCell id="kind" label="Kind" query={query} onQuery={setQuery} />
-                <SortCell
-                  id="line"
-                  label="Line"
-                  title="The spell line, which is the game's own stacking group: two spells on one line never both stand. Hover a row to see what it replaces."
-                  query={query}
-                  onQuery={setQuery}
-                />
-                <SortCell id="grants" label="Grants" query={query} onQuery={setQuery} />
-                <SortCell id="figure" label="Dmg / heal" query={query} onQuery={setQuery} align="right" />
-                <SortCell id="mana" label="Mana" query={query} onQuery={setQuery} align="right" />
-                <SortCell id="cast" label="Cast" query={query} onQuery={setQuery} align="right" />
-                <SortCell
-                  id="duration"
-                  label="Lasts"
-                  query={query}
-                  onQuery={setQuery}
-                  align="right"
-                />
-                <SortCell id="upgrade" label="Upgrade" title={PAYOFF_HEADER_TITLE} query={query} onQuery={setQuery} />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              <PadRow height={win.topPad} />
-              {shown.slice(win.start, win.end).map((r) => (
-                <SpellRow key={r.key} row={r} />
-              ))}
-              <PadRow height={win.bottomPad} />
-            </TableBody>
-          </Table>
+          <ColumnResizeScope widths={widths} cols={cols.fitCols} ids={cols.shown} flex={cols.flex} fit={fit} metrics={SPELL_FIT_METRICS} resetInMenu testId="spellbook">
+            <Table size="small" stickyHeader sx={fitTableSx(fit)} data-testid="spellbook-table">
+              <FitColGroup ids={cols.shown} fit={fit} flex={cols.flex} />
+              <TableHead>
+                <TableRow>
+                  {cols.shown.map((c) => (
+                    <SortCell key={c} id={c} label={SPELLBOOK_COLUMN_LABEL[c]} align={HEAD[c]?.align} title={HEAD[c]?.title} query={query} onQuery={setQuery} />
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                <PadRow height={win.topPad} span={cols.shown.length} />
+                {shown.slice(win.start, win.end).map((r) => (
+                  <SpellRow key={r.key} row={r} shown={cols.shown} />
+                ))}
+                <PadRow height={win.bottomPad} span={cols.shown.length} />
+              </TableBody>
+            </Table>
+          </ColumnResizeScope>
           {settled && rows.length === 0 && (
             <Box sx={{ p: 2 }}>
               <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="spellbook-no-hits">
-                no spell matches those filters
+                {noHitsText(query.ownership !== undefined, dump.book)}
               </Typography>
             </Box>
           )}
@@ -442,3 +331,4 @@ export default function SpellbookView(): JSX.Element {
 }
 
 export { UNSTATED }
+

@@ -5,15 +5,6 @@
   ],
   "note": "The page does not say what to kill for the spore mushrooms; 'A fungus spore' is a related NPC but no step names it. Carver Cagrek's zone is not stated on this page.",
   "override": {
-    "handIns": [
-      {
-        "count": 4,
-        "item": "A Spore Mushroom"
-      },
-      {
-        "item": "Fungus Dung Pie"
-      }
-    ],
     "steps": [
       {
         "id": "faa65a1d",
@@ -86,15 +77,14 @@
             "item": "Fungus Dung Pie"
           }
         ],
-        "id": "f7478752",
+        "id": "ea5e0409",
         "kind": "give",
         "npc": "Hergor",
         "order": 4,
-        "part": "Walkthrough",
         "receives": [
           "random piece of large tattered or large raw-hide armor"
         ],
-        "text": "Hand the Fungus Dung Pie to Hergor",
+        "text": "Give Fungus Dung Pie to Hergor",
         "zone": "Grobb"
       }
     ]
@@ -197,8 +187,8 @@
     "wikiFix": "Add a Checklist section: Talk to Hergor; get four A Spore Mushroom in Innothule Swamp; hand four to Carver Cagrek; hand the Fungus Dung Pie to Hergor."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "8517469e71a1",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "2078dcfa5ed3",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

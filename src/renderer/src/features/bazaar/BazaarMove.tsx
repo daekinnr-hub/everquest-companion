@@ -1,5 +1,5 @@
 // A price move up or down, in the status words rather than color alone. Shared by the list's rows
-// (BazaarItemRow.tsx) and the picked item's price grid (BazaarView.tsx).
+// (BazaarItemRow.tsx) and the picked item's prices (AuctionDetail.tsx).
 
 import { type JSX } from 'react'
 import { Typography } from '@mui/material'

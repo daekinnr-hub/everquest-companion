@@ -7,7 +7,7 @@
 // carries:
 //
 //   name            the display name, which is the only facet a narrow search would have had
-//   trigger         the SAME badge the row prints (`triggerBadge`) — so the kind (`buffExpired`),
+//   trigger         the full badge (`triggerBadge`: the row's tooltip, not the player-facing line) — so the kind (`buffExpired`),
 //                   the shape word (`event` / `raw` / `app` / `any` / `all`), the app signal, the
 //                   raw pattern's own text, and every `where` key AND value, `spell` included
 //   sound pack      the pack's id and its display name
@@ -17,8 +17,8 @@
 //                   one, and it is often the most memorable sentence about an alert)
 //
 // SEARCHING THE BADGE RATHER THAN RE-WALKING THE TRIGGER is the load-bearing choice here. The
-// badge is what the row already shows, so "search what you see" is true by construction rather
-// than by two functions agreeing today; and a composite trigger, a `where` matcher this module
+// badge is the row's full trigger text (its tooltip; the line under the name shows the player-facing
+// `playerTriggerLine`, which leaves internal ids out, and search still finds them); and a composite trigger, a `where` matcher this module
 // has never heard of, and any future primitive shape all arrive already spelled out. One string,
 // one source.
 //

@@ -26,15 +26,16 @@ import type { CharacterSnap } from '@shared/types'
 import { useModule } from '../../lib/useModule'
 import { FriendsOnline } from './FriendsOnline'
 import { CrawlStrip } from './CrawlStrip'
+import { TokenPills } from '../loot/TokenPills'
 
 /** `right`: a control at the strip's far end (the Overview's Customize). */
 export function ZoneStrip({ right }: { right?: ReactNode } = {}): JSX.Element {
   const who = useModule<CharacterSnap>('character')
   return (
     <Box sx={{ px: 1.25, py: 0.75, flexShrink: 0, borderRadius: 1, bgcolor: 'background.paper' }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+      <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', minWidth: 0, flexWrap: 'wrap', rowGap: 0.5 }}>
         <PlaceIcon sx={{ fontSize: 16, color: 'text.disabled', flexShrink: 0 }} />
-        <Typography variant="body2" noWrap data-testid="overview-zone" sx={{ fontWeight: 600, minWidth: 0 }}>
+        <Typography variant="body2" noWrap data-testid="overview-zone" sx={{ fontWeight: 600, minWidth: 0, flexShrink: 0, maxWidth: '100%' }}>
           {/* A zone we have not seen a line for is left UNSAID, never guessed. */}
           {who?.zone ?? '-'}
         </Typography>
@@ -46,6 +47,8 @@ export function ZoneStrip({ right }: { right?: ReactNode } = {}): JSX.Element {
         <FriendsOnline />
         {/* The Dungeon Crawl kill count inside a crawl, else its past runs (owner, 2026-12-04). */}
         <CrawlStrip />
+        {/* The reincarnation token pills, opening into the token card (owner, 2026-12-06: "M1. Maybe B and C?"). */}
+        <TokenPills />
         {right !== undefined && <Box sx={{ flexGrow: 1 }} />}
         {right}
       </Stack>

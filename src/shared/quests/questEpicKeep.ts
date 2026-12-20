@@ -31,6 +31,7 @@ import type { QuestEntry } from '../types'
 import { isEpicQuest } from './questBrowse'
 import { questCountKey } from './questEvidence'
 import { questNeedOf, type QuestItemNeed } from './questLootWarn'
+import { questItemGameSpelling } from './questItemSpelling'
 import type { QuestDetailIndex, QuestItemIndex, QuestStep } from './types'
 import { questHiddenByDefault } from './questWikiDeleted'
 import { epicItemId, type EpicKeepPrefs } from './questEpicKeepPrefs'
@@ -43,7 +44,8 @@ export interface EpicKeepItem {
   /** its counting key (`questCountKey`) */
   key: string
   /** the key of the item page the pack found for a looser spelling (`QuestItemInfo.page`: `Head` is
-   *  `Head of Sir Edwin Motte`), when it differs: the game writes that name */
+   *  `Head of Sir Edwin Motte`), or of a no-record name without its article (questItemSpelling.ts: `A Small Gem`
+   *  is `Small Gem`), when it differs: the game writes that name */
   alias?: string
   /** the most one step (or the hand-in list) asks for */
   count: number
@@ -73,13 +75,16 @@ function stepNames(s: QuestStep): Named[] {
   return [...(s.gives ?? []).map((g) => ({ item: g.item, count: g.count ?? 1 })), ...(s.needs ?? []).map((n) => ({ item: n.item, count: n.count ?? 1 })), ...(s.receives ?? []).map((item) => ({ item, count: 1 }))]
 }
 
-/** The names one epic's page gives its items, in page order, with each one's count. */
+/** The names one epic's page gives its items, in page order, with each one's count. The catalog's required items an
+ *  owner override says the quest does not need (`QuestDetail.notNeeded`, owner 2026-12-14: Rogue Epic's rapiers, "those
+ *  are not required to spawn Stanos") stay off while the override stands. */
 function namesOf(q: QuestEntry, details: QuestDetailIndex): Named[] {
   const d = details[q.page] ?? {}
+  const notNeeded = new Set((d.notNeeded ?? []).map((i) => i.toLowerCase()))
   const all = [
     ...(d.steps ?? []).flatMap(stepNames),
     ...(d.handIns ?? []).map((h) => ({ item: h.item, count: h.count ?? 1 })),
-    ...(q.requiredItems ?? []).map((item) => ({ item, count: 1 })),
+    ...(q.requiredItems ?? []).filter((item) => !notNeeded.has(item.toLowerCase())).map((item) => ({ item, count: 1 })),
     ...(q.rewards ?? []).map((r) => ({ item: r.name, count: 1 }))
   ]
   return all.filter((n) => n.item.trim() !== '')
@@ -95,8 +100,9 @@ function itemsOf(q: QuestEntry, data: EpicKeepData): EpicKeepItem[] {
       if (n.count > prev.count) byKey.set(key, { ...prev, count: n.count })
       continue
     }
-    const page = data.items[n.item]?.page
-    const alias = page === undefined ? undefined : questCountKey(page)
+    // the game's spelling: the pack's page for it, or a no-record name without its article (`Small Gem`)
+    const spelling = questItemGameSpelling(n.item, data.items[n.item])
+    const alias = spelling === undefined ? undefined : questCountKey(spelling)
     byKey.set(key, { item: n.item, key, count: n.count, ...(alias === undefined || alias === key ? {} : { alias }) })
   }
   return [...byKey.values()]
@@ -262,4 +268,60 @@ export function epicKeepSummary(rows: readonly EpicKeepRow[], prefs: EpicKeepPre
   const on = rows.filter((r) => r.on)
   const items = on.reduce((n, r) => n + r.kept, 0)
   return `${String(on.length)} of ${String(rows.length)} epics, ${String(items)} ${items === 1 ? 'item' : 'items'}`
+}
+
+// ---- which epics an item belongs to (the Loot tab's epic chip) -------------------------------------
+//
+// IDENTIFICATION, NOT A WARNING (owner, 2026-12-09: a player wants to loot everything and see at a
+// glance, in the Loot window, which pickups are part of an epic and which epic). So the whole list,
+// whatever the keep choice and the plan say: those decide what the item warning speaks for, not what
+// an item is.
+
+export interface EpicOwner {
+  /** the quest page */
+  page: string
+  /** the chip's words: the page name without a trailing "Quest" / "Quests" */
+  short: string
+  /** the most one step (or the hand-in list) asks for */
+  count: number
+}
+
+/** Each item key (own or alias) to the epics that take it, catalog order. */
+export type EpicOwnersIndex = ReadonlyMap<string, readonly EpicOwner[]>
+
+/** "Magician Epic Quest" → "Magician Epic"; "Scaled Mystic Armor Quests" → "Scaled Mystic Armor". */
+export function epicShortName(name: string): string {
+  const short = name.replace(/\s+quests?$/i, '').trim()
+  return short === '' ? name : short
+}
+
+/**
+ * Every epic's items to their epics, keyed as the item warning keys them (`questCountKey`, plus the
+ * pack's page spelling as an alias where no item of any epic is named that way itself).
+ */
+export function epicOwnersIndex(list: readonly EpicKeepEpic[]): EpicOwnersIndex {
+  const own = new Map<string, EpicOwner[]>()
+  const aliases: [string, string][] = []
+  for (const e of list) {
+    const short = epicShortName(e.name)
+    for (const it of e.items) {
+      const owners = own.get(it.key) ?? []
+      if (!owners.some((o) => o.page === e.page)) owners.push({ page: e.page, short, count: it.count })
+      own.set(it.key, owners)
+      if (it.alias !== undefined) aliases.push([it.alias, it.key])
+    }
+  }
+  const out = new Map<string, readonly EpicOwner[]>(own)
+  for (const [alias, key] of aliases) {
+    if (own.has(alias)) continue
+    const merged = [...(out.get(alias) ?? [])]
+    for (const o of own.get(key) ?? []) if (!merged.some((m) => m.page === o.page)) merged.push(o)
+    out.set(alias, merged)
+  }
+  return out
+}
+
+/** The epics that take this item, by any of its spellings the game writes; empty when none. */
+export function epicOwnersOf(index: EpicOwnersIndex, item: string): readonly EpicOwner[] {
+  return index.get(questCountKey(item)) ?? []
 }

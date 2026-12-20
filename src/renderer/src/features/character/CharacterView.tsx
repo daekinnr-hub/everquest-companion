@@ -66,7 +66,10 @@ import CarryAll from './CarryAll'
 import CharacterIdentity from './CharacterIdentity'
 import ExaltationAuditPanel from './ExaltationAuditPanel'
 import { useSocketAdvice } from './useSocketAdvice'
-import { useExaltLocks, useExaltView } from './exaltPrefs'
+import { useWantedWish } from './useWantedWish'
+import { wantedWarning } from './socketWanted'
+import { useExaltLocks, useExaltView, useWantedFocus } from './exaltPrefs'
+import { presetPlannerFocusSearch } from '../gear/useAreaMemory'
 import GearStats from './GearStats'
 import SlotGrid from './SlotGrid'
 // The per-slot exaltation join (owner ask 2026-08-23): the wish list against the two corpus
@@ -79,6 +82,7 @@ import { indexDonors, useDonors } from '../planner/plannerData'
 import { indexGear, type WishIndices } from '../wishlist/wishFarm'
 import { useWishlist } from '../wishlist/useWishlist'
 import { GameCommand } from '../../lib/GameCommand'
+import type { View } from '../../appViews'
 
 /** The dump this tab is fed by, as the registry states it. */
 const INVENTORY = outputKind('inventory')
@@ -116,7 +120,7 @@ function Unplaced({ cells }: { cells: SheetCellView[] }): JSX.Element | null {
   )
 }
 
-export default function CharacterView(): JSX.Element {
+export default function CharacterView({ onOpenView }: { onOpenView: (view: View) => void }): JSX.Element {
   const { sheet, ready } = useCharacterSheet()
   const wishes = useWishlist()
   const gear = useGearIndex()
@@ -133,7 +137,11 @@ export default function CharacterView(): JSX.Element {
   // state the grid was already in, and a build that cannot read its corpus should not half-answer.
   const settled = wishes.ready && gear.ready && donors.ready && !gear.refused
   // The socket recommender, computed once for the grid's red cards and the panel's lists.
-  const socket = useSocketAdvice(sheet, useExaltLocks())
+  // The wanted focus families (2026-12-17), per character: seated first, in the player's order.
+  const wanted = useWantedFocus()
+  const socket = useSocketAdvice(sheet, useExaltLocks(), wanted.list)
+  // "Add to Wish list" on a wanted family you own none of (owner, 2026-12-17: "sure").
+  const wish = useWantedWish(socket.rows, socket.loadout)
   // Current or Recommended on the grid (owner ask 2026-10-26), remembered per viewer. Recommended
   // draws only while the plan changes something; otherwise the grid is today's board either way.
   const [view, setView] = useExaltView()
@@ -185,27 +193,47 @@ export default function CharacterView(): JSX.Element {
           </Box>
           <Stack spacing={1} sx={{ width: { xs: '100%', lg: 340 }, flexShrink: 0 }}>
             <GearStats totals={sheet.totals} />
-            {/* The cleanup advisor (fork ask 2026-09-09): swaps, fills, scrap and copies,
-                the same recommender the grid's red cards read. Renders nothing when tidy. */}
-            <ExaltationAuditPanel
-              recs={socket.recs}
-              audit={socket.audit}
-              plan={socket.plan}
-              diff={socket.diff}
-              deity={socket.deity}
-              view={view}
-              onView={setView}
-              lockedCount={socket.lockedCount}
-            />
             <Unplaced cells={sheet.unplaced} />
           </Stack>
         </Stack>
       )}
 
+      {/* The cleanup advisor (fork ask 2026-09-09): swaps, fills, scrap and copies, the same
+          recommender the grid's red cards read. Renders nothing when tidy. FULL WIDTH under the
+          sheet since 2026-12-17 (a player, relayed by the owner: "the whole recommendation pane is
+          shuffled out to the right and isn't expanding properly"): in the 340 px column beside the
+          grid its sentences wrapped into a tall strip below the fold. */}
+      {sheet && (
+        <ExaltationAuditPanel
+          recs={socket.recs}
+          audit={socket.audit}
+          plan={socket.plan}
+          diff={socket.diff}
+          deity={socket.deity}
+          view={view}
+          onView={setView}
+          lockedCount={socket.lockedCount}
+          doesOf={socket.doesOf}
+          wanted={{
+            families: socket.families,
+            list: wanted.list,
+            canEdit: wanted.canEdit,
+            onChange: wanted.set,
+            steps: socket.steps,
+            onFind: (family) => {
+              presetPlannerFocusSearch(family)
+              onOpenView('planner')
+            },
+            warn: (why, family) => wantedWarning(why, family, socket.loadout),
+            wish
+          }}
+        />
+      )}
+
       {/* …and the rest of the same dump (JOS-327). It is the one panel here that GROWS with what
           the player owns, so it is the one that takes the leftover height and scrolls inside
           itself; everything above is `flexShrink: 0` and sizes to its content. */}
-      {sheet && <CarryAll carry={sheet.carry} />}
+      {sheet && <CarryAll carry={sheet.carry} onOpenInventory={() => onOpenView('inventory')} />}
     </Box>
   )
 }

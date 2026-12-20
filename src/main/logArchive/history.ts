@@ -43,6 +43,7 @@
 
 import { createHash } from 'node:crypto'
 import { closeSync, openSync, readSync } from 'node:fs'
+import { basename } from 'node:path'
 import { eligibleSegments, putBackInLive, type Held } from '../../shared/logArchive/eligible'
 import { carryZoneIntoKills, carryZoneIntoLoot, firstZoneLine, lootWithZone } from '../../shared/logArchive/carryZone'
 import type { SegmentSummary } from '../../shared/combat'
@@ -60,8 +61,9 @@ export interface HistoryDeps {
   on: () => boolean
   /** The folder segments live in. */
   dir: () => string
-  /** The attached character's id (`characterId`) and live log, or null. */
-  attached: () => { character: string; logPath: string } | null
+  /** The attached character's id (`characterId`) and live log, or null; `priorLogs` are its other
+   *  names' logs the engine folds with it (aliases), which the eligibility rule reads too. */
+  attached: () => { character: string; logPath: string; priorLogs?: readonly string[] } | null
   /** Up to `n` bytes from the start of `path`, or null when it cannot be read. */
   readHead: (path: string, n: number) => Buffer | null
   note: (line: string) => void
@@ -94,6 +96,13 @@ export interface HistoryStatus {
 
 function sha256(b: Buffer): string {
   return createHash('sha256').update(b).digest('hex')
+}
+
+/** A log's file name for rule 3 (eligible.ts `LiveLog.name`), when it is a game log's (`eqlog_…`): a log
+ *  named anything else (an `EQ_LOG_PATH` override) is every segment's own, as before aliases. */
+function logName(path: string): { name?: string } {
+  const name = basename(path)
+  return /^eqlog_/i.test(name) ? { name } : {}
 }
 
 function firstStamp(head: Buffer): string | null {
@@ -222,35 +231,36 @@ export function createHistoryMerge(deps: HistoryDeps): HistoryMerge {
     folds.clear()
   }
 
-  function build(character: string, logPath: string): Context {
+  function build(character: string, logPath: string, priorLogs: readonly string[], key: string): Context {
     const listing = listSegments(deps.dir(), character)
-    const head = deps.readHead(logPath, HEAD_BYTES)
-    // AN UNREADABLE LIVE LOG DECIDES NOTHING. Without its head there is no proof the engine's
-    // memory does not already hold a segment's lines, so nothing is shown this launch.
-    if (head === null) {
-      deps.note('log archive: the live log could not be read; archived history is not shown')
-      return { key: `${character}|${logPath}`, shown: [], held: [], skipped: listing.skipped }
+    const paths = [logPath, ...priorLogs]
+    const heads = paths.map((path) => deps.readHead(path, HEAD_BYTES))
+    // AN UNREADABLE LOG DECIDES NOTHING. Without its head there is no proof the engine's memory
+    // does not already hold a segment's lines, so nothing is shown this launch. That holds for every
+    // log the engine folds: the live one and, for a character with several names, the others.
+    if (heads.some((head) => head === null)) {
+      deps.note('log archive: a log the engine reads could not be read; archived history is not shown')
+      return { key, shown: [], held: [], skipped: listing.skipped }
     }
-    const { shown, held } = eligibleSegments({
-      segments: listing.segments,
-      character,
-      live: {
-        headSha256: (n) => (head.length < n ? null : sha256(head.subarray(0, n))),
-        firstStamp: firstStamp(head)
-      },
-      sealedThisAttach
-    })
+    // Each log says its file name: rule 3 compares a segment's times only with its own name's log (eligible.ts).
+    const [live, ...also] = (heads as Buffer[]).map((head, i) => ({
+      headSha256: (n: number) => (head.length < n ? null : sha256(head.subarray(0, n))),
+      firstStamp: firstStamp(head),
+      ...logName(paths[i])
+    }))
+    const { shown, held } = eligibleSegments({ segments: listing.segments, character, live, alsoFolded: also, sealedThisAttach })
     for (const s of listing.skipped) deps.note(`log archive: skipped ${s.file}: ${s.reason}`)
     for (const h of held) deps.note(`log archive: holding back ${h.id}: ${h.reason}`)
-    return { key: `${character}|${logPath}`, shown, held, skipped: listing.skipped }
+    return { key, shown, held, skipped: listing.skipped }
   }
 
   function context(): Context | null {
     const a = deps.attached()
     if (a === null) return null
-    const key = `${a.character}|${a.logPath}`
+    const priorLogs = a.priorLogs ?? []
+    const key = [a.character, a.logPath, ...priorLogs].join('|')
     if (ctx?.key !== key) {
-      ctx = build(a.character, a.logPath)
+      ctx = build(a.character, a.logPath, priorLogs, key)
       forgetMerges()
     }
     return ctx

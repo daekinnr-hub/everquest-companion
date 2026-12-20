@@ -793,6 +793,12 @@ export interface EngineBinaryEnv {
   readonly resourcesPath: string
   /** `process.cwd()` — the checkout, on every launch a developer starts from it. */
   readonly cwd?: string
+  /**
+   * `app.isPackaged`. A packaged app runs the engine it shipped with and nothing else: its cargo
+   * candidates are dropped, so an installed app started from a shell inside a checkout cannot
+   * pick up that checkout's (possibly stale) `engine/target` build (2026-12-10). Absent reads as no.
+   */
+  readonly packaged?: boolean
   /** The engine binary's file name; injected so a test can point at a fake. */
   readonly binName?: string
   /**
@@ -839,8 +845,9 @@ export interface EngineBinaryEnv {
  * caller checks it exists like any other — so a stale value degrades to the ordinary search.
  *
  * DEV BEFORE PACKAGED, deliberately. A developer running out of a checkout means to run the binary
- * in that checkout; a packaged app has no `engine/target/` at all, so the ordering costs it one
- * `existsSync` per root that answers false.
+ * in that checkout. A PACKAGED app gets no dev candidates at all (`packaged`): its `cwd` is wherever
+ * it was started from, and an installed app started from a shell inside a checkout ran that
+ * checkout's cargo build instead of its own engine (2026-12-10). The override still applies.
  *
  * RELEASE, AND DEBUG ONLY WHEN ASKED FOR (JOS-520 — the section header has the incident and the
  * measurements). A debug binary in a dev tree is not evidence that anybody wants to RUN it: `cargo
@@ -862,7 +869,7 @@ export function engineBinaryCandidates(env: EngineBinaryEnv): string[] {
     if (!out.includes(path)) out.push(path)
   }
   if (env.override !== undefined && env.override !== '') add(env.override.replace(/\\/g, '/'))
-  for (const root of [env.appPath, env.cwd ?? '']) {
+  for (const root of env.packaged === true ? [] : [env.appPath, env.cwd ?? '']) {
     if (root === '') continue
     if (env.profile === 'debug') add(`${root}/engine/target/debug/${bin}`)
     add(`${root}/engine/target/release/${bin}`)

@@ -119,6 +119,8 @@ pub struct StateDir {
     /// There was nothing on the disk to amend, so the first write is the whole file.
     ledger_whole_first: bool,
     overlay_whole_first: bool,
+    /// Read only: nothing is handed to the writer ([`StateDir::peek`]).
+    peek: bool,
 }
 
 /// A file's text and stamp as read, `""` and no stamp for a missing one, or `None` for one that
@@ -142,6 +144,18 @@ impl StateDir {
             ledger_writable: true,
             ledger_whole_first: true,
             overlay_whole_first: true,
+            peek: false,
+        }
+    }
+
+    /// The directory for a fold that only READS the persisted seeds and never writes: the dev
+    /// verifier's second fold (`ingest/verify.rs`). Its [`StateDir::read`] hands nothing to the
+    /// writer, and it is never asked to write.
+    #[must_use]
+    pub fn peek(dir: &Path) -> Self {
+        StateDir {
+            peek: true,
+            ..StateDir::new(dir)
         }
     }
 
@@ -253,7 +267,7 @@ impl StateDir {
         base: Option<String>,
         journal: Option<(String, Ending)>,
     ) {
-        let Some(text) = read.text else {
+        let Some(text) = read.text.filter(|_| !self.peek) else {
             return;
         };
         state_writer::submit(Job::Attach {

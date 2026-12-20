@@ -6,9 +6,8 @@
 //
 // Pure over the table it is handed.
 
-import { spellCanonKey } from '../../shared/spellKey'
 import { triggeredSpellIds, type StackSource } from '../../shared/spellStack'
-import type { SpellResistInfo, SpellResistTable } from '../../shared/resistTypes'
+import { clientSpellRow, type SpellResistInfo, type SpellResistTable } from '../../shared/resistTypes'
 
 /**
  * The stacking rows for a validated list of names, keyed by the name AS ASKED.
@@ -38,9 +37,9 @@ export function stackViewsFor(table: SpellResistTable, names: readonly unknown[]
 const WIKI_SPELL_SUFFIX = / \(Spell\)$/i
 
 function clientRow(table: SpellResistTable, raw: string): SpellResistInfo | undefined {
-  const exact = table[spellCanonKey(raw)]
+  const exact = clientSpellRow(table, raw)
   if (exact !== undefined || !WIKI_SPELL_SUFFIX.test(raw)) return exact
-  return table[spellCanonKey(raw.replace(WIKI_SPELL_SUFFIX, ''))]
+  return clientSpellRow(table, raw.replace(WIKI_SPELL_SUFFIX, ''))
 }
 
 function stackSource(row: SpellResistInfo, name: string): StackSource {

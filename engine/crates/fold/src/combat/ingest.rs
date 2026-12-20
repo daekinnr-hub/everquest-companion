@@ -6,8 +6,9 @@
 //!
 //!   ingest_world    epoch · zone · charm · petClaim · allyPetLeader · petSay · uncharm · cc · death
 //!   ingest_combat   damage · heal · healUnstated · mitigation · miss · resist
-//!   ingest_cast     castBegin · castFizzle · castInterrupted · otherCastBegin · castResumed
-//!   ingest_choice   stanceChange · invocationChange · specialAttack
+//!   ingest_cast     castBegin · castFizzle · castInterrupted · otherCastBegin · otherCastFailed ·
+//!                   castResumed
+//!   ingest_choice   stanceChange · invocationChange · arteChange · petLimit · specialAttack
 //!   ingest_modifier poisonCoat · poisonDry · poisonProc · buffApply · buffWearOff · aaActivate ·
 //!                   playerDeath
 //!
@@ -22,7 +23,7 @@ use crate::combat::charm::CharmVerdict;
 use crate::combat::deathrecap;
 use crate::combat::encounter::ZoneSessionClose;
 use crate::combat::lifecycle::{ensure_encounter, eval_closure, finalize_current};
-use crate::combat::petcap::{self, KUNARK_SUMMONED_PET_CAP};
+use crate::combat::petclaim::bind_pet_claim;
 use crate::combat::procdetect::{
     castless_kind, lane_name_for, proc_eligible_damage, ProcSide, SpellOrigin, SpellProcFold,
     QUICK_BUFF_AA,
@@ -38,17 +39,19 @@ use crate::combat::spellfacts::{is_pet_only_spell, is_pet_summon_spell};
 use crate::combat::state::EngineState;
 use crate::combat::swing;
 use crate::event::{Event, Key, Kind};
-use eqlog::names::{id_key, id_key_ref, is_summoned_pet_name, warder_owner};
+use crate::modules::combo::evidence::who_classes;
+use eqlog::names::{id_key, id_key_ref, warder_owner};
 use std::borrow::Cow;
 
 mod member_procs;
 
 /// Fold one canonical event into the state machine.
 pub fn ingest_event(st: &mut EngineState, ev: &Event) {
-    // How many summoned pets an owner may hold follows the line's own date (`petcap.rs`), so a log
-    // written before Rulers of Kunark reads exactly as it always has.
-    let several = petcap::several_pets(ev.raw());
-    st.world.set_several_pets(several);
+    // How many summoned pets an owner may hold follows the line's own time, and yours what your own
+    // limit line said (`petcap.rs`), so a log written before Rulers of Kunark reads exactly as it
+    // always has.
+    st.world.allowance.read_line(ev);
+    let several = st.world.allowance.several();
     st.ally.watch.set_several_pets(several);
     // The three deadline models age out on the LOG clock, driven from the event stream and from the
     // snapshot — whichever observes the deadline first acts. The nudge sweep is ungated by
@@ -60,6 +63,11 @@ pub fn ingest_event(st: &mut EngineState, ev: &Event) {
     // other three are display timers, this one mutates the fold, and a fold that advanced because
     // the UI polled would make a replay disagree with the live tail.
     sweep_coat_class(st, ev);
+    // A self `/who` row is the one statement of the loadout: the special-attack lanes hold to it
+    // (`SpecialAttacks`). Not a meter line and consumed by no family, so it falls through below.
+    if ev.kind_of() == Kind::SelfWho {
+        st.specials.note_loadout(&who_classes(ev));
+    }
     // Close a fight that has ended, on the log's own clock, BEFORE this line is booked anywhere. On
     // every line and not only on damage: a replay has no meter read to close it, so a miss, a
     // resist or a heal that opened the next pull was booked in the fight that had ended, and the
@@ -281,99 +289,6 @@ fn ingest_charm(st: &mut EngineState, ev: &Event) {
     });
 }
 
-/// The ownership witness shown beside a claim in the reading log.
-fn claim_note(via: &str) -> &'static str {
-    match via {
-        "leader" => " (it named you its leader)",
-        "petHeal" => " (your named pet-only heal landed on it)",
-        "warder" => " (its name identifies you as its owner)",
-        "wearoff" => " (your charm wore off this mob)",
-        // `tell` — the private, unforgeable route, which needs no explaining.
-        _ => "",
-    }
-}
-
-/// Apply a named ownership witness and identify the creature as summoned or charmed.
-fn bind_pet_claim(st: &mut EngineState, name: &str, ts: i64, via: &str) {
-    let key = id_key(name);
-    // `says` is forgeable: a person saying it is no pet, and binding one retires the real pet.
-    if via == "leader" && st.is_player_side(&key) {
-        st.log_lazy(ts, "pet", "info", || {
-            format!("✕ {name} named you its leader but is a player - not bound")
-        });
-        return;
-    }
-    if let Some(owner) = warder_owner(name) {
-        if !st.player_key.as_deref().is_some_and(|player| player.eq_ignore_ascii_case(owner)) {
-            return;
-        }
-    }
-    // Anything that names itself yours stops being anybody else's. All three claim routes are
-    // first-person and ownership-definitive; an ally bind rests on a broadcast, which is weaker by
-    // construction, so this override needs no tie-break.
-    // Read before the release, which forgets it.
-    let since = st.ally.watch.first_seen(&key);
-    let guess = st.ally.release(&key);
-    st.ally.watch.clear_own();
-    let candidate = st.charm.take_swings(&key);
-    let observed_charm = st.charm.claim_is_charmed(&key, ts);
-    // A named NPC can answer a pet command when its charm cast was outside log range.
-    // An explicitly confirmed NPC charm ends on zone and does not displace a summoned warder.
-    let summon_name = is_summoned_pet_name(name) || warder_owner(name).is_some();
-    let promote = st.world.pet_instance(name).is_none() && (observed_charm || !summon_name);
-    let inst = if promote {
-        st.world.charm(name, ts)
-    } else {
-        st.world.claim(name, ts)
-    };
-    let (label, id) = (inst.label.clone(), inst.instance_id.clone());
-    st.drain_retirements();
-    // ITS SWINGS BEFORE THIS LINE MOVE TO ITS ROW (owner, 2026-10-28: Venekn fought Master Yael as
-    // "another player" and then said "My leader is Drywrought"). `note_pet` would retract that row,
-    // which drops the damage from every fight it fought in; the claim is first-person and names the
-    // row, so it moves, as a group mate's pet's does on its leader line (`ally_pet_leader`). A mob a
-    // charm broadcast named was retracted then (`ingest_charm`), so a promote finds nothing to move.
-    let why = format!("claimed as your pet{}", claim_note(via));
-    let summoned = inst.pet_kind == Some(super::world::PetKind::Summoned);
-    let mine = routing::pet_source(inst, st.player_key.as_deref());
-    // A summoned pet was always a pet. An NPC may have fought as somebody else before it
-    // became our charm. Only the swings buffered within the confirmed charm interval belong.
-    if summoned {
-        st.rekey_other(&key, &mine, &why, since);
-        if let Some(guess) = guess {
-            st.settle_guessed_pet(&guess, &mine);
-        }
-    }
-    if let Some(swings) = candidate {
-        swings.credit(st, &mine);
-    }
-    st.note_pet(&key);
-    // …and it answers the nudge, whichever route produced it: a bound pet needs no coaching, and a
-    // claim inside the grace window means the nudge was never drawn at all.
-    st.pet_nudge.note_bound();
-    let what = if promote { "charm claim" } else { "pet claim" };
-    st.log_lazy(ts, if promote { "charm" } else { "pet" }, "info", || {
-        format!("⚡ {what} {label} [{id}]{}", claim_note(via))
-    });
-    // Succession: claiming a new summoned pet retires the previous one inside the world model (from
-    // Rulers of Kunark, only those past the cap), and the name index has to follow it out or routing
-    // would go on admitting the retired pet's swings as yours. The world model decides; the index
-    // and the charm model are told.
-    let why = if st.world.several_pets() {
-        Cow::Owned(format!(
-            "{KUNARK_SUMMONED_PET_CAP} pets at most, it was seen least lately"
-        ))
-    } else {
-        Cow::Borrowed("one pet at a time")
-    };
-    for gone in st.sync_pet_names() {
-        st.charm.release(&gone);
-        st.log_lazy(ts, "pet", "info", || {
-            format!("✕ {gone} retired - {why}; {name} is yours now")
-        });
-    }
-}
-
 /// The speaker just named somebody its leader, which settles what it IS whether or not the ally model
 /// goes on to bind it: a row recorded under its name as another player moves to the ally-pet row the
 /// bind credits (owner, 2026-10-22: Malkil's Jeber), and is dropped as before when there is no bind.
@@ -558,6 +473,39 @@ fn mitigation_line(ev: &Event) -> String {
     }
 }
 
+fn ingest_heal(st: &mut EngineState, ev: &Event) {
+    let line = HealLine {
+        ts: ev.ts(),
+        target: ev.str(Key::Target).unwrap_or_default(),
+        healer: ev.str(Key::Healer),
+        amount: ev.int(Key::Amount).unwrap_or(0),
+        raw_amount: ev.int(Key::RawAmount),
+        spell: ev.str(Key::Spell),
+        crit: ev.bool(Key::Crit),
+    };
+    if line.healer.is_some_and(|h| h.eq_ignore_ascii_case("you")) && line.spell.is_some_and(is_pet_only_spell)
+        && !st.pet_names.contains(id_key_ref(line.target).as_ref())
+        && !st.is_player_side(&id_key_ref(line.target)) && !line.target.eq_ignore_ascii_case("you")
+    {
+        bind_pet_claim(st, line.target, line.ts, "petHeal");
+    }
+    routing::route_heal(st, &line);
+    deathrecap::note_heal(st, &line);
+    member_procs::heal(st, &line, ev.bool(Key::OverTime));
+    st.log_lazy(line.ts, "heal", "info", || {
+        let spell = match line.spell {
+            Some(s) => format!(" ({s})"),
+            None => String::new(),
+        };
+        format!(
+            "+ {} → {} {}{spell}",
+            line.healer.unwrap_or("?"),
+            line.target,
+            line.amount
+        )
+    });
+}
+
 fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
     match ev.kind_of() {
         Kind::Damage => {
@@ -565,36 +513,7 @@ fn ingest_combat(st: &mut EngineState, ev: &Event) -> bool {
             true
         }
         Kind::Heal => {
-            let line = HealLine {
-                ts: ev.ts(),
-                target: ev.str(Key::Target).unwrap_or_default(),
-                healer: ev.str(Key::Healer),
-                amount: ev.int(Key::Amount).unwrap_or(0),
-                raw_amount: ev.int(Key::RawAmount),
-                spell: ev.str(Key::Spell),
-                crit: ev.bool(Key::Crit),
-            };
-            if line.healer.is_some_and(|h| h.eq_ignore_ascii_case("you")) && line.spell.is_some_and(is_pet_only_spell)
-                && !st.pet_names.contains(id_key_ref(line.target).as_ref())
-                && !st.is_player_side(&id_key_ref(line.target)) && !line.target.eq_ignore_ascii_case("you")
-            {
-                bind_pet_claim(st, line.target, line.ts, "petHeal");
-            }
-            routing::route_heal(st, &line);
-            deathrecap::note_heal(st, &line);
-            member_procs::heal(st, &line, ev.bool(Key::OverTime));
-            st.log_lazy(line.ts, "heal", "info", || {
-                let spell = match line.spell {
-                    Some(s) => format!(" ({s})"),
-                    None => String::new(),
-                };
-                format!(
-                    "+ {} → {} {}{spell}",
-                    line.healer.unwrap_or("?"),
-                    line.target,
-                    line.amount
-                )
-            });
+            ingest_heal(st, ev);
             true
         }
         // A heal with no amount cannot enter the proc model — a 0-amount "Mend proc" is a fabricated
@@ -941,26 +860,7 @@ fn ingest_cast(st: &mut EngineState, ev: &Event) -> bool {
             true
         }
         Kind::CastBegin => {
-            if let Some(spell) = ev.str(Key::Spell) {
-                st.recent_casts.note(spell, ev.ts());
-                st.charm.note_cast_begin(spell, ev.ts());
-            }
-            // The third reader of the same exclusivity. A pet summon is knowable from this line and
-            // only from this line — the summon itself prints nothing attributable — so a summon with
-            // no bind behind it is the one moment the meter can honestly say it is about to miss a
-            // pet. Live only: a replayed moment must not be dressed up as the present.
-            if !st.hydrating {
-                if let Some(spell) = ev.str(Key::Spell) {
-                    if is_pet_summon_spell(spell) {
-                        st.pet_nudge.note_summon_cast(ev.ts());
-                    }
-                }
-            }
-            // Replayed or live: while a summon of YOURS has no pet to its name, a new pet name
-            // may be yours, so none is guessed for a group mate (`ally_summon.rs`).
-            if ev.str(Key::Spell).is_some_and(is_pet_summon_spell) {
-                st.ally.watch.note_own(ev.ts());
-            }
+            own_cast_begin(st, ev);
             true
         }
         Kind::CastFizzle | Kind::CastInterrupted => {
@@ -1003,6 +903,14 @@ fn ingest_cast(st: &mut EngineState, ev: &Event) -> bool {
             });
             true
         }
+        // `<Name>'s <Spell> spell is interrupted.` / `... fizzles!`: that cast summoned no pet and
+        // charmed nothing, so it waits for no pet and arms no charm window.
+        Kind::OtherCastFailed => {
+            if let (Some(caster), Some(spell)) = (ev.str(Key::Caster), ev.str(Key::Spell)) {
+                st.ally.note_cast_failed(&id_key(caster), spell);
+            }
+            true
+        }
         // `You regain your concentration and continue your casting.` — the interrupted cast is back
         // on and will land, so give it back its claim with its ORIGINAL cast ts. Deliberately does
         // not re-arm the charm/CC model: that model's evidence rules are a separate question.
@@ -1011,6 +919,30 @@ fn ingest_cast(st: &mut EngineState, ev: &Event) -> bool {
             true
         }
         _ => false,
+    }
+}
+
+/// `You begin casting|singing <Spell>.`
+fn own_cast_begin(st: &mut EngineState, ev: &Event) {
+    if let Some(spell) = ev.str(Key::Spell) {
+        st.recent_casts.note(spell, ev.ts());
+        st.charm.note_cast_begin(spell, ev.ts());
+    }
+    // The third reader of the same exclusivity. A pet summon is knowable from this line and
+    // only from this line — the summon itself prints nothing attributable — so a summon with
+    // no bind behind it is the one moment the meter can honestly say it is about to miss a
+    // pet. Live only: a replayed moment must not be dressed up as the present.
+    if !st.hydrating {
+        if let Some(spell) = ev.str(Key::Spell) {
+            if is_pet_summon_spell(spell) {
+                st.pet_nudge.note_summon_cast(ev.ts());
+            }
+        }
+    }
+    // Replayed or live: while a summon of YOURS has no pet to its name, a new pet name
+    // may be yours, so none is guessed for a group mate (`ally_summon.rs`).
+    if ev.str(Key::Spell).is_some_and(is_pet_summon_spell) {
+        st.ally.watch.note_own(ev.ts());
     }
 }
 
@@ -1034,6 +966,15 @@ fn ingest_choice(st: &mut EngineState, ev: &Event) -> bool {
                     format!("▸ invocation: {name}")
                 });
             }
+            true
+        }
+        Kind::ArteChange => {
+            let arte = ev.str(Key::Arte).unwrap_or("none");
+            st.log_lazy(ev.ts(), "stance", "info", || format!("▸ arte: {arte}"));
+            true
+        }
+        Kind::PetLimit => {
+            note_pet_limit(st, ev);
             true
         }
         Kind::SpecialAttack => {
@@ -1060,6 +1001,22 @@ fn ingest_choice(st: &mut EngineState, ev: &Event) -> bool {
         }
         _ => false,
     }
+}
+
+/// `You cannot have more pets: you have N, and ... allow(s) M.` — printed to you alone, so `M` is
+/// YOUR summoned-pet allowance, and it is your cap from here until a stance, invocation or Arte line
+/// may have changed it (`petcap::PetAllowance`, which read the line already). Written down here.
+fn note_pet_limit(st: &mut EngineState, ev: &Event) {
+    if ev.str(Key::Reason) != Some("pets") {
+        return;
+    }
+    let Some(allowed) = ev.int(Key::Allowed) else {
+        return;
+    };
+    let via = ev.str(Key::Via).unwrap_or_default();
+    st.log_lazy(ev.ts(), "pet", "info", || {
+        format!("▸ pet limit: {allowed} summoned pets ({via})")
+    });
 }
 
 /// coats · procs · dispel landings · Quick Buff · your own death. Everything here is an annotation:

@@ -60,8 +60,8 @@ A brew barrel is a stationary object with which players can interact in order to
 * ''[[North Freeport]] ''
 ** ''brew barrel @ (60, 0), inside Tassel's Tavern ''
 
-* ''[[North Kaladim]] ''
-** ''brew barrel @ (670, -160), Greybloom Farms ''
+* [[North Kaladim]]
+** brew barrel @ (670, -160), Greybloom Farms
 
 * [[North Qeynos]]
 ** brew barrel @ (65, 310), inside Crow's Pub & Casino
@@ -89,8 +89,8 @@ A brew barrel is a stationary object with which players can interact in order to
 * ''[[Skyshrine]] ''
 ** ''brew barrel @ (515, -705)''
 
-* ''[[South Kaladim]] ''
-** ''brew barrel @ (105, 248), Pub Kal. ''
+* [[South Kaladim]]
+** brew barrel @ (105, 248), Pub Kal.
 
 * [[South Qeynos]]
 ** brew barrel @ (-265, -300), inside Fish's Ale

@@ -10,7 +10,7 @@
 // 2026-12-01). Staged until Send.
 
 import { type JSX, useEffect, useMemo, useState } from 'react'
-import { Box, Button, Chip, Stack, Typography } from '@mui/material'
+import { Box, Button, Stack, Typography } from '@mui/material'
 import type { ClassAbbr } from '@shared/classCombo'
 import type { SpellIdRow } from '@shared/macros/spellIds'
 import { spellCanonKey } from '@shared/spellKey'
@@ -19,6 +19,7 @@ import { hasPermanentBuffs, hasPetBuffs } from '@shared/spellSetBuffSide'
 import { addSet, fillSet, suggestedIds, suggestedSetName, type SpellSetDraft } from '@shared/spellSetsEdit'
 import { paletteFromReference, paletteWithMore, type PaletteSpell } from '@shared/spellSetStage'
 import { isBuffKind, suggestPaneKinds, suggestSpellSet, type SuggestPaneKind } from '@shared/spellSetSuggest'
+import { ViewToggle, type ViewChoiceOption } from '../../components/ViewToggle'
 import { SearchField } from '../../lib/SearchField'
 import { SpellTooltip } from '../../lib/SpellCard'
 import SpellIcon from './SpellIcon'
@@ -208,7 +209,9 @@ export default function SpellSetPalette(p: PaletteProps): JSX.Element {
   const names = useMemo(() => spells.map((s) => s.name), [spells])
   const idOf = useSpellIdsFor(names, p.classes)
   const inSet = new Set((p.set?.gems ?? []).map((g) => (g === null ? '' : spellCanonKey(p.editor.nameOf(g)))))
-  const chips = [...suggestPaneKinds(hasPet, hasPermanent).map((k) => ({ id: k.kind, label: `Suggested ${k.label}` })), { id: 'all' as PaletteSource, label: 'All spells' }]
+  // Short words, the whole ones on the hover: six of them share a narrow column.
+  const view = (value: PaletteSource, label: string, title: string): ViewChoiceOption<PaletteSource> => ({ value, label, title, testId: `spell-sets-palette-${value}` })
+  const views = [...suggestPaneKinds(hasPet, hasPermanent).map((k) => view(k.kind, k.label, `Suggested ${k.label}`)), view('all', 'All', 'All spells')]
   const shown = kind ?? 'all'
   return (
     <Box data-testid="spell-sets-palette" sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1, minWidth: 0 }}>
@@ -221,19 +224,9 @@ export default function SpellSetPalette(p: PaletteProps): JSX.Element {
           change
         </Button>
       </Stack>
-      <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.5 }}>
-        {chips.map((c) => (
-          <Chip
-            key={c.id}
-            size="small"
-            label={c.label}
-            data-testid={`spell-sets-palette-${c.id}`}
-            color={shown === c.id ? 'primary' : 'default'}
-            variant={shown === c.id ? 'filled' : 'outlined'}
-            onClick={() => setSpellSetsView({ palette: c.id })}
-          />
-        ))}
-      </Stack>
+      <Box sx={{ mt: 0.5 }}>
+        <ViewToggle label="Spells to pick from" value={shown} options={views} onChange={(palette) => setSpellSetsView({ palette })} />
+      </Box>
       {kind === null ? (
         <SearchField
           query={search}

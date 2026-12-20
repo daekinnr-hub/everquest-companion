@@ -3,21 +3,20 @@
   "models": [
     "haiku"
   ],
-  "note": "The rules miss 4 thing(s) the page states: a step the rules lack: talk Expin [Empty Pouch] (\"Say 'I am a new scout of Kelethin' to Expin\"); a step the rules lack: loot a pixie trickster [Pixie Dust] (\"Loot Pixie Dust from a pixie trickster\"); a step the rules lack: craft [Pouch of Pixie Dust] (\"Combine the Empty Pouch with the Pixie Dust\")",
+  "note": "The rules miss 3 thing(s) the page states: a step the rules lack: loot a pixie trickster [Pixie Dust] (\"Loot Pixie Dust from a pixie trickster\"); a step the rules lack: craft [Pouch of Pixie Dust] (\"Combine the Empty Pouch with the Pixie Dust\"); a step the rules lack: give Expin [Pouch of Pixie Dust] (\"Return the Pouch of Pixie Dust to Expin\")",
   "override": {
     "steps": [
       {
-        "id": "ee2f3f0c",
+        "id": "d0ddad94",
         "kind": "talk",
         "note": "in the Scouts of Tunare (Rogue) Guild Hall",
         "npc": "Expin",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Empty Pouch"
         ],
         "say": "I am a new scout of Kelethin",
-        "text": "Say 'I am a new scout of Kelethin' to Expin",
+        "text": "Say \"I am a new scout of Kelethin\" to Expin",
         "zone": "Greater Faydark"
       },
       {
@@ -138,8 +137,8 @@
     ]
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "59db6e1bab63",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "ed0f102a9429",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

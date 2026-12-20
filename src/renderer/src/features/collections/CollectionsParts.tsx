@@ -4,9 +4,11 @@
 
 import { type JSX } from 'react'
 import { Box, Button, TextField, Typography } from '@mui/material'
-import { HELD_LABELS, heldLine, type HeldPlace } from '@shared/collections/held'
+import { HELD_LABELS, heldLine, moveInHint, type HeldPlace } from '@shared/collections/held'
+import { collectionCopyLine } from '@shared/owned'
 import { chapterAchievementName, type CollectionHit } from '@shared/collections/search'
 import type { BookView, ChapterView, PageView } from '@shared/collections/view'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { PLACE_COLOR } from './CollectionCase'
 import { useItemOpenProps } from './collectionsOpen'
@@ -101,7 +103,7 @@ export function SearchBox({ query, onQuery, hits, onPick }: { query: string; onQ
   )
 }
 
-const LEGEND: readonly HeldPlace[] = ['worn', 'bag', 'bank', 'depot']
+const LEGEND: readonly HeldPlace[] = ['collection', 'worn', 'bag', 'bank', 'depot']
 
 export function Legend(): JSX.Element {
   return (
@@ -109,14 +111,14 @@ export function Legend(): JSX.Element {
       {LEGEND.map((pl) => (
         <Box key={pl} component="span" sx={{ display: 'inline-flex', gap: 0.75, alignItems: 'center' }}>
           <Box component="i" sx={{ width: 10, height: 10, borderRadius: '2px', background: PLACE_COLOR[pl] }} />
-          {pl === 'depot' ? "Depot / Dragon's Hoard" : HELD_LABELS[pl]}
+          {pl === 'depot' ? "Depot / Dragon's Hoard / key ring" : HELD_LABELS[pl]}
         </Box>
       ))}
       <Box component="span" sx={{ display: 'inline-flex', gap: 0.75, alignItems: 'center' }}>
         <Box component="i" sx={{ width: 10, height: 10, borderRadius: '2px', border: '1px solid #9aa0ad' }} />
         Missing
       </Box>
-      <span>In collection and on your pet are not in the inventory file; they show once the game tells us.</span>
+      <span>In collection: the page is complete in your achievements export or your log. On your pet is not in the inventory file.</span>
     </Box>
   )
 }
@@ -140,12 +142,18 @@ export function PageList({ pv }: { pv: PageView }): JSX.Element | null {
 /** One Simple list row: hover shows the item card, a click opens the item as on every older tab. */
 function ListRow({ v }: { v: PageView['shown'][number] }): JSX.Element {
   const open = useItemOpenProps(v.item.name)
+  const hint = moveInHint(v.copies)
+  const extra = hint ?? collectionCopyLine(v.copies)
   return (
-    <KnownItemTooltip name={v.item.name} clickThrough>
+    <KnownItemTooltip name={v.item.name} clickThrough extra={extra ? <span>{extra}</span> : undefined}>
       <Box {...open} data-testid="collections-row" data-item-id={v.item.itemId} tabIndex={0} sx={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto', gap: 1, alignItems: 'center', px: 0.75, py: 0.5, borderRadius: '6px', cursor: open.onClick ? 'pointer' : undefined, '&:hover': { background: 'rgba(255,255,255,.03)' } }}>
         <Box component="i" sx={{ width: 10, height: 10, borderRadius: '2px', background: v.place ? PLACE_COLOR[v.place] : 'transparent', border: v.place ? 0 : '1px solid #9aa0ad' }} />
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: v.place ? 'text.primary' : 'text.secondary' }}>{v.item.name}</Box>
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: v.place ? 'text.primary' : 'text.secondary' }}>
+          <ItemIcon name={v.item.name} size={ITEM_ICON_DENSE_PX} inline sx={{ mr: 0.75 }} />
+          {v.item.name}
+        </Box>
         <Box component="span" sx={{ fontSize: 12, whiteSpace: 'nowrap', color: v.place ? PLACE_COLOR[v.place] : 'text.secondary' }}>{heldLine(v.copies)}</Box>
+        {hint && <Typography variant="caption" data-testid="collections-move-in" sx={{ gridColumn: '2 / 4', color: 'text.secondary', mt: '-2px' }}>{hint}</Typography>}
       </Box>
     </KnownItemTooltip>
   )

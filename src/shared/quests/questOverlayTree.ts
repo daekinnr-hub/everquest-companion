@@ -32,8 +32,8 @@ export interface QuestOverlayTreeRow {
   key: string
   kind: QuestOverlayTreeKind
   /** 0 a quest header; a step 1 + its depth under the quest's final step, one level per depth (an only
-   *  child is indented too, unlike the tab's List view: at the overlay's size a chain must read as one),
-   *  capped at 1 + QUEST_TREE_MAX_LEVEL */
+   *  child is indented too, as in the tab's List view: a chain must read as one), capped at
+   *  1 + QUEST_TREE_MAX_LEVEL */
   level: number
   /** the true nesting (0 the header, 1 the final step, ...), uncapped: what is under what. Absent in a
    *  row from before it existed: `level` stands in */
@@ -332,8 +332,12 @@ export function questHereTail(rows: readonly QuestOverlayRow[], here: string): s
 /** The empty line while This zone leaves nothing: "Nothing to do in X for your plan", with the nearest
  *  zone that has steps when the zone graph names one. */
 export function questHereEmptyText(here: string, rows: readonly QuestOverlayRow[]): string {
-  const near = questNearestZone(rows)
-  return `Nothing to do in ${here} for your plan.${near === undefined ? '' : ` Nearest: ${near}.`}`
+  return questHereEmptyWords(here, questNearestZone(rows))
+}
+
+/** "Nothing to do in X for your plan. Nearest: Y." (the overlay's and the plan page's This zone). */
+export function questHereEmptyWords(here: string, near: string | undefined, what = 'your plan'): string {
+  return `Nothing to do in ${here} for ${what}.${near === undefined ? '' : ` Nearest: ${near}.`}`
 }
 
 /** The nearest zone with steps when This zone leaves nothing ("Nothing to do in X for your plan"). */

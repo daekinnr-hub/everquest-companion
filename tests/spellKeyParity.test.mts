@@ -77,10 +77,12 @@ test('K1b the hand-picked shapes', () => {
   assert.equal(spellCanonKey("O'Keils Radiation"), 'okeils radiation')
   assert.equal(spellCanonKey("Torbas' Acid Blast"), 'torbas acid blast')
   assert.equal(spellCanonKey('Denon’s Disruptive Discord IV'), 'denons disruptive discord')
-  // The rank words, any case; only at the end, only I-X, only after a space; every one of them
-  // (2026-12-06: an upgraded spell whose own name ends in a numeral, `Burnout III X`).
+  // The rank words, any case; only at the end, only I-XI (XI from Rulers of Kunark), only after a
+  // space; every one of them (2026-12-06: an upgraded spell whose own name ends in a numeral,
+  // `Burnout III X`).
   assert.equal(spellCanonKey('Mesmerization iii'), 'mesmerization')
-  assert.equal(spellCanonKey('Rune XI'), 'rune xi')
+  assert.equal(spellCanonKey('Rune XI'), 'rune')
+  assert.equal(spellCanonKey('Rune XII'), 'rune xii')
   assert.equal(spellCanonKey('Spell IV IV'), 'spell')
   assert.equal(spellCanonKey('Burnout III X'), spellCanonKey('Burnout III'), 'the cast and its fade meet')
   assert.equal(spellCanonKey('Yaulp II I'), 'yaulp')
@@ -189,7 +191,7 @@ test('K3d an engine snapshot keyed by the one key needs no re-keying (normalizeO
 })
 
 test('K4 the one numeral table', () => {
-  assert.equal(RANK_NUMERALS.length, 10)
+  assert.equal(RANK_NUMERALS.length, 11, 'I to XI: Rulers of Kunark adds rank 11')
   RANK_NUMERALS.forEach((n, i) => {
     assert.equal(romanRank(i + 1), n)
     assert.equal(rankOfNumeral(n), i + 1)
@@ -197,8 +199,12 @@ test('K4 the one numeral table', () => {
     assert.equal(spellRank(`Rune ${n}`), i + 1)
     assert.equal(parseSpellRank(`Rune ${n.toLowerCase()}`).rank, i + 1)
   })
-  assert.equal(romanRank(11), '11')
-  assert.equal(rankOfNumeral('XI'), 0)
+  assert.equal(romanRank(11), 'XI')
+  assert.equal(rankOfNumeral('XI'), 11)
+  assert.equal(parseSpellRank('Mesmerization XI').rank, 11)
+  assert.equal(spellRank('Clarity XI'), 11)
+  assert.equal(romanRank(12), '12', 'no source states a rank above XI')
+  assert.equal(rankOfNumeral('XII'), 0)
   assert.equal(spellRank('Clarity'), 0)
   assert.equal(rowRankLabel('Clarity', 'Clarity ii'), 'II')
 })

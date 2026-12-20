@@ -6,13 +6,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GearRow } from '../src/shared/planner/gear'
 import { damageValue, itemValue, PET_WEIGHTS, tankValue } from '../src/shared/pets/petScore'
-import { petPlan, petUse, placeText, unusedText, petNotes, procLine, filterPetTable, petTableRows, type PetCandidate } from '../src/shared/pets/petPlan'
-import { ownedProcGems, procOfCopy, procSwapsFor, socketedProcGems } from '../src/shared/pets/petProcs'
+import { currentPicks, petPlan, petUse, placeText, unusedText, petNotes, procLine, filterPetTable, petTableRows, petTableView, petTableWears, type PetCandidate, type PetWornRow } from '../src/shared/pets/petPlan'
+import { ownedProcExaltations, procOfCopy, procSwapsFor, socketedProcExaltations } from '../src/shared/pets/petProcs'
 import { procWorthOf } from '../src/shared/pets/petProcWorth'
 import { PROC_SPELLS, SCALE_46 } from './petProcSpells.mts'
-import { PET_CLEAVE_FROM, PET_CLEAVE_PER_SWING, measuredDualWield, petBaseHit, petCleave, petDualWield, petFamily, petLevelOf, petSlotCount, petTierAt, petRankOf } from '../src/shared/pets/petFacts'
+import { PET_BACKSTAB_PER_SWING, PET_CLEAVE_FROM, PET_CLEAVE_PER_SWING, measuredDualWield, petBackstab, petBaseHit, petCleave, petDualWield, petFamily, petLevelOf, petSlotCount, petTierAt, petRankOf } from '../src/shared/pets/petFacts'
 import { petCheckStale, PET_CHECK_STALE_MS, petSetup } from '../src/shared/pets/petSetup'
-import { gemsByPlace, procSwaps } from '../src/shared/pets/petPlanView'
+import { exaltationsByPlace, procSwaps, takeOuts } from '../src/shared/pets/petPlanView'
+import { petWishRows } from '../src/shared/pets/petWish'
 import type { CarryRow } from '../src/shared/carryAll'
 
 function row(name: string, slots: string[], classes: string[], stats: Record<string, number>): GearRow {
@@ -157,6 +158,31 @@ test('BOTH HANDS AT ONCE: the plan trades a two-hander for a better one-hand pai
   assert.deepEqual(two.map((p) => p.cand.row.name), ['Fangol', 'Belt of the Four Winds'], 'with two slots the belt and Fangol beat two fists')
 })
 
+test("PETS DO NOT SHOOT (Malkil, 2026-12-08: Bow of the Underfoot +10 recommended for Range): nothing goes in Range or Ammo, and the slot goes to the next-best item", () => {
+  const BOW = withExtra(row('Bow of the Underfoot', ['RANGE'], ['WAR'], { AC: 20, HP: 80, STR: 30, DEX: 25, ATTACK: 20, DMG: 30, DELAY: 40 }), { skill: 'Archery' })
+  const ARROWS = withExtra(row('Fine Arrows', ['AMMO'], ['WAR'], { STR: 30, AC: 20, DMG: 10 }), { skill: 'Archery' })
+  assert.ok(itemValue(BOW, 'damage', ctx) > itemValue(RED_DRAGONSCALE, 'damage', ctx), "the bow's stats alone outscore the chest")
+  const pool = [FANGOL, BELT, BOW, ARROWS, RED_DRAGONSCALE, RUBICITE_BP].map((r) => cand(r))
+  const damage = petPlan({ pool, slots: 3, mode: 'damage', ctx })
+  assert.deepEqual(damage.map((p) => p.cand.row.name), ['Fangol', 'Belt of the Four Winds', 'Red Dragonscale Armor'], 'the chest takes the slot the bow held')
+  const tank = petPlan({ pool, slots: 3, mode: 'tank', ctx })
+  assert.ok(!tank.some((p) => p.slot === 'RANGE' || p.slot === 'AMMO'), 'Tank never fills Range or Ammo either')
+  assert.ok(tank.some((p) => p.cand.row.name === 'Rubicite Breastplate'))
+  // A bow the pet holds now is not kept: it is a Take out.
+  const onPet: PetCandidate = { ...cand(BOW, 'On pet: Range'), id: 'pet:0', onPet: true }
+  const worn: PetWornRow[] = [{ slotWord: 'Range', slot: 'RANGE', label: 'Bow of the Underfoot', candidate: onPet }]
+  const current = currentPicks(worn, rule, 3)
+  assert.deepEqual(current, [])
+  const picks = petPlan({ pool: [onPet, cand(BELT)], slots: 3, mode: 'damage', ctx, current })
+  assert.deepEqual(takeOuts(picks, worn).map((w) => w.label), ['Bow of the Underfoot'])
+  // The storage table and the wishlist leave out what fits only Range or Ammo.
+  const rows = petTableRows([cand(BOW), cand(ARROWS), cand(BELT)], rule, ctx)
+  assert.deepEqual(filterPetTable(rows, 'ALL', '', true).map((r) => r.cand.row.name), ['Belt of the Four Winds'])
+  assert.deepEqual(filterPetTable(rows, 'RANGE', '', true), [])
+  const wish = petWishRows({ index: [BOW, ARROWS, RED_DRAGONSCALE], owned: [], rule, ctx, mode: 'damage', hidden: () => false })
+  assert.deepEqual(wish.map((w) => w.row.name), ['Red Dragonscale Armor'])
+})
+
 test('a Secondary-only weapon scores nothing alone but still joins a one-hand main hand', () => {
   const MAIN = withExtra(row('Main Blade', ['PRIMARY'], ['WAR'], { DMG: 30, DELAY: 20 }), { skill: '1H Slashing' })
   const OFF = withExtra(row('Off Dirk', ['SECONDARY'], ['WAR'], { DMG: 20, DELAY: 20 }), { skill: 'Piercing' })
@@ -171,6 +197,23 @@ test('Lore Equipped: the pet wears one copy, so two copies never fill both hands
   const picks = petPlan({ pool, slots: 5, mode: 'damage', ctx })
   assert.equal(picks.filter((p) => p.cand.row.name === 'Lore Blade').length, 1)
   assert.deepEqual(picks.map((p) => p.slot).sort(), ['PRIMARY', 'SECONDARY'])
+})
+
+test('LORE LIMITS WHAT IS EQUIPPED, per wearer: a copy you wear or hold never keeps the pet from its own (owner, 2026-12-18)', () => {
+  // "a player can have 1000 copies of a lore item, they just can't equip more than 1 on their character, and
+  // separately only 1 on the pet. 2 equipped total between the pet and player".
+  // The pet's own copy and yours: the pet keeps one, and the copy on you is not counted against it.
+  const FISTS = withExtra(row('Lore Fists', ['HANDS'], ['MNK', 'WAR'], { DMG: 20, DELAY: 20 }), { skill: 'Hand to Hand', flags: ['Lore Equipped'] })
+  const onPet: PetCandidate = { ...cand(FISTS, 'On your pet'), onPet: true }
+  const yours = cand(FISTS, 'Worn: Hands', true)
+  const picks = petPlan({ pool: [onPet, yours], slots: 4, mode: 'damage', ctx })
+  assert.equal(picks.filter((p) => p.cand.row.name === 'Lore Fists').length, 1, 'one copy on the pet')
+  // Yours alone: the pet may take it too; nothing refuses a Lore item because you hold one.
+  assert.equal(petPlan({ pool: [yours], slots: 4, mode: 'damage', ctx }).filter((p) => p.cand.row.name === 'Lore Fists').length, 1)
+  // You wear one and hold more in the bank: the pet takes one (its own limit), any of them; holding is no limit.
+  const banked = [cand(FISTS, 'Bank 1, slot 1'), cand(FISTS, 'Bank 1, slot 2')]
+  const fromBank = petPlan({ pool: [yours, ...banked], slots: 4, mode: 'damage', ctx }).filter((p) => p.cand.row.name === 'Lore Fists')
+  assert.equal(fromBank.length, 1, 'one on the pet, the rest stay yours')
 })
 
 test('haste does not add up: the highest worn haste counts', () => {
@@ -224,30 +267,30 @@ const EARTHEN = withExtra(row('Earthen Blade', ['PRIMARY'], ['WAR'], { DMG: 10, 
 const BY_KEY = new Map([FANGOL, EARTHEN].map((r) => [r.key, r]))
 const WORTH = procWorthOf((n) => PROC_SPELLS[n], SCALE_46)
 
-test("THE PROC IS PER COPY: a socketed gem (the dump's -Slot10 row) is the live proc; else the base proc, worded as such", () => {
+test("THE PROC IS PER COPY: a socketed exaltation (the dump's -Slot10 row) is the live proc; else the base proc, worded as such", () => {
   const carry = [
     { name: 'Fangol +10', searchKey: '', location: 'General 11-Slot22', count: 1, lane: 'bags', line: 1 },
     { name: 'Earthen Blade (Exaltation)', searchKey: '', location: 'General 11-Slot22-Slot10', count: 1, lane: 'bags', line: 2 },
     { name: 'Fangol (Exaltation)', searchKey: '', location: 'KeyRing / Augmentation', count: 1, lane: 'keyring', line: 3 }
   ]
-  const gems = socketedProcGems(carry, BY_KEY)
-  assert.equal(gems.get(1), 'Earthen Blade', 'keyed by the host row: the dump writes some locations twice')
-  const live = procOfCopy(FANGOL, gems.get(1), BY_KEY)
-  assert.deepEqual(live, { gem: 'Earthen Blade', effect: 'Haste', reqLevel: 25, socketed: true })
+  const exaltations = socketedProcExaltations(carry, BY_KEY)
+  assert.equal(exaltations.get(1), 'Earthen Blade', 'keyed by the host row: the dump writes some locations twice')
+  const live = procOfCopy(FANGOL, exaltations.get(1), BY_KEY)
+  assert.deepEqual(live, { exaltation: 'Earthen Blade', effect: 'Haste', reqLevel: 25, socketed: true })
   assert.equal(procLine(live, 46)?.text, 'Proc: Haste (Earthen Blade) needs 25')
   const base = procOfCopy(FANGOL, undefined, BY_KEY)
   assert.deepEqual(procLine(base, 46), { text: "Proc: Fangol's Breath (base) needs 50, pet 46; a swapped proc may differ", tooHigh: true })
   // The item itself stays neutral: no note on it, and its score never counts the proc.
   assert.deepEqual(petNotes(cand(FANGOL), 'pet'), [])
-  const owned = ownedProcGems(carry, BY_KEY)
+  const owned = ownedProcExaltations(carry, BY_KEY)
   assert.deepEqual(procSwapsFor(owned, 46, WORTH).map((g) => g.name), ['Earthen Blade'], "Fangol's Breath needs 50: not offered for a 46 pet")
   assert.equal(placeText(carry[1]), 'Bag 11, slot 22, proc socket')
   assert.equal(placeText(carry[2]), 'Exaltations storage')
 })
 
 test('IN USE ONLY WHEN SOCKETED IN AN ITEM: a loose exaltation in a bank bag slot is free (Bank1-Slot8 is bag contents, not a socket)', () => {
-  // The owner's dump shape (Drywrought, 2026-12-04): a bag row, then a loose gem in its slot 8; an
-  // item in a bag with a gem nested under it; a worn weapon with its Proc gem.
+  // The owner's dump shape (Drywrought, 2026-12-04): a bag row, then a loose exaltation in its slot 8; an
+  // item in a bag with an exaltation nested under it; a worn weapon with its Proc exaltation.
   const BAG = row('Large Bag', [], ['WAR'], {})
   const keyed = new Map([FANGOL, EARTHEN, BAG].map((r) => [r.key, r]))
   const carry = [
@@ -258,10 +301,10 @@ test('IN USE ONLY WHEN SOCKETED IN AN ITEM: a loose exaltation in a bank bag slo
     { name: 'Fangol +8', searchKey: '', location: 'Primary', count: 1, lane: 'worn', line: 5 },
     { name: 'Earthen Blade (Exaltation)', searchKey: '', location: 'Primary-Slot10', count: 1, lane: 'worn', line: 6 }
   ]
-  const owned = ownedProcGems(carry, keyed)
+  const owned = ownedProcExaltations(carry, keyed)
   assert.deepEqual(owned.map((g) => [g.location, g.inUse]), [['Bank1-Slot8', false], ['General 12-Slot1-Slot10', true], ['Primary-Slot10', true]])
   assert.equal(procSwapsFor(owned, 46, WORTH)[0].location, 'Bank1-Slot8', 'the free copy is offered first')
-  assert.deepEqual([...socketedProcGems(carry, keyed)], [[3, 'Earthen Blade'], [5, 'Earthen Blade']], 'the bag holds no proc')
+  assert.deepEqual([...socketedProcExaltations(carry, keyed)], [[3, 'Earthen Blade'], [5, 'Earthen Blade']], 'the bag holds no proc')
 })
 
 test('BEST GEAR`S SWAP LIST RANKS BY WHAT THE PROC DOES: Haste (25) above Dismiss Summoned (30), Boil Blood above both', () => {
@@ -269,21 +312,21 @@ test('BEST GEAR`S SWAP LIST RANKS BY WHAT THE PROC DOES: Haste (25) above Dismis
   const BLOOD = withExtra(row('Blood Fire', ['PRIMARY'], ['WAR'], {}), { effects: [{ name: 'Boil Blood', kind: 'combat', reqLevel: 46 }] as GearRow['effects'] })
   const keyed = new Map([EARTHEN, DISMISS, BLOOD].map((r) => [r.key, r]))
   const carry = ['Wand of Dismissal', 'Earthen Blade', 'Blood Fire'].map((n, i) => ({ name: `${n} (Exaltation)`, searchKey: '', location: 'KeyRing / Augmentation', count: 1, lane: 'keyring', line: i + 1 }))
-  assert.deepEqual(procSwapsFor(ownedProcGems(carry, keyed), 46, WORTH).map((g) => g.effect), ['Boil Blood', 'Haste', 'Dismiss Summoned'])
+  assert.deepEqual(procSwapsFor(ownedProcExaltations(carry, keyed), 46, WORTH).map((g) => g.effect), ['Boil Blood', 'Haste', 'Dismiss Summoned'])
 })
 
-test("BEST GEAR'S SWAP LIST: two copies of one gem in one place are one line x2 (owner's errors.log 2026-12-05: two Earthshaker in Exaltations storage, one React key twice); one weapon in both hands is a swap per hand", () => {
+test("BEST GEAR'S SWAP LIST: two copies of one exaltation in one place are one line x2 (owner's errors.log 2026-12-05: two Earthshaker in Exaltations storage, one React key twice); one weapon in both hands is a swap per hand", () => {
   const ring = (n: string, line: number): CarryRow => ({ name: `${n} (Exaltation)`, searchKey: '', location: 'KeyRing / Augmentation', count: 1, lane: 'keyring', line })
   const carry = [ring('Earthen Blade', 1), ring('Earthen Blade', 2), { ...ring('Earthen Blade', 3), location: 'Bank1-Slot8', lane: 'bank' }]
-  const owned = ownedProcGems(carry, BY_KEY)
+  const owned = ownedProcExaltations(carry, BY_KEY)
   assert.equal(owned.length, 3)
-  const grouped = gemsByPlace(procSwapsFor(owned, 46, WORTH))
+  const grouped = exaltationsByPlace(procSwapsFor(owned, 46, WORTH))
   assert.deepEqual(grouped.map((g) => [g.location, g.copies]).sort(), [['Bank1-Slot8', 1], ['KeyRing / Augmentation', 2]])
   const keys = grouped.map((g) => `${g.name}:${g.location}`)
   assert.equal(new Set(keys).size, keys.length, "PetsPlan's key is unique per line")
   const fangol = { ...cand(FANGOL), proc: procOfCopy(FANGOL, undefined, BY_KEY) }
   const swaps = procSwaps([{ cand: fangol, slot: 'PRIMARY' }, { cand: { ...fangol, id: 'second' }, slot: 'SECONDARY' }], owned, 46, WORTH)
-  assert.deepEqual(swaps.map((s) => [s.slot, s.weapon, s.gems.map((g) => g.copies)]), [['PRIMARY', 'Fangol', [2, 1]], ['SECONDARY', 'Fangol', [2, 1]]])
+  assert.deepEqual(swaps.map((s) => [s.slot, s.weapon, s.exaltations.map((g) => g.copies)]), [['PRIMARY', 'Fangol', [2, 1]], ['SECONDARY', 'Fangol', [2, 1]]])
 })
 
 test('slots: 4 plus MAG 3, BST 3, NEC 2, ENC/DRU/SHM 1, SHD none, at most 12', () => {
@@ -326,4 +369,51 @@ test('a pet check over a week old is stale (owner, 2026-12-05: "last checked 1 w
   assert.equal(petCheckStale(null, now), false)
   assert.equal(petCheckStale({ ts: now - PET_CHECK_STALE_MS + 1000, items: [] }, now), false)
   assert.equal(petCheckStale({ ts: now - PET_CHECK_STALE_MS - 1000, items: [] }, now), true)
+})
+
+// Serpent's Tooth +10 as items.json scales it: DMG 13 -> 19, Backstab 13 -> 19 (half DMG's rate).
+const SERPENTS_TOOTH = withExtra(row("Serpent's Tooth", ['PRIMARY', 'SECONDARY'], ['WAR', 'ROG'], { DMG: 19, DELAY: 27, BACKSTAB: 19 }), { skill: '1H Piercing' })
+const NO_BACKSTAB = withExtra(row('Plain Dagger', ['PRIMARY', 'SECONDARY'], ['WAR', 'ROG'], { DMG: 19, DELAY: 27 }), { skill: '1H Piercing' })
+
+test("WATER PETS BACKSTAB WITH THE WEAPON'S BACKSTAB: only a Rogue pet, only above its fist, main hand only", () => {
+  assert.equal(petBackstab(petFamily('magWater')), PET_BACKSTAB_PER_SWING, 'water pets are WAR/ROG')
+  for (const id of ['magEarth', 'magAir', 'shm', 'nec'] as const) assert.equal(petBackstab(petFamily(id)), 0, id)
+  // Elemental: Water rank 0 (a level 10 magician): fist 9, so Serpent's Tooth +10's 19 counts 10 above it.
+  const water = petSetup(['magWater'], ['MAG'] as never[], 10, () => 0).ctx
+  assert.deepEqual(water.backstab, { perSwing: PET_BACKSTAB_PER_SWING, fist: 9 })
+  const gain = itemValue(SERPENTS_TOOTH, 'damage', water) - itemValue(NO_BACKSTAB, 'damage', water)
+  assert.ok(Math.abs(gain - PET_BACKSTAB_PER_SWING * 8 * (19 - 9)) < 1e-9, `8 x the excess per backstab, got ${gain}`)
+  // An earth pet (WAR/RNG) never backstabs: the same two daggers score alike.
+  const earth = petSetup(['magEarth'], ['MAG'] as never[], 10, () => 0).ctx
+  assert.equal(earth.backstab, undefined)
+  assert.equal(itemValue(SERPENTS_TOOTH, 'damage', earth), itemValue(NO_BACKSTAB, 'damage', earth))
+  // Greater Conjuration: Water X: fist 42 tops any weapon's Backstab, so it adds nothing.
+  const big = petSetup(['magWater'], ['MAG'] as never[], 50, () => 10).ctx
+  assert.equal(big.backstab?.fist, 42)
+  assert.equal(itemValue(SERPENTS_TOOTH, 'damage', big), itemValue(NO_BACKSTAB, 'damage', big))
+  // In the off hand it adds nothing; water + earth share the rate over both pets, the fist the water pet's.
+  const offOnly = damageValue([{ slot: 'PRIMARY', row: NO_BACKSTAB }, { slot: 'SECONDARY', row: SERPENTS_TOOTH }], water)
+  assert.equal(offOnly, damageValue([{ slot: 'PRIMARY', row: NO_BACKSTAB }, { slot: 'SECONDARY', row: NO_BACKSTAB }], water))
+  const both = petSetup(['magWater', 'magEarth'], ['MAG'] as never[], 10, () => 0).ctx
+  assert.deepEqual(both.backstab, { perSwing: PET_BACKSTAB_PER_SWING / 2, fist: 9 })
+})
+
+// NOTHING IS HIDDEN WITHOUT A WAY BACK (owner, 2026-12-15): the storage table counts what the pets cannot wear, and Show lists it.
+test('the storage table: "N hidden: your pets cannot wear", and with Show those rows are listed and marked', () => {
+  const ROBE = row('Wizard Robe', ['CHEST'], ['WIZ'], { INT: 20 })
+  const BOW = row('Bow of the Underfoot', ['RANGE'], ['WAR'], { DEX: 25, DMG: 30, DELAY: 40 })
+  const rows = petTableRows([cand(FANGOL), cand(BELT), cand(ROBE), cand(BOW)], rule, ctx)
+  const shown = (v: { rows: { cand: PetCandidate }[] }): string[] => v.rows.map((r) => r.cand.row.name)
+  const hiding = petTableView(rows, { slot: 'ALL', query: '', includeWorn: true })
+  assert.deepEqual(shown(hiding), ['Fangol', 'Belt of the Four Winds'])
+  assert.equal(hiding.cannotWear, 2, 'the robe (no class fits) and the bow (pets do not shoot)')
+  const all = petTableView(rows, { slot: 'ALL', query: '', includeWorn: true, all: true })
+  assert.deepEqual(shown(all), ['Fangol', 'Belt of the Four Winds', 'Wizard Robe', 'Bow of the Underfoot'])
+  assert.equal(all.cannotWear, 2)
+  assert.deepEqual(all.rows.filter((r) => !petTableWears(r, 'ALL')).map((r) => r.cand.row.name), ['Wizard Robe', 'Bow of the Underfoot'], 'the marked rows')
+  // The other filters still apply first: only what they would list is counted.
+  assert.equal(petTableView(rows, { slot: 'RANGE', query: '', includeWorn: true }).cannotWear, 1)
+  assert.deepEqual(shown(petTableView(rows, { slot: 'RANGE', query: '', includeWorn: true, all: true })), ['Bow of the Underfoot'])
+  assert.equal(petTableView(rows, { slot: 'ALL', query: 'int', includeWorn: true }).cannotWear, 1)
+  assert.equal(petTableView(rows, { slot: 'WAIST', query: '', includeWorn: true }).cannotWear, 0)
 })

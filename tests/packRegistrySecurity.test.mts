@@ -195,3 +195,104 @@ test('sanitizeRegistryPacks keeps the legacy `heron--` owner and the empty sourc
   )
   assert.equal(sanitizeRegistryPacks(many).length, 45)
 })
+
+// ---- the tarball's unpacked size and the preview sound's path (security review, 2026-12-06) ----
+
+test('a pack tarball that unpacks past the cap is refused, not unpacked into memory', async () => {
+  const { gzipSync } = await import('node:zlib')
+  const { gunzipPack } = await import('../src/main/packRegistry')
+  const bomb = gzipSync(Buffer.alloc(4 * 1024 * 1024))
+  assert.throws(() => gunzipPack(bomb, 1024 * 1024), /unpacks to more than 1 MB/)
+  assert.equal(gunzipPack(bomb).length, 4 * 1024 * 1024)
+})
+
+test('a preview sound name that could leave the pack base is refused', async () => {
+  const { previewSoundPath } = await import('../src/main/packRegistry')
+  assert.equal(previewSoundPath('sounds/done.wav'), 'sounds/done.wav')
+  assert.equal(previewSoundPath('/sounds/done.wav'), 'sounds/done.wav')
+  for (const evil of [
+    'sounds/../../other/x.wav',
+    'sounds/%2e%2e/%2e%2e/other-repo/x.wav',
+    'sounds/.%2e/x.wav',
+    'sounds/x.wav?y=.wav',
+    'sounds/x.wav#.wav',
+    'sounds' + String.fromCharCode(92) + '..' + String.fromCharCode(92) + 'x.wav',
+    'sounds/./x.wav',
+    'sounds//x.wav'
+  ]) {
+    assert.equal(previewSoundPath(evil), null, evil)
+  }
+})
+
+// ---- zip-slip through a backslash in a tar entry name (project review, 2026-12-07) ----
+//
+// stageEntries checked the WHOLE entry name with safeJoin, then wrote the '/'-split basename
+// under sounds/. A name like `a/b/c/..\..\..\x.mp3` resolves inside the stage on Windows (the
+// three `..` climb back out of a/b/c), so the check passed, while the basename `..\..\..\x.mp3`
+// climbed out of sounds/ when written. The stage sits three levels deep in a temp root so a
+// regression lands inside the root (and is caught) rather than anywhere real.
+
+/** One ustar file entry: name, octal size, typeflag '0'; readTar reads nothing else. */
+function tarEntry(name: string, data: Buffer): Buffer {
+  const header = Buffer.alloc(512)
+  header.write(name, 0, 100, 'ascii')
+  header.write(data.length.toString(8).padStart(11, '0') + '\0', 124, 12, 'ascii')
+  header.write('0', 156, 1, 'ascii')
+  const body = Buffer.alloc(Math.ceil(data.length / 512) * 512)
+  data.copy(body)
+  return Buffer.concat([header, body])
+}
+
+test('a tar entry name with a backslash, a colon or a .. segment is refused, and nothing escapes', async () => {
+  const { readTar, stageEntries } = await import('../src/main/packRegistry')
+  const bs = String.fromCharCode(92)
+  const evilNames = [
+    `top/a/b/c/..${bs}..${bs}..${bs}escaped.mp3`,
+    `top/sounds/..${bs}escaped.mp3`,
+    'top/sounds/C:escaped.mp3',
+    'top/sounds/x.mp3:stream.mp3',
+    'top/a/../escaped.mp3'
+  ]
+  for (const name of evilNames) {
+    const root = mkdtempSync(join(tmpdir(), 'zipslip-'))
+    const stageDir = join(root, 'packs', 'evil.installing')
+    try {
+      mkdirSync(join(stageDir, 'sounds'), { recursive: true })
+      const tar = Buffer.concat([
+        tarEntry('top/openpeon.json', Buffer.from('{}')),
+        tarEntry(name, Buffer.from('not really audio')),
+        Buffer.alloc(1024)
+      ])
+      const entries = readTar(tar)
+      // The raw name survives the tar reader, backslashes and all: the guard has to be in staging.
+      assert.equal(entries[1].name, name)
+      assert.throws(() => stageEntries(entries, 'top/', stageDir), /unsafe archive path/, name)
+      assert.equal(existsSync(stageDir), false, `stage removed for ${name}`)
+      assert.deepEqual(readdirSync(root), ['packs'], `nothing written beside the stage for ${name}`)
+      assert.deepEqual(readdirSync(join(root, 'packs')), [], `nothing written beside the stage for ${name}`)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+})
+
+test('an honest pack tarball still stages its manifest and flattened sounds', async () => {
+  const { readTar, stageEntries } = await import('../src/main/packRegistry')
+  const root = mkdtempSync(join(tmpdir(), 'zipslip-ok-'))
+  const stageDir = join(root, 'good.installing')
+  try {
+    mkdirSync(join(stageDir, 'sounds'), { recursive: true })
+    const tar = Buffer.concat([
+      tarEntry('top/openpeon.json', Buffer.from('{"name":"good"}')),
+      tarEntry('top/sounds/task/done.wav', Buffer.from('wav')),
+      tarEntry('top/README.md', Buffer.from('skip me')),
+      Buffer.alloc(1024)
+    ])
+    const out = stageEntries(readTar(tar), 'top/', stageDir)
+    assert.deepEqual(out, { cespRaw: '{"name":"good"}', wrote: 1 })
+    assert.deepEqual(readdirSync(join(stageDir, 'sounds')), ['done.wav'])
+    assert.deepEqual(readdirSync(stageDir).sort(), ['openpeon.json', 'sounds'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

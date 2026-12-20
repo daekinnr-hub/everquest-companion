@@ -90,7 +90,7 @@ San Diego Comic Con roadmap places this in Fall 2026.
 |Announced during San Diego Comic Con for a Summer/Q3 release (end of September).
 |}
 
-== Placeholders Removed ==
+== Named Mobs Always Spawn ==
 
 {| class="wikitable"
 !Zone

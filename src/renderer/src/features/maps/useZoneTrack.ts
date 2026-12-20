@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { MapData } from '@shared/maps'
 import type { MapPaneRow } from './mobPins'
 import { MOB_CATALOG } from '../mobs/mobSearch'
-import { useRespawnSnap, useSetRespawnPrefs, useUnwatch } from '../timers/useRespawn'
+import { useRespawnSnap, useUnwatch, useWatch } from '../timers/useRespawn'
 import { mobKey } from '../../../../shared/mobKey'
-import { watchedPoints, withPendingWatches, withWatched } from './watchTrack'
+import { watchedPoints, withWatched } from './watchTrack'
 import { isTracked, toggleTracked, trackedIn, trackedPin, withExtent, type TrackedPoint } from './mapTrack'
 import { useMapTrack } from './useMapTrack'
 
@@ -39,14 +39,15 @@ export interface ZoneTrack {
 /** The Timers tab's watch list, read and written from the Maps tab. */
 function useMapTimers(zone: string | null, update: ReturnType<typeof useMapTrack>['update']) {
   const prefs = useRespawnSnap().prefs
-  const setPrefs = useSetRespawnPrefs()
+  const watch = useWatch()
   const unwatchKey = useUnwatch()
   const keys = useMemo(() => new Set(prefs.watches.map((w) => w.key)), [prefs.watches])
   const isTimed = useCallback((name: string) => keys.has(mobKey(name)), [keys])
   const unwatch = useCallback((name: string) => {
     unwatchKey(mobKey(name))
   }, [unwatchKey])
-  // Watches written but not yet echoed back: the snapshot lags a click by an IPC round trip.
+  // Watches written but not yet echoed back: the snapshot lags a click by an IPC round trip, and a second click
+  // on the same mob before the echo must take it off again.
   const pending = useRef(new Map<string, string>())
   const toggleTimer = useCallback(
     (row: MapPaneRow) => {
@@ -59,10 +60,13 @@ function useMapTimers(zone: string | null, update: ReturnType<typeof useMapTrack
         return
       }
       pending.current.set(key, row.name)
-      setPrefs({ ...prefs, watches: withPendingWatches(prefs.watches, pending.current) })
+      // KEY-SHAPED, like every other surface (useWatch): main adds this one mob to the stored list. Writing the
+      // whole list from the snapshot replaced the player's watches with whatever the snapshot held: none while
+      // the log was still being read, or an archive capture's batch (2026-12-13 app review).
+      watch(key, row.name)
       update((s) => (isTracked(s, zone, row.id) ? s : toggleTracked(s, pointFromRow(zone, row))))
     },
-    [zone, keys, prefs, setPrefs, unwatchKey, update]
+    [zone, keys, watch, unwatchKey, update]
   )
   return { watches: prefs.watches, isTimed, toggleTimer, unwatch }
 }

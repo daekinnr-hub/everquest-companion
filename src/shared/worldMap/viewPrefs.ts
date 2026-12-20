@@ -26,13 +26,16 @@ export interface WorldViewPrefs {
   clicks: boolean
   /** potions and other used-up items that port marked on their landing zones */
   consumables: boolean
+  /** zones where a raid voidling stands (the log's and the wiki's, shared/voidlings.ts); on by default (owner,
+   *  2026-12-08: the most-asked "where is it" of Kunark's launch) */
+  voidlings: boolean
   lines: WorldLinePrefs
   filter: WorldFilter
 }
 
 export const WORLD_VIEW_KEY = 'eq.maps.world'
 
-export const DEFAULT_WORLD_VIEW: WorldViewPrefs = { style: 'paint', plan: false, mode: 'short', route: true, myPorts: true, wish: false, level: false, ports: false, clicks: false, consumables: false, lines: {}, filter: NO_WORLD_FILTER }
+export const DEFAULT_WORLD_VIEW: WorldViewPrefs = { style: 'paint', plan: false, mode: 'short', route: true, myPorts: true, wish: false, level: false, ports: false, clicks: false, consumables: false, voidlings: true, lines: {}, filter: NO_WORLD_FILTER }
 
 /** The stored text read back; anything that does not read is the default. */
 export function readWorldViewPrefs(raw: string | null): WorldViewPrefs {
@@ -56,6 +59,7 @@ export function readWorldViewPrefs(raw: string | null): WorldViewPrefs {
     ports: r.ports === true,
     clicks: r.clicks === true,
     consumables: r.consumables === true,
+    voidlings: typeof r.voidlings === 'boolean' ? r.voidlings : d.voidlings,
     lines: readWorldLinePrefs(r.lines),
     filter: readWorldFilter(r.filter)
   }

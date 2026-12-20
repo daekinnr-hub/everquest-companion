@@ -65,7 +65,7 @@ test('a moved era scope asks again: the donors carry layer 3, which follows the 
     await mountOnce()
     await mountOnce()
     assert.equal(calls, 1, 'one ask per scope')
-    setEraClock(() => new Date(2026, 11, 8, 12))
+    setEraClock(() => new Date(Date.UTC(2026, 11, 8, 18))) // past the 14:00 UTC launch in every zone
     await mountOnce()
     assert.equal(calls, 2, 'the Dec 8 flip asked again')
   } finally {

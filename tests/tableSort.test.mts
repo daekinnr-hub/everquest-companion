@@ -72,10 +72,12 @@ test('each table keeps its sort under its own fixed key (a rename forgets every 
     guideClimbs: 'eq.leveling.guideClimbs.sort',
     guideTokens: 'eq.leveling.guideTokens.sort',
     guideHeatmap: 'eq.leveling.guideHeatmap.sort',
+    guideJourneyTime: 'eq.leveling.guideJourneyTime.sort',
     bestSpellsCatalogue: 'eq.leveling.bestSpellsCatalogue.sort',
     itemZones: 'eq.loot.itemZones.sort',
     lootFlat: 'eq.loot.flat.sort',
     lootEngine: 'eq.loot.engine.sort',
+    lootCurrencies: 'eq.loot.currencies.sort',
     macrosGameNow: 'eq.macros.gameNow.sort',
     skyCleanup: 'eq.sky.cleanup.sort',
     skyQuestItems: 'eq.sky.questItems.sort',
@@ -88,17 +90,20 @@ test('each table keeps its sort under its own fixed key (a rename forgets every 
     tradeskillShopping: 'eq.tradeskills.shopping.sort',
     factionKills: 'eq.factions.kills.sort',
     factionKillMobs: 'eq.factions.killMobs.sort',
+    factionWays: 'eq.factions.ways.sort',
     petsWorn: 'eq.pets.worn.sort',
     petsPlan: 'eq.pets.plan.sort',
     petsStorage: 'eq.pets.storage.sort',
     petsWish: 'eq.pets.wish.sort',
     petsFacts: 'eq.pets.facts.sort',
-    petsRules: 'eq.pets.rules.sort',
+    chat: 'eq.chat.sort',
     petsExalt: 'eq.pets.exalt.sort',
     petsExaltWorn: 'eq.pets.exaltWorn.sort',
     petsExaltWish: 'eq.pets.exaltWish.sort',
     questEpicKeep: 'eq.quests.epicKeep.sort',
-    crawlRuns: 'eq.overview.crawlRuns.sort'
+    crawlRuns: 'eq.overview.crawlRuns.sort',
+    mapsVoidlings: 'eq.maps.voidlings.sort',
+    inventory: 'eq.inventory.sort'
   })
   const all = [...Object.values(TABLE_SORT_KEYS), 'eq.gear.sort', 'eq.achievements.sort']
   assert.equal(new Set(all).size, all.length, 'no two tables share a key, nor Gear or Achievements')

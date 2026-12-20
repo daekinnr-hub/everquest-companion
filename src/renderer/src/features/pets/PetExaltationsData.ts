@@ -9,13 +9,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { gearByKey } from '@shared/pets/petPlan'
-import { ownedGems, petExaltItems, picksToGive, type OwnedGem, type PetExaltItem } from '@shared/pets/petExalt'
+import { ownedPetExaltations, petExaltItems, picksToGive, type OwnedPetExaltation, type PetExaltItem } from '@shared/pets/petExalt'
 import { procAdvice, type AdviceContext, type ProcAdvice } from '@shared/pets/petExaltAdvice'
-import { placedOfItems, wornAdvice, wornGemRows, wornSpellNames, type WornAdvice, type WornContext, type WornGemRow } from '@shared/pets/petExaltWorn'
+import { placedOfItems, wornAdvice, wornExaltationRows, wornSpellNames, type WornAdvice, type WornContext, type WornExaltationRow } from '@shared/pets/petExaltWorn'
 import { procSpellNames, procWish, procWishCandidates, type ProcWish } from '@shared/pets/petExaltWish'
 import { procScale, procWorthOf, type ProcScale, type ProcSpell, type ProcWorthOf } from '@shared/pets/petProcWorth'
 import type { Placed } from '@shared/pets/petScore'
-import { useEraHidden, useGearIndex } from '../gear/gearData'
+import { useGearIndex } from '../gear/gearData'
+import { usePetEra } from './usePetEra'
 import { usePetPlan } from './usePetPlan'
 import type { PetsData } from './usePets'
 
@@ -26,12 +27,14 @@ export interface PetExaltData {
   onPet: boolean
   /** Best gear's picks that are not on the pet: the recommendations, shown apart */
   recommended: PetExaltItem[]
-  gems: OwnedGem[]
+  exaltations: OwnedPetExaltation[]
   procs: ProcAdvice[]
   worn: WornAdvice[]
-  wornGems: WornGemRow[]
+  wornExaltations: WornExaltationRow[]
   /** Proc Exaltations to go get */
   wish: ProcWish
+  /** how many of them Current era alone keeps off (the "N hidden: not out yet" line), and the Pet Den's era switch */
+  wishEra: { notOut: number; eraOnly: boolean; setEraOnly: (on: boolean) => void }
   ac: AdviceContext
   /** what each proc does for the pet */
   worthOf: ProcWorthOf
@@ -83,27 +86,32 @@ export function usePetExalt(d: PetsData): PetExaltData {
   const index = useGearIndex()
   const byKey = useMemo(() => gearByKey(index.rows), [index.rows])
   const carry = d.carry
-  const gems = useMemo(() => ownedGems(carry, byKey), [carry, byKey])
+  const exaltations = useMemo(() => ownedPetExaltations(carry, byKey), [carry, byKey])
   const { ctx, rule, petLevel } = d.setup
   const plan = usePetPlan(d)
   const onPet = d.gear !== null
-  const items = useMemo(() => petExaltItems(onPet ? plan.current : plan.picks, carry, gems), [onPet, plan, carry, gems])
-  const recommended = useMemo(() => petExaltItems(picksToGive(plan.picks), carry, gems), [plan, carry, gems])
+  const items = useMemo(() => petExaltItems(onPet ? plan.current : plan.picks, carry, exaltations), [onPet, plan, carry, exaltations])
+  const recommended = useMemo(() => petExaltItems(picksToGive(plan.picks), carry, exaltations), [plan, carry, exaltations])
   const ac = useMemo<AdviceContext>(() => ({ petLevel, rule, dualWield: ctx.dw > 0 }), [petLevel, rule, ctx.dw])
   const placed = useMemo(() => placedOfItems(items), [items])
-  const { eraHidden } = useEraHidden()
-  const wishInput = useMemo(() => ({ index: index.rows, gems, storage: d.storage, items, ac, hidden: eraHidden }), [index.rows, gems, d.storage, items, ac, eraHidden])
+  // The Pet Den's one Era choice (`usePetEra`); `wide` is the same list with Current era off, for the hidden count.
+  const era = usePetEra()
+  const wishInput = useMemo(() => ({ index: index.rows, exaltations, storage: d.storage, items, ac, hidden: era.hidden }), [index.rows, exaltations, d.storage, items, ac, era.hidden])
+  const wideInput = useMemo(() => (era.eraOnly ? { ...wishInput, hidden: era.releasesOnly } : wishInput), [era.eraOnly, era.releasesOnly, wishInput])
   const cands = useMemo(() => procWishCandidates(wishInput), [wishInput])
+  const wide = useMemo(() => (wideInput === wishInput ? cands : procWishCandidates(wideInput)), [wideInput, wishInput, cands])
   // One lookup list for both kinds: the procs' spells and the worn effects'.
-  const names = useMemo(() => [...new Set([...procSpellNames(cands, gems), ...wornSpellNames(items, gems)])], [cands, gems, items])
+  const names = useMemo(() => [...new Set([...procSpellNames(wide, exaltations), ...wornSpellNames(items, exaltations)])], [wide, exaltations, items])
   const spellOf = useSpellFacts(names)
   const scale = usePetProcScale(d, placed)
   const worthOf = useMemo(() => procWorthOf(spellOf, scale), [spellOf, scale])
-  const procs = useMemo(() => procAdvice(items, gems, ac, worthOf), [items, gems, ac, worthOf])
+  const procs = useMemo(() => procAdvice(items, exaltations, ac, worthOf), [items, exaltations, ac, worthOf])
   const wish = useMemo(() => procWish(cands, wishInput, worthOf), [cands, wishInput, worthOf])
+  const wideRows = useMemo(() => (wide === cands ? wish.rows.length : procWish(wide, wideInput, worthOf).rows.length), [wide, cands, wish, wideInput, worthOf])
+  const wishEra = { notOut: wideRows - wish.rows.length, eraOnly: era.eraOnly, setEraOnly: era.setEraOnly }
   const effectsOf = useCallback((spell: string) => spellOf(spell)?.effects, [spellOf])
   const wc = useMemo<WornContext>(() => ({ ...ac, effectsOf, mode: d.mode, ctx, placed }), [ac, effectsOf, d.mode, ctx, placed])
-  const worn = useMemo(() => wornAdvice(items, gems, wc), [items, gems, wc])
-  const wornGems = useMemo(() => wornGemRows(items, gems, wc), [items, gems, wc])
-  return { items, onPet, recommended, gems, procs, worn, wornGems, wish, ac, worthOf }
+  const worn = useMemo(() => wornAdvice(items, exaltations, wc), [items, exaltations, wc])
+  const wornExaltations = useMemo(() => wornExaltationRows(items, exaltations, wc), [items, exaltations, wc])
+  return { items, onPet, recommended, exaltations, procs, worn, wornExaltations, wish, wishEra, ac, worthOf }
 }

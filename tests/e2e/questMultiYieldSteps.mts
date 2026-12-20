@@ -27,7 +27,7 @@ export async function stepMultiYield(page: Page): Promise<void> {
   await combine(page, true)
   const keys = await page.evaluate((s) => [...document.querySelectorAll(s)].map((n) => n.getAttribute('data-key') ?? ''), NODE)
   check("The Fiery Avenger draws the Miragul kill and no separate Miragul's Head node", keys.includes(KILL) && !keys.includes("i:miragul's head"), keys.join(' | '))
-  const title = (await page.getAttribute(nodeSel(KILL), 'title')) ?? ''
+  const title = (await page.getAttribute(nodeSel(KILL), 'data-tip')) ?? ''
   check("the kill's hover counts each item it drops", title.includes("Gives: Miragul's Robe") && title.includes("Miragul's Head 0 / 1"), title)
   await page.click(nodeSel(FINAL))
   const items = await page

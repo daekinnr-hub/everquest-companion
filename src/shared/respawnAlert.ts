@@ -118,9 +118,10 @@ function spokenPlace(place: RespawnPlace): string {
   return `${place.kind === 'inst' ? 'instance' : place.kind} plus ${String(place.tier)}`
 }
 
-function dueOf(display: string, entry: RespawnTierEntry, leadSec: number, zone: string): RespawnAlertDue {
+function dueOf(display: string, entry: RespawnTierEntry, leadSec: number, at: { zone: string; range: boolean }): RespawnAlertDue {
   const seconds = String(leadSec)
-  const when = `in ${seconds} seconds`
+  // A clock drawn as a range (you left the zone) alerts for its first time, and says so.
+  const when = `in ${seconds} seconds${at.range ? ' at the earliest' : ''}`
   return {
     key: `${entry.row.id}@${String(entry.row.baseTs)}`,
     context: `${display} - ${entry.place.tag}`,
@@ -128,7 +129,7 @@ function dueOf(display: string, entry: RespawnTierEntry, leadSec: number, zone: 
       mob: display,
       seconds,
       place: entry.place.tag,
-      zone,
+      zone: at.zone,
       when: entry.here ? when : `${when}, ${spokenPlace(entry.place)}`
     }
   }
@@ -156,7 +157,7 @@ export function respawnAlertsDue(
       const at = baseTs + estimateMs - leadMs
       if (at <= prevMs || at > nowMs) continue
       const reading = respawnReading(entry.row, nowMs)
-      if (!reading.seen && !reading.due) out.push(dueOf(group.display, entry, leadSec, zone))
+      if (!reading.seen && !reading.due) out.push(dueOf(group.display, entry, leadSec, { zone, range: reading.lateMs !== undefined }))
     }
   }
   return out

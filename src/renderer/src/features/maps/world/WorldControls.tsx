@@ -7,13 +7,16 @@
 // come last, so turning the layer on or off never moves a chip under the pointer.
 
 import { useState, type JSX } from 'react'
-import { Box, Chip, IconButton, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
+import { Box, IconButton, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import TuneIcon from '@mui/icons-material/Tune'
 import { WORLD_STYLES, WORLD_STYLE_LABEL, type WorldStyle } from '@shared/worldMap/linePrefs'
 import { ROUTE_MODES, type RouteMode } from '@shared/worldMap/route'
 import { setWorldPrefs, useWorldPrefs } from './worldPrefs'
 import { WorldLineSettings } from './WorldLineSettings'
 import { WorldFilters, type FiltersProps } from './WorldFilters'
+import { FilterChip } from '../../../components/FilterChip'
+import { SUCCOR_TRICKS_HINT, saveSuccorTricks, useSuccorTricksOn } from '../travelSuccorTricks'
+import { SuccorMinSaveField } from '../SuccorMinSaveField'
 
 const MODE_LABEL: Readonly<Record<RouteMode, string>> = { short: 'Fewest hops', near: 'Nearest next', gain: 'Most per hop' }
 const MODE_HINT: Readonly<Record<RouteMode, string>> = {
@@ -33,7 +36,7 @@ export interface ControlsProps {
 }
 
 function Toggle({ label, on, onClick, testId, title }: { label: string; on: boolean; onClick: () => void; testId: string; title: string }): JSX.Element {
-  return <Chip label={label} size="small" variant={on ? 'filled' : 'outlined'} color={on ? 'secondary' : 'default'} onClick={onClick} data-testid={testId} aria-pressed={on} title={title} />
+  return <FilterChip label={label} on={on} onChange={onClick} testId={testId} title={title} />
 }
 
 /** Where the route starts, its order and whether it shows: only while Plan quests is on. */
@@ -75,7 +78,19 @@ function PlanControls({ options, start, here, onStart, known }: Omit<ControlsPro
       {prefs.route && (
         <Toggle label="Use my ports" on={prefs.myPorts && known !== null && known > 0} onClick={() => setWorldPrefs({ myPorts: !prefs.myPorts })} testId="world-route-ports" title={portsHint(prefs.myPorts ? known : null)} />
       )}
+      {prefs.route && <SuccorTricksToggle />}
     </Stack>
+  )
+}
+
+/** "Succor tricks", the Closest port row's own switch (one choice for both, travelSuccorTricks.ts; fork #42). */
+function SuccorTricksToggle(): JSX.Element {
+  const on = useSuccorTricksOn()
+  return (
+    <>
+      <Toggle label="Succor tricks" on={on} onClick={() => saveSuccorTricks(!on)} testId="world-route-succor-tricks" title={SUCCOR_TRICKS_HINT} />
+      {on && <SuccorMinSaveField />}
+    </>
   )
 }
 
@@ -94,10 +109,11 @@ export function WorldControls({ filters, ...plan }: ControlsProps): JSX.Element 
       </ToggleButtonGroup>
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
         <Toggle label="Plan quests" on={prefs.plan} onClick={() => setWorldPrefs({ plan: !prefs.plan })} testId="world-layer-plan" title="Show your quest plan's steps by zone, and a route through them" />
-        <Toggle label="Ports" on={prefs.ports} onClick={() => setWorldPrefs({ ports: !prefs.ports })} testId="world-layer-ports" title="Mark zones a druid port (D) or a wizard port (W) lands in; hover a mark for the spells" />
+        <Toggle label="Ports" on={prefs.ports} onClick={() => setWorldPrefs({ ports: !prefs.ports })} testId="world-layer-ports" title="Mark zones a druid port (D) or a wizard port (W) lands in, and what Timorous Deep's portal room reaches (TD); hover a mark for more" />
         <Toggle label="Clickables" on={prefs.clicks} onClick={() => setWorldPrefs({ clicks: !prefs.clicks })} testId="world-layer-clicks" title="Mark zones an item's click ports you to (C); hover a mark for the items, a gold ring means you have one" />
         <Toggle label="Consumables" on={prefs.consumables} onClick={() => setWorldPrefs({ consumables: !prefs.consumables })} testId="world-layer-consumables" title="Mark zones a port potion or other used-up item lands you in (P); hover a mark for the items, a gold ring means you have one" />
         <Toggle label="Wish list" on={prefs.wish} onClick={() => setWorldPrefs({ wish: !prefs.wish })} testId="world-layer-wish" title="Mark zones where items on your wish list drop" />
+        <Toggle label="Voidlings" on={prefs.voidlings} onClick={() => setWorldPrefs({ voidlings: !prefs.voidlings })} testId="world-layer-voidlings" title="Mark zones where a raid voidling stands (V): seen in your log, or named on the wiki; hover a mark for when and what it opens" />
         <Toggle label="Where to level" on={prefs.level} onClick={() => setWorldPrefs({ level: !prefs.level })} testId="world-layer-level" title="Ring zones by how they suit your level" />
       </Box>
       <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label="Map settings" title="Map settings: route and zone line colour, glow, width, type" data-testid="world-settings">

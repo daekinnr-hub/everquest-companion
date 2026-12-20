@@ -28,6 +28,7 @@ import { BUNDLE_START_MS } from './bundleStart'
 // (prod / dev / e2e — Task #58) and runs the one-time state seed, before electron-store is
 // constructed (module-level) further down this import list.
 import { CHANNEL, USER_DATA } from './channel'
+import { appUserModelIdFor } from './appUserModelId'
 // SECOND on purpose: installs the uncaughtException/unhandledRejection sinks before any
 // module body below can throw. See crashGuards.ts.
 import './crashGuards'
@@ -38,6 +39,7 @@ import { E2E } from './e2e'
 import { app, BrowserWindow, protocol, session } from 'electron'
 import { IPC } from '../shared/ipc'
 import { errorLogPath, flushErrorLogSync, logError, logInfo } from './errorLog'
+import { flushKnowledgeCaches } from './knowledgeCache'
 import { registerAppSchemes } from './appSchemes'
 import { applyGraphicsCompatibilityFlags, applyGraphicsSafeMode } from './graphics'
 import { installImageCacheProtocol } from './imageCache'
@@ -79,17 +81,20 @@ import { reconcileOverlayIndependentOnce } from './storeOverlayIndependent'
 import { initUpdater } from './updater'
 import {
   createMainWindow,
-  createOverlayWindow,
   flushMainWindowState,
   getMainWindow,
   hardenSession,
   hardenWebContents,
   reconcileOverlayDisplays,
-  sendToMain
+  sendToMain,
+  setOverlayOpen
 } from './windows'
 import { watchDisplays } from './windowPlacement'
 import { OVERLAY_KINDS } from '../shared/types'
 import { setWikiUsageFile, wikiUsageSummary } from './wikiUsage'
+
+// --- the taskbar identity: before any window, tray icon or notification exists (appUserModelId.ts) ---
+if (process.platform === 'win32') app.setAppUserModelId(appUserModelIdFor(CHANNEL, process.execPath))
 
 // --- custom schemes: the permanent image cache (eqimg://) and the speech cache (eqspeech://) ---
 // Scheme privileges MUST be declared before the app's `ready` event, so this runs at module
@@ -393,9 +398,13 @@ if (!gotSingleInstanceLock) {
     // created at the main window's first paint now, or after OVERLAY_RESTORE_FALLBACK_MS if it never
     // paints. A late overlay is an ordinary one: it is born with the park state's opacity, and its
     // first click-through ask re-derives the presence watcher (`onOverlayHoverStale`).
+    // THROUGH setOverlayOpen, not createOverlayWindow alone: it also pushes `onOverlayState`. The main
+    // window's one `getOverlayState` read (useOverlayOpen, the title bar's Overlay menu) is answered at its
+    // mount, before these windows exist, so without the push the menu showed restored overlays unticked and
+    // the publishers gated on useOverlayOpen never mounted (2026-12-13 app review).
     afterMainWindowDrawn(() => {
       for (const kind of OVERLAY_KINDS) {
-        if (getOverlayConfig(kind).open) createOverlayWindow(kind)
+        if (getOverlayConfig(kind).open) setOverlayOpen(kind, true)
       }
     })
 
@@ -455,6 +464,9 @@ app.on('before-quit', () => {
   // it does not block, and the escalation to `kill` rides an unref'd timer.
   teardownStep('main:stopEngine', stopEngineSupervisor)
   flushStoreForQuit()
+  // The item and mob wiki caches' pending debounced save (knowledgeCache.ts): a timer the quit
+  // would otherwise drop, and with it the lookups of the last second and a half.
+  teardownStep('main:flushKnowledgeCaches', flushKnowledgeCaches)
   logTopmostSavings()
   // The session's wiki requests, so a dev run says how often it hit the wiki (owner, 2026-10-23).
   const wikiUse = wikiUsageSummary()

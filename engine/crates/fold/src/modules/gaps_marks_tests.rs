@@ -26,7 +26,10 @@ impl Knowledge for Corpus {
         panic!("a con must never ask a lookup that notes a miss")
     }
     fn known_mob(&self, name: &str) -> bool {
-        matches!(mob_key(name).as_str(), "the great zultor" | "a froglok" | "crisyn")
+        matches!(
+            mob_key(name).as_str(),
+            "the great zultor" | "a froglok" | "crisyn"
+        )
     }
     fn imageless_mob(&self, name: &str) -> bool {
         matches!(mob_key(name).as_str(), "a froglok" | "crisyn")
@@ -36,9 +39,17 @@ impl Knowledge for Corpus {
     }
     fn gap_index(&self) -> GapIndex {
         GapIndex {
-            mob_names: vec!["The Great Zultor".into(), "a froglok".into(), "a kobold (Warrens)".into()],
+            mob_names: vec![
+                "The Great Zultor".into(),
+                "a froglok".into(),
+                "a kobold (Warrens)".into(),
+            ],
             // The kobold's only page is the Warrens one (owner, 2026-11-10).
-            mob_pages: vec!["The Great Zultor".into(), "A froglok".into(), "A kobold (Warrens)".into()],
+            mob_pages: vec![
+                "The Great Zultor".into(),
+                "A froglok".into(),
+                "A kobold (Warrens)".into(),
+            ],
             mob_zone_splits: vec![("A kobold (Warrens)".into(), vec!["The Warrens".into()])],
             ..GapIndex::default()
         }
@@ -81,18 +92,32 @@ impl Pair {
     }
 
     fn line(&mut self, at: i64, text: &str) {
-        self.send(at, json!({ "kind": "unknown", "raw": format!("[Fri Oct 23 01:53:33 2026] {text}") }));
+        self.send(
+            at,
+            json!({ "kind": "unknown", "raw": format!("[Fri Oct 23 01:53:33 2026] {text}") }),
+        );
     }
 
     fn con(&mut self, at: i64, mob: &str, level: i64) {
-        self.send(at, json!({ "kind": "consider", "mob": mob, "level": level, "faction": "dubiously" }));
+        self.send(
+            at,
+            json!({ "kind": "consider", "mob": mob, "level": level, "faction": "dubiously" }),
+        );
     }
 
     /// The last feed row's mark, as the overlay reads it.
     fn mark(&self) -> &'static str {
         let ring = self.feed.snapshot()["state"].clone();
-        let row = ring.as_array().and_then(|r| r.last()).cloned().unwrap_or(Value::Null);
-        match (row["unknown"] == true, row["maybePlayer"] == true, row["needsImage"] == true) {
+        let row = ring
+            .as_array()
+            .and_then(|r| r.last())
+            .cloned()
+            .unwrap_or(Value::Null);
+        match (
+            row["unknown"] == true,
+            row["maybePlayer"] == true,
+            row["needsImage"] == true,
+        ) {
             (true, true, _) => "missing, may be a player",
             (true, false, _) => "missing",
             (false, _, true) => "no picture",
@@ -107,8 +132,16 @@ impl Pair {
             .expect("rows")
             .iter()
             // A merchant's con row is served under Merchants (owner, 2026-10-23); it is the same NPC row.
-            .filter(|r| (r["domain"] == "mob" || r["domain"] == "merchant") && r.get("viaRedirect").is_none())
-            .map(|r| (mob_key(r["name"].as_str().unwrap_or("")), r["maybePlayer"] == true))
+            .filter(|r| {
+                (r["domain"] == "mob" || r["domain"] == "merchant")
+                    && r.get("viaRedirect").is_none()
+            })
+            .map(|r| {
+                (
+                    mob_key(r["name"].as_str().unwrap_or("")),
+                    r["maybePlayer"] == true,
+                )
+            })
             .collect()
     }
 }
@@ -118,15 +151,40 @@ impl Pair {
 #[test]
 fn a_page_split_by_zone_knows_the_plain_name_only_in_its_zone() {
     let mut p = Pair::new();
-    p.send(1, json!({ "kind": "zone", "zone": "The Warrens 2 (Adaptive)" }));
-    p.send(2, json!({ "kind": "death", "name": "a kobold", "bySelf": true }));
-    assert!(!p.mob_rows().contains_key("a kobold"), "in the Warrens the Warrens page is its page");
+    p.send(
+        1,
+        json!({ "kind": "zone", "zone": "The Warrens 2 (Adaptive)" }),
+    );
+    p.send(
+        2,
+        json!({ "kind": "death", "name": "a kobold", "bySelf": true }),
+    );
+    assert!(
+        !p.mob_rows().contains_key("a kobold"),
+        "in the Warrens the Warrens page is its page"
+    );
     p.send(3, json!({ "kind": "zone", "zone": "The Rathe Mountains" }));
-    p.send(4, json!({ "kind": "death", "name": "a kobold", "bySelf": true }));
-    assert!(p.mob_rows().contains_key("a kobold"), "elsewhere it is a page to make");
+    p.send(
+        4,
+        json!({ "kind": "death", "name": "a kobold", "bySelf": true }),
+    );
+    assert!(
+        p.mob_rows().contains_key("a kobold"),
+        "elsewhere it is a page to make"
+    );
     let rows = p.gaps.snapshot()["state"]["rows"].clone();
-    let row = rows.as_array().expect("rows").iter().find(|r| r["name"] == "a kobold").expect("the kobold row").clone();
-    assert_eq!(row["zoneTitled"], json!(true), "its new page is titled with the zone");
+    let row = rows
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|r| r["name"] == "a kobold")
+        .expect("the kobold row")
+        .clone();
+    assert_eq!(
+        row["zoneTitled"],
+        json!(true),
+        "its new page is titled with the zone"
+    );
 }
 
 #[test]
@@ -153,7 +211,10 @@ fn an_unproven_one_word_name_is_missing_but_may_be_a_player_until_a_target_line_
 #[test]
 fn a_one_word_player_is_never_marked() {
     let mut p = Pair::new();
-    p.line(0, "Malkil tells the guild, 'Yeah, I'll join. I'm almost there.'");
+    p.line(
+        0,
+        "Malkil tells the guild, 'Yeah, I'll join. I'm almost there.'",
+    );
     p.con(1, "Malkil", 50);
     assert_eq!(p.mark(), "none");
     // Conned before any chat, then shown a player: the next con carries no mark.
@@ -192,7 +253,10 @@ fn a_one_word_mob_with_no_picture_is_marked_unless_the_log_showed_a_player() {
     let mut p = Pair::new();
     p.con(1, "Crisyn", 45);
     assert_eq!(p.mark(), "no picture");
-    assert!(!p.mob_rows().contains_key("crisyn"), "a known mob is no Mobs row");
+    assert!(
+        !p.mob_rows().contains_key("crisyn"),
+        "a known mob is no Mobs row"
+    );
     // A player who shares the mob's name is not asked for a picture.
     p.line(2, "Targeted (Player): Crisyn");
     p.con(30, "Crisyn", 45);
@@ -204,12 +268,31 @@ fn a_one_word_mob_with_no_picture_is_marked_unless_the_log_showed_a_player() {
 #[test]
 fn the_names_gaps_files_as_mob_rows_are_exactly_the_names_the_feed_marks() {
     let mut p = Pair::new();
-    let names = ["Raul", "Ukbog", "Blergagh", "Blargraah", "The Great Zultor", "Malkil", "Gonekn", "Kamas", "Bordag", "Malkil`s Mount", "a lizardman forager", "a froglok"];
-    p.line(0, "Malkil tells the guild, 'Alt-Z is default hotkey for lockouts'");
+    let names = [
+        "Raul",
+        "Ukbog",
+        "Blergagh",
+        "Blargraah",
+        "The Great Zultor",
+        "Malkil",
+        "Gonekn",
+        "Kamas",
+        "Bordag",
+        "Malkil`s Mount",
+        "a lizardman forager",
+        "a froglok",
+    ];
+    p.line(
+        0,
+        "Malkil tells the guild, 'Alt-Z is default hotkey for lockouts'",
+    );
     p.send(1, json!({ "kind": "petSay", "name": "Gonekn" }));
     p.line(2, "Targeted (Merchant): Ukbog");
     p.line(3, "You say, 'Hail, Blergagh'");
-    p.line(4, "Blergagh says, 'Dorian our best customer. Buys many plants.'");
+    p.line(
+        4,
+        "Blergagh says, 'Dorian our best customer. Buys many plants.'",
+    );
     p.line(5, "You say, 'Hail, Blargraah'");
     p.line(30, "Kamas tells you, 'hi'");
     p.con(31, "Bordag", 70);
@@ -223,10 +306,17 @@ fn the_names_gaps_files_as_mob_rows_are_exactly_the_names_the_feed_marks() {
     }
     assert_eq!(marked, p.mob_rows());
     // And what each one is: Blargraah never answered and was never targeted, so it may still be one.
-    let expect: BTreeMap<String, bool> = [("raul", true), ("ukbog", false), ("blergagh", false), ("blargraah", true), ("bordag", false), ("a lizardman forager", false)]
-        .iter()
-        .map(|(n, m)| ((*n).to_string(), *m))
-        .collect();
+    let expect: BTreeMap<String, bool> = [
+        ("raul", true),
+        ("ukbog", false),
+        ("blergagh", false),
+        ("blargraah", true),
+        ("bordag", false),
+        ("a lizardman forager", false),
+    ]
+    .iter()
+    .map(|(n, m)| ((*n).to_string(), *m))
+    .collect();
     assert_eq!(marked, expect);
 }
 
@@ -236,16 +326,28 @@ fn the_names_gaps_files_as_mob_rows_are_exactly_the_names_the_feed_marks() {
 #[test]
 fn a_pet_shaped_name_is_a_mob_in_the_tutorial_and_a_mobs_pet_elsewhere() {
     let mut p = Pair::new();
-    p.send(1, json!({ "kind": "zone", "zone": "EverQuest Legends Tutorial" }));
+    p.send(
+        1,
+        json!({ "kind": "zone", "zone": "EverQuest Legends Tutorial" }),
+    );
     p.con(2, "a fragile pet", 1);
     p.con(3, "a rambunctious pet", 2);
     let rows = p.mob_rows();
-    assert!(rows.contains_key("a fragile pet") && rows.contains_key("a rambunctious pet"), "{rows:?}");
-    assert!(!rows.contains_key("a fragile") && !rows.contains_key("a rambunctious"), "{rows:?}");
+    assert!(
+        rows.contains_key("a fragile pet") && rows.contains_key("a rambunctious pet"),
+        "{rows:?}"
+    );
+    assert!(
+        !rows.contains_key("a fragile") && !rows.contains_key("a rambunctious"),
+        "{rows:?}"
+    );
     p.send(4, json!({ "kind": "zone", "zone": "Lake Nerius" }));
     p.con(5, "a dar ghoul knight pet", 50);
     let rows = p.mob_rows();
-    assert!(rows.contains_key("a dar ghoul knight") && !rows.contains_key("a dar ghoul knight pet"), "{rows:?}");
+    assert!(
+        rows.contains_key("a dar ghoul knight") && !rows.contains_key("a dar ghoul knight pet"),
+        "{rows:?}"
+    );
 }
 
 /// Owner, 2026-11-28: "if I con something we should store details about its level range". Every con

@@ -37,7 +37,7 @@
 
 import type { ReincarnationLine } from './reincarnationClimbs'
 import { MAX_CLIMB_RANK } from './levelingGuide'
-import { maxCharacterLevel } from './planner/statCaps'
+import { levelCapOn } from './planner/statCaps'
 
 /** +10% XP needed per reincarnation counted. */
 export const REINCARNATION_STEP = 0.1
@@ -117,7 +117,7 @@ export function penaltyBook(found: readonly PenaltyReincarnation[]): PenaltyBook
   // per reincarnation: each member it named, and the index of this reincarnation in its steps
   const named: { kind: ReincarnationLine['kind']; name: string; key: string; j: number }[][] = []
   for (const r of found) {
-    const cap = maxCharacterLevel(new Date(r.ts))
+    const cap = levelCapOn(r.ts)
     const mine: (typeof named)[number] = []
     for (const [key, m] of statedRanks(r.lines)) {
       const list = steps.get(key) ?? []

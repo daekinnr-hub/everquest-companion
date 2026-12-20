@@ -41,6 +41,7 @@ import {
 import type { EquipLocationToken } from '../outputs/inventory'
 import { ANY_CELLS, cellsForSlot, type EquipSlot, type PlanSlotId } from './types'
 import type { WornFocus } from '../wornFocus'
+import { ITEM_MERGE_MAX_TIER } from '../itemStats'
 
 /**
  * The table. Keys are every member of `EQUIP_LOCATIONS`; a `null` value is a token that names no
@@ -79,6 +80,10 @@ export interface InventoryHost {
   name: string
   /** the ` +N` merge tier the dump stated; absent means the name carried none, NOT tier 0 */
   tier?: number
+  /** a +11 whose Amplification slot holds an exaltation (`amplificationOf`): it reads amplified (itemUpgrade.ts "+11") */
+  amplified?: true
+  /** its Worn socket as the dump states it (`wornSocketOf`): the exaltation's base name, null for `Empty`; absent when the file printed no row */
+  wornSocket?: string | null
 }
 
 /**
@@ -191,6 +196,41 @@ export const SOCKET_TYPE_OF_INDEX: Readonly<Record<number, 'Focus' | 'Click' | '
   10: 'Proc'
 }
 
+/**
+ * THE +11 AMPLIFICATION SLOT's index (2026-12-12, the owner's export of that day). His two +11 items
+ * write it as a fifth socket row, `Primary-Slot11  Wu's Fist of Mastery (Exaltation)` under `Wu's Fist of
+ * Mastery +11` and `Fingers-Slot11  Engineer's Ring (Exaltation)` under `Engineer's Ring +11` (both merged
+ * to +11 three minutes before the export, by the log); no item below +11 has a `-Slot11` row (the other
+ * twenty are bag contents). The client names the kind `Amplification Exaltation` (dbstr_us.txt 24^16).
+ * Kept apart from SOCKET_TYPE_OF_INDEX, which names the four TRANSFERABLE sockets every reader of it
+ * plans with: nothing moves an amplification, and what it adds is counted only as the item reading amplified
+ * (`InventoryHost.amplified`, itemUpgrade.ts "THE AMPLIFIED +11").
+ */
+export const AMPLIFICATION_SOCKET_INDEX = 11
+
+/**
+ * A dump row's +11 Amplification child: its exaltation's base name, null when the slot is `Empty`, undefined when
+ * the row has none (or its 11th child is no exaltation: a bag's contents). Read by the Character tab's chip
+ * (characterSheet.ts) and, since 2026-12-12, by what counts a worn item amplified (`equippedHosts`, `wornOf`).
+ */
+export function amplificationOf(entry: InventoryEntry): string | null | undefined {
+  const child = entry.children.find((c) => c.path[c.path.length - 1] === AMPLIFICATION_SOCKET_INDEX)
+  if (child === undefined || (!child.empty && !child.parsedName.exaltation)) return undefined
+  return child.empty ? null : child.parsedName.base
+}
+
+/**
+ * A dump row's Worn socket child (`-Slot9`): the exaltation's base name, null when the socket is `Empty`, undefined when
+ * the file printed no row for it (the item's own worn effect then stands). What the worn-effect reading puts in force
+ * on that item (`planner/wornEffect.wornInSocket`; owner, 2026-12-14).
+ */
+export function wornSocketOf(entry: InventoryEntry): string | null | undefined {
+  const index = Number(Object.entries(SOCKET_TYPE_OF_INDEX).find(([, t]) => t === 'Worn')?.[0])
+  const child = entry.children.find((c) => c.path[c.path.length - 1] === index)
+  if (child === undefined || (!child.empty && !child.parsedName.exaltation)) return undefined
+  return child.empty ? null : child.parsedName.base
+}
+
 /** An item whose focus effect is IN FORCE: worn on the body, or socketed in a focus slot. */
 export interface FocusBearer {
   /** the item's own name, ` +N` / `*` / ` (Exaltation)` already split off - the corpus join key */
@@ -240,6 +280,9 @@ export function equippedHosts(dump: InventoryDump): InventoryHost[] {
     const parsed = parseItemName(entry.name)
     const host: InventoryHost = { slot: cell, name: parsed.base }
     if (parsed.tier !== undefined) host.tier = parsed.tier
+    if ((parsed.tier ?? 0) > ITEM_MERGE_MAX_TIER && typeof amplificationOf(entry) === 'string') host.amplified = true
+    const worn = wornSocketOf(entry)
+    if (worn !== undefined) host.wornSocket = worn
     out.push(host)
   }
   return out

@@ -133,13 +133,21 @@ export function parseClassNames(wt: string): Map<string, string> {
   return names
 }
 
-/** The prose `Classes` column of a Stances/Invocations table — the AUTHORITY. */
+/** The prose `Classes` column of a Stances/Invocations table — the AUTHORITY.
+ *
+ *  The column is the last cell after the name that names a class, not the last cell: the wiki added an `Era`
+ *  column after it on 2026-12-07 (`{{Classic Short}}` / `{{Kunark Short}}`), and a last-cell read lost every row.
+ *  pre-Kunark, remove with the flag: a row the wiki marks `{{Kunark ...}}` is skipped. The page itself says those
+ *  rows are from information published before the expansion and will be corrected after launch; take them in
+ *  once they are. */
 export function parseProseTable(block: string, known: Set<string>): Map<string, string[]> {
   const out = new Map<string, string[]>()
   for (const chunk of tableRows(block)) {
     const cells = rowCells(chunk)
     if (cells.length < 2) continue
-    const classes = abbrsIn(cells[cells.length - 1], known)
+    if (cells.some((c) => /\{\{\s*Kunark/i.test(c))) continue
+    let classes: string[] = []
+    for (let i = cells.length - 1; i >= 1 && classes.length === 0; i--) classes = abbrsIn(cells[i], known)
     if (classes.length > 0) out.set(clientKey(cells[0]), classes)
   }
   return out

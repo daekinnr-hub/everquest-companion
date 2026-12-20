@@ -111,11 +111,14 @@ const EFFECT_RULES: readonly EffectRule[] = [
     //
     // THREE HEADS, all measured, because the necromancer's two top pets are spelled differently:
     // `Summon Pet: Level 19 Skeletal Pet` (98 rows), `Summon Skeleton Pet: skel_pet_43_` (Minion of
-    // Shadows, Servant of Bones) and `Summon Spectre Pet` (Emissary of Thule). DELIBERATELY NOT in
+    // Shadows, Servant of Bones) and `Summon Spectre Pet` (Emissary of Thule). A fourth since
+    // 2026-12-12 (issue #29): `Summons a Warder Pet`, the beastlord's four from level 54; `Summons a
+    // horse mount` stays out. The engine's twin is `spellfacts.rs summon_pet_effect`.
+    // DELIBERATELY NOT in
     // the family: `Call Pet` (Summon Companion — it TELEPORTS the pet you already have and summons
     // nothing), `Pet Power Increase`, `Decrease Pet Size by 50%` (Tiny Companion) and the whole
     // `Summon Item` head, which is 141 rows away from anything with a name of its own.
-    test: /^summon (pet|spectre pet|skeleton pet)\b/i,
+    test: /^summons? (a )?(pet|spectre pet|skeleton pet|warder pet)\b/i,
     note: '104 rows / 102 canonical names; 101 of the rows (99 names) are player-castable. Both the Self forms and the one Single form (Flaming Sword of Xuzl) count - a summon is a summon whoever the wiki says it targets.'
   },
   {

@@ -84,6 +84,7 @@ export async function openEngineConCard(card: ConCardMessage): Promise<boolean> 
     ...(card.level === undefined ? {} : { level: card.level }),
     ...(card.zone === undefined ? {} : { zone: card.zone }),
     ...(card.rare === true ? { rare: true as const } : {}),
+    ...(card.lootLocked === true ? { lootLocked: true as const } : {}),
     ...(card.faction === undefined ? {} : { faction: card.faction }),
     ...(card.difficulty === undefined ? {} : { difficulty: card.difficulty })
   }

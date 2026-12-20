@@ -3,7 +3,9 @@
 // need"; "(fro tracked quests only)"): three ordinary seeded alerts on the 'questItemKeep',
 // 'questItemOffer' and 'questItemLost' app signals, so each has its own on/off, sound, banner and
 // history in the Alerts tab. All three on, each a line in the Event log and the Quests overlay's
-// Status section (the loot note green, the merchant's offer red, the loss after the fact orange).
+// Status section (the loot note orange, the merchant's offer red, the loss after the fact red; owner
+// 2026-12-06: "Lets make it default to orange", "sold to red is fine"; `recolorQuestItemAlertsOnce`
+// moves an install still on the old defaults, green and orange).
 //
 // SILENT BY DEFAULT (owner, 2026-12-02: "noises? we play audible alerts??? this better be opt in").
 // Each is seeded at volume 0: the message shows, nothing plays, and the player turns a sound on per
@@ -34,7 +36,7 @@ const QUEST_ITEM_ALERTS: AlertDef[] = [
     sound: { packId: DEFAULT_ALERT_PACK_ID, soundId: DEFAULT_ALERT_SOUNDS.buffFade },
     volume: 0,
     bannerText: QUEST_ITEM_KEEP_BANNER,
-    bannerColor: 'green',
+    bannerColor: 'orange',
     // Two needed items in one corpse are two notes.
     cooldownMs: 0,
     note: `${NOTE} Fires when you loot one the plan is still short of.`
@@ -59,7 +61,7 @@ const QUEST_ITEM_ALERTS: AlertDef[] = [
     sound: { packId: DEFAULT_ALERT_PACK_ID, soundId: DEFAULT_ALERT_SOUNDS.buffWearsOff },
     volume: 0,
     bannerText: QUEST_ITEM_LOST_BANNER,
-    bannerColor: 'orange',
+    bannerColor: 'red',
     cooldownMs: 0,
     note: `${NOTE} Fires after you sell or destroy one you still need.`
   }
@@ -113,5 +115,31 @@ export function silenceQuestItemAlertsOnce(alerts: AlertDef[], store: Pick<Cache
   const changed = next.some((d, i) => d !== alerts[i])
   if (changed) store.set('alerts', next)
   store.set('alertQuestItemQuiet', true)
+  return changed ? next : alerts
+}
+
+/**
+ * THE 2026-12-06 COLOURS (owner: "Lets make it default to orange" for the loot note, "sold to red is fine"
+ * for the loss). The colour each alert was seeded with before, and the one it has now: a def still on its
+ * old default moves; any other colour is the player's own choice and stands.
+ */
+const RECOLOR: Record<string, { from: string; to: AlertDef['bannerColor'] }> = {
+  'quest-item-keep': { from: 'green', to: 'orange' },
+  'quest-item-lost': { from: 'orange', to: 'red' }
+}
+
+/** One quest item alert moved to the new default colour, or the same def (a colour of the player's own). */
+export function recoloredQuestItemAlert(def: AlertDef): AlertDef {
+  const move = RECOLOR[def.id]
+  return move !== undefined && def.bannerColor === move.from ? { ...def, bannerColor: move.to } : def
+}
+
+/** The stored list with the quest item alerts on their old default colours moved, once per install. */
+export function recolorQuestItemAlertsOnce(alerts: AlertDef[], store: Pick<CachedStore<StoreShape>, 'get' | 'set'>): AlertDef[] {
+  if (store.get('alertQuestItemRecolor') === true) return alerts
+  const next = alerts.map(recoloredQuestItemAlert)
+  const changed = next.some((d, i) => d !== alerts[i])
+  if (changed) store.set('alerts', next)
+  store.set('alertQuestItemRecolor', true)
   return changed ? next : alerts
 }

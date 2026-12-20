@@ -16,11 +16,14 @@
  *
  * WHY IT CAN STATE EXACT NUMBERS where a live-log spec must state floors: nothing here is read off
  * the player's log. The drop table is the COMMITTED catalog (`data/eqlegends/mobs.json`) and the
- * era evidence is the COMMITTED item corpus (`main/data/items.json`), so 18 = 11 + 7 is a fact
- * about bytes in the repo. `tests/mobDropEra.test.mts` pins the same split without a browser, and
- * since 2026-11-27 (owner: e2e proves wiring) it alone pins the "+7 out of era" wording and that an
- * in-era row wears no chip; this spec is about what a READER sees: the fold reaching both surfaces,
- * the disclosure, and the chip on a folded row.
+ * era evidence is the COMMITTED item corpus (`main/data/items.json`), so the split is a fact about
+ * bytes in the repo: 18 = 11 + 7 when reported. The spec computes it from those bytes at start
+ * (`committedSplit`, the same modules main and the renderer fold with) rather than typing it, so a
+ * wiki delta that edits his drop list moves both sides at once (2026-12-14). `tests/mobDropEra.test.mts`
+ * pins the split without a browser (the owner's seven by name), and since 2026-11-27 (owner: e2e
+ * proves wiring) it alone pins the "+7 out of era" wording and that an in-era row wears no chip; this
+ * spec is about what a READER sees: the fold reaching both surfaces, the disclosure, and the chip on
+ * a folded row.
  *
  * THE ONE THING IT READS FROM A LOG is the current-mob card's SUBJECT: the card follows
  * `currentTarget`, so the spec scripts a pull at Cazic Thule through the append driver, the same
@@ -45,6 +48,9 @@ import {
 } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture, type FixtureLog } from './logFixture.mjs'
+import { annotateDropEras } from '../../src/main/mobDropEra'
+import { knowledgeFromCatalog, localMobEntry } from '../../src/main/mobLookupLocal'
+import { splitDropsByEra } from '../../src/renderer/src/features/mobs/dropEra'
 
 const GRID = '[data-testid="overview-grid"]'
 const MOB_CARD = '[data-testid="overview-mob"]'
@@ -69,12 +75,26 @@ const DROPS_STAT = '[data-testid="mob-stat-drops"]'
 
 /** The mob the report was about, spelled as the catalog spells it. */
 const MOB = 'Cazic Thule'
-/** What the committed data says about it: 18 listed, 7 of them out of era. */
-const LISTED = 18
-const OUT_OF_ERA = 7
-const IN_ERA = LISTED - OUT_OF_ERA
 /** One of the seven, chosen because its name cannot collide with an in-era row's. */
 const FOLDED_ITEM = 'Brain of Cazic Thule'
+
+/**
+ * What the committed data says about him (18 listed, 7 of them out of era when reported), read from the
+ * catalog and the item corpus through the modules the app folds with. A split that folds nothing, shows
+ * nothing, or no longer folds the named item cannot test the fold, so that throws before any launch.
+ */
+function committedSplit(): { listed: number; out: number } {
+  const entry = localMobEntry(MOB)
+  if (entry === null) throw new Error(`the committed catalog no longer holds ${MOB}`)
+  const drops = annotateDropEras(knowledgeFromCatalog(MOB, entry)).dropsWiki ?? []
+  const { shown, out } = splitDropsByEra(drops)
+  if (shown.length === 0 || out.length === 0 || !out.some((d) => d.item === FOLDED_ITEM)) {
+    throw new Error(`${MOB}: ${String(shown.length)} shown, ${String(out.length)} folded; the spec needs both, ${FOLDED_ITEM} folded`)
+  }
+  return { listed: drops.length, out: out.length }
+}
+const { listed: LISTED, out: OUT_OF_ERA } = committedSplit()
+const IN_ERA = LISTED - OUT_OF_ERA
 
 /** Wait for a selector to be mounted; false rather than a throw, so a step can report instead. */
 function appears(page: Page, sel: string, ms = 20_000): Promise<boolean> {

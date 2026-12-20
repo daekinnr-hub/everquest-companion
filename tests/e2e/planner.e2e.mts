@@ -207,7 +207,8 @@ async function stepMount(page: Page): Promise<boolean> {
   )
   if (!check('…and it opens an area whose tab bar offers Exaltations', hasTab)) return false
   const tabLabel = (await textOf(page, TAB)).replace(/\s+/g, ' ').trim()
-  check('…called Exaltations, the name the game uses', tabLabel.includes('Exaltations'), `reads "${tabLabel}"`)
+  // Case-blind: the shared tab bar draws its labels in capitals (text-transform since 4e15e122a, "One look").
+  check('…called Exaltations, the name the game uses', tabLabel.toLowerCase().includes('exaltations'), `reads "${tabLabel}"`)
   await page.click(TAB, { timeout: 15_000 })
 
   const mounted = await until(async () => (await countOf(page, VIEW)) > 0, 30_000)

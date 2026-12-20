@@ -27,6 +27,7 @@ import { type JSX, useState } from 'react'
 import { Box, Chip, CircularProgress, Stack, Typography } from '@mui/material'
 import type { MobDrop, MobKnowledge } from '@shared/types'
 import { DashCard, QuietNote } from '../combat/combatShared'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { itemCountKey } from '../../lib/itemName'
 import { useMetVersion } from '../../lib/useMetInLog'
@@ -83,6 +84,7 @@ function DropLine({ drop, seen }: { drop: MobDrop; seen?: { count: number } }): 
   return (
     <KnownItemTooltip name={drop.item}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', py: 0.15, minWidth: 0 }}>
+        <ItemIcon name={drop.item} size={16} inline />
         <Typography variant="caption" noWrap sx={{ minWidth: 0 }}>
           {drop.item}
         </Typography>

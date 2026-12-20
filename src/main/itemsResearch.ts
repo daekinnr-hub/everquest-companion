@@ -85,6 +85,11 @@
 //     re-derives each entry from its own page AND sweeps the corpus for a fourth page of the same
 //     shape, so a rescrape that fixes the scrape, or one that adds another unkeyed slot line,
 //     turns the suite red instead of silently hiding a donor.
+//   * classes × 1 — OWNER OBSERVATION (2026-12-15), not a parse gap: the owner's own Rod of Annihilation window reads
+//     "Class: MAG" where the page states NEC WIZ MAG ENC (the same item is one of those whose penalties grow, so the
+//     game's copy has likely been remade since the page was written). Like `slots` it replaces the scraped list,
+//     and `withResearchedClasses` lays it wherever the item's stats are served. No corpus witness, so the tests
+//     check its provenance and that it reaches the item window and the gear index, not a re-derivation.
 //   * instrument × 47 — the bard family every instrument page states for itself, in one of two
 //     places: 42 say it in the stats block (`Wind Resonance: 12`, and the older spelling
 //     `Stringed Instrument`), 5 say it in `|focus_effect` (`Brass Resonance 14`, which the scrape
@@ -98,6 +103,7 @@
 import itemsResearchJson from './data/itemsResearch.json'
 import { itemKey, knowledgeFromDb, type ItemDbEntry } from './itemsDb'
 import type { ItemKnowledge } from '../shared/types'
+import type { ItemStatBlock } from '../shared/itemStats'
 import type { EquipSlot } from '../shared/planner/types'
 
 /**
@@ -123,6 +129,12 @@ export interface ItemResearch {
   gmEvent?: boolean
   /** a GM-only item — no event named, no route at all: same unfarmability, different sentence */
   gmOnly?: boolean
+  /**
+   * no live source today: every dropper, quest or recipe the page names is proven gone in game (a
+   * mob whose loot table changed), with the proof in `source`. Unobtainable, not GM-made: kept
+   * apart from the GM pair so `isUnfarmable` and its prose tripwire stay as they are.
+   */
+  noLiveSource?: boolean
   /** bard instrument family, for the grouping axis V11 defers until this layer carries it */
   instrument?: InstrumentFamily
   /**
@@ -132,6 +144,13 @@ export interface ItemResearch {
    * file guessing that the scrape got half of one right.
    */
   slots?: EquipSlot[]
+  /**
+   * The class line the OWNER'S OWN ITEM WINDOW shows where the page states another (an owner observation; `source`
+   * names the window). REPLACES the scraped list, as `slots` does, and reaches every reader of the item's stats:
+   * the item window (itemLookup), the Gear and Best in slot rows and the Pet Den (gear index), the donor index and
+   * the Maps loot (`withResearchedClasses`). Owner's game facts beat the wiki (RULES: owner rulings).
+   */
+  classes?: string[]
   /** why this entry says what it says, in one sentence — for the next reader, not for code */
   note?: string
   /** where the claim came from: a URL, a page name, or the observation that produced it */
@@ -166,15 +185,17 @@ export function isUnfarmable(research: ItemResearch | undefined): boolean {
 /**
  * Can NO player obtain this item? The one verdict over every signal that says so (owner, 2026-11-25:
  * "we simply need to just ignore items that are impossible to get before we even start our
- * calculation"): the page's own `{{:Does Not Exist}}` banner (`doesNotExist`, scraped), or the
- * curated GM provenance (`isUnfarmable`). A future signal is added here and nowhere else.
+ * calculation"): the page's own `{{:Does Not Exist}}` banner (`doesNotExist`, scraped), the
+ * curated GM provenance (`isUnfarmable`), or a curated `noLiveSource` (2026-12-12: the page still
+ * names a dropper the owner's log proves no longer drops it). A future signal is added here and
+ * nowhere else.
  *
  * Read by the donor index (`effectIndex.excludedDonor`) and the gear index (`GearRow.unobtainable`,
  * which the Best in slot sheet and the Plan route gate on). The item stays in item lookup and in the
  * Gear tab: looking one up is still valid.
  */
 export function isUnobtainable(k: Pick<ResearchedKnowledge, 'doesNotExist' | 'research'>): boolean {
-  return k.doesNotExist === true || isUnfarmable(k.research)
+  return k.doesNotExist === true || isUnfarmable(k.research) || k.research?.noLiveSource === true
 }
 
 /**
@@ -202,7 +223,18 @@ export function knowledgeWithResearch(
   entry: ItemDbEntry,
   research: ItemResearchFile = ITEMS_RESEARCH
 ): ResearchedKnowledge {
-  const k = knowledgeFromDb(entry)
+  const k = withResearchedClasses(knowledgeFromDb(entry), research)
   const found = research[itemKey(k.name)]
   return found ? { ...k, research: found } : k
+}
+
+/**
+ * The record with the curated class line laid over its scraped one (`ItemResearch.classes`, an owner-observed
+ * window). The same record (by identity) when nothing is filed or it has no stats block. Keyed by the record's own
+ * name, so call it before a caller renames the record to what it was asked for.
+ */
+export function withResearchedClasses<T extends { name: string; stats?: ItemStatBlock }>(k: T, research: ItemResearchFile = ITEMS_RESEARCH): T {
+  const classes = research[itemKey(k.name)]?.classes
+  if (classes === undefined || k.stats === undefined) return k
+  return { ...k, stats: { ...k.stats, classes: [...classes] } }
 }

@@ -1,4 +1,4 @@
-use super::{invite_of, CrawlKillsModule, RESUME_MS};
+use super::{invite_of, removed_of, CrawlKillsModule, RESUME_MS};
 use crate::event::Event;
 use crate::EqModule;
 use serde_json::{json, Value};
@@ -271,4 +271,131 @@ fn a_rebirth_clears_it_all() {
     f.done(30_000);
     f.ev(json!({ "kind": "epoch", "ts": 40_000 }));
     assert_eq!(f.state(), json!({ "live": null, "runs": [] }));
+}
+
+/// The live run lists each counted kill (time, name, credit) for the 100% mark; the copy in `runs`
+/// does not, and an NPC pet is never listed.
+#[test]
+fn the_live_run_lists_its_counted_kills() {
+    let mut f = Feed::new();
+    f.create(2_000, "Kedge Keep", 1);
+    f.zone(20_000, "Kedge Keep");
+    f.mine(21_000, "a seahorse");
+    f.by(22_000, "Phinigel Autropos", "Malkil");
+    f.by(23_000, "a seahorse pet", "Primitive");
+    f.done(24_000);
+    f.mine(24_000, "a shark");
+    f.mine(25_000, "a late shark");
+    let live = f.live();
+    assert_eq!(
+        live["kills"],
+        json!([
+            { "t": 21_000, "n": "a seahorse", "c": "you" },
+            { "t": 22_000, "n": "Phinigel Autropos", "c": "group" },
+            { "t": 24_000, "n": "a shark", "c": "you" }
+        ])
+    );
+    assert_eq!(f.state()["runs"][0]["count"], 3);
+    assert!(f.state()["runs"][0].get("kills").is_none());
+}
+
+/// The 2026-12-10 hotfix: Lhranc and Black Dire no longer count toward a crawl. A kill from the
+/// hotfix on is not counted; one before it keeps the old rule (the owner's own Lhranc kill of
+/// 2026-12-08 13:58 counted).
+#[test]
+fn lhranc_and_black_dire_stop_counting_from_the_2026_12_10_hotfix() {
+    const HOTFIX: i64 = 1_796_936_400_000; // 2026-12-10T21:00:00Z
+    let before = HOTFIX - 3_600_000;
+    let mut f = Feed::new();
+    f.create(before, "The City of Mist", 1);
+    f.zone(before + 10_000, "The City of Mist");
+    f.mine(before + 20_000, "a spectral courier");
+    f.mine(before + 30_000, "Lhranc");
+    assert_eq!(f.live()["count"], 2, "before the hotfix Lhranc counted");
+
+    let after = HOTFIX + 86_400_000;
+    let mut f = Feed::new();
+    f.create(after, "The City of Mist", 2);
+    f.zone(after + 10_000, "The City of Mist");
+    f.mine(after + 20_000, "a spectral courier");
+    f.mine(after + 30_000, "Lhranc");
+    f.by(after + 40_000, "Black Dire", "Malkil");
+    assert_eq!(f.live()["count"], 1, "from the hotfix neither counts");
+    assert_eq!(f.live()["kills"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        f.live()["petsExcluded"],
+        0,
+        "and neither is an excluded pet"
+    );
+}
+
+/// Your removal (the owner's log, 2026-12-14: a death, then `Drywrought has been removed from The
+/// Plane of Fear.` five seconds later) stamps the run, by place: the removal line drops the tier
+/// and keeps `- Group`. A removed run never resumes, even on the same zone line.
+#[test]
+fn your_removal_ends_the_run_and_it_never_resumes() {
+    let mut f = Feed::new();
+    f.create(2_000, "The Plane of Fear", 529);
+    f.zone(20_000, "The Plane of Fear - Group 4 (Refined)");
+    f.mine(30_000, "a samhain");
+    f.line(
+        40_000,
+        "Malkil has been removed from The Plane of Fear - Group.",
+    );
+    assert!(
+        f.live().get("removedTs").is_none(),
+        "a group mate's removal is theirs"
+    );
+    f.line(
+        41_000,
+        "Primitive has been removed from Kedge Keep - Group.",
+    );
+    assert!(
+        f.live().get("removedTs").is_none(),
+        "another place's removal is not this run's"
+    );
+    f.line(
+        45_000,
+        "Primitive has been removed from The Plane of Fear - Group.",
+    );
+    assert_eq!(f.live()["removedTs"], 45_000);
+    f.zone(50_000, "The Plane of Fear");
+    f.zone(60_000, "The Plane of Fear - Group 4 (Refined)");
+    assert_eq!(
+        f.live()["startTs"],
+        60_000,
+        "a group line after a removal is a new instance"
+    );
+    assert!(f.live().get("removedTs").is_none());
+}
+
+/// Removed after you zoned out (the owner's log, 2026-12-14: Veeshan's Peak, 15 s after the
+/// zone line out), the run of that place is still the one stamped.
+#[test]
+fn a_removal_after_you_left_still_ends_the_run() {
+    let mut f = Feed::new();
+    f.line(1_000, "Malkil has asked you to join the instance: Veeshan's Peak - Group 2 (Adaptive).        Would you like to join? Accepting will incur you a charge or replay timer.");
+    f.zone(20_000, "Veeshan's Peak - Group 2 (Adaptive)");
+    f.zone(80_000, "Cabilis");
+    assert_eq!(f.live()["inside"], false);
+    f.line(
+        95_000,
+        "Primitive has been removed from Veeshan's Peak - Group.",
+    );
+    assert_eq!(f.live()["removedTs"], 95_000);
+    assert_eq!(f.live()["evidence"], "invited");
+}
+
+#[test]
+fn the_removal_line_names_who_and_where() {
+    assert_eq!(
+        removed_of("Drywrought has been removed from The Skyfire Mountains - Group."),
+        Some(("Drywrought", "The Skyfire Mountains - Group"))
+    );
+    assert_eq!(removed_of("You have been removed from the group."), None);
+    assert_eq!(removed_of("Malkil has been removed from the group."), None);
+    assert_eq!(
+        removed_of("Drywrought has been removed from The Plane of Fear"),
+        None
+    );
 }

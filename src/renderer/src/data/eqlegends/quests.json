@@ -1,5 +1,5 @@
 {
-  "scrapedAt": "2026-12-06T11:13:37.037Z",
+  "scrapedAt": "2026-12-19T08:21:43.628Z",
   "source": "eqlwiki.com — Category:Quests + quest subcategories + recentchanges delta (scripts/scrape-delta.mts)",
   "quests": [
     {
@@ -325,6 +325,35 @@
           "name": "Kromzek",
           "up": false
         }
+      ]
+    },
+    {
+      "name": "Aid the Kerrans of Kerra Isle",
+      "page": "Aid the Kerrans of Kerra Isle",
+      "startZone": "Kerra Island",
+      "giver": "Hail any class guild master NPC",
+      "minLevel": 1,
+      "classes": [
+        "All"
+      ],
+      "relatedZones": [
+        "Kerra Island",
+        "Toxxulia Forest"
+      ],
+      "relatedNpcs": [
+        "Allix",
+        "Errrak Thickshank",
+        "Feren",
+        "Feskr Drinkmaker",
+        "Kerran tseq",
+        "Roary Fishpouncer",
+        "Shazda Asad",
+        "Thalith Mamluk",
+        "The Kerran Sha`rr",
+        "Urkath Greyface"
+      ],
+      "requiredItems": [
+        "Ajrah Leaf"
       ]
     },
     {
@@ -1303,7 +1332,6 @@
     {
       "name": "Bard Epic Quest",
       "page": "Bard Epic Quest",
-      "eraTag": "Epics",
       "startZone": "Dreadlands",
       "giver": "Baldric Slezaf",
       "classes": [
@@ -1337,11 +1365,11 @@
         "Red Wurm Gut",
         "Chromodrac Gut",
         "Maestro's Symphony Page 25",
-        "Alluring Horn",
-        "Note to Forpar Fizfla",
         "Kedge Backbone",
         "Amygdalan Tendril",
         "Petrified Werewolf Skull",
+        "Alluring Horn",
+        "Note to Forpar Fizfla",
         "Forpar's Note to Himself",
         "Mystical Lute Head",
         "Red Dragon Scales",
@@ -2045,6 +2073,62 @@
       ]
     },
     {
+      "name": "Beastlord Epic Quest",
+      "page": "Beastlord Epic Quest",
+      "classes": [
+        "Beastlord"
+      ],
+      "requiredItems": [
+        "Ancient War Commendation",
+        "Official Seal of the Khati Sha",
+        "Gem of the Void",
+        "Chunk of Dense Fungal Padding",
+        "Shard of Skyiron"
+      ]
+    },
+    {
+      "name": "Beastlord Patriarch Tests",
+      "page": "Beastlord Patriarch Tests",
+      "eraTag": "Kunark",
+      "startZone": "Cabilis",
+      "giver": "Prime Patriarch Vuzx",
+      "classes": [
+        "Beastlord"
+      ],
+      "relatedZones": [
+        "Various Kunark Zones"
+      ],
+      "relatedNpcs": [
+        "Various"
+      ],
+      "requiredItems": [
+        "Leech Husk",
+        "Patriarch's Bracer",
+        "Spiderling Silk",
+        "Scarab Carapace",
+        "Patriarch's Cap",
+        "Watcher Signal Torch",
+        "Patriarch's Leggings",
+        "Goblin Hunter Javelin",
+        "Sarnak Broodling Fang",
+        "Patriarch's Claw",
+        "Froglok Tuk Buckler",
+        "Patriarch's Leather"
+      ],
+      "factions": [
+        {
+          "name": "Scaled Mystics",
+          "up": true,
+          "amount": 5
+        },
+        {
+          "name": "Legion of Cabilis",
+          "up": true,
+          "amount": 5
+        }
+      ]
+    },
+    {
       "name": "Become PvP (Ak'Anon)",
       "page": "Become PvP (Ak'Anon)",
       "eraTag": "Classic",
@@ -2265,6 +2349,7 @@
         "strathebone spider"
       ],
       "requiredItems": [
+        "Farsight Crystal",
         "Pouch of Dust",
         "Tsu Shaman Powder",
         "Strathbone Silk"
@@ -2338,6 +2423,34 @@
           "up": true
         }
       ]
+    },
+    {
+      "name": "Berserker Epic Quest",
+      "page": "Berserker Epic Quest",
+      "eraTag": "Epics",
+      "startZone": "Lake of Ill Omen",
+      "giver": "Keras McArik",
+      "classes": [
+        "Berserker"
+      ],
+      "relatedZones": [
+        "Dagnor's Cauldron"
+      ],
+      "relatedNpcs": [
+        "Berserker's Image"
+      ],
+      "rewards": [
+        {
+          "name": "Kerasian Axe of Ire"
+        }
+      ],
+      "requiredItems": [
+        "Gate Potion",
+        "Burning Essence of Rage",
+        "Axe of Lost Souls"
+      ],
+      "expReward": true,
+      "coin": "1000 platinum"
     },
     {
       "name": "Bertoxxulous Symbol Quests",
@@ -2973,6 +3086,18 @@
       ]
     },
     {
+      "name": "Blue Slumber Fungus",
+      "page": "Blue Slumber Fungus",
+      "requiredItems": [
+        "Medicine Bag",
+        "Reinforced Medicine Bag",
+        "Black Extract",
+        "Empty Vial",
+        "Water Flask",
+        "Charcoal"
+      ]
+    },
+    {
       "name": "Blurred Map Quest",
       "page": "Blurred Map Quest",
       "eraTag": "Classic",
@@ -3223,27 +3348,27 @@
         {
           "name": "Legion of Cabilis",
           "up": true,
-          "amount": 1
+          "amount": 5
         },
         {
           "name": "Cabilis Residents",
           "up": true,
-          "amount": 1
+          "amount": 5
         },
         {
           "name": "Scaled Mystics",
           "up": true,
-          "amount": 1
+          "amount": 5
         },
         {
           "name": "Crusaders Of Greenmist",
           "up": true,
-          "amount": 1
+          "amount": 5
         },
         {
           "name": "Swift Tails",
           "up": true,
-          "amount": 1
+          "amount": 5
         }
       ]
     },
@@ -5127,6 +5252,62 @@
       ]
     },
     {
+      "name": "Claw of the Spiritual Elder Quest",
+      "page": "Claw of the Spiritual Elder Quest",
+      "eraTag": "Kunark",
+      "startZone": "Cabilis",
+      "giver": "Prime Patriarch Vuzx and Elder Patriarch Ixthal",
+      "classes": [
+        "Beastlord"
+      ],
+      "relatedZones": [
+        "Various Kunark Zones"
+      ],
+      "relatedNpcs": [
+        "Various"
+      ],
+      "requiredItems": [
+        "Claw of the Cub",
+        "Claw of the Scout",
+        "Claw of the Apprentice",
+        "Claw of the Young Patriarch",
+        "Sarnak Raider Brain",
+        "Froglok Bounder Javelin",
+        "Iksar Bandit Mask",
+        "Mandible",
+        "Creeper Cabbage",
+        "Lichenclover",
+        "Noodles",
+        "Legion Lager",
+        "Deadbone Barley",
+        "Welgaz's Note",
+        "Spiritual Tome",
+        "Battle Plans",
+        "Hidden Plans",
+        "Symbol of Lativ",
+        "Claw of the Mature Patriarch",
+        "Lativ's Remains",
+        "Broken Seal",
+        "Vuzx's Container",
+        "Heady Kiola",
+        "Seal of Choatl",
+        "Sacred Figurine",
+        "Claw of the Spiritual Elder"
+      ],
+      "factions": [
+        {
+          "name": "Scaled Mystics",
+          "up": true,
+          "amount": 10
+        },
+        {
+          "name": "Legion of Cabilis",
+          "up": true,
+          "amount": 5
+        }
+      ]
+    },
+    {
       "name": "Clay Bracelet Quest",
       "page": "Clay Bracelet Quest",
       "eraTag": "Classic",
@@ -5322,6 +5503,7 @@
         "Sceptre of Ixiblat Fer",
         "Orb of Clear Water",
         "Shimmering Pearl*",
+        "Pearlescent Fragment",
         "Heart of Zordak Ragefire"
       ],
       "expReward": true
@@ -7086,6 +7268,7 @@
     {
       "name": "Crusader's Tests",
       "page": "Crusader's Tests",
+      "eraTag": "Kunark",
       "startZone": "East Cabilis",
       "giver": "Arch Duke Xog, Lord Gikzic, Lord Korzin, Lord Qyzar",
       "minLevel": 1,
@@ -7153,7 +7336,8 @@
         "Greenmist Design Pattern",
         "Greenmist Khukri Blade",
         "Sarnak Head Pack",
-        "Full Pack of Sarnak Heads"
+        "Full Pack of Sarnak Heads",
+        "Illegible Scroll"
       ],
       "expReward": true,
       "factions": [
@@ -7163,11 +7347,13 @@
         },
         {
           "name": "Legion of Cabilis",
-          "up": true
+          "up": true,
+          "amount": 5
         },
         {
           "name": "Brood of Kotiz",
-          "up": true
+          "up": true,
+          "amount": 5
         },
         {
           "name": "Scaled Mystics",
@@ -8376,7 +8562,7 @@
     {
       "name": "Di'Zok Signet of Service Quest",
       "page": "Di'Zok Signet of Service Quest",
-      "eraTag": "Chardok Revamp",
+      "eraTag": "Kunark",
       "startZone": "Chardok",
       "giver": "Herald Telcha",
       "minLevel": 51,
@@ -8871,7 +9057,6 @@
     {
       "name": "Druid Epic Quest",
       "page": "Druid Epic Quest",
-      "eraTag": "Epics",
       "startZone": "Burning Woods",
       "giver": "Telin Darkforest",
       "classes": [
@@ -8893,7 +9078,6 @@
       ],
       "requiredItems": [
         "Jade Reaver",
-        "Pulsing Green Stone",
         "Shiny Tin Bowl",
         "Worn note",
         "Faelin`s Ring",
@@ -8920,6 +9104,7 @@
         "Enchanted Clay",
         "Softly Glowing Stone",
         "Summoned: Firefly Globe",
+        "Pulsing Green Stone",
         "Warmly Glowing Stone",
         "Chunk of Tundra",
         "Clean Lakewater",
@@ -9543,7 +9728,7 @@
     {
       "name": "Enchanter Epic Quest",
       "page": "Enchanter Epic Quest",
-      "eraTag": "Epics",
+      "eraTag": "Kunark",
       "startZone": "Erudin",
       "giver": "Stofo Olan",
       "classes": [
@@ -10070,6 +10255,9 @@
       "name": "Escort the Cargo Clockwork",
       "page": "Escort the Cargo Clockwork",
       "requiredItems": [
+        "Hector's Severed Head",
+        "Renaldo's Severed Head",
+        "Jerald's Severed Head",
         "Fine Steel Dagger",
         "Fine Steel Katana",
         "Fine Steel Rapier",
@@ -10080,7 +10268,7 @@
     {
       "name": "Essence Lens Quest",
       "page": "Essence Lens Quest",
-      "eraTag": "Chardok",
+      "eraTag": "Kunark",
       "startZone": "Western Wastes",
       "giver": "Melalafen",
       "minLevel": 58,
@@ -10330,12 +10518,11 @@
     {
       "name": "Explorer Survival Knives",
       "page": "Explorer Survival Knives",
-      "eraTag": "Luclin",
+      "eraTag": "Kunark",
       "startZone": "Lake of Ill Omen",
       "giver": "Trooper Vaurk",
-      "minLevel": 30,
       "classes": [
-        "?"
+        "All"
       ],
       "relatedNpcs": [
         "a lead explorer",
@@ -10347,40 +10534,29 @@
       "expReward": true,
       "factions": [
         {
-          "name": "Firiona Vie",
-          "up": false
-        },
-        {
-          "name": "Emerald Warriors",
-          "up": false
-        },
-        {
-          "name": "Storm Guard",
-          "up": false
-        },
-        {
           "name": "Legion of Cabilis",
-          "up": true
-        },
-        {
-          "name": "Pirates Of Gunthak",
-          "up": true
+          "up": true,
+          "amount": 100
         },
         {
           "name": "Cabilis Residents",
-          "up": true
+          "up": true,
+          "amount": 25
         },
         {
           "name": "Scaled Mystics",
-          "up": true
+          "up": true,
+          "amount": 25
         },
         {
           "name": "Crusaders Of Greenmist",
-          "up": true
+          "up": true,
+          "amount": 25
         },
         {
           "name": "Swift Tails",
-          "up": true
+          "up": true,
+          "amount": 25
         }
       ]
     },
@@ -19224,7 +19400,8 @@
         }
       ],
       "requiredItems": [
-        "Xalgozian Fang"
+        "Xalgozian Fang",
+        "Green Jade Chokidai Prod"
       ],
       "expReward": true
     },
@@ -19706,23 +19883,33 @@
         {
           "name": "Heretics",
           "up": true,
-          "amount": 10
+          "amount": 7
         },
         {
           "name": "Deepwater Knights",
-          "up": false
+          "up": false,
+          "amount": -7
         },
         {
           "name": "Gate Callers",
-          "up": false
+          "up": false,
+          "amount": -7
         },
         {
           "name": "Craftkeepers",
-          "up": false
+          "up": false,
+          "amount": -7
         },
         {
           "name": "Crimson Hands",
-          "up": false
+          "up": false,
+          "amount": -7
+        },
+        {
+          "name": "Kerra Isle",
+          "plain": true,
+          "up": false,
+          "amount": -1
         }
       ],
       "repeatable": true,
@@ -19736,23 +19923,33 @@
           {
             "name": "Heretics",
             "up": true,
-            "amount": 10
+            "amount": 7
           },
           {
             "name": "Deepwater Knights",
-            "up": false
+            "up": false,
+            "amount": -7
           },
           {
             "name": "Gate Callers",
-            "up": false
+            "up": false,
+            "amount": -7
           },
           {
             "name": "Craftkeepers",
-            "up": false
+            "up": false,
+            "amount": -7
           },
           {
             "name": "Crimson Hands",
-            "up": false
+            "up": false,
+            "amount": -7
+          },
+          {
+            "name": "Kerra Isle",
+            "plain": true,
+            "up": false,
+            "amount": -1
           }
         ],
         "wholeQuest": true
@@ -21251,7 +21448,7 @@
     {
       "name": "Magician Epic Quest",
       "page": "Magician Epic Quest",
-      "eraTag": "Epics",
+      "eraTag": "Kunark",
       "startZone": "Lake Rathetear",
       "giver": "Rykas",
       "classes": [
@@ -21464,7 +21661,7 @@
       "name": "Magician Spells (Good)",
       "page": "Magician Spells (Good)",
       "eraTag": "Kunark",
-      "startZone": "Firiona Vie",
+      "startZone": "Cabilis",
       "giver": "Hiptal Frizzleboth",
       "minLevel": 51,
       "classes": [
@@ -21927,6 +22124,7 @@
       "requiredItems": [
         "Voucher for Mechanical Net",
         "Mechanical Net",
+        "Idol of Solusek Ro (Quest Version)",
         "Excellent Siren Scales",
         "Giant Siren Scale Cloak"
       ],
@@ -22721,8 +22919,7 @@
         "Head of Ghanex Drah",
         "Skull of Jhen`Tra",
         "Dagger of Marnek",
-        "Zaharn's Coronet",
-        "Robe of the Lost Circle"
+        "Zaharn's Coronet"
       ],
       "expReward": true,
       "factions": [
@@ -22857,8 +23054,7 @@
         "Cutthroat Insignia Ring",
         "Blackened Sapphire",
         "Guard's Keyring",
-        "Blackened Wand",
-        "Robe of the Lost Circle"
+        "Blackened Wand"
       ],
       "expReward": true,
       "factions": [
@@ -23626,7 +23822,7 @@
     {
       "name": "Necromancer Epic Quest",
       "page": "Necromancer Epic Quest",
-      "eraTag": "Epics",
+      "eraTag": "Kunark",
       "startZone": "Nektulos Forest",
       "giver": "Venenzi Oberzendi",
       "classes": [
@@ -23656,10 +23852,9 @@
         "Flowing Black Robe",
         "Rolling Stone Moss",
         "Manisi Herb",
-        "Silver Disc",
-        "Spiroc Feathers",
-        "Black Silk Cape",
         "Cloak of Spiroc Feathers",
+        "Black Silk Cape",
+        "Wind Rune Neza",
         "Tome of Instruction"
       ],
       "expReward": true,
@@ -23724,6 +23919,7 @@
     {
       "name": "Necromancer Skullcap Quests",
       "page": "Necromancer Skullcap Quests",
+      "eraTag": "Kunark",
       "startZone": "West Cabilis",
       "giver": "Master Xydoz and others",
       "minLevel": 4,
@@ -23757,6 +23953,12 @@
         },
         {
           "name": "Sorcerer Skullcap"
+        },
+        {
+          "name": "Necromancer Skullcap"
+        },
+        {
+          "name": "Demi Lich Skullcap"
         }
       ],
       "requiredItems": [
@@ -23780,13 +23982,43 @@
         "Green Death Rum",
         "Forsaken Pariah Mask",
         "Evergreen Ivy Ringband",
+        "Journal",
         "Stem of Candlestick",
-        "Stein",
+        "Foot of Candlestick",
+        "Unfinished Sceptre",
         "Eye of RokGus",
         "Gem of Yet to Come",
         "Jewel of Ganak",
         "Shiny Emerald",
-        "Forge Hammer of Dalnir"
+        "Forge Hammer of Dalnir",
+        "Sceptre of Emperor Vekin",
+        "Flaxen Hilt",
+        "Flaxen Lock of Hair",
+        "Large Tassel Bookmark",
+        "Barbed Scale Whip",
+        "Ixpacan's Tome",
+        "Brittle Bone",
+        "Poisoned Soul",
+        "Fiery Orb",
+        "Gem of Reflection",
+        "Rogue Marauder's Head",
+        "Glosk's Sack",
+        "Mt. Death Mineral Salts",
+        "Green Goblin Skin",
+        "Spiroc Bone Dust",
+        "Essence of Rathe",
+        "Blue Slumber Fungus",
+        "Pure Essence",
+        "Ixpacan's Tome-Full",
+        "Child of Charasis Remains"
+      ],
+      "factions": [
+        {
+          "name": "Brood of Kotiz",
+          "plain": true,
+          "up": true,
+          "amount": 5
+        }
       ]
     },
     {
@@ -25909,6 +26141,47 @@
       ]
     },
     {
+      "name": "Patriarch Armor Quest",
+      "page": "Patriarch Armor Quest",
+      "eraTag": "Kunark",
+      "startZone": "Cabilis",
+      "giver": "Prime Patriarch Vuzx",
+      "classes": [
+        "Beastlord"
+      ],
+      "relatedZones": [
+        "Various Kunark Zones"
+      ],
+      "relatedNpcs": [
+        "Various"
+      ],
+      "requiredItems": [
+        "Leech Husk",
+        "Patriarch's Bracer",
+        "Spiderling Silk",
+        "Scarab Carapace",
+        "Patriarch's Cap",
+        "Watcher Signal Torch",
+        "Patriarch's Leggings",
+        "Goblin Hunter Javelin",
+        "Sarnak Broodling Fang",
+        "Patriarch's Claw",
+        "Froglok Tuk Buckler"
+      ],
+      "factions": [
+        {
+          "name": "Scaled Mystics",
+          "up": true,
+          "amount": 5
+        },
+        {
+          "name": "Legion of Cabilis",
+          "up": true,
+          "amount": 5
+        }
+      ]
+    },
+    {
       "name": "Paw of Opolla Quest",
       "page": "Paw of Opolla Quest",
       "eraTag": "Classic",
@@ -27676,7 +27949,6 @@
         "Silver Chained Locket",
         "Ancient Longsword",
         "Softly glowing stone",
-        "Summoned: Firefly Globe",
         "Warmly Glowing Stone",
         "Refined Ancient Sword",
         "Refined Mithril Blade",
@@ -28629,7 +28901,7 @@
     {
       "name": "Regal Band of Bathezid Quest",
       "page": "Regal Band of Bathezid Quest",
-      "eraTag": "Chardok Revamp",
+      "eraTag": "Kunark",
       "startZone": "Chardok",
       "giver": "Herald Telcha",
       "minLevel": 51,
@@ -29236,11 +29508,13 @@
         },
         {
           "name": "Order of Three",
-          "up": true
+          "up": true,
+          "amount": 400
         },
         {
           "name": "Bloodsabers",
-          "up": false
+          "up": false,
+          "amount": -100
         },
         {
           "name": "Guards of Qeynos",
@@ -29248,11 +29522,13 @@
         },
         {
           "name": "Opal Dark Briar",
-          "up": false
+          "up": false,
+          "amount": -60
         },
         {
           "name": "Circle Of Unseen Hands",
-          "up": false
+          "up": false,
+          "amount": -50
         },
         {
           "name": "Merchants of Qeynos",
@@ -29260,7 +29536,8 @@
         },
         {
           "name": "Kane Bayle",
-          "up": false
+          "up": false,
+          "amount": -5
         },
         {
           "name": "Fallen of Bloody Kithicor",
@@ -30701,54 +30978,38 @@
       "eraTag": "Kunark",
       "startZone": "Trakanon's Teeth",
       "giver": "Emperor Ganak",
-      "minLevel": 1,
+      "minLevel": 25,
       "classes": [
         "All"
       ],
       "relatedZones": [
-        "Burning Woods",
-        "Chardok",
-        "Dreadlands",
-        "Firiona Vie",
-        "Kaesora",
         "Karnor's Castle",
-        "Lake of Ill Omen",
+        "Tomar's Terrorfields",
         "Old Sebilis",
-        "Swamp of No Hope",
-        "Timorous Deep",
-        "Warsliks Woods"
+        "Trakanon's Teeth"
       ],
       "relatedNpcs": [
-        "A Bloodgill Marauder",
-        "An Ancient Jarsath",
-        "Niblek",
-        "Pained Soul",
-        "Professor Akabao",
-        "Rotting skeleton",
-        "Slixin Klex",
-        "Ssolet Dnaas",
-        "Trakanon",
-        "Verix Kyloxs Remains",
-        "Xiblin Fizzlebik",
         "froglok forager",
-        "froglok hunter"
+        "froglok hunter",
+        "Trakanon",
+        "Drusella Sathir",
+        "Packleader Tomar"
       ],
       "rewards": [
         {
           "name": "Trakanon Idol"
         },
         {
-          "name": "Key of Veeshan"
+          "name": "Defiled Key to the Peak"
         }
       ],
       "requiredItems": [
         "Trakanon's Tooth",
         "Medallion of the Kunzar",
         "Medallion of the Nathsar",
-        "Medallion of the Jarsath",
-        "Medallion of the Obulus",
-        "Medallion of the Kylong",
-        "Piece of a medallion"
+        "Head of Troveg",
+        "Runic Golem Core",
+        "Blackened Crystal Heart"
       ]
     },
     {
@@ -33149,7 +33410,7 @@
     {
       "name": "Spirit Wracked Cord Quest",
       "page": "Spirit Wracked Cord Quest",
-      "eraTag": "Chardok Revamp",
+      "eraTag": "Kunark",
       "startZone": "Chardok",
       "giver": "Queen Velazul Di`zok",
       "minLevel": 55,
@@ -33458,6 +33719,33 @@
           "name": "Claws of Veeshan",
           "up": false
         }
+      ]
+    },
+    {
+      "name": "Summoner Arte Quest",
+      "page": "Summoner Arte Quest",
+      "eraTag": "Classic",
+      "startZone": "Cabilis",
+      "giver": "Treatise on the Summoner Arte",
+      "classes": [
+        "ALL"
+      ],
+      "relatedZones": [
+        "Burning Woods",
+        "Temple of Droga",
+        "Kaesora",
+        "Lake of Ill Omen",
+        "Karnor's Castle",
+        "The Ruins of Sebilis"
+      ],
+      "relatedNpcs": [
+        "a forbidden scribe",
+        "Atheling Plague",
+        "Soothsayer Dregzak",
+        "Xalgoz",
+        "Chancellor of Di`Zok",
+        "Caller of Sathir",
+        "Emperor Chottal"
       ]
     },
     {
@@ -33925,7 +34213,7 @@
         {
           "name": "Eldritch Collective",
           "up": true,
-          "amount": 5
+          "amount": 10
         },
         {
           "name": "Dark Reflection",
@@ -33940,12 +34228,12 @@
         {
           "name": "Gem Choppers",
           "up": true,
-          "amount": 1
+          "amount": 5
         },
         {
           "name": "King AkAnon",
           "up": true,
-          "amount": 1
+          "amount": 5
         },
         {
           "name": "Crushbone Orcs",
@@ -34483,7 +34771,8 @@
         "Blood's Unity",
         "Nektropos Great Room Key",
         "Nektropos Private Chamber Key",
-        "Nektropos Basement Key"
+        "Nektropos Basement Key",
+        "Fractured Malice"
       ],
       "expReward": true,
       "factions": [
@@ -36843,19 +37132,26 @@
       "factions": [
         {
           "name": "Keepers of the Art",
-          "up": true
+          "up": true,
+          "amount": 10
         },
         {
           "name": "King Tearis Thex",
-          "up": true
+          "up": true,
+          "amount": 5
         },
         {
-          "name": "Faydarks Champions",
+          "name": "Faydark Champions",
           "up": true
         },
         {
           "name": "The Dead",
-          "up": false
+          "up": false,
+          "amount": -2
+        },
+        {
+          "name": "Faydarks Champions",
+          "up": true
         }
       ]
     },
@@ -37034,8 +37330,11 @@
       ],
       "requiredItems": [
         "Capt. Orlin's Spiced Ale",
+        "Beacon Mount",
         "Metal Disk",
-        "Copper Band"
+        "Copper Band",
+        "Boat Beacon",
+        "Ak`Anon's Portrait"
       ],
       "expReward": true,
       "factions": [
@@ -37112,8 +37411,8 @@
       "name": "The Penance",
       "page": "The Penance",
       "eraTag": "Kunark",
-      "startZone": "East Cabilis",
-      "giver": "Crusader Zixo",
+      "startZone": "Cabilis",
+      "giver": "Master Niska (Monk), Nihilist Zeegarn (Necromancer), Squire Gristle (Shadow Knight), Hierophant Zand (Shaman), Crusader Zixo (Warrior)",
       "minLevel": 1,
       "classes": [
         "Monk",
@@ -37134,15 +37433,25 @@
         },
         {
           "name": "Partisan's Pike"
+        },
+        {
+          "name": "Flask of Bloodwater"
+        },
+        {
+          "name": "Ragged Book"
+        },
+        {
+          "name": "Hammer of Exoneration"
+        },
+        {
+          "name": "Penance Bag"
+        },
+        {
+          "name": "Grotesque Mortar and Pestle"
         }
       ],
       "requiredItems": [
-        "Ragged Book",
         "Rites of Exoneration",
-        "Hammer of Exoneration",
-        "Penance Bag",
-        "Flask of Bloodwater",
-        "Grotesque Mortar and Pestle",
         "Bone Fragment",
         "Powdered Bone",
         "Filled Penance Bag"
@@ -38133,8 +38442,7 @@
         "The Overthere"
       ],
       "relatedNpcs": [
-        "Dom K`Perl",
-        "an Iksar tomb raider"
+        "an iksar tomb raider"
       ],
       "rewards": [
         {
@@ -38143,7 +38451,6 @@
       ],
       "requiredItems": [
         "Venril the Chief",
-        "Emerald",
         "Before Green"
       ]
     },
@@ -40729,6 +41036,7 @@
     {
       "name": "Visceral Dagger",
       "page": "Visceral Dagger",
+      "eraTag": "Kunark",
       "startZone": "East Cabilis",
       "giver": "Lord Qyzar",
       "minLevel": 30,
@@ -40928,7 +41236,6 @@
     {
       "name": "Warrior Epic Quest",
       "page": "Warrior Epic Quest",
-      "eraTag": "Epics",
       "startZone": "East Freeport",
       "giver": "Kargek Redblade, Wenden Blackhammer",
       "classes": [
@@ -40962,10 +41269,10 @@
         "Rejesiam Ore",
         "Ball of Everliving Golem",
         "Finely Crafted Dragon Head Hilt",
+        "Ancient Sword Blade",
         "Keg of Vox Tail Ale",
         "Rebreather",
         "Block of Permafrost",
-        "Ancient Sword Blade",
         "Ancient Blade",
         "Wax Sealed Note",
         "Tiny Lute",
@@ -41129,7 +41436,8 @@
         "Legionnaire Crown Plans",
         "Steel Rod",
         "Peridot",
-        "Legionnaire's Mancatcher Crown"
+        "Legionnaire's Mancatcher Crown",
+        "Opal"
       ],
       "expReward": true,
       "factions": [
@@ -41888,7 +42196,7 @@
     {
       "name": "Wizard Epic Quest",
       "page": "Wizard Epic Quest",
-      "eraTag": "Epics",
+      "eraTag": "Kunark",
       "startZone": "Temple of Solusek Ro",
       "giver": "Solomen",
       "classes": [
@@ -41917,9 +42225,9 @@
         "Gnarled Staff",
         "Green Oil",
         "Note to Arantir",
+        "Arantir's Ring",
         "Cazic's Skin",
-        "Mistletoe Powder",
-        "Arantir's Ring"
+        "Mistletoe Powder"
       ],
       "factions": [
         {

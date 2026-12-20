@@ -1,10 +1,12 @@
-//! The several-pets switch (`petcap.rs`) changes nothing before Rulers of Kunark's launch day, and
-//! from it changes only logs that claim a second summoned pet while the first lives.
+//! The several-pets switch (`petcap.rs`) changes nothing before Rulers of Kunark's launch instant
+//! (2026-12-08 14:00 UTC, 06:00 PST), and from it changes only logs that claim a second summoned pet
+//! while the first lives.
 //!
-//! Every fixture log under `tests/fixtures` is folded as written, then with every stamp moved by
-//! whole days: so that its last day is the eve of launch (2026-12-07), and so that its first day is
-//! launch day (2026-12-08). The rows of every scope (each zone stay and each fight) must match the
-//! as-written fold on the eve, and on launch day for every log not listed in `RESUMMONS`.
+//! Every fixture log under `tests/fixtures` is folded as written (read through Los Angeles), then
+//! with every stamp moved by whole days: so that its last day is the eve of launch (2026-12-07, all of
+//! it before 06:00 PST on Dec 8), and so that its first day is the day after launch (2026-12-09, all
+//! of it after). The rows of every scope (each zone stay and each fight) must match the as-written
+//! fold on the eve, and after launch for every log not listed in `RESUMMONS`.
 
 use eqlog::event::Ev;
 use eqlog::{Clock, Parser, Tz};
@@ -13,7 +15,7 @@ use fold::event::Event;
 use std::path::PathBuf;
 
 /// The fixtures that claim a second summoned pet while the first lives. Before launch the first is
-/// retired by that claim; from launch day it stays yours, so these logs read differently then. None
+/// retired by that claim; from launch it stays yours, so these logs read differently then. None
 /// today (2026-12-02: one claim in all of them, `p2-pet-arc-bound.log`; the e2e's re-summon is
 /// appended by the spec, not in the file). A new fixture that re-summons a pet belongs here.
 const RESUMMONS: &[&str] = &[];
@@ -172,7 +174,8 @@ fn every_fixture_reads_the_same_on_the_eve_of_launch() {
 
 #[test]
 fn from_launch_only_the_fixtures_that_resummon_read_differently() {
-    let launch = days_from_civil(2026, 12, 8);
+    // Dec 9, not launch day: a line on Dec 8 before 06:00 PST is still before the launch instant.
+    let launch = days_from_civil(2026, 12, 9);
     let mut differ = Vec::new();
     for (name, text) in fixture_logs() {
         let Some(&first) = stamped_days(&text).iter().min() else {
@@ -185,6 +188,6 @@ fn from_launch_only_the_fixtures_that_resummon_read_differently() {
     }
     assert_eq!(
         differ, RESUMMONS,
-        "the fixtures that read differently from launch day"
+        "the fixtures that read differently after launch"
     );
 }

@@ -9,6 +9,7 @@
 // for a character that has one of its own, and a character with none of its own reads the default.
 // Electron-free and DOM-free, so the read and write rules are node-tested.
 
+import { characterKey, type AliasAware } from './characterAliases'
 /** Each character's choice, by `characterFlagId`. */
 export type CharacterFlags = Record<string, boolean>
 
@@ -16,8 +17,8 @@ export type CharacterFlags = Record<string, boolean>
 export const NO_CHARACTER = '*'
 
 /** main's `characterId` (log/config.ts): `name_server`, lowercased; `*` with no character. */
-export function characterFlagId(c: { name: string; server: string } | null | undefined): string {
-  return c === null || c === undefined ? NO_CHARACTER : `${c.name}_${c.server}`.toLowerCase()
+export function characterFlagId(c: AliasAware | null | undefined): string {
+  return c === null || c === undefined ? NO_CHARACTER : characterKey(c)
 }
 
 /** The stored choices out of their text. Unreadable text, or an entry that is not a boolean, is left out, never a throw. */

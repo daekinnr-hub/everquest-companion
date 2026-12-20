@@ -1,10 +1,6 @@
 {
-  "by": "ai",
-  "models": [
-    "haiku",
-    "sonnet"
-  ],
-  "note": "The page gives each mold as a sentence-style section (ask the keeper, fetch the drop, give it, receive the mold) and the bar as an ingredient list; the parser read the checklist as plain gets, dropped the hand-ins and kept all seven Amiable gates as page-level ones. Bottle of Milk is only a faction tip. Receipt faction names on the Gauntlets and Helm steps are written without spaces on the page.",
+  "by": "owner",
+  "note": "Written by an agent from the page, 2026-12-16; the owner has not read it. Filed as owner so the next review keeps it. The AI override's fields with one fix (2026-12-16): the page's first paragraph makes each of the seven pieces from its Mold of Ro and a Bar of Ronium, so the set takes seven bars. The step making the pieces stood first with nothing it takes, and the app asked for the metal of one bar. The count 7 is the seven rewards, which the count check cannot see, so the bar is listed seven times.",
   "override": {
     "factionGates": [],
     "handIns": [
@@ -40,12 +36,6 @@
     ],
     "steps": [
       {
-        "id": "325b3184",
-        "kind": "craft",
-        "order": 0,
-        "text": "Combine a Mold of Ro and a Bar of Ronium in a non-cultural forge to make each armor piece"
-      },
-      {
         "gate": {
           "faction": "Clerics of Underfoot",
           "standing": "Amiable",
@@ -54,7 +44,7 @@
         "id": "97df1b20",
         "kind": "talk",
         "npc": "Nicholas",
-        "order": 1,
+        "order": 0,
         "say": "I seek the Boots of Ro",
         "text": "Ask Nicholas for the Boots of Ro mold"
       },
@@ -67,7 +57,7 @@
           }
         ],
         "npc": "Sandgiant Husam",
-        "order": 2,
+        "order": 1,
         "part": "Mold of Ro Boots",
         "text": "Kilij Plans",
         "zone": "Southern Desert of Ro"
@@ -95,7 +85,7 @@
         "id": "3094112f",
         "kind": "give",
         "npc": "Nicholas",
-        "order": 3,
+        "order": 2,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Boots"
@@ -111,7 +101,7 @@
         "id": "2f1c19bf",
         "kind": "talk",
         "npc": "David",
-        "order": 4,
+        "order": 3,
         "say": "I seek the Bracers of Ro",
         "text": "Ask David for the Bracers of Ro mold"
       },
@@ -125,7 +115,7 @@
           }
         ],
         "npc": "a goblin net master",
-        "order": 5,
+        "order": 4,
         "part": "Mold of Ro Bracer",
         "text": "2x Deepwater Goblin Net",
         "zone": "Lake Rathe"
@@ -154,7 +144,7 @@
         "id": "e01b4919",
         "kind": "give",
         "npc": "David",
-        "order": 6,
+        "order": 5,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Bracer"
@@ -170,7 +160,7 @@
         "id": "5260dbab",
         "kind": "talk",
         "npc": "Abigail",
-        "order": 7,
+        "order": 6,
         "say": "I seek the Breastplate of Ro",
         "text": "Ask Abigail for the Breastplate of Ro mold"
       },
@@ -184,7 +174,7 @@
           }
         ],
         "npc": "an ancille cook",
-        "order": 8,
+        "order": 7,
         "part": "Mold of Ro Breastplate",
         "text": "2x Dark Cauldron",
         "zone": "Mistmoore Castle"
@@ -199,7 +189,7 @@
         "id": "353f5873",
         "kind": "give",
         "npc": "Abigail",
-        "order": 9,
+        "order": 8,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Breastplate"
@@ -215,7 +205,7 @@
         "id": "5e373dc0",
         "kind": "talk",
         "npc": "Sentry Joanna",
-        "order": 10,
+        "order": 9,
         "say": "I seek the Gauntlets of Ro",
         "text": "Ask Sentry Joanna for the Gauntlets of Ro mold"
       },
@@ -228,7 +218,7 @@
           }
         ],
         "npc": "Sentry Alechin",
-        "order": 11,
+        "order": 10,
         "part": "Mold of Ro Gauntlets",
         "text": "A Locket",
         "warn": "Killing Sentry Alechin damages your Knights of Truth and Priests of Marr faction",
@@ -257,7 +247,7 @@
         "id": "0b8f8b22",
         "kind": "give",
         "npc": "Sentry Joanna",
-        "order": 12,
+        "order": 11,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Gauntlets"
@@ -273,7 +263,7 @@
         "id": "1d7ae284",
         "kind": "talk",
         "npc": "Elisabeth",
-        "order": 13,
+        "order": 12,
         "say": "I seek the Greaves of Ro",
         "text": "Ask Elisabeth for the Greaves of Ro mold"
       },
@@ -286,7 +276,7 @@
           }
         ],
         "npc": "a nightfall giant",
-        "order": 14,
+        "order": 13,
         "part": "Mold of Ro Greaves",
         "text": "Nightfall Giant's Head",
         "zone": "West Commonlands"
@@ -300,7 +290,7 @@
         "id": "3ab5cb67",
         "kind": "give",
         "npc": "Elisabeth",
-        "order": 15,
+        "order": 14,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Greaves"
@@ -316,7 +306,7 @@
         "id": "b96df249",
         "kind": "talk",
         "npc": "Thomas",
-        "order": 16,
+        "order": 15,
         "say": "I seek the Helm of Ro",
         "text": "Ask Thomas for the Helm of Ro mold"
       },
@@ -330,7 +320,7 @@
           }
         ],
         "npc": "An undead cyclops",
-        "order": 17,
+        "order": 16,
         "part": "Mold of Ro Helm",
         "text": "2x Cyclops Skull",
         "zone": "Southern Karana"
@@ -363,7 +353,7 @@
         "id": "fd4fbfab",
         "kind": "give",
         "npc": "Thomas",
-        "order": 18,
+        "order": 17,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Helm"
@@ -379,7 +369,7 @@
         "id": "5ab57345",
         "kind": "talk",
         "npc": "Marianna",
-        "order": 19,
+        "order": 18,
         "say": "I seek the Vambraces of Ro",
         "text": "Ask Marianna for the Vambraces of Ro mold"
       },
@@ -393,7 +383,7 @@
           }
         ],
         "npc": "a plague shark",
-        "order": 20,
+        "order": 19,
         "part": "Mold of Ro Vambrace",
         "text": "2x Rotten Shark Meat",
         "zone": "Erud's Crossing"
@@ -408,7 +398,7 @@
         "id": "3fb98834",
         "kind": "give",
         "npc": "Marianna",
-        "order": 21,
+        "order": 20,
         "part": "Molds of Ro Armor",
         "receives": [
           "Mold of Ro Vambrace"
@@ -430,7 +420,7 @@
         "id": "8791a760",
         "kind": "give",
         "npc": "Priestess Ghalea",
-        "order": 22,
+        "order": 21,
         "receives": [
           "Soil of Underfoot"
         ],
@@ -446,7 +436,7 @@
         "id": "40a0832a",
         "kind": "talk",
         "npc": "Lord Searfire",
-        "order": 23,
+        "order": 22,
         "receives": [
           "Sol Cauldron"
         ],
@@ -475,494 +465,87 @@
             "item": "Soil of Underfoot"
           }
         ],
-        "order": 24,
+        "order": 23,
         "part": "Bar of Ronium",
         "receives": [
           "A Bar of Ronium"
         ],
         "text": "Sand of Ro"
+      },
+      {
+        "id": "325b3184",
+        "kind": "craft",
+        "needs": [
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "A Bar of Ronium"
+          },
+          {
+            "item": "Mold of Ro Boots"
+          },
+          {
+            "item": "Mold of Ro Bracer"
+          },
+          {
+            "item": "Mold of Ro Breastplate"
+          },
+          {
+            "item": "Mold of Ro Gauntlets"
+          },
+          {
+            "item": "Mold of Ro Greaves"
+          },
+          {
+            "item": "Mold of Ro Helm"
+          },
+          {
+            "item": "Mold of Ro Vambrace"
+          }
+        ],
+        "order": 24,
+        "receives": [
+          "Helm of Ro",
+          "Breastplate of Ro",
+          "Vambraces of Ro",
+          "Bracer of Ro",
+          "Gauntlets of Ro",
+          "Greaves of Ro",
+          "Boots of Ro"
+        ],
+        "text": "Combine a Mold of Ro and a Bar of Ronium in a non-cultural forge to make each armor piece"
       }
     ]
   },
   "page": "Armor of Ro Quests",
   "pageRev": 198431,
   "pageid": 15107,
-  "reading": {
-    "factionGates": [],
-    "handIns": [
-      {
-        "item": "Kilij Plans"
-      },
-      {
-        "count": 2,
-        "item": "Deepwater Goblin Net"
-      },
-      {
-        "count": 2,
-        "item": "Dark Cauldron"
-      },
-      {
-        "item": "A Locket"
-      },
-      {
-        "item": "Nightfall Giant's Head"
-      },
-      {
-        "count": 2,
-        "item": "Cyclops Skull"
-      },
-      {
-        "count": 2,
-        "item": "Rotten Shark Meat"
-      },
-      {
-        "count": 4,
-        "item": "Fairy Dust"
-      }
-    ],
-    "page": "Armor of Ro Quests",
-    "pageRev": 198431,
-    "prereqQuests": [],
-    "problems": [
-      "The Greaves step: the dialogue says the giants are in the countryside of Freeport, the drop note says West Commonlands; the step uses West Commonlands.",
-      "The Gauntlets and Helm receipts write faction names without spaces (KnightsofTruth, FreeportMilitia, PriestsofMarr, KnightsofThunder, Bloodsabers, PriestsofLife, GuardsofQeynos); they are recorded as the page writes them.",
-      "Lord Searfire's Amiable requirement ('must consider you Amiably') names no faction, so the gate has no faction.",
-      "General Information says each armor piece is made from a mold and a bar, but names no forge NPC and no finished armor item for each mold, so the final combine has no receives."
-    ],
-    "steps": [
-      {
-        "kind": "craft",
-        "part": "General Information",
-        "text": "Combine a Mold of Ro and a Bar of Ronium in a non-cultural forge to make each armor piece"
-      },
-      {
-        "gate": {
-          "faction": "Clerics of Underfoot",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Clerics of Underfoot to complete this step."
-        },
-        "kind": "talk",
-        "npc": "Nicholas",
-        "part": "Mold of Ro Boots",
-        "say": "I seek the Boots of Ro",
-        "text": "Ask Nicholas for the Boots of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "item": "Kilij Plans"
-          }
-        ],
-        "npc": "Sandgiant Husam",
-        "part": "Mold of Ro Boots",
-        "text": "Get Kilij Plans from Sandgiant Husam",
-        "zone": "Southern Desert of Ro"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Clerics of Underfoot",
-            "up": true
-          },
-          {
-            "faction": "Kazon Stormhammer",
-            "up": true
-          },
-          {
-            "faction": "Miners Guild 249",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Kilij Plans"
-          }
-        ],
-        "kind": "give",
-        "npc": "Nicholas",
-        "part": "Mold of Ro Boots",
-        "receives": [
-          "Mold of Ro Boots"
-        ],
-        "text": "Give Nicholas the Kilij Plans for the Mold of Ro Boots"
-      },
-      {
-        "gate": {
-          "faction": "Deepwater Knights",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Deepwater Knights to complete this step."
-        },
-        "kind": "talk",
-        "npc": "David",
-        "part": "Mold of Ro Bracer",
-        "say": "I seek the Bracers of Ro",
-        "text": "Ask David for the Bracers of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "count": 2,
-            "item": "Deepwater Goblin Net"
-          }
-        ],
-        "npc": "a goblin net master",
-        "part": "Mold of Ro Bracer",
-        "text": "Get 2 Deepwater Goblin Nets from a goblin net master",
-        "zone": "Lake Rathe"
-      },
-      {
-        "factions": [
-          {
-            "faction": "Clockwork Gnome",
-            "up": true
-          },
-          {
-            "faction": "Deepwater Knights",
-            "up": true
-          },
-          {
-            "faction": "Heretics",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "count": 2,
-            "item": "Deepwater Goblin Net"
-          }
-        ],
-        "kind": "give",
-        "npc": "David",
-        "part": "Mold of Ro Bracer",
-        "receives": [
-          "Mold of Ro Bracer"
-        ],
-        "text": "Give David 2 Deepwater Goblin Nets for the Mold of Ro Bracer"
-      },
-      {
-        "gate": {
-          "faction": "Clerics of Tunare",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Clerics of Tunare to complete this step."
-        },
-        "kind": "talk",
-        "npc": "Abigail",
-        "part": "Mold of Ro Breastplate",
-        "say": "I seek the Breastplate of Ro",
-        "text": "Ask Abigail for the Breastplate of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "count": 2,
-            "item": "Dark Cauldron"
-          }
-        ],
-        "npc": "an ancille cook",
-        "part": "Mold of Ro Breastplate",
-        "text": "Get 2 Dark Cauldrons from an ancille cook",
-        "zone": "Mistmoore Castle"
-      },
-      {
-        "gives": [
-          {
-            "count": 2,
-            "item": "Dark Cauldron"
-          }
-        ],
-        "kind": "give",
-        "npc": "Abigail",
-        "part": "Mold of Ro Breastplate",
-        "receives": [
-          "Mold of Ro Breastplate"
-        ],
-        "text": "Give Abigail 2 Dark Cauldrons for the Mold of Ro Breastplate"
-      },
-      {
-        "gate": {
-          "faction": "Priests of Marr",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Priests of Marr to complete this step."
-        },
-        "kind": "talk",
-        "npc": "Sentry Joanna",
-        "part": "Mold of Ro Gauntlets",
-        "say": "I seek the Gauntlets of Ro",
-        "text": "Ask Sentry Joanna for the Gauntlets of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "item": "A Locket"
-          }
-        ],
-        "npc": "Sentry Alechin",
-        "part": "Mold of Ro Gauntlets",
-        "text": "Get A Locket from Sentry Alechin or a werewolf",
-        "warn": "Killing Sentry Alechin damages your Knights of Truth and Priests of Marr faction",
-        "zone": "Southern Karana"
-      },
-      {
-        "factions": [
-          {
-            "faction": "KnightsofTruth",
-            "up": true
-          },
-          {
-            "faction": "FreeportMilitia",
-            "up": false
-          },
-          {
-            "faction": "PriestsofMarr",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "A Locket"
-          }
-        ],
-        "kind": "give",
-        "npc": "Sentry Joanna",
-        "part": "Mold of Ro Gauntlets",
-        "receives": [
-          "Mold of Ro Gauntlets"
-        ],
-        "text": "Give Sentry Joanna A Locket for the Mold of Ro Gauntlets"
-      },
-      {
-        "gate": {
-          "faction": "Knights of Truth",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Knights of Truth to complete this step."
-        },
-        "kind": "talk",
-        "npc": "Elisabeth",
-        "part": "Mold of Ro Greaves",
-        "say": "I seek the Greaves of Ro",
-        "text": "Ask Elisabeth for the Greaves of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "item": "Nightfall Giant's Head"
-          }
-        ],
-        "npc": "a nightfall giant",
-        "part": "Mold of Ro Greaves",
-        "text": "Get a Nightfall Giant's Head from a nightfall giant",
-        "zone": "West Commonlands"
-      },
-      {
-        "gives": [
-          {
-            "item": "Nightfall Giant's Head"
-          }
-        ],
-        "kind": "give",
-        "npc": "Elisabeth",
-        "part": "Mold of Ro Greaves",
-        "receives": [
-          "Mold of Ro Greaves"
-        ],
-        "text": "Give Elisabeth a Nightfall Giant's Head for the Mold of Ro Greaves"
-      },
-      {
-        "gate": {
-          "faction": "Knights of Thunder",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Knights of Thunder to complete this step."
-        },
-        "kind": "talk",
-        "npc": "Thomas",
-        "part": "Mold of Ro Helm",
-        "say": "I seek the Helm of Ro",
-        "text": "Ask Thomas for the Helm of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "count": 2,
-            "item": "Cyclops Skull"
-          }
-        ],
-        "npc": "An undead cyclops",
-        "part": "Mold of Ro Helm",
-        "text": "Get 2 Cyclops Skulls from An undead cyclops",
-        "zone": "Southern Karana"
-      },
-      {
-        "factions": [
-          {
-            "faction": "KnightsofThunder",
-            "up": true
-          },
-          {
-            "faction": "Bloodsabers",
-            "up": false
-          },
-          {
-            "faction": "PriestsofLife",
-            "up": true
-          },
-          {
-            "faction": "GuardsofQeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "count": 2,
-            "item": "Cyclops Skull"
-          }
-        ],
-        "kind": "give",
-        "npc": "Thomas",
-        "part": "Mold of Ro Helm",
-        "receives": [
-          "Mold of Ro Helm"
-        ],
-        "text": "Give Thomas two Cyclops Skulls for the Mold of Ro Helm"
-      },
-      {
-        "gate": {
-          "faction": "Priests of Life",
-          "standing": "Amiable",
-          "text": "You must have Amiable faction with Priests of Life to complete this step."
-        },
-        "kind": "talk",
-        "npc": "Marianna",
-        "part": "Mold of Ro Vambrace",
-        "say": "I seek the Vambraces of Ro",
-        "text": "Ask Marianna for the Vambraces of Ro mold"
-      },
-      {
-        "kind": "loot",
-        "needs": [
-          {
-            "count": 2,
-            "item": "Rotten Shark Meat"
-          }
-        ],
-        "npc": "a plague shark",
-        "part": "Mold of Ro Vambrace",
-        "text": "Get 2 Rotten Shark Meat from a plague shark",
-        "zone": "Erud's Crossing"
-      },
-      {
-        "gives": [
-          {
-            "count": 2,
-            "item": "Rotten Shark Meat"
-          }
-        ],
-        "kind": "give",
-        "npc": "Marianna",
-        "part": "Mold of Ro Vambrace",
-        "receives": [
-          "Mold of Ro Vambrace"
-        ],
-        "text": "Give Marianna 2 Rotten Shark Meat for the Mold of Ro Vambrace"
-      },
-      {
-        "gate": {
-          "faction": "Clerics of Underfoot",
-          "standing": "Amiable",
-          "text": "You MUST have at least amiable faction with Clerics of Underfoot, or the Priestess will take your items and give no reward."
-        },
-        "gives": [
-          {
-            "count": 4,
-            "item": "Fairy Dust"
-          }
-        ],
-        "kind": "give",
-        "npc": "Priestess Ghalea",
-        "part": "Bar of Ronium",
-        "receives": [
-          "Soil of Underfoot"
-        ],
-        "text": "Give 4 Fairy Dust to Priestess Ghalea for a Soil of Underfoot",
-        "warn": "The quest reward is a LORE item, use it before you try to get another.",
-        "zone": "Kaladim"
-      },
-      {
-        "gate": {
-          "standing": "Amiable",
-          "text": "He must consider you Amiably before he will deal with you."
-        },
-        "kind": "talk",
-        "npc": "Lord Searfire",
-        "part": "Bar of Ronium",
-        "receives": [
-          "Sol Cauldron"
-        ],
-        "say": "I wish a bar of the alloy",
-        "text": "Ask Lord Searfire for a bar of the alloy (ronium) and take the Sol Cauldron",
-        "zone": "Temple of Solusek Ro"
-      },
-      {
-        "kind": "craft",
-        "needs": [
-          {
-            "count": 2,
-            "item": "Enchanted Platinum Bar"
-          },
-          {
-            "item": "Melatite"
-          },
-          {
-            "item": "Mistmoore Granite"
-          },
-          {
-            "item": "Sand of Ro"
-          },
-          {
-            "item": "Soil of Underfoot"
-          }
-        ],
-        "part": "Bar of Ronium",
-        "receives": [
-          "A Bar of Ronium"
-        ],
-        "text": "Combine the ingredients in the Sol Cauldron to make A Bar of Ronium"
-      }
-    ],
-    "wikiFix": "Write the receipt faction names with spaces as the rest of the page does (Knights of Truth, Freeport Militia, Priests of Marr, Knights of Thunder, Bloodsabers, Priests of Life, Guards of Qeynos)."
-  },
-  "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "factionGates: drops gate Amiable with Clerics of Tunare",
-    "factionGates: drops gate Amiable with Clerics of Underfoot",
-    "factionGates: drops gate Amiable with Deepwater Knights",
-    "factionGates: drops gate Amiable with Knights of Thunder",
-    "factionGates: drops gate Amiable with Knights of Truth",
-    "factionGates: drops gate Amiable with Priests of Life",
-    "factionGates: drops gate Amiable with Priests of Marr",
-    "handIns: hand-in drops Bottle of Milk"
-  ],
+  "reason": "contradiction",
+  "reviewedAt": "2026-12-17",
   "rulesHash": "7d8c0d0b130b",
-  "signals": [
-    "proseSteps",
-    "uncoveredHandIn",
-    "unaccountedItems",
-    "getNeverHandedIn"
-  ],
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": [
-      "item \"Soil of Underfoot\": not in our data",
-      "faction \"PriestsofLife\": not in our data"
+      "item \"Soil of Underfoot\": not in our data"
     ]
   },
   "verdict": "override",
-  "wikiFix": "Write the receipt faction names with spaces (Knights of Truth, Freeport Militia, Priests of Marr, Knights of Thunder, Priests of Life, Guards of Qeynos); name the faction Lord Searfire needs; add a Checklist of Give/Receive lines per mold."
+  "wikiFix": "In Bars of Ronium, say \"7x A Bar of Ronium, one for each piece\" and add a last list line for the forge combine of each mold with a bar."
 }

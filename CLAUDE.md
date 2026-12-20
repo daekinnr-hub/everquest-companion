@@ -3,8 +3,9 @@
 You are in `kaltinril/everquest-companion`. It began as a fork of `jmoyers/everquest-companion`;
 the creator is no longer active on the project, and the fork runs it as its own, with no sync to
 or from the original. Before any branch, merge or dependency work, read
-[docs/community/RULES.md](docs/community/RULES.md). Then read `AGENTS.md`, the code manual the
-original author wrote. Where the two touch on branches, merges or trust, the fork's rules win.
+[docs/community/RULES.md](docs/community/RULES.md). Then read `AGENTS.md`, the code manual
+(originally the author's, maintained by the fork since 2026-12-15). Where the two touch on
+branches, merges or trust, the fork's rules win.
 
 The short version:
 

@@ -7,6 +7,7 @@
 // app on "Reading log..." until the engine was relaunched.
 
 import { test } from 'node:test'
+import { PROTOCOL_VERSION } from '../src/shared/dataServer/protocol.generated'
 import assert from 'node:assert/strict'
 import { EngineError, createEngineClient, type EngineClient } from '../src/shared/dataServer/client'
 import { encodeLine, type ByteChannel } from '../src/shared/dataServer/ndjson'
@@ -16,7 +17,7 @@ import { openEngineLink, type EngineLink } from '../src/main/dataServer/engineLi
 import { LINK_STABLE_MS } from '../src/main/dataServer/linkKeeper'
 import { TEST_TOKEN } from './dataServerRig.mjs'
 
-const HELLO_OK: EngineMessage = { kind: 'hello', ok: true, engineVersion: '0.1.0', protocolVersion: 1 }
+const HELLO_OK: EngineMessage = { kind: 'hello', ok: true, engineVersion: '0.1.0', protocolVersion: PROTOCOL_VERSION }
 
 interface Wire {
   readonly channel: ByteChannel
@@ -283,7 +284,7 @@ test('tryNow asks again after the link gave up; stop ends it', async () => {
   const r = rig()
   r.link.start()
   const w = await r.open()
-  w.say({ kind: 'hello', ok: false, engineVersion: '0.1.0', protocolVersion: 1 })
+  w.say({ kind: 'hello', ok: false, engineVersion: '0.1.0', protocolVersion: PROTOCOL_VERSION })
   assert.equal(r.link.facts().gaveUp, true)
   assert.equal(r.connects, 1)
 
@@ -343,7 +344,7 @@ test('reopen with the connection down is tryNow; with the first connect in fligh
   const r = rig()
   r.link.start()
   const w = await r.open()
-  w.say({ kind: 'hello', ok: false, engineVersion: '0.1.0', protocolVersion: 1 })
+  w.say({ kind: 'hello', ok: false, engineVersion: '0.1.0', protocolVersion: PROTOCOL_VERSION })
   assert.equal(r.link.facts().gaveUp, true)
   const lost = r.losses.length
   r.link.reopen()

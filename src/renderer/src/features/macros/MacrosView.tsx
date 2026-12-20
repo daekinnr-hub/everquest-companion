@@ -7,17 +7,23 @@
 // (docs/community/plans/2026-11-20-macro-editor.md, "Character-first flow").
 
 import { type JSX, useEffect, useState } from 'react'
-import { Alert, Box, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Alert, Box, Stack, Tab, Typography } from '@mui/material'
+import { SectionTabs } from '../../components/SectionTabs'
+import { AreaTitle } from '../../components/AreaTitle'
 import { historyKey } from '@shared/macros/history'
+import { characterLoadout } from '@shared/macros/characters'
 import { mergeGameFiles, mergeText } from '@shared/macros/gameMerge'
+import { characterFileKey } from '@shared/macros/socials'
 import type { CharacterFileMacros } from '@shared/macros/types'
 import type { View } from '../../appViews'
 import { formatTime } from '../../lib/formatDate'
 import { useRawPref } from '../combat/useCombatPrefs'
-import { CharactersSection, FIRST_SPOT, type Spot } from './CharactersSection'
+import { CharactersSection } from './CharactersSection'
 import { LibrarySection } from './LibrarySection'
+import { FIRST_SPOT, type Spot } from './loadoutView'
 import { ReferenceSection } from './ReferenceSection'
 import { Quiet } from './macroParts'
+import { useBuiltInsAsk } from './builtInsAsk'
 import { type MacroSection, macroSection } from './macroSection'
 import { MacroUiProvider } from './macroUi'
 import { useGameFiles, type GameFilesState } from './useGameFiles'
@@ -111,18 +117,32 @@ function Sections({ store, game, section, onSection }: SectionsProps): JSX.Eleme
   const [macroId, setMacroId] = useHistoryState<string | null>('macros', 'macro', null)
   const [fileKey, setFileKey] = useRawPref(CHARACTER_KEY)
   const [spot, setSpot] = useHistoryState<Spot>('macros', 'spot', FIRST_SPOT)
-  /** A library macro waiting to be put on a button of a character. */
-  const [placing, setPlacing] = useState<string | null>(null)
+  const [besideSpot, setBesideSpot] = useHistoryState<Spot>('macros', 'besideSpot', FIRST_SPOT)
+  /** Library macros waiting to be put on buttons of a character, the next one first. */
+  const [placing, setPlacing] = useState<string[]>([])
+  /** The built-ins offered over the picked character's buttons (the Exports menu's "Add as in-game buttons"). */
+  const [offer, setOffer] = useState(false)
+  const files = game.reply?.files ?? NO_FILES
+  useBuiltInsAsk(game.reply !== null, (ask) => {
+    const file = ask.character === null || ask.server === null ? null : characterLoadout(files, ask.character, ask.server)
+    if (file !== null) {
+      setFileKey(characterFileKey(file))
+      setSpot(FIRST_SPOT)
+    }
+    setPlacing([])
+    setOffer(true)
+    if (section !== 'characters') onSection('characters')
+  })
   if (section === 'reference') return <ReferenceSection />
   if (section === 'library') {
     return (
       <LibrarySection
         store={store}
-        files={game.reply?.files ?? NO_FILES}
+        files={files}
         selected={macroId}
         onSelect={setMacroId}
         onPlace={(id) => {
-          setPlacing(id)
+          setPlacing([id])
           onSection('characters')
         }}
       />
@@ -139,10 +159,20 @@ function Sections({ store, game, section, onSection }: SectionsProps): JSX.Eleme
       }}
       spot={spot}
       onSpot={setSpot}
-      placing={placing}
+      besideSpot={besideSpot}
+      onBesideSpot={setBesideSpot}
+      placing={placing.at(0) ?? null}
       onPlaced={() => {
-        setPlacing(null)
+        setPlacing((queue) => queue.slice(1))
       }}
+      onPlaceCancel={() => {
+        setPlacing([])
+      }}
+      offer={offer}
+      onOfferClose={() => {
+        setOffer(false)
+      }}
+      onPlaceAll={setPlacing}
     />
   )
 }
@@ -161,23 +191,18 @@ function MacrosView(): JSX.Element {
   }
   return (
     <Box data-testid="macros-view" sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 2, minHeight: 0 }}>
-      <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', flexShrink: 0 }}>
-        <Typography variant="h6">Macros</Typography>
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          Pick a character, click a button to edit it, then send.
-        </Typography>
-      </Stack>
-      <Tabs
+      <AreaTitle title="Macros" caption="Pick a character, click a button to edit it, then send." />
+      <SectionTabs
         value={section}
         onChange={(_e, next: MacroSection) => {
           open(next)
         }}
-        sx={{ minHeight: 32, flexShrink: 0, mb: 1.5, '& .MuiTab-root': { minHeight: 32, py: 0.5 } }}
+        sx={{ mb: 1.5 }}
       >
         <Tab value="characters" label="Characters" data-testid="macros-tab-characters" />
         <Tab value="library" label="Library" data-testid="macros-tab-library" />
         <Tab value="reference" label="Reference" data-testid="macros-tab-reference" />
-      </Tabs>
+      </SectionTabs>
       {broughtIn !== null && (
         <Alert severity="info" onClose={dismissBroughtIn} sx={{ flexShrink: 0, mb: 1.5 }} data-testid="macros-brought-in">
           {broughtIn}
@@ -186,7 +211,7 @@ function MacrosView(): JSX.Element {
       <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {loadFailed && <Quiet testid="macros-load-failed">The macro library could not be loaded. Restart the app to try again.</Quiet>}
         {store !== null && (
-          <MacroUiProvider>
+          <MacroUiProvider library={store.library}>
             <Sections store={store} game={game} section={section} onSection={open} />
           </MacroUiProvider>
         )}

@@ -53,6 +53,13 @@ pub const CONSIDER_BACKFILL: usize = 12;
 /// a copy number is not part of an identity. Only DIGITS are stripped — a parenthesized WORD is part
 /// of the name (the instance tiers, "(Awakened)" and friends).
 ///
+/// THE STAR FOLD drops a leading `*`, the game's mark on a named or quest mob (`*Deep`, `*Guard
+/// Willia`), which every line about that mob carries: the con, the combat, `You have slain *Deep!`,
+/// `--You have looted a X from *Deep's corpse.--`. No wiki title and no quest step carries it, so
+/// the key without it is what joins a kill to the Quests tab's step and the mob's page (owner's
+/// log, 2026-12-17: the Monk epic's `Kill Deep` never matched). The DISPLAY keeps the star: it is
+/// also what keeps a one-word named mob from reading as a player (`is_player_shaped_name`).
+///
 /// It does NOT strip the leading article: "a giant rat" and "giant rat" are different wiki pages and
 /// the log always prints the article, so keeping it is honest and lossless.
 pub fn mob_key(name: &str) -> String {
@@ -62,13 +69,35 @@ pub fn mob_key(name: &str) -> String {
     let copy = COPY.get_or_init(|| Regex::new(&format!(r"{s}*\([0-9]+\)$", s = JS_S)).unwrap());
     let quote = QUOTE.get_or_init(|| Regex::new(r"[`\u{2019}\u{00b4}]").unwrap());
     let spaces = SPACES.get_or_init(|| Regex::new(&format!(r"{s}+", s = JS_S)).unwrap());
-    // The TS chain in its own order: trim, strip the copy number, lowercase, fold the quotes,
-    // collapse whitespace runs. Lowercasing before the quote fold is free and is kept in place so
-    // the two files read the same.
-    let a = copy.replace(js_trim(name), "");
+    // The TS chain in its own order: trim, strip the star, strip the copy number, lowercase, fold
+    // the quotes, collapse whitespace runs. Lowercasing before the quote fold is free and is kept in
+    // place so the two files read the same.
+    let a = copy.replace(js_trim(js_trim(name).trim_start_matches('*')), "");
     let b = a.to_lowercase();
     let c = quote.replace_all(&b, "'");
     spaces.replace_all(&c, " ").into_owned()
+}
+
+/// [`mob_key`], borrowed where the name is already its own key: trimmed, all ASCII with no
+/// uppercase letter, no backtick, no control character and no run of two spaces, not starting
+/// with `*` and not ending in `)`. Those are the only things the fold touches (ASCII case, the
+/// three quote marks, runs of whitespace, the named-mob star, a trailing copy number), so on such a
+/// name the key is the trimmed name itself; any other name takes the owned path. Every mob lookup
+/// keys through this, and the respawn fold asks it on every named line (`respawn.rs mark_seen`),
+/// which is why it lives beside [`mob_key`] in this crate (the `knowledge` crate re-exports it).
+#[must_use]
+pub fn mob_key_ref(name: &str) -> std::borrow::Cow<'_, str> {
+    let n = js_trim(name);
+    let plain = n.bytes().all(|b| {
+        b == b' ' || (b.is_ascii() && !b.is_ascii_uppercase() && !b.is_ascii_control() && b != b'`')
+    }) && !n.contains("  ")
+        && !n.starts_with('*')
+        && !n.ends_with(')');
+    if plain {
+        std::borrow::Cow::Borrowed(n)
+    } else {
+        std::borrow::Cow::Owned(mob_key(name))
+    }
 }
 
 /// Pick the display name to keep for a mob seen under two casings.

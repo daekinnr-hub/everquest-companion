@@ -7,6 +7,7 @@ import { useModule } from '../../lib/useModule'
 import { useClassFavorites } from '../favorites/useQuestFlags'
 import { classUnlockRows, orderClassUnlockRows, type ClassUnlockRow } from './classUnlocks'
 import type { QuestProgress } from './useProgress'
+import { PROGRESS_TRACK_SX } from '../../components/progressTrack'
 
 // The Classes tab (JOS-148): one row per class, N of M Sky tests turned in, closest to done
 // first, starred classes pinned above that. classUnlocks.ts owns every rule; this file draws it.
@@ -145,7 +146,7 @@ function ClassRow({
           variant="determinate"
           value={pct}
           color={row.unlocked ? 'success' : 'primary'}
-          sx={{ height: 6, borderRadius: 3 }}
+          sx={{ ...PROGRESS_TRACK_SX, height: 6, borderRadius: 3 }}
         />
       </Box>
       <Chip

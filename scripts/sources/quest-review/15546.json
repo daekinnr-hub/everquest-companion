@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The reward is 'a minor reward (such as a Grizzly Hide Cloak)'; the page does not fix the item. Faction names are written without spaces (SteelWarriors, GuardsofQeynos and others) and are not links.",
+  "note": "The Milea say line yields A Sealed Note, which is handed to Milea Clothspinner in East Karana; the reward is only 'a minor reward (such as a Grizzly Hide Cloak)', so no receipt is written, and the faction names are written unspaced on the page.",
   "override": {
     "handIns": [
       {
@@ -12,15 +13,24 @@
     ],
     "steps": [
       {
-        "id": "5e5b1bbb",
+        "id": "53014cd1",
         "kind": "talk",
         "npc": "Plagus Ladeson",
         "order": 0,
-        "part": "Walkthrough",
+        "say": "Milea",
+        "text": "Say \"Milea\" to Plagus Ladeson",
+        "zone": "Freeport"
+      },
+      {
+        "id": "9f75f0f4",
+        "kind": "talk",
+        "npc": "Plagus Ladeson",
+        "order": 1,
         "receives": [
           "A Sealed Note"
         ],
-        "text": "Tell Plagus Ladeson you have seen Milea in East Karana",
+        "say": "Milea is in East Karana",
+        "text": "Say \"Milea is in East Karana\" to Plagus Ladeson",
         "zone": "Freeport"
       },
       {
@@ -51,11 +61,11 @@
             "item": "A Sealed Note"
           }
         ],
-        "id": "df44e30a",
+        "id": "0f691bd0",
         "kind": "give",
+        "note": "at the end of the gorge that runs next to the ramp to Highhold",
         "npc": "Milea Clothspinner",
-        "order": 1,
-        "part": "Walkthrough",
+        "order": 2,
         "text": "Hand A Sealed Note to Milea Clothspinner",
         "zone": "East Karana"
       }
@@ -127,11 +137,10 @@
     "wikiFix": "Write the five faction names with spaces and as links, for example [[Steel Warriors]], and name the reward item."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "cabffa2083b8",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "fb43bc305ff7",
   "signals": [
-    "uncoveredHandIn",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -139,5 +148,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Write the five faction names with spaces and as links, for example [[Steel Warriors]], and name the reward item."
+  "wikiFix": "Add a Checklist section (say Milea is in East Karana to Plagus Ladeson; give A Sealed Note to Milea Clothspinner), write the faction names as links with spaces, and name the reward item."
 }

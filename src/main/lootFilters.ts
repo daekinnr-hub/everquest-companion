@@ -9,6 +9,7 @@
 // other file the game writes there, and works while the Plan page is not even open; loot settings
 // change rarely and only matter when the page is looked at.
 
+import { primaryName } from '../shared/characterAliases'
 import { characterFileName } from '../shared/characterFileName'
 import { parseLootFilters, sellNames, type LootFilterResult } from '../shared/lootFilters'
 import type { CharacterRef } from '../shared/types'
@@ -31,7 +32,8 @@ function unavailableFor(problem: GameFileProblem): 'missing' | 'unreadable' | 'i
 export async function readLootFilters(root: string, active: CharacterRef | null, memo: LootFilterMemo): Promise<LootFilterResult> {
   if (!active) return { status: 'unavailable', reason: 'no-character' }
   const character = `${active.name}@${active.server}`
-  const wanted = characterFileName(active, 'LF_', '.ini')
+  // The game keeps an alias's loot filters under the ORIGINAL name (Rulers of Kunark): the primary's.
+  const wanted = characterFileName({ name: primaryName(active), server: active.server }, 'LF_', '.ini')
   if (wanted === null) return { status: 'unavailable', reason: 'invalid', character }
   const found = await findGameFile(root, 'userdata', wanted)
   if (!found.ok) return { status: 'unavailable', reason: unavailableFor(found.problem), character, file: wanted }

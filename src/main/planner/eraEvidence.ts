@@ -15,7 +15,7 @@
 // an era spreads the same call.
 
 import { itemKey } from '../itemsDb'
-import type { EraDerivation } from '../../shared/planner/era'
+import type { Era, EraDerivation } from '../../shared/planner/era'
 
 /** What a row states about its item's era. Absent means the corpus stated nothing (law 1). */
 export interface EraEvidence {
@@ -23,7 +23,12 @@ export interface EraEvidence {
   eraTag?: string
   /** layer 3: the era read off the way you get the item, with the edge that says so */
   eraDerived?: EraDerivation
+  /** layer 3 again: the expansion the item opened with, when an edge put it out of era before that step (`eraDerive.eraOpensAt`) */
+  eraOpens?: Era
 }
+
+/** Layer 3 for a corpus (`eraDerive.EraDerivations`); a hand-built map may leave `opens` out. */
+export type EraLayerThree = ReadonlyMap<string, EraDerivation> & { readonly opens?: ReadonlyMap<string, Era> }
 
 /**
  * The evidence for one page.
@@ -36,11 +41,13 @@ export interface EraEvidence {
 export function eraEvidenceOf(
   page: string,
   eraTag: string | undefined,
-  derivations: ReadonlyMap<string, EraDerivation>
+  derivations: EraLayerThree
 ): EraEvidence {
   const derived = derivations.get(itemKey(page))
+  const opens = derivations.opens?.get(itemKey(page))
   return {
     ...(eraTag === undefined ? {} : { eraTag }),
-    ...(derived === undefined ? {} : { eraDerived: derived })
+    ...(derived === undefined ? {} : { eraDerived: derived }),
+    ...(opens === undefined ? {} : { eraOpens: opens })
   }
 }

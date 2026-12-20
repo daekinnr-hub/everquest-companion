@@ -44,8 +44,17 @@ export interface DockPanelProps {
   paperRef?: Ref<HTMLDivElement>
   /** the size `Home` and a double-click put back */
   defaults?: DockLayout
+  /** the panel's name and buttons: stays at the top while the rest scrolls (owner, 2026-12-16: "title on the quest side
+   *  panel needs to always be there so i can access the buttons like resize or close") */
+  header?: ReactNode
   children: ReactNode
 }
+
+/** The header's height at its usual two lines: what a jump to a place in the panel keeps clear of. */
+const HEADER_KEEP = 72
+
+/** The panel's own ground (its elevation shade is a background image), so the text scrolls out of sight under it. */
+const HEADER_SX = { position: 'sticky', top: 0, zIndex: 1, mx: -2, px: 2, pt: 1.25, pb: 0.75, mb: 1, bgcolor: 'background.paper', backgroundImage: 'inherit', borderBottom: 1, borderColor: 'divider' } as const
 
 /** Where the frame sits for each mode on a wide window, and the narrow window's bottom sheet. */
 function frameSx(mode: DockMode, wide: boolean, size: { width: number; height: number }): Record<string, unknown> {
@@ -122,7 +131,7 @@ function ResizeEdge({ layout, live, setLive, onLayout, defaults, testId }: { lay
   )
 }
 
-export function DockPanel({ layout, onLayout, ariaLabel, testId, paperRef, defaults = DOCK_DEFAULT, children }: DockPanelProps): JSX.Element {
+export function DockPanel({ layout, onLayout, ariaLabel, testId, paperRef, defaults = DOCK_DEFAULT, header, children }: DockPanelProps): JSX.Element {
   const wide = useDockWide()
   const [live, setLive] = useState<number | null>(null)
   const mode = wide ? layout.mode : 'side'
@@ -137,8 +146,13 @@ export function DockPanel({ layout, onLayout, ariaLabel, testId, paperRef, defau
         aria-label={ariaLabel}
         elevation={8}
         data-testid={testId}
-        sx={{ flex: 1, minWidth: 0, overflow: 'auto', px: 2, py: 1.75, border: 1, borderColor: 'divider', borderRadius: 2.5, '&:focus': { outline: 'none' } }}
+        sx={{ flex: 1, minWidth: 0, overflow: 'auto', px: 2, py: 1.75, ...(header === undefined ? {} : { pt: 0, scrollPaddingTop: HEADER_KEEP }), border: 1, borderColor: 'divider', borderRadius: 2.5, '&:focus': { outline: 'none' } }}
       >
+        {header !== undefined && (
+          <Box data-testid={`${testId}-header`} sx={HEADER_SX}>
+            {header}
+          </Box>
+        )}
         {children}
       </Paper>
     </Box>

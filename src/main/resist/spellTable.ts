@@ -80,8 +80,12 @@ import { resolveSpellFiles, type SpellFiles } from './spellFiles'
  *  11  2026-11-30 - effect 79 (the hit a spell lands once, when cast) joins `hp`, because the
  *      client's figures now win over the wiki's (spellMetrics.ts, JOS-396 note). A version-10 cache
  *      carries no effect-79 slot, so Plague's 144 opening hit would stay missing until a re-parse.
+ *  12  2026-12-11 - the KEYS again, additively: a spell whose own name ends in a numeral
+ *      (`Cannibalize II`, spellNumeralNames.json) keeps its row under its own key as well as the
+ *      family fold's (`clientSpellRow`, resistTypes.ts). A version-11 cache has no such key, so
+ *      every by-name reader would keep reading the base spell's row until a re-parse.
  */
-export const SPELL_RESIST_CACHE_VERSION = 11
+export const SPELL_RESIST_CACHE_VERSION = 12
 
 /**
  * The client's spell files in the install this app resolved: `spells_us.txt`, or another
@@ -191,7 +195,7 @@ const loadedListeners: (() => void)[] = []
 
 /**
  * Call `fn` after every load that produced a table: the first read of a launch, and a re-read when
- * the EverQuest folder moves. The buff timers' formulas ride the `buffTrust` define, and the table
+ * the EverQuest folder moves or a game patch rewrites the file. The buff timers' formulas ride the `buffTrust` define, and the table
  * is read after the engine has been told everything else, so the define goes out again then.
  */
 export function onSpellTableLoaded(fn: () => void): void {
@@ -208,11 +212,18 @@ async function loadAndTell(path: string): Promise<SpellTableLoad<SpellResistTabl
   return res
 }
 
-// Loaded once per EverQuest folder, and again when that folder moves (spellTableMemo.ts).
-const memo = spellTableMemo(spellTablePath, loadAndTell)
+/** The memo's stamp of the client file: its size and mtime, as the cache key reads them. */
+function stampText(path: string): string | null {
+  const stamp = sourceStamp(path)
+  return stamp ? `${String(stamp.size)}:${String(stamp.mtimeMs)}` : null
+}
+
+// Loaded once per EverQuest folder, and again when that folder moves or the file in it changes (a
+// game patch while the app runs; spellTableMemo.ts).
+const memo = spellTableMemo(spellTablePath, loadAndTell, stampText)
 
 /**
- * The table, loaded at most once per client file path. Null means the client file is unreadable — a
+ * The table, loaded at most once per client file path and file stamp. Null means the client file is unreadable — a
  * SUPPORTED state (see the header), never an error the caller has to handle.
  */
 export function spellTable(): Promise<SpellResistTable | null> {

@@ -96,7 +96,7 @@ function bookRecipe(entry: ItemDbEntry, recipe: ItemCraftRecipe, nth: number, de
 
 /** Where a material's own page and the spell data say it comes from, or null when they state nothing. */
 function materialOf(entry: ItemDbEntry | undefined, spells: BookSpell[] | undefined): BookMaterial | null {
-  const all: BookMaterial = { dropsFrom: entry?.dropsFrom, foraged: entry?.foraged, foragedNote: entry?.foragedNote, spells }
+  const all: BookMaterial = { dropsFrom: entry?.dropsFrom, foraged: entry?.foraged, foragedNote: entry?.foragedNote, soldBy: entry?.soldBy, spells }
   // Absent fields stay absent: the payload crosses IPC and the tests compare it whole.
   const stated = Object.entries(all).filter(([, value]) => value !== undefined)
   return stated.length === 0 ? null : Object.fromEntries(stated)

@@ -3,12 +3,13 @@
 // 4 times in 4 panels"). Under the panels, one line about the picked loadout and a name for it.
 
 import type { JSX } from 'react'
-import { Box, Button, Chip, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, Stack, TextField, Typography } from '@mui/material'
 import { type CharacterGroup, LOADOUT_LABEL_MAX, groupCharacters, loadoutLabel, loadoutText, loadoutsCaption, newestLoadout, setLoadoutLabel } from '@shared/macros/characters'
 import { usedButtons, usedText } from '@shared/macros/groups'
 import { chosenSet } from '@shared/macros/sets'
 import { characterFileKey } from '@shared/macros/socials'
 import type { CharacterFileMacros } from '@shared/macros/types'
+import { ViewToggle } from '../../components/ViewToggle'
 import { formatDateTime } from '../../lib/formatDate'
 import { Tooltip } from '../../lib/Tooltip'
 import type { MacroStore } from './useMacroLibrary'
@@ -48,25 +49,16 @@ function PickedPanel({ store, group, picked, onSelect }: PanelProps): JSX.Elemen
     >
       <NameLines group={group} caption={several ? group.server : loadoutsCaption(group)} />
       {several && (
-        <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', pt: 0.5, pb: 0.25 }} data-testid="macro-loadouts">
-          {group.loadouts.map((f) => {
-            const on = f === picked
-            return (
-              <Chip
-                key={f.file}
-                size="small"
-                label={loadoutText(f, loadoutLabel(store.library, f))}
-                color={on ? 'primary' : 'default'}
-                variant={on ? 'filled' : 'outlined'}
-                aria-pressed={on}
-                data-testid="macro-loadout"
-                onClick={() => {
-                  onSelect(characterFileKey(f))
-                }}
-              />
-            )
-          })}
-        </Stack>
+        <Box sx={{ pt: 0.5, pb: 0.25 }}>
+          <ViewToggle
+            label="Loadouts"
+            value={characterFileKey(picked)}
+            options={group.loadouts.map((f) => ({ value: characterFileKey(f), label: loadoutText(f, loadoutLabel(store.library, f)), testId: 'macro-loadout' }))}
+            onChange={onSelect}
+            testId="macro-loadouts"
+            asWritten
+          />
+        </Box>
       )}
     </Box>
   )

@@ -25,11 +25,16 @@
 // before it binds, `crash` is a missing DLL, `deaf` is a wedged shutdown, `mute` is a live socket
 // behind a stuck fold, `mismatch` is a build-version skew, `refuse` is the token check working.
 
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { createInterface } from 'node:readline'
 
 const mode = process.argv[2] ?? 'ok'
-const PROTOCOL = Number(process.env.FAKE_ENGINE_PROTOCOL ?? '1')
+// The fake speaks the version the schema states, so a protocol bump needs no edit here.
+const SCHEMA = JSON.parse(
+  readFileSync(new URL('../../protocol/schema/messages.schema.json', import.meta.url), 'utf8')
+)
+const PROTOCOL = Number(process.env.FAKE_ENGINE_PROTOCOL ?? SCHEMA['x-protocolVersion'])
 
 if (mode === 'crash') {
   process.stderr.write('fake engine: the CRT could not be loaded (STATUS_DLL_NOT_FOUND)\n')

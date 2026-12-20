@@ -23,7 +23,7 @@
         "zone": "East Commonlands"
       },
       {
-        "id": "54fed783",
+        "id": "e0b43fda",
         "kind": "get",
         "needs": [
           {
@@ -32,8 +32,7 @@
           }
         ],
         "order": 1,
-        "part": "Walkthrough",
-        "text": "Collect three Frostmas Baubles from goblins in Runnyeye Citadel",
+        "text": "Obtain 3x Frostmas Baubles",
         "zone": "Runnyeye Citadel"
       },
       {
@@ -118,8 +117,8 @@
     "wikiFix": "Name the goblin mob(s) that carry Frostmas Baubles in the Collect line, and fill the Classes and Related NPCs fields."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "b8363f5d9bf8",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "99048120c436",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"

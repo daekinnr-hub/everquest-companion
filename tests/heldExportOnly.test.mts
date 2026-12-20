@@ -2,8 +2,8 @@
 // need to only show what's in the outputfile inventory", and "make sure it's obvious they need to run
 // that command (with the bank open, and with the dragon hoard and tradeskill depot open)").
 //
-// Pins: the export-only count source (the default) ignores loot after the export and reads the export
-// less what the log shows handed in after it; a currency-tab Wind Rune, which no export holds, still
+// Pins: the export-only count source (the default) reads the export, plus what the log shows arriving after it
+// (since 2026-12-06: "it should attempt to track from inventory export to next one"), less what it shows handed in after it; a currency-tab Wind Rune, which no export holds, still
 // counts from the log; the Quests tab files an export-only count under the export; the prompt's state
 // and words (shared/outputs/heldExport.ts); the Quests tab's one export line.
 
@@ -14,7 +14,7 @@ import { computeHeldCounts, computeHeldCountsAfter } from '../src/renderer/src/f
 import { questKey } from '../src/renderer/src/features/posky/keys'
 import { heldFromRows } from '../src/shared/quests/questEvidence'
 import { questExportLine, questHeldCaption, questHeldSource, questLootedSince } from '../src/shared/quests/questHeld'
-import { heldExportState, heldExportWords, lootedSinceExport, namesLine } from '../src/shared/outputs/heldExport'
+import { heldExportSinceLine, heldExportState, heldExportWords, lootedSinceExport, namesLine } from '../src/shared/outputs/heldExport'
 import type { CountSource, LootEvent, PoskyQuest } from '../src/shared/types'
 
 const T = 1_700_000_000_000
@@ -46,13 +46,61 @@ function net(countSource: CountSource, loot: LootEvent[], inv: Record<string, nu
   }).net
 }
 
-test('export only: a claw looted (and gone) before the export is not held; one looted after it waits for the next export', () => {
+test('export only: a claw looted (and gone) before the export is not held; one looted after it counts until the next export', () => {
   const before: LootEvent[] = [{ ts: T + 1, item: 'Sphinx Claw' }]
   assert.equal(net('inventory', before, {})['sphinx claw'] ?? 0, 0, 'the log saw it, the export does not hold it: traded, dropped or sold')
   assert.equal(net('both', before, {})['sphinx claw'], 1, 'Both still takes the higher witness')
+  // owner, 2026-12-06: "it should attempt to track from inventory export to next one"
   const after: LootEvent[] = [{ ts: DUMP_AT + 1, item: 'Sphinx Claw' }]
-  assert.equal(net('inventory', after, {})['sphinx claw'] ?? 0, 0)
-  assert.equal(net('inventory', after, { 'Sphinx Claw': 2 })['sphinx claw'], 2, 'the export as written')
+  assert.equal(net('inventory', after, {})['sphinx claw'], 1, 'looted after the export: counted from the log')
+  assert.equal(net('inventory', after, { 'Sphinx Claw': 2 })['sphinx claw'], 3, 'the export plus what came after it')
+  const sold: LootEvent[] = [{ ts: DUMP_AT + 1, item: 'Sphinx Claw', disposition: 'sold' }]
+  assert.equal(net('inventory', sold, {})['sphinx claw'] ?? 0, 0, 'sold on loot never reached the bags')
+})
+
+test("the owner's Heart of Frost: export 01:06, looted 17:45, held 1 of 1 from the log, marked since the export", () => {
+  const exportAt = Date.UTC(2026, 11, 6, 10, 6)
+  const looted = exportAt + (16 * 60 + 39) * 60_000 + 26_000
+  const loot: LootEvent[] = [{ ts: looted, item: 'Heart of Frost' }]
+  const res = reconcile({
+    log: computeHeldCounts(loot),
+    inv: { 'block of permafrost': 0 },
+    lootNames: { 'heart of frost': 'Heart of Frost' },
+    countSource: 'inventory',
+    turnIns: {},
+    quests: [],
+    rebaselineAt: exportAt,
+    lootSinceRebaseline: computeHeldCountsAfter(loot, exportAt)
+  })
+  assert.equal(res.net['heart of frost'], 1)
+  const row = res.rows.find((r) => r.key === 'heart of frost')
+  assert.equal(row?.sinceExport, 1, 'the row says the 1 came after the export')
+  const out = heldFromRows(res.rows, 'only')
+  assert.equal(out.held['heart of frost'], 1)
+  assert.equal(out.heldFrom['heart of frost'], 'inventory', 'still the export witness, so older hand-ins are not taken off')
+  const s = questHeldSource('heart of frost', 1, { heldFrom: out.heldFrom, inventory: { at: exportAt, counted: true, only: true, counts: {} } })
+  assert.equal(s.plusSince, 1)
+  assert.match(questHeldCaption(s, day), /plus 1 since \(counted from your log until you type \/outputfile inventory\)$/)
+})
+
+test('export only: an item handed in before the export and looted again after it is held once', () => {
+  const loot: LootEvent[] = [{ ts: T + 1, item: 'Sphinx Claw' }, { ts: DUMP_AT + 10, item: 'Sphinx Claw' }]
+  const key = questKey(QUEST)
+  const res = reconcile({
+    log: computeHeldCounts(loot),
+    inv: {},
+    lootNames: {},
+    countSource: 'inventory',
+    turnIns: { [key]: 1 },
+    turnInInstants: { [key]: [T + 50] },
+    detectedTurnInInstants: { [key]: [T + 50] },
+    quests: [QUEST],
+    rebaselineAt: DUMP_AT,
+    lootSinceRebaseline: computeHeldCountsAfter(loot, DUMP_AT)
+  })
+  assert.equal(res.net['sphinx claw'], 1)
+  const hand = { handIns: [{ item: 'Sphinx Claw', count: 1, ts: T + 50, npc: 'x', quest: 'q' }], itemKey: (i: string) => i.toLowerCase(), dumpAt: DUMP_AT }
+  assert.equal(heldFromRows(res.rows, 'only', hand as never).held['sphinx claw'], 1, 'the hand-in before the export is not taken off the post-export loot')
 })
 
 test('export only: a hand-in the log shows after the export takes it off the export', () => {
@@ -86,7 +134,7 @@ test('the captions and the one export line say the export alone counts', () => {
   const ev = { heldFrom: { 'wind rune kala': 'loot' as const }, inventory: inv }
   assert.equal(questHeldCaption(questHeldSource('wind rune kala', 2, ev), day), 'from your log, in less out: currency items are never in an export')
   assert.equal(questHeldCaption(questHeldSource('bat wing', 0, ev), day), 'none in the export of D100')
-  assert.match(questExportLine(inv, day), /^Have counts only your inventory export of D100 \(bags and bank\): what you loot after it counts once you type \/outputfile inventory again\.$/)
+  assert.match(questExportLine(inv, day), /^Have counts your inventory export of D100 \(bags and bank\), plus what your log shows you get after it, until you type \/outputfile inventory again\.$/)
   assert.match(questExportLine(undefined, day), /with your Bank, Dragon’s Hoard and Tradeskill Depot open\.$/)
 })
 
@@ -95,16 +143,20 @@ test('the prompt: none loaded, looted since, or nothing to warn about', () => {
   assert.equal(heldExportState(false, 3), 'none')
   assert.equal(heldExportState(true, 2), 'looted-since')
   assert.equal(heldExportState(true, 0), 'fresh')
-  const none = heldExportWords('none', [], '')
+  const none = heldExportWords('none')
   assert.ok(none)
   assert.match(none.title, /\/outputfile inventory/)
   assert.match(none.body, /Bank, Dragon’s Hoard and Tradeskill Depot/)
-  const since = heldExportWords('looted-since', ['Bat Wing'], '3 hours ago')
-  assert.deepEqual(since, {
-    title: 'Looted since your inventory export (3 hours ago): not counted yet',
-    body: 'Bat Wing counts once you type /outputfile inventory again, with your Bank, Dragon’s Hoard and Tradeskill Depot open.'
+  // owner 2026-12-06 ("maybe we don't be so annoying about this message?"): items after the export are counted, so
+  // no box for them, one muted line with the words in its hover
+  assert.equal(heldExportWords('looted-since'), null)
+  assert.equal(heldExportWords('fresh'), null)
+  assert.deepEqual(heldExportSinceLine(['Minotaur Horn +1', 'Minotaur Horn'], '24 minutes ago'), {
+    text: '2 items counted from your log since your export (Minotaur Horn +1 and Minotaur Horn) · /outputfile inventory to confirm',
+    hover: 'Your inventory export is from 24 minutes ago. Minotaur Horn +1 and Minotaur Horn arrived after it, so they are counted from your log until you type /outputfile inventory again, with your Bank, Dragon’s Hoard and Tradeskill Depot open.'
   })
-  assert.equal(heldExportWords('fresh', [], ''), null)
+  assert.equal(heldExportSinceLine(['Bat Wing'], '')?.text, '1 item counted from your log since your export (Bat Wing) · /outputfile inventory to confirm')
+  assert.equal(heldExportSinceLine([], '3 hours ago'), null)
   assert.equal(namesLine(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C, D and 2 more')
   assert.equal(namesLine(['A', 'B']), 'A and B')
 })
@@ -135,6 +187,37 @@ test('a quest page warns only for items it still needs', () => {
     { ts: T, item: 'Gnoll Fang' }
   ]
   const key = (i: string): string => i.toLowerCase().replace(/s$/, '')
-  assert.deepEqual(questLootedSince(rows, loot, DUMP_AT, key), ['Bat Wings'])
-  assert.deepEqual(questLootedSince([], loot, DUMP_AT, key), [])
+  assert.deepEqual(questLootedSince(rows, { loot, at: DUMP_AT }, key), ['Bat Wings'])
+  assert.deepEqual(questLootedSince([], { loot, at: DUMP_AT }, key), [])
+  // held by what arrived after the export (counted from the log until the next one): still named, the item to export for
+  const held = [{ item: 'Froglok Head', left: 0, settled: true, have: 1 }]
+  assert.deepEqual(questLootedSince(held, { loot, at: DUMP_AT }, key), ['Froglok Head'])
+})
+
+// ---- bought and made since the export count as new too (numbers review, 2026-12-06) ----
+
+test('an item bought or made after the export is named, loot-free', async () => {
+  const { acquiredFromCrafting, lootedSinceExport } = await import('../src/shared/outputs/heldExport')
+  const snap = {
+    items: [
+      { item: 'Celestial Essence', made: 3, lastTs: 500 },
+      { item: 'Failed Brew', made: 0, lastTs: 600 }
+    ],
+    bought: [
+      { item: 'Large Sky Lapis', ts: 400 },
+      { item: 'Old Bread', ts: 50 }
+    ]
+  } as unknown as Parameters<typeof acquiredFromCrafting>[0]
+  const acquired = acquiredFromCrafting(snap)
+  assert.deepEqual(lootedSinceExport([], 100, () => true, acquired), ['Celestial Essence', 'Large Sky Lapis'])
+  assert.deepEqual(lootedSinceExport([], 100, (i) => i === 'Large Sky Lapis', acquired), ['Large Sky Lapis'])
+  assert.deepEqual(acquiredFromCrafting(null), [])
+})
+
+test('an item given, placed in your inventory, parcelled or bought with a currency after the export is named too', async () => {
+  const { acquiredFromCrafting, lootedSinceExport } = await import('../src/shared/outputs/heldExport')
+  const arrivals = { gotTs: [50, 300, 700], gotItem: ['Encoded Missive', 'Token of Reclamation', 'Void-Touched Potential'] }
+  const acquired = acquiredFromCrafting(null, arrivals)
+  assert.deepEqual(lootedSinceExport([], 100, () => true, acquired), ['Void-Touched Potential', 'Token of Reclamation'])
+  assert.deepEqual(acquiredFromCrafting(null, {}), [])
 })

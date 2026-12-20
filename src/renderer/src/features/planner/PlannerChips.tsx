@@ -16,12 +16,12 @@
 // (PlannerView). A card opened from the first row of either list lands on those controls and eats
 // the clicks aimed at them. `placement="top"` is what aims it there; removal, not a flip, is the
 // owner's direction. The click survives, and it goes somewhere strictly better: the drill-down
-// states the item window AND what the committed DBs know (ItemDbSources, below).
+// states the item window AND what the committed DBs know (ItemDroppers, below).
 //
 // WHY THE DRILL-DOWN IS NOW A FAIR DESTINATION. It used to be exactly the wrong one — its "Dropped
 // by / Zones" columns were built from OBSERVED loot events alone, so a donor you have never looted
 // answered "Times looted 0 · No source recorded" one click after a planner row told you which mob
-// in which zone drops it. That contradiction is what `features/loot/ItemDbSources.tsx` closes: the
+// in which zone drops it. That contradiction is what `features/loot/itemPage/ItemDroppers.tsx` closes: the
 // drill now also states what the committed DBs know, labelled `db` beside the `observed` columns.
 // With both witnesses on screen, the deep link is a promotion, not a downgrade.
 //
@@ -316,24 +316,31 @@ export function NoSlotChip(): JSX.Element {
  * pointerdown, so it cannot sit on a toolbar's controls. Opt-in, because a caller that wraps the
  * name in `GearRowCompare` already has a card. With the card up the `title` goes: the card states
  * the full name, and two hovers on one name is one too many.
+ *
+ * `noTitle` is that same rule for a caller whose own hover card names the item: the name inside a
+ * `GearRowCompare` (its "This item:" line), so the native tooltip no longer sits on top of the card
+ * (owner, 2026-12-12, the Bo Staff of Trorsmang row).
  */
 export function DonorName({
   name,
   bold,
   onOpen,
-  card
+  card,
+  noTitle
 }: {
   name: string
   bold?: boolean
   onOpen?: (name: string) => void
   card?: boolean
+  /** the caller's hover card already states the full name: no native `title` */
+  noTitle?: boolean
 }): JSX.Element {
   const linked = onOpen !== undefined
   const label = (
     <Box
       component="span"
       data-testid="planner-donor-name"
-      title={card === true ? undefined : name}
+      title={card === true || noTitle === true ? undefined : name}
       onClick={linked ? () => onOpen(name) : undefined}
       sx={{
         color: EQ_ITEM_COLORS.name,

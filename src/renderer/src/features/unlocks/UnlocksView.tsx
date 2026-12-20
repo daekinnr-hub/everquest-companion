@@ -13,7 +13,7 @@
 // A RENDER SHELL: state and derivation are useUnlocksController.ts's.
 
 import { type JSX, useEffect, useRef } from 'react'
-import { Box, Chip, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
+import { Box, Chip, Stack, Typography } from '@mui/material'
 import { UNLOCK_TOKENS } from '@shared/unlocks/unlockGraph'
 import { closedOf, isYours, openText, type Unlock, type UnlockBook, type UnlockKind } from '@shared/unlocks/unlocks'
 import OutputKindLine from '../../components/OutputKindLine'
@@ -22,6 +22,7 @@ import UnlockRow from './UnlockRow'
 import { useUnlocksController, type UnlocksController, type UnlocksViewProps } from './useUnlocksController'
 import { GameCommand } from '../../lib/GameCommand'
 import { useHistoryScroll } from '../../lib/useViewHistory'
+import { FilterChip } from '../../components/FilterChip'
 
 /** What the file says about the character: created as, confirmed class, confirmed deity. */
 function Yours({ book }: { book: UnlockBook }): JSX.Element {
@@ -127,19 +128,7 @@ export default function UnlocksView(props: UnlocksViewProps): JSX.Element {
         {c.hasDump && <Yours book={book} />}
         <Box sx={{ flex: 1 }} />
         {c.hasDump && (
-          <FormControlLabel
-            sx={{ mr: 0 }}
-            control={
-              <Switch
-                size="small"
-                checked={c.hideOpen}
-                onChange={(e) => {
-                  c.onHideOpen(e.target.checked)
-                }}
-              />
-            }
-            label={<Typography variant="caption">Hide what is open</Typography>}
-          />
+          <FilterChip label="Hide what is open" on={c.hideOpen} onChange={c.onHideOpen} testId="unlocks-hide-open" />
         )}
       </Stack>
       <Box ref={scrollRef} sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>

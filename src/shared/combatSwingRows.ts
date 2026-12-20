@@ -56,7 +56,7 @@ function summarize(source: SwingSource, outcomes: Outcomes, legacy: boolean, amb
     name: source.name,
     role: roles[source.kind],
     hits, misses, defended, swings,
-    hitRate: swings ? `${((100 * hits) / swings).toFixed(1)}%` : '—',
+    hitRate: swings ? `${((100 * hits) / swings).toFixed(1)}%` : '-',
     detail: detail.join(' · '),
     legacy
   }
@@ -104,5 +104,5 @@ export function formatSwingText(name: string, sources: SwingSource[], kind: Segm
     return [actor, r.swings, r.hits, r.misses, r.defended, r.hitRate, detail].join('\t').trimEnd()
   })
   if (rows.some((r) => r.legacy)) lines.push(LEGACY_SWING_NOTE)
-  return [`${name} — logged melee attacks`, [...SWING_COLUMNS, 'Details'].join('\t'), ...lines].join('\n')
+  return [`${name} - logged melee attacks`, [...SWING_COLUMNS, 'Details'].join('\t'), ...lines].join('\n')
 }

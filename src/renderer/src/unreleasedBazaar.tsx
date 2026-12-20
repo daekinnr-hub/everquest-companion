@@ -1,4 +1,4 @@
-// unreleasedBazaar — the Bazaar tab, lazily loaded. The view check lives here, not in App.tsx,
+// unreleasedBazaar — the Auction House tab (the Bazaar tab until 2026-12-16), lazily loaded. The view check lives here, not in App.tsx,
 // for the SpellDrill precedent that file states. (The file name is from the retired review gate;
 // every build draws the tab.)
 
@@ -7,10 +7,10 @@ import { lazyView } from './lazyTab'
 import { CircularProgress } from '@mui/material'
 import type { View } from './appViews'
 
-const LazyBazaarView = lazyView(() => import('./features/bazaar/BazaarView'))
+const LazyAuctionView = lazyView(() => import('./features/bazaar/AuctionView'))
 const LazyBazaarWatcher = lazy(() => import('./features/bazaar/BazaarWatcher'))
 
-/** The Bazaar tab: nothing at all on any other view. */
+/** The Auction House tab: nothing at all on any other view. */
 export default function UnreleasedBazaarView({
   view,
   viewKey,
@@ -24,7 +24,7 @@ export default function UnreleasedBazaarView({
   if (view !== 'bazaar') return null
   return (
     <Suspense fallback={<CircularProgress size={20} />}>
-      <LazyBazaarView key={viewKey} onOpenLoot={onOpenLoot} />
+      <LazyAuctionView key={viewKey} onOpenLoot={onOpenLoot} />
     </Suspense>
   )
 }

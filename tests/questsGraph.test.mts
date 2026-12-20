@@ -107,7 +107,7 @@ test('The Torrid Corruptor: SoulFire is a quest node that opens Zimel\'s Blades 
   assert.equal(q?.kind, 'quest')
   assert.equal(q?.item, 'SoulFire')
   assert.deepEqual(q?.kids, [])
-  assert.deepEqual(q?.lines, ['Quest · click to expand', ZIMEL, 'gives SoulFire'])
+  assert.deepEqual(q?.lines, ['Quest for SoulFire', ZIMEL, '▸ click to expand'])
   assert.equal(closed.byKey.has('i:note'), false)
 
   // with no item data, only a quest in view can claim the reward: alone, SoulFire stays an item

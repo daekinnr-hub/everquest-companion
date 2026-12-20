@@ -19,6 +19,7 @@ import { haveLookup } from '@shared/tradeskillMaterials'
 import type { Tradeskill } from '@shared/tradeskills'
 import { formatDate } from '../../lib/formatDate'
 import type { HeldState, SkillLevels } from './tradeskillData'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
 import { ItemLink } from './tradeskillLinks'
 
 /** What Home has already read, handed to its panels. */
@@ -48,6 +49,7 @@ function NextLine({ pick, onOpenRecipe }: { pick: PickUp; onOpenRecipe: OpenReci
         Next:
       </Typography>
       <Typography variant="body2" component="span" sx={{ minWidth: 0, display: 'flex' }}>
+        <ItemIcon name={next.item} size={ITEM_ICON_DENSE_PX} sx={{ mr: 0.5, alignSelf: 'center' }} />
         <ItemLink
           name={next.item}
           act={() => {

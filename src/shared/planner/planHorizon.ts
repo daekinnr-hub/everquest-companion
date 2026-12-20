@@ -25,7 +25,7 @@ const DEFAULT_BRACKET_SIZE = 6
  * That is true and it was still the wrong call, twice over. A bracket past the cap is advice for a
  * level nobody can be, and its difficulty is judged AT that level: Plane of Sky read `safe` in a
  * 67-72 bracket. It is an input; the default is today's cap (`levelCapNow`: 50, then 55 from Rulers
- * of Kunark, 2026-12-08), read per call in `bracketsFrom` so a running app moves at midnight (Kunark
+ * of Kunark, 2026-12-08), read per call in `bracketsFrom` so a running app moves at the launch instant (Kunark
  * plan item 6). It was the constant `LEVEL_CAP = 50` until then.
  */
 

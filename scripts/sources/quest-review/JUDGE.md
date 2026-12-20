@@ -15,7 +15,10 @@ Read again with `offset` until you have seen it, and judge nothing before), `rul
 lines are things the reader found that the parser lacks), `validation` (`unmatched`: names the
 reading invented, not on the page; `unresolved`: names on the page our data lacks, and counts the
 page does not state, which were dropped: a hint, never a fault), `catalog`, `finalPath`, and
-sometimes `witness`: lines from the player's own game log for this quest.
+sometimes `witness`: lines from the player's own game log for this quest, and `newerLines`: the page
+lines the wiki changed since our first copy of the page, newest first, each as `<day> line <n>: <text>`
+(the day the change reached our copy; a page line not listed is older than every listed one). Rule 6
+says what they are for.
 
 ## Your output: one JSON object per page, written to its `finalPath`
 
@@ -34,6 +37,10 @@ sometimes `witness`: lines from the player's own game log for this quest.
 
 - `rules`: the parser read the page right; no `final`. `flagged`: only play can settle it (the
   page contradicts itself); give `reason`, `note`, `wikiFix`, no `final`.
+- `override`: a field you do not replace is LEFT OUT of `final`, never written as an empty list: an
+  empty list replaces the parser's reading with nothing (2026-12-14: `"sayLines": []` wiped 59 say
+  lines on three pages and cost a second reading). Anything a spawning prompt says about field shapes
+  yields to this file.
 - `override`: `final` holds ONLY the fields that should replace the parser's, each one COMPLETE
   (overriding `steps` means the whole step list, in page order). Fields and step keys are the
   reader's (READER.md, same folder): `kind`, `part`, `text`, `npc`, `zone`, `gives`, `receives`,
@@ -93,10 +100,20 @@ lists `npc "Oliunea Miltin": not in our data`. The link says Olunea, so you writ
    `You say` lines, and trade, loot, task and faction lines: never another player's chat (tells,
    group, guild, raid, shout, out of character, auction, or a `says` by anyone but an NPC). A name in
    the witness's lines counts as on the page.
-6. When the page contradicts itself and no witness settles it, do not pick a side. If the
-   contradiction is about ONE detail of a step (the words to say, a count, a zone, a standing),
-   answer `override` with that detail LEFT OUT of the step, and name both versions in `note` and
-   `wikiFix`: the rest of the page's corrections still land. Answer `flagged` only when the
+6. When the page contradicts itself, THE NEWEST EDIT WINS (owner, 2026-12-14, on the Rogue Epic
+   Quest, whose Checklist was kept current while the walkthrough below it still told an old chain:
+   "well it's more like the newest edit wins.."), whichever section it sits in:
+   - a side whose line is in `newerLines` wins over a side whose line is not; when both are, the
+     later day wins;
+   - when neither side is in `newerLines` (both older than every edit we hold), the page's Checklist
+     (a section whose heading says Checklist) wins;
+   - a witness still wins over both (rule 5).
+   Write the winning side and say in `note` which line won and why ("line 33, changed 2026-12-10,
+   over the walkthrough's line 79"; "neither side changed in our copies: the Checklist's"); put the
+   losing line's removal in `wikiFix`. Only when none of these settles it (neither side newer, neither
+   in a Checklist, no witness) do you not pick a side: if the contradiction is about ONE detail of a
+   step (the words to say, a count, a zone, a standing), answer `override` with that detail LEFT OUT
+   of the step and name both versions in `note` and `wikiFix`; answer `flagged` only when the
    contradiction decides which steps exist or their order, so no honest step list can be written.
 7. Write only the files named in `finalPath`, with the Write tool, as plain JSON. Read no other file,
    edit nothing, no web, no commands. Reply with one line per page: page and verdict.

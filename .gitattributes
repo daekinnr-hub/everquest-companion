@@ -12,6 +12,9 @@
 # `eol=lf` tells git to check these out the way the scraper writes them. The stored blobs do not
 # change (they were already LF); only the checkout does.
 scripts/sources/cache/** text eol=lf
+# Wiki pages frozen out of that cache for the parser tests (2026-12-14): checked out byte for byte as the
+# cache holds them, so a test reads the same text in every checkout.
+tests/fixtures/wiki/** text eol=lf
 src/main/data/spells.json text eol=lf
 
 # The two community tradeskill guides (scripts/community/guides-pull.mts). The last good pull is kept

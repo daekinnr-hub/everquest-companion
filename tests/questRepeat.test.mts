@@ -11,6 +11,7 @@ import { repeatFields, saysManyHandIns } from '../scripts/sources/questRepeat'
 import { buildFactionWorkIndex } from '../src/renderer/src/features/factions/factionQuests'
 import questsJson from '../src/renderer/src/data/eqlegends/quests.json'
 import type { QuestData, QuestEntry } from '../src/shared/types'
+import { assertCorpusFloor } from './corpusFloor.mts'
 
 const CATALOG = (questsJson as QuestData).quests
 
@@ -225,8 +226,9 @@ test('the real catalog marks exactly the pages read by hand', () => {
   const marked = CATALOG.filter((q) => q.repeatable).map((q) => q.page)
   // 22 by the category, field and sentence (2026-11-21), 20 more by the hand-in's own words or the NPC's bounty
   // (2026-12-05), each read by hand: Assist the Great Xelha's Bone Chips, the Oggok lizard parts, the Kaladim rat
-  // pelts, the Freeport and Highpass orc picks, the Cabilis bounties, Jyle Windshot's lanterns, and so on.
-  assert.equal(marked.length, 42)
+  // pelts, the Freeport and Highpass orc picks, the Cabilis bounties, Jyle Windshot's lanterns, and so on. 42 then:
+  // a floor, since a delta can add or reword a repeat page; the must-not list below is what catches a wrong mark.
+  assertCorpusFloor(marked.length, 42, 'quests marked repeatable')
   assert.ok(!marked.includes('Bone Chips Quests'), 'a hub of quests')
   assert.ok(!marked.includes('The Icestar Remembers'), 'its repeat attempts lost the reward')
   for (const once of ['Warrior Pike Quests', 'Bracers of Erollisi Quest', 'Something is Wrrrong', 'This Means Warrr', 'The Torrid Corruptor']) {

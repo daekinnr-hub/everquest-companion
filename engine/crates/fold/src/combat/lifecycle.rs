@@ -239,7 +239,8 @@ pub fn finalize_current(st: &mut EngineState) {
             st.slow_samples.pop_front();
         }
     }
-    st.zone_finalized_ms += (enc.last_ts - enc.start_ts).max(0);
+    st.zone_finalized_ms += enc.span_ms().max(0);
+    st.zone_finalized_clock_ms += enc.fight_clock_ms().max(0);
     st.zone_active_ms += enc.active_ms;
     // Compute the immutable summary once, now that the encounter is frozen. A finalized fight's
     // summary never uses `now`, so 0 is a safe sentinel.
@@ -287,7 +288,7 @@ pub fn zone_summary(st: &EngineState) -> SegmentSummary {
 /// decides both the NAMING mode and whether `active` can be true at all.
 pub fn enc_summary(e: &Encounter, kind: &'static str, now: i64) -> SegmentSummary {
     let total = Agg::sum(&e.agg.out);
-    let dur = f64::max(1.0, (e.last_ts - e.start_ts) as f64 / 1000.0);
+    let dur = f64::max(1.0, e.span_ms() as f64 / 1000.0);
     let active_sec = f64::min(dur, e.active_ms as f64 / 1000.0);
     SegmentSummary {
         id: e.id.clone(),
@@ -298,7 +299,7 @@ pub fn enc_summary(e: &Encounter, kind: &'static str, now: i64) -> SegmentSummar
         zone: e.zone.clone(),
         duration_sec: dur,
         total,
-        dps: total as f64 / dur,
+        dps: total as f64 / fight_clock_sec(e),
         active_sec,
         active_dps: total as f64 / f64::max(1.0, active_sec),
         start_ts: e.start_ts,
@@ -307,10 +308,16 @@ pub fn enc_summary(e: &Encounter, kind: &'static str, now: i64) -> SegmentSummar
     }
 }
 
+/// A fight's Fight DPS clock in seconds, floored at 1 (`Encounter::fight_clock_ms`): what its outgoing
+/// headline divides by. No +1 s, no gap dropping (owner, 2026-12-13).
+pub fn fight_clock_sec(e: &Encounter) -> f64 {
+    f64::max(1.0, e.fight_clock_ms() as f64 / 1000.0)
+}
+
 /// The live zone stay's wall span in seconds, floored at 1. The open encounter's span rides on top
 /// of the finalized total.
 pub fn zone_duration_sec(st: &EngineState) -> f64 {
-    let cur = st.current.as_ref().map_or(0, |e| e.last_ts - e.start_ts);
+    let cur = st.current.as_ref().map_or(0, Encounter::span_ms);
     f64::max(1.0, (st.zone_finalized_ms + cur) as f64 / 1000.0)
 }
 
@@ -320,33 +327,35 @@ pub fn zone_active_sec(st: &EngineState) -> f64 {
     (st.zone_active_ms + cur) as f64 / 1000.0
 }
 
-/// What a stay's whole total divides by. The total holds every row, so the time covers your fights
-/// and the stretches when others landed damage with no fight of yours open. `duration_sec` stays your
-/// fights alone, because per-minute figures read it.
+/// What a stay's whole total divides by. The total holds every row, so the time covers your fights'
+/// Fight DPS clocks (first to last attack on their mobs, `Encounter::fight_clock_ms`) and the
+/// stretches when others landed damage with no fight of yours open. `duration_sec` stays your fights'
+/// lengths alone, because per-minute figures read it; the busy clock is capped by those lengths.
 #[derive(Debug, Clone, Copy)]
 pub struct StayRate {
     pub sec: f64,
     pub active_sec: f64,
 }
 
-/// A stay's rate clocks from its raw milliseconds, each floored at a second.
-pub fn stay_rate(fight_ms: i64, active_ms: i64, loose_ms: i64) -> StayRate {
+/// A stay's rate clocks from its raw milliseconds, each floored at a second: `fight_ms` its fights'
+/// lengths, `clock_ms` their Fight DPS clocks.
+pub fn stay_rate(fight_ms: i64, clock_ms: i64, active_ms: i64, loose_ms: i64) -> StayRate {
     let fight = fight_ms as f64 / 1000.0;
     let loose = loose_ms as f64 / 1000.0;
     StayRate {
-        sec: f64::max(1.0, fight + loose),
+        sec: f64::max(1.0, clock_ms as f64 / 1000.0 + loose),
         active_sec: f64::max(1.0, f64::min(fight, active_ms as f64 / 1000.0) + loose),
     }
 }
 
 /// The live stay's rate clocks, the open fight included.
 pub fn live_stay_rate(st: &EngineState) -> StayRate {
-    let (span, active) = st
-        .current
-        .as_ref()
-        .map_or((0, 0), |e| (e.last_ts - e.start_ts, e.active_ms));
+    let (span, clock, active) = st.current.as_ref().map_or((0, 0, 0), |e| {
+        (e.span_ms(), e.fight_clock_ms(), e.active_ms)
+    });
     stay_rate(
         st.zone_finalized_ms + span,
+        st.zone_finalized_clock_ms + clock,
         st.zone_active_ms + active,
         st.zone_agg.loose.ms(),
     )
@@ -370,7 +379,12 @@ pub fn zone_session_summaries(st: &EngineState) -> Vec<ZoneSessionSummary> {
     }];
     for s in st.zone_history.iter().rev() {
         let total = Agg::sum(&s.agg.out);
-        let rate = stay_rate(s.finalized_ms, s.active_ms, s.agg.loose.ms());
+        let rate = stay_rate(
+            s.finalized_ms,
+            s.finalized_clock_ms,
+            s.active_ms,
+            s.agg.loose.ms(),
+        );
         out.push(ZoneSessionSummary {
             id: s.id.clone(),
             zone: s.zone.clone(),

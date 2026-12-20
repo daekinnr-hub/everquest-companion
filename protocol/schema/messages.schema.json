@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://everquest-companion.local/protocol/messages",
-  "x-protocolVersion": 1,
+  "x-protocolVersion": 2,
   "title": "Data-server protocol — envelopes and handshake",
   "description": "THE MESSAGES, AND NOTHING ABOUT BYTES. Nothing in protocol/schema/ may mention newlines, sockets, ports, framing or lengths: the schema describes MESSAGES so the wire method can be swapped by replacing one transport adapter (owner ruling, JOS-464). The framing lives in exactly two files - src/shared/dataServer/ndjson.ts and engine/crates/protocol/src/transport/ndjson.rs - and a WebSocket transport is a sibling of those, with nothing above them changed. Both are pinned by a round-trip test that runs the same conversation over an in-memory transport with no bytes in it at all.",
   "$defs": {
@@ -76,6 +76,9 @@
           "$ref": "#/$defs/KnowledgeSearchRequest"
         },
         {
+          "$ref": "#/$defs/KnowledgeTradeRequest"
+        },
+        {
           "$ref": "#/$defs/KnowledgeDefineRequest"
         },
         {
@@ -83,6 +86,9 @@
         },
         {
           "$ref": "#/$defs/RespawnConfirmSightingRequest"
+        },
+        {
+          "$ref": "#/$defs/RespawnHistoryRequest"
         },
         {
           "$ref": "#/$defs/ResistLevelsRequest"
@@ -164,7 +170,7 @@
           "$ref": "#/$defs/Token"
         },
         "protocolVersion": {
-          "description": "The version the CLIENT was generated against. A mismatch is fatal by ruling: both sides log and the connection closes. Version skew is a build error, not a runtime state to recover from.",
+          "description": "The version the CLIENT was generated against. A mismatch is fatal by ruling: both sides log and the connection closes. Version skew is a build error, not a runtime state to recover from. Bump `x-protocolVersion` on any change an older build cannot read, and adding a field to any request is such a change, because the engine denies unknown fields: an engine built before the field rejects every request that carries it (2026-12-08: `priorLogs` and `characterKey` on `session.attach`, unbumped, made an older source-built engine refuse every attach; version 2 is that bump).",
           "type": "integer"
         }
       },
@@ -385,10 +391,16 @@
           "$ref": "#/$defs/KnowledgeSearchResult"
         },
         {
+          "$ref": "#/$defs/KnowledgeTradeResult"
+        },
+        {
           "$ref": "#/$defs/SessionMarkAck"
         },
         {
           "$ref": "#/$defs/RespawnConfirmAck"
+        },
+        {
+          "$ref": "#/$defs/RespawnHistoryResult"
         },
         {
           "$ref": "#/$defs/ResistLevelsResult"
@@ -456,6 +468,17 @@
         },
         "clock": {
           "$ref": "#/$defs/ClockHint"
+        },
+        "priorLogs": {
+          "description": "THE CHARACTER'S OTHER LOGS (Rulers of Kunark aliases: one character per server, several names, each name writing its own `eqlog_<Name>_<server>.txt`). Absolute paths of the other names' logs. The scan folds them and `logPath` as ONE history, every file's lines merged by their stamps (a line without a stamp stays behind its file's last stamped line; equal stamps keep the file last read from first), each file read as its own file and never written. Only `logPath` is tailed after the scan, and every offset the engine reports (the mark, the checkpoint) is `logPath`'s own. ABSENT OR EMPTY MEANS ONE LOG, byte for byte the fold this attach always made.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "characterKey": {
+          "description": "The key this character's resist-ledger and message-overlay buckets are filed under (`<primary>_<server>`, lower-cased, the app's `characterId`). Given with `priorLogs` so one character folded from several logs files ONE bucket, under the name its earlier attaches already used. ABSENT MEANS THE LOG'S OWN `<name>_<server>`, as always.",
+          "type": "string"
         }
       },
       "required": [
@@ -893,6 +916,26 @@
         "scanBytes": {
           "description": "Bytes read by the scan, up to the mark it landed on. Absent while the scan is still running.",
           "type": "integer"
+        },
+        "resumedAt": {
+          "description": "THE FOLD CHECKPOINT (plan 2026-12-05 P2): the byte of the log the read resumed from, the end of what the restored checkpoint covered. Absent for a read from byte 0. `scanMs` then includes the restore, and `scanBytes` counts from byte 0.",
+          "type": "integer"
+        },
+        "restoreMs": {
+          "description": "How long restoring the fold checkpoint took. Absent when the read did not resume.",
+          "type": "integer"
+        },
+        "fullRead": {
+          "description": "Why the read was whole when a checkpoint was looked for and not used (none yet, the engine was updated, a setting changed, the log is not the one it was written for, ...). Absent when the read resumed or no checkpoint applies (no state folder).",
+          "type": "string"
+        },
+        "checkpointMs": {
+          "description": "How long the landing's checkpoint took to serialize on the ingest thread, before the world went live. Absent when none was written.",
+          "type": "integer"
+        },
+        "resumeCheck": {
+          "description": "Dev builds only: the background full read's verdict on a resumed read (equal, or the first difference). Absent until it has one, and always in an installed build.",
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -1562,6 +1605,77 @@
       "additionalProperties": false
     },
 
+    "RespawnHistoryRequest": {
+      "title": "RespawnHistoryRequest",
+      "description": "EVERY LEARNED RESPAWN ROW OF THESE MOBS, WITHOUT TOUCHING THE WATCH LIST (app review 2026-12-13, architecture-4). The respawn fold remembers the gaps of every mob it saw die but publishes a clock row only for a watched one. The log archive's capture keeps every remembered mob's rows, and it used to read them by pushing `respawn.define` with batches of mob keys and putting the player's list back afterwards, so every window watching the list (the Respawn overlay, Timers, the alert watcher) could see a batch of strangers for those seconds. This is a READ: the fold cuts each history entry of these keys into the row a plain watch would give it (no time of the player's own, no shared name), and `respawn.define` stays the player's list throughout. Answered from the fold on the ingest thread, through the same door and deadline as `module.snapshot`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "respawn.history"
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/RespawnHistoryParams"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+
+    "RespawnHistoryParams": {
+      "title": "RespawnHistoryParams",
+      "description": "The mob keys to read, canonical (lowercased) as `RespawnWatch.key` spells them. Bounded like the watch list it replaces the swap of (200), and refused by name rather than truncated past it, as `resist.levels` refuses its own bound.",
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "keys"
+      ],
+      "additionalProperties": false
+    },
+
+    "RespawnHistoryResult": {
+      "title": "RespawnHistoryResult",
+      "description": "One row per remembered (zone, mob) of the keys asked about, unordered; a key the fold never saw die has none. `respawnHistory` is this shape's own word, so the op guard matrix can tell it from every other result, and it is required even when empty.",
+      "type": "object",
+      "properties": {
+        "respawnHistory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RespawnHistoryRow"
+          }
+        }
+      },
+      "required": [
+        "respawnHistory"
+      ],
+      "additionalProperties": false
+    },
+
+    "RespawnHistoryRow": {
+      "title": "RespawnHistoryRow",
+      "description": "One row exactly as the respawn module publishes it in its snapshot's `rows` (`src/shared/respawn.ts RespawnRow`). The protocol states nothing about its shape, for `ModuleState`'s reason: the field set belongs to the module that publishes it.",
+      "type": "object",
+      "additionalProperties": true
+    },
+
     "ComboDefineRequest": {
       "title": "ComboDefineRequest",
       "description": "THE USER'S CLASS-COMBO CORRECTIONS — the one input to the loadout model that the log cannot state. Character-scoped app-side; the engine holds whatever the app last pushed for the character it is folding.",
@@ -2104,6 +2218,99 @@
         "query"
       ],
       "additionalProperties": false
+    },
+    "KnowledgeTradeRequest": {
+      "title": "KnowledgeTradeRequest",
+      "description": "Which spell scrolls one chat message offers (owner, 2026-12-16). The app's live-line watch hands over the words of a line that names a `Spell:` or `Song:` item; the Bazaar's own trade reader (`fold::modules::bazaar_offers`) says whether they offer it, so there is one reader of trade chat and it is not in the app. Committed data only: no fold is asked.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "knowledge.trade"
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/KnowledgeTradeParams"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "KnowledgeTradeParams": {
+      "title": "KnowledgeTradeParams",
+      "type": "object",
+      "properties": {
+        "message": {
+          "description": "What was said, without the speaker, the channel or the quotes.",
+          "type": "string"
+        },
+        "spells": {
+          "description": "Spells of the player's own spells_us.txt the message may name, for one the committed catalog lacks.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "KnowledgeTradeResult": {
+      "title": "KnowledgeTradeResult",
+      "description": "The scrolls offered, in the order named. Empty for a want, a question, a link with no offer word and a spell the app does not know: none of those is an error.",
+      "type": "object",
+      "properties": {
+        "scrolls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OfferedScroll"
+          }
+        }
+      },
+      "required": [
+        "scrolls"
+      ],
+      "additionalProperties": false
+    },
+    "OfferedScroll": {
+      "title": "OfferedScroll",
+      "type": "object",
+      "properties": {
+        "spell": {
+          "description": "The spell's name as the app's list spells it, without `Spell:`.",
+          "type": "string"
+        },
+        "deal": {
+          "description": "Absent when the message offers it and does not say for what (`anyone need`).",
+          "$ref": "#/$defs/ScrollDeal"
+        },
+        "price": {
+          "description": "Platinum, when one price was plainly stated.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "spell"
+      ],
+      "additionalProperties": false
+    },
+    "ScrollDeal": {
+      "title": "ScrollDeal",
+      "type": "string",
+      "enum": [
+        "sale",
+        "free"
+      ]
     },
     "KnowledgeResult": {
       "title": "KnowledgeResult",

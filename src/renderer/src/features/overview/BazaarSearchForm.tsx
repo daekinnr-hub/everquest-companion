@@ -1,20 +1,26 @@
-// BazaarSearchForm — a saved Bazaar search's settings, in the Overview widget's settings dialog:
-// the Bazaar tab's own filters (shared/bazaarSavedSearch.ts), the order, the name and how many
+// BazaarSearchForm — a saved Auction House search's settings, in the Overview widget's settings dialog:
+// the tab's own filters (shared/bazaarSavedSearch.ts), the order, the name and how many
 // items to list. Controlled: the dialog holds the draft and saves it.
 
 import type { JSX } from 'react'
-import { FormControlLabel, MenuItem, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
-import type { BazaarDir, BazaarSort } from '@shared/bazaar'
+import { FormControlLabel, MenuItem, Stack, Switch, TextField } from '@mui/material'
+import { dirUnder, ledgerDirsOf } from '@shared/auctionLedger'
+import type { BazaarSort, TradeDir } from '@shared/bazaar'
+import { ITEM_KINDS, ITEM_KIND_LABEL, type ItemKind } from '@shared/bazaarFacts'
 import {
   BAZAAR_MAX_PRICE_TIER,
   BAZAAR_SEARCH_ROW_CHOICES,
   BAZAAR_SHOW_LABEL,
   MIN_PRICES,
   SINCE_DAYS,
+  TRADE_SOURCE_LABEL,
   bazaarSearchLabel,
   type BazaarSavedSearch,
-  type BazaarShow
+  type BazaarShow,
+  type TradeSource
 } from '@shared/bazaarSavedSearch'
+import { CLASS_ABBRS } from '@shared/classCombo'
+import { classDisplayName } from '@shared/spellLevels'
 import { TRADESKILLS } from '@shared/tradeskills'
 
 /** The orders a widget offers, as `key:a|d`. */
@@ -40,11 +46,12 @@ interface Props {
   onChange: (next: BazaarSavedSearch) => void
 }
 
-/** Which items: the search, direction, Show, price floor, tradeskill and quest. */
+/** Which items: the search, the side read, direction, Show, price floor, what it is for and who can use it. */
 function WhichItems({ value, onChange }: Props): JSX.Element {
   const set = (patch: Partial<BazaarSavedSearch>): void => {
     onChange({ ...value, ...patch })
   }
+  const onSource = (src: TradeSource): void => set({ src, dir: dirUnder(value.dir, src) })
   return (
     <>
       <TextField
@@ -55,12 +62,23 @@ function WhichItems({ value, onChange }: Props): JSX.Element {
         onChange={(e) => set({ text: e.target.value })}
         slotProps={{ htmlInput: { 'data-testid': 'overview-bazaar-text', maxLength: 80 } }}
       />
-      <ToggleButtonGroup size="small" exclusive value={value.dir} onChange={(_e, v: BazaarDir | 'all' | null) => v !== null && set({ dir: v })}>
-        <ToggleButton value="all">All</ToggleButton>
-        <ToggleButton value="sell">Selling</ToggleButton>
-        <ToggleButton value="buy">Buying</ToggleButton>
-        <ToggleButton value="trade">Trading</ToggleButton>
-      </ToggleButtonGroup>
+      <Stack direction="row" spacing={1.5}>
+        <TextField select size="small" label="Read" value={value.src} onChange={(e) => onSource(e.target.value as TradeSource)} sx={{ flex: 1 }}>
+          {(Object.keys(TRADE_SOURCE_LABEL) as TradeSource[]).map((s) => (
+            <MenuItem key={s} value={s}>
+              {TRADE_SOURCE_LABEL[s]}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField select size="small" label="Direction" value={value.dir} onChange={(e) => set({ dir: e.target.value as TradeDir | 'all' })} sx={{ flex: 1 }}>
+          <MenuItem value="all">All</MenuItem>
+          {ledgerDirsOf(value.src).map((d) => (
+            <MenuItem key={d.dir} value={d.dir}>
+              {d.label}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Stack>
       <Stack direction="row" spacing={1.5}>
         <TextField select size="small" label="Show" value={value.show} onChange={(e) => set({ show: e.target.value as BazaarShow })} sx={{ flex: 1 }}>
           {(Object.keys(BAZAAR_SHOW_LABEL) as BazaarShow[]).map((k) => (
@@ -87,6 +105,24 @@ function WhichItems({ value, onChange }: Props): JSX.Element {
           ))}
         </TextField>
         <TextField size="small" label="Quest" placeholder="Part of a quest name" value={value.quest} onChange={(e) => set({ quest: e.target.value })} sx={{ flex: 1 }} />
+      </Stack>
+      <Stack direction="row" spacing={1.5}>
+        <TextField select size="small" label="Class" value={value.cls} onChange={(e) => set({ cls: e.target.value })} sx={{ flex: 1 }}>
+          <MenuItem value="">Any class</MenuItem>
+          {CLASS_ABBRS.map((c) => (
+            <MenuItem key={c} value={c}>
+              {classDisplayName(c)}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField select size="small" label="Item type" value={value.kind} onChange={(e) => set({ kind: e.target.value as ItemKind | '' })} sx={{ flex: 1 }}>
+          <MenuItem value="">Any type</MenuItem>
+          {ITEM_KINDS.map((k) => (
+            <MenuItem key={k} value={k}>
+              {ITEM_KIND_LABEL[k]}
+            </MenuItem>
+          ))}
+        </TextField>
       </Stack>
     </>
   )

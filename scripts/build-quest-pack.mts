@@ -32,6 +32,7 @@ import type { QuestPack } from './sources/questPack'
 import { readQuestPackInputs } from './sources/questPackInputs'
 import { buildQuestReads, QUEST_READS_FILE, questReadsJson } from './sources/questReads'
 import { readQuestReviews } from './sources/questReviewStore'
+import { packQuestObservations } from './sources/questObservations'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_ITEM_CACHE = 'scripts/sources/cache/items'
@@ -110,8 +111,12 @@ function main(): void {
   const where = itemWhere(opts, writes)
   const packInputs = readQuestPackInputs(ROOT)
   const pack = buildQuestPack(packInputs, where, readQuestReviews(ROOT))
+  // the owner's observations (scripts/sources/quest-observations/): kept through wiki updates until the page says them
+  const observed = packQuestObservations(pack.details, ROOT)
   // The files hold the slim form: no step id or order, no `usedBy` (the loader derives them).
   const slim = slimQuestPack(pack)
+  for (const r of observed.retired) console.log(`owner observation retired, the wiki says it now (remove it from the store by hand): ${r}`)
+  for (const u of observed.unmatched) console.log(`owner observation whose step matches nothing on the page (kept): ${u}`)
   writes.set(PACK_FILES.details, packJson(slim.details))
   writes.set(PACK_FILES.items, packJson(slim.items))
   writes.set(PACK_FILES.npcs, packJson(slim.npcs))

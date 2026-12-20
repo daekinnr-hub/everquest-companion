@@ -3,54 +3,46 @@
 import type { QuestEntry } from '../types'
 import {
   addEdge,
-  addQuestExtras,
+  stepMarks,
   coinNode,
   consumes,
   gateMerged,
   gateKey,
   gateNode,
-  giverName,
   itemKey,
   leafMetaFrom,
   leafNode,
-  markRoot,
   rewardQuestOf,
-  rootKey,
   sparseTemplate,
   stepNodeKind,
   type TemplateCtx,
   type TNode
 } from './questTemplate'
-import { foldProse } from './questProse'
+import { foldProse, questLendMarks } from './questProse'
+import { questCopyTaken, questMadeSince, questLaterNeed, questMergedGives, questNeedCount, questNewNeeds, questSameItemCounts, questStepsLinked, questWordedOtherWay } from './questSameItem'
+import { questBackEdge, questBackRuns, questCameBack, questOwnKit } from './questCameBack'
 import { questSpawnPairs } from './questSpawn'
+import { questGotCount } from './questStatedCount'
 import { foldAdvice } from './questStepRole'
-import { questForName, startedSubQuests, subQuestOf, subQuestTakes, takenSpelling } from './questSubQuest'
+import { questForItem, startedSubQuests, subQuestOf, subQuestTakes } from './questSubQuest'
+import { questStepSayChains, questStepsWithAfterGives, type QuestAfterGive } from './questSayChain'
+import { questAfterContainerCombines, questAfterNodes, questPlaceAfters, reaches } from './questAfterGivePlace'
+import { questHailNpcs } from './questTalk'
+import { questAddObserved, questAddPageWarns } from './questPageWarns'
 import { noteYieldEdge, splitYields } from './questYieldSplit'
-import type { QuestDetail, QuestFactionGate, QuestItemNeed, QuestStep } from './types'
+import { questPieceSteps, questRootStep } from './questRootStep'
+import { questLinkOneOf } from './questOneOf'
+import { questMarkSwap, questSwapSteps } from './questSwap'
+import { questEndAfter, questEndSplit, questTreeEnd, syntheticRoot } from './questTreeRoot'
+import { placePrereqs } from './questPrereqPlace'
+import { isShortcutId, questGetsItself, questWithShortcuts } from './questShortcut'
+import type { QuestDetail, QuestFactionGate, QuestSayLine, QuestStep } from './types'
 
 const lower = (s: string): string => s.toLowerCase()
 
 /** Node kinds no quest root is: a shared faction gate, another quest's node. */
 const NO_ROOT = new Set(['gate', 'quest'])
 
-const itemsOf = (s: QuestStep): string[] =>
-  [...(s.receives ?? []), ...(s.gives ?? []).map((g) => g.item), ...(s.needs ?? []).map((g) => g.item)].map(lower)
-
-/** Two steps belong in one chain: the same NPC, or an item one names that the other names too. */
-function linked(a: QuestStep, b: QuestStep): boolean {
-  if (a.npc && b.npc && lower(a.npc) === lower(b.npc)) return true
-  const mine = new Set(itemsOf(a))
-  return itemsOf(b).some((i) => mine.has(i))
-}
-
-/** The step's faction changes, danger (plan D20) and quiet note, only when stated. */
-function stepMarks(s: QuestStep): Pick<TNode, 'factions' | 'warn' | 'note'> {
-  return {
-    ...(s.factions !== undefined && s.factions.length > 0 ? { factions: s.factions } : {}),
-    ...(s.warn !== undefined && s.warn !== '' ? { warn: s.warn } : {}),
-    ...(s.note !== undefined && s.note !== '' ? { note: s.note } : {})
-  }
-}
 
 class StepTree {
   readonly nodes = new Map<string, TNode>()
@@ -68,12 +60,45 @@ class StepTree {
     readonly notes: ReadonlyMap<string, string[]> = new Map()
   ) {}
 
+  /** the page's say lines: their NPCs, with its steps' NPCs, are whom a hail line can name (`hailsOf`); a wordless
+   *  talk shows those to its NPC (`addSayChains`) */
+  sayLines: readonly QuestSayLine[] = []
+  /** a list of options (`QuestDetail.options`): no hand-in takes an item back from another */
+  options = false
+
+  /** each hand-in's follow-up talk step (questSayChain.ts `questStepsWithAfterGives`), by the follow-up's step id;
+   *  placed by questAfterGivePlace.ts, never a loose step's next (`nextInPart`) */
+  afters: ReadonlyMap<string, QuestAfterGive> = new Map()
+
+  #npcNames: string[] | undefined
+
+  /** A talk with no words, item or sub-quest whose line only says to hail or talk to NPCs: every NPC it names, among
+   *  the quest's (questTalk.ts `questHailNpcs`, owner 2026-12-08). */
+  hailsOf(s: QuestStep, kind: TNode['kind'], starts: readonly string[] | undefined): Pick<TNode, 'hails'> {
+    if (kind !== 'talk' || s.npc === undefined || (s.say ?? '').trim() !== '' || (s.receives?.length ?? 0) > 0 || (starts?.length ?? 0) > 0) return {}
+    this.#npcNames ??= [...new Set([...this.steps.flatMap((x) => x.npc ?? []), ...this.sayLines.flatMap((l) => l.npc ?? [])])]
+    const hails = questHailNpcs(s.text, s.npc, this.#npcNames)
+    return hails === undefined ? {} : { hails }
+  }
+
   makeNodes(): void {
     const used = new Set<string>()
     for (const s of this.steps) {
       const n = this.subQuestStep(s) ?? this.makeNode(s, used)
       if (n) this.nodes.set(s.id, n)
       else this.lendMeta(s)
+    }
+    this.addSayChains()
+    questAfterNodes(this.afters, this.nodes, this.parented)
+    // the walkthrough's warnings and travel lead-ins on the steps they belong to (questPageWarns.ts)
+    questAddPageWarns(this.steps, this.nodes, this.sayLines)
+  }
+
+  /** A talk with no words, no sub-quest and no hail list: the page's say lines to its NPC (questSayChain.ts). */
+  addSayChains(): void {
+    for (const [id, chain] of questStepSayChains(this.steps, (id) => this.nodes.get(id), this.sayLines)) {
+      const n = this.nodes.get(id)
+      if (n !== undefined) n.sayChain = chain
     }
   }
 
@@ -82,15 +107,22 @@ class StepTree {
     for (const need of s.needs ?? []) if (!this.leafMeta.has(lower(need.item))) this.leafMeta.set(lower(need.item), s)
   }
 
+  /** A step is keyed by the item it gives, the first step giving it; the shortcut beside written steps never is. */
+  stepKey(s: QuestStep, got: string | undefined, used: Set<string>): string {
+    const byItem = got === undefined || got === '' || isShortcutId(s.id) ? undefined : itemKey(got)
+    const key = byItem === undefined || used.has(byItem) ? 's:' + this.page + ':' + s.id : byItem
+    used.add(key)
+    return key
+  }
+
   makeNode(s: QuestStep, used: Set<string>): TNode | undefined {
     const kind = stepNodeKind(s)
     if (kind === null) return undefined
     if (kind === 'gate' && s.gate) return this.gate(s.gate)
     const got = s.receives?.[0]
-    let key = got ? itemKey(got) : 's:' + this.page + ':' + s.id
-    if (used.has(key)) key = 's:' + this.page + ':' + s.id
-    used.add(key)
+    const key = this.stepKey(s, got, used)
     const meta = kind === 'item' ? leafMetaFrom(s) : { zone: s.zone }
+    const optional = this.optionalOf(s, kind)
     return {
       kind,
       key,
@@ -100,13 +132,15 @@ class StepTree {
       say: s.say,
       text: s.text,
       stepId: s.id,
-      ...this.optionalOf(s, kind),
+      ...optional,
+      ...this.hailsOf(s, kind, optional.starts),
       container: s.container,
       gives: s.gives,
       ...(this.notes.has(s.id) ? { notes: this.notes.get(s.id) } : {}),
       ...((s.receives?.length ?? 0) > 1 ? { yields: s.receives } : {}),
       ...stepMarks(s),
       ...(s.group === undefined ? {} : { group: s.group }),
+      ...(isShortcutId(s.id) ? { shortcut: true } : {}),
       ...meta,
       kids: []
     }
@@ -135,11 +169,10 @@ class StepTree {
    * the item already draws, so the line links the sub-quest and reads done when its reward is held or it is done. Only
    * when a step of the quest takes the item and another quest's reward is its only way in. The node's key stays
    * `q:<sub-quest>`; a tick stored on the line's old `s:` node is an Old step. Its page place stays an order
-   * (`orderSubQuests`, a count of 0: "Quest for the Soulfire first" still comes before Kill Hayle).
-   */
+   * (`orderSubQuests`, a count of 0: "Quest for the Soulfire first" still comes before Kill Hayle). Receiving only its
+   * item, or a get needing only it, is the same line (`questForItem`). */
   subQuestStep(s: QuestStep): TNode | undefined {
-    const name = stepNodeKind(s) === 'other' ? questForName(s.text) : undefined
-    const item = name === undefined ? undefined : takenSpelling(name, this.taken())
+    const item = questForItem(s, stepNodeKind(s), this.taken())
     if (item === undefined || rewardQuestOf(item, this.page, this.ctx) === undefined) return undefined
     const n = this.leaf(item)
     Object.assign(n, { text: s.text, stepId: s.id, ...(this.notes.has(s.id) ? { notes: this.notes.get(s.id) } : {}), ...stepMarks(s) })
@@ -192,75 +225,117 @@ class StepTree {
     return n
   }
 
-  /** X's producer for a consumer: the latest earlier step receiving X, else any other one, else a leaf. */
-  source(item: string, consumer: QuestStep): TNode {
+  /** X's producer for a consumer, and how many of `n` it is asked: the latest earlier step receiving X, else any other
+   *  one, else a leaf. */
+  source(item: string, consumer: QuestStep, n: number): [t: TNode, n: number, back?: boolean] {
     const makes = (s: QuestStep): boolean => s !== consumer && !!s.receives?.some((r) => lower(r) === lower(item))
     const before = this.steps.filter((s) => makes(s) && s.order < consumer.order)
     const made = before.length ? before[before.length - 1] : undefined
     const back = this.handedBack(item, consumer)
     // handed over after it was last made: it came back from that hand-in
-    const producer = back && (!made || back.order > made.order) ? back : (made ?? this.steps.find(makes))
+    const again = back !== undefined && (!made || back.order > made.order)
+    const producer = again ? back : (made ?? this.steps.find(makes))
     const node = producer && this.nodes.get(producer.id)
-    if (!producer || !node) return this.leaf(item)
+    if (!producer || !node) return [this.leaf(item), n]
     this.parented.add(producer.id)
-    return node
+    return again ? [node, questBackRuns(producer, item, n), true] : [node, n]
   }
 
   /**
-   * An earlier step hands X over after X was last made (or no step makes it): the NPC handed it back (Burning Soul of the Pious
-   * goes to Lord Grimrot, comes back, goes to Luxio). That earlier hand-in is X's producer, so X is
-   * needed once, not once per hand-in.
+   * Every source of X for a consumer, with how many each gives it: two or more steps getting X are side by side, each a
+   * copy or another way to the one copy (questSameItem.ts); one source is `source`'s, as before.
+   */
+  sources(item: string, consumer: QuestStep, n: number): [t: TNode, n: number, back?: boolean][] {
+    // as many hand-ins of X in a row as steps getting it: a copy each
+    const own = questCopyTaken(this.steps, item, consumer, this.drawn)
+    const copy = own && this.nodes.get(own.id)
+    if (own !== undefined && copy !== undefined) {
+      this.parented.add(own.id)
+      return [[copy, n]]
+    }
+    const made = questMadeSince(this.steps, item, consumer, this.drawn)
+    if (made.length < 2) return [this.source(item, consumer, n)]
+    const counts = questSameItemCounts(made, consumer, n)
+    return made.flatMap((p, i): [TNode, number][] => {
+      const node = this.nodes.get(p.id)
+      if (node === undefined) return []
+      this.parented.add(p.id)
+      return [[node, counts[i]]]
+    })
+  }
+
+  /**
+   * An earlier step hands X over after X was last made (or no step makes it), and this one takes the same copy
+   * (questCameBack.ts: Burning Soul of the Pious goes to Lord Grimrot, comes back, goes to Luxio). That earlier hand-in is
+   * X's producer, so X is needed once; any other hand-in of X takes a copy of its own. A hand-in worded as another way
+   * ("Or give the Field Supplies to ...") is an alternative, not a run: it hands nothing back, and takes nothing back from
+   * the hand-in before it.
    */
   handedBack(item: string, consumer: QuestStep): QuestStep | undefined {
+    if (this.options || questWordedOtherWay(consumer.text)) return undefined
     const gave = this.steps.filter(
-      (s) => s.order < consumer.order && this.nodes.get(s.id)?.kind !== 'gate' && this.nodes.has(s.id) && !!s.gives?.some((g) => lower(g.item) === lower(item))
+      (s) =>
+        s.order < consumer.order &&
+        this.nodes.get(s.id)?.kind !== 'gate' &&
+        this.nodes.has(s.id) &&
+        !questWordedOtherWay(s.text) &&
+        !!s.gives?.some((g) => lower(g.item) === lower(item))
     )
-    return gave[gave.length - 1]
+    const last = gave.at(-1)
+    return last !== undefined && questCameBack(last, consumer, item, (name) => this.ctx.items[name]) ? last : undefined
+  }
+
+  /** `node` takes `n` of `item`, from every step of the quest that gets it. */
+  linkItem(s: QuestStep, node: TNode, item: string, n: number): void {
+    for (const [src, m, back] of this.sources(item, s, n)) {
+      if (back === true || node.kids.some((e) => e.t === src && e.back === true)) {
+        questBackEdge(node, src, item, m)
+        continue
+      }
+      // a step yielding two items (a kill dropping both) is one kid, not one per item
+      addEdge(node, src, m, !(src.yields && src.yields.length > 1))
+      noteYieldEdge(node, src, item, m)
+    }
+  }
+
+  /** What the step uses and the player keeps, asked once: a tradeskill kit it combines in, and what the page says to have
+   *  along and no step takes (`QuestStep.carry`). */
+  linkKept(s: QuestStep, node: TNode): void {
+    const along = (s.carry ?? []).map((item) => this.leaf(item))
+    for (const t of along) addEdge(node, t)
+    for (const e of node.kids) if (along.includes(e.t) || (s.kind === 'craft' && e.t.item !== undefined && questOwnKit(e.t.item))) e.once = true
   }
 
   wireKids(s: QuestStep): void {
     const node = this.nodes.get(s.id)
     if (!node || node.kind === 'gate') return
     const given = new Set((s.gives ?? []).map((g) => lower(g.item)))
-    const link = (item: string, n: number): void => {
-      const src = this.source(item, s)
-      // a step yielding two items (a kill dropping both) is one kid, not one per item
-      addEdge(node, src, n, !(src.yields && src.yields.length > 1))
-      noteYieldEdge(node, src, item, n)
-    }
-    for (const g of s.gives ?? []) link(g.item, g.count ?? 1)
-    for (const g of s.needs ?? []) if (!given.has(lower(g.item))) link(g.item, g.count ?? 1)
+    // a hand-in worded as another way ("Or give the Field Supplies to ...") of an item another step hands in is that one
+    // copy's other way: an order, no copy of its own
+    const otherWay = questWordedOtherWay(s.text)
+    const oneCopy = (item: string): boolean =>
+      otherWay && this.steps.some((t) => t !== s && !questWordedOtherWay(t.text) && !!t.gives?.some((g) => lower(g.item) === lower(item)))
+    const link = (item: string, n: number): void => this.linkItem(s, node, item, oneCopy(item) ? 0 : n)
+    for (const g of questMergedGives(s.gives)) link(g.item, g.count ?? 1)
+    // a container lent to this combine is no copy of its own; a step taking one a combine gave back comes after it
+    for (const g of questNewNeeds(this.steps, s, given)) link(g.item, questNeedCount(this.steps, g, s))
+    this.linkKept(s, node)
+    questAfterContainerCombines(this.steps, s, node, this.nodes)
     if (s.coin) addEdge(node, coinNode(s.coin, this.page))
     if (s.gate) addEdge(node, this.gate(s.gate))
   }
-
-  /** The last step yielding a reward, else the last step drawn as something other than a gate. */
-  rootStep(rewards: Set<string>): QuestStep | undefined {
-    // a sub-quest's node is another quest's: never this one's root
-    const drawn = this.steps.filter((s) => this.nodes.has(s.id) && !NO_ROOT.has(this.nodes.get(s.id)?.kind ?? 'gate'))
-    const rewarding = drawn.filter((s) => s.receives?.some((r) => rewards.has(lower(r))))
-    return rewarding.length ? rewarding[rewarding.length - 1] : drawn[drawn.length - 1]
-  }
-
-  /** The root step (the last piece when there are several) and the pieces; all marked parented. */
-  pickRoots(rewards: Set<string>): { pieces: QuestStep[]; rootStep: QuestStep | undefined } {
-    const found = this.pieceSteps(rewards)
+  /** The root step (the last piece when there are several) and the pieces; all marked parented. A step marked `end` (a
+   *  trial's Currently Unknown, questTrials.ts) is no candidate: it becomes the root after them (`questEndAfter`). */
+  pickRoots(rewards: Set<string>): { pieces: QuestStep[]; rootStep: QuestStep | undefined; late: boolean } {
+    const { end, steps } = questEndSplit(this.steps, (s) => this.nodes.has(s.id))
+    const found = questPieceSteps(steps, this.drawn, this.parented, rewards)
     const pieces = found.length > 1 ? found : []
-    const rootStep = pieces.length ? pieces[pieces.length - 1] : this.rootStep(rewards)
+    // a sub-quest's node is another quest's: never this one's root
+    const last = questRootStep(steps.filter((s) => this.nodes.has(s.id) && !NO_ROOT.has(this.nodes.get(s.id)?.kind ?? 'gate')), rewards, (s) => this.afters.has(s.id))
+    const rootStep = pieces.length ? pieces[pieces.length - 1] : last.step
     for (const p of [...pieces, ...(rootStep ? [rootStep] : [])]) this.parented.add(p.id)
-    return { pieces, rootStep }
-  }
-
-  /** Final steps that each yield a different reward and feed no other step (an armour set's pieces). */
-  pieceSteps(rewards: Set<string>): QuestStep[] {
-    const byReward = new Map<string, QuestStep>()
-    for (const s of this.steps) {
-      const n = this.nodes.get(s.id)
-      const r = s.receives?.find((x) => rewards.has(lower(x)))
-      if (!n || n.kind === 'gate' || !r || this.parented.has(s.id)) continue
-      byReward.set(lower(r), s)
-    }
-    return [...byReward.values()].sort((a, b) => a.order - b.order)
+    if (end !== undefined) return questEndAfter(end, pieces.length ? pieces : [rootStep], this.nodes, this.parented)
+    return { pieces, rootStep, late: !pieces.length && last.late }
   }
 
   /** The next step of the same part with a node (a step of the same any-order group is skipped). */
@@ -273,25 +348,43 @@ class StepTree {
         (s.group === undefined || t.group !== s.group) &&
         this.nodes.has(t.id) &&
         this.nodes.get(t.id) !== own &&
+        // a hand-in's follow-up is placed by `placeAfters`, never a loose step's next
+        !this.afters.has(t.id) &&
         test(t)
     )
     return t && this.nodes.get(t.id)
   }
 
-  /** An "Obtain X" line whose X a later step hands over is already wired there: only the rest is forwarded. */
+  /** A step with a node that is no faction gate. */
+  drawn = (s: QuestStep): boolean => this.nodes.has(s.id) && this.nodes.get(s.id)?.kind !== 'gate'
+  /** An "Obtain X" line is forwarded only for what a later step does not already take: handed over (wired there), or
+   *  needed (`questLaterNeed`: obtained, then used, is one X). */
   forwardNeeds(root: TNode): void {
     const given = new Set(this.steps.flatMap((s) => (s.gives ?? []).map((g) => lower(g.item))))
     for (const s of this.steps) {
       if (this.nodes.has(s.id)) continue
       const loose = (s.needs ?? []).filter((g) => !given.has(lower(g.item)) && !this.toSubQuest(g.item, s))
       if (!loose.length) continue
-      const target = this.nextInPart(s, consumes) ?? root
+      const own = this.nextInPart(s, consumes)
+      const target = own ?? root
       for (const g of loose) {
-        const src = this.source(g.item, s)
-        addEdge(target, src, g.count ?? 1)
-        noteYieldEdge(target, src, g.item, g.count ?? 1)
+        const n = Math.max(0, (g.count ?? 1) - questLaterNeed(this.steps, s, g.item, this.drawn) - (own === undefined ? this.listedLater(s, g.item) : 0))
+        if (n === 0) continue
+        const [src, asked] = this.source(g.item, s, n)
+        addEdge(target, src, asked)
+        noteYieldEdge(target, src, g.item, asked)
+        // the page's last line only gets an item ("Melatite x2"): what hangs on it is asked once, not once per copy
+        const last = target.kind === 'item' ? target.kids.find((e) => e.t === src) : undefined
+        if (last !== undefined) last.once = true
       }
     }
+  }
+
+  /** How many of X later lines list for the combine of their own part: a line before them that feeds no step of its part
+   *  gets those same ones ("Collect a total of two Gem of the Void", then "2x Gem of the Void" for the armory box). */
+  listedLater(s: QuestStep, item: string): number {
+    const lists = (t: QuestStep): boolean => t.order > s.order && !this.nodes.has(t.id) && this.nextInPart(t, consumes) !== undefined
+    return this.steps.filter(lists).reduce((sum, t) => sum + (t.needs ?? []).filter((g) => lower(g.item) === lower(item)).reduce((a, g) => a + (g.count ?? 1), 0), 0)
   }
 
   /**
@@ -300,7 +393,8 @@ class StepTree {
    * were drawn as strict chains: The Worldly Path's kill list 7 deep.) An action line (a step with
    * nothing to link, questStepRole.ts) takes its place in page order instead (`actionTargets`), and a
    * loose step right before one feeds it (owner 2026-12-03: The Torrid Corruptor's "Step" boxes all
-   * hung on the final hand-in).
+   * hung on the final hand-in). A step the page words as another way ("OR ...", "Alternate ...") is never the
+   * linked next: Necromancer Epic's optional Symbol of Testing hand-in hung under "OR Kill Kazen Fecae".
    */
   chainLoose(root: TNode): void {
     for (const s of this.steps) {
@@ -308,11 +402,24 @@ class StepTree {
       if (!node || node === root || this.parented.has(s.id)) continue
       this.parented.add(s.id)
       const { placed, loots } = this.pagePlace(s, node, root)
-      const at = placed.length ? placed : [this.nextInPart(s, (t) => linked(s, t)) ?? this.nextInPart(s, consumes) ?? root]
+      // never chained to a step worded as another way ("OR Kill Kazen Fecae"): the two ways are siblings, not a run
+      const linked = (t: QuestStep): boolean => questStepsLinked(s, t) && !questWordedOtherWay(t.text)
+      const at = placed.length ? placed : [this.nextInPart(s, linked) ?? this.nextInPart(s, consumes) ?? root]
       // one kill for the whole run of loots: the loots after the first wait on it with a count of 0 (no "Kill ×2")
-      for (const t of at) addEdge(t, node, loots.indexOf(t) > 0 ? 0 : 1)
+      for (const t of at) this.hangLoose(s, node, t, loots.indexOf(t) > 0)
       this.placedAt.set(node, at)
     }
+  }
+
+  /** A loose step under `t`: it only comes before, so it is asked once however often `t` is repeated. `again`: another loot
+   *  of the one kill, no second kill. */
+  hangLoose(s: QuestStep, node: TNode, t: TNode, again: boolean): void {
+    // an optional line getting what the step takes is another way to it ("Kill a tiger ... for a high quality skin")
+    const same = (e: TNode): boolean => e !== node && e.item !== undefined && e.item.toLowerCase() === node.item?.toLowerCase()
+    const way = (s.optional === true || questWordedOtherWay(s.text)) && t.kids.some((e) => same(e.t))
+    // a line that gets several of what no step names again ("Loot four Yakman Parts"): that many
+    addEdge(t, node, again || way ? 0 : questGotCount(node))
+    for (const e of t.kids) if (e.t === node) e.once = true
   }
 
   /** A loose step's page-order place (an action line's, the action line after it, the loots after a kill); a place
@@ -351,7 +458,7 @@ class StepTree {
    * The Torrid Corruptor, Doldigun Steinwielder in Coldain Ring Quests), the others already waited through page order.
    */
   linkGiveThenKill(): void {
-    const choice = (s: QuestStep): boolean => /^\s*(?:optional\b|or\b)/i.test(s.text)
+    const choice = (s: QuestStep): boolean => isShortcutId(s.id) || /^\s*(?:optional\b|or\b)/i.test(s.text)
     const drawn = this.steps.filter((s) => this.real(s) && !choice(s))
     for (const k of drawn) {
       if (k.kind !== 'kill' || !k.npc) continue
@@ -407,7 +514,7 @@ class StepTree {
    * order). After the part's last real step: beside that step, under what it feeds.
    */
   actionTargets(s: QuestStep, root: TNode): TNode[] {
-    const next = this.nextInPart(s, (t) => linked(s, t)) ?? this.nextInPart(s, (t) => this.real(t))
+    const next = this.nextInPart(s, (t) => questStepsLinked(s, t)) ?? this.nextInPart(s, (t) => this.real(t))
     if (next) return [next]
     const before = this.steps.filter((t) => t.order < s.order && t.part === s.part && this.real(t))
     const prev = before.length ? this.nodes.get(before[before.length - 1].id) : undefined
@@ -422,10 +529,12 @@ class StepTree {
   }
 }
 
-/** `to` waits on `from`, which spawns its NPC: an edge unless a path already leads there; false when that would close a loop. */
+/** `to` waits on `from`, which spawns its NPC: an edge unless a path already leads there; false when that would close a loop.
+ *  The edge is an order, not an input (count 0, as linkGiveThenKill's): Qeynos Badge Quests' Guard Helminth, who hands
+ *  the Seal back and turns into the NPC the next kill needs, read x2 down the whole badge chain. */
 function linkSpawn(from: TNode, to: TNode, npc: string): boolean {
   if (from === to || reaches(from, to)) return false
-  if (!reaches(to, from)) addEdge(to, from)
+  if (!reaches(to, from)) addEdge(to, from, 0, false)
   to.spawnedBy = [...new Set([...(to.spawnedBy ?? []), from])]
   if (!(from.spawns ?? []).includes(npc)) from.spawns = [...(from.spawns ?? []), npc]
   return true
@@ -439,125 +548,44 @@ function dropIfLed(p: TNode, t: TNode): void {
   if (!reaches(p, t)) p.kids.splice(at, 0, edge)
 }
 
-/** `to` is `from` or under it: an edge from `to` down to `from` would close a loop. */
-function reaches(from: TNode, to: TNode): boolean {
-  const seen = new Set<TNode>()
-  const walk = (t: TNode): boolean => {
-    if (t === to) return true
-    if (seen.has(t)) return false
-    seen.add(t)
-    return t.kids.some((e) => walk(e.t))
-  }
-  return walk(from)
-}
-
-/** Every item a tree names (its nodes' items, every item a step yields, and the rewards its quest nodes stand for). */
-function itemsIn(root: TNode): Set<string> {
-  const out = new Set<string>()
-  const seen = new Set<TNode>()
-  const walk = (t: TNode): void => {
-    if (seen.has(t)) return
-    seen.add(t)
-    if (t.item) out.add(lower(t.item))
-    // a kill dropping Miragul's Robe AND Head is the source of both: the Head is no hand-in the tree lacks
-    for (const y of t.yields ?? []) out.add(lower(y))
-    for (const e of t.kids) walk(e.t)
-  }
-  walk(root)
-  return out
-}
-
-/** One quest's own inputs, as the root builders take them. */
-interface QuestIn {
-  q: QuestEntry
-  detail: QuestDetail | undefined
-  ctx: TemplateCtx
-}
-
-/** Hand-ins the page states that no node of the tree names. */
-function missingHandIns(root: TNode, detail: QuestDetail | undefined): QuestItemNeed[] {
-  const have = itemsIn(root)
-  return (detail?.handIns ?? []).filter((g) => !have.has(lower(g.item)))
-}
-
-/** `missing` joins `to` as kids and as what it gives. */
-function addHandIns(to: TNode, missing: readonly QuestItemNeed[], x: QuestIn): void {
-  if (missing.length) to.gives = [...(to.gives ?? []), ...missing]
-  for (const g of missing) addEdge(to, leafNode(g.item, x.q.page, x.ctx), g.count ?? 1)
-}
-
-/**
- * The quest's final hand-in. A root that is not a hand-in yielding a reward is wrapped in the hand-in to
- * the giver; hand-ins the page states (`detail.handIns`) that no step carries join that final hand-in.
- * Found by the review: 53 step quests dropped hand-ins their own page names.
- */
-function finalRoot(root: TNode, x: QuestIn): TNode {
-  const rewards = new Set((x.q.rewards ?? []).map((r) => lower(r.name)))
-  const missing = missingHandIns(root, x.detail)
-  // the last hand-in that yields nothing named IS the final turn-in: it yields the reward
-  if (root.kind === 'hand' && !root.item && rewards.size) root.item = x.q.rewards?.[0]?.name
-  const isFinal = root.kind === 'hand' && rewards.has(lower(root.item ?? ''))
-  if (isFinal || (!rewards.size && !missing.length)) {
-    addHandIns(root, missing, x)
-    return root
-  }
-  const wrap = syntheticRoot(x.q)
-  addEdge(wrap, root)
-  addHandIns(wrap, missing, x)
-  wrap.gives ??= []
-  return wrap
-}
-
-/** One quest's step tree: from its steps when it has any, else the sparse hand-in to the giver. */
+/** One quest's step tree, the quests to do first standing where what they give is used (questPrereqPlace.ts). */
 export function questTemplate(q: QuestEntry, detail: QuestDetail | undefined, ctx: TemplateCtx): TNode {
-  const prose = foldProse([...(detail?.steps ?? [])].sort((a, b) => a.order - b.order))
-  const folded = foldAdvice(prose.steps, prose.notes)
-  if (!folded.steps.length) return sparseTemplate(q, detail, ctx)
-  const tree = new StepTree(q.page, folded.steps, ctx, folded.notes)
-  tree.makeNodes()
-  for (const s of folded.steps) tree.wireKids(s)
-  const { pieces, rootStep } = tree.pickRoots(new Set((q.rewards ?? []).map((r) => lower(r.name))))
-  const multi = pieces.length > 1
-  const first = (rootStep && tree.nodes.get(rootStep.id)) ?? syntheticRoot(q)
-  tree.forwardNeeds(first)
-  tree.chainLoose(first)
-  tree.orderSubQuests(first)
-  tree.linkSpawns()
-  tree.linkGiveThenKill()
-  const x: QuestIn = { q, detail, ctx }
-  const root = multi ? first : finalRoot(first, x)
-  addQuestExtras(root, q, detail, ctx)
-  // Keyed by page only now the tree is wired (edges hold the node itself, not its key).
-  markRoot(root, q)
-  if (multi) markPieces(root, pieces.slice(0, -1).flatMap((p) => tree.nodes.get(p.id) ?? []), x)
+  const root = stepTemplate(q, detail, ctx)
+  placePrereqs(root, q, detail, ctx)
   // a step yielding several items: one node per item, or one for all with the switch on (owner 2026-12-06)
   splitYields(root, ctx.combine === true)
   return root
 }
 
-/**
- * A page with several pieces (an armour set): each final step that yields a DIFFERENT reward and feeds no
- * other step is a root of its own, named by its own piece; the quest is done when every root is.
- */
-function markPieces(root: TNode, others: TNode[], x: QuestIn): void {
-  root.rewards = root.item ? [root.item] : root.rewards
-  root.alsoRoots = others.map((t) => {
-    addQuestExtras(t, x.q, x.detail, x.ctx)
-    t.key = rootKey(x.q.page) + '#' + lower(t.item ?? t.stepId ?? '')
-    t.rewards = t.item ? [t.item] : undefined
-    return t
-  })
+/** The tree from the quest's steps when it has any, else the sparse hand-in to the giver. */
+function stepTemplate(q: QuestEntry, detail: QuestDetail | undefined, ctx: TemplateCtx): TNode {
+  const prose = foldProse([...(detail?.steps ?? [])].sort((a, b) => a.order - b.order))
+  const folded = foldAdvice(prose.steps, prose.notes)
+  if (!folded.steps.length) return sparseTemplate(q, detail, ctx)
+  // the two combines that swap the reward back and forth are a note, not steps (questSwap.ts, owner 2026-12-10)
+  const swapped = questSwapSteps(questWithShortcuts(questGetsItself(folded.steps)))
+  // a hand-in's follow-up talk is a step of its own right after it (questSayChain.ts, owner 2026-12-08)
+  const sayLines = detail?.sayLines ?? []
+  const withAfters = questStepsWithAfterGives(swapped.steps, sayLines)
+  const tree = new StepTree(q.page, withAfters.steps, ctx, folded.notes)
+  tree.sayLines = sayLines
+  tree.options = detail?.options === true
+  tree.afters = withAfters.after
+  tree.makeNodes()
+  questMarkSwap(tree.nodes, swapped.swap)
+  for (const s of withAfters.steps) tree.wireKids(s)
+  const { pieces, rootStep, late } = tree.pickRoots(new Set((q.rewards ?? []).map((r) => lower(r.name))))
+  const multi = pieces.length > 1
+  const first = (rootStep && tree.nodes.get(rootStep.id)) ?? syntheticRoot(q)
+  tree.forwardNeeds(first)
+  questLinkOneOf(withAfters.steps, tree.nodes, tree.parented)
+  tree.chainLoose(first)
+  tree.orderSubQuests(first)
+  tree.linkSpawns()
+  tree.linkGiveThenKill()
+  questLendMarks(tree) // a needs-only line's note and danger on its item's node
+  questPlaceAfters(tree.afters, tree.nodes, first, { parentsOf: (t) => tree.parentsOf(t, first), stepOf: (t) => withAfters.steps.find((s) => s.id === t.stepId) })
+  questAddObserved(tree.nodes.values(), detail) // the owner's log notes on their steps
+  return questTreeEnd(first, multi ? pieces.slice(0, -1).flatMap((p) => tree.nodes.get(p.id) ?? []) : undefined, { q, detail, ctx, late, endStep: rootStep })
 }
 
-/** Steps that draw no node at all (needs only): the final hand-in to the giver stands in as the root. */
-function syntheticRoot(q: QuestEntry): TNode {
-  const reward = q.rewards?.[0]?.name
-  return {
-    kind: 'hand',
-    key: rootKey(q.page),
-    page: q.page,
-    item: reward,
-    npc: giverName(q.giver),
-    kids: []
-  }
-}

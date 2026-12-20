@@ -9,15 +9,16 @@
 // window, the Lore tab) shows whether it is filled and clears on its own. Mobs and Images: the
 // picture is saved under the wiki's file name, with the wiki's upload form one click away.
 
-import { type JSX, useCallback, useEffect, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { Box, Button, ButtonBase, Chip, Stack, TextField, Typography } from '@mui/material'
 import { formatCoin, type GapRow } from '@shared/gaps'
 import type { ItemShotReply } from '@shared/itemWindow'
-import { cleared, hasWindowPart, isItemShotRow, keptAfter, otherItemNote, PART_WORDS, shotKind, shotProblem, unplaced, type ShotKind } from '@shared/itemShotKeep'
-import type { ItemPageShot } from '@shared/wikiPage'
+import { cleared, droppedTier, hasWindowPart, isItemShotRow, keptAfter, otherItemNote, PART_WORDS, shotKind, shotProblem, unplaced, type ShotKind } from '@shared/itemShotKeep'
+import { NO_VALUE, type ItemPageShot } from '@shared/wikiPage'
 import { partPicture } from '@shared/mobPicture'
 import { itemRowNamesNow, itemShotNow, keepPartPicture, setCapturedRead, setItemShot, useCapturedRead, useItemShots, type StoredShot } from './itemShotsStore'
-import { CheckChips, KeptPicture, Line, PasteZone, WrongItem } from './PasteZone'
+import { KeptPicture, Line, PasteZone, WrongItem } from './PasteZone'
+import ShotNotes from './ShotNotes'
 import { useKeptPictureRead } from './keptPictureRead'
 import SpellShot from './SpellShot'
 import MobPicture from './MobPicture'
@@ -49,6 +50,18 @@ const keep = (name: string, shot: ItemPageShot | null): void => setItemShot(name
  * Which parts are filled, beside the paste box so they are always in view (owner, 2026-10-21): the
  * item window and its Lore tab, each with its own clear while it has something to clear.
  */
+/** The windows kept for the item, one chip per tier, each removable (their +0 stats are worked together: itemTiers.ts). */
+function TierChips({ name, kept }: { name: string; kept: StoredShot }): JSX.Element | null {
+  if (!(kept.tiers ?? []).some((w) => w.tier > 0)) return null
+  return (
+    <>
+      {(kept.tiers ?? []).map((w) => (
+        <Chip key={w.tier} size="small" variant="outlined" color="success" label={`+${String(w.tier)} ✓`} onDelete={() => keep(name, droppedTier(kept, w.tier))} title={`Remove the +${String(w.tier)} window`} data-testid={`gaps-shot-tier-chip-${String(w.tier)}`} />
+      ))}
+    </>
+  )
+}
+
 function Parts({ name, kept }: { name: string; kept: StoredShot | undefined }): JSX.Element {
   const windowIn = hasWindowPart(kept)
   const loreIn = kept?.lore !== undefined
@@ -59,6 +72,7 @@ function Parts({ name, kept }: { name: string; kept: StoredShot | undefined }): 
       ) : (
         <Chip size="small" variant="outlined" label="Item window: not pasted" />
       )}
+      {windowIn && kept !== undefined && <TierChips name={name} kept={kept} />}
       {loreIn && kept !== undefined ? (
         <Chip size="small" color="success" label="Lore ✓" onDelete={() => keep(name, cleared(kept, 'lore'))} title="Clear lore data" data-testid="gaps-shot-clear-lore" />
       ) : (
@@ -69,14 +83,16 @@ function Parts({ name, kept }: { name: string; kept: StoredShot | undefined }): 
   )
 }
 
-/** The icon choices, best first: five, and five more a click on "Show more" (owner, 2026-10-21). */
-function IconPicker({ name, kept, matches }: { name: string; kept: StoredShot; matches: readonly number[] }): JSX.Element | null {
+/**
+ * The icon choices, best first: five, and five more a click on "Show more" (owner, 2026-10-21); then
+ * `search`, the box that matches a cropped icon alone (owner, 2026-12-10).
+ */
+function IconPicker({ name, kept, matches, search }: { name: string; kept: StoredShot; matches: readonly number[]; search: ReactNode }): JSX.Element {
   const [shown, setShown] = useState(5)
   const ids = matches.length > 0 ? matches : (kept.iconChoices ?? (kept.iconId === undefined ? [] : [kept.iconId]))
-  if (ids.length === 0) return null
   return (
     <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
-      <Line>Icon (lucy_img_ID), best match first; click to choose:</Line>
+      <Line>{ids.length === 0 ? 'Icon (lucy_img_ID):' : 'Icon (lucy_img_ID), best match first; click to choose:'}</Line>
       {ids.slice(0, shown).map((id) => (
         <IconChoice key={id} id={id} picked={kept.iconId === id} onPick={() => keep(name, { ...kept, iconId: id })} />
       ))}
@@ -85,6 +101,7 @@ function IconPicker({ name, kept, matches }: { name: string; kept: StoredShot; m
           Show more
         </Button>
       )}
+      {search}
     </Stack>
   )
 }
@@ -93,53 +110,20 @@ function IconPicker({ name, kept, matches }: { name: string; kept: StoredShot; m
 function KeptFacts({ kept }: { kept: StoredShot }): JSX.Element {
   return (
     <>
-      {kept.valueCopper !== undefined && <Line>Value (merchant_value): {formatCoin(kept.valueCopper)}</Line>}
+      {kept.valueCopper !== undefined && <Line>Value (merchant_value): {kept.valueCopper > 0 ? formatCoin(kept.valueCopper) : NO_VALUE}</Line>}
       {kept.focusEffect !== undefined && <Line>Focus effect: {kept.focusEffect}</Line>}
       {kept.lore !== undefined && <Line>Lore: {kept.lore}</Line>}
     </>
   )
 }
 
-/**
- * The +0 button's words: worked back exactly, or how many numbers it leaves `?` for the player (owner,
- * 2026-10-25: the upgrade rules in reverse, shared/itemDelevel.ts).
- */
-function baseLabel(block: string): string {
-  const left = (block.match(/:\s*\?/g) ?? []).length
-  return left === 0 ? 'Use the +0 stats (worked back exactly)' : `Use the +0 stats (${String(left)} left as ? for you)`
-}
-
-/**
- * A +N window: the page keeps its skeleton until the player takes the box to +0 (owner, 2026-10-21,
- * D3): the upgrade rule's guess when it inverts exactly, or the box as the player corrected it.
- */
-function TierChoice({ name, kept }: { name: string; kept: StoredShot }): JSX.Element | null {
-  const { tier, baseStatsblock } = kept
-  if (tier === undefined || tier === 0) return null
-  const atBase = (statsblock: string | undefined): void => keep(name, { ...kept, statsblock, tier: undefined, baseStatsblock: undefined })
-  return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap data-testid="gaps-shot-tier">
-      <Line warn>+{tier}: Copy wiki page leaves the stats out until they are the +0 item's.</Line>
-      {baseStatsblock !== undefined && (
-        <Button size="small" onClick={() => atBase(baseStatsblock)} data-testid="gaps-shot-estimate">
-          {baseLabel(baseStatsblock)}
-        </Button>
-      )}
-      <Button size="small" onClick={() => atBase(kept.statsblock)}>
-        The box is +0 now
-      </Button>
-    </Stack>
-  )
-}
-
-/** The kept reading: icon, Value, focus, lore, the editable statsblock. */
-function KeptShot({ name, kept, reply }: { name: string; kept: StoredShot; reply: ItemShotReply | null }): JSX.Element {
+/** The kept reading: icon, Value, focus, lore, the editable statsblock (a +N window's line and buttons are ShotNotes.tsx). */
+function KeptShot({ name, kept, reply, search }: { name: string; kept: StoredShot; reply: ItemShotReply | null; search: ReactNode }): JSX.Element {
   const unread = reply === null ? [] : unplaced(reply)
   return (
     <>
-      <IconPicker key={reply?.ms ?? 0} name={name} kept={kept} matches={reply?.icons.map((h) => h.id) ?? []} />
+      <IconPicker key={reply?.ms ?? 0} name={name} kept={kept} matches={reply?.icons.map((h) => h.id) ?? []} search={search} />
       <KeptFacts kept={kept} />
-      <TierChoice name={name} kept={kept} />
       {kept.statsblock !== undefined && (
         <TextField
           label="statsblock (check it against the window; Copy wiki page uses this)"
@@ -157,10 +141,15 @@ function KeptShot({ name, kept, reply }: { name: string; kept: StoredShot; reply
   )
 }
 
-/** The live reading's checks, else the kept window's: they stay until a new window replaces them (owner, 2026-10-24). */
+/**
+ * The live reading's checks, else the kept window's: they stay until a new window replaces them (owner,
+ * 2026-10-24). An icon alone is no new window, so the kept window's stay beside its note.
+ */
 function checksOf(shown: ItemShotReply | null, kept: ItemPageShot | undefined): readonly string[] {
   if (shown === null) return kept?.checks ?? []
-  return [...(shown.read.checks ?? []), ...(shown.iconNote === undefined ? [] : [shown.iconNote])]
+  const note = shown.iconNote === undefined ? [] : [shown.iconNote]
+  // No text read: the icon alone (a small paste, or "Search by icon image").
+  return shown.lines.length === 0 ? [...(kept?.checks ?? []), ...note] : [...(shown.read.checks ?? []), ...note]
 }
 
 interface Pending {
@@ -203,7 +192,7 @@ function ItemShot({ row }: { row: GapRow }): JSX.Element {
   const apply = useCallback(
     (p: Pending) => {
       keep(row.name, keptAfter(itemShotNow(row.name), p.reply, p.kind))
-      void keepPartPicture(partPicture(p.kind), row.name, p.png).then((path) => path !== null && setPicture(path))
+      void keepPartPicture(partPicture(p.kind), row.name, p.png, p.reply.read.tier).then((path) => path !== null && setPicture(path))
     },
     [row.name]
   )
@@ -233,6 +222,30 @@ function ItemShot({ row }: { row: GapRow }): JSX.Element {
     },
     [row.name, apply]
   )
+  const [iconBusy, setIconBusy] = useState(false)
+  // A cropped icon matched alone (owner, 2026-12-10: "search by the image alone to override the
+  // suggestions"): its matches replace the icon choices; the statsblock and every other field stay.
+  const readIcon = useCallback(
+    (png: Uint8Array) => {
+      setIconBusy(true)
+      window.eq
+        .shotReadItem(png, 'icon')
+        .then((r) => {
+          if (r.error !== undefined || r.icons.length === 0) {
+            setFailed(r.error ?? r.iconNote ?? 'No game icon was found in this picture.')
+            return
+          }
+          setFailed(null)
+          setPending(null)
+          setReply(r)
+          keep(row.name, keptAfter(itemShotNow(row.name), r, 'icon'))
+        })
+        .catch((e: unknown) => setFailed(`The reader did not answer (${e instanceof Error ? e.message : String(e)}). Try the paste again.`))
+        .finally(() => setIconBusy(false))
+    },
+    [row.name]
+  )
+  const iconSearch = <PasteZone label="Search by icon image" busy={iconBusy} onPicture={readIcon} own compact testId="gaps-shot-icon-zone" />
   // A capture from the game lands here, not on the capture bar: its checks, or its question when it
   // is a near match. A newer capture replaces what a paste showed.
   const captured = useCaptured(row.name, () => {
@@ -269,8 +282,8 @@ function ItemShot({ row }: { row: GapRow }): JSX.Element {
       )}
       {kept !== undefined && <Parts name={row.name} kept={kept} />}
       <KeptPicture path={picture} />
-      <CheckChips checks={checks} />
-      {kept !== undefined && <KeptShot name={row.name} kept={kept} reply={ask === null ? shown : null} />}
+      <ShotNotes name={row.name} kept={kept} checks={checks} />
+      {kept !== undefined && <KeptShot name={row.name} kept={kept} reply={ask === null ? shown : null} search={iconSearch} />}
     </Stack>
   )
 }

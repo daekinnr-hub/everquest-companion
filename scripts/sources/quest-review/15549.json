@@ -3,59 +3,6 @@
   "models": [
     "haiku"
   ],
-  "note": "The line 'Your Location is 281.38, -631.25, 2.14' is not labelled as Daenor's position; it is read as his because it sits under the Daenor line. The reward note lists Spell: Gate and Spell: Lesser Shielding, but the walkthrough says only a low-level spell.",
-  "override": {
-    "steps": [
-      {
-        "id": "bc80493d",
-        "kind": "talk",
-        "npc": "Daenor Casthopur",
-        "order": 0,
-        "part": "Walkthrough",
-        "receives": [
-          "Note to Neclo"
-        ],
-        "say": "Who is Neclo?",
-        "text": "Ask Daenor Casthopur who Neclo is to receive the Note to Neclo",
-        "zone": "Qeynos"
-      },
-      {
-        "factions": [
-          {
-            "amount": 5,
-            "faction": "Order of Three",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Bloodsabers",
-            "up": false
-          },
-          {
-            "amount": 5,
-            "faction": "Guards of Qeynos",
-            "up": true
-          },
-          {
-            "amount": -1,
-            "faction": "Opal Dark Briar",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "Note to Neclo"
-          }
-        ],
-        "id": "060aa27b",
-        "kind": "give",
-        "npc": "Neclo Rheslar",
-        "order": 1,
-        "text": "Give Note to Neclo to Neclo Rheslar",
-        "zone": "Qeynos Hills"
-      }
-    ]
-  },
   "page": "Note to Neclo Quest",
   "pageRev": 164470,
   "pageid": 15549,
@@ -126,14 +73,7 @@
     ],
     "wikiFix": "Add a Checklist section: '* Ask Daenor Casthopur who Neclo is to receive the Note to Neclo' and '* Give the Note to Neclo to Neclo Rheslar (1028, -843, 35)'."
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "d9f64152a6c2",
-  "validation": {
-    "ok": true,
-    "unmatched": [],
-    "unresolved": []
-  },
-  "verdict": "override",
-  "wikiFix": "Add a Checklist section: '* Ask Daenor Casthopur who Neclo is to receive the Note to Neclo' and '* Give the Note to Neclo to Neclo Rheslar (1028, -843, 35)'."
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "327b3fa37533",
+  "verdict": "agrees"
 }

@@ -32,14 +32,20 @@ nowhere, and closes with any wiki-derived file it left stale and the command tha
 | `posky.json` | always | `scrape-posky.ts` through the render cache: one revid request per 50 pages, only moved pages rendered again; `--refresh` (all ~209) when the template feed (ns10) shows a change |
 | `spell-overlay.json` | spells changed | `gen-engine-spell-overlay.mts` |
 | `resources/wiki-images` | always; a File: page changed | the bundled copy is dropped, then `fetch-wiki-images.mts` fetches what is missing |
-| `dataWeight.generated.json` | always | `gen-data-weight.mts` |
+| `dataWeight.generated.json` | always | `gen-data-weight.mts`; under `wiki-delta.sh` once, last (after the quest pack and the second pack import) |
 | `dropGroups.json` (Gaps) | a mob page or a cached group page changed | `scrape-drop-groups.ts --fresh <changed titles>`: only a page its cache lacks or the feed names |
 | `bosses.json` | always | `scrape-bosses.ts`: every portrait it has is kept; only a target with none is looked up, through the render cache; a changed boss page is also named |
 | `cache/files/files.json`, `mobs.json` `noImage` | always | `scrape-wiki-files.ts --fresh <changed File: titles>` (50 a request), else `--offline`; re-marks every mob whose page names no image or one the wiki lacks |
 | `cache/pages/`, `src/main/data/wikiPages.json` | always | every read page no DB takes is kept raw; the index is rebuilt from the caches, zero requests (next section) |
-| `questDetails.json`, `questItems.json`, `questNpcs.json` (Quests tab), `questReads.json` (engine input), `cache/quest-pack/item-where.json` | always | `build-quest-pack.mts`, zero requests ("The quest pack" below); `wiki-delta.sh` runs it once more after the second pack import |
+| `questDetails.json`, `questItems.json`, `questNpcs.json` (Quests tab), `questReads.json` (engine input), `cache/quest-pack/item-where.json` | always | `build-quest-pack.mts`, zero requests ("The quest pack" below); under `wiki-delta.sh` built once, after the second pack import (the delta's `--quest-pack-after` leaves it out of the follow-ups; until 2026-12-15 it was built in both places, ~13-19 s each) |
+| `src/shared/zoneKeys.json` (zones that need a key: the key, its quests or merchant, and the items its key quests link as its `pieces`) | always | `gen-zone-keys.mts` over the item cache (`--item-cache=<dir>` from a worktree), zero requests; run by `wiki-delta.sh` after the quest pack |
+| `src/shared/zoneRecommended.json` (the wiki's recommended hunting level range and per-level legend marks per zone, from `Recommended Levels and ZEM List`; the ZEM number each zone page states) | always | `gen-zone-recommended.mts` over the committed page cache (the list page, pageid 4) and the item cache's zone pages (`--item-cache=<dir>` from a worktree), zero requests; run by `wiki-delta.sh` after the zone keys. Without the item cache the committed ZEM rows are kept. `tests/zoneRecommended.test.mts` goes red while the committed levels are behind the cached page |
+| `src/shared/zoneLevelTable.json` (Maps > Where to level, baked: each zone's range, ZEM with its source, a dot per level step, the mob band without townsfolk, raid targets and odd levels, the raid version's bosses) | always | `gen-zone-level-table.mts` over `zoneRecommended.json`, `zemMeasured.json` and `mobs.json`, zero requests; run by `wiki-delta.sh` after the recommended levels (owner, 2026-12-09: computed at dev time, hard coded every release). `tests/zoneLevelTable.test.mts` goes red while the committed table is behind a rebuild |
 
-A script missing from the checkout it runs in is named stale.
+A script missing from the checkout it runs in is named stale. The offline generators (mob factions and races,
+`scrape-wiki-files --offline`, the spell overlay, the quest pack, the byte ledger, and in `wiki-delta.sh` the pack
+import and the zone and numeral tables) run through a content stamp and are skipped while every file they read and
+wrote holds the bytes their last run left (WORKFLOW.md, "Generator stamps"); the ones that read the wiki always run.
 
 ## Every page, whatever its template (since 2026-10-29)
 
@@ -62,14 +68,6 @@ Owner, 2026-10-29: "we should scrape EVERY page, regardless of the 'template' it
   written only when it changed; it needs the item cache (junction), else it is left and named.
   No record is parsed from free text. The app reads only its `Zones` titles (since 2026-11-29: the
   loot reports' `zoneTitle`, `dropObs/titles.ts`), so a refresh that drops a zone page drops that title.
-- Measured offline (2026-10-29; the 2026-10-28 pack's `wikiEntities.titles` and the main clone's
-  caches): the pack lists 26,607 ns0 titles, 4,148 of them our cached redirects, so ~22.5k
-  articles. We hold the text of 23,400 pages (item cache 19,158 incl. indirect embedders, mob
-  cache 2,500, spells 1,214, quests 295, drop groups 199, classes 6, rendered only 28; 1,527 of them
-  are not in the pack's list). Never read: ~745 (a few are pack zones, items, NPCs; most are guides,
-  factions, lists). Cost of the first `--all-pages`: ~45 listing requests (~22.5k / 500) plus ~15
-  content requests (~745 / 50) on top of the normal delta, about a minute at 1 a second. The index
-  from today's caches alone is 488 pages (~31 KB); after the run ~1.2k.
 
 ## The wiki's GitHub data pack, before a delta (since 2026-10-23)
 
@@ -98,20 +96,16 @@ no spells, no wikitext). Third-party data: read as data, nothing from that repo 
 - The compare and the delta always run together, before every release and whenever the owner asks
   (owner, 2026-10-25: "wiki github pack from eoz and delta scrape should always run before a
   release"; "should run when i ask"): compare, delta, compare again (nothing behind). No pack age
-  stands in for the delta; the 2026-10-23 five-hour rule is withdrawn. The second compare is
+  stands in for the delta. The second compare is
   `npx tsx scripts/eoz-compare.mts --release`: it exits 1 while any item or mob page is behind.
-- The pack IS imported, under rules (owner, 2026-11-28, replacing "never import the pack's fields"):
-  "pull in all data, it's the official wiki tool and cache, but the thing to be careful on. It has a
-  date it was created and stored. We need to make sure we don't REVERT changes to that EOZ cache, if
-  we do a delta scrape, the delta scrape should be applied AFTER the eye of zom stuff in case he
-  doesn't have those changes yet right? And yes, if we can parse the data better our rules win. Just
-  be careful we don't get WORSE data. So do some analysis on page update date vs his cached data in
-  the tool before we go 100% with it." The analysis: `../audits/2026-11-28-eoz-pack-import.md`.
+- The pack IS imported, under rules (owner, 2026-11-28: "pull in all data, it's the official wiki
+  tool and cache", the delta applied AFTER it, "if we can parse the data better our rules win. Just
+  be careful we don't get WORSE data"; full words: [history](../history/DATA_REFRESH.md#the-wikis-github-data-pack-before-a-delta-the-import-ruling-2026-11-28)).
+  The analysis: `../audits/2026-11-28-eoz-pack-import.md`.
   Code: `scripts/eoz-import.mts` (I/O), `scripts/sources/eozImport.ts` (the rules).
   - Revisions: a pack value is taken for a page only when the pack's `revisionId` is at least the
     revision our caches record (item, mob and page indexes). A listed page with no recorded revision
-    holds the pack's (measured: none of 19,198 had a pack revision above the lowest one the indexes
-    hold). A page a delta added to `batch-delta.json` before 2026-11-28 has none recorded
+    holds the pack's. A page a delta added to `batch-delta.json` before 2026-11-28 has none recorded
     (`deltaSkip.listedPages` records them from now on): taken only when our data is stamped before
     the pack. A raid row a zone page lists is checked against that zone page's revision.
   - Precedence: every field both sides state stays ours (level, zone, name, race, loc, era, classes,
@@ -128,6 +122,10 @@ no spells, no wikitext). Third-party data: read as data, nothing from that repo 
     pack's own revision keeps them. Each run prints "New or changed pack fields" (`class +N ~N -N`
     per field, loot sets, pages skipped as newer than the pack); the data commit carries the first
     run's lines.
+  - Still stated (2026-12-14): an NPC page the delta read at a newer revision than the pack's keeps
+    the pack fields its newer cached text still states (its own `|class`, a category zone it still
+    carries, a raid zone while it is still in Raid Encounters and the zone is still its `|zone`);
+    the import prints "of them, N keep the pack fields their newer text still states".
   - `npx tsx scripts/eoz-import.mts [--dry-run] [--data-weight]` in a tree with the item and mob
     caches (it refuses without them). Offline: the pack eoz-compare cached, no GitHub, no wiki.
     `--data-weight` re-measures the ledger when it wrote (the delta's own re-measure ran before).
@@ -140,10 +138,6 @@ no spells, no wikitext). Third-party data: read as data, nothing from that repo 
 - The delta skips a changed page whose newest revision we hold: the feed carries each edit's `sha1`
   and revid (same requests); a page is not read when its recorded revid equals the feed's, or the hex
   sha1 of our cached text equals the feed's sha1. Never a moved or logged title.
-- First run (2026-10-23, pack 00:25Z, our data 11:30Z): nothing behind; items 31 listed-not-kept,
-  353 ours-only, 30 field disagreements (`FINGERS` for `FINGER`, `Type: Shield` in our slot, wiki
-  typos `SECONDAY`, `RND`); mobs 44 ours-only, 539 disagreements, mostly our raw zone prose
-  (`East Cabilis, also in Chardok?`) and placement (`Erudin Palace` against `Erudin`).
 
 ## Delta procedure
 
@@ -152,13 +146,20 @@ from the main clone (the `wiki-delta` skill is its checklist): compare, dry run,
 caches junctioned in, the pack import, the delta with `--titles-from-compare`, the pack import
 again, data-diff and validate-data, the data
 commit with the counts, `--release` compare, `known-reds.sh` on the branch, merge from the main
-tree, clean-up (`--dry-run`, `--no-merge`, `--push`, `--all-pages`, `--extra=`). The steps stay
-here for when it stops (new reds, a stale file) and for what each one is for.
+tree, clean-up (`--dry-run`, `--no-dry-run`, `--no-merge`, `--push`, `--all-pages`, `--extra=`). The
+steps stay here for when it stops (new reds, a stale file) and for what each one is for.
+When it stops before the merge with a data commit (moved quest overrides, or `--no-merge`), it starts
+the data's full gate itself since 2026-12-15 (`delta-gate.sh <data commit>`, in the background from
+the main clone; its log is named next to the run's, `wiki-delta-<date>-<pid>-gate-<commit>.log`, and
+ends `delta-gate: release-gate exit <N>`), and when overrides moved it runs the quest review's first
+stage on the branch (`quest-review.sh prepare --recheck`, offline), so the review starts at its
+readers. `--no-dry-run` skips step 1 for an unattended run (a release): the real delta reads the same
+change feed and prints the same page count, so the preview only read the feed twice.
 
 The script is `scripts/scrape-delta.mts`. It reads MediaWiki
 `list=recentchanges` (articles, then File:) once from the oldest stamp and fetches only changed
 pages at 1 request per second, through the creator's own parsers (output byte-compatible with the
-full scrapers). A 3-week window was ~1,200 pages in ~25 batched requests.
+full scrapers).
 
 1. `npx tsx scripts/scrape-delta.mts --dry-run` from the main clone to see volume. It reads the
    wiki, so it is part of the owner's run, never a development check (WORKFLOW.md).
@@ -171,12 +172,13 @@ full scrapers). A 3-week window was ~1,200 pages in ~25 batched requests.
 3. `npx tsx scripts/eoz-import.mts` there (the pack's fields, previous section), then
    `npx tsx scripts/scrape-delta.mts --titles-from-compare` (`--spell-titles` the first
    time), then `npx tsx scripts/eoz-import.mts --data-weight` again. It folds, writes the caches back, runs the follow-ups above and re-measures the byte
-   ledger. `--titles-from-compare` reads the newest compare report's `toRead` titles by title, with
+   ledger. (`wiki-delta.sh` passes `--quest-pack-after`, imports without `--data-weight`, and builds the quest pack
+   and the ledger once at the end.) `--titles-from-compare` reads the newest compare report's `toRead` titles by title, with
    the feed's own title reads (50 a request, usually no extra request), and folds them like an edit;
    `=<report.json>` names a report, `--extra=<Title|Title>` names pages by hand. It closes with one
    line per such title: folded, no item or mob template (kept as a page; fix it on the wiki if it
-   is one), or no such page. The first run after 2026-10-29 also passes `--all-pages` (previous
-   section); `--dry-run --all-pages` lists nothing and states the cost.
+   is one), or no such page. `--all-pages` is in the previous section; `--dry-run --all-pages`
+   lists nothing and states the cost.
 4. `npx tsx scripts/data-diff.mts` and `npx tsx scripts/validate-data.mts`; cite the diff in the
    commits.
 5. Commit every changed file on that work branch: the data files and their committed caches
@@ -197,29 +199,32 @@ full scrapers). A 3-week window was ~1,200 pages in ~25 batched requests.
   redirect cache and `items.json` records, so the gap stays only in quests.json's `requiredItems`.
 - New quest pages (since 2026-10-23, `deltaQuests.ts` `namesQuestCategory`): a read page on no list
   whose own text links a category the full scrape walks (ends in Quest(s), not Quest Items) joins
-  `quest-pages.json` and quests.json; unknown pages are read in the quest window too. Before it, the
-  delta never added a quest page, so the Lake Nerius quests (written after the 2026-10-18 scrape)
-  were missing. 929 of 931 cached quest pages carry such a link; the 2 that do not are a
+  `quest-pages.json` and quests.json; unknown pages are read in the quest window too. 929 of 931 cached quest pages carry such a link; the 2 that do not are a
   `{{Simple Quest` page and a list page.
 - mobs.json `factionAmounts` (2026-10-20) comes from the parser the delta folds
-  with; the first delta after it kept it 1:1 with `factions` on every record.
+  with.
 - The delta follows moves (reads by pageid), removes a page that was deleted, became a redirect or
   is no longer an item or mob, re-reads restores, and re-decides every key a change touches. A page
   that came back unreadable holds `scrapedAt` back and is named.
 - Mob redirects after a full `scrape:mobs` (which writes records without them):
   `npx tsx scripts/scrape-mob-redirects.ts` (2026-10-18: 4,482 redirects in 19 requests, 516 on
   463 mobs). Since 2026-10-19 the list is cached at `cache/redirects/redirects.json` and
-  `--offline` re-applies it at zero requests; the delta keeps it current. First real run
-  2026-10-21 (owner, "yes P3a"): 19 requests, 4,485 redirects, 517 on 464 mob pages, committed on
-  the full list matched the delta-kept otherNames byte for byte. mobs.json now
+  `--offline` re-applies it at zero requests; the delta keeps it current. mobs.json now
   re-derives fully offline.
 - A new field from an existing parser (2026-10-19, `commonDrops`): re-parse the cached pages with
   the fixed parser and take the field into a record only where the re-parse reproduces the record's
   other parser fields exactly; a full `scrape:mobs` would drop `otherNames` until the redirect
-  cache exists. Done again 2026-11-09 for `relatedQuests` (the page's `related_quests` links): all
-  8,098 records reproduced exactly, 2,372 gained the field, appended last in the record; the delta
-  folds it from the parser like every other field. And 2026-11-10 for `sells` (a merchant page's
-  `{{:Item}}` titles under `|items_sold`): all 8,098 reproduced, 1,009 merchant records gained it.
+  cache exists. The field is appended after the record's last parser field; from then on the delta
+  folds it from the parser like every other field (the runs so far: [history](../history/DATA_REFRESH.md#delta-procedure-new-fields-and-parser-fixes-re-derived-2026-11-09-to-2026-12-07)).
+  For items.json it is one command since 2026-12-15 (zero requests):
+  `npx tsx scripts/community/items-new-field.mts --fields <a,b> --cache <main clone>/scripts/sources/cache/items`
+  (`--dry-run` counts only). It prints the pages matched, the records given the field, and the pages
+  that state it whose record the cache no longer reproduces (left for the next delta). First run:
+  `replaces` / `replacedBy` (37 records, 0 left), then `npm run gen:data-weight` and `scripts/data-diff.mts`.
+  It serves a parser fix too (`soldBy`, 2026-12-16, 18 records): a field a record holds keeps its place, so compare
+  items.json before and after record by record, then `build:quest-pack -- --item-cache=<main clone>/scripts/sources/cache/items`.
+  mobs.json `commonRarity` (2026-12-15) was taken the same way by hand: `parseCommonLoot` over the cached mob pages,
+  only where it reproduced `commonDrops` (220 pages, 152 given, 68 state no rarity, 0 left).
 - A parser fix to an existing item field (2026-12-04, `|playercrafted`, BRANCH_NOTES "The item parser
   reads the recipes it dropped"): put the trunk's parser beside the new one for the run only (`git
   show origin/main_community:src/main/itemLookupParse.ts > src/main/__oldItemLookupParse.ts`, so its
@@ -228,6 +233,68 @@ full scrapers). A 3-week window was ~1,200 pages in ~25 batched requests.
   appear), and replace a record's moved fields only where the OLD parse reproduces the stored ones.
   Then `npm run build:quest-pack` (items.json is its input) and `npm run gen:data-weight`, and cite
   `data-diff.mts` in the data commit.
+
+## One release-prep branch (since 2026-12-15)
+
+Before a release the delta, its quest review, the guides pull and the developer's route all ride the
+delta's branch and are gated ONCE, on its tip, so the merge itself carries the gate (why: each on its
+own branch, then the trunk in full again, gated the same work twice; see
+[history](../history/DATA_REFRESH.md#one-release-prep-branch-before-and-the-proof-2026-12-15)):
+
+1. `bash scripts/community/wiki-delta.sh --no-merge --no-dry-run` from the main clone. The data
+   commit lands on `delta-<date>`; the data's full gate starts in the background; with moved
+   overrides the review's batches are prepared.
+2. On that branch, in its worktree: the quest review (quest-review skill), the data's reds the
+   background gate found (its log; "Expect new reds"), the guides pull ("The two tradeskill
+   guides"; `npx tsx scripts/community/guides-pull.mts` writes only committed files) and the
+   developer's route (release skill; `scripts/community/dev-route.mts` with the same `--parity`
+   path as in any work tree: this tree has no `engine/target` of its own). One commit each.
+3. Check the trunk has not moved since the branch was made:
+   `[ "$(git rev-parse main_community)" = "$(git merge-base main_community delta-<date>)" ]`.
+4. From the main clone, in the background: `bash scripts/community/delta-gate.sh --final delta-<date>`
+   (it waits for the data gate if that is still running). It is `release-gate.sh` on the tip, every
+   lane, in the gate's worktree, stamped by the tip's tree. Red: fix on the branch, then
+   `delta-gate.sh --rerun delta-<date>` (a --final red is recorded as the last red gate, so `--rerun`
+   re-runs only what the fix can have changed).
+5. Green, and the trunk still where the branch left it: `git merge --no-ff delta-<date>` from the
+   main clone. A `--no-ff` merge of a branch whose base is the trunk's tip has exactly the tip's
+   tree, and `release-gate.sh` keys its stamp by tree (`<git common dir>/eqc-release-gate/<tree>.txt`;
+   a tree already green exits 0 with "already green; nothing to run"), so the trunk's gate is that
+   stamp: `bash scripts/community/release-gate.sh --status` prints it. The
+   bump and the notes then carry from it as before (release-gate.sh, "The carry").
+6. The trunk moved meanwhile: today's way. Merge (a conflict is resolved on the branch first,
+   WORKFLOW.md "Branch work"), then the trunk's `release-gate.sh` as the release skill has it. It
+   finds the tip's green stamp on an ancestor: when every change since is docs, the version or the
+   notes, the carry runs typecheck, lint, the unit suite and the version specs; anything else runs
+   the full gate. Nothing is skipped that the tip's gate did not run on the same inputs.
+
+No check is dropped: the tip's gate is the same full gate on the same tree the trunk would hold.
+`known-reds.sh` before the merge (the scoped gate) is part of it.
+
+## The delta gate's worktree (since 2026-12-15)
+
+`delta-gate.sh` gates in ONE worktree, `.claude/worktrees/delta-gate` (detached), moved to the commit
+under test on every run (`checkout --detach --force`, then `git clean -fdx`, so it holds exactly a
+fresh checkout of that commit). eslint names its cache file by the hash of the working directory
+(`node_modules/.cache/eslint/.cache_<hash>`, checked by mtime), so a new path lints the whole tree
+cold (why: a new `gate-<sha>` worktree per run did, see
+[history](../history/DATA_REFRESH.md#the-delta-gates-worktree-one-worktree-per-run-2026-12-14-to-2026-12-15)). In the fixed
+path the cache file is the same each run and a checkout rewrites only the files that differ, so
+only they are linted again: the cache works as it does for every trunk lint. The first run in the
+new path is still cold.
+
+- Between runs it holds no junction: `node_modules`, the four wiki caches and `engine/target` (to
+  `.claude/worktrees/.gate-engine-target`) are made at the start and unlinked by handle at the end,
+  and nothing in it is cleaned or removed while any junction path still exists. It stays (like the
+  engine target): it is the gate's, not a work tree, and shows in `git worktree list` as detached.
+  `delta-gate.sh --remove` takes it down (the engine target stays).
+- One run at a time: `.claude/worktrees/.delta-gate.lock` holds the running pid; a second run waits,
+  a dead holder's lock is taken over.
+- The last run's e2e artifacts stay in it until the next run.
+- The engine binary its e2e lane builds stays, stamped, in `.gate-engine-target/release`, and is a
+  donor for every other tree (`scripts/engineStamp.mts` `donorReleaseDirs`, after the main clone's):
+  after the merge the trunk gate's e2e and the dev app's `ensure-engine` copy it when its stamp
+  proves the same inputs, instead of compiling the engine again (WORKFLOW.md, "Engine binary reuse").
 
 ## The quest pack (since 2026-12-02)
 
@@ -257,6 +324,17 @@ input (`quest_reads.rs` embeds it): a refresh that changes it runs the fold crat
   (`sources/deltaFollow.ts`, before the byte ledger) and `wiki-delta.sh` again after the second pack
   import, which puts an NPC's `class` back on `mobs.json`. After `scrape:quests -- --offline`, a
   parser change or `eoz-import.mts` run by hand: run it by hand.
+- **The owner's observations store** (since 2026-12-08, owner: "this needs to not get erased by updates to the wiki
+  unless someone puts it on the wiki"): `scripts/sources/quest-observations/<pageId>.json`, what the owner saw in his own
+  log that the wiki does not say (a measured time for a timed run, an EQL difference such as "answer no to are you an
+  illusion?"), each entry keyed to its step by NPC, kind and item (never a line index or the wiki revision), with its
+  `source` and a `retireWhen` (text, or `/regex/flags`). `build-quest-pack.mts` packs every entry whose `retireWhen` the
+  cached page does not hold into the quest's `observed` (shown on the step, `shared/quests/questPageWarns.ts`
+  `questAddObserved`; outside the review's hash) and prints "owner observation retired, the wiki says it now" and "owner
+  observation whose step matches nothing on the page (kept)". Nothing in the delta, the pack build or the quest review
+  deletes or rewrites an entry: after a delta, read those two kinds of line in the `wiki-delta.sh` output; remove a retired
+  entry by hand, and re-key an unmatched one. Unlike the AI overrides (`quest-review/`, keyed to the revision, stale on
+  an edit), an entry survives any page edit (`tests/questTalkRun.test.mts`). Reader: `scripts/sources/questObservations.ts`.
 - `tests/questPackData.test.mts` fails while the committed files are not what the committed inputs
   build to; `validate-data.mts` checks keys, step ids, kinds and source order on the hydrated form.
 - `npx tsx scripts/quest-unresolved.mts`: the item, NPC, zone and faction names the pack does not
@@ -296,7 +374,7 @@ input (`quest_reads.rs` embeds it): a refresh that changes it runs the fold crat
   mobs.json's `factions` / `factionAmounts` for a kill. No new input, no new extract.
 - A page's `{{Delete}}` tag (`QuestDetail.wikiDeleted`, 2026-12-02) is read from the cached page as it
   is. A refresh that adds or drops the tag on a page changes that one record and no review key
-  (`rulesHash` leaves it out). 2026-12-02: 17 pages, committed details +774 bytes, packed +542.
+  (`rulesHash` leaves it out).
 - Not in the pack: walkthrough prose (owner decision pending), AI-read steps (plan Q4), the Eye of
   Zomm pack's NPC positions (measured in the audit).
 
@@ -323,8 +401,7 @@ out all the recipies or something nefarious)". That is the sign-off for this dev
   pulledAt date>.json`, then deletes all but the newest 2 there (`guides/history.ts`,
   `shared/guideVersions.ts`). The newest plus 2 older = 3 versions a player can pick in the
   Tradeskills tab. A pull on the same date as the outgoing file, `--offline` and `--dry-run` copy
-  nothing. Seeded with `2026-11-20.json` from git history (the data file before the 2026-11-28
-  accept).
+  nothing.
 - When: before every release, after the wiki delta has merged (the name report reads the refreshed
   `items.json`), and whenever the owner asks. `wiki-delta.sh` does not run it.
 - Cost: 13 requests to Google, 1 s apart, about 25 s. No account, no cookie, User-Agent
@@ -364,25 +441,13 @@ What refuses a pull (`scripts/community/guides/rules.ts` holds the numbers):
 - A data row is a row with text. Rows are matched in order; between two matched rows, removed and
   added rows pair up as "changed", the surplus is "removed" or "added". Shares are of the last good
   copy's row count. The 400 cap: the longest cell on 2026-11-20 is 227 characters.
-- Accepted pulls, each after the diff was read:
-  - 2026-11-28: `[change] sheet/Baking: 28 rows ... 77.8%`. An honest edit by the guide's author,
-    read cell by cell: columns A to G (the ladder, its notes and alternates) are identical row for
-    row; the author added "where to obtain" notes in column I beside the existing column H mats
-    list (Baking, and new lists on Blacksmithing, Brewing, Fletching, Jewelcrafting, Pottery), and
-    on Baking split the "tradeskill recipes" list into sub-recipes for cream, dairy spoon,
-    filleting knife and pie tin (rows 30 to 45, columns H to J). Nothing removed: `filleting knife`
-    and `pie tin` became `filleting knife  (blacksmithing)` and `pie tin  (blacksmithing)` further
-    down. The 77.8% is the in-order row matcher: a row whose column I gained text counts as changed,
-    and the inserted sub-recipe rows shift every later pairing. Parsed: steps, alternates, notes and
-    unparsed identical on every tab; only `asides` grew (Baking 24 to 38, Blacksmithing 12 to 17,
-    Brewing 0 to 4, Fletching 0 to 4, Jewelcrafting 0 to 2, Pottery 28 to 30); the recipe book
-    unchanged.
+- A `change` share can read high for an honest edit: the in-order row matcher counts a row whose
+  cell gained text as changed, and inserted rows shift every later pairing. Read the diff cell by
+  cell before `--accept` (accepted pulls and why: [history](../history/DATA_REFRESH.md#the-two-tradeskill-guides-accepted-pulls-2026-11-28)).
 - `--accept` fetches again and lifts `change` refusals only. A new tab that names a tradeskill joins
   the data; any other new tab is kept in the last good copy and checked, nothing more.
 - Names: item and material names `items.json` does not hold (name, page, `otherNames`, folded for
-  case and spaces) are listed, never refused. 2026-11-20: 47 in the leveling guide (`Gold jade`,
-  `HQ cat pelt`, `Filleted bear/lion/mammoth/wolf`), 16 in the recipe book (`Fresh Fresh`, `Water`).
-  A spelling on the app's reviewed alias table (`GUIDE_NAME_ALIASES`, shared/tradeskillGuide.ts) counts
+  case and spaces) are listed, never refused. A spelling on the app's reviewed alias table (`GUIDE_NAME_ALIASES`, shared/tradeskillGuide.ts) counts
   as held when items.json holds its item (2026-12-05: Feir'dal fletching kit, Halas 10 lb Meat Pie,
   Bundled Steel Arrowshafts).
 - Kept as written, not guessed: side tables beside a ladder (`asides`, with the column letter), rows
@@ -408,6 +473,41 @@ What refuses a pull (`scripts/community/guides/rules.ts` holds the numbers):
 
 New wiki content turns the census tests red. Each failing test names its tokens.
 
+- **A red that only moves with the wiki is rewritten, not re-pinned** (owner, 2026-12-14: release
+  time spent on tests tightly coupled to live data; why: [history](../history/DATA_REFRESH.md#expect-new-reds-and-clear-them-delta-reds-commits-2026-12-09-to-2026-12-14)). A count, name
+  or list asserted against the live committed data becomes a floor (`>=`) where the intent is
+  "coverage did not drop", a property over every matching row where it is "each X is Y", or a
+  value the test computes from the data by an independent route. A comment names the intent kept.
+  Exact pins stay on fixtures (`tests/fixtures`) and wherever an exact value is what catches a bug.
+  The parser tests' named quest pages are frozen copies in `tests/fixtures/wiki/quests` (2026-12-14,
+  `eol=lf`), and crawlMark's City of Mist catalog in `tests/fixtures/dc-mark-city-of-mist.catalog.json`:
+  never re-copy them from the cache to clear a red; a red there is the reader, not the wiki.
+  A red that shows a real bug (wiki text read wrong, data lost by the import, a crash) gets a code
+  fix and a test. An ambiguous one stays exact and goes to the owner.
+- **Moved quest overrides go first.** When the delta moves a page that holds a quest override,
+  `wiki-delta.sh` stops before its gate (since 2026-12-14): the quest review runs on the delta
+  branch, then `known-reds.sh` once. Meanwhile `scripts/community/delta-gate.sh <data commit>`
+  (started by the script since 2026-12-15) runs every lane (unit, cargo, e2e) on the data commit in
+  the gate's own worktree ("The delta gate's worktree", below), so the data's other reds are cleared
+  alongside the review instead of after it. Gating first only rediscovers the override's quest tests
+  as reds (2026-12-14, 40 of 47).
+- An Alternate Advancement page revision is taken as the delta wrote it: the classes cache and
+  `classes.json` from the delta's commit, then `gen-aa-table.mts` and `gen-tradeskill-aas.mts` (the
+  Kunark rewrite, revs 205653 and 207093: [history](../history/DATA_REFRESH.md#expect-new-reds-and-clear-them-the-aa-pages-kunark-revisions-2026-12-14-to-2026-12-15)).
+  What the page's shapes need, all in place: `rankCost` reads the cost note (`<small>Ranks 1–5</small>`)
+  and one price naming its ranks (`5 each<br><small>Ranks 1 and 3</small>` is `5/?/5/?`); `rankText`
+  (generalAas.ts) takes off a leading `Ranks 1 - N` / `Rank 1` label, pads the text's lists to the
+  row's count with `?` (`shared/aaRankLists.ts`, the same padding `aaOfficial.ts` gives a raised row)
+  and puts a later label's `Rank 4 Granted at level 55` into the `Requirements: Level` list
+  (`12/30/50/55`, the sentence kept; `withRankLevel` in `aaRankLists.ts`, the same code as a
+  correction's `levelAt`); `cellText` keeps an external link's label only; a placeholder row with no
+  cost (Energetic Attunement, Entrap, Innate Enlightenment) is skipped, and a game row in
+  `KUNARK_ROWS` stands in for it. A raise or correction the page now states retires from
+  `aaOfficial.ts`; one it states only in part keeps the rest (BRANCH_NOTES, Alt. Advancement, "THE
+  WIKI CAUGHT UP"). `AA_SPELL_CAST_TOPS` follows a shared name's rank count, in the app and the
+  engine's `combo/evidence.rs`. A rename moves the keys of `aaEffectTable.ts` and `aaStats.ts`. No
+  AA page hold is in place.
+
 - `itemsResearch.json`'s instrument table is pinned both ways against the corpus: a page that stops
   stating an instrument loses its entry in the data's work branch (2026-10-21: Unfinished Lute
   Neck, 47 to 46). Its size floor is 90% of 46 since 2026-10-29 and does not move with it.
@@ -421,13 +521,10 @@ New wiki content turns the census tests red. Each failing test names its tokens.
 - A real wiki typo: give the owner the page link, the exact current text and the exact
   replacement; the owner edits the wiki; a second delta run (seconds) reads it back.
 - Fact pins and floors move in the data's work branch, and so do census tests that compared raw
-  spellings or required a key the wiki dropped (written to hold on the refreshed corpus; until
-  2026-10-26 they also had to hold on `main`'s).
+  spellings or required a key the wiki dropped (written to hold on the refreshed corpus).
 - `bundledImages` ("every item icon in the bundle"):
   `npx tsx scripts/fetch-wiki-images.mts --seed "$APPDATA/everquest-companion-dev/image-cache"`
-  first (its `--dry-run` still copies seeded files), then the real run. Since 2026-10-25 a missing item icon comes from the GitHub pack first, then the wiki; the pack holds
-  1918 and 1920, which the wiki answers 404, so the next real run bundles them (only 2850 stays
-  missing).
+  first (its `--dry-run` still copies seeded files), then the real run. Since 2026-10-25 a missing item icon comes from the GitHub pack first, then the wiki.
 - Boss portraits are shrunk by the same script, after its fetch (since 2026-11-28, owner: "Smaller
   boss pictures is fine"): JPEG, at most 480 px wide, `scripts/sources/portraitShrink.ts` through
   Electron's own codec (no new dependency). `--offline` sends no request at all (no data pack, no
@@ -454,9 +551,14 @@ file.
   keeps every portrait bosses.json has and looks up only a target with none, so a run cannot lose a
   hand-picked one; the delta runs it every time and names changed boss pages for a look. eqlwiki and P99 both name NPC
   portraits `Npc_*`; scrape-bosses prefers those over the page's first image (a map, for Phinigel).
-- On 2026-10-18 the P99 wiki's `action=parse` failed for every boss (about 35 s of retries each)
-  while its image files downloaded fine; the scraper then fell back to eqlwiki for all of them.
-  Compare a run's `bosses.json` with the committed one before landing it.
+- Compare a run's `bosses.json` with the committed one before landing it (why: a P99 outage once
+  moved every boss to eqlwiki's pick, see [history](../history/DATA_REFRESH.md#boss-portraits-p99-failures-2026-10-18-and-2026-12-15)).
+- A refused lookup does not abort the run (why: P99's 403 on one boss once ended the delta's boss
+  step, same history). The wiki that refuses or fails is named in one `!` line and not
+  asked again that run; its cached renders still serve and a held portrait is kept
+  (`untilRefused`). On eqlwiki the fallback pick skips loot icons, `Map_Icon` (Faydedar's page had
+  only the 12px marker), `WarningIcon` and `.svg`. New portraits must be bundled the same run:
+  `fetch-wiki-images.mts` (the delta's next step), else `tests/bundledImages.test.mts` goes red.
 
 ## Where the caches are (after the 2026-10-18 re-baseline)
 
@@ -472,18 +574,16 @@ file.
 cache with zero requests and keeps `scrapedAt`.
 `npm run scrape:quests -- --offline` (since 2026-11-20) does the same for `quests.json`: every page of the committed
 `cache/quests/quest-pages.json` re-parsed, `scrapedAt` and `source` kept, no ledger line. It refuses when a list or a
-page is missing from the cache, and with `--refresh`. On 2026-11-20, before any parser change, its output was byte
-for byte the committed file.
+page is missing from the cache, and with `--refresh`.
 - A quest parser change (`sources/questPage.ts`): run it, read the field-by-field diff (only the fields the change
   means to move), commit `quests.json` with the parser. `tests/scrapeQuests.test.mts` fails while the committed file is
   not what the committed cache parses to. The delta folds a changed page through the same `buildCatalog`, so a new
   field needs nothing in `deltaQuests.ts` (`tests/scrapeDeltaFolds.test.mts` folds one with faction lines).
 `scrape:spells`, `scrape:classes` and (since 2026-10-10) `scrape:quests` are
 revid-checked: one request per 50 titles, then content only for pages whose revision moved, so a
-rerun is cheap; the quest scraper's first run builds its index (~38 requests). `scrape:mobs` was
-run once (2026-09-29, 2,547 pages, ~2 min) by seeding `cache/mobs` from `cache/items` first; that
-seeding served 5,406 pages from the August item cache and stamped them as new, so a run that sets
-a new baseline passes `--refresh`.
+rerun is cheap; the quest scraper's first run builds its index (~38 requests). A `scrape:mobs` run
+that sets a new baseline passes `--refresh` (why: seeding `cache/mobs` from `cache/items` once
+stamped 5,406 old pages as new, see [history](../history/DATA_REFRESH.md#other-scrapers-runs-2026-09-29-to-2026-12-08)).
 
 A parser fix reaches the shipped data only when the data is re-derived. Every wiki-derived file re-derives from the caches with zero requests:
 items, mobs, quests, `mobFactions.json`, `mobRaces.json`, `spellLines.json`, respawns, and since
@@ -492,6 +592,26 @@ records in `cache/spells/index.json`; the spell name is the page title, `Healing
 page's copy-pasted `|spellname = Greater Healing`). After a spell re-derive, the name corrections
 in `spellCorrectionsList.ts` and `engine/crates/eqlog/data/spell-overlay.json`
 (`npm run gen:engine-spell-overlay`) follow in the same change.
+A spell re-derive or a delta that moves an AC effect line turns `tests/spellAcUnits.test.mts` red (a stale row);
+re-run `node --import tsx scripts/community/gen-spell-ac-units.mts "<EQ install>/spells_us.txt"` in the same change
+(BRANCH_NOTES "Spell AC lines in the game window's numbers").
+`src/shared/succorPoints.json` (succor points, fork #42) is regenerated by `wiki-delta.sh` after every delta:
+`gen-succor-points.mts` (stamped) over the zone pages in the page cache AND the item cache, and the Travel Guide's
+"Evacuate Locations" table (page cache), then `gen-succor-points.mts --check`, which stops the run when the committed
+file is not what the caches give. The delta itself already re-reads any edited page (the Travel Guide in the page cache,
+a zone page in either cache) through the change feed. The run prints the zones whose point changed (`+`, `-`, `~`) and
+every entry left out; read them in the log. By hand (a checkout with the item cache, or `--item-cache=<dir>` from a
+worktree): `node --import tsx scripts/community/gen-succor-points.mts --maps "<EQ install>/maps"`. Without the item cache
+the points it gave are kept as committed. `tests/succor.test.mts` is red while the committed file is behind the caches.
+No manual overrides: a point found in game goes on the wiki (BRANCH_NOTES "Maps", SUCCOR POINTS).
+
+`mobs.json` spawn facts (`placeholders`, `respawn`, `despawn`; since 2026-12-08, owner on Brother
+Balatin: "why doesn't our info say there is a Placeholder?"): the delta writes them through
+`parseMobPage` (`sources/mobSpawnFacts.ts`). After a change to that parser, re-derive them alone with
+`npx tsx scripts/gen-mob-spawn.mts <main clone>/scripts/sources/cache/items <main clone>/scripts/sources/cache/mobs`
+(zero requests; only the three keys move; a record whose cached page gives other spawn points is kept
+and counted), then `npm run gen:data-weight`. A `respawn` is kept only on a record that draws the
+spawn line.
 
 The General AAs table (since 2026-11-20): `npx tsx scripts/gen-tradeskill-aas.mts` writes
 `src/shared/tradeskillAaTable.generated.ts`, the table the Tradeskills section reads (name, ranks,
@@ -536,25 +656,20 @@ red). `npx tsx scripts/scrape-page-era-spells.mts` asks the era endpoint for onl
 request per 450, and merges them into `pageEra.json`; `--dry-run` names them and sends nothing.
 A full `scrape:page-era` would re-ask every batch the new names shift (about twenty requests).
 
-Done 2026-10-10 for every file. To re-derive `items.json`/`mobs.json` offline without undoing
+To re-derive `items.json`/`mobs.json` offline without undoing
 later top-ups, replace a record only where the pre-fix parser reproduces it exactly from the
 cached page; keep it otherwise (its page changed after the cache). Rulings from that review:
 a faction bullet stating `(-0)` is a listed hit of unstated size and the mob stays in
 `mobFactions.json` (a faction the page lists is shown); a quest's minimum level comes only from a
 `Minimum Level` cell (a `Recommended Level` is not one); a page the wiki marks `{{Delete}}` is not
-a spell; a `Song:` title prefix is decoration. The client audit of the 2026-10-10 catalog: 85 of
-2,013 spell names are not game names, four of them title typos whose `|spellname` is the game's
-(Largo's Absonant Binding, Rapacious Subversion, Selo's Assonant Strane, Wind of Tishani), the
-rest alias pages and NPC spells; before the re-derive, 118.
+a spell; a `Song:` title prefix is decoration.
 
 ## Whose edits a delta brought in
 
 - The owner edits eqlwiki as **Kaltinril**. Before calling a delta's changes the owner's, list them:
   `api.php?action=query&list=usercontribs&ucuser=Kaltinril&uclimit=100&ucprop=title|timestamp|comment`
-  (one request). 2026-10-18 evening: the owner made the Oggok NPC pages, the portraits and Black
-  Lizard Talon; the 24 item stat re-reads and the Sky weapons' `DMG Bonus` change were other editors'
-  (that run's data commit, from the retired local-data-refresh, calls them all the owner's; it is
-  not).
+  (one request; why: a data commit once called other editors' changes the owner's, see
+  [history](../history/DATA_REFRESH.md#whose-edits-a-delta-brought-in-the-evening-run-2026-10-18)).
 - The Itempage template renders a weapon's `DMG Bonus: N @ lvl 50` itself, after the statsblock's
   last `<br>`; scrape-posky turns every `<br>` into a line break so it keeps its own line.
 - It also draws `BACKSTAB: <DMG>` for a rogue-usable `Skill: Piercing` weapon whose block states
@@ -603,8 +718,8 @@ equipped slots before suspecting data; the remedy is equip + `/outputfile invent
 
 The app's Gaps tab merges the archived months with the live log, and an archive's rows are as the
 version that recorded it read them (refreshed automatically once per update since 2026-10-18). An
-audit of the live log alone misses them: on 2026-10-18 it said the pet rows were gone while the
-test.19 archive still served 140 of them. The archive lives where the app's Preferences card says
+audit of the live log alone misses them (why: one called the pet rows gone while the archive still
+served them, see [history](../history/DATA_REFRESH.md#audits-the-live-log-alone-2026-10-18)). The archive lives where the app's Preferences card says
 (`<EQ>/Logs/companion-archive`). `%APPDATA%/everquest-companion-dev/log-archive` is the stale
 pre-2026-10-07 folder.
 

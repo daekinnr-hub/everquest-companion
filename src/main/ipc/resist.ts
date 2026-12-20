@@ -149,8 +149,16 @@ export async function servedMobLevel(display: string): Promise<ServedMobLevel> {
   return { display, fact }
 }
 
+/**
+ * THE SESSION'S MEMORY OF EACH CELL'S LAST WORD (owner, 2026-12-13, option D: the hysteresis).
+ * One map for the mob page and the con card alike, so both draw the same word; it starts empty at
+ * each launch, where every cell is read at first sight. See `ProfileDeps.lastWord`.
+ */
+const lastWord = new Map<string, boolean>()
+
 export function resistProfileDeps(level?: ServedMobLevel): ProfileDeps {
   return {
+    lastWord,
     rowsFor: rowsForIdentity,
     unobservable,
     damageModes: modes,

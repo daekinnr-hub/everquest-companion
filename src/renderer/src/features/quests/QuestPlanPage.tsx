@@ -21,6 +21,7 @@ import type { QuestPageActions } from './QuestPage'
 import type { QuestLinks } from './questPlaces'
 import { QuestHeldExportNotice, QuestPlanChips, QuestPlanConflicts, QuestPlanStatCards, QuestStillToGet } from './QuestPlanParts'
 import { QuestWhatToDo } from './QuestWhatToDo'
+import { useQuestGrab } from './useQuestGrab'
 import { QuestPlanSellWarnings } from './QuestPlanSellWarnings'
 import { QuestEpicKeepFold } from './QuestEpicKeepFold'
 
@@ -100,6 +101,8 @@ function sparseNote(names: readonly string[]): string | undefined {
   return `Built from the page's item list only, in no order: ${names.join(', ')}.`
 }
 
+const optionalOf = (rg: RouteGraph | null): RouteGraph['graph']['optionalQuests'] => rg?.graph.optionalQuests
+
 export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
   const colors = useQuestColors()
   const { routeGraph: rg, data, progress, setTick } = p
@@ -107,6 +110,7 @@ export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
   const ignored = useDontCareFactions().keys
   const summary = useMemo(() => (rg === null ? null : questPlanSummary(rg.graph, rg.quests, data.items, ignored)), [rg, data, ignored])
   const oldSteps = useMemo(() => (rg === null ? [] : questOldSteps(progress, rg.graph, plan)), [rg, progress, plan])
+  const grab = useQuestGrab({ page: null, graph: rg?.graph ?? null, data, progress, evidence: p.evidence })
   if (p.actions.loading) {
     return (
       <Box data-testid="quest-plan">
@@ -140,13 +144,12 @@ export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
   return (
     <Box data-testid="quest-plan">
       <Header count={progress.plan.length} onAdd={p.onAddQuests} {...(p.links.onOpenWorldMap === undefined ? {} : { onMap: p.links.onOpenWorldMap })} />
-      <QuestPlanChips pages={progress.plan} known={plan} data={data} colors={colors} onOpen={p.links.onOpenQuest} onRemove={p.actions.removeFromPlan} onStartOver={p.actions.startOver} />
+      <QuestPlanChips pages={progress.plan} known={plan} data={data} colors={colors} onOpen={p.links.onOpenQuest} onRemove={p.actions.removeFromPlan} onStartOver={p.actions.startOver} optional={optionalOf(rg)} />
       {rg !== null && summary !== null && (
         <>
           <QuestPlanStatCards stats={summary.stats} />
           <QuestPlanConflicts conflicts={summary.conflicts} name={(page) => data.byPage.get(page)?.name ?? page} />
           <QuestPlanSellWarnings graph={rg.graph} plan={plan} data={data} onOpenItem={p.links.onOpenItem} onOpenQuest={p.links.onOpenQuest} />
-          <QuestHeldExportNotice rows={summary.stillToGet} />
           <QuestWhatToDo
             title={PLAN_TITLE}
             graph={rg.graph}
@@ -154,6 +157,7 @@ export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
             plan={plan}
             quests={rg.quests}
             {...(sparseNote(sparse) === undefined ? {} : { sparseNote: sparseNote(sparse) })}
+            grab={{ list: grab, title: 'your plan', onOpenItem: p.links.onOpenItem }}
             pageState={p.pageState}
             onPageState={p.onPageState}
             onOpenNode={p.onOpenNode}
@@ -162,6 +166,7 @@ export function QuestPlanPage(p: QuestPlanPageProps): JSX.Element {
             onClearOld={(key) => setTick([key], null)}
           />
           <QuestStillToGet rows={summary.stillToGet} plan={plan} data={data} colors={colors} onOpenItem={p.links.onOpenItem} />
+          <QuestHeldExportNotice rows={summary.stillToGet} />
           <QuestEpicKeepFold data={data} onOpenQuest={p.links.onOpenQuest} />
           <Typography variant="caption" component="div" data-testid="quest-plan-foot" sx={{ color: 'text.secondary', mt: 2.5, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
             {PLAN_FOOT}

@@ -16,6 +16,7 @@
 // and returns to it as it stood (its recipe, count, unfolded materials and scroll). With nothing on
 // the way back, Back leaves the planner as before. The mouse's Back button walks it too.
 
+import type { EraAsk } from '@shared/eraView'
 import { type JSX, type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { Box, Button, Paper, Stack, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
@@ -44,7 +45,7 @@ export function isPlanReturn(state: unknown): state is PlanReturn {
 }
 
 /** The plan's facts and its dependencies, read the workbench's way. */
-function usePlanFacts(index: BookIndex, eraOnly: boolean): { facts: BenchFacts; deps: PlanDeps } {
+function usePlanFacts(index: BookIndex, eraOnly: EraAsk): { facts: BenchFacts; deps: PlanDeps } {
   const held = useHeld()
   const guides = useGuides()
   const { craft, money } = useCrafting(index)
@@ -144,7 +145,7 @@ function usePlanTrailNav({ plan, setPlan, name, back, scroll }: TrailArgs): Plan
 
 export interface PlannerProps {
   index: BookIndex
-  eraOnly: boolean
+  eraOnly: EraAsk
   plan: PlanMemory
   setPlan: (next: PlanMemory) => void
   /** The way out of the planner: Home, or the workbench it was opened over. */
@@ -192,7 +193,7 @@ export function Planner({ index, eraOnly, plan, setPlan, back, onOpenBench, rest
 
 export interface PlannerHomePanelProps {
   index: BookIndex
-  eraOnly: boolean
+  eraOnly: EraAsk
   plan: PlanMemory
   /** Opens the planner, on an item when one is given, else on the plan it remembers. */
   onPlan: (item?: string) => void

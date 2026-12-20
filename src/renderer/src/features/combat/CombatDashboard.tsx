@@ -26,6 +26,9 @@ import { Bar, CopyButton, DashCard, KIND_COLOR, QuietNote, RESIST_COLOR, SkillBa
 import { formatMobsText } from './copyText'
 import { groupByTarget, skillsForTarget, type Drill, type MobBreakdown, type TargetDetail } from './dashboardData'
 import { DpsOverTime } from './DpsOverTime'
+import { modeLanes } from './petRows'
+import { useDpsMode } from './useCombatPrefs'
+import { dpsClock } from '../../../../shared/meterDpsMode'
 import { Tooltip } from '../../lib/Tooltip'
 
 /** Why the selection has no per-event ring — decides the wording of the quiet note. */
@@ -174,6 +177,10 @@ export function MobDamageCard({
  * the entity drill uses. Derived from the encounter's event ring, so it wears the `~`
  * labels whenever that ring is inexact — downsampled and/or truncated by the drop-oldest
  * cap (`detail.estimated` covers both; the panel chip above says which).
+ *
+ * THE LANES FOLLOW THE DPS MODE (shared/meterDpsMode.ts), through the same `laneRow` as a source
+ * drill's (`petRows.modeLanes`): Fight and Both print each lane's damage over the fight's length,
+ * Active prints it over the segment's busy seconds (`laneDps`), as before the setting existed.
  */
 export function TargetSkillBars({
   target,
@@ -186,6 +193,8 @@ export function TargetSkillBars({
 }): React.JSX.Element {
   const a = detail.estimated ? '~' : ''
   const share = seg.outTotal > 0 ? (detail.total / seg.outTotal) * 100 : 0
+  const [dpsMode] = useDpsMode()
+  const lanes = modeLanes(detail.rows, seg.activeSec, dpsClock(dpsMode, seg, 'out'))
   return (
     <Box>
       <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', mb: 0.75 }}>
@@ -206,7 +215,7 @@ export function TargetSkillBars({
           </Typography>
         </Tooltip>
       </Stack>
-      {detail.rows.map((s) => (
+      {lanes.map((s) => (
         <SkillBar key={`${s.category}|${s.name}`} s={s} approx={detail.estimated} activeSec={seg.activeSec} />
       ))}
       {detail.rows.length === 0 && <QuietNote>Nothing landed on this mob in the selected segment.</QuietNote>}

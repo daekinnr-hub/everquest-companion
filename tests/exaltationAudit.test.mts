@@ -130,7 +130,7 @@ function host(cellId: string, type: string, currentName: string | null, item = '
   }
 }
 
-test('the recommender swaps a socketed gem only for a strictly better LOOSE copy of the same family', () => {
+test('the recommender swaps a socketed exaltation only for a strictly better LOOSE copy of the same family', () => {
   const rows = [
     row('weak belt', 'Weak Belt', [{ name: 'Burning Affliction I', kind: 'worn' }]),
     row('strong belt', 'Strong Belt', [{ name: 'Burning Affliction III', kind: 'worn' }]),
@@ -154,7 +154,7 @@ test('the recommender swaps a socketed gem only for a strictly better LOOSE copy
   assert.deepEqual([...(recs.flaggedByCell.get('waist') ?? [])], ['weak belt'])
 })
 
-test('an empty socket takes the best remaining loose gem, and one physical copy is never spent twice', () => {
+test('an empty socket takes the best remaining loose exaltation, and one physical copy is never spent twice', () => {
   const rows = [
     row('gem a', 'Gem A', [{ name: 'Improved Damage II', kind: 'worn' }]),
     row('gem b', 'Gem B', [{ name: 'See Invisible', kind: 'worn' }])
@@ -166,13 +166,13 @@ test('an empty socket takes the best remaining loose gem, and one physical copy 
     NOBODY,
     [host('ear1', 'Worn', null), host('ear2', 'Worn', null), host('neck', 'Worn', null)]
   )
-  // Two gems, three empty sockets: the ranked one first, the unranked one second, nothing third.
+  // Two exaltations, three empty sockets: the ranked one first, the unranked one second, nothing third.
   assert.equal(recs.fills.length, 2)
-  assert.equal(recs.fills[0].gemName, 'Gem A')
-  assert.equal(recs.fills[1].gemName, 'Gem B')
+  assert.equal(recs.fills[0].exaltationName, 'Gem A')
+  assert.equal(recs.fills[1].exaltationName, 'Gem B')
 })
 
-test('a socketed gem the corpus cannot rank is left alone - "better" would be a guess', () => {
+test('a socketed exaltation the corpus cannot rank is left alone - "better" would be a guess', () => {
   const recs = recommendSockets(
     [
       { name: 'Mystery Gem', key: 'mystery gem', where: 'socketed in Head', socketed: true },
@@ -237,7 +237,7 @@ test('the redundancy pass judges POST-swap effects, so a swap does not create a 
   assert.equal(recs.redundant.length, 0)
 })
 
-test('R2: a gem fits only a host sharing its donor SLOT, and only a host sharing a CLASS', () => {
+test('R2: an exaltation fits only a host sharing its donor SLOT, and only a host sharing a CLASS', () => {
   const rows = [
     row('belt gem', 'Belt Gem', [{ name: 'Burning Affliction III', kind: 'worn' }]),
     row('mnk gem', 'Mnk Gem', [{ name: 'Improved Damage III', kind: 'worn' }], ['MNK']),
@@ -247,20 +247,20 @@ test('R2: a gem fits only a host sharing its donor SLOT, and only a host sharing
     { name: 'Belt Gem', key: 'belt gem', where: 'Bank 1', socketed: false },
     { name: 'Mnk Gem', key: 'mnk gem', where: 'Bank 1', socketed: false }
   ]
-  // A WAIST-slot gem is never offered to a FINGER cell...
+  // A WAIST-slot exaltation is never offered to a FINGER cell...
   const fingerHost = { ...host('finger1', 'Worn', null), slot: 'FINGER' as const }
   assert.equal(recommendSockets(looseBoth, rows, NOBODY, [fingerHost]).fills.length, 0)
-  // ...and a MNK-only gem is never offered to a WAR-only host item, even at the right slot -
+  // ...and a MNK-only exaltation is never offered to a WAR-only host item, even at the right slot -
   // socketing it would re-restrict an item its own wearer could not use.
   const warHost = { ...host('waist', 'Worn', null, 'War Host'), itemKey: 'war host' }
   const fills = recommendSockets(looseBoth, rows, NOBODY, [warHost]).fills
   assert.equal(fills.length, 1)
-  assert.equal(fills[0].gemName, 'Belt Gem')
+  assert.equal(fills[0].exaltationName, 'Belt Gem')
 })
 
 test('R2 has a third party: the COMBINED item must still be wearable by the loadout', () => {
-  // Donor [ROG,MNK], host [WAR,ROG], character [WAR,MNK]. Every pair overlaps - the gem fits the
-  // host, the character can use the gem - and the socketed host is ROG-only, which nobody in the
+  // Donor [ROG,MNK], host [WAR,ROG], character [WAR,MNK]. Every pair overlaps - the exaltation fits the
+  // host, the character can use the exaltation - and the socketed host is ROG-only, which nobody in the
   // loadout can wear. Both engines used to accept it; `seatFits` now asks all three.
   const donor = row('rogmnk gem', 'RogMnk Gem', [{ name: 'Effect A III', kind: 'worn' }], ['ROG', 'MNK'])
   const hostRow = row('war rog host', 'War Rog Host', [], ['WAR', 'ROG'])
@@ -328,7 +328,7 @@ test('a fill never offers a family the board already grants - the Summoning Hast
   // III in the waist outranks it and the socket would have granted nothing.
   assert.equal(recs.fills.length, 1)
   assert.equal(recs.fills[0].cellId, 'finger1')
-  assert.equal(recs.fills[0].gemName, 'Other Gem')
+  assert.equal(recs.fills[0].exaltationName, 'Other Gem')
 })
 
 test('…and two empty sockets are never filled from one family, which is the same bug twice', () => {
@@ -348,19 +348,19 @@ test('…and two empty sockets are never filled from one family, which is the sa
   // Two loose copies of one family, two open sockets: the better one is placed and the second
   // socket is left empty rather than filled with a copy that would add nothing to it.
   assert.equal(recs.fills.length, 1)
-  assert.equal(recs.fills[0].gemName, 'Big Gem')
+  assert.equal(recs.fills[0].exaltationName, 'Big Gem')
 })
 
 // ---- the proc rule (owner ruling, kaltinril 2026-09-11) --------------------------------------
 //
 // "it's recommending PROCS in the any slot. I don't think any slot can proc????" - and R2 had let
-// it through honestly: his Any Slot cells hold SECONDARY items, the offered gems are
+// it through honestly: his Any Slot cells hold SECONDARY items, the offered exaltations are
 // Primary/Secondary weapons, and the pair shares SECONDARY. The client even enumerates a proc
 // socket on every worn item. A proc still needs something to SWING, and nothing attacks with an
 // Any Slot. `socketRecommend.seatIsLive` carries the ruling and what would overturn it.
 
 test('a Proc seat is only offered where a weapon is actually swung', () => {
-  // The donor is a Primary/Secondary weapon gem - the shape of Gold Plated Koshigatana. The HOST
+  // The donor is a Primary/Secondary weapon exaltation - the shape of Gold Plated Koshigatana. The HOST
   // is a Primary/Secondary item too, so R2 passes on both seats below and the proc rule is the
   // only thing that can separate them.
   const weapon = (key: string, name: string, effects: GearRow['effects']): GearRow => ({
@@ -369,24 +369,24 @@ test('a Proc seat is only offered where a weapon is actually swung', () => {
   })
   const rows = [weapon('sword gem', 'Sword Gem', [{ name: 'Dismiss Summoned', kind: 'proc' }]),
                 weapon('bladestopper', 'Bladestopper', [])]
-  const gem = [{ name: 'Sword Gem', key: 'sword gem', where: 'Bank 12', socketed: false }]
+  const exaltation = [{ name: 'Sword Gem', key: 'sword gem', where: 'Bank 12', socketed: false }]
 
   // An `Any Slot` cell (slot null) holding that weapon: R2 passes, the proc rule does not.
   const anySlot: SocketHostCell = { ...host('any1', 'Proc', null, 'Bladestopper'), slot: null }
-  const idle = recommendSockets(gem, rows, NOBODY, [anySlot])
+  const idle = recommendSockets(exaltation, rows, NOBODY, [anySlot])
   assert.equal(idle.fills.length, 0, 'nothing swings an Any Slot, so its proc socket is not a seat')
 
-  // The same gem into the hand that swings - the one place a proc can fire.
+  // The same exaltation into the hand that swings - the one place a proc can fire.
   const primary: SocketHostCell = { ...anySlot, cellId: 'primary', slot: 'PRIMARY' }
-  const armed = recommendSockets(gem, rows, NOBODY, [primary])
+  const armed = recommendSockets(exaltation, rows, NOBODY, [primary])
   assert.equal(armed.fills.length, 1)
-  assert.equal(armed.fills[0].gemName, 'Sword Gem')
+  assert.equal(armed.fills[0].exaltationName, 'Sword Gem')
 
   // …and a FOCUS seat on that same Any Slot item is untouched: the rule is about procs only.
   const focus: SocketHostCell = { ...anySlot, cellId: 'any1f', type: 'Focus' }
-  const focusGem = [{ name: 'Focus Gem', key: 'focus gem', where: 'Bank 12', socketed: false }]
+  const focusExaltation = [{ name: 'Focus Gem', key: 'focus gem', where: 'Bank 12', socketed: false }]
   const still = recommendSockets(
-    focusGem,
+    focusExaltation,
     [weapon('focus gem', 'Focus Gem', [{ name: 'Improved Damage II', kind: 'focus' }]), rows[1]],
     NOBODY,
     [focus]
@@ -433,13 +433,13 @@ test('one proc in each hand is two procs: neither is a dead socket, and the seco
   )
   assert.equal(fill.fills.length, 1)
   assert.equal(fill.fills[0].cellId, 'secondary')
-  assert.equal(fill.fills[0].gemName, 'Fangs')
+  assert.equal(fill.fills[0].exaltationName, 'Fangs')
 })
 
-test('R2 counts the item\'s OTHER sockets: two gems that each fit alone may not share an item', () => {
-  // An ALL-class bracer with a WAR-only gem in its Focus: a MNK-only gem fits the Worn socket
+test('R2 counts the item\'s OTHER sockets: two exaltations that each fit alone may not share an item', () => {
+  // An ALL-class bracer with a WAR-only exaltation in its Focus: a MNK-only exaltation fits the Worn socket
   // pairwise, and the bracer it makes is WAR-and-MNK-only - nobody. The WAR+MNK loadout can use
-  // both gems, so only the sibling socket can say no.
+  // both exaltations, so only the sibling socket can say no.
   const war = row('war gem', 'War Gem', [{ name: 'Effect A III', kind: 'focus' }], ['WAR'])
   const mnk = row('mnk gem', 'Mnk Gem', [{ name: 'Effect B III', kind: 'worn' }], ['MNK'])
   const bracer = row('all bracer', 'All Bracer', [], ['WAR', 'MNK', 'ROG'])
@@ -459,5 +459,5 @@ test('R2 counts the item\'s OTHER sockets: two gems that each fit alone may not 
     loadout,
     [seat('Focus', null), seat('Worn', null)]
   )
-  assert.deepEqual(loose.fills.map((f) => f.gemName), ['War Gem'])
+  assert.deepEqual(loose.fills.map((f) => f.exaltationName), ['War Gem'])
 })

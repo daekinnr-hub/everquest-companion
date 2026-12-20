@@ -7,8 +7,9 @@
 //   * `virtual:eq-quest-guides/questGuide<n>` is one chunk: `export default JSON.parse("...")` of its pages
 //     (the bundler names the chunk after it: `questGuide3-<hash>.js`).
 //   * ZERO wiki requests: it reads `scripts/sources/cache/quests/` (the pages the quest pack is built from),
-//     `quest-pages.json` (title to page id), `index.json` (the revision cached) and the catalog
-//     (`quests.json`: only its quests ship). Nothing is written to disk and nothing new is committed.
+//     `quest-pages.json` (title to page id), `index.json` (the revision cached), the catalog
+//     (`quests.json`: only its quests ship) and the quest pack's `questDetails.json` (an owner override's
+//     `guideCuts`, the passages the guide leaves out). Nothing is written to disk and nothing new is committed.
 //   * No compression of our own: the installer compresses.
 //
 // The e2e bundle is built with this same config. Trap (as for questPackPlugin.ts): the e2e bundle is fresh
@@ -17,7 +18,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
-import { QUEST_GUIDE_BUCKETS, questGuideBuckets, type QuestGuideBucket, type QuestGuideInput } from '../../src/shared/quests/questGuide'
+import { QUEST_GUIDE_BUCKETS, questGuideBuckets, questGuideCut, type QuestGuideBucket, type QuestGuideInput } from '../../src/shared/quests/questGuide'
+import type { QuestDetail } from '../../src/shared/quests/types'
 
 export const QUEST_GUIDE_MODULE = 'virtual:eq-quest-guides'
 const RESOLVED = `\0${QUEST_GUIDE_MODULE}`
@@ -25,18 +27,25 @@ const CACHE = 'scripts/sources/cache/quests'
 
 const readJson = (root: string, file: string): unknown => JSON.parse(readFileSync(join(root, file), 'utf8'))
 
-/** Every catalog quest whose page the cache holds, as the build reads it. */
+type GuideCutDetail = Pick<QuestDetail, 'reviewRev' | 'guideCuts'>
+
+/** Every catalog quest whose page the cache holds, as the build reads it; the passages an owner override leaves out
+ *  (`QuestDetail.guideCuts`, in the committed quest pack) are cut when the override was read at the cached revision. */
 export function questGuideInputs(root: string): QuestGuideInput[] {
   const quests = (readJson(root, 'src/renderer/src/data/eqlegends/quests.json') as { quests: { page: string }[] }).quests
   const members = readJson(root, `${CACHE}/quest-pages.json`) as { pageid: number; title: string }[]
   const revs = (readJson(root, `${CACHE}/index.json`) as { revs: Record<string, number> }).revs
+  const details = readJson(root, 'src/renderer/src/data/eqlegends/questDetails.json') as Record<string, GuideCutDetail | undefined>
   const idOf = new Map(members.map((m) => [m.title, m.pageid]))
   const out: QuestGuideInput[] = []
   for (const page of new Set(quests.map((q) => q.page))) {
     const pageId = idOf.get(page)
     const file = join(root, CACHE, `page-${String(pageId)}.wikitext`)
     if (pageId === undefined || !existsSync(file)) continue
-    out.push({ title: page, pageId, rev: revs[String(pageId)] ?? 0, wikitext: readFileSync(file, 'utf8') })
+    const rev = revs[String(pageId)] ?? 0
+    const d = details[page]
+    const raw = readFileSync(file, 'utf8')
+    out.push({ title: page, pageId, rev, wikitext: d?.guideCuts?.length && d.reviewRev === rev ? questGuideCut(raw, d.guideCuts) : raw })
   }
   return out
 }

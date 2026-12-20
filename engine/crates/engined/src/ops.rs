@@ -12,11 +12,12 @@ use protocol::generated::{
     ErrorCode, ErrorReply, ErrorReplyKind, FightSearchHit, FightSummary, HealthResultStatus,
     HelloOp, KnowledgeDefineRequestOp, KnowledgeDomain, KnowledgeItemRequestOp,
     KnowledgeMobRequestOp, KnowledgeRecord, KnowledgeResult, KnowledgeSearchRequestOp,
-    KnowledgeSearchResult, KnowledgeSpellRequestOp, ModuleSnapshotRequestOp, ModuleSnapshotResult,
-    PerfBudgetsRequestOp, PerfSnapshotRequestOp, PerfTimelineRequestOp, ProtocolError, Reply,
-    ReplyKind, ReplyResult, RequestId, ResetMessage, ResetMessageKind, ResistLevelSource,
-    ResistLevelsRequestOp, ResistLevelsResult, ResistMobLevel, RespawnConfirmAck,
-    RespawnConfirmSightingRequestOp, RespawnDefineRequestOp, RosterDefineRequestOp,
+    KnowledgeSearchResult, KnowledgeSpellRequestOp, KnowledgeTradeRequestOp, KnowledgeTradeResult,
+    ModuleSnapshotRequestOp, ModuleSnapshotResult, PerfBudgetsRequestOp, PerfSnapshotRequestOp,
+    PerfTimelineRequestOp, ProtocolError, Reply, ReplyKind, ReplyResult, RequestId, ResetMessage,
+    ResetMessageKind, ResistLevelSource, ResistLevelsRequestOp, ResistLevelsResult, ResistMobLevel,
+    RespawnConfirmAck, RespawnConfirmSightingRequestOp, RespawnDefineRequestOp,
+    RespawnHistoryRequestOp, RespawnHistoryResult, RespawnHistoryRow, RosterDefineRequestOp,
     SessionAttachRequestOp, SessionHealthRequestOp, SessionMarkAck, SessionMarkAckStatus,
     SessionMarkAddRequestOp, SessionProgressRequestOp, SubscribeAck, ViewSubscribeRequestOp,
     ViewUnsubscribeRequestOp,
@@ -26,7 +27,10 @@ use protocol::generated::{
     ResistSpellRequestOp, ResistSpellResult, SpellCatalogueRow, SpellCategoryFacet,
     SpellClassLevel, SpellSort, SpellTableState, SpellsSearchRequestOp, SpellsSearchResult,
 };
+use protocol::generated::{KnowledgeTradeParams, OfferedScroll, ScrollDeal};
 use protocol::generated::{LogsListRequestOp, LogsListResult, LogsSetDirRequestOp};
+
+use fold::modules::bazaar_offers::{Deal, ScrollOffer};
 
 use crate::clock::zone_hint;
 use crate::ingest::CombatOpts;
@@ -35,6 +39,10 @@ use crate::world::{CombatAnswer, ListenerId, PerfAnswer, SnapshotAnswer, World};
 /// How many creatures one `resist.levels` may name — the schema's `maxItems`, restated where it is
 /// enforced. A bound on a stranger's request, not a tuned number.
 const MAX_MOB_LEVEL_ASKS: usize = 32;
+
+/// How many mob keys one `respawn.history` may name — the schema's `maxItems`, restated where it
+/// is enforced, and the watch list's own cap.
+const MAX_RESPAWN_HISTORY_KEYS: usize = 200;
 
 /// One parsed `spells_us.txt` row, as the wire describes it.
 ///
@@ -446,6 +454,41 @@ impl Session {
                 }),
             ),
 
+            // The learned rows of some mobs, read without swapping the watch list (app review
+            // 2026-12-13, architecture-4). The bound is refused by name, as `resist.levels` refuses
+            // its own; the one other refusal is having nobody to ask.
+            ClientMessage::RespawnHistoryRequest(request) => {
+                let keys = request.params.keys;
+                if keys.is_empty() || keys.len() > MAX_RESPAWN_HISTORY_KEYS {
+                    return error(
+                        request.id,
+                        ErrorCode::BadParams,
+                        format!(
+                            "respawn.history takes between 1 and {MAX_RESPAWN_HISTORY_KEYS} keys; \
+                             this request named {}",
+                            keys.len()
+                        ),
+                    );
+                }
+                match world.respawn_history(&keys) {
+                    Err(why) => error(request.id, ErrorCode::Unavailable, why),
+                    Ok(rows) => reply(
+                        request.id,
+                        ReplyResult::RespawnHistoryResult(RespawnHistoryResult {
+                            respawn_history: rows
+                                .iter()
+                                .filter_map(|row| match serde_json::to_value(row) {
+                                    Ok(serde_json::Value::Object(map)) => {
+                                        Some(RespawnHistoryRow(map))
+                                    }
+                                    _ => None,
+                                })
+                                .collect(),
+                        }),
+                    ),
+                }
+            }
+
             // How old is this creature, as the resist fold knows it. It cannot ride the resist
             // module's snapshot: that publishes two integers, and an answer keyed by creature name
             // would mean holding every name anybody ever cons.
@@ -520,7 +563,7 @@ impl Session {
                     Some(spells) => reply(
                         request.id,
                         ReplyResult::ResistSpellResult(ResistSpellResult {
-                            spell: spells.spell(&name).map(client_spell),
+                            spell: spells.spell(&name).as_ref().map(client_spell),
                             spell_name: name,
                             table: table_state(&spells),
                             path: spells.path().to_string_lossy().into_owned(),
@@ -585,7 +628,7 @@ impl Session {
                         // No table is an empty answer, not a failure; `spellTable` beside it says
                         // which of the three situations produced it.
                         let found = spells.table().map(|table| {
-                            crate::spell_search::search(table, spells.category_names(), &query)
+                            crate::spell_search::search(&table, spells.category_names(), &query)
                         });
                         reply(
                             request.id,
@@ -721,6 +764,10 @@ impl Session {
                 )
             }
 
+            ClientMessage::KnowledgeTradeRequest(request) => {
+                trade_reply(world, request.id, &request.params)
+            }
+
             // `applied` is pinned true by the schema, and the shape refuses the impossible:
             // `KnowledgePushDomain` has two members, so a `spell` push is a `badParams` refusal in
             // `classify` rather than a runtime check here. No `count` — one entry is not a list.
@@ -790,10 +837,12 @@ impl Session {
 fn attached(world: &World, request: protocol::generated::SessionAttachRequest) -> Outcome {
     reply(
         request.id,
-        ReplyResult::AttachResult(world.attach(
+        ReplyResult::AttachResult(world.attach_character(
             &request.params.log_path,
             request.params.state_dir.as_deref(),
             zone_hint(request.params.clock.as_ref()),
+            &request.params.prior_logs,
+            request.params.character_key.as_deref(),
         )),
     )
 }
@@ -889,6 +938,30 @@ fn knowledge_reply(
 /// honest fallback rather than a panic in an op table.
 fn record_of(value: &serde_json::Value) -> KnowledgeRecord {
     KnowledgeRecord(value.as_object().cloned().unwrap_or_default())
+}
+
+/// `knowledge.trade`: a corpus question, so it is always an answer.
+fn trade_reply(world: &World, id: RequestId, params: &KnowledgeTradeParams) -> Outcome {
+    let offered = (world.knowledge()).offered_scrolls(&params.message, &params.spells);
+    reply(
+        id,
+        ReplyResult::KnowledgeTradeResult(KnowledgeTradeResult {
+            scrolls: offered.into_iter().map(offered_scroll).collect(),
+        }),
+    )
+}
+
+/// One offered scroll as the wire says it: a deal the message did not name is left out.
+fn offered_scroll(o: ScrollOffer) -> OfferedScroll {
+    OfferedScroll {
+        spell: o.spell,
+        deal: match o.deal {
+            Deal::Sale => Some(ScrollDeal::Sale),
+            Deal::Free => Some(ScrollDeal::Free),
+            Deal::Unsaid => None,
+        },
+        price: o.price,
+    }
 }
 
 /// The answer a search gives when its own result could not be read back as the wire shape. Nothing
@@ -1070,6 +1143,7 @@ fn is_known_op(op: &str) -> bool {
         BuffTrustDefineRequestOp::BuffTrustDefine.to_string(),
         RespawnDefineRequestOp::RespawnDefine.to_string(),
         RespawnConfirmSightingRequestOp::RespawnConfirmSighting.to_string(),
+        RespawnHistoryRequestOp::RespawnHistory.to_string(),
         ComboDefineRequestOp::ComboDefine.to_string(),
         RosterDefineRequestOp::RosterDefine.to_string(),
         SessionMarkAddRequestOp::SessionMarksAdd.to_string(),
@@ -1079,6 +1153,7 @@ fn is_known_op(op: &str) -> bool {
         KnowledgeMobRequestOp::KnowledgeMob.to_string(),
         KnowledgeSpellRequestOp::KnowledgeSpell.to_string(),
         KnowledgeSearchRequestOp::KnowledgeSearch.to_string(),
+        KnowledgeTradeRequestOp::KnowledgeTrade.to_string(),
         KnowledgeDefineRequestOp::KnowledgeDefine.to_string(),
         ResistLevelsRequestOp::ResistLevels.to_string(),
         ResistSpellRequestOp::ResistSpell.to_string(),
@@ -1209,6 +1284,8 @@ mod tests {
                     log_path: "C:/nowhere/eqlog_Primitive_freeport.txt".to_owned(),
                     state_dir: None,
                     clock: None,
+                    prior_logs: Vec::new(),
+                    character_key: None,
                 },
             }),
         ));
@@ -2108,6 +2185,7 @@ mod tests {
             "knowledge.mob",
             "knowledge.spell",
             "knowledge.search",
+            "knowledge.trade",
             "knowledge.define",
         ] {
             let raw = serde_json::json!({"id": 1, "op": op, "params": {"nam": "typo"}});

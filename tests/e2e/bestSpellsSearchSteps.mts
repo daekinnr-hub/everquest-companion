@@ -77,12 +77,21 @@ function resultChips(page: Page, name: string): Promise<string[]> {
   )
 }
 
-/** Which tab draws a result for this spell, or null when none of the five can read it. */
+/** The tab the results box answered for: it renders `data-tab` with the results of that same tab. */
+function resultsTab(page: Page): Promise<string | null> {
+  return page.evaluate((sel) => document.querySelector(sel)?.getAttribute('data-tab') ?? null, RESULTS)
+}
+
+/**
+ * Which tab draws a result for this spell, or null when none of the five can read it. Each tab is read once the
+ * results box answers for it (`data-tab`, rendered with that tab's results by useBestSpellsReadout's one memo): a
+ * tab that cannot read the spell no longer waits out 3 s for a row it will never draw.
+ */
 async function findResult(page: Page, name: string): Promise<string | null> {
   for (const tab of TABS) {
     await page.click(`${TAB}[data-tab="${tab}"]`, { timeout: 10_000 })
-    const drawn = await settle(() => resultCells(page, name), (n) => n > 0, { timeoutMs: 3_000 })
-    if (drawn > 0) return tab
+    await settle(() => resultsTab(page), (t) => t === tab, { timeoutMs: 3_000 })
+    if ((await resultCells(page, name)) > 0) return tab
   }
   return null
 }

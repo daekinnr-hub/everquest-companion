@@ -25,7 +25,9 @@ import {
 import { SearchField } from '../../lib/SearchField'
 import { EraChip } from '../planner/PlannerChips'
 import { eraHides } from '../planner/plannerData'
+import { eraLimited, type EraAsk } from '@shared/eraView'
 import { ItemLabel } from './tradeskillLinks'
+import { RecipeWishStar } from './RecipeWish'
 
 export interface PlanSearchState {
   choices: PlanChoices
@@ -38,9 +40,9 @@ export interface PlanSearchState {
 }
 
 /** The search's choices under the era setting, and what the (deferred) text finds among them. */
-export function usePlanSearchState(deps: PlanDeps, eraOnly: boolean, query: string): PlanSearchState {
+export function usePlanSearchState(deps: PlanDeps, eraOnly: EraAsk, query: string): PlanSearchState {
   // `deps.index` is rebuilt when the player's log meets more (tradeskillData.useBookIndex), so the era verdicts follow.
-  const choices = useMemo(() => planChoices(deps, eraOnly ? (recipe) => eraHides(recipe, true) : undefined), [deps, eraOnly])
+  const choices = useMemo(() => planChoices(deps, eraLimited(eraOnly) ? (recipe) => eraHides(recipe, eraOnly) : undefined), [deps, eraOnly])
   // Deferred, the workbench's way, so typing never waits on the list.
   const text = useDeferredValue(query)
   const found = useMemo(() => searchChoices(choices.list, text), [choices, text])
@@ -87,6 +89,7 @@ function ResultRow({ choice, onPlan }: { choice: PlanChoice; onPlan: (choice: Pl
       >
         Plan
       </Button>
+      <RecipeWishStar recipe={{ key: choice.key, item: choice.item }} testId="tradeskill-plan-result-wish" />
       <ItemLabel name={choice.item} recipe={false} />
       <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap data-testid="tradeskill-plan-result-facts">
         {choiceFacts(choice)}
@@ -97,7 +100,7 @@ function ResultRow({ choice, onPlan }: { choice: PlanChoice; onPlan: (choice: Pl
 }
 
 /** The results of a typed search; the hint line while nothing is typed and `hint` asks for it. */
-export function PlanSearchResults(props: { state: PlanSearchState; eraOnly: boolean; onPlan: (choice: PlanChoice) => void; hint?: boolean }): JSX.Element | null {
+export function PlanSearchResults(props: { state: PlanSearchState; eraOnly: EraAsk; onPlan: (choice: PlanChoice) => void; hint?: boolean }): JSX.Element | null {
   const { state, eraOnly, onPlan, hint } = props
   if (!state.typed) {
     if (hint !== true) return null

@@ -88,7 +88,8 @@ function rgb(p: MapPoint): string {
 
 export interface MapPointsLayerProps {
   points: readonly MapPoint[]
-  vp: MapViewport
+  /** Only the projection is read, so a fixed map (the Faction Planner's minimap) can hand it a whole-zone view. */
+  vp: Pick<MapViewport, 'rect' | 'view' | 'toScreen'>
   /** Same mask the canvas draws with, so a toggled-off layer hides its labels too. */
   layers: LayerMask
   /** The zone's clustered floors. Empty ⇒ no slicing is possible and every point is in band. */

@@ -14,7 +14,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright-core'
 import { SPELL_SET_OVERLAY_RANKS_KEY } from '../../src/shared/spellSetOverlay'
-import { ARTIFACTS, check, countOf, note, settle } from './appHarness.mjs'
+import { ARTIFACTS, check, countOf, note, picturesWanted, settle } from './appHarness.mjs'
+import { resizeMainWindow } from './appWindow.mjs'
+import { chipOn } from './chips.mjs'
+import { expectShownWhole } from './layoutGuards.mjs'
 import { FIXTURE_SETS } from './spellSetsFixture.mjs'
 
 /** Where pictures go: EQ_E2E_SHOT_DIR when set, else this run's artifacts folder. */
@@ -30,7 +33,12 @@ const NO_MOTION = '*,*::before,*::after{transition:none!important;animation:none
  */
 export async function shoot(app: ElectronApplication, page: Page, name: string): Promise<void> {
   try {
+    // The style stays whether or not a picture is taken, so every step after the first call runs
+    // with motion off exactly as it always has.
     await page.addStyleTag({ content: NO_MOTION }).catch(() => undefined)
+    // Only when asked or once the spec is failing (`picturesWanted`, audit 2026-12-14 row 9): 14 of
+    // these at 750 ms each were taken on every run and no check reads them.
+    if (!picturesWanted()) return
     const win = await app.browserWindow(page)
     const b64 = await win.evaluate(async (w) => {
       const b = w.getContentBounds()
@@ -104,17 +112,16 @@ export async function stepLinesTab(app: ElectronApplication, page: Page): Promis
   return picks > 0
 }
 
-/** Pick one Suggested set chip and wait for its list; the gem names, best first. */
+/** Pick one Suggested set and wait for its list; the gem names, best first. */
 async function suggested(page: Page, kind: 'buff' | 'heal' | 'damage'): Promise<string[]> {
-  const on = await page.$eval(`[data-testid="spell-suggest-${kind}"]`, (el) => el.classList.contains('MuiChip-filled')).catch(() => false)
-  if (!on) await page.click(`[data-testid="spell-suggest-${kind}"]`)
+  if ((await chipOn(page, `[data-testid="spell-suggest-${kind}"]`)) !== true) await page.click(`[data-testid="spell-suggest-${kind}"]`)
   await settle(() => attrs(page, '[data-testid="spell-suggest-list"]', 'data-kind'), (k) => k[0] === kind, { timeoutMs: 15_000 })
   return attrs(page, GEM, 'data-spell')
 }
 
-/** STEP 2a: the chips, in order, and three of them each reach a list. Returns the Heals list (Fill puts the same in). */
+/** STEP 2a: the sets, in order, and three of them each reach a list. Returns the Heals list (Fill puts the same in). */
 async function stepChips(page: Page): Promise<string[]> {
-  const chips = await page.$$eval('[data-testid^="spell-suggest-"][class*="MuiChip"]', (els) =>
+  const chips = await page.$$eval('[aria-label="Suggested set"] button', (els) =>
     els.map((el) => `${el.getAttribute('data-testid') ?? ''}=${(el.textContent ?? '').trim()}`)
   )
   // Fork #15 (2026-12-02): Permanent sits after Buffs when the classes have a permanent buff of
@@ -131,20 +138,20 @@ async function stepChips(page: Page): Promise<string[]> {
   return heals
 }
 
-/** STEP 2b: the Undead box changes Cleric 50's combat list, and is off again after. */
+/** STEP 2b: the Undead filter changes Cleric 50's combat list, and is off again after. */
 async function stepUndead(app: ElectronApplication, page: Page): Promise<void> {
   const plain = await suggested(page, 'damage')
   check('2. Combat reaches a list of gems', plain.length > 0, plain.join(', '))
-  const box = '[data-testid="spell-suggest-undead"] input'
-  check('2. the Undead box is there, off by default', (await page.isChecked(box).catch(() => true)) === false)
+  const box = '[data-testid="spell-suggest-undead"]'
+  check('2. the Undead filter is there, off by default', (await chipOn(page, box)) === false)
   await page.click(box)
   const undead = await settle(() => attrs(page, GEM, 'data-spell'), (g) => g.join('|') !== plain.join('|'), { timeoutMs: 10_000 })
-  check('2. ticking Undead changes the Cleric 50 combat list', undead.join('|') !== plain.join('|'), `off: ${plain.join(', ')} | on: ${undead.join(', ')}`)
+  check('2. Undead on changes the Cleric 50 combat list', undead.join('|') !== plain.join('|'), `off: ${plain.join(', ')} | on: ${undead.join(', ')}`)
   await reveal(page, '[data-testid="spell-suggest"]')
   await shoot(app, page, '2-suggested-damage-undead')
   await page.click(box)
   const back = await settle(() => attrs(page, GEM, 'data-spell'), (g) => g.join('|') === plain.join('|'), { timeoutMs: 10_000 })
-  check('2. …and unticking it puts the plain list back', back.join('|') === plain.join('|'))
+  check('2. …and off again puts the plain list back', back.join('|') === plain.join('|'))
 }
 
 /** STEP 2c: Show ranks sits beside Copy as text and writes the setting the overlay shares. */
@@ -154,7 +161,7 @@ async function stepShowRanks(page: Page): Promise<void> {
     .catch(() => false)
   check('2. Show ranks sits beside Copy as text', beside)
   const box = '[data-testid="spell-suggest-show-ranks"] input'
-  check('2. Show ranks is ticked by default', await page.isChecked(box).catch(() => false))
+  check('2. Show ranks is on by default', await page.isChecked(box).catch(() => false))
   // Not Copy as text itself: it would write the owner's clipboard.
   await page.click(box)
   const stored = await settle(
@@ -162,7 +169,7 @@ async function stepShowRanks(page: Page): Promise<void> {
     (v) => v === 'off',
     { timeoutMs: 5_000 }
   )
-  check('2. unticking Show ranks stores the shared setting (off)', stored === 'off', String(stored))
+  check('2. Show ranks off stores the shared setting (off)', stored === 'off', String(stored))
 }
 
 const SWAP = '[data-testid="spell-suggest-swap"]'
@@ -331,6 +338,17 @@ async function stepPaletteCard(page: Page): Promise<void> {
 }
 
 /** STEP 3: the Saved Set Workbench: the file's sets listed, the first one's gems, the Save Set line, Copies with Back up sets. */
+/** A narrow window with the side menu open: the set's name is readable and its buttons are there. */
+async function stepWorkbenchWidths(app: ElectronApplication, page: Page): Promise<void> {
+  for (const width of [900, 1000, 1280]) {
+    const sized = await resizeMainWindow(app, page, { width, height: 1000 })
+    const room = await page.$eval('[data-testid="spell-sets-name"]', (el) => el.clientWidth)
+    check(`3. at ${String(width)} px the set name box has room for a full name`, sized && room >= 120, `${String(room)} px`)
+    await expectShownWhole(page, '[data-testid="spell-sets-name"], [data-testid="spell-sets-duplicate"], [data-testid="spell-sets-delete"]', `the workbench at ${String(width)} px`)
+    await shoot(app, page, `3-workbench-${String(width)}`)
+  }
+}
+
 export async function stepSavedSets(app: ElectronApplication, page: Page): Promise<boolean> {
   await page.click('[data-testid="spell-lines-pane-sets"]')
   const want = FIXTURE_SETS.map((s) => s.name)
@@ -347,6 +365,7 @@ export async function stepSavedSets(app: ElectronApplication, page: Page): Promi
   const line =await page.$eval('[data-testid="spell-sets-save-confirm"]', (el) => el.textContent ?? '').catch(() => '')
   check('3. the grey line names Options > Automations > "Save Set"', line.includes('Options > Automations > "Save Set"'), line)
   await shoot(app, page, '3-workbench')
+  await stepWorkbenchWidths(app, page)
   await page.click('[data-testid="spell-sets-copies"]')
   await settle(() => countOf(page, '[data-testid="spell-sets-copies-dialog"]'), (n) => n === 1, { timeoutMs: 5_000 })
   await page.click('[data-testid="spell-sets-backup-now"]')
@@ -391,7 +410,7 @@ export async function stepBuffsPointer(page: Page): Promise<void> {
   await page.click('[data-testid="buffs-spellsets-link"]')
   const view = await settle(() => countOf(page, '[data-testid="spell-suggest"]'), (n) => n === 1, { timeoutMs: 15_000 })
   check('7. …the chip opens Spells > Spell sets on the Suggested pane', view === 1 && (await countOf(page, '[data-testid="spell-lines-view"]')) === 1)
-  const on = await page.$eval('[data-testid="spell-suggest-buff"]', (el) => el.classList.contains('MuiChip-filled')).catch(() => false)
+  const on = await chipOn(page, '[data-testid="spell-suggest-buff"]')
   const kinds = await settle(() => attrs(page, '[data-testid="spell-suggest-list"]', 'data-kind'), (k) => k[0] === 'buff', { timeoutMs: 15_000 })
-  check('7. …with the Buffs chip picked and its list drawn', on && kinds[0] === 'buff', `chip filled: ${String(on)}, list: ${kinds.join(',')}`)
+  check('7. …with Buffs picked and its list drawn', on === true && kinds[0] === 'buff', `Buffs pressed: ${String(on)}, list: ${kinds.join(',')}`)
 }

@@ -24,6 +24,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { realpathSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadPresenceNative, type PresenceNative } from '../src/main/presenceNative'
 import { eqRootPrefix } from '../src/main/presenceProtocol'
@@ -103,7 +104,9 @@ test('THE RUNNING SCAN finds a process under a given root, and never confuses -1
   // default — whether every overlay is on screen. On JOS-164's reporting machine the .NET version
   // of this answered 0 for a machine with the game running, which hides every overlay forever.
   const s = surface()
-  const ownRoot = eqRootPrefix(dirname(process.execPath))
+  // The image path Windows reports is the real one: under nvm-windows `process.execPath` is the
+  // C:\nvm4w\nodejs link, while the process runs from the version folder it points at.
+  const ownRoot = eqRootPrefix(realpathSync.native(dirname(process.execPath)))
   assert.equal(s.eqRunning(ownRoot), 1, 'this very process lives under that root')
 
   // NOT asserted as 0: the machine running this suite may have EverQuest open, and that is a

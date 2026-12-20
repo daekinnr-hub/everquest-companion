@@ -1,16 +1,15 @@
-// factions/FactionControls.tsx — the tab's two control rows: the WORK filters (class, reward
-// slot) and the ROW filters (search, the two hide-toggles, the shown-of-total count). Split out
-// of FactionsView.tsx at the measured file ceiling (split, never ratchet).
+// factions/FactionControls.tsx — the tab's filters: one always-visible row (search, class, Hide maxed, Hide
+// untouched, Unlocks a race, the shown-of-total count) and the rest under "More filters" (owner, 2026-12-07, the
+// remake). Split out of FactionsView.tsx at the measured file ceiling (split, never ratchet).
 
 import { type JSX } from 'react'
 import {
   Box,
   Button,
-  FormControlLabel,
+  Collapse,
   Link,
   MenuItem,
   Stack,
-  Switch,
   TableCell,
   TableHead,
   TableRow,
@@ -22,10 +21,12 @@ import { CLASS_ABBRS, type ClassAbbr } from '@shared/classCombo'
 import { classDisplayName } from '@shared/spellLevels'
 import { EQUIP_SLOTS } from '@shared/planner/types'
 import ChipMultiSelect from '../../components/ChipMultiSelect'
+import { FilterChip } from '../../components/FilterChip'
 import type { RowSort, SortKey } from './factionDerive'
 import type { SlotFilter } from './factionFilters'
 import { useUnlockLink } from '../../lib/unlockLink'
 import { ClearFilters } from '../../lib/ClearFilters'
+import { useRawPref } from '../combat/useCombatPrefs'
 
 /** The table's header: every column sorts (Faction, Ignore, Regard, Standing, On the ladder). */
 export function FactionTableHead({
@@ -36,7 +37,7 @@ export function FactionTableHead({
   onSort: (key: SortKey) => void
 }): JSX.Element {
   const cell = (key: SortKey, label: string, align?: 'right'): JSX.Element => (
-    <TableCell align={align} sortDirection={sort.key === key ? sort.dir : false}>
+    <TableCell align={align} sortDirection={sort.key === key ? sort.dir : false} sx={{ whiteSpace: 'nowrap' }}>
       <TableSortLabel
         active={sort.key === key}
         direction={sort.key === key ? sort.dir : 'asc'}
@@ -62,23 +63,8 @@ export function FactionTableHead({
   )
 }
 
-/** The WORK filters: which class the quests must serve, which slot their gear rewards must fill.
- *  `ANY` on the slot deliberately keeps quests with no gear rewards at all (factionFilters.ts). */
-export function WorkFilterControls({
-  classes,
-  onClasses,
-  slot,
-  onSlot,
-  coinOnly,
-  onCoinOnly,
-  repeatableOnly,
-  onRepeatableOnly,
-  favoritesOnly,
-  onFavoritesOnly,
-  cleanOnly,
-  onCleanOnly,
-  dontCareCount
-}: {
+/** The WORK filters' props. The class picker sits on the bar's first row (`FilterBar`); the rest are "More filters". */
+export interface WorkFilterProps {
   classes: ClassAbbr[]
   onClasses: (v: ClassAbbr[]) => void
   slot: SlotFilter
@@ -91,21 +77,32 @@ export function WorkFilterControls({
   onFavoritesOnly: (on: boolean) => void
   cleanOnly: boolean
   onCleanOnly: (on: boolean) => void
-  /** how many factions carry the don't-care mark — the clean switch's label says it */
+  /** how many factions carry the don't-care mark — the clean chip's label says it */
   dontCareCount: number
-}): JSX.Element {
+}
+
+/** How many of the work filters under "More filters" are on: the toggle says so, so a hidden filter is never silent. */
+export function moreWorkActive(w: WorkFilterProps): number {
+  return [w.slot !== 'ANY', w.coinOnly, w.repeatableOnly, w.favoritesOnly, w.cleanOnly].filter(Boolean).length
+}
+
+/** The WORK filters under "More filters": which slot the gear rewards must fill, gold, repeatable, favorites, clean.
+ *  `ANY` on the slot deliberately keeps quests with no gear rewards at all (factionFilters.ts). */
+function WorkFilterControls({
+  slot,
+  onSlot,
+  coinOnly,
+  onCoinOnly,
+  repeatableOnly,
+  onRepeatableOnly,
+  favoritesOnly,
+  onFavoritesOnly,
+  cleanOnly,
+  onCleanOnly,
+  dontCareCount
+}: WorkFilterProps): JSX.Element {
   return (
-    <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', mb: 1 }}>
-      <ChipMultiSelect
-        options={CLASS_ABBRS}
-        value={classes}
-        onChange={onClasses}
-        label="Filter quests by class"
-        placeholder="Any class"
-        optionLabel={classDisplayName}
-        minWidth={260}
-        testId="factions-class-filter"
-      />
+    <>
       <TextField
         select
         size="small"
@@ -126,75 +123,38 @@ export function WorkFilterControls({
       </TextField>
       {/* The pure DONATION quests — a stated coin turn-in and nothing to farm first: the
           walk-up-with-2-gold faction work the guard quests are famous for. */}
-      <FilterSwitch
+      <FilterChip
         label="Gold only"
-        checked={coinOnly}
+        on={coinOnly}
         onChange={onCoinOnly}
         testId="factions-coin-only"
       />
-      <FilterSwitch
+      <FilterChip
         label="Repeatable only"
-        checked={repeatableOnly}
+        on={repeatableOnly}
         onChange={onRepeatableOnly}
         testId="factions-repeatable-only"
       />
       {/* The player's own marks (owner, 2026-12-04): the quests starred on their lines here or in the
           Quests tab, one stored list (shared/quests/questFavorites.ts). */}
-      <Box title="Only the quests you starred as favorites, here or in the Quests tab">
-        <FilterSwitch
-          label="Favorites only"
-          checked={favoritesOnly}
-          onChange={onFavoritesOnly}
-          testId="factions-favorites-only"
-        />
-      </Box>
+      <FilterChip
+        label="Favorites only"
+        on={favoritesOnly}
+        onChange={onFavoritesOnly}
+        title="Only the quests you starred as favorites, here or in the Quests tab"
+        testId="factions-favorites-only"
+      />
       {/* THE EASY-RAISE HUNT (owner ask, 2026-10-12): only quests whose every stated loss lands
           on a faction marked don't-care. Marks are made by clicking a faction on any quest's
           receipt, or on an expanded faction's own line. */}
-      <Box title="Only quests and kills whose losses all cost you nothing: factions you marked don't care, factions not in your faction dump, and factions already at -2000. Click a faction on a quest's receipt to mark it.">
-        <FilterSwitch
-          label={`No loss I care about (${String(dontCareCount)} don't care)`}
-          checked={cleanOnly}
-          onChange={onCleanOnly}
-          testId="factions-clean-only"
-        />
-      </Box>
-    </Stack>
-  )
-}
-
-/** One filter switch: a small labelled toggle with its own count. A `disabledHint` renders it
- *  inert with the reason on hover — a control that cannot work says why, never just (0). */
-function FilterSwitch({
-  label,
-  checked,
-  onChange,
-  disabledHint,
-  testId
-}: {
-  label: string
-  checked: boolean
-  onChange: (on: boolean) => void
-  disabledHint?: string
-  testId: string
-}): JSX.Element {
-  return (
-    <FormControlLabel
-      title={disabledHint}
-      disabled={disabledHint !== undefined}
-      control={
-        <Switch
-          size="small"
-          checked={checked}
-          onChange={(e) => {
-            onChange(e.target.checked)
-          }}
-          data-testid={testId}
-        />
-      }
-      label={label}
-      slotProps={{ typography: { variant: 'caption', sx: { color: 'text.secondary' } } }}
-    />
+      <FilterChip
+        label={`No loss I care about (${String(dontCareCount)} don't care)`}
+        on={cleanOnly}
+        onChange={onCleanOnly}
+        title="Only quests and kills whose losses all cost you nothing: factions you marked don't care, factions not in your faction export, and factions already at -2000. Click a faction on a quest's receipt to mark it."
+        testId="factions-clean-only"
+      />
+    </>
   )
 }
 
@@ -225,8 +185,8 @@ function OtherUnlocksNote(): JSX.Element {
   )
 }
 
-/** The race-gate controls: the hunt switch (the gates are the rulebook's, so it works before any
- *  achievements dump) and — only while it is on — its two refinements: the still-needed switch
+/** The race-gate controls: the hunt chip (the gates are the rulebook's, so it works before any
+ *  achievements dump) and — only while it is on — its two refinements: the still-needed chip
  *  that drops settled gates (which needs the dump, and says so), and the race picker that keeps
  *  only the picked races' gates. Split out of `FilterBar` at the 100-line function ceiling. */
 function RaceGateSwitches({
@@ -249,9 +209,10 @@ function RaceGateSwitches({
 }): JSX.Element {
   return (
     <>
-      <FilterSwitch
-        label={`Unlocks a race (${String(unlockers)})`}
-        checked={toggles.unlocksOnly}
+      <FilterChip
+        label="Unlocks a race"
+        count={unlockers}
+        on={toggles.unlocksOnly}
         onChange={toggles.onUnlocksOnly}
         testId="factions-unlocks-only"
       />
@@ -259,15 +220,12 @@ function RaceGateSwitches({
           has already settled (the ✓ ones stay visible by default for the friend case). Which
           gates are settled is the achievements dump's knowledge and nothing else's. */}
       {toggles.unlocksOnly && (
-        <FilterSwitch
+        <FilterChip
           label="Still needed"
-          checked={toggles.unlocksPending}
+          on={toggles.unlocksPending}
           onChange={toggles.onUnlocksPending}
-          disabledHint={
-            unlocksKnown
-              ? undefined
-              : 'Which gates you have settled comes from the achievements export - type /outputfile achievements in game and this lights up.'
-          }
+          disabled={!unlocksKnown}
+          title={unlocksKnown ? undefined : 'Needs your achievements: type /outputfile achievements in game.'}
           testId="factions-unlocks-pending"
         />
       )}
@@ -314,14 +272,14 @@ function RecentSwitch({
 }): JSX.Element {
   return (
     <>
-      <Box title="Only the factions whose standing the log reported changing inside the window. Each moved row wears a chip with how many times and by how much.">
-        <FilterSwitch
-          label={`Moved recently (${String(count)})`}
-          checked={toggles.recentOnly}
-          onChange={toggles.onRecentOnly}
-          testId="factions-recent-only"
-        />
-      </Box>
+      <FilterChip
+        label="Moved recently"
+        count={count}
+        on={toggles.recentOnly}
+        onChange={toggles.onRecentOnly}
+        title="Only factions that moved in this time. Each shows how many times and by how much."
+        testId="factions-recent-only"
+      />
       {toggles.recentOnly && (
         <TextField
           select
@@ -345,17 +303,11 @@ function RecentSwitch({
   )
 }
 
-/** The row controls: search, the two hide-toggles, and the shown-of-total count on the far end. */
-export function FilterBar({
-  query,
-  onQuery,
-  toggles,
-  counts,
-  unlocksKnown,
-  raceOptions,
-  expandedCount,
-  onCollapseAll
-}: {
+/** Where "More filters" being open is remembered (a promise to every install: never rename). */
+export const MORE_FILTERS_KEY = 'eq.factions.moreFilters'
+
+/** The bar's own props: the search and the row toggles (the controller's `bar` bundle). */
+export interface FilterBarProps {
   query: string
   onQuery: (q: string) => void
   toggles: {
@@ -384,49 +336,28 @@ export function FilterBar({
   /** how many rows are expanded — the collapse-all affordance shows only while any are */
   expandedCount: number
   onCollapseAll: () => void
-}): JSX.Element {
+}
+
+/** The "More filters" toggle: remembered open or shut, and it counts the filters it hides that are on. */
+function MoreToggle({ open, onOpen, active }: { open: boolean; onOpen: (on: boolean) => void; active: number }): JSX.Element {
   return (
-    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 1 }}>
-      <TextField
-        size="small"
-        placeholder="Search factions, quests, items…"
-        value={query}
-        onChange={(e) => {
-          onQuery(e.target.value)
-        }}
-        slotProps={{ htmlInput: { 'data-testid': 'factions-search' } }}
-        sx={{ width: 260 }}
-      />
-      {/* The search's SCOPE, beside the box it scopes: rewards-only finds the quest that GRANTS
-          an item (the chain's final step) instead of everything that consumes one. */}
-      <FilterSwitch
-        label="Rewards only"
-        checked={toggles.rewardsOnly}
-        onChange={toggles.onRewardsOnly}
-        testId="factions-rewards-only"
-      />
-      <RecentSwitch toggles={toggles} count={counts.recent} />
-      <FilterSwitch
-        label={`Hide untouched (${String(counts.untouched)})`}
-        checked={toggles.hideUntouched}
-        onChange={toggles.onHideUntouched}
-        testId="factions-hide-untouched"
-      />
-      <FilterSwitch
-        label={`Hide maxed (${String(counts.maxed)})`}
-        checked={toggles.hideMaxed}
-        onChange={toggles.onHideMaxed}
-        testId="factions-hide-maxed"
-      />
-      {/* Only the factions still GATING a race unlock — each row's chip says which race. The
-          count is 0 without an achievements dump, and the switch is honest about that: it shows
-          an empty table rather than pretending to know. */}
-      <RaceGateSwitches
-        toggles={toggles}
-        unlockers={counts.unlockers}
-        unlocksKnown={unlocksKnown}
-        raceOptions={raceOptions}
-      />
+    <Button
+      size="small"
+      variant="outlined"
+      aria-expanded={open}
+      onClick={() => onOpen(!open)}
+      data-testid="factions-more-filters"
+      sx={{ textTransform: 'none', py: 0, minWidth: 0, color: active > 0 ? 'primary.main' : 'text.secondary', borderColor: 'divider' }}
+    >
+      {open ? 'Fewer filters ▴' : `More filters${active > 0 ? ` (${String(active)} on)` : ''} ▾`}
+    </Button>
+  )
+}
+
+/** The rest of the bar's first row: the right-hand end, collapse all and the shown-of-total count. */
+function BarEnd({ counts, expandedCount, onCollapseAll }: Pick<FilterBarProps, 'counts' | 'expandedCount' | 'onCollapseAll'>): JSX.Element {
+  return (
+    <>
       <ClearFilters view="factions" />
       <Box sx={{ flexGrow: 1 }} />
       {expandedCount > 0 && (
@@ -443,6 +374,57 @@ export function FilterBar({
       <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="factions-count">
         {counts.shown} of {counts.total}
       </Typography>
-    </Stack>
+    </>
+  )
+}
+
+/**
+ * The filters (owner, 2026-12-07, the remake): search, class, Hide maxed, Hide untouched and Unlocks a race always
+ * on the first row; the rest under "More filters", remembered open or shut (`MORE_FILTERS_KEY`).
+ */
+export function FilterBar({ work, ...bar }: FilterBarProps & { work: WorkFilterProps }): JSX.Element {
+  const { query, onQuery, toggles, counts } = bar
+  const [rawMore, setRawMore] = useRawPref(MORE_FILTERS_KEY)
+  const more = rawMore === 'on'
+  const hiddenOn = moreWorkActive(work) + Number(toggles.rewardsOnly) + Number(toggles.recentOnly)
+  return (
+    <Box sx={{ mb: 1 }}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <TextField
+          size="small"
+          placeholder="Search factions, quests, items…"
+          value={query}
+          onChange={(e) => {
+            onQuery(e.target.value)
+          }}
+          slotProps={{ htmlInput: { 'data-testid': 'factions-search' } }}
+          sx={{ width: 260 }}
+        />
+        <ChipMultiSelect
+          options={CLASS_ABBRS}
+          value={work.classes}
+          onChange={work.onClasses}
+          label="Class"
+          placeholder="Any class"
+          optionLabel={classDisplayName}
+          minWidth={200}
+          testId="factions-class-filter"
+        />
+        <FilterChip label="Hide maxed" count={counts.maxed} on={toggles.hideMaxed} onChange={toggles.onHideMaxed} testId="factions-hide-maxed" />
+        <FilterChip label="Hide untouched" count={counts.untouched} on={toggles.hideUntouched} onChange={toggles.onHideUntouched} testId="factions-hide-untouched" />
+        {/* Only the factions still GATING a race unlock — each row's chip says which race. */}
+        <RaceGateSwitches toggles={toggles} unlockers={counts.unlockers} unlocksKnown={bar.unlocksKnown} raceOptions={bar.raceOptions} />
+        <MoreToggle open={more} onOpen={(on) => setRawMore(on ? 'on' : null)} active={hiddenOn} />
+        <BarEnd counts={counts} expandedCount={bar.expandedCount} onCollapseAll={bar.onCollapseAll} />
+      </Stack>
+      <Collapse in={more} unmountOnExit>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', pt: 1 }} data-testid="factions-more-row">
+          <WorkFilterControls {...work} />
+          {/* The search's SCOPE: rewards-only finds the quest that GRANTS an item instead of everything that consumes one. */}
+          <FilterChip label="Rewards only" on={toggles.rewardsOnly} onChange={toggles.onRewardsOnly} testId="factions-rewards-only" />
+          <RecentSwitch toggles={toggles} count={counts.recent} />
+        </Stack>
+      </Collapse>
+    </Box>
   )
 }

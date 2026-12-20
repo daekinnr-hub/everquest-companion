@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { joinNotes } from '../../src/shared/quests/questStepRole'
+import { questWordedOtherWay } from '../../src/shared/quests/questSameItem'
 import type { QuestDetail, QuestDetailIndex, QuestFactionGate, QuestStep, QuestStepFaction } from '../../src/shared/quests/types'
 import { compareReading, hasSerious, newHits, rulesHash, sortedJson } from './questReviewCompare'
 import type { Comparison, DiffField } from './questReviewCompare'
@@ -43,7 +44,7 @@ export interface StepFacts {
   role?: QuestStep['role']
 }
 
-export type QuestOverride = Partial<Pick<QuestDetail, 'steps' | 'handIns' | 'factionGates' | 'sayLines' | 'prereqQuests' | 'giverLoc' | 'spellings'>> & {
+export type QuestOverride = Partial<Pick<QuestDetail, 'steps' | 'handIns' | 'factionGates' | 'sayLines' | 'prereqQuests' | 'giverLoc' | 'spellings' | 'options' | 'guideCuts' | 'notNeeded'>> & {
   /** FACT patches over the rule steps (an override with no SERIOUS difference never states `steps`) */
   stepFacts?: StepFacts[]
 }
@@ -146,6 +147,19 @@ class Ids {
 }
 
 /**
+ * A reading step's text: the paired rule step's (text-only differences do not count), except that a step the reading
+ * words as another way ("Or give the Field Supplies to ...") keeps those words: the graph reads them (questStepTree.ts:
+ * an alternative is no chain). The id stays the rule step's either way.
+ */
+function pairedText(read: string, rule: string | undefined): string {
+  if (rule === undefined) return read
+  return questWordedOtherWay(read) && !questWordedOtherWay(rule) ? read : rule
+}
+
+/** A paired rule step, unless an own step stands for it (its id): then the pairing is no pairing. */
+const unclaimed = (r: QuestStep | undefined, claimed: ReadonlySet<string>): QuestStep | undefined => (r === undefined || claimed.has(r.id) ? undefined : r)
+
+/**
  * A reading's steps as `QuestStep`s. A step the comparison paired with a rule step keeps that
  * step's id, text and part (text-only differences do not count), so a player's ticks survive;
  * a new step gets the rules' own id of its part and text. A stored override's own step (it has an
@@ -154,15 +168,24 @@ class Ids {
  */
 export function toOverrideSteps(read: readonly ReaderStep[], rules: readonly QuestStep[], pairs: ReadonlyMap<number, number>): QuestStep[] {
   const ids = new Ids()
+  const idOf = (s: ReaderStep): string | undefined => {
+    const id = (s as Partial<QuestStep>).id
+    return typeof id === 'string' ? id : undefined
+  }
+  // a rule step an own step stands for (its id) pairs with no other step: that step would take its id and text
+  const claimed = new Set(read.map(idOf).filter((x) => x !== undefined))
   return read.map((s, i) => {
     const j = pairs.get(i)
-    const own = typeof (s as Partial<QuestStep>).id === 'string' ? (s as QuestStep) : undefined
-    const r = own || j === undefined ? undefined : rules[j]
+    const own = idOf(s) === undefined ? undefined : (s as QuestStep)
+    const r = own ? undefined : unclaimed(j === undefined ? undefined : rules[j], claimed)
     const { part: _p, text: _t, ...facts } = s
     const part = r ? r.part : s.part
-    const text = r ? r.text : s.text
+    const text = pairedText(s.text, r?.text)
     const step: QuestStep = { ...facts, id: ids.next(part, text, own?.id ?? r?.id), order: i, text }
     if (part !== undefined) step.part = part
+    // a reading has no container field: the rule step's stays (Warrior Epic, review 2026-12-10, e772890f6: the judged
+    // steps dropped "container": "Red Scabbard" and listed it as a need of each of the three combines)
+    if (r?.container !== undefined && step.container === undefined) step.container = r.container
     return step
   })
 }
@@ -329,7 +352,8 @@ function applyOne(d: QuestDetail, r: QuestReview): QuestDetail {
 
 /** The rules already read everything the override states: its fields compare equal and its FACT patches change no step. */
 function caughtUp(d: QuestDetail, o: QuestOverride): boolean {
-  if (compareReading(o, d).differences.length > 0) return false
+  // a guide cut or an item not needed is no reading the rules could catch up with: it stands while the override does
+  if (o.guideCuts?.length || o.notNeeded?.length || compareReading(o, d).differences.length > 0) return false
   const steps = d.steps ?? []
   return !o.stepFacts?.length || withStepFacts(steps, o.stepFacts).every((s, i) => sortedJson(s) === sortedJson(steps[i]))
 }

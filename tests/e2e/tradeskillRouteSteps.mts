@@ -23,6 +23,7 @@
  */
 import type { Page } from 'playwright-core'
 import { check, countOf, note, settle } from './appHarness.mjs'
+import { expectNoBrokenWords } from './layoutGuards.mjs'
 
 const sel = (id: string): string => `[data-testid="${id}"]`
 const NAV = sel('nav-tradeskills')
@@ -98,6 +99,7 @@ async function checkRoute(page: Page): Promise<string> {
 /** The shopping list: it is for the next step, follows the combines, and copies as text. */
 async function checkShopping(page: Page, first: string): Promise<void> {
   check('the shopping list is beside the route', (await countOf(page, SHOP)) === 1)
+  await expectNoBrokenWords(page, '[data-testid="app-content"]', 'Tradeskills, Your route with its shopping list')
   check("…for the route's next step", (await textOf(page, `${sel('tradeskill-shopping-for')} ${sel('planner-donor-name')}`)) === first, first)
   if ((await countOf(page, LINE)) === 0) {
     note('the next step lists no materials: the shopping lines, the combines and the copy were not checked')

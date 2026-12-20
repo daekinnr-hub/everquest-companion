@@ -27,6 +27,7 @@ import {
   weekClearsStorageKey,
   type WeekClears
 } from './weekClears'
+import { primaryName } from '../../../../shared/characterAliases'
 
 export interface WeekClearsApi {
   /** the value to pass tierLadder as `manualBaseTs`: the mark, iff it is live for `w`. */
@@ -67,7 +68,8 @@ function emit(next: Snapshot): void {
 }
 
 function keyOf(c: { name: string; server: string } | null): string | null {
-  return c ? `${c.name}_${c.server}` : null
+  // An alias's clears are its character's: the primary's key (shared/characterAliases.ts).
+  return c ? `${primaryName(c)}_${c.server}` : null
 }
 
 function watch(): void {

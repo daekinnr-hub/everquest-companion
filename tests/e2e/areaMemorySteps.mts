@@ -26,6 +26,7 @@
 
 import type { Page } from 'playwright-core'
 import { check, countOf, note, settle } from './appHarness.mjs'
+import { eraLater, setEraRow } from './eraFilterSteps.mjs'
 import { pickIn } from './gearFilterSteps.mjs'
 
 /** The one nav row the whole gear area hangs off (JOS-324), and a module that is not in it. */
@@ -59,8 +60,7 @@ export async function textOf(page: Page, sel: string): Promise<string> {
 }
 
 /**
- * Is this toggle chip LIT? The bar's ON/OFF idiom is `color="primary" variant="filled"` when on and
- * `outlined` when off (GearFilterBar/EffectFilterBar's `ToggleChip`), so the class list is the
+ * Is this filter chip LIT? `components/FilterChip.tsx` is `filled` when on and `outlined` when off, so the class list is the
  * honest reading — a chip's label says the same thing whichever state it is in.
  */
 export async function chipLit(page: Page, sel: string): Promise<string> {
@@ -305,7 +305,6 @@ const GEAR_TAB = '[data-testid="tab-gear"]'
 const GEAR_VIEW = '[data-testid="gear-view"]'
 const GEAR_SEARCH = '[data-testid="gear-search"] input'
 const GEAR_SLOT = '[data-testid="gear-slot"]'
-const GEAR_ERA = '[data-testid="gear-era-toggle"]'
 const GEAR_OWNED = '[data-testid="gear-owned-toggle"]'
 const GEAR_COUNT = '[data-testid="gear-count"]'
 const GEAR_UPGRADE_LABEL = '[data-testid="gear-upgrade-label"]'
@@ -330,7 +329,7 @@ async function readGear(page: Page): Promise<Fingerprint> {
   return {
     search: await valueOf(page, GEAR_SEARCH),
     slots: await textOf(page, GEAR_SLOT),
-    era: await chipLit(page, GEAR_ERA),
+    era: await eraLater(page, 'gear'),
     owned: await chipLit(page, GEAR_OWNED),
     sort: await sortedBy(page),
     upgrade: await textOf(page, GEAR_UPGRADE_LABEL),
@@ -357,7 +356,7 @@ export async function stepGearMemory(page: Page): Promise<void> {
   // owned toggle OFF, so a blind click on era would have put it back to its shipped default and
   // fingerprinted that. Era OFF is not the default; owned ON is not the default; both are asked for
   // by name so this step is independent of whatever ran before it.
-  await setChip(page, GEAR_ERA, 'off')
+  await setEraRow(page, 'gear', 'later', true)
   await setChip(page, GEAR_OWNED, 'on')
   await page.click(GEAR_SORT_HP, { timeout: 15_000 })
   await page.focus(GEAR_TIER_SLIDER, { timeout: 15_000 })
@@ -370,7 +369,7 @@ export async function stepGearMemory(page: Page): Promise<void> {
     'the Gear tab is holding a form nothing defaults to before it is taken away',
     parked.search === GEAR_PARKED_SEARCH &&
       parked.slots.includes(GEAR_PARKED_SLOT) &&
-      parked.era === 'off' &&
+      parked.era === 'on' &&
       parked.owned === 'on' &&
       parked.upgrade.includes('Tier 1'),
     Object.entries(parked)
@@ -403,7 +402,7 @@ export async function stepGearMemoryRelaunched(page: Page): Promise<void> {
   const back = await readGear(page)
   check('the sort survives the process — the column the last launch chose still sorts', back.sort.startsWith('HP:'), `the sort reads ${back.sort}`)
   check('a slot pick does NOT survive the process — a fresh launch opens on every slot', !back.slots.includes(GEAR_PARKED_SLOT), `slots read "${back.slots}"`)
-  check('the era chip switched off survives the process, rather than reverting to its shipped default', back.era === 'off', `the era chip reads ${back.era}`)
+  check('listing what is not out yet survives the process, rather than reverting to its shipped default', back.era === 'on', `the era chip reads ${back.era}`)
   check('…and so does the owned chip switched on', back.owned === 'on', `the owned chip reads ${back.owned}`)
   check(
     'a TYPED search does NOT survive the process — the box is empty on a fresh launch',
@@ -420,7 +419,6 @@ const PLANNER_SEARCH = '[data-testid="planner-search"] input'
 const PLANNER_GROUPBY = '[data-testid="planner-groupby"]'
 const PLANNER_SOCKET_WORN = '[data-testid="planner-socket-worn"]'
 const PLANNER_SOCKET_PROC = '[data-testid="planner-socket-proc"]'
-const PLANNER_ERA = '[data-testid="planner-era-toggle"]'
 const PLANNER_NONEQUIP = '[data-testid="planner-nonequip-toggle"]'
 const PLANNER_EFFECT_ROW = '[data-testid="planner-effect-row"]'
 const PLANNER_DONOR_ROW = '[data-testid="planner-donor-row"]'
@@ -434,7 +432,7 @@ async function readBrowse(page: Page): Promise<Fingerprint> {
       PLANNER_SOCKET_WORN
     ),
     groupBy: await textOf(page, PLANNER_GROUPBY),
-    era: await chipLit(page, PLANNER_ERA),
+    era: await eraLater(page, 'planner'),
     nonEquip: await chipLit(page, PLANNER_NONEQUIP),
     groups: String(await countOf(page, PLANNER_EFFECT_ROW)),
     donors: String(await countOf(page, PLANNER_DONOR_ROW))

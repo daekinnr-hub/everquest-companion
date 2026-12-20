@@ -51,11 +51,12 @@ test('the class sentence is the class gate in the player\'s words', () => {
   // A caster reads its own attribute and the other is named as dead.
   assert.match(planBlurb('dd', ['WIZ']), /WIZ: mana reads INT, so WIS scores nothing\.$/)
   assert.match(planBlurb('healer', ['CLR']), /CLR: mana reads WIS, so INT scores nothing\.$/)
-  // A mixed trio reads both, and says neither is dead.
-  assert.match(planBlurb('balanced', ['SHD', 'PAL', 'WAR']), /SHD, PAL and WAR: mana reads INT and WIS\.$/)
+  // A mixed trio reads only the character's higher one (owner, 2026-12-16), named once the Best in slot sheet has said which.
+  assert.match(planBlurb('balanced', ['SHD', 'PAL', 'WAR']), /SHD, PAL and WAR: mana reads only the higher of INT and WIS\.$/)
+  assert.match(planBlurb('balanced', ['SHD', 'PAL', 'WAR'], 'WIS'), /mana reads WIS, the higher one on your Best in slot sheet, so INT scores nothing\.$/)
   // Backstab is said only beside a rogue.
   assert.match(planBlurb('dps1h', ['ROG']), /backstab counts\.$/)
   assert.doesNotMatch(planBlurb('dps1h', ['MNK']), /backstab/)
   // No trio is unknown, not nobody.
-  assert.match(planBlurb('dps', []), /No class picked, so every stat an item states counts\.$/)
+  assert.match(planBlurb('dps', []), /No class picked, so every stat an item states counts \(of INT and WIS, the larger\)\.$/)
 })

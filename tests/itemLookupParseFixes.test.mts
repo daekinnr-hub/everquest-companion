@@ -214,3 +214,39 @@ test('THE {{:Does Not Exist}} BANNER IS READ AS doesNotExist; without it the fie
   assert.equal(parseItemWikitext('Oakwynd', OAKWYND.replace('{{:Does Not Exist}}', '<!-- {{:Does Not Exist}} -->')).doesNotExist, undefined, 'a comment is not the page')
   assert.equal(parseItemWikitext('Oakwynd', OAKWYND.replace('{{:Does Not Exist}}', '{{DNE}}')).doesNotExist, undefined, '{{DNE}} is another template')
 })
+
+// Thurible of Efficacy as the wiki has it (rev of 2026-12, batch-delta): one focus in the stats
+// block, a second in `|focus_effect`. The field used to be read only when the block had no focus.
+const THURIBLE_OF_EFFICACY = `{{Kunark Era}}
+
+<onlyinclude>{{Itempage
+|itemname = Thurible of Efficacy
+|notes = Cannot add motes to level
+|lucy_img_ID = 971
+|statsblock =
+Slot: RANGE<br>
+Size: LARGE WT: 0.1<br>
+Class: CLR, DRU, SHM, NEC, WIZ, MAG, ENC<br>
+Race: ALL<br>
+Focus Effect: [[Improved Damage III]]<br>
+|focus_effect = Mana Preservation III
+
+|dropsfrom =
+
+[[Karnor's Castle]]
+
+* Protector's Chest
+
+}}</onlyinclude>
+
+[[Category:Range]]`
+
+test('|focus_effect is kept beside a stats-block focus line; the same focus named twice is one line', () => {
+  const foci = (wikitext: string): string[] =>
+    (parseItemWikitext('Thurible of Efficacy', wikitext).stats?.effects ?? []).map((e) => `${e.kind}: ${e.name}`)
+  assert.deepEqual(foci(THURIBLE_OF_EFFICACY), ['focus: Improved Damage III', 'focus: Mana Preservation III'])
+  const twice = THURIBLE_OF_EFFICACY.replace('|focus_effect = Mana Preservation III', '|focus_effect = [[Improved Damage III]]')
+  assert.deepEqual(foci(twice), ['focus: Improved Damage III'])
+  const fieldOnly = THURIBLE_OF_EFFICACY.replace('Focus Effect: [[Improved Damage III]]<br>\n', '')
+  assert.deepEqual(foci(fieldOnly), ['focus: Mana Preservation III'])
+})

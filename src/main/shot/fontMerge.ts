@@ -3,13 +3,14 @@
 // and boxes (the icon is placed from them, readItemShot.ts); a cell the game's font matched exactly
 // replaces the OCR words under it. Everything else (the title bar's own font, art, a UI scale the
 // font does not fit, another skin's font) stays as OCR read it. No line is added where OCR read none:
-// the only such cells on the fixtures were button labels (`Place`), which the page has no use for.
+// the only such cells on the fixtures were button labels (`Place`), which the page has no use for. The
+// one exception is the Tier bar (`tierBarCells`), which the de-level needs and OCR reads as junk.
 //
 // ELECTRON-FREE.
 
 import type { FontCell, FontRead } from './fontReader'
 import { resolveIl } from './fontWords'
-import type { OcrLine, OcrWord } from './ocr'
+import { labelBox, type OcrLine, type OcrWord } from './ocr'
 import type { Box } from './pixels'
 
 /**
@@ -74,12 +75,21 @@ function lineBeside(lines: readonly OcrLine[], c: Box): number {
   return best
 }
 
-/** An OCR line's text with its exact cells in place of the words under them. */
+/**
+ * An OCR line's text with its exact cells in place of the words under them. Its `lead` stays OCR's,
+ * unless OCR read no `Class` or `Race` word there and the font did: then the font's cell leads (owner,
+ * 2026-12-10: Broken Arrow). OCR read the window's diagonal arrow as one junk word over `Class: ALL`
+ * (`Ne I.`); the font read the row, but the line kept the junk word as its lead, so the icon box was
+ * placed from the arrow and fell on the title bar (pants and shields offered, no arrow). OCR's own
+ * label word is kept where it has one: at 1.5x the font's cell box sits a few pixels off the word's
+ * (Malkil's Windstriker, whose bow then fell out of the top two).
+ */
 function replaced(line: OcrLine, cells: readonly OcrWord[]): OcrLine {
   if (line.words === undefined) return line
   const kept = line.words.filter((w) => !cells.some((c) => overlap(w.box.x, w.box.x + w.box.w, c.box.x, c.box.x + c.box.w) > COVERED * w.box.w))
   const words = [...kept, ...cells].sort((a, b) => a.box.x - b.box.x)
-  return { ...line, text: words.map((w) => w.text).join(' '), words }
+  const lead = labelBox(line.words) === undefined ? (labelBox(words) ?? line.lead) : line.lead
+  return { ...line, text: words.map((w) => w.text).join(' '), words, lead }
 }
 
 /**
@@ -136,21 +146,63 @@ export function confirmedCells(lines: readonly OcrLine[], read: FontRead): { lin
   return out
 }
 
+/** The OCR line an exact cell joins: the one under it, else (3+ letters or digits) the one beside it; -1 for none. */
+function exactLine(lines: readonly OcrLine[], c: FontCell): number {
+  const under = lineUnder(lines, c.box)
+  if (under >= 0) return under
+  return (c.text.match(/[A-Za-z0-9]/g) ?? []).length < ALONE_MIN ? -1 : lineBeside(lines, c.box)
+}
+
 /** OCR's lines, in OCR's order, with the font reader's exact cells in place of what OCR read there. */
 export function mergeFont(lines: readonly OcrLine[], read: FontRead, counts: ReadonlyMap<string, number>): OcrLine[] {
   const byLine = new Map<number, OcrWord[]>()
-  for (const { line, cell } of confirmedCells(lines, read)) {
-    byLine.set(line, [...(byLine.get(line) ?? []), { text: resolveIl(cell.text.replace(/\s+/g, ' '), counts), box: cell.box }])
+  const add = (i: number, c: FontCell, text = resolveIl(c.text.replace(/\s+/g, ' '), counts)): void => {
+    if (i >= 0) byLine.set(i, [...(byLine.get(i) ?? []), { text, box: c.box }])
   }
-  for (const c of exactCells(read)) {
-    const word = { text: resolveIl(c.text.replace(/\s+/g, ' '), counts), box: c.box }
-    const under = lineUnder(lines, c.box)
-    if (under < 0 && (c.text.match(/[A-Za-z0-9]/g) ?? []).length < ALONE_MIN) continue
-    const i = under >= 0 ? under : lineBeside(lines, c.box)
-    if (i >= 0) byLine.set(i, [...(byLine.get(i) ?? []), word])
-  }
-  return lines.map((l, i) => {
+  for (const { line, cell } of confirmedCells(lines, read)) add(line, cell)
+  const exact = exactCells(read)
+  for (const c of exact) add(exactLine(lines, c), c)
+  // The Tier bar's two cells: onto the OCR line under them, else a line of their own (below).
+  const bar = tierBarCells(read).filter((c) => !exact.includes(c))
+  const barLine = bar.length === 0 ? -1 : lineUnder(lines, bar[0].box)
+  for (const c of barLine < 0 ? [] : bar) add(barLine, c, c.text)
+  const merged = lines.map((l, i) => {
     const cells = byLine.get(i)
     return cells === undefined ? l : replaced(l, cells)
   })
+  return barLine < 0 && bar.length > 0 ? withLine(merged, bar) : merged
+}
+
+/**
+ * The Tier bar beside Merge Item (`Tier 1   0 / 2`) is drawn in another font: its letters come back right
+ * at fits of 0.39-0.44 (War-Hardened Legplates +1, Cap of the Arcanist +1, Bloodstar Pendant +8; owner,
+ * 2026-12-10), where art fits 0.6 and up, so no exact cell carries it. OCR reads that row, buttons and
+ * bar together, as junk (`tern | TEE`), and the +N window was worked back at every merge progress with
+ * numbers left `?`. Its two cells are taken only together: a `Tier N` label and an `x / y` count right of
+ * it on the same row. The de-level then uses them only when they fit the name's tier
+ * (itemDelevel.ts `tierBarFraction`: N the name's, y = 2^N, x < y).
+ */
+export const TIER_BAR_FIT = 0.5
+const TIER_LABEL = /^[Tl]ier\s*\d{1,2}$/
+const TIER_COUNT = /^\d{1,4}\s*\/\s*\d{1,4}$/
+
+export function tierBarCells(read: FontRead): FontCell[] {
+  const near = read.cells.filter((c) => c.fit <= TIER_BAR_FIT)
+  for (const label of near.filter((c) => TIER_LABEL.test(c.text.trim()))) {
+    const end = label.box.x + label.box.w
+    const count = near.find((c) => TIER_COUNT.test(c.text.trim()) && Math.abs(c.box.y - label.box.y) <= 2 && c.box.x > end && c.box.x - end <= 3 * label.box.h)
+    if (count !== undefined) return [label, count]
+  }
+  return []
+}
+
+/** `cells` as a line of their own, placed among OCR's lines by height (the one line the merge adds). */
+function withLine(lines: readonly OcrLine[], cells: readonly FontCell[]): OcrLine[] {
+  const words = cells.map((c) => ({ text: c.text, box: c.box }))
+  const x0 = Math.min(...cells.map((c) => c.box.x))
+  const y0 = Math.min(...cells.map((c) => c.box.y))
+  const box = { x: x0, y: y0, w: Math.max(...cells.map((c) => c.box.x + c.box.w)) - x0, h: Math.max(...cells.map((c) => c.box.y + c.box.h)) - y0 }
+  const line: OcrLine = { text: words.map((w) => w.text).join(' '), box, lead: words[0].box, words }
+  const at = lines.findIndex((l) => l.box.y > y0)
+  return at < 0 ? [...lines, line] : [...lines.slice(0, at), line, ...lines.slice(at)]
 }

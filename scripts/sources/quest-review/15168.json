@@ -4,7 +4,7 @@
     "haiku",
     "sonnet"
   ],
-  "note": "Page says Kill Ice Giants for the Block of Permafrost (a kill step), the book handed to Tenal is Redblade's Legacy, and the Note lines add two craft steps; the Spiroc Lord zone is Plane of Air in the checklist but Plane of Sky in the walkthrough, so that zone is left out.",
+  "note": "The Checklist names three mobs for the Ball of Everliving Golem (Fright, Dread, Terror), so no single npc; the Ice Giants line is a kill; Option 2 steps are optional; the book is Redblade's Legacy, handed to Tenal; the Notes add two combine steps; giver stands at -239, -566.",
   "override": {
     "giverLoc": {
       "x": -566,
@@ -95,6 +95,7 @@
       {
         "id": "1e3dfec1",
         "kind": "loot",
+        "note": "on the lake floor at +2513, +920, underneath the aviak tower",
         "order": 1,
         "part": "Jeweled Dragon Head Hilt",
         "receives": [
@@ -173,7 +174,6 @@
       {
         "id": "5adc4408",
         "kind": "kill",
-        "npc": "Fright",
         "order": 6,
         "part": "Finely Crafted Dragon Head Hilt",
         "receives": [
@@ -194,7 +194,7 @@
             "item": "Ball of Everliving Golem"
           }
         ],
-        "id": "b5e5f4ea",
+        "id": "3f77bc8c",
         "kind": "give",
         "npc": "Wenden Blackhammer",
         "order": 7,
@@ -202,7 +202,20 @@
         "receives": [
           "Finely Crafted Dragon Head Hilt"
         ],
-        "text": "Give Severely Damaged Dragon Head Hilt, Rejesiam Ore, and Ball of Everliving Golem to Wenden Blackhammer (MQable)"
+        "text": "Give Severely Damaged Dragon Head Hilt, Rejesiam Ore, and Ball of Everliving Golem to Wenden Blackhammer"
+      },
+      {
+        "id": "3d22759b",
+        "kind": "kill",
+        "note": "Always drops. Confirmed to drop in EQL",
+        "npc": "Denken Strongpick",
+        "order": 8,
+        "part": "The Blades",
+        "receives": [
+          "Ancient Sword Blade"
+        ],
+        "text": "Kill Denken Strongpick in Ocean of Tears. Loot Ancient Sword Blade. Always drops. Confirmed to drop in EQL",
+        "zone": "Ocean of Tears"
       },
       {
         "id": "52030cf9",
@@ -212,7 +225,8 @@
             "item": "Keg of Vox Tail Ale"
           }
         ],
-        "order": 8,
+        "optional": true,
+        "order": 9,
         "part": "The Blades",
         "text": "Purchase A Keg of Vox Tail Ale from various merchants across Norrath."
       },
@@ -225,15 +239,16 @@
             "item": "Rebreather"
           }
         ],
-        "order": 9,
+        "optional": true,
+        "order": 10,
         "part": "The Blades",
         "text": "Purchase two(2) Rebreathers from other players, or craft as a Gnome with Tinkering Skill, Trivial 175."
       },
       {
         "id": "3a24b7e6",
         "kind": "kill",
-        "npc": "Ice Giants",
-        "order": 10,
+        "optional": true,
+        "order": 11,
         "part": "The Blades",
         "receives": [
           "Block of Permafrost"
@@ -257,7 +272,8 @@
         "id": "1d863567",
         "kind": "give",
         "npc": "Denken Strongpick",
-        "order": 11,
+        "optional": true,
+        "order": 12,
         "part": "The Blades",
         "receives": [
           "Ancient Sword Blade"
@@ -269,7 +285,7 @@
         "id": "95e388d9",
         "kind": "kill",
         "npc": "Queen Velazul Di`zok",
-        "order": 12,
+        "order": 13,
         "part": "The Blades",
         "receives": [
           "Ancient Blade"
@@ -281,7 +297,7 @@
         "id": "ccd52ae6",
         "kind": "talk",
         "npc": "Kargek Redblade",
-        "order": 13,
+        "order": 14,
         "part": "The Red Scabbard",
         "receives": [
           "Wax Sealed Note"
@@ -298,7 +314,7 @@
         "id": "a7e64c7d",
         "kind": "give",
         "npc": "Oknoggin Stonesmacker",
-        "order": 14,
+        "order": 15,
         "part": "The Red Scabbard",
         "receives": [
           "Tiny Lute"
@@ -315,7 +331,7 @@
         "id": "a034ba4e",
         "kind": "give",
         "npc": "Kargek Redblade",
-        "order": 15,
+        "order": 16,
         "part": "The Red Scabbard",
         "receives": [
           "Redblade's Legacy"
@@ -331,7 +347,7 @@
         "id": "833fbc2e",
         "kind": "give",
         "npc": "Tenal Redblade",
-        "order": 16,
+        "order": 17,
         "part": "The Red Scabbard",
         "receives": [
           "Totem of the Freezing War"
@@ -343,7 +359,7 @@
         "id": "dd8c09af",
         "kind": "kill",
         "npc": "A goblin wizard (Permafrost)",
-        "order": 17,
+        "order": 18,
         "part": "The Red Scabbard",
         "receives": [
           "Heart of Frost"
@@ -363,7 +379,7 @@
         "id": "0e299165",
         "kind": "give",
         "npc": "Tenal Redblade",
-        "order": 18,
+        "order": 19,
         "part": "The Red Scabbard",
         "receives": [
           "Totem of Fiery War"
@@ -374,7 +390,7 @@
         "id": "d02f0a54",
         "kind": "kill",
         "npc": "Lord Nagafen",
-        "order": 19,
+        "order": 20,
         "part": "The Red Scabbard",
         "receives": [
           "Red Dragon Scales"
@@ -386,7 +402,7 @@
         "id": "4afd0d3d",
         "kind": "kill",
         "npc": "Severilous",
-        "order": 20,
+        "order": 21,
         "part": "The Red Scabbard",
         "receives": [
           "Green Dragon Scales"
@@ -409,7 +425,7 @@
         "id": "2c682581",
         "kind": "give",
         "npc": "Tenal Redblade",
-        "order": 21,
+        "order": 22,
         "part": "The Red Scabbard",
         "receives": [
           "Mark of the Sword"
@@ -420,7 +436,7 @@
         "id": "0663a2ec",
         "kind": "kill",
         "npc": "Maestro",
-        "order": 22,
+        "order": 23,
         "part": "The Red Scabbard",
         "receives": [
           "Hand of the Maestro"
@@ -440,7 +456,7 @@
         "id": "32416207",
         "kind": "give",
         "npc": "Tenal Redblade",
-        "order": 23,
+        "order": 24,
         "part": "The Red Scabbard",
         "receives": [
           "Tenal`s note to Kargek"
@@ -451,12 +467,13 @@
         "id": "9f7e46d8",
         "kind": "kill",
         "npc": "Spiroc Lord",
-        "order": 24,
+        "order": 25,
         "part": "The Red Scabbard",
         "receives": [
           "Spiroc Wingblade"
         ],
-        "text": "Kill Spiroc Lord in Plane of Air and Loot Spiroc Wingblade"
+        "text": "Kill Spiroc Lord in Plane of Air and Loot Spiroc Wingblade",
+        "zone": "Plane of Air"
       },
       {
         "gives": [
@@ -470,7 +487,7 @@
         "id": "a1f41298",
         "kind": "give",
         "npc": "Kargek Redblade",
-        "order": 25,
+        "order": 26,
         "part": "The Red Scabbard",
         "receives": [
           "Red Scabbard"
@@ -478,6 +495,7 @@
         "text": "Give Tenal`s note to Kargek and Spiroc Wingblade to Kargek Redblade and receive Red Scabbard"
       },
       {
+        "container": "Red Scabbard",
         "id": "02f10610",
         "kind": "craft",
         "needs": [
@@ -492,9 +510,12 @@
           },
           {
             "item": "Ancient Blade"
+          },
+          {
+            "item": "Red Scabbard"
           }
         ],
-        "order": 26,
+        "order": 27,
         "part": "Jagged Blade of War/Blades of Strategy and Tactics",
         "receives": [
           "Jagged Blade of War"
@@ -502,23 +523,26 @@
         "text": "Combine both hilts and both blades in Red Scabbard to receive the Jagged Blade of War."
       },
       {
-        "id": "58dfa7be",
+        "id": "15dcc971",
         "kind": "craft",
         "needs": [
           {
             "item": "Jagged Blade of War"
+          },
+          {
+            "item": "Red Scabbard"
           }
         ],
-        "order": 27,
+        "order": 28,
         "part": "Jagged Blade of War/Blades of Strategy and Tactics",
         "receives": [
           "Blade of Strategy",
           "Blade of Tactics"
         ],
-        "text": "Combine Jagged Blade of War in the Red Scabbard to receive the Blade of Strategy and the Blade of Tactics"
+        "text": "Combine Jagged Blade of War in the Red Scabbard"
       },
       {
-        "id": "05d159bb",
+        "id": "8ad63e76",
         "kind": "craft",
         "needs": [
           {
@@ -526,19 +550,22 @@
           },
           {
             "item": "Blade of Tactics"
+          },
+          {
+            "item": "Red Scabbard"
           }
         ],
-        "order": 28,
+        "order": 29,
         "part": "Jagged Blade of War/Blades of Strategy and Tactics",
         "receives": [
           "Jagged Blade of War"
         ],
-        "text": "Combine Blade of Strategy and Blade of Tactics in the Red Scabbard to receive Jagged Blade of War again"
+        "text": "Combine Blade of Strategy and Blade of Tactics in Red Scabbard"
       }
     ]
   },
   "page": "Warrior Epic Quest",
-  "pageRev": 162930,
+  "pageRev": 210889,
   "pageid": 15168,
   "reading": {
     "factionGates": [],
@@ -619,30 +646,31 @@
       }
     ],
     "page": "Warrior Epic Quest",
-    "pageRev": 162930,
+    "pageRev": 210889,
     "prereqQuests": [],
     "problems": [
-      "Checklist sends the Spiroc Lord to Plane of Air; the walkthrough and links say Plane of Sky.",
-      "Kargek Redblade is spelled Kargak in the walkthrough text and Kargek in the checklist and dialogue.",
-      "Lake Rathetear in the checklist is written Lake Rathe in the walkthrough.",
-      "Diamond, Jacinth and Black Sapphire have no checklist step to obtain them; the walkthrough says they drop in various zones or sell in EC.",
-      "Rebreathers: the step reads as purchase from players; the craft-as-Gnome option is in the same line and has no separate step.",
-      "Red Dragon Scales and Green Dragon Scales each list several sources in one line; the step names only the first zone and NPC.",
-      "Totem of the Freezing War is called Frozen War Totem in the walkthrough text.",
-      "Oknoggin Stonesmacker is spelled Stonesmaker in one dialogue line.",
-      "The book handed to Tenal is named only as the book in the step; read as Redblade's Legacy from the previous step.",
-      "Fright, Dread and Terror are alternative NPCs; the npc is Fright and the others are named only in the text."
+      "Severely Damaged Dragon Head Hilt: Short Walkthrough says the base of the King piece; Finely Crafted section says the base of the Queen piece (-6450, 2835). Zone is Timorous Deep either way.",
+      "Oknoggin Stonesmacker: Short Walkthrough says between the Stone Bridge and the Fallen Totem (/loc?); Red Scabbard section says +800, +1140. Step carries the +800, +1140 note.",
+      "Spiroc Lord: checklist says Plane of Air; Short Walkthrough says Plane of Sky. Step uses Plane of Air.",
+      "Fright, Dread, or Terror: the step names three mobs, so no npc is set.",
+      "Red Dragon Scales: the step lists four alternatives in three zones (Lord Nagafen or Ragefire in Nagafen's Lair; Nortlav the Scalekeeper in The Hole; Talendor in Skyfire Mountains). npc and zone are the first option; the others are in text only.",
+      "Green Dragon Scales: Severilous in Emerald Jungle or Hoshkar in Veeshan's Peak. npc and zone are the first option; Hoshkar is in text only.",
+      "Ancient Sword  Blade is written with a double space in the checklist link; read as Ancient Sword Blade.",
+      "Lake Rathe (Walkthrough) vs Lake Rathetear (checklist); the checklist name is used. Walkthrough also spells Kargak Redblade, Oknoggin Stonesmaker, and Frontier Mountians; checklist spellings are used.",
+      "Ancient Sword Blade (Option 2) is optional alternatives: Option 1 is the recommended kill of Denken Strongpick; Option 2 steps are marked optional.",
+      "giverLoc: the page gives '-239, -566' with no label; read as /loc order (y, x)."
     ],
     "steps": [
       {
         "kind": "talk",
         "npc": "Kargek Redblade",
         "part": "Jeweled Dragon Head Hilt",
-        "text": "Hail Kargek Redblade and Wenden Blackhammer in East Freeport",
+        "text": "Hail Kargek Redblade and Wenden Blackhammer",
         "zone": "Freeport"
       },
       {
         "kind": "loot",
+        "note": "on the lake floor at +2513, +920, underneath the aviak tower",
         "part": "Jeweled Dragon Head Hilt",
         "receives": [
           "Unjeweled Dragon Head Hilt"
@@ -671,7 +699,7 @@
         "receives": [
           "Jeweled Dragon Head Hilt"
         ],
-        "text": "Give the Unjeweled Dragon Head Hilt, a Diamond, a Jacinth, and a Black Sapphire to Wenden Blackhammer; receive the Jeweled Dragon Head Hilt"
+        "text": "Give the Unjeweled Dragon Head Hilt, a Diamond, a Jacinth, and a Black Sapphire to Wenden Blackhammer"
       },
       {
         "kind": "loot",
@@ -689,6 +717,7 @@
             "item": "Giant Sized Monocle"
           }
         ],
+        "note": "giant fort just west of Karnor's Castle",
         "npc": "A mountain giant patriarch",
         "part": "Finely Crafted Dragon Head Hilt",
         "text": "Get a Giant Sized Monocle from A mountain giant patriarch in Dreadlands",
@@ -701,22 +730,22 @@
           }
         ],
         "kind": "give",
+        "note": "at the very end of the Mine",
         "npc": "Mentrax Mountainbone",
         "part": "Finely Crafted Dragon Head Hilt",
         "receives": [
           "Rejesiam Ore"
         ],
-        "text": "Give the Giant Sized Monocle to Mentrax Mountainbone in Frontier Mountains and receive Rejesiam Ore",
+        "text": "Give the Giant Sized Monocle to Mentrax Mountainbone in Frontier Mountains",
         "zone": "Frontier Mountains"
       },
       {
         "kind": "kill",
-        "npc": "Fright",
         "part": "Finely Crafted Dragon Head Hilt",
         "receives": [
           "Ball of Everliving Golem"
         ],
-        "text": "Kill Fright, Dread, or Terror and loot Ball of Everliving Golem in Plane of Fear",
+        "text": "Kill Fright, Dread, or Terror and loot Ball of Everliving Golem",
         "zone": "Plane of Fear"
       },
       {
@@ -737,7 +766,18 @@
         "receives": [
           "Finely Crafted Dragon Head Hilt"
         ],
-        "text": "Give Severely Damaged Dragon Head Hilt, Rejesiam Ore, and Ball of Everliving Golem to Wenden Blackhammer (MQable); receive Finely Crafted Dragon Head Hilt"
+        "text": "Give Severely Damaged Dragon Head Hilt, Rejesiam Ore, and Ball of Everliving Golem to Wenden Blackhammer"
+      },
+      {
+        "kind": "kill",
+        "note": "Always drops. Confirmed to drop in EQL",
+        "npc": "Denken Strongpick",
+        "part": "The Blades",
+        "receives": [
+          "Ancient Sword Blade"
+        ],
+        "text": "Kill Denken Strongpick in Ocean of Tears and loot Ancient Sword Blade",
+        "zone": "Ocean of Tears"
       },
       {
         "kind": "buy",
@@ -746,6 +786,8 @@
             "item": "Keg of Vox Tail Ale"
           }
         ],
+        "note": "A good place to buy one is the sandfishers in North Ro or the Freeport Port Authority",
+        "optional": true,
         "part": "The Blades",
         "text": "Purchase A Keg of Vox Tail Ale from various merchants across Norrath"
       },
@@ -757,17 +799,19 @@
             "item": "Rebreather"
           }
         ],
+        "note": "Expect to drop as much as 4k for getting two rebreathers",
+        "optional": true,
         "part": "The Blades",
-        "text": "Purchase two Rebreathers from other players, or craft as a Gnome with Tinkering Skill, Trivial 175"
+        "text": "Purchase two(2) Rebreathers from other players, or craft as a Gnome with Tinkering Skill, Trivial 175"
       },
       {
         "kind": "kill",
-        "npc": "Ice Giants",
+        "optional": true,
         "part": "The Blades",
         "receives": [
           "Block of Permafrost"
         ],
-        "text": "Kill Ice Giants and loot Block of Permafrost in Permafrost",
+        "text": "Kill Ice Giants and loot Block of Permafrost",
         "zone": "Permafrost"
       },
       {
@@ -785,11 +829,12 @@
         ],
         "kind": "give",
         "npc": "Denken Strongpick",
+        "optional": true,
         "part": "The Blades",
         "receives": [
           "Ancient Sword Blade"
         ],
-        "text": "Give Block of Permafrost, A Keg of Vox Tail Ale, and the two Rebreathers to Denken Strongpick in Ocean of Tears; receive Ancient Sword Blade",
+        "text": "Give Block of Permafrost, A Keg of Vox Tail Ale, and the two(2) Rebreathers to Denken Strongpick",
         "zone": "Ocean of Tears"
       },
       {
@@ -810,7 +855,7 @@
           "Wax Sealed Note"
         ],
         "say": "what favor",
-        "text": "Hail Kargek Redblade and get Wax Sealed Note by saying \"what favor\""
+        "text": "Hail Kargek Redblade and get Wax Sealed Note"
       },
       {
         "gives": [
@@ -819,12 +864,13 @@
           }
         ],
         "kind": "give",
+        "note": "Oknoggin may be found at +800, +1140",
         "npc": "Oknoggin Stonesmacker",
         "part": "The Red Scabbard",
         "receives": [
           "Tiny Lute"
         ],
-        "text": "Give Wax Sealed Note to Oknoggin Stonesmacker in Feerrott and receive Tiny Lute",
+        "text": "Give Wax Sealed Note to Oknoggin Stonesmacker in Feerrott",
         "zone": "Feerrott"
       },
       {
@@ -839,7 +885,7 @@
         "receives": [
           "Redblade's Legacy"
         ],
-        "text": "Give Tiny Lute to Kargek Redblade and receive the book Redblade's Legacy"
+        "text": "Give Tiny Lute to Kargek Redblade"
       },
       {
         "gives": [
@@ -848,12 +894,13 @@
           }
         ],
         "kind": "give",
+        "note": "next to a tower on the ramp to Highpass (-1765, -6000, 388)",
         "npc": "Tenal Redblade",
         "part": "The Red Scabbard",
         "receives": [
           "Totem of the Freezing War"
         ],
-        "text": "Give book to Tenal Redblade in East Karana and receive Totem of the Freezing War",
+        "text": "Give book to Tenal Redblade in East Karana",
         "zone": "East Karana"
       },
       {
@@ -863,7 +910,7 @@
         "receives": [
           "Heart of Frost"
         ],
-        "text": "Kill goblin wizards in Permafrost and loot Heart of Frost",
+        "text": "Kill goblin wizards in Permafrost, loot Heart of Frost",
         "zone": "Permafrost"
       },
       {
@@ -881,7 +928,7 @@
         "receives": [
           "Totem of Fiery War"
         ],
-        "text": "Give Totem of the Freezing War and Heart of Frost to Tenal Redblade and receive Totem of Fiery War"
+        "text": "Give Totem of the Freezing War and Heart of Frost to Tenal Redblade"
       },
       {
         "kind": "kill",
@@ -921,10 +968,11 @@
         "receives": [
           "Mark of the Sword"
         ],
-        "text": "Give Totem of Fiery War, Red Dragon Scales, and Green Dragon Scales to Tenal Redblade and receive Mark of the Sword"
+        "text": "Give Totem of Fiery War, Red Dragon Scales, and Green Dragon Scales to Tenal Redblade"
       },
       {
         "kind": "kill",
+        "note": "You need to loot the hand, which is a rare drop.",
         "npc": "Maestro",
         "part": "The Red Scabbard",
         "receives": [
@@ -948,7 +996,7 @@
         "receives": [
           "Tenal`s note to Kargek"
         ],
-        "text": "Give Mark of the Sword and Hand of the Maestro to Tenal Redblade and receive Tenal`s note to Kargek"
+        "text": "Give Mark of the Sword and Hand of the Maestro to Tenal Redblade"
       },
       {
         "kind": "kill",
@@ -975,7 +1023,7 @@
         "receives": [
           "Red Scabbard"
         ],
-        "text": "Give Tenal`s note to Kargek and Spiroc Wingblade to Kargek Redblade and receive Red Scabbard"
+        "text": "Give Tenal`s note to Kargek and Spiroc Wingblade to Kargek Redblade"
       },
       {
         "kind": "craft",
@@ -991,27 +1039,34 @@
           },
           {
             "item": "Ancient Blade"
+          },
+          {
+            "item": "Red Scabbard"
           }
         ],
         "part": "Jagged Blade of War/Blades of Strategy and Tactics",
         "receives": [
           "Jagged Blade of War"
         ],
-        "text": "Combine both hilts and both blades in Red Scabbard to receive the Jagged Blade of War"
+        "text": "Combine both hilts and both blades in Red Scabbard"
       },
       {
         "kind": "craft",
         "needs": [
           {
             "item": "Jagged Blade of War"
+          },
+          {
+            "item": "Red Scabbard"
           }
         ],
+        "note": "Combining the Jagged Blade of War in the Red Scabbard splits it",
         "part": "Jagged Blade of War/Blades of Strategy and Tactics",
         "receives": [
           "Blade of Strategy",
           "Blade of Tactics"
         ],
-        "text": "Combine Jagged Blade of War in the Red Scabbard to receive the Blade of Strategy and the Blade of Tactics"
+        "text": "Combine Jagged Blade of War in the Red Scabbard"
       },
       {
         "kind": "craft",
@@ -1021,30 +1076,35 @@
           },
           {
             "item": "Blade of Tactics"
+          },
+          {
+            "item": "Red Scabbard"
           }
         ],
         "part": "Jagged Blade of War/Blades of Strategy and Tactics",
         "receives": [
           "Jagged Blade of War"
         ],
-        "text": "Combine Blade of Strategy and Blade of Tactics in the Red Scabbard to receive Jagged Blade of War again"
+        "text": "Combine Blade of Strategy and Blade of Tactics in Red Scabbard"
       }
     ],
-    "wikiFix": "Checklist: make the Spiroc Lord line's zone match the walkthrough (Plane of Air or Plane of Sky), and split the Red Dragon Scales and Green Dragon Scales lines into one line per source."
+    "wikiFix": "Use one location and one zone per step in the Checklist: state the Severely Damaged hilt's piece (King or Queen), one Oknoggin spot, and one zone for Spiroc Lord, and give each kill line one named mob."
   },
-  "reason": "contradiction",
-  "reviewedAt": "2026-12-05",
+  "reason": "prose",
+  "reviewedAt": "2026-12-18",
   "ruled": [
+    "steps: step \"Kill Fright, Dread, or Terror and loot Ball of Eve\": npc (none) against the rules' Fright",
     "steps: step \"Kill Ice Giants and Loot Block of Permafrost in Pe\": kind kill against the rules' loot"
   ],
-  "rulesHash": "4f16081f3dc7",
+  "rulesHash": "fc2e665fd755",
+  "signals": [
+    "pageChanged"
+  ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": [
-      "npc \"Ice Giants\": not in our data"
-    ]
+    "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Spiroc Lord line: checklist says Plane of Air, walkthrough and link say Plane of Sky; state one. Also write Give [[Redblade's Legacy]] to [[Tenal Redblade]] instead of 'the book'."
+  "wikiFix": "Give each kill line one named mob, state the Severely Damaged hilt's piece (King in the walkthrough, Queen in the Finely Crafted section), and one Oknoggin spot; make Plane of Air/Plane of Sky agree; put the two Notes combines in the Checklist as steps."
 }

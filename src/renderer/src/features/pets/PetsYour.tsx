@@ -4,7 +4,10 @@
 // a week old wears a warning chip (owner, 2026-12-05: less text on the face, the commands stand out).
 
 import { useMemo, type JSX } from 'react'
-import { Box, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { Alert, Box, Button, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { CLASS_ABBRS, MAX_COMBO_SLOTS } from '@shared/classCombo'
+import { classDisplayName } from '@shared/spellLevels'
+import ChipMultiSelect from '../../components/ChipMultiSelect'
 import { PET_FAMILIES, PET_SLOT_BONUS, PET_SLOTS_MAX, petSlotCount } from '@shared/pets/petFacts'
 import { petNotes, petUse, type PetWornRow } from '@shared/pets/petPlan'
 import { petCheckStale, togglePetType } from '@shared/pets/petSetup'
@@ -17,6 +20,7 @@ import { GameCommand } from '../../lib/GameCommand'
 import { TagChip } from '../../lib/TagChip'
 import { formatAge } from '../../lib/formatDate'
 import { GOLD, ItemCell, NoteChips, PetCheck, num, stamp } from './petsBits'
+import { showDetected } from './petClassPick'
 import type { PetsData } from './usePets'
 
 function PetPicker({ d }: { d: PetsData }): JSX.Element {
@@ -26,7 +30,7 @@ function PetPicker({ d }: { d: PetsData }): JSX.Element {
         const on = d.types.includes(f.id)
         const can = d.mine.includes(f.who)
         return (
-          <Tooltip key={f.id} title={on ? 'Click to stop gearing for this pet' : 'Click to gear for this pet too (up to 3 from Kunark)'}>
+          <Tooltip key={f.id} title={`${f.from === undefined ? '' : `${f.from}. `}${on ? 'Click to stop gearing for this pet' : 'Click to gear for this pet too (up to 3 from Kunark)'}`}>
             <Box
               component="button"
               type="button"
@@ -35,8 +39,11 @@ function PetPicker({ d }: { d: PetsData }): JSX.Element {
               onClick={() => d.setTypes(togglePetType(d.types, f.id))}
               sx={{
                 textAlign: 'left', p: '6px 10px', borderRadius: '8px', cursor: 'pointer', font: 'inherit', minHeight: 44,
-                color: on ? 'text.primary' : 'text.secondary', background: on ? 'rgba(255,255,255,.05)' : 'transparent',
-                border: `1px solid ${on ? GOLD : 'rgba(255,255,255,.12)'}`, opacity: can || on ? 1 : 0.6
+                // every button is live, so none is drawn dim (the visual review, 2026-12-12: they read as disabled);
+                // the gold border says picked, and "needs SHM" says whose pet it is
+                color: 'text.primary', background: on ? 'rgba(255,255,255,.05)' : 'transparent',
+                border: `1px solid ${on ? GOLD : 'rgba(255,255,255,.12)'}`,
+                '&:hover': { borderColor: on ? GOLD : 'rgba(255,255,255,.3)' }
               }}
             >
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{f.name}</Typography>
@@ -82,22 +89,85 @@ function SlotLine({ d }: { d: PetsData }): JSX.Element {
 
 /**
  * Which classes the class rule used; when the loadout was seen is the hover (owner, 2026-12-05:
- * "Your loadout: WAR/MNK/SHM      To update type /who", the date in the hover).
+ * "Your loadout: WAR/MNK/SHM      To update type /who", the date in the hover). Since 2026-12-18
+ * (Malkil: "allow the user to override their character's classes by selecting them manually") the
+ * classes are a picker holding a loadout's three, kept for this character for the session and read by
+ * the Pet Den only; "Classes set by hand" says so while it is on and "Use detected classes" goes back
+ * (so does removing every chip). The owner, the same day: "show classes using, and show detected
+ * classes only if they differ" (`showDetected`), and "always prompt if we detect something different
+ * after that point" (`ClassesMoved`). With no character known there is nothing to keep a pick under,
+ * so the line shows the detected classes as before.
  */
 function LoadoutLine({ d }: { d: PetsData }): JSX.Element {
-  const seen = d.mine.length === 0
+  const seen = d.detected.length === 0
     ? 'Not seen yet: items your classes wear count for the pet once the app has seen your loadout'
     : d.mineSince !== null ? `Loadout seen ${stamp(d.mineSince)}` : 'When the loadout was seen is not known'
   return (
-    <Stack direction="row" sx={{ mb: 1, gap: 3, alignItems: 'baseline', flexWrap: 'wrap' }} data-testid="pets-classes">
-      <Tooltip title={seen}>
-        <Typography variant="body2" data-testid="pets-loadout">
-          <Box component="span" sx={{ color: 'text.secondary' }}>Your loadout: </Box>
-          <b>{d.mine.length ? d.mine.join('/') : 'not seen yet'}</b>
-        </Typography>
-      </Tooltip>
-      <Typography variant="body2" color="text.secondary">To update type <GameCommand cmd="/who" /></Typography>
-    </Stack>
+    <Box sx={{ mb: 1 }} data-testid="pets-classes">
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', flexWrap: 'wrap', mb: 0.75 }}>
+        <Tooltip title={seen}>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }} data-testid="pets-loadout">Your loadout:</Typography>
+        </Tooltip>
+        {d.character === null ? (
+          <Typography variant="body2"><b>{d.mine.length ? d.mine.join('/') : 'not seen yet'}</b></Typography>
+        ) : (
+          <ChipMultiSelect
+            options={CLASS_ABBRS}
+            value={d.mine}
+            onChange={d.setClasses}
+            label={d.classesByHand ? 'Classes (set by hand)' : 'Classes (detected)'}
+            placeholder="not seen yet"
+            optionLabel={classDisplayName}
+            max={MAX_COMBO_SLOTS}
+            minWidth={300}
+            testId="pets-class-pick"
+          />
+        )}
+        {d.classesByHand && (
+          <Tooltip title="The Pet Den reads the classes you picked, not the loadout the app detects, until the app restarts. Only the Pet Den uses them.">
+            <TagChip variant="outlined" color="warning" label="Classes set by hand" data-testid="pets-classes-byhand" />
+          </Tooltip>
+        )}
+        {d.classesByHand && (
+          <Link component="button" type="button" underline="hover" onClick={d.followDetected} sx={{ fontSize: 14 }} data-testid="pets-classes-reset">
+            Use detected classes
+          </Link>
+        )}
+      </Stack>
+      <Stack direction="row" sx={{ gap: 3, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        {showDetected(d.mine, d.detected) && (
+          <Tooltip title={seen}>
+            <Typography variant="body2" data-testid="pets-classes-detected">
+              <Box component="span" sx={{ color: 'text.secondary' }}>Detected: </Box>
+              {d.detected.join(' / ')}
+            </Typography>
+          </Tooltip>
+        )}
+        <Typography variant="body2" color="text.secondary">To update type <GameCommand cmd="/who" /></Typography>
+      </Stack>
+      <ClassesMoved d={d} />
+    </Box>
+  )
+}
+
+/** The prompt when detection moved after the classes were set by hand; "Keep mine" holds until the next change. */
+function ClassesMoved({ d }: { d: PetsData }): JSX.Element | null {
+  if (d.classesMoved === null) return null
+  return (
+    <Alert
+      severity="info"
+      variant="outlined"
+      sx={{ mt: 1, py: 0 }}
+      data-testid="pets-classes-moved"
+      action={
+        <Stack direction="row" sx={{ gap: 1 }}>
+          <Button color="inherit" size="small" onClick={d.followDetected} data-testid="pets-classes-moved-use">Use detected</Button>
+          <Button color="inherit" size="small" onClick={d.keepClasses} data-testid="pets-classes-moved-keep">Keep mine</Button>
+        </Stack>
+      }
+    >
+      {`Detected classes changed to ${d.classesMoved.join(' / ')}. Use them?`}
+    </Alert>
   )
 }
 

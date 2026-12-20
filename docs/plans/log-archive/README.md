@@ -36,7 +36,7 @@ them is redesigned, not excused.
 |---|---|
 | The game's log is never rewritten: no line is removed or changed. It is moved whole, put back whole (step 3.6), or left alone. | `AGENTS.md` ("Never write to the game log"), `src/main/feedback/slice.ts` header |
 | No engine file changes. The engine stays the only thing that folds a log. | The factoring ratchet in `engine/factoring-baseline.json`; the creator owns the engine |
-| A count is never stored twice. History from an archived stretch is shown only when the live log does not contain that stretch. | The creator's note on seeding a fold with what it is about to re-derive (`AGENTS.md`, fold checkpoint section) |
+| A count is never stored twice. History from an archived stretch is shown only when the live log does not contain that stretch. | The creator's note on seeding a fold with what it is about to re-derive (`docs/agents-archive.md`, "The fold checkpoint, and why there isn't one", moved out of AGENTS.md 2026-12-15) |
 | The raw archive is always kept. Stored totals are a convenience; the archive is the record. | Parser fixes keep landing, and only raw lines can benefit from them |
 | The whole feature is off until the player turns it on, by hand, in Settings. Nothing turns it on for them, and nothing runs on its own once it is on. | Owner ruling, 2026-10-03 ([the switch](#the-switch)) |
 | Every branch rule of the fork applies. | `docs/community/RULES.md`, on the fork's integration branch |

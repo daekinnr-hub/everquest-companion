@@ -3,7 +3,8 @@
 // folded away. Pure.
 //
 // THE CAP is shared/reincarnationCap.ts's: 510 hard; once reincarnated, 510 + 10 a reincarnation
-// before Rulers of Kunark (11 from it) + 5 a Human rank + 3 a Half Elf rank, soft. The next
+// before Rulers of Kunark (11 from it) + 5 a Human rank + 3 a Half Elf rank, soft; 5 a Planar Power
+// rank either way. The next
 // reincarnation adds its raise and, into Human or Half Elf below rank 3, that rank's points; class
 // lines at rank 2 reach 3 and unlock their hotkey (the hotkey cell's name).
 
@@ -11,7 +12,7 @@ import type { AaBoardRow, AaListGroup } from './aaBoard'
 import { aaEffectValue } from './aaEffects'
 import { aaRankOf, type AaRanked } from './aaRanks'
 import type { ClassAbbr } from './classCombo'
-import { BASE_STAT_CAP, HALF_ELF_AA, HUMAN_AA, RULERS_OF_KUNARK, reincarnationRaise, reincarnationStatCap } from './reincarnationCap'
+import { BASE_STAT_CAP, HALF_ELF_AA, HUMAN_AA, PLANAR_PER_RANK, PLANAR_POWER_AA, RULERS_OF_KUNARK, reincarnationRaise, reincarnationStatCap, statCapOf } from './reincarnationCap'
 import { classDisplayName } from './spellLevels'
 
 export interface AaCapTerm {
@@ -29,11 +30,12 @@ const HUMAN_PER_RANK = 5
 const HALF_ELF_PER_RANK = 3
 const LINE_TOP = 3
 
-/** The cap as the sum the tab prints: hard cap, each reincarnation (oldest first), the Half Elf and Human ranks. */
+/** The cap as the sum the tab prints: hard cap, each reincarnation (oldest first), the Half Elf, Human and Planar Power ranks. */
 export function aaCapView(ranked: readonly AaRanked[], reincarnationTimes: readonly number[]): AaCapView {
   const human = aaRankOf(ranked, HUMAN_AA)
   const halfElf = aaRankOf(ranked, HALF_ELF_AA)
-  const cap = reincarnationStatCap({ reincarnationTimes, humanRanks: human, halfElfRanks: halfElf })
+  const planar = aaRankOf(ranked, PLANAR_POWER_AA)
+  const cap = statCapOf(ranked, reincarnationTimes)
   const terms: AaCapTerm[] = [{ n: BASE_STAT_CAP, label: 'hard cap' }]
   if (cap.reincarnations > 0) {
     const times = [...reincarnationTimes].sort((a, b) => a - b)
@@ -41,6 +43,7 @@ export function aaCapView(ranked: readonly AaRanked[], reincarnationTimes: reado
     if (halfElf > 0) terms.push({ n: HALF_ELF_PER_RANK * halfElf, label: `Half Elf ${String(halfElf)}` })
     if (human > 0) terms.push({ n: HUMAN_PER_RANK * human, label: `Human ${String(human)}` })
   }
+  if (planar > 0) terms.push({ n: PLANAR_PER_RANK * planar, label: `Planar Power ${String(planar)}` })
   return { terms, total: cap.value, soft: cap.over > 0 }
 }
 
@@ -79,7 +82,7 @@ export function aaNextRebirth(board: readonly AaBoardRow[], reincarnationTimes: 
   const human = aaRankOf(ranked, HUMAN_AA) + (plan.race === 'Human' ? up : 0)
   const halfElf = aaRankOf(ranked, HALF_ELF_AA) + (plan.race === 'Half Elf' ? up : 0)
   const when = plan.kunark ? RULERS_OF_KUNARK : RULERS_OF_KUNARK - 1
-  const total = reincarnationStatCap({ reincarnationTimes: [...reincarnationTimes, when], humanRanks: human, halfElfRanks: halfElf }).value
+  const total = reincarnationStatCap({ reincarnationTimes: [...reincarnationTimes, when], humanRanks: human, halfElfRanks: halfElf, planarRanks: aaRankOf(ranked, PLANAR_POWER_AA) }).value
   const lines = classes.map((c) => board.find((b) => b.r.key === `Class Reincarnation: ${classDisplayName(c)}`))
   const unlocks = lines.flatMap((b) => (b?.r.rank === LINE_TOP - 1 && b.r.row.hk !== undefined ? [b.r.row.hk.split(':')[0].trim()] : []))
   return { raise: reincarnationRaise(when), raceRank, raceGives: line === undefined || up === 0 ? null : aaEffectValue(line.effect, raceRank + 1), raceAdd: up * capPerRank(plan.race), total, unlocks }
@@ -102,20 +105,22 @@ export interface AaSpecialLayout {
   races: { race: string; rank: number }[]
 }
 
+const RACE_COMPLETIONIST = 'Reincarnation: Race Completionist'
 const isClassLine = (b: AaBoardRow): boolean => b.r.key.startsWith('Class Reincarnation: ')
 const isRaceLine = (b: AaBoardRow): boolean => b.r.key.startsWith('Race Reincarnation: ')
 
 /** The Special rows laid out: what is started, what is not, and the Completionist count. */
 export function aaSpecialLayout(board: readonly AaBoardRow[], classes: readonly ClassAbbr[], match: (b: AaBoardRow) => boolean = () => true): AaSpecialLayout {
   const special = board.filter((b) => b.r.row.section === 'special')
-  const comp = special.find((b) => b.r.key === 'Reincarnation: Completionist') ?? null
+  const comp = special.find((b) => b.r.key === 'Reincarnation: Class Completionist') ?? null
   const lines = special.filter((b) => b !== comp && match(b))
   const names = new Set(classes.map(classDisplayName))
   const classAll = special.filter(isClassLine)
   const done = classAll.filter((b) => b.r.rank >= LINE_TOP).length
   const next = classAll.filter((b) => b.r.rank === LINE_TOP - 1 && names.has(b.r.key.slice('Class Reincarnation: '.length))).length
   const classLines = lines.filter((b) => b.r.rank === 0 && isClassLine(b))
-  const raceLines = lines.filter((b) => b.r.rank === 0 && isRaceLine(b))
+  // Race Completionist ranks up with the race lines (the game's text), so it waits among them.
+  const raceLines = lines.filter((b) => b.r.rank === 0 && (isRaceLine(b) || b.r.key === RACE_COMPLETIONIST))
   const rest: AaListGroup[] = [
     { title: 'Class lines', kind: 'mine' as const, rows: classLines },
     { title: 'Race lines', kind: 'mine' as const, rows: raceLines }
@@ -155,5 +160,6 @@ export const REINCARNATION_FACTS: readonly AaRebirthFact[] = [
   { text: 'A three-class loadout at max level and a Token of Reincarnation (from any Voidling, outside instances) reset the race and all three classes to level 1.', source: "Daybreak's 2026-11-10 notes" },
   { text: "Each reincarnation adds a rank to that race's line and to each of the three class lines, 3 ranks a line; the log prints them as cost-0 AA purchases.", source: "Daybreak's 2026-11-10 notes and the log" },
   { text: 'Rank 3 of a class line adds its activated ability; the lines share ability timer 90, refresh 2 minutes.', source: "the game's AA window" },
-  { text: 'Reincarnation: Completionist ranks up by completing all Class Reincarnations; its rank 3 adds Improved Ranger Gate.', source: "the game's AA window" }
+  { text: 'Reincarnation: Class Completionist ranks up by completing all Class Reincarnations; its rank 3 adds Improved Ranger Gate.', source: "the game's AA window" },
+  { text: 'Reincarnation: Race Completionist (3 ranks, rank 1 +1% max HP) ranks up by completing all Race Reincarnations.', source: "the game's AA window" }
 ]

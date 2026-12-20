@@ -31,7 +31,10 @@ fn npc_role(role: &str) -> bool {
 /// `Targeted (Banker): Neuven F`Lok` → the banker; `... told you, 'Welcome to my bank!'` → a banker.
 pub fn target_of(text: &str) -> Option<Target<'_>> {
     if let Some(name) = text.strip_suffix(" told you, 'Welcome to my bank!'") {
-        return (!name.is_empty()).then_some(Target::Npc { role: "Banker", name });
+        return (!name.is_empty()).then_some(Target::Npc {
+            role: "Banker",
+            name,
+        });
     }
     let (role, name) = text.strip_prefix("Targeted (")?.split_once("): ")?;
     let name = name.trim();
@@ -79,7 +82,11 @@ impl GapsModule {
         if self.rows.contains_key(&(Domain::Merchant, key.to_string())) {
             return None;
         }
-        Some(if self.roles.of(key) == Some("Merchant") { Domain::Merchant } else { Domain::Mob })
+        Some(if self.roles.of(key) == Some("Merchant") {
+            Domain::Merchant
+        } else {
+            Domain::Mob
+        })
     }
 
     /// A target line or a bank greeting: a player withdrawn, or an NPC's role noted. True: rows moved.
@@ -108,28 +115,46 @@ mod tests {
     /// The owner's lines, 2026-10-22.
     #[test]
     fn a_target_line_names_a_player_or_an_npc_role_and_a_corpse_nothing() {
-        assert_eq!(target_of("Targeted (Player): Malkil"), Some(Target::Player("Malkil")));
+        assert_eq!(
+            target_of("Targeted (Player): Malkil"),
+            Some(Target::Player("Malkil"))
+        );
         assert_eq!(
             target_of("Targeted (Banker): Neuven F`Lok"),
-            Some(Target::Npc { role: "Banker", name: "Neuven F`Lok" })
+            Some(Target::Npc {
+                role: "Banker",
+                name: "Neuven F`Lok"
+            })
         );
         assert_eq!(
             target_of("Targeted (Merchant): The Great Zultor"),
-            Some(Target::Npc { role: "Merchant", name: "The Great Zultor" })
+            Some(Target::Npc {
+                role: "Merchant",
+                name: "The Great Zultor"
+            })
         );
         assert_eq!(
             target_of("Targeted (Warrior GM): Horgus"),
-            Some(Target::Npc { role: "Warrior GM", name: "Horgus" })
+            Some(Target::Npc {
+                role: "Warrior GM",
+                name: "Horgus"
+            })
         );
         assert_eq!(
             target_of("Neuven F`Lok told you, 'Welcome to my bank!'"),
-            Some(Target::Npc { role: "Banker", name: "Neuven F`Lok" })
+            Some(Target::Npc {
+                role: "Banker",
+                name: "Neuven F`Lok"
+            })
         );
         assert_eq!(target_of("Targeted (Corpse): Cazic-Thule's corpse"), None);
         assert_eq!(target_of("Neuven F`Lok told you, 'Come back soon!'"), None);
         let mut r = Roles::default();
         assert!(r.set("Neuven F`Lok", "Banker"));
-        assert!(!r.set("Neuven F`Lok", "Banker"), "the same role again changes nothing");
+        assert!(
+            !r.set("Neuven F`Lok", "Banker"),
+            "the same role again changes nothing"
+        );
         assert_eq!(r.of("neuven f'lok"), Some("Banker"));
     }
 }

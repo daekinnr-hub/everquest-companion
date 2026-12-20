@@ -134,3 +134,16 @@ export function useRememberedSearch(key: AreaFormKey, view?: View): [string, (v:
 export function presetSearch(key: AreaFormKey, text: string): void {
   writeJson(key, sanitizeSearch(text))
 }
+
+/**
+ * Open the Exaltations browser ALREADY narrowed to one focus family (2026-12-17, the Character tab's
+ * "Wanted, you own none" line): the Focus tab, the family's name in the search box, no item narrowing.
+ * Writes the keys the browser reads on mount, through the same tiers, so its controls show it all
+ * and its Clear filters undoes it. The rest of the stored form (slot, usable-by) is left as it was.
+ */
+export function presetPlannerFocusSearch(text: string): void {
+  const form = readJson('eq.planner.filters')
+  writeJson('eq.planner.filters', { ...(form !== null && typeof form === 'object' ? form : {}), socket: 'focus' })
+  writeJson('eq.planner.item', null)
+  presetSearch('eq.planner.search', text)
+}

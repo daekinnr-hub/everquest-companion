@@ -10,6 +10,7 @@
 
 import { useMemo, useSyncExternalStore } from 'react'
 import { EMPTY_WATCHLIST, removeWatch, setWatch, type BazaarWatch, type BazaarWatchlist } from '@shared/bazaarWatch'
+import { withTypedPrice } from '@shared/itemPrice'
 import { afterLoad, replyGate } from './latestReply'
 
 let list: BazaarWatchlist = EMPTY_WATCHLIST
@@ -53,6 +54,8 @@ export interface BazaarWatchApi {
   list: BazaarWatchlist
   put: (w: BazaarWatch) => void
   remove: (item: string, tier: number | null) => void
+  /** his own price for one of `name` (` +N` and all), or null to take it off (shared/itemPrice.ts) */
+  setPrice: (name: string, price: number | null) => void
 }
 
 export function useBazaarWatch(): BazaarWatchApi {
@@ -61,7 +64,8 @@ export function useBazaarWatch(): BazaarWatchApi {
     () => ({
       list: current,
       put: (w: BazaarWatch) => load()(() => write(setWatch(list, w))),
-      remove: (item: string, tier: number | null) => load()(() => write(removeWatch(list, item, tier)))
+      remove: (item: string, tier: number | null) => load()(() => write(removeWatch(list, item, tier))),
+      setPrice: (name: string, price: number | null) => load()(() => write(withTypedPrice(list, name, price)))
     }),
     [current]
   )

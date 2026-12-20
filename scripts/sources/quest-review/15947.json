@@ -57,8 +57,8 @@
     ],
     "wikiFix": "Add a Checklist section with the line: * Hand [[a tattered note]] to [[Renic Losaren]] in the Temple of Thunder (to receive the tunic)."
   },
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "9a167795a87b",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "3ff26d8fb310",
   "validation": {
     "ok": true,
     "unmatched": [],

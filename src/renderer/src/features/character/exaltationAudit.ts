@@ -37,7 +37,7 @@ export interface DuplicateFinding {
 
 /** One owned tier of a ranked effect that a better owned-and-usable tier makes redundant. */
 export interface SupersededFinding {
-  /** the redundant gem's donor name */
+  /** the redundant exaltation's donor name */
   name: string
   /** the ranked effect it carries, as the corpus spells it */
   effect: string
@@ -126,15 +126,15 @@ export interface KindEffect {
  * CAN THIS EFFECT HELP THIS LOADOUT (Malkil via the owner, 2026-10-26: a bard exaltation "provides
  * absolutely no benefit unless I have Bard in my loadout"). Only a limit the spell list proves
  * narrows it (`main/planner/focusBenefit.ts`); an effect with none, or a loadout with no class
- * known, helps (law 1). Every engine asks this one function before it offers a gem.
+ * known, helps (law 1). Every engine asks this one function before it offers an exaltation.
  */
 export function helps(eff: Pick<KindEffect, 'benefit'> | null, loadout: Loadout): boolean {
   return benefitsClasses(eff?.benefit, loadout.classes)
 }
 
 /**
- * The donor's best effect FOR ONE SOCKET TYPE — the effect the gem grants when it sits in that
- * socket (the JOS-452 numbering read forward: a gem in the Proc socket gives its combat line).
+ * The donor's best effect FOR ONE SOCKET TYPE — the effect the exaltation grants when it sits in that
+ * socket (the JOS-452 numbering read forward: an exaltation in the Proc socket gives its combat line).
  * Null when the corpus row states no effect of that kind, or the corpus does not know the donor.
  */
 export function bestEffectFor(row: GearRow | undefined, type: string): KindEffect | null {

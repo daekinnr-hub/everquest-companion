@@ -6,6 +6,7 @@
 // NOTHING HERE IS INVENTED. A step's spot is one the quest data states, or the player's own log, in
 // this order:
 //   1. step     the page's own position for that step (`QuestStep.loc`; 13 steps state one, 2026-12-03);
+//               a step to one of two NPCs of one name takes the spot its own words state ("Loc -1609, -2679");
 //   2. giver    the quest's giver, at the position the quest page states for it (`giverLoc`), the one
 //               the tab's "Start here" card shows first (questPageView.ts `questStart`);
 //   3. npc      the NPC (or the mob to kill, or the mob or vendor an item comes from) at its mob page's
@@ -33,9 +34,11 @@ import { zoneShortName } from '../zones'
 import type { QuestGraph, QuestGraphNode } from './questGraphTypes'
 import type { QuestOverlayRow } from './questOverlay'
 import { questGivers } from './questPageView'
+import { questNpcQualifier } from './questNpcQualifier'
 import { questSameNpc, questSpawnSays } from './questSpawn'
-import { zoneDisplay } from './questZone'
+import { questStepPlace, zoneDisplay } from './questZone'
 import type { QuestDetailIndex, QuestItemIndex, QuestLoc, QuestNpcIndex } from './types'
+import { questRowOutOfEra } from './questSourceEra'
 
 /** Which of the six sources gave the spot (see the header). */
 export type QuestWayFrom = 'step' | 'giver' | 'npc' | 'spawner' | 'source' | 'log'
@@ -74,10 +77,23 @@ function wayOf(who: string | undefined, loc: QuestLoc | undefined, from: QuestWa
   return { who, y: loc.y, x: loc.x, ...(isNum(loc.z) ? { z: loc.z } : {}), from }
 }
 
-/** The step's own stated position. */
+/** "Loc -1609, -2679" in a step's own words: the one spot they state, else none. */
+const TEXT_LOC = /\bloc\.?\s*:?\s*\(?\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)/gi
+function textLoc(text: string): QuestLoc | undefined {
+  const spots = new Set([...text.matchAll(TEXT_LOC)].map((m) => `${String(Number(m[1]))},${String(Number(m[2]))}`))
+  if (spots.size !== 1) return undefined
+  const [y, x] = [...spots][0].split(',').map(Number)
+  return { y, x }
+}
+
+/** The step's own stated position. A step to one of two NPCs of one name (Monk Epic's mad and sane Kaiaren,
+ *  questNpcQualifier.ts) with no `loc` takes the one its own words state: the one NPC record's spot is the other's at
+ *  best (2026-12-18: the AI review states no `loc`, and the hut's spot came back on the mad hand-in at the ruins). */
 function stepLoc(n: QuestGraphNode, d: QuestWayData): QuestLoc | undefined {
   if (n.step === undefined) return undefined
-  return d.details[n.step.page]?.steps?.find((s) => s.id === n.step?.id)?.loc
+  const s = d.details[n.step.page]?.steps?.find((x) => x.id === n.step?.id)
+  if (s === undefined || s.loc !== undefined) return s?.loc
+  return questNpcQualifier(d.details, n.step.page, s.id) === undefined ? undefined : textLoc(s.text)
 }
 
 /** The giver's stated position, when the node's NPC is the first giver of a quest the node is its own step of. */
@@ -123,7 +139,7 @@ function itemWay(n: QuestGraphNode, zone: string | undefined, d: QuestWayData): 
   const byNpc = from === undefined ? undefined : npcWay(from, zone, n, d)
   if (byNpc !== undefined) return byNpc
   const rows = (n.item === undefined ? undefined : d.items[n.item])?.sources ?? []
-  const stated = rows.filter((r) => r.outOfEra !== true && r.loc !== undefined && (zone === undefined || r.zone === undefined || zoneDisplay(r.zone) === zoneDisplay(zone)))
+  const stated = rows.filter((r) => !questRowOutOfEra(r) && r.loc !== undefined && (zone === undefined || r.zone === undefined || zoneDisplay(r.zone) === zoneDisplay(zone)))
   const row = from !== undefined ? stated.find((r) => r.from === from) : stated.length === 1 ? stated[0] : undefined
   return row === undefined ? undefined : wayOf(row.from ?? n.item, row.loc, 'source')
 }
@@ -158,12 +174,17 @@ export function questLogWay(who: string, zone: string | undefined, mobLocs: Ques
   return { who, y: point[0], x: point[1], ...(isNum(point[2]) ? { z: point[2] } : {}), from: 'log' }
 }
 
+/** A step of several zones: a spot the quest page states is in the step's main zone, and the row says the nearest. */
+function inAnotherZone(n: QuestGraphNode, way: QuestWay, r: QuestOverlayRow, d: QuestWayData): boolean {
+  return r.zones !== undefined && (way.from === 'step' || way.from === 'giver') && r.zone !== questStepPlace(n, d.npcs).zone
+}
+
 /** The overlay rows with `way` set from the quest data (the publisher's pass after the hops). */
 export function withQuestOverlayWays(rows: readonly QuestOverlayRow[], graph: QuestGraph, d: QuestWayData): QuestOverlayRow[] {
   return rows.map(({ way: _drop, ...r }) => {
     const n = graph.byKey.get(r.key)
     const way = n === undefined ? undefined : questNodeWay(n, d, r.zone)
-    return way === undefined ? r : { ...r, way }
+    return way === undefined || (n !== undefined && inAnotherZone(n, way, r, d)) ? r : { ...r, way }
   })
 }
 

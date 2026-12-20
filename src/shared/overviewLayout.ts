@@ -113,11 +113,6 @@ function def(type: OverviewWidgetType): TypeDef {
   return isOverviewCardId(type) ? BY_ID[type] : OVERVIEW_ADDABLE[type]
 }
 
-/** The checklist label for a card or widget type. */
-export function overviewWidgetLabel(type: OverviewWidgetType): string {
-  return def(type).label
-}
-
 /** An added widget's title, from its settings. */
 function describeAdded(e: OverviewAddedEntry): string {
   switch (e.type) {

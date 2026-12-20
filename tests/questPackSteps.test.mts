@@ -1,4 +1,5 @@
-// The quest pack's step reader (scripts/sources/questChecklist.ts, questSteps.ts, questStepLine.ts)
+// The quest pack's step reader (scripts/sources/questChecklist.ts, questSteps.ts, questStepLine.ts, questSectionSteps.ts,
+// questPartEra.ts)
 // on shapes taken from the committed quest cache (scripts/sources/cache/quests). Wiki text, not game log.
 
 import { test } from 'node:test'
@@ -9,7 +10,10 @@ import { checklistLines } from '../scripts/sources/questChecklist'
 import { buildQuestNames } from '../scripts/sources/questNames'
 import { questWikitext, readQuestPackInputs } from '../scripts/sources/questPackInputs'
 import { stepsFromChecklist } from '../scripts/sources/questSteps'
-import type { QuestStep } from '../src/shared/quests/types'
+import { buildQuestDetail } from '../scripts/sources/questDetail'
+import { withSectionWalkthroughs } from '../scripts/sources/questSectionSteps'
+import { eraParts, withPartEras } from '../scripts/sources/questPartEra'
+import type { QuestDetail, QuestStep } from '../src/shared/quests/types'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const inputs = readQuestPackInputs(ROOT)
@@ -289,4 +293,166 @@ test('a kill with its drops listed under it yields them; the list lines are no s
   // A kill that already names what it yields keeps its own yield and the lines under it.
   const named = run(['* Kill [[A Magician]] to loot [[Torn Page of Mastery Wind]]', '** [[Torn Page of Mastery Earth]]'])
   assert.deepEqual(named.map((x) => [x.kind, x.receives ?? []]), [['kill', ['Torn Page of Mastery Wind']], ['get', []]])
+})
+
+// ---- Monk Shackle Quests review fixes (2026-12-18, owner yes to A to E) ----------------------------------------------
+
+const SHACKLE = 'Monk Shackle Quests'
+const SHACKLE_REV = 209563
+const RANGER = 'Ranger Epic Quest'
+const RANGER_REV = 204284
+
+/** A cached page's rule-read detail, or undefined (and the test skipped) when the cache holds another revision. */
+function cachedDetail(t: TestContext, title: string, rev: number): QuestDetail | undefined {
+  const member = inputs.members.find((m) => m.title === title)
+  const quest = inputs.quests.find((q) => q.page === title)
+  if (member === undefined || quest === undefined || inputs.revs[String(member.pageid)] !== rev) {
+    t.skip(`${title} is not cached at revision ${String(rev)}`)
+    return undefined
+  }
+  return buildQuestDetail(quest, questWikitext(ROOT, member.pageid) ?? '', { names: inputs.names, itemTitle: () => undefined, ingredientsOf: () => [] })
+}
+
+const SHACKLE_NAMES = buildQuestNames({
+  itemTitles: ['iksar bandit mask', 'shackle of stone', 'tattered sack from rinmark', 'iksar left hand', 'iksar right hand', 'full sack for master', 'part of a large key', "forpar's note to himself", 'guild summons', 'shackle of dust'],
+  items: {},
+  mobs: [
+    { page: 'Master Raska', name: 'Master Raska' },
+    { page: 'An Iksar master', name: 'an Iksar master' },
+    { page: 'A Sarnak courier', name: 'a Sarnak courier' },
+    { page: 'Forpar Fizfla', name: 'Forpar Fizfla' },
+    { page: 'Grand Master Glox', name: 'Grand Master Glox' }
+  ],
+  redirects: [],
+  questPages: []
+})
+
+const shackleSteps = (page: string): QuestStep[] => stepsFromChecklist(checklistLines(page), { names: SHACKLE_NAMES, npcs: [] }).steps
+
+test('A: a generic Checkbox or Checklist heading names its part by the == section it stands under', (t) => {
+  const page = [
+    '== Shackle Quest No. 2 (Stone) ==',
+    '=== Checkbox ===',
+    '{{CheckboxList}}',
+    '* Obtain two [[Iksar Bandit Mask]]s',
+    '* Turn in shackles and masks to [[Master Raska]] (to receive [[Shackle of Stone]])',
+    '{{End}}',
+    '== Shackle Quest No. 6 (Steel) ==',
+    '===Checklist===',
+    '{{CheckboxList}}',
+    '* Talk to [[an Iksar master]] "Rinmark" (to receive [[Part of a Large Key]])',
+    '{{End}}'
+  ].join('\n')
+  assert.deepEqual([...new Set(shackleSteps(page).map((s) => s.part))], ['Shackle Quest No. 2 (Stone)', 'Shackle Quest No. 6 (Steel)'])
+  // a section that is itself generic names nothing (page 15590's `== Walkthrough ==` / `===Checklist===`), on a page of
+  // several blocks too
+  const generic = page.replace('== Shackle Quest No. 2 (Stone) ==', '== Walkthrough ==')
+  assert.deepEqual(shackleSteps(generic).map((s) => s.part), [undefined, undefined, 'Shackle Quest No. 6 (Steel)'])
+  // the cached page: no part is called "Checkbox"; the Stone, Bronze and Steel lines are in their sections
+  const d = cachedDetail(t, SHACKLE, SHACKLE_REV)
+  if (d === undefined) return
+  const parts = new Set((d.steps ?? []).map((s) => s.part))
+  assert.equal(parts.has('Checkbox'), false)
+  for (const p of ['Shackle Quest No. 2 (Stone)', 'Shackle Quest No. 5 (Bronze)', 'Shackle Quest No. 6 (Steel)']) assert.ok(parts.has(p), p)
+  assert.equal((d.steps ?? []).find((s) => s.text.startsWith('Turn in shackles and masks'))?.part, 'Shackle Quest No. 2 (Stone)')
+  // the Rock section's own `*; Right Hand` titles still name its parts
+  assert.equal((d.steps ?? []).find((s) => s.text.startsWith('Obtain Excavator Claws'))?.part, 'Right Hand')
+})
+
+test('B: a quest section with no checklist, on a page of checklisted sections, is read from its walkthrough', (t) => {
+  const page = [
+    '== Shackle Quest No. 0 (Dust)==',
+    'Give the [[Guild Summons]] to [[Grand Master Glox]].',
+    '== Shackle Quest No. 2 (Stone) ==',
+    '{{CheckboxList}}',
+    '* Turn in two [[Iksar Bandit Mask]]s to [[Master Raska]] (to receive [[Shackle of Stone]])',
+    '{{End}}',
+    '== Shackle Quest No. 6 (Steel) ==',
+    '{{CheckboxList}}',
+    '* Talk to [[an Iksar master]] "Rinmark" (to receive [[Part of a Large Key]])',
+    '{{End}}',
+    '== Related Quests ==',
+    'Give the [[Guild Summons]] to [[Grand Master Glox]] again.'
+  ].join('\n')
+  const lines = checklistLines(page)
+  const seeds = { names: SHACKLE_NAMES, npcs: [] }
+  const s = withSectionWalkthroughs(stepsFromChecklist(lines, seeds).steps, lines, page, seeds)
+  assert.deepEqual(s.map((x) => [x.part, x.kind, x.npc]), [
+    ['Shackle Quest No. 0 (Dust)', 'give', 'Grand Master Glox'],
+    ['Shackle Quest No. 2 (Stone)', 'give', 'Master Raska'],
+    ['Shackle Quest No. 6 (Steel)', 'talk', 'an Iksar master']
+  ])
+  assert.deepEqual(s.map((x) => x.order), [0, 1, 2])
+  assert.deepEqual(s[0].gives, [{ item: 'Guild Summons' }])
+  // a page of one checklist reads no walkthrough
+  const one = page.replace(/== Shackle Quest No\. 6 \(Steel\) ==[\s\S]*?\{\{End\}\}\n/, '')
+  const oneLines = checklistLines(one)
+  assert.equal(withSectionWalkthroughs(stepsFromChecklist(oneLines, seeds).steps, oneLines, one, seeds).length, 1)
+  // nor one whose checklisted sections are about the page ("Highlights", "Checklist"): Ranger Epic Quest's "Making the
+  // ..." sections retell its checklist
+  const ranger = cachedDetail(t, RANGER, RANGER_REV)
+  if (ranger !== undefined) assert.equal((ranger.steps ?? []).some((x) => x.part?.startsWith('Making ')), false)
+  // the cached page: Dust's hand-in comes first, in the page's words (the summons has no item page)
+  const d = cachedDetail(t, SHACKLE, SHACKLE_REV)
+  if (d === undefined) return
+  const first = (d.steps ?? [])[0]
+  assert.deepEqual([first.part, first.kind, first.npc, first.text], ['Shackle Quest No. 0 (Dust)', 'give', 'Grand Master Glox', 'Give the summons to Grand Master Glox'])
+})
+
+test('C: a quoted name right after an NPC link, with no verb of saying, is a nickname and no words to say', (t) => {
+  const [talk] = shackleSteps('{{CheckboxList}}\n* Talk to [[an Iksar master]] "Rinmark" to receive [[Tattered Sack from Rinmark]] (container)\n{{End}}')
+  assert.deepEqual([talk.kind, talk.npc, talk.say, talk.receives], ['talk', 'an Iksar master', undefined, ['Tattered Sack from Rinmark']])
+  // words to say stay: a say verb (the step reader's own sample, Forpar Fizfla), a say verb after the link, words that are no name
+  const [say] = shackleSteps('{{CheckboxList}}\n* Say "What Components" to [[Forpar Fizfla]] in [[Steamfont Mountains]], Receive [[Forpar\'s Note to Himself]].\n{{End}}')
+  assert.equal(say.say, 'What Components')
+  const [ask] = shackleSteps('{{CheckboxList}}\n* Talk to [[an Iksar master]] and say "Rinmark" to receive [[Part of a Large Key]]\n{{End}}')
+  assert.equal(ask.say, 'Rinmark')
+  const [words] = shackleSteps('{{CheckboxList}}\n* Talk to [[an Iksar master]] "I am ready" to receive [[Part of a Large Key]]\n{{End}}')
+  assert.equal(words.say, 'I am ready')
+  const d = cachedDetail(t, SHACKLE, SHACKLE_REV)
+  if (d === undefined) return
+  const rinmark = (d.steps ?? []).filter((s) => s.kind === 'talk' && /"Rinmark"/.test(s.text))
+  assert.equal(rinmark.length, 2)
+  for (const s of rinmark) assert.equal(s.say, undefined, s.text)
+})
+
+test('E: "for another [[X]]" after a kill is the loot', (t) => {
+  const [kill] = shackleSteps("{{CheckboxList}}\n* Kill [[a Sarnak courier]] for another [[Iksar Left Hand]] ('=|-')\n{{End}}")
+  assert.deepEqual([kill.kind, kill.npc, kill.receives], ['kill', 'a Sarnak courier', ['Iksar Left Hand']])
+  // `for a [[X]]` reads as before
+  const [plain] = shackleSteps('{{CheckboxList}}\n* Kill [[a Sarnak courier]] for a [[Iksar Left Hand]]\n{{End}}')
+  assert.deepEqual(plain.receives, ['Iksar Left Hand'])
+  const d = cachedDetail(t, SHACKLE, SHACKLE_REV)
+  if (d === undefined) return
+  assert.deepEqual((d.steps ?? []).find((s) => s.text.startsWith('Kill a Sarnak courier'))?.receives, ['Iksar Left Hand'])
+})
+
+test("D: a part the page tags {{X Era Inline}} gives its steps that era, by heading or by words only it has", (t) => {
+  const page = [
+    '{{Kunark Era}}',
+    '== Shackle Quest No. 5 (Bronze) ==',
+    '* Give Filled Box to [[An Iksar Master]]',
+    '== Shackle Quest No. 6 (Steel)==',
+    '{{Velious Era Inline}}',
+    '===Checklist===',
+    '* Obtain a [[Nickel Key]] from [[a coerced penkeeper]] in Dalnir',
+    '===Walkthrough===',
+    'Bring the key.',
+    '== Related Quests =='
+  ].join('\n')
+  const { parts } = eraParts(page)
+  assert.deepEqual(parts.map((p) => [p.era, p.headings]), [['Velious', ['Shackle Quest No. 6 (Steel)', 'Checklist', 'Walkthrough']]])
+  const step = (part: string | undefined, text: string): QuestStep => ({ id: text, order: 0, kind: 'other', text, ...(part === undefined ? {} : { part }) })
+  const d = withPartEras({ steps: [step('Shackle Quest No. 5 (Bronze)', 'Give Filled Box to An Iksar Master'), step('Shackle Quest No. 6 (Steel)', 'Hail the slave'), step(undefined, 'Obtain a Nickel Key from a coerced penkeeper in Dalnir'), step(undefined, 'Give')] }, page)
+  assert.deepEqual((d.steps ?? []).map((s) => s.era), [undefined, 'Velious', 'Velious', undefined])
+  // no inline tag: the detail as it was
+  const none = { steps: [step('X', 'Give')] }
+  assert.equal(withPartEras(none, '{{Velious Era}}\n== X ==\nGive'), none)
+  // the cached page: the Steel section's steps carry Velious, the rest none
+  const member = inputs.members.find((m) => m.title === SHACKLE)
+  const cached = cachedDetail(t, SHACKLE, SHACKLE_REV)
+  if (cached === undefined || member === undefined) return
+  const dated = withPartEras(cached, questWikitext(ROOT, member.pageid) ?? '').steps ?? []
+  assert.deepEqual([...new Set(dated.filter((s) => s.era === 'Velious').map((s) => s.part))], ['Shackle Quest No. 6 (Steel)'])
+  assert.equal(dated.filter((s) => s.era !== undefined && s.part !== 'Shackle Quest No. 6 (Steel)').length, 0)
 })

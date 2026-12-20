@@ -20,6 +20,7 @@ import type { ItemCountOverride } from './itemOverrides'
 import type { AchievementsSource, ClassUnlockClaim, RaceUnlockClaim } from './outputs/achievements'
 import type { FactionStanding, FactionsSource } from './outputs/factions'
 import type { InventorySource } from './outputs/baseline'
+import type { StorageSnapshots } from './outputs/storageSnapshots'
 import type { ExaltPlan } from './planner/types'
 import type { GearSet } from './planner/gearSet'
 import type { WishList } from './planner/wishlist'
@@ -116,6 +117,13 @@ export interface ProgressState {
   rejectedTurnIns?: Record<string, number[]>
   /** metadata about the last inventory load */
   inventorySource?: InventorySource
+  /**
+   * THE HELD COUNTS PER STORAGE (field exports, owner 2026-12-06: "if someone does outputfile inventory without their
+   * bank open, we should not penalize them and REMOVE items from their possession that are in their bank"). Each
+   * storage holds the newest export that had rows for it, with that export's time; `inventory` is their sum.
+   * ADDITIVE and OPTIONAL: a store written before it has none, and the next export fills it.
+   */
+  inventoryStorages?: StorageSnapshots
   /**
    * THE EARNED CLASS-UNLOCK REWARDS the last `/outputfile achievements` dump vouched for
    * (JOS-429) — `<class, item>` pairs in the GAME's own spelling, the flat artifact taken at the

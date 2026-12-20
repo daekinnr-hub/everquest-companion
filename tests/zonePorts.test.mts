@@ -117,6 +117,26 @@ test('the wizard`s own port to the Dreadlands is offered: Combine Gate at 24 (20
   assert.equal(portsTo('dreadlands').find((p) => p.via === 'wizard')?.level, 24, 'the cheapest wizard cast leads')
 })
 
+test('a druid port stated as `Teleport target: dreadlands` is offered: Zephyr: Combines at 40 (2026-12-16)', () => {
+  // The one port row that names its landing by lower-case stem, no coordinates; it was dropped. The other two
+  // `Teleport target:` rows say `same`, which names no zone, and stay out.
+  const byName = new Map(zonePorts().map((p) => [p.spell, p]))
+  const zephyr = byName.get('Zephyr: Combines')
+  assert.equal(zephyr?.zone, 'dreadlands')
+  assert.equal(zephyr?.zoneName, 'The Dreadlands')
+  assert.equal(zephyr?.via, 'druid')
+  assert.equal(zephyr?.level, 40)
+  assert.equal(zephyr?.at, undefined, 'no coordinates stated')
+  assert.ok(portsTo('dreadlands').some((p) => p.spell === 'Zephyr: Combines'), 'in the Dreadlands port list')
+  assert.equal(byName.get('Decession'), undefined)
+  assert.equal(byName.get('Egress I'), undefined)
+})
+
+test('Courier`s Potion lands in The Overthere: the wiki has no page for its spell, the client has (owner, 2026-12-17)', () => {
+  const p = zonePorts().filter((x) => x.item === 'Courier`s Potion')
+  assert.deepEqual(p.map((x) => [x.zone, x.via, x.at]), [['overthere', 'item', { x: -3394, y: -2675 }]])
+})
+
 test('the port potions are item ports, used up: their spells are NPC-only, the potions are real (2026-12-04)', () => {
   // `Field of Bone Port`, `Frost Port`, `Swamp Port` and `Thurgadin Gate` carry the class line "cast by NPCs
   // only", which once dropped every potion that clicks them (the owner named "the cazic thule potion port").
@@ -140,6 +160,19 @@ test('a click cast at a fixed level joins on the spell name: Lizard Blood Potion
   const lizard = zonePorts().find((p) => p.item === 'Lizard Blood Potion')
   assert.equal(lizard?.zone, 'cazicthule')
   assert.equal(lizard?.consumable, true)
+})
+
+test('an item port carries who may click it: the class list and the Req Level (2026-12-14)', () => {
+  const items = zonePorts().filter((p) => p.via === 'item')
+  const tolan = items.find((p) => p.item === "Tolan's Darkwood Breastplate")
+  // the game's window (owner, 2026-12-14): "Click Effect: Ring of Faydark (Must Equip)", Class: RNG, Required Level: 45
+  assert.deepEqual([tolan?.classes, tolan?.reqLevel], [['RNG'], 45])
+  const wand = items.find((p) => p.item === 'Thulian Wand')
+  assert.deepEqual([wand?.classes, wand?.reqLevel], [['WIZ'], 45], 'an Any Slot/Can Equip click is class-limited too (owner 2026-12-15)')
+  const potion = items.find((p) => p.item === 'Potion of the Swamp')
+  assert.equal(potion?.classes, undefined, 'Class: ALL states no limit')
+  const limited = items.filter((p) => p.classes !== undefined)
+  assert.ok(limited.length >= 15 && limited.length < items.length, `class-limited item ports: ${String(limited.length)} of ${String(items.length)}`)
 })
 
 test('an item port waits for its item page`s expansion (owner 2026-10-17: out of era is never offered)', () => {

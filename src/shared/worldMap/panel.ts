@@ -6,6 +6,7 @@ import type { LinkKind, WorldNet } from './net'
 import { hopPath, hopsFrom, type Route, type RouteStop } from './route'
 import { portLegText } from './routePorts'
 import type { WorldStep } from './steps'
+import { trickLine, type RouteTrick } from './routeTricks'
 
 type Counts = ReadonlyMap<string, { n: number; ready: number }>
 
@@ -24,6 +25,8 @@ export interface StopRow {
   travel: string
   /** the port legs taken on the way, in order (the e2e and the drawing read them) */
   ports: string[]
+  /** the route's one succor trick, on the stop it is taken on the way to: a short line and its hover */
+  trick?: { text: string; why: string }
 }
 
 const hopWord = (n: number): string => `${String(n)} ${n === 1 ? 'hop' : 'hops'}`
@@ -50,7 +53,7 @@ export function stopTravel(st: RouteStop, name: (zone: string) => string): strin
   return parts.join(', then ')
 }
 
-export function worldStopRows(route: Route, steps: readonly WorldStep[], net: WorldNet): StopRow[] {
+export function worldStopRows(route: Route, steps: readonly WorldStep[], net: WorldNet, trick: RouteTrick | null = null): StopRow[] {
   const byKey = new Map(steps.map((s) => [s.key, s]))
   const name = (z: string): string => net.byId.get(z)?.name ?? z
   return route.stops.map((st, i) => ({
@@ -65,7 +68,8 @@ export function worldStopRows(route: Route, steps: readonly WorldStep[], net: Wo
     hops: st.via === null ? 0 : st.via.length - 1,
     via: st.via === null ? [] : st.via.slice(1, -1).map(name),
     travel: stopTravel(st, name),
-    ports: (st.legs ?? []).flatMap((l) => (l === null ? [] : [l.spell]))
+    ports: (st.legs ?? []).flatMap((l) => (l === null ? [] : [l.spell])),
+    ...(trick?.stop === i ? { trick: trickLine(trick, name) } : {})
   }))
 }
 

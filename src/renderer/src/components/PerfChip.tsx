@@ -26,11 +26,10 @@ import {
   formatMs,
   lagSeverity,
   sparklinePoints,
-  stallCause,
   type PerfHudSample,
-  type PerfSeverity,
-  type PerfStallCause
+  type PerfSeverity
 } from '@shared/perf'
+import { stallCause, type PerfStallCause } from '@shared/perfStall'
 import { usePerfHud } from '../lib/perfHud'
 import { useEnginePerf } from '../lib/enginePerfHud'
 import PerfEngineSection from './PerfEngineSection'
@@ -119,6 +118,9 @@ function LagFacts({ sample, longtasks }: { sample: PerfHudSample; longtasks: num
         <>
           <Fact label="main CPU in worst stretch" value={`${formatMs(sample.stall.cpuMs)} of ${formatMs(sample.stall.spanMs)}`} />
           <Fact label="memory clean-up (GC) in it" value={formatMs(sample.stall.gcMs)} />
+          {sample.stall.pcBusyPct !== undefined && (
+            <Fact label="whole PC CPU in it" value={`${String(sample.stall.pcBusyPct)}%`} />
+          )}
         </>
       )}
       <Fact label="long tasks (2 min)" value={String(longtasks)} />
@@ -133,6 +135,8 @@ function LagFacts({ sample, longtasks }: { sample: PerfHudSample; longtasks: num
  * percent. The cause now comes from main's own CPU and GC time in the worst stretch.
  */
 const STALL_SAID: Record<PerfStallCause, string> = {
+  starved:
+    'The event loop was held because your PC’s CPU was full: this app runs below normal priority so the game wins every tie, and other programs were using every core. That is your PC’s load, not this app. Preferences, Yield CPU to the game, turns that off.',
   gc: 'The event loop was held by this app cleaning up its memory (garbage collection). That is this app, not your PC.',
   busy: 'The event loop was held by this app’s own work: its main process was busy for most of the stall. That is this app, not your PC.',
   waiting:

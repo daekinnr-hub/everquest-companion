@@ -114,9 +114,11 @@ test('the restart split is a table, and every key in it is on one of exactly two
   // `eq.plan.reach`) made thirteen, its survivability dial makes fourteen, and the Spellbook's own
   // class trio (`eq.spells.classes`, 2026-09-10) makes fifteen, the Alt. Advancement tab's planned combo
   // (`eq.aa.classes`, 2026-11-25) sixteen, the Exaltations browser's per-character pins
-  // (`eq.planner.classPins`, 2026-11-27) seventeen. The number is here so a key added
+  // (`eq.planner.classPins`, 2026-11-27) seventeen, the Pet Den's classes set by hand
+  // (`eq.pets.classes`, 2026-12-18) eighteen, and the loadout detected when they were set
+  // (`eq.pets.classesSeen`, the same day) nineteen. The number is here so a key added
   // without a row in `READERS` below fails TWICE — once on the count, once on the coverage sweep.
-  assert.equal(keys.length, 17, 'seventeen fields are stored — update this test when an eighteenth is')
+  assert.equal(keys.length, 19, 'nineteen fields are stored — update this test when a twentieth is')
   for (const key of keys) {
     const tier = tierOf(key)
     assert.ok(tier === 'restart' || tier === 'session', `${key} is on an unknown tier ${tier}`)
@@ -155,6 +157,13 @@ test('WHAT YOU CHOSE IS RESTART-SCOPED — including the slider, whose old law s
     'eq.spells.classes'
   ]
   for (const key of chosen) assert.equal(tierOf(key), 'restart', `${key} must survive a restart`)
+})
+
+test('the Pet Den`s classes set by hand last the session only (owner, 2026-12-18)', () => {
+  // "manually set values should override for that session sure, but always prompt if we detect
+  // something different after that point": a restart comes back to the detected loadout.
+  assert.equal(tierOf('eq.pets.classes'), 'session')
+  assert.equal(tierOf('eq.pets.classesSeen'), 'session')
 })
 
 test('Clear filters keeps the Gear sort: a sort is a display choice, not a filter (owner, 2026-12-05)', () => {
@@ -208,6 +217,9 @@ const READERS: Reader[] = [
   // and only the surface differs. `useFollowingClasses` takes the key as its parameter.
   { key: 'eq.spells.classes', read: sanitizeGearClassPins, fallback: null },
   { key: 'eq.aa.classes', read: sanitizeGearClassPins, fallback: null },
+  { key: 'eq.pets.classes', read: sanitizeGearClassPins, fallback: null },
+  // The loadout detected when the Pet Den's classes were set: the same per-character map of trios.
+  { key: 'eq.pets.classesSeen', read: sanitizeGearClassPins, fallback: null },
   // The Exaltations browser's pins (2026-11-27). Garbage in the NEW key sanitizes like the others;
   // only an ABSENT key consults the old machine-wide pair (`readClassPins`, tested below).
   { key: 'eq.planner.classPins', read: sanitizeGearClassPins, fallback: null },
@@ -399,6 +411,10 @@ test('a stored plus-state comes back as a REACHABLE state, whatever the store sa
   assert.deepEqual(sanitizeUpgrade({ full: -4, fraction: 9 }), ITEM_UPGRADE_BASE)
   assert.deepEqual(sanitizeUpgrade({ full: 3, fraction: 900 }), { full: 3, fraction: 2 ** 3 - 1 })
   assert.deepEqual(sanitizeUpgrade({ full: 3, fraction: -9 }), { full: 3, fraction: 0 })
+  // The slider's Amplified box (2026-12-12) is remembered at any tier; only `true` is a tick.
+  assert.deepEqual(sanitizeUpgrade({ full: 11, fraction: 0, amplified: true }), { full: 11, fraction: 0, amplified: true })
+  assert.deepEqual(sanitizeUpgrade({ full: 5, fraction: 1, amplified: true }), { full: 5, fraction: 1, amplified: true })
+  assert.deepEqual(sanitizeUpgrade({ full: 11, fraction: 0, amplified: 'yes' }), { full: 11, fraction: 0 })
 
   // Non-finite numbers are the case that reaches the scaler as a NaN vector if it is not caught
   // here — `normalizeUpgradeState`'s `|| 0` handles NaN but not Infinity, so this file handles it.
@@ -516,6 +532,7 @@ test('the Exaltations browser`s old machine-wide pin becomes the every-character
   // No other surface inherits the Exaltations pin.
   assert.equal(readClassPins('eq.gear.classes', null, legacy), null)
   assert.equal(readClassPins('eq.spells.classes', null, legacy), null)
+  assert.equal(readClassPins('eq.pets.classes', null, legacy), null)
 })
 
 test('the `plan` view is LABELLED Recommended (owner, 2026-08-22) while its id and keys stay `plan`', () => {

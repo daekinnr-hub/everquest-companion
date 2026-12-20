@@ -35,9 +35,10 @@ import { ItemIcon } from '../../lib/ItemIcon'
 import { Tooltip } from '../../lib/Tooltip'
 import { dropMobTarget, dropZoneTarget } from '../gear/dropLinks'
 import { pinTarget, type MapFocus } from '../maps/mapFocus'
-import { useTravelEra } from '../maps/useMapData'
+import { useMapsEra } from '../maps/useMapData'
 import { MOB_CATALOG } from '../mobs/mobSearch'
 import type { MobTarget } from '../mobs/mobTarget'
+import type { MobEntry } from '@shared/mobTypes'
 import { DonorName } from '../planner/PlannerChips'
 import { RECIPE_TIP, RecipeIconButton } from './RecipeIconButton'
 
@@ -148,7 +149,7 @@ const LABEL_SX = { display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0
 const WRAP_SX = {
   ...LABEL_SX,
   alignItems: 'flex-start',
-  '& [data-testid="planner-donor-name"]': { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' }
+  '& [data-testid="planner-donor-name"]': { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }
 } as const
 
 interface ItemLabelProps {
@@ -203,20 +204,26 @@ export function MobLink({ source }: { source: ItemSource }): JSX.Element {
 // Built once per window, off the catalog the Mobs tab already loaded (gear/dropLinks' arrangement).
 let MERCHANTS: MerchantIndex | null = null
 
+/** The catalog page a merchant name means (`merchantEntry`), or null: the links below and the wiki sellers' era rule read it. */
+export function catalogMerchant(name: string, zone?: string): MobEntry | null {
+  MERCHANTS ??= merchantIndex(MOB_CATALOG)
+  return merchantEntry(MERCHANTS, name, zone)
+}
+
 /**
  * A merchant's name, from the log's purchase lines or from the recipe guide: the standard mob
  * link when the catalog holds that name on one page (`shared/tradeskillMerchant`), plain text
- * when it does not. `zone` chooses between pages that share the name.
+ * when it does not. `zone` chooses between pages that share the name; `label` shows other words for it (the Loot item
+ * page drops a page title's `(NPC)`).
  */
-export function MerchantLink({ name, zone }: { name: string; zone?: string }): JSX.Element {
+export function MerchantLink({ name, zone, label = name }: { name: string; zone?: string; label?: string }): JSX.Element {
   const doors = useContext(DoorsContext)
-  MERCHANTS ??= merchantIndex(MOB_CATALOG)
-  const entry = doors === null ? null : merchantEntry(MERCHANTS, name, zone)
-  if (doors === null || entry === null) return <>{name}</>
+  const entry = doors === null ? null : catalogMerchant(name, zone)
+  if (doors === null || entry === null) return <>{label}</>
   return (
     <span data-testid="tradeskill-merchant-link">
       <CellLink
-        text={name}
+        text={label}
         onOpen={() => {
           doors.onOpenMob({ mob: entry.name, entry })
         }}
@@ -234,9 +241,8 @@ const MAP_LINK_TIP = "Opens the Maps tab on this merchant's pin."
  */
 export function MerchantMapLink({ name, zone }: { name: string; zone?: string }): JSX.Element | null {
   const doors = useContext(DoorsContext)
-  const eraOnly = useTravelEra()
-  MERCHANTS ??= merchantIndex(MOB_CATALOG)
-  const entry = doors === null ? null : merchantEntry(MERCHANTS, name, zone)
+  const eraOnly = useMapsEra()
+  const entry = doors === null ? null : catalogMerchant(name, zone)
   const target = entry === null ? null : pinTarget(entry, zone, eraOnly)
   if (doors === null || target === null) return null
   return (

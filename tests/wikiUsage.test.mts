@@ -1,19 +1,26 @@
 // wikiUsage.test.mts — the app's own wiki requests are counted (owner, 2026-10-23: "Tie any and all API
 // calls into that"), written to this machine's ledger, and every one names the fork. fetch is stubbed.
 
-import { test, afterEach } from 'node:test'
+import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createWikiClient } from '../src/main/wikiClient'
+import { createWikiClient, resetWikiBudget } from '../src/main/wikiClient'
 import { resetWikiUsage, setWikiUsageFile, WIKI_UA, wikiKindOf, wikiUsageSummary } from '../src/main/wikiUsage'
 
 const realFetch = globalThis.fetch
+/** A clean shared budget on a clock whose sleep moves time at once (wikiClient.ts's one-second gap). */
+function freshBudget(): void {
+  let now = 1_000_000
+  resetWikiBudget({ now: () => now, sleep: (ms) => ((now += ms), Promise.resolve()) })
+}
+beforeEach(freshBudget)
 afterEach(() => {
   globalThis.fetch = realFetch
   setWikiUsageFile(null)
   resetWikiUsage()
+  resetWikiBudget()
 })
 
 function stubFetch(respond: () => Response): string[] {
@@ -46,6 +53,7 @@ test('each request is counted under its feature, with its bytes, and written to 
 test('a refused or failed request still counts, as an error', async () => {
   stubFetch(() => new Response('', { status: 429, headers: { 'retry-after': '60' } }))
   assert.equal(await createWikiClient('item lookup').fetchWikitext('X'), null)
+  freshBudget() // the 429's quiet period would keep the next request from being sent at all
   globalThis.fetch = (() => Promise.reject(new Error('offline'))) as typeof fetch
   assert.equal(await createWikiClient('item lookup').searchTitles('X'), null)
   assert.match(wikiUsageSummary() ?? '', /: 2 \(0\.0 KB, 2 errors\): item lookup 2/)

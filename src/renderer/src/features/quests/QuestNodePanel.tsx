@@ -13,16 +13,19 @@
 import { type JSX, type ReactNode } from 'react'
 import { Box, Button, FormControlLabel, Switch, Typography } from '@mui/material'
 import type { QuestGraph, QuestGraphNode } from '@shared/quests/questGraphTypes'
+import { questGetSources } from '@shared/quests/questKillSources'
 import { nodeMoreText, planDots, questGateNameWords, questNodeYields, questYieldHave } from '@shared/quests/questGraphView'
-import { questFocusBefore } from '@shared/quests/questFocus'
+import { questBeforeStepWords, questFocusBefore } from '@shared/quests/questFocus'
+import { questLeadLoc } from '@shared/quests/questSayChain'
 import { questNodeHave } from '@shared/quests/questHeld'
 import { questDoneSwitch, questNodeLog } from '@shared/quests/questNodeLog'
 import { logFactionLine, logFactionWords } from '@shared/quests/questLogHits'
 import { nodeTickKeys, nodeTickOf, ticksFull } from '@shared/quests/questProgressStore'
 import { formatQuestLoc, questLocNumbers, standingFor } from '@shared/quests/questPageView'
 import { questConWord, questGateSure, questGateYou, questPointsWords } from '@shared/quests/questFactionCon'
-import type { QuestEvidence, QuestLogFaction, QuestProgressState } from '@shared/quests/types'
+import type { QuestEvidence, QuestLoc, QuestLogFaction, QuestProgressState } from '@shared/quests/types'
 import { questNodeWay } from '@shared/quests/questWay'
+import { questZoneList } from '@shared/quests/questZoneWords'
 import { questNpcPage } from '@shared/quests/questWikiPage'
 import { CopyLoc } from '../../components/CopyLoc'
 import type { QuestTabData } from './questData'
@@ -30,16 +33,23 @@ import { planColor, useQuestColors } from './questColors'
 import { questHeldWords } from './questHeldUi'
 import type { QuestLinks } from './questPlaces'
 import { SayChip } from './QuestStartCard'
+import { questNodeSays } from '@shared/quests/questSay'
+import { QUEST_AFTER_GIVE_TITLE } from '@shared/quests/questOverlayView'
 import { QuestPanelMarks } from './QuestPanelMarks'
 import { QuestFactionName } from './QuestFactCards'
 import { QuestDropSources } from './QuestDropSources'
+import { QuestEverAcquired } from './QuestEverAcquired'
 import { QuestFocusBlock } from './QuestFocusBlock'
 import { QuestFoldCard } from './QuestFoldCard'
 import { QuestMarkIcon } from './QuestMarkIcons'
 import { QuestPlanToggle } from './QuestPlanButton'
 import { QuestRecipeDoor } from './QuestRecipeDoor'
 import { useQuestMarkColors } from './questMarkColors'
-import { NameLink, QuestItemButton, QuestWikiLink } from './questUi'
+import { NameLink, QuestItemButton, QuestWikiLink, ZoneNameLink, ZoneNameLinks } from './questUi'
+import { QuestSpawnLine } from './QuestSpawnLine'
+import { QuestStepFlags } from './QuestEraMark'
+import { QuestWayPanel } from './QuestWayLines'
+import { questStepGoneWords, questStepOrWay } from '@shared/quests/questOtherWays'
 import { GameCommand } from '../../lib/GameCommand'
 
 export interface QuestNodePanelCtx {
@@ -126,23 +136,35 @@ function Gate({ n, ctx }: BodyProps): JSX.Element | null {
   )
 }
 
-/** A kill yielding one item: the mobs that drop it, the page's own first, capped (questKillSources.ts); else the NPC. */
+/** A kill yielding one item: the mobs that drop it, the page's own first, capped (questKillSources.ts); else the NPC.
+ *  A get step: who sells or drops its item, from the page's own source or else the item's data (questGetSources). */
 function NpcOrSources(b: BodyProps): JSX.Element | null {
   const { n, data, links } = b
+  const get = n.sources === undefined ? questGetSources(n, data.items) : undefined
+  if (get !== undefined) {
+    return (
+      <Section title={get.title}>
+        <QuestDropSources n={n} sources={get.sources} data={data} links={links} />
+      </Section>
+    )
+  }
   if (n.sources === undefined) return <Npc {...b} />
   return (
-    <Section title="Kill">
+    <Section title={n.kind === 'quest' ? 'Or loot it from' : 'Kill'}>
       <QuestDropSources n={n} sources={n.sources} data={data} links={links} />
     </Section>
   )
 }
+
+/** The NPC record's spot, unless the step states its own (two NPCs of one name, Monk Epic's Kaiaren: questNpcQualifier.ts). */
+const npcRecordLoc = (n: QuestGraphNode, data: QuestTabData): QuestLoc | undefined => (n.npc === undefined || questNodeWay(n, data)?.from === 'step' ? undefined : data.npcs[n.npc]?.loc)
 
 function Npc({ n, data, links }: BodyProps): JSX.Element | null {
   if (n.npc === undefined) return null
   const npc = n.npc
   const info = data.npcs[npc]
   const zone = info?.zones?.[0]
-  const loc = formatQuestLoc(info?.loc)
+  const at = npcRecordLoc(n, data)
   return (
     <Section title={n.kind === 'kill' ? 'Kill' : 'NPC'}>
       <NameLink text={npc} onOpen={() => links.onOpenNpc(npc)} />
@@ -150,18 +172,19 @@ function Npc({ n, data, links }: BodyProps): JSX.Element | null {
       {zone !== undefined && (
         <>
           {' · '}
-          <NameLink text={zone} onOpen={() => links.onOpenZone(zone)} />
+          <ZoneNameLink zone={zone} onOpen={() => links.onOpenZone(zone)} />
         </>
       )}
       {info?.level !== undefined && <Box component="span" sx={dim}>{` · L${info.level}`}</Box>}
-      {loc !== undefined && info?.loc !== undefined && (
+      {at !== undefined && (
         <Box component="span" sx={dim}>
           {' · loc '}
-          <CopyLoc loc={questLocNumbers(info.loc)} mob={npc} {...(zone === undefined ? {} : { zone })} testId="quest-node-npc-loc">
-            {loc}
+          <CopyLoc loc={questLocNumbers(at)} mob={npc} {...(zone === undefined ? {} : { zone })} testId="quest-node-npc-loc">
+            {formatQuestLoc(at)}
           </CopyLoc>
         </Box>
       )}
+      <QuestSpawnLine name={npc} data={data} links={links} />
     </Section>
   )
 }
@@ -182,6 +205,20 @@ function StepSpot({ n, data }: { n: QuestGraphNode; data: QuestTabData }): JSX.E
         {formatQuestLoc(way)}
       </CopyLoc>
       {way.who === n.npc ? '' : ` (${whose})`}
+    </Box>
+  )
+}
+
+/** The lead-in's location as the app's loc copy (`location -1600, +4200`), when it gives one. */
+function AfterLoc({ n }: { n: QuestGraphNode }): JSX.Element | null {
+  const loc = questLeadLoc(n.afterLead)
+  if (loc === undefined) return null
+  return (
+    <Box sx={{ mt: 0.25 }}>
+      {'loc '}
+      <CopyLoc loc={questLocNumbers(loc)} {...(n.zone === undefined ? {} : { zone: n.zone })} what="the spot" testId="quest-node-after-loc">
+        {formatQuestLoc(loc)}
+      </CopyLoc>
     </Box>
   )
 }
@@ -210,7 +247,7 @@ function Kid({ k, count, data, links, standings }: { k: QuestGraphNode; count: n
       </Box>
     )
   }
-  if (k.item === undefined) return <Box>{k.lines[1]}</Box>
+  if (k.item === undefined) return <Box data-testid="quest-before-step">{questBeforeStepWords(k)}</Box>
   return (
     <Box>
       <QuestItemButton name={k.item} count={count} info={data.items[k.item]} onOpen={links.onOpenItem} wiki />
@@ -236,6 +273,23 @@ function Before({ n, ctx, data, links }: BodyProps): JSX.Element | null {
 }
 
 /** The page's own words for the step and the lines folded into it: a fold, folded by default. */
+/** The step's say lines in order, each a chip that copies `/say <the words>` (its own words, else the page's say lines to
+ *  its NPC: questNodeSays). Several are numbered, since the NPC wants them one after another. */
+function SaySection({ n }: { n: QuestGraphNode }): JSX.Element | null {
+  const says = questNodeSays(n)
+  if (says.length === 0) return null
+  return (
+    <Section title={says.length > 1 ? 'Say, in this order' : 'Say'}>
+      {says.map((say, i) => (
+        <Box key={`${String(i)}:${say}`} component="span" data-testid="quest-node-say" sx={{ display: 'inline-flex', alignItems: 'baseline' }}>
+          {says.length > 1 && <Box component="span" sx={{ ...dim, fontSize: 12, mr: 0.25 }}>{`${String(i + 1)}.`}</Box>}
+          <SayChip line={{ say, ...(n.npc === undefined ? {} : { npc: n.npc }) }} />
+        </Box>
+      ))}
+    </Section>
+  )
+}
+
 function PageSays({ n }: { n: QuestGraphNode }): JSX.Element | null {
   const notes = n.notes ?? []
   const text = n.step !== undefined ? n.text : undefined
@@ -256,6 +310,22 @@ function PageSays({ n }: { n: QuestGraphNode }): JSX.Element | null {
         </Box>
       </QuestFoldCard>
     </Box>
+  )
+}
+
+/** The quests this step and the steps under it are the whole of (`folds`): the page writes them out, so they have no box on
+ *  the graph; their own page and the plan button are here. */
+function Folds({ n, data, links }: BodyProps): JSX.Element | null {
+  if (n.folds === undefined) return null
+  return (
+    <Section title="Same as this quest">
+      {n.folds.map((page) => (
+        <Box key={page} data-testid="quest-node-folds" data-page={page} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+          <NameLink text={data.byPage.get(page)?.name ?? page} onOpen={() => links.onOpenQuest(page)} />
+          <QuestPlanToggle page={page} name={data.byPage.get(page)?.name ?? page} testId="quest-node-folds-plan" />
+        </Box>
+      ))}
+    </Section>
   )
 }
 
@@ -346,6 +416,8 @@ function LogFactions({ fs }: { fs: readonly QuestLogFaction[] | undefined }): JS
 
 function FromLog({ n, ctx }: BodyProps): JSX.Element {
   const line = questNodeLog(n, nodeTickOf(n, ctx.progress.ticks))
+  // "Looted 3 times · last ...": every way the log shows the step's items arriving, all time (owner 2026-12-06)
+  const items = n.item === undefined || n.kind === 'quest' || n.kind === 'coin' || n.kind === 'gate' ? [] : questNodeYields(n)
   const when = line.ts === undefined ? '' : ` on ${new Date(line.ts).toLocaleString()}`
   return (
     <Section title="From your log">
@@ -357,6 +429,7 @@ function FromLog({ n, ctx }: BodyProps): JSX.Element {
       ) : (
         <Box data-testid="quest-node-log" sx={dim}>{line.text}</Box>
       )}
+      <QuestEverAcquired items={items} evidence={ctx.evidence} />
     </Section>
   )
 }
@@ -385,15 +458,14 @@ function TicksFull({ n, ctx }: BodyProps): JSX.Element | null {
 /** The details under the focus block: everything else about the step, smaller and calmer. */
 function Details(b: BodyProps): JSX.Element {
   const { n, data, links } = b
-  const zone = n.zone
   const more = nodeMoreText(n.more)
   return (
     <Box data-testid="quest-node-details" sx={{ mt: 1.75, pt: 0.25, borderTop: 1, borderColor: 'divider' }}>
       {more !== '' && <Typography variant="body2" sx={{ ...dim, fontSize: 12, mt: 1 }}>{more}</Typography>}
       <Serves {...b} />
-      {zone !== undefined && (
-        <Section title="Zone">
-          <NameLink text={zone} onOpen={() => links.onOpenZone(zone)} />
+      {questZoneList(n).length > 0 && (
+        <Section title={n.zones === undefined ? 'Zone' : 'Zones'}>
+          <ZoneNameLinks at={n} onOpen={links.onOpenZone} />
           {n.how !== undefined && ` · ${n.how}${n.from === undefined ? '' : ` from ${n.from}`}`}
           <StepSpot n={n} data={data} />
         </Section>
@@ -402,12 +474,17 @@ function Details(b: BodyProps): JSX.Element {
       <QuestPanelMarks n={n} graph={b.ctx.graph} evidence={b.ctx.evidence} data={data} />
       <NpcOrSources {...b} />
       <ItemSection {...b} />
+      <Folds {...b} />
       <Expand {...b} />
-      {n.say !== undefined && (
-        <Section title="Say">
-          <SayChip line={{ say: n.say, ...(n.npc === undefined ? {} : { npc: n.npc }) }} />
+      {n.afterLead !== undefined && (
+        <Section title={QUEST_AFTER_GIVE_TITLE}>
+          <Box component="span" data-testid="quest-node-after">
+            {n.afterLead}
+          </Box>
+          <AfterLoc n={n} />
         </Section>
       )}
+      <SaySection n={n} />
       <Before {...b} />
       <PageSays n={n} />
       <FromLog {...b} />
@@ -416,13 +493,15 @@ function Details(b: BodyProps): JSX.Element {
 }
 
 export function QuestNodeBody({ nodeKey, ctx, data, links }: { nodeKey: string; ctx: QuestNodePanelCtx; data: QuestTabData; links: QuestLinks }): JSX.Element {
-  const n = ctx.graph.byKey.get(nodeKey)
-  if (n === undefined) return <Typography variant="body2" sx={dim}>This step is folded away. Expand its quest to see it.</Typography>
+  const n = questStepOrWay(ctx.graph, nodeKey)
+  if (n === undefined) return <Typography variant="body2" sx={dim}>{questStepGoneWords(ctx.graph, nodeKey)}</Typography>
   const b: BodyProps = { n, ctx, data, links }
   return (
     <Box data-testid="quest-node-panel" data-key={n.key} data-state={n.state}>
       <QuestFocusBlock n={n} graph={ctx.graph} standings={ctx.evidence.standings} data={data} links={links} done={<Done {...b} />} />
+      <QuestStepFlags n={n} />
       <TicksFull {...b} />
+      <QuestWayPanel n={n} />
       <Details {...b} />
     </Box>
   )

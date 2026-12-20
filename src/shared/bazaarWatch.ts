@@ -7,6 +7,9 @@
 //   * `wtb`: alert when someone is buying it (a WTB offer), at or over `wtbMin`, or naming no
 //     price (someone wants it; the price is a conversation); with no price set, any WTB.
 // Either, both or neither: with neither the item is only watched (the My watchlist filter).
+// A watch also keeps the player's own price for one, the one he would list it at (`price`, owner 2026-12-17:
+// "or the user types the price in"): typed in the Inventory tab's Manual column or in the watch panel, one store
+// for both, and it alerts on nothing.
 // What an alert sounds and looks like is not here: it fires the 'bazaarWatch' app signal, and the
 // Alerts tab's "Bazaar watchlist match" alert says it, like any other alert.
 // One app-wide list, not per character: what an item sells for does not change with who asks.
@@ -29,6 +32,8 @@ export interface BazaarWatch {
   wtsShare: number | null
   /** WTB: a buyer at or over this alerts (or one naming no price). Platinum; null for any. */
   wtbMin: number | null
+  /** The player's own price for one, what he would list it at. Platinum; absent when he typed none. Alerts on nothing. */
+  price?: number
 }
 
 export interface BazaarWatchlist {
@@ -36,7 +41,8 @@ export interface BazaarWatchlist {
 }
 
 export const EMPTY_WATCHLIST: BazaarWatchlist = { entries: [] }
-export const MAX_WATCHES = 300
+/** 1,000 since a typed price is a watch too (2026-12-17): a bank priced item by item passes 300. */
+export const MAX_WATCHES = 1000
 
 function positive(x: unknown): number | null {
   return typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : null
@@ -52,6 +58,7 @@ function watchOf(raw: unknown): BazaarWatch | null {
   const item = typeof r.item === 'string' ? r.item.trim().slice(0, 120) : ''
   if (item === '') return null
   const share = positive(r.wtsShare)
+  const price = positive(r.price)
   return {
     item,
     tier: tierOf(r.tier),
@@ -59,7 +66,8 @@ function watchOf(raw: unknown): BazaarWatch | null {
     wtb: r.wtb === true,
     wtsMax: positive(r.wtsMax),
     wtsShare: share === null ? null : Math.min(share, 1),
-    wtbMin: positive(r.wtbMin)
+    wtbMin: positive(r.wtbMin),
+    ...(price === null ? {} : { price })
   }
 }
 

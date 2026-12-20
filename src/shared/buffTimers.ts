@@ -209,7 +209,6 @@ export interface BuffTimersSnap {
   holds: CcHold[]
   ends: CcEnd[]
 }
-export type BuffTimersDelta = BuffTimersSnap
 
 // ----- the rows -----
 
@@ -222,6 +221,8 @@ export type BuffTimersDelta = BuffTimersSnap
 export type TimerMode = 'countdown' | 'elapsed' | 'permanent'
 
 export interface BuffTimerRow {
+  /** A checked spell absent from the player, shown as a reminder rather than a live timer. */
+  missing?: true
   /** Stable across ticks so React keys and e2e selectors do not churn. */
   id: string
   kind: 'buff' | 'debuff' | 'cc'
@@ -458,7 +459,7 @@ export function timerDrops(
   opts: { rebuilt: boolean }
 ): TimerDrop[] {
   if (prev === null || opts.rebuilt) return []
-  const onBuffs = (r: BuffTimerRow): boolean => timerRowSurface(r) === 'buffs'
+  const onBuffs = (r: BuffTimerRow): boolean => !r.missing && timerRowSurface(r) === 'buffs'
   const live = new Set(current.filter(onBuffs).map((r) => r.id))
   return prev.filter((r) => onBuffs(r) && !live.has(r.id)).map((r) => ({ id: r.id, name: timerDropLabel(r) }))
 }
@@ -616,25 +617,8 @@ export function rowRankLabel(name: string, castName: string | undefined): string
 }
 
 /** Canonical entity key (mirrors parseCommon.idKey for the same reason as above). */
-function entityKeyOf(name: string): string {
+export function entityKeyOf(name: string): string {
   return name.trim().toLowerCase()
-}
-
-/**
- * The single stated duration a candidate set can honestly claim, or null.
- *
- * One candidate ⇒ its own duration. Several ⇒ a duration ONLY if every one of them states the
- * SAME number, because then the ambiguity never reaches the clock. Measured, this is not a
- * theoretical branch: `has been enthralled.` is one spell (48 s, statable) while
- * `has been mesmerized.` is four spells at 96 s / 24 s / 24 s / no-duration-at-all (not
- * statable), so a blanket "a mez counts up" would have thrown away two of the four families
- * and a blanket "take the first" would have been the coin flip JOS-84 exists to forbid.
- */
-export function statedDuration(candidates: readonly { durationMs: number | null }[]): number | null {
-  if (candidates.length === 0) return null
-  const first = candidates[0].durationMs
-  if (first == null) return null
-  return candidates.every((c) => c.durationMs === first) ? first : null
 }
 
 /** The row a CC hold projects to. */

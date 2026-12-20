@@ -100,9 +100,26 @@ export interface SpellRemoval {
    * hazard it was actually written for; the argument is in the test, beside the assertion.
    */
   supersededBy?: string
+  /**
+   * TAKEN OUT OF PLAY, NOT OUT OF THE BOOKS (2026-12-15, Conjure Corpse: "no longer drops and can no longer be
+   * made"). The game removed every way to LEARN the spell, but a player who scribed it before still has it and
+   * still casts it. So the entry withdraws only the OFFER: the unlock fold moves the row to
+   * `LevelUnlockData.withdrawn` (never New at this level, never "I don't have"), and the Spellbook tab shows it
+   * only to a player whose book has it, its source "No longer obtainable". Everything that DESCRIBES or PARSES
+   * keeps the row (the spell DB, the catalog, the engine overlay): `applySpellRemovals`'s default list,
+   * `SPELL_REMOVALS_ROWS`, leaves these entries out.
+   */
+  ownersKeep?: true
   /** What was done and what was found, in one line: the verification, and any measurement beside it. */
   evidence: string
 }
+
+/** The entries that drop a ROW: every removal but the ones whose owners keep the spell. The default of
+ *  `applySpellRemovals` and what the engine overlay projects. */
+export const SPELL_REMOVALS_ROWS: readonly SpellRemoval[] = SPELL_REMOVALS.filter((r) => r.ownersKeep !== true)
+
+/** Spells the game took out of play that players who have them keep (`ownersKeep`), by the scrape's name. */
+export const SPELLS_OUT_OF_PLAY: ReadonlySet<string> = new Set(SPELL_REMOVALS.filter((r) => r.ownersKeep === true).map((r) => r.spell))
 
 /**
  * What one pass of the removals layer did, for the startup line and for the audit test.
@@ -139,7 +156,7 @@ export interface RemovalsReport {
  */
 export function applySpellRemovals(
   spells: readonly SpellEntry[],
-  removals: readonly SpellRemoval[] = SPELL_REMOVALS
+  removals: readonly SpellRemoval[] = SPELL_REMOVALS_ROWS
 ): { spells: SpellEntry[]; report: RemovalsReport } {
   const wanted = new Set(removals.map((r) => r.spell))
   const hit = new Set<string>()

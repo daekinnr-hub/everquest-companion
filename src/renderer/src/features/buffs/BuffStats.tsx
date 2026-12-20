@@ -205,7 +205,7 @@ function StatsTable({ rows, withBoxes, onEdit, win, sort }: { rows: KeyedBuffSta
     </SortHeadCell>
   )
   return (
-    <Table size="small" stickyHeader sx={{ '& th': { py: 0.5 } }}>
+    <Table size="small" stickyHeader sx={{ '& th': { py: 0.5, whiteSpace: 'nowrap' }, '& .MuiTableCell-root': { px: 1 } }}>
       <TableHead>
         <TableRow>
           {withBoxes ? head('on', 'on', false) : null}

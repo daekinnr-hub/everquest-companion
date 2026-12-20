@@ -13,8 +13,13 @@
 
 import { ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
+import type { SpellOffer } from '../shared/spellOffers'
+import type { SpellCopytextFilters, SpellCopytextResult } from '../shared/spellCopytext'
 import type { ItemKnowledge, MobKnowledge, SpellCatalog } from '../shared/types'
 import type { ItemMarks } from '../shared/itemKnowledge'
+import type { ItemRowFacts } from '../shared/itemUse'
+import type { ItemSpan } from '../shared/itemTextMatch'
+import type { MentionSpan } from '../shared/chatMentions'
 import type { TradeskillBookPayload } from '../shared/tradeskillBook'
 import type { GuidePayload } from '../shared/tradeskillGuide'
 import type { MobResistCell, MobResistProfile, ResistAxis } from '../shared/resistTypes'
@@ -27,6 +32,14 @@ import type { StackSource } from '../shared/spellStack'
 import type { GapVerdicts } from '../shared/gaps'
 
 export const knowledgeBridge = {
+  spellCopytext: (filters: SpellCopytextFilters): Promise<SpellCopytextResult> =>
+    ipcRenderer.invoke(IPC.spellCopytext, filters),
+  /** Another player offered spell scrolls in chat, live. Returns the unsubscribe. */
+  onSpellOffer: (cb: (o: SpellOffer) => void): (() => void) => {
+    const listener = (_e: unknown, o: SpellOffer): void => cb(o)
+    ipcRenderer.on(IPC.onSpellOffer, listener)
+    return () => ipcRenderer.removeListener(IPC.onSpellOffer, listener)
+  },
   /** Suggested-alerts wizard (Task #38): the searchable spell catalog + live usage. */
   getSpellCatalog: (): Promise<SpellCatalog> => ipcRenderer.invoke(IPC.spellsCatalog),
   /**
@@ -90,6 +103,14 @@ export const knowledgeBridge = {
   lookupItem: (name: string): Promise<ItemKnowledge> => ipcRenderer.invoke(IPC.itemsLookup, name),
   /** The list-row marks for many item names in one call: `{ [name]: ItemMarks }` for the names the DB knows. */
   itemMarks: (names: string[]): Promise<Record<string, ItemMarks>> => ipcRenderer.invoke(IPC.itemsMarks, names),
+  /** What every item of an inventory export is for (the Inventory tab): `{ [name]: ItemRowFacts }`, every name answered. */
+  itemRowFacts: (names: string[]): Promise<Record<string, ItemRowFacts>> => ipcRenderer.invoke(IPC.itemsRowFacts, names),
+  /** The item names inside each text, one list per text (the Chat tab's links, for the rows on screen only). */
+  itemsInText: (texts: string[]): Promise<ItemSpan[][]> => ipcRenderer.invoke(IPC.itemsInText, texts),
+  /** The Chat tab's quick filters: the name bits (item, NPC, zone) of each text, at most 2,000 a call. */
+  chatMentionBits: (texts: string[]): Promise<number[]> => ipcRenderer.invoke(IPC.chatMentionBits, texts),
+  /** The NPC and zone names in each text on screen, for the highlight. */
+  chatMentionSpans: (texts: string[]): Promise<MentionSpan[][]> => ipcRenderer.invoke(IPC.chatMentionSpans, texts),
   /** The Tradeskills section's recipe book: every wiki recipe and where its materials come from.
    *  Committed data, built once in main: fetch once and keep. */
   tradeskillBook: (): Promise<TradeskillBookPayload> => ipcRenderer.invoke(IPC.tradeskillBook),
@@ -190,10 +211,29 @@ export const knowledgeBridge = {
   },
   /** The clipboard's picture as PNG bytes (a click on a paste box); null when it holds none. */
   shotClipboard: (): Promise<Uint8Array | null> => ipcRenderer.invoke(IPC.shotClipboard),
-  /** A pasted item-window screenshot, read on this machine: page fields and icon ids (src/main/ipc/shotIpc.ts). */
-  shotReadItem: (png: Uint8Array): Promise<import('../shared/itemWindow').ItemShotReply> => ipcRenderer.invoke(IPC.shotReadItem, png),
+  /**
+   * A pasted item-window screenshot, read on this machine: page fields and icon ids (src/main/ipc/shotIpc.ts).
+   * `icon`: the picture is a cropped icon, matched alone (the picker's "Search by icon image").
+   */
+  shotReadItem: (png: Uint8Array, mode?: 'icon'): Promise<import('../shared/itemWindow').ItemShotReply> => ipcRenderer.invoke(IPC.shotReadItem, png, mode),
   /** A pasted picture's text lines, read on this machine (a spell display window). */
   shotReadText: (png: Uint8Array, mode?: 'journal' | 'popup'): Promise<import('../shared/spellWindow').ShotTextReply> => ipcRenderer.invoke(IPC.shotReadText, png, mode),
+  /** A pasted picture read as the currency window, on this machine: each row's name and quantity (main/shot/currencyShot.ts). */
+  shotReadCurrency: (png: Uint8Array): Promise<import('../shared/currencyWindow').CurrencyShotReply> => ipcRenderer.invoke(IPC.shotReadCurrency, png),
+  /** A capture read the currency window; the returned function stops listening. */
+  onShotCurrency: (cb: (read: import('../shared/currencyWindow').CurrencyShotReply & { at: number }) => void): (() => void) => {
+    const listener = (_e: unknown, read: import('../shared/currencyWindow').CurrencyShotReply & { at: number }): void => cb(read)
+    ipcRenderer.on(IPC.onShotCurrency, listener)
+    return () => ipcRenderer.removeListener(IPC.onShotCurrency, listener)
+  },
+  /** A pasted picture read as the Merchant > Parcels window, on this machine: each parcel's row (main/shot/parcelsShot.ts). */
+  shotReadParcels: (png: Uint8Array): Promise<import('../shared/parcelsWindow').ParcelsShotReply> => ipcRenderer.invoke(IPC.shotReadParcels, png),
+  /** A capture read the Parcels window; the returned function stops listening. */
+  onShotParcels: (cb: (read: import('../shared/parcelsWindow').ParcelsShotReply) => void): (() => void) => {
+    const listener = (_e: unknown, read: import('../shared/parcelsWindow').ParcelsShotReply): void => cb(read)
+    ipcRenderer.on(IPC.onShotParcels, listener)
+    return () => ipcRenderer.removeListener(IPC.onShotParcels, listener)
+  },
   /** The captures (the macro's line, an overlay's button) waiting to be filed; the call takes them. */
   shotCaptures: (): Promise<import('../shared/shotTrigger').Captured[]> => ipcRenderer.invoke(IPC.shotCaptures),
   /** The latest Channels line's numbers by channel name, for the capture macro. */

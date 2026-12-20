@@ -34,7 +34,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright-core'
-import { ARTIFACTS, check, countOf, hoverAt, note, settle, settleCount, settleGone, settleStable } from './appHarness.mjs'
+import { ARTIFACTS, check, countOf, hoverAt, note, picturesWanted, settle, settleCount, settleGone, settleStable } from './appHarness.mjs'
 // The JOS-339 shape tripwires the camera fires at every window — next door, same line budget rule.
 import { checkChartShape } from './chartShapeSteps.mjs'
 
@@ -511,7 +511,9 @@ async function shoot(app: ElectronApplication, page: Page, window: string): Prom
   mkdirSync(ARTIFACTS, { recursive: true })
   const stem = join(ARTIFACTS, `${SHOT_TAG}-${window}`)
   const wrote = await writeColumnHtml(page, `${stem}.html`, clip.width)
-  if (!(await shootPng(app, page, `${stem}.png`, clip))) {
+  // The PNG only when asked or once the spec is failing (`picturesWanted`, audit 2026-12-14 row 9):
+  // the HTML above is what the step's check counts, and up to three capture tries cost ~0.5 s each.
+  if (picturesWanted() && !(await shootPng(app, page, `${stem}.png`, clip))) {
     note(`chart shot "${window}": no PNG — the surface never moved off the previous window's`)
   }
   return wrote ? `${stem}.html` : null

@@ -21,6 +21,7 @@ import { build } from '../scripts/gen-spell-lines'
 import { buildLevelUnlocks } from '../src/main/data/levelUnlocks'
 import { loadSpellDb } from '../src/main/data/spellDb'
 import { bestSpellsAt, defaultSorts, onlyHitsOf } from '../src/shared/bestSpells'
+import { dropThousands } from '../src/shared/spellPoolLine'
 import { maxHpFillLines, parseHpLine, spellMetricsAt, ticksOf } from '../src/shared/spellMetrics'
 import { suggestSpellSet } from '../src/shared/spellSetSuggest'
 
@@ -116,9 +117,10 @@ test('2: every tiny flat regen in the catalog lasts a minute or more, so the min
   }
 })
 
-test('2: a max-HP buff’s fill is not a heal (Temperance, Blessing of Temperance, Harnessing of Spirit: the only three)', () => {
+test('2: a max-HP buff’s fill is not a heal (Temperance, Blessing of Temperance, Harnessing of Spirit, and since 2026-12-12 Blessed Armor of the Risen, Blessing of Aegolism and Marzin’s Mark: the only six)', () => {
   const fills = DB.filter((s) => maxHpFillLines(s.effects ?? []).size > 0).map((s) => s.name).sort()
-  assert.deepEqual(fills, ['Blessing of Temperance', 'Harnessing of Spirit', 'Temperance'])
+  // The 2026-12-12 delta added the cleric's level 58 and 60 pages, each a max-HP line with its fill.
+  assert.deepEqual(fills, ['Blessed Armor of the Risen', 'Blessing of Aegolism', 'Blessing of Temperance', 'Harnessing of Spirit', "Marzin's Mark", 'Temperance'])
   for (const name of fills) {
     assert.equal(spellMetricsAt(catalog(name), 50), undefined, name)
     const row = REAL.spells.find((s) => s.name === name)
@@ -200,4 +202,18 @@ test('3: Spirit of the Shrew is not a rung above Spirit of Wolf for any class (S
       assert.ok(!(names.includes('Spirit of Wolf') && names.includes('Spirit of the Shrew')), `${cls} ${l.id}`)
     }
   }
+})
+
+test('a thousands comma is part of the number (the 2026-12-12 delta: Aid of Khurenz `by 1,044`)', () => {
+  // Read as 1 before: Aid of Khurenz healed for one point and Moonfire hit for one.
+  assert.equal(parseHpLine('Increase Hitpoints by 1,044', 50)?.amount, 1044)
+  assert.equal(parseHpLine('Decrease Hitpoints by 1,796', 50)?.amount, 1796)
+  assert.equal(parseHpLine('Increase Hitpoints by 1,000 (L50) to 2,000 (L60)', 55)?.amount, 1500)
+  // Blessing of Aegolism states its pool and its fill both with the comma: the fill is found.
+  const fill = maxHpFillLines(['Increase Max Hitpoints by 1,150', 'Increase Hitpoints by 1,150'])
+  assert.deepEqual([...fill], ['Increase Hitpoints by 1,150'])
+  // A coordinate list is not a grouped number, and a plain number keeps its value.
+  assert.equal(dropThousands('Teleport group to 1384,539,-664 in Plane of Air'), 'Teleport group to 1384,539,-664 in Plane of Air')
+  assert.equal(dropThousands('Teleport to 1,1841,-13 in commons'), 'Teleport to 1,1841,-13 in commons')
+  assert.equal(parseHpLine('Increase Hitpoints by 250', 50)?.amount, 250)
 })

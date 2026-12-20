@@ -1,0 +1,129 @@
+{
+  "by": "owner",
+  "note": "Noble Helssen gives the Field Supplies (\"Take this pack of supplies to any of the Mercenaries\"); each pack goes to any one mercenary. The rules read the barbarian mercenary as Korakaz (he is found near Korakaz) and chained the six hand-ins; the others are worded \"Or give ...\" so the graph draws them as alternatives.",
+  "override": {
+    "steps": [
+      {
+        "id": "c7b72651",
+        "kind": "talk",
+        "npc": "Noble Helssen",
+        "order": 0,
+        "receives": [
+          "Field Supplies"
+        ],
+        "say": "I am interested",
+        "text": "Say \"I am interested\" to Noble Helssen in Kael Drakkel to receive Field Supplies",
+        "zone": "Kael Drakkel"
+      },
+      {
+        "gives": [
+          {
+            "item": "Field Supplies"
+          }
+        ],
+        "id": "43015e22",
+        "kind": "give",
+        "note": "Human Mercenary despawns.",
+        "npc": "Human Mercenary",
+        "order": 1,
+        "text": "Or give the Field Supplies to the Human Mercenary"
+      },
+      {
+        "gives": [
+          {
+            "item": "Field Supplies"
+          }
+        ],
+        "id": "a7d866ef",
+        "kind": "give",
+        "note": "Troll Mercenary despawns.",
+        "npc": "Troll Mercenary",
+        "order": 2,
+        "text": "Or give the Field Supplies to the Troll Mercenary"
+      },
+      {
+        "gives": [
+          {
+            "item": "Field Supplies"
+          }
+        ],
+        "id": "4611aeae",
+        "kind": "give",
+        "note": "Ogre Mercenary despawns",
+        "npc": "Ogre Mercenary",
+        "order": 3,
+        "text": "Or give the Field Supplies to the Ogre Mercenary"
+      },
+      {
+        "gives": [
+          {
+            "item": "Field Supplies"
+          }
+        ],
+        "id": "f8f3fb46",
+        "kind": "give",
+        "note": "Teir`Dal Mercenary despawns",
+        "npc": "Teir`Dal Mercenary",
+        "order": 4,
+        "text": "Or give the Field Supplies to the Teir`Dal Mercenary"
+      },
+      {
+        "factions": [
+          {
+            "faction": "Kromrif",
+            "up": true
+          },
+          {
+            "faction": "Kromzek",
+            "up": true
+          },
+          {
+            "faction": "King Tormax",
+            "up": true
+          },
+          {
+            "faction": "Claws of Veeshan",
+            "up": false
+          }
+        ],
+        "gives": [
+          {
+            "item": "Field Supplies"
+          }
+        ],
+        "id": "ca2f01ef",
+        "kind": "give",
+        "note": "Gnome Mercenary despawns.",
+        "npc": "Gnome Mercenary",
+        "order": 5,
+        "text": "Or give the Field Supplies to the Gnome Mercenary"
+      },
+      {
+        "gives": [
+          {
+            "item": "Field Supplies"
+          }
+        ],
+        "id": "775a48c6",
+        "kind": "give",
+        "note": "a barbarian mercenary despawns",
+        "npc": "a barbarian mercenary",
+        "order": 6,
+        "text": "Give the Field Supplies to a barbarian mercenary",
+        "zone": "Kael Drakkel"
+      }
+    ]
+  },
+  "page": "Field Supplies Quest",
+  "pageRev": 31367,
+  "pageid": 15659,
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "950181e881dc",
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override"
+}

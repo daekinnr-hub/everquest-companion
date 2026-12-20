@@ -19,6 +19,66 @@ export function formatRate(n: number): string {
   return `${formatNum(n)} dps`
 }
 
+/** A damage meter row's rate as words: `258 dps`, or in Both the fight rate then the row's own-clock
+ *  rate, `200 dps · 258 active`. The paste's drill stats line uses the Both form; the meters on
+ *  screen print Both as columns instead (`rowBothCells`). */
+export function formatMeterRate(r: { dps: number; activeDps?: number }): string {
+  return r.activeDps === undefined ? formatRate(r.dps) : `${formatRate(r.dps)} · ${formatNum(r.activeDps)} active`
+}
+
+/**
+ * BOTH MODE'S TWO RATES, the numbers alone. The meters print a Both row as aligned columns under one
+ * `FIGHT ACTIVE TOTAL` header line, never `747 dps · 747 active` on every row (owner, 2026-12-13:
+ * "BOTH IS UGLY AND DUPLICATED"). `same` is true when the active figure rounds to the fight figure's
+ * text, the common case of a row that fought the whole fight: it is dimmed so the eye skips it, and
+ * kept in place so the columns stay aligned. The overlay and the Combat tab both draw from this.
+ */
+export interface BothRates {
+  fight: string
+  active: string
+  same: boolean
+}
+export function bothRates(fight: number, active: number): BothRates {
+  const f = formatNum(fight)
+  const a = formatNum(active)
+  return { fight: f, active: a, same: f === a }
+}
+
+/** One column cell of a Both row's right end: its text (null keeps the column blank), whether it is
+ *  dimmed, and its minimum width in `ch` of the row's own font. */
+export interface BothCell {
+  text: string | null
+  dim: boolean
+  ch: number
+}
+
+/** Column minimums: a rate to `99.9k`, a total to `999.9k` / `2.30M`. A wider figure still prints whole. */
+export const BOTH_COL_CH = { rate: 4.5, total: 5.5 } as const
+/** The dimmed active figure's opacity (`BothRates.same`). */
+export const BOTH_SAME_OPACITY = 0.45
+/** The header line's words over the three columns, in the cells' order. */
+export const BOTH_HEADS: readonly { label: string; ch: number }[] = [
+  { label: 'Fight', ch: BOTH_COL_CH.rate },
+  { label: 'Active', ch: BOTH_COL_CH.rate },
+  { label: 'Total', ch: BOTH_COL_CH.total }
+]
+
+/**
+ * The three cells, FIGHT · ACTIVE · TOTAL, under `BOTH_HEADS`. A null figure is a blank cell that
+ * still holds its column: a skill lane has no active figure (no clock of its own), and a pair's box
+ * prints its two rates over its total. `a` prefixes each figure (`~` on an estimated lane).
+ */
+export function bothCells(fight: number | null, active: number | null, total: number | null, a = ''): BothCell[] {
+  const same = fight !== null && active !== null && bothRates(fight, active).same
+  const cell = (n: number | null, ch: number, dim = false): BothCell => ({ text: n === null ? null : a + formatNum(n), dim, ch })
+  return [cell(fight, BOTH_COL_CH.rate), cell(active, BOTH_COL_CH.rate, same), cell(total, BOTH_COL_CH.total)]
+}
+
+/** A meter row's cells in Both (its `activeDps` is set only then), else null: one figure with its word. */
+export function rowBothCells(r: { dps: number; activeDps?: number; total: number }): BothCell[] | null {
+  return r.activeDps === undefined ? null : bothCells(r.dps, r.activeDps, r.total)
+}
+
 /** A HEALING rate (Task #59), same shape as formatRate with the word 'hps': '1.2k hps'. Lives
  *  here so the healing overlays never grow a second, divergent number formatter. */
 export function formatHealRate(n: number): string {
@@ -135,14 +195,4 @@ export function formatPpm(n: number): string {
  */
 export function formatCpm(n: number): string {
   return `${formatSmall(n)} cpm`
-}
-
-/**
- * Procs per 100 logged swing attempts: '3.52/100'. The only MECHANICALLY correct figure for a
- * chance-on-hit proc — it has none of active time's ambiguity — so it sits beside the ppm
- * headline rather than replacing it. The caller appends the word 'swings' where there is room;
- * the number's own spelling is this one everywhere.
- */
-export function formatPer100(n: number): string {
-  return `${formatSmall(n)}/100`
 }

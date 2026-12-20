@@ -14,7 +14,7 @@
 // (the rank count of an activated AA, 0 for a passive one), and the engine's copy to this one.
 
 /** By folded name (lowercase, no apostrophes): the highest numeral the AA's own cast prints. */
-export const AA_SPELL_CAST_TOPS: Readonly<Record<string, number>> = { 'divine aura': 1, rampage: 2, stoicism: 0 }
+export const AA_SPELL_CAST_TOPS: Readonly<Record<string, number>> = { 'divine aura': 4, rampage: 4, stoicism: 0 }
 
 /** Folded AA names that are also spell names. */
 export const AA_SPELL_NAMES: ReadonlySet<string> = new Set(Object.keys(AA_SPELL_CAST_TOPS))

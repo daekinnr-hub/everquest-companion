@@ -18,17 +18,16 @@
     ],
     "steps": [
       {
-        "id": "3870041e",
+        "id": "0ec5331f",
         "kind": "talk",
         "note": "in the building on the right when you enter the Temple of Life complex",
         "npc": "Roesager Thusten",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "Note to Niclaus"
         ],
         "say": "Who is Niclaus Ressinn?",
-        "text": "Say 'Who is Niclaus Ressinn?' to Roesager Thusten",
+        "text": "Say \"Who is Niclaus Ressinn?\" to Roesager Thusten",
         "zone": "Qeynos"
       },
       {
@@ -69,16 +68,15 @@
         "zone": "Qeynos Hills"
       },
       {
-        "id": "e78cc7fe",
+        "id": "88dfa9ac",
         "kind": "kill",
         "note": "Two putrid skeletons spawn in Qeynos Hills, one at 3300, 550 and the other at 2090, -850, and wander",
         "npc": "a putrid skeleton",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Putrid Rib Bone"
         ],
-        "text": "Find and kill a putrid skeleton and loot a Putrid Rib Bone",
+        "text": "Kill a putrid skeleton and loot Putrid Rib Bone",
         "zone": "Qeynos Hills"
       },
       {
@@ -114,15 +112,14 @@
             "item": "Putrid Rib Bone"
           }
         ],
-        "id": "b7125ba9",
+        "id": "9e0e7d72",
         "kind": "give",
         "npc": "Niclaus Ressinn",
         "order": 3,
-        "part": "Walkthrough",
         "receives": [
           "Pouch of Evidence"
         ],
-        "text": "Give the Putrid Rib Bone to Niclaus Ressinn",
+        "text": "Give Putrid Rib Bone to Niclaus Ressinn",
         "zone": "Qeynos Hills"
       },
       {
@@ -339,8 +336,8 @@
     ]
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "42a82bfc665d",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "99255c10967f",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

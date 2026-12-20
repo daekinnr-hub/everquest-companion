@@ -37,6 +37,8 @@ import AlertPlayer, { fireAppSignal } from '../features/alerts/player'
 import { UnreleasedBazaarWatcher } from '../unreleasedBazaar'
 import RespawnAlertWatcher from '../features/timers/RespawnAlertWatcher'
 import AaPointsWatcher from '../features/aa/AaPointsWatcher'
+import SpellOfferWatcher from '../features/spells/SpellOfferWatcher'
+import TokenWasteWatcher from '../features/loot/TokenWasteWatcher'
 import { getBossData } from '../data'
 import { useBossKills } from '../features/bosses/useBossKills'
 import type { TargetStatus } from '../features/bosses/bossStatus'
@@ -187,6 +189,18 @@ function QuestOverlayFeedGate(): JSX.Element | null {
   )
 }
 
+const LazyMoteFeedPublisher = lazy(() => import('../features/loot/motes/MoteFeedPublisher'))
+
+/** The mote calculator overlay's counts and points (Malkil, 2026-12-16), only while that overlay is open. */
+function MoteOverlayFeedGate(): JSX.Element | null {
+  if (!useOverlayOpen('motes')) return null
+  return (
+    <Suspense fallback={null}>
+      <LazyMoteFeedPublisher />
+    </Suspense>
+  )
+}
+
 const LazyQuestItemWatcher = lazy(() => import('../features/quests/QuestItemWatcher'))
 
 /** The quest item warning (owner, 2026-12-02, plan D31: tracked quests; 2026-12-04: and any epic, the
@@ -232,6 +246,10 @@ export default function AppCelebrations(): JSX.Element {
       <UnreleasedBazaarWatcher />
       <RespawnAlertWatcher />
       <AaPointsWatcher />
+      {/* a spell scroll another player offers in chat (owner, 2026-12-16): the Event log, and the alert when it is on */}
+      <SpellOfferWatcher />
+      {/* a crawl the game refused the token task for: the overlay toast (owner, 2026-12-06) */}
+      <TokenWasteWatcher />
       <CelebrationToasts
         defeatToast={defeatToast}
         questToast={questToast}
@@ -246,6 +264,7 @@ export default function AppCelebrations(): JSX.Element {
       <SkyOverlayFeedGate />
       <SpellSetOverlayFeedGate />
       <QuestOverlayFeedGate />
+      <MoteOverlayFeedGate />
       <QuestItemWatchGate />
       <UnreleasedGlobalPaste />
     </>

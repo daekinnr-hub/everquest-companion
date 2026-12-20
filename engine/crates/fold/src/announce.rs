@@ -39,6 +39,12 @@ impl Announce {
         self.cursor
     }
 
+    /// Put the cursor at `cursor`: a checkpoint restore moving it to where a full read over the
+    /// seeds of the day puts it (`OverlayMining::adopt_seeds`).
+    pub fn set(&mut self, cursor: i64) {
+        self.cursor = cursor;
+    }
+
     /// A new world. Zeroed alongside the module's own `seq`; a fresh attach builds a fresh
     /// `Serving`, so the new world's first beat announces every module regardless.
     pub fn reset(&mut self) {

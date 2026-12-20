@@ -21,9 +21,11 @@
 // Factions tab's own rows (`useFactionData`: the dump corrected by the log), so a number here is
 // the number there.
 
+import type { EraAsk } from '@shared/eraView'
 import { type JSX, type MouseEvent, useMemo, useState } from 'react'
 import { Box, Button, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
-import { inEraQuests } from '@shared/questEra'
+import { questsListed } from '@shared/questEra'
+import { eraLimited } from '@shared/eraView'
 import { buildQuestFactionIndex, questFactionKey, type QuestFactionIndex } from '@shared/questFactions'
 import type { BookIndex } from '@shared/tradeskillBook'
 import { canMakeLabel, canMakeTip } from '@shared/tradeskillHeld'
@@ -102,11 +104,11 @@ function keepRow(event: MouseEvent): void {
 }
 
 /** The join for the open book under the era setting. Built once per book and setting: a walk of both catalogs. */
-function useTurnIns(index: BookIndex, eraOnly: boolean): QuestFactionIndex {
+function useTurnIns(index: BookIndex, eraOnly: EraAsk): QuestFactionIndex {
   // `era` moves with the eras in play (a release date, Preferences > Expansions): the join follows.
   const era = useMetVersion()
   return useMemo(
-    () => buildQuestFactionIndex(eraOnly ? inEraQuests(QUESTS) : QUESTS, bookFactionItems(index)),
+    () => buildQuestFactionIndex(eraLimited(eraOnly) ? questsListed(QUESTS, eraOnly) : QUESTS, bookFactionItems(index)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `era` is the recompute key, not an input
     [index, eraOnly, era]
   )
@@ -426,7 +428,7 @@ export interface FactionRouteProps {
   level: number | null
   facts: RouteFacts
   /** The Current era setting: out-of-era quest pages are left out of the join. */
-  eraOnly: boolean
+  eraOnly: EraAsk
   /** "Only use materials I have": only recipes the held materials cover. */
   heldOnly: boolean
   /** Opens a recipe (by its `id`) on the recipes tab. */

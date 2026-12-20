@@ -1,8 +1,8 @@
 // tradeskills/RecipePanel.tsx — the picked recipe in full: what the player's log says of it (the
 // combines, the cost at the prices last paid, the last sale), then each material with how many
 // the combine takes, how many are held, the wiki's source words, the mobs and zones it drops in,
-// the zones it is foraged in, where the player last bought it, and the merchant, zone and loc the
-// recipe guide gives. A material that is itself made opens in place to its own recipe when that
+// the zones it is foraged in, and in its own Buy at column (MaterialBuy.tsx, owner 2026-12-07) the
+// best place to buy it, every merchant on hover. A material that is itself made opens in place to its own recipe when that
 // recipe lists materials (shared/tradeskillPicked.ts `madeBy`, over `subRecipes`: depth-limited,
 // loop-guarded); a recipe that lists none is one line with its wiki page, never an empty list. A
 // recipe the wiki lists no materials for shows the guide's, marked as the guide's, on the same
@@ -13,8 +13,8 @@
 //
 // "Plan this item" in the head opens the recipe in the section's Make an item screen (Planner.tsx)
 // through the section's doors, so the workbench threads nothing for it; beside it is the app's
-// one wish control (RecipeWish.tsx). `WhereCell` is exported: the planner's tree and its gather
-// list draw a material's sources with the same lines.
+// one wish control (RecipeWish.tsx). `WhereCell` is exported: the planner's tree draws a material's
+// sources with the same lines, and its Buy at with the same `BuyAtCell`.
 
 import { type JSX, useMemo, useState } from 'react'
 import { Box, Button, IconButton, Paper, Stack, Typography } from '@mui/material'
@@ -24,7 +24,6 @@ import { dropCap, materialDrops, recipeFacts, type BookIngredient, type BookReci
 import {
   guideMaterialTail,
   guideMaterialsFor,
-  locatedSource,
   recipeDrawsGuide,
   recipeDrawsTip,
   recipeGuideCreditText,
@@ -43,11 +42,13 @@ import { EraChip } from '../planner/PlannerChips'
 import { FactsProvider, useFacts, type BenchFacts } from './benchFacts'
 import { DEPTH_INDENT, GRID_SX, NAME_INDENT, NUMBER_SX, OPEN_COL, ROW_SX, WHERE_SX, nameCell } from './materialGrid'
 import { CraftedGapLine, SellersLine, SpellMadeLine, useMaterialOrigin } from './MaterialOrigin'
-import { GuideSourceLine, GuideTipLines, Have, MATERIAL_LINE, PaidLine } from './MaterialWhere'
+import { BuyAtCell, BuyAtHead } from './MaterialBuy'
+import { GuideSourceLine, GuideTipLines, Have, MATERIAL_LINE, guideSells, useGuideSource } from './MaterialWhere'
 import { CanMakeChip, StateChip } from './RecipeTable'
 import { NoticeChip, RecipeYou } from './RecipeYou'
 import { ItemLabel, MobLink, RecipeTextLink, ZoneList, useDoors } from './tradeskillLinks'
 import { RecipeWish } from './RecipeWish'
+import { SellerTravelProvider } from './sellerTravel'
 import { GuideDifferences, WikiGapLine, WikiPageLink } from './WikiGap'
 
 const HAVE_TIP = 'How many your inventory dump lists: bags, bank and tradeskill depot. A count marked log is the depot count your log stated after the dump.'
@@ -115,15 +116,15 @@ export function OpenToggle({ open, name, onToggle }: { open: boolean; name: stri
 /**
  * Where a material comes from: the wiki's words, the spells that summon it, the merchants that
  * stock a material called Crafted that no recipe makes (MaterialOrigin.tsx), drops and forage, the
- * player's last purchase, the recipe guide's merchant, and the leveling guide's tips. `own` is the
- * guide's line for this very recipe, when the materials themselves are the guide's; otherwise the
- * guide's merchant for the item, if it has one.
+ * guide's source note, and the leveling guide's tips. `own` is the guide's line for this very
+ * recipe, when the materials themselves are the guide's. Where to buy it is the Buy at cell beside
+ * (MaterialBuy.tsx): the player's last purchase, the wiki's merchants and a guide line that names a
+ * merchant are drawn there, not here.
  */
 export function WhereCell({ ingredient, own }: { ingredient: BookIngredient; own?: GuideMaterialLine }): JSX.Element {
-  const { guides } = useFacts()
   const origin = useMaterialOrigin(ingredient)
   const words = origin.verdict.words
-  const guide = own?.source ?? locatedSource(guides, ingredient.key)
+  const guide = useGuideSource(ingredient.key, own)
   return (
     <Box sx={{ minWidth: 0 }}>
       {words !== '' && <Typography variant="body2">{words}</Typography>}
@@ -132,8 +133,7 @@ export function WhereCell({ ingredient, own }: { ingredient: BookIngredient; own
       <CraftedGapLine ingredient={ingredient} gap={origin.verdict.gap} />
       <DropsLine ingredient={ingredient} />
       <ForageLine ingredient={ingredient} />
-      <PaidLine ingredient={ingredient} />
-      {guide !== null && <GuideSourceLine source={guide} />}
+      {guide !== null && !guideSells(guide) && <GuideSourceLine source={guide} />}
       <GuideTipLines itemKey={ingredient.key} />
     </Box>
   )
@@ -196,13 +196,16 @@ function MaterialRow({ ingredient, trail, own }: { ingredient: BookIngredient; t
             <BareRecipeLine key={recipe.id} recipe={recipe} />
           ))}
         </Box>
+        <Box sx={WHERE_SX}>
+          <BuyAtCell ingredient={ingredient} own={own} />
+        </Box>
       </Box>
       {open && made.open.map((recipe) => <SubRecipe key={recipe.id} recipe={recipe} trail={[...trail, ingredient.key]} />)}
     </>
   )
 }
 
-/** A guide's material whose name is no wiki item: the name as the guide wrote it, with the guide's source, on the same grid. */
+/** A guide's material whose name is no wiki item: the name as the guide wrote it, with the guide's source (a merchant under Buy at), on the same grid. */
 function GuideOnlyRow({ line, depth }: { line: GuideMaterialLine; depth: number }): JSX.Element {
   return (
     <Box sx={ROW_SX} data-testid="tradeskill-guide-material">
@@ -217,8 +220,9 @@ function GuideOnlyRow({ line, depth }: { line: GuideMaterialLine; depth: number 
         {needQty(line)}
       </Typography>
       <span />
+      <Box sx={WHERE_SX}>{!guideSells(line.source) && <GuideSourceLine source={line.source} />}</Box>
       <Box sx={WHERE_SX}>
-        <GuideSourceLine source={line.source} />
+        <BuyAtCell ingredient={{ name: line.name, key: line.key }} own={line} />
       </Box>
     </Box>
   )
@@ -317,6 +321,7 @@ function ColumnHeads({ dumpedAt }: { dumpedAt: number | null }): JSX.Element {
         </Typography>
       </Tooltip>
       <Typography variant="caption">Where</Typography>
+      <BuyAtHead />
     </Box>
   )
 }
@@ -418,7 +423,9 @@ export function RecipePanel({ recipe, state, facts, unlisted }: RecipePanelProps
         </Stack>
         <RecipeYou recipe={recipe} />
         {/* Keyed by recipe so a material opened under one recipe is not open under the next. */}
-        <MaterialList key={recipe.id} recipe={recipe} trail={[recipe.key]} heads={<ColumnHeads dumpedAt={facts.held.dumpedAt} />} />
+        <SellerTravelProvider>
+          <MaterialList key={recipe.id} recipe={recipe} trail={[recipe.key]} heads={<ColumnHeads dumpedAt={facts.held.dumpedAt} />} />
+        </SellerTravelProvider>
         <PanelFoot recipe={recipe} />
       </Paper>
     </FactsProvider>

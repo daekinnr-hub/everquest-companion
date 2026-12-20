@@ -26,25 +26,32 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import {
   COMBAT_TAB_SCOPE_KEY,
   DEFAULT_METER_SCOPE,
+  DPS_MODE_KEY,
   HIDDEN_LINES_KEY,
   LEGACY_PET_ROW_KEY,
   METER_SCOPE_KEY,
   PET_LAYOUT_KEY,
+  PET_SPLIT_LAYOUT_KEY,
   PETS_TOGETHER_KEY,
   parseHiddenLines,
   petPackOpts,
+  petsSplit,
   readCombatTabScope,
+  readDpsMode,
   readMeterScope,
   readPetLayout,
   readPetsTogether,
   serializeHiddenLines,
   toggleHiddenLine,
+  toggledLayout,
+  writeDpsMode,
   writePetsTogether,
   type ChartLineKey,
   type PetLayout
 } from './combatPrefs'
 import type { MeterScope } from '@shared/roster'
 import type { PetPackOpts } from '@shared/combatPetPacks'
+import type { DpsMode } from '@shared/meterDpsMode'
 import { SELF_METER_NAME_KEY } from './selfMeterLabel'
 
 const listeners = new Set<() => void>()
@@ -153,8 +160,9 @@ function readRaw(key: string): string | null {
 
 /**
  * WHERE A PET'S DAMAGE SHOWS (combatPrefs.PetLayout). Read by the Combat dashboard, the Overview
- * DPS card AND the floating overlay meters; only Preferences > Combat writes it. It replaced the
- * one-bit `eq.combat.petRow` switch, whose stored answer is still read when this key is absent.
+ * DPS card AND the floating overlay meters; Preferences > Combat writes it, and so does the meters'
+ * Split pets toggle (`usePetSplit` below). It replaced the one-bit `eq.combat.petRow` switch, whose
+ * stored answer is still read when this key is absent.
  */
 export function usePetLayout(): [PetLayout, (v: PetLayout) => void] {
   const value = useSyncExternalStore<PetLayout>(
@@ -175,6 +183,23 @@ export function usePetLayout(): [PetLayout, (v: PetLayout) => void] {
 }
 
 /**
+ * THE METERS' "Split pets" TOGGLE (owner, 2026-12-14; combatPrefs.petsSplit): on while the layout
+ * gives each pet a line of its own, off while every pet is inside its owner's bar. A press writes
+ * the layout key above, so every meter in every window follows (the `storage` event, top of this
+ * file); merging remembers which split layout was on (`PET_SPLIT_LAYOUT_KEY`) so the next press
+ * brings that one back. Drawn on the damage overlay's tools row and the Combat tab's meter header.
+ */
+export function usePetSplit(): [boolean, () => void] {
+  const [layout, setLayout] = usePetLayout()
+  const [remembered, setRemembered] = useRawPref(PET_SPLIT_LAYOUT_KEY)
+  const toggle = useCallback(() => {
+    if (petsSplit(layout)) setRemembered(layout)
+    setLayout(toggledLayout(layout, remembered))
+  }, [layout, remembered, setLayout, setRemembered])
+  return [petsSplit(layout), toggle]
+}
+
+/**
  * ONE OWNER'S PETS IN ONE BAR (combatPrefs.PETS_TOGETHER_KEY). Read by the same three meters as the
  * layout; only Preferences > Combat writes it.
  */
@@ -182,6 +207,19 @@ export function usePetsTogether(): [boolean, (v: boolean) => void] {
   const [raw, setRaw] = useRawPref(PETS_TOGETHER_KEY)
   const set = useCallback((v: boolean) => setRaw(writePetsTogether(v)), [setRaw])
   return [readPetsTogether(raw), set]
+}
+
+/**
+ * WHAT A METER ROW'S DPS DIVIDES BY, Fight | Active | Both (combatPrefs.DPS_MODE_KEY). Read by every
+ * damage meter (the Combat tab, the Overview card, the floating overlays). Three places write it, all
+ * through this hook: Preferences > Combat, the Combat tab's lens-line switch (DpsModeSwitch.tsx) and
+ * the damage overlay's tools row (overlay/meterDpsTools.tsx); every reader in every window follows
+ * the write live (the `storage` event, top of this file). Absent is Fight.
+ */
+export function useDpsMode(): [DpsMode, (m: DpsMode) => void] {
+  const [raw, setRaw] = useRawPref(DPS_MODE_KEY)
+  const set = useCallback((m: DpsMode) => setRaw(writeDpsMode(m)), [setRaw])
+  return [readDpsMode(raw), set]
 }
 
 /** The switch as the row builder takes it, with the name your own pets' row goes under.

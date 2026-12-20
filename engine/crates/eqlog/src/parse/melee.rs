@@ -245,7 +245,10 @@ mod tests {
         for form in &listed {
             assert!(whole.is_match(form), "{form}");
             assert_eq!(
-                candidates(form.as_bytes()[0]).iter().filter(|f| **f == form).count(),
+                candidates(form.as_bytes()[0])
+                    .iter()
+                    .filter(|f| **f == form)
+                    .count(),
                 1,
                 "{form} is listed once, under its own first letter"
             );

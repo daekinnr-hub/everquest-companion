@@ -9,7 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { factionFix } from '../src/shared/gapFactions'
-import { mergeGaps } from '../src/shared/logArchive/mergeGaps'
+import { emoteHeadSpeaker, mergeGaps } from '../src/shared/logArchive/mergeGaps'
 import { hasMergeRule, mergeModule } from '../src/shared/logArchive/mergeRules'
 import { CAPTURED_MODULES } from '../src/shared/logArchive/modules'
 
@@ -463,4 +463,40 @@ test("ONE CHARACTER'S TURN-INS ADD UP ACROSS ITS ARCHIVE AND ITS LIVE LOG, EVERY
   const third = snap([plea(1, { turnedInTo: [{ npc: 'Sir Mollin', n: 4 }] })])
   const folded = mergeModule('gaps', [archived, third], live).state as Snap
   assert.deepEqual(factsOf(folded)?.turnedInTo, [{ npc: 'Guard Alayle', n: 1 }, { npc: 'Sir Mollin', n: 7 }])
+})
+
+// Owner, 2026-12-08: a Mobs row named `Froham the Forgotten sighs heavily and`, from his log's
+// `Froham the Forgotten sighs heavily and says, 'Looks like it's not comin'...'`. A saved or archived
+// state folded before the engine read emote heads still names those rows; they join the NPC's own.
+test('gaps: a row named by an emote head joins its NPC, or goes', () => {
+  const older = snap([
+    row('mob', 'Froham the Forgotten sighs heavily and', 1, { kinds: ['spoke'] }),
+    row('mob', 'Bondl Felligan burps loudly in your face and', 2, { kinds: ['spoke'] }),
+    row('mob', 'smiles and', 1, { kinds: ['spoke'] }),
+    row('item', 'Rusty Dagger and', 1)
+  ])
+  const newer = snap([row('mob', 'Froham the Forgotten', 3, { kinds: ['hailed'] })])
+  const merged = mergeGaps(older, newer)
+  assert.ok(merged)
+  const mobs = merged.rows.filter((r) => r.domain === 'mob').map((r) => [r.name, r.count])
+  assert.deepEqual(mobs, [
+    ['Froham the Forgotten', 4],
+    ['Bondl Felligan', 2]
+  ])
+  assert.ok(merged.rows.some((r) => r.domain === 'item' && r.name === 'Rusty Dagger and'), 'only Mobs rows are speakers')
+})
+
+test('gaps: emoteHeadSpeaker reads the owner emote heads and keeps names whole', () => {
+  for (const [head, name] of [
+    ['Froham the Forgotten sighs heavily and', 'Froham the Forgotten'],
+    ['Srafen the Soaked looks around frantically a moment then laughs and', 'Srafen the Soaked'],
+    ['Bondl Felligan suddenly becomes completely sober and', 'Bondl Felligan'],
+    ['Kargek Redblade looks up from his forge and', 'Kargek Redblade'],
+    ['Erudite traveler clears his throat and', 'Erudite traveler'],
+    ['Froglok ilis knight growls and', 'Froglok ilis knight']
+  ]) {
+    assert.equal(emoteHeadSpeaker(head), name, head)
+  }
+  for (const name of ['Captain Vekeros', 'a lesser spirit', 'Abe the Abandoned', 'Dillon the Drowned']) assert.equal(emoteHeadSpeaker(name), undefined, name)
+  assert.equal(emoteHeadSpeaker('smiles and'), null)
 })

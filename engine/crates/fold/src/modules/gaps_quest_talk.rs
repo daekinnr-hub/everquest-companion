@@ -10,8 +10,13 @@ fn answers_other(s: &Step, npc: &str, at: i64) -> bool {
     if at / 1000 == s.ts / 1000 {
         return false;
     }
-    let near = s.others.iter().any(|(o, hailed)| (o - at).abs() <= OTHER_MS && hailed.as_deref().is_none_or(|h| h == npc));
-    let mine = s.heard.iter().any(|(t, who, _)| who.is_none() && *t <= at && at - t <= HAIL_ANSWER_MS);
+    let near = s.others.iter().any(|(o, hailed)| {
+        (o - at).abs() <= OTHER_MS && hailed.as_deref().is_none_or(|h| h == npc)
+    });
+    let mine = s
+        .heard
+        .iter()
+        .any(|(t, who, _)| who.is_none() && *t <= at && at - t <= HAIL_ANSWER_MS);
     near && !mine
 }
 
@@ -29,7 +34,11 @@ fn talk_speaker(s: &Step, who: Option<&str>, at: i64) -> Option<String> {
 /// hailed 108 s before the hand-in that answered with the next quest).
 pub(super) fn talk_of(s: &Step) -> Vec<Talk> {
     let hail = s.npc.as_ref().map(|n| format!("Hail, {n}"));
-    let hailed = s.heard.iter().rev().find(|(_, who, text)| who.is_none() && Some(text) == hail.as_ref());
+    let hailed = s
+        .heard
+        .iter()
+        .rev()
+        .find(|(_, who, text)| who.is_none() && Some(text) == hail.as_ref());
     let start = hailed.map_or(s.ts - TALK_MS, |(at, _, _)| *at);
     let mut talk: Vec<Talk> = Vec::new();
     for (at, who, text) in s.heard.iter().filter(|(at, _, _)| *at >= start) {
@@ -37,11 +46,17 @@ pub(super) fn talk_of(s: &Step) -> Vec<Talk> {
             continue;
         };
         if !talk.iter().any(|t| t.who == who && t.text == *text) {
-            talk.push(Talk { who, text: text.clone(), ms: *at });
+            talk.push(Talk {
+                who,
+                text: text.clone(),
+                ms: *at,
+            });
         }
     }
     for t in &s.answers {
-        if !answers_other(s, &t.who, t.ms) && !talk.iter().any(|x| x.who == t.who && x.text == t.text) {
+        if !answers_other(s, &t.who, t.ms)
+            && !talk.iter().any(|x| x.who == t.who && x.text == t.text)
+        {
             talk.push(t.clone());
         }
     }

@@ -83,7 +83,9 @@ const ALL_KINDS = [
   // The quest overlay (plan D30).
   'quests',
   // The Dungeon Crawl kill tracker overlay (0.1.64).
-  'crawl'
+  'crawl',
+  // The mote calculator overlay (2026-12-16).
+  'motes'
 ]
 
 /** `TEXT_SCALE_STEP` and `BG_ALPHA_PREF_STEP` from src/shared, spelled out rather than imported: an

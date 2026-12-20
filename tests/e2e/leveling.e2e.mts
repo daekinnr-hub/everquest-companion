@@ -127,6 +127,8 @@ import { shootUnlockPanel, stepNewAtLevel, stepUnlockEra, stepUnlockSearch } fro
 // tab is showing. Next door for the same line-budget reason; it asserts the SEAM the unit suite
 // cannot reach (the lines crossing IPC, one stepper driving two columns, a header click re-ranking).
 import { shootBestSpells, stepBestSpells } from './bestSpellsSteps.mjs'
+// The Guide's source switch hides the run's controls under Developer's route (owner, 2026-12-06).
+import { stepGuideSource } from './guideSourceSteps.mjs'
 
 const NAV = '[data-testid="nav-leveling"]'
 const VIEW = '[data-testid="leveling-view"]'
@@ -687,9 +689,9 @@ async function main(): Promise<void> {
       // with rows on it, which is the state "clearing restores the level view" is a claim about;
       // it puts the box back empty itself, so everything below still sees the level view.
       await stepUnlockSearch(page)
-      // …and (JOS-393) the era verdict on the rows that search returns: `Sloths Healing` is found
-      // and MARKED out of era, its card says the same, and `Snails Healing` one rung down the same
-      // ladder wears nothing. It runs on the search rather than the level list because the loadout
+      // …and (JOS-393) the era verdict on the rows that search returns: `Chloroblast` (Velious) is
+      // found and MARKED out of era, its card says the same, and `Superior Healing` one rung down the
+      // same ladder wears nothing. It runs on the search rather than the level list because the loadout
       // here is whatever this machine's log resolved and a shaman is not guaranteed; the fold
       // itself is pinned over the committed data by tests/spellEra.test.mts. It leaves the box
       // empty, like the step above it.
@@ -714,6 +716,7 @@ async function main(): Promise<void> {
       // …and the new readout beside it (JOS-445), for the same reason and in the same place: a
       // surface the owner asked for gets a picture. Both cameras run after every measurement.
       await shootBestSpells(app, page)
+      await stepGuideSource(page)
     }
 
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))

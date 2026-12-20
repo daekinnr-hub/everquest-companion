@@ -60,6 +60,7 @@ import type { SpellDbFile, SpellEntry } from '../src/shared/types'
 import { parseDurationMs } from '../src/shared/spellDuration'
 // The one reader of a non-item page's `{{X Era}}` banner, shared with the mob and set-page scrapes.
 import { parsePageEraTag } from '../src/main/itemLookupParse'
+import { spellObtainOf } from '../src/shared/spellSource'
 import { isMain } from './sources/isMain'
 import { applySpellOtherNames, cachedRedirects } from './sources/mobRedirects'
 import { cachePath, indexedPages, readIndex, writeIndex } from './sources/spellCache'
@@ -396,6 +397,11 @@ export function parseSpell(title: string, pageFields: Record<string, string>, wi
   return spellOf(title, isUnfilledSpellBlueprint(pageFields) ? { spellname: pageFields.spellname ?? '' } : pageFields, wikitext)
 }
 
+function obtainField(raw: string | undefined): Pick<SpellEntry, 'obtain'> {
+  const obtain = spellObtainOf(raw)
+  return obtain === undefined ? {} : { obtain }
+}
+
 function spellOf(title: string, fields: Record<string, string>, wikitext?: string): SpellEntry {
   const name = spellName(title, clean(fields.spellname)).name
   const durationText = clean(fields.duration)
@@ -434,7 +440,9 @@ function spellOf(title: string, fields: Record<string, string>, wikitext?: strin
     // Absent rather than empty: a page with no slot table said nothing, and `[]` would read as
     // "the wiki says this spell does nothing".
     ...(slotTable.effects.length ? { effects: slotTable.effects } : {}),
-    ...(slotTable.instrument ? { instrumentEnhanced: slotTable.instrument } : {})
+    ...(slotTable.instrument ? { instrumentEnhanced: slotTable.instrument } : {}),
+    // Where the page says to get it: vendor rows, a drop, a quest (owner, 2026-12-08). Absent when it says nothing.
+    ...obtainField(fields.where_to_obtain)
   }
 }
 

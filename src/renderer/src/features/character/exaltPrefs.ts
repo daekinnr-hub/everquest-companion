@@ -5,12 +5,15 @@
 //     lane beside it: `eq.character.exaltView`.
 //   THE LOCKS - "this exaltation is staying, so, figure out the best for the remainder and stop asking
 //     me to change it". Per character, in localStorage under `<name>_<server>` (the week-clears and
-//     Gaps-edits shape): `eq.character.exaltLocks`. A lock names the seat AND the gem in it, so a gem
+//     Gaps-edits shape): `eq.character.exaltLocks`. A lock names the seat AND the exaltation in it, so an exaltation
 //     swapped in game leaves the lock inert rather than pinning whatever took its place.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useRawPref } from '../combat/useCombatPrefs'
 import type { CharacterSnap } from '@shared/types'
 import { useModule } from '../../lib/useModule'
+import { characterKey } from '../../../../shared/characterAliases'
+import { useAliasAware } from '../../lib/activeAliases'
 
 export type ExaltView = 'current' | 'recommended'
 
@@ -39,8 +42,8 @@ export function useExaltView(): [ExaltView, (v: ExaltView) => void] {
   return [view, pick]
 }
 
-/** One lock: the seat and the gem sitting in it. */
-export const lockId = (cellId: string, type: string, gemKey: string): string => `${cellId}|${type}|${gemKey}`
+/** One lock: the seat and the exaltation sitting in it. */
+export const lockId = (cellId: string, type: string, exaltationKey: string): string => `${cellId}|${type}|${exaltationKey}`
 
 function readLocks(): Record<string, string[]> {
   try {
@@ -81,8 +84,8 @@ export interface ExaltLocks {
 /** The current character's locks, re-read when the character changes. */
 export function useExaltLocks(): ExaltLocks {
   const snap = useModule<CharacterSnap>('character')
-  const c = snap?.character ?? null
-  const who = c === null ? '' : `${c.name}_${c.server}`.toLowerCase()
+  const c = useAliasAware(snap?.character ?? null)
+  const who = c === null ? '' : characterKey(c)
   const ids = useSyncExternalStore(subscribe, () => (Array.isArray(all[who]) ? all[who] : NONE))
   // Another window may have written since this module read the store.
   useEffect(() => {
@@ -98,4 +101,52 @@ export function useExaltLocks(): ExaltLocks {
     [who]
   )
   return { ids, canToggle: who !== '', toggle }
+}
+
+/**
+ * THE WANTED FOCUS FAMILIES (2026-12-17, a player relayed by the owner: "I would like these X
+ * different focus effects ... tell me what to equip where"). Per character, ordered, under
+ * `eq.exalt.wanted.<name>_<server>`; family keys, lower case. Empty until the player picks, which
+ * leaves the plan exactly as it was.
+ */
+export const WANTED_KEY = 'eq.exalt.wanted.'
+
+/** The pet's own list (owner, 2026-12-17, "uh sure": the Pets tab gets the same picker), per
+ *  character too, apart from the player's: the two boards seat different exaltations. */
+export const PET_WANTED_KEY = 'eq.exalt.petWanted.'
+
+/** The stored list read back: an array of non-empty strings, anything else is empty. */
+export function parseWanted(raw: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return [...new Set(parsed.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().toLowerCase()))]
+  } catch {
+    return []
+  }
+}
+
+export interface WantedFocus {
+  /** this character's wanted family keys, in the player's order */
+  list: readonly string[]
+  /** false until the character is known: a list saved before then would be nobody's */
+  canEdit: boolean
+  set: (next: readonly string[]) => void
+}
+
+/** The current character's wanted focus families, for its own board or its pet's. */
+export function useWantedFocus(board: 'you' | 'pet' = 'you'): WantedFocus {
+  const snap = useModule<CharacterSnap>('character')
+  const c = useAliasAware(snap?.character ?? null)
+  const who = c === null ? '' : characterKey(c)
+  const [raw, setRaw] = useRawPref(`${board === 'pet' ? PET_WANTED_KEY : WANTED_KEY}${who}`)
+  const list = useMemo(() => (who === '' ? [] : parseWanted(raw)), [raw, who])
+  const set = useCallback(
+    (next: readonly string[]) => {
+      if (who === '') return
+      setRaw(next.length === 0 ? null : JSON.stringify(next))
+    },
+    [who, setRaw]
+  )
+  return { list, canEdit: who !== '', set }
 }

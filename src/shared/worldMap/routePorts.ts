@@ -12,7 +12,12 @@
 //            panel says so with the command that makes it exact.
 //
 // Owned CLICKABLES (an item port that is not used up, held by the player) join either way: the item is the
-// proof. Consumables are left out: the route should not spend a potion without being asked.
+// proof. Consumables are left out: the route should not spend a potion without being asked. A held clickable
+// the character cannot click is left out too (owner 2026-12-14, Tolan's Darkwood Breastplate on a WAR/MNK/SHM:
+// "cant use this chest clicky unless you are a ranger"): every item click needs a class of the loadout on now
+// in the item's class list, and its Req Level (`travelRoute.itemPortReasons`, the app's one usability rule).
+// The loadout on now, not every class played (owner 2026-12-15: "you have to be that class to use it, they
+// 'could' change loadout and then click it I suppose").
 //
 // GATE (owner 2026-12-04, M3) lands at the bind point, the zone the log stood in at its last `You feel yourself
 // bind to the area.` (engine `character.rs`; a death never moves it). A Gate leg needs both halves: Gate in the
@@ -20,8 +25,11 @@
 // zone and are ordinary rows.
 
 import type { ZonePort } from '../zoneTravel'
+import type { ClassAbbr } from '../classCombo'
+import { itemPortReasons } from '../travelRoute'
 import type { SpellbookSnapshot } from '../outputs/spellbook'
 import { spellCanonKey } from '../spellKey'
+import { spellNameVariants } from '../spellRenames'
 
 /** What a port leg costs the route, in zone lines: a ritual drains all mana and endurance (players in General,
  *  2026-11-21), so a port is worth a little more than two walks. Two walks or fewer stay walks (the half breaks
@@ -82,6 +90,9 @@ export interface MyPortsInput {
   classes: readonly string[]
   level: number | null
   owned: (item: string) => boolean
+  /** the classes of the loadout on now (`useCurrentClasses`): who can click a class-limited item; absent or `[]`
+   *  = unknown, which checks nothing */
+  wearing?: readonly ClassAbbr[]
   /** may the route enter this zone */
   open: (zone: string) => boolean
   /** the bind the log saw, its zone as a map stem (null: no zone line before it, or not a zone the app
@@ -92,23 +103,30 @@ export interface MyPortsInput {
 const MARK: Readonly<Record<'druid' | 'wizard', PortMark>> = { druid: 'D', wizard: 'W' }
 const CLASS_OF: Readonly<Record<'druid' | 'wizard', string>> = { druid: 'DRU', wizard: 'WIZ' }
 
-/** Which casts are the character's, and on what grounds. */
-function ritualsOf(casts: readonly ZonePort[], inp: MyPortsInput): { kept: ZonePort[]; source: RitualSource } {
+/** Does the character have this ritual (the Rituals tab, any loadout), and on what grounds: the book when there is
+ *  one, else the classes played at the stated level. Also the Closest port row's "you cast it" (travelRoute.ts). */
+export function ritualHas(inp: Pick<MyPortsInput, 'book' | 'classes' | 'level'>): { has: (p: ZonePort) => boolean; source: RitualSource } {
   if (inp.book !== null) {
-    const book = new Set(inp.book.names.map(spellCanonKey))
-    return { kept: casts.filter((p) => book.has(spellCanonKey(p.spell))), source: { kind: 'book', at: inp.book.at } }
+    // a renamed port is in the book under either name (spellRenames.ts: Wind of the North / Circle of Skyfire Mountains)
+    const book = new Set(inp.book.names.flatMap((n) => spellNameVariants(n).map(spellCanonKey)))
+    return { has: (p) => p.via !== 'item' && book.has(spellCanonKey(p.spell)), source: { kind: 'book', at: inp.book.at } }
   }
   const classes: string[] = [...new Set(inp.classes)].filter((c) => c === 'DRU' || c === 'WIZ').sort()
-  if (classes.length === 0 || inp.level === null) return { kept: [], source: { kind: 'none' } }
+  if (classes.length === 0 || inp.level === null) return { has: () => false, source: { kind: 'none' } }
   const level = inp.level
-  const kept = casts.filter((p) => p.via !== 'item' && classes.includes(CLASS_OF[p.via]) && (p.level ?? 99) <= level)
-  return { kept, source: { kind: 'classes', classes, level } }
+  return { has: (p) => p.via !== 'item' && classes.includes(CLASS_OF[p.via]) && (p.level ?? 99) <= level, source: { kind: 'classes', classes, level } }
+}
+
+/** Which casts are the character's, and on what grounds. */
+function ritualsOf(casts: readonly ZonePort[], inp: MyPortsInput): { kept: ZonePort[]; source: RitualSource } {
+  const { has, source } = ritualHas(inp)
+  return { kept: casts.filter(has), source }
 }
 
 const portOf = (p: ZonePort): RoutePort =>
   p.via === 'item'
     ? { spell: p.spell, how: 'item', mark: 'C', item: p.item ?? p.spell, to: p.zone, group: p.group }
-    : { spell: p.spell, how: 'ritual', mark: MARK[p.via], to: p.zone, group: p.group }
+    : { spell: p.gameName ?? p.spell, how: 'ritual', mark: MARK[p.via], to: p.zone, group: p.group }
 
 /** The cheaper of two ports to one landing: a ritual before an item, the lower level, then by name. */
 function rank(a: ZonePort, b: ZonePort): number {
@@ -130,7 +148,8 @@ function gateOf(inp: MyPortsInput): GateUse | null {
 export function myPorts(rows: readonly ZonePort[], inp: MyPortsInput): MyPorts {
   const casts = rows.filter((p) => p.via !== 'item' && inp.open(p.zone))
   const { kept, source } = ritualsOf(casts, inp)
-  const clicks = rows.filter((p) => p.via === 'item' && p.consumable !== true && p.item !== undefined && inp.open(p.zone) && inp.owned(p.item))
+  const who = { classes: inp.wearing ?? [], level: inp.level }
+  const clicks = rows.filter((p) => p.via === 'item' && p.consumable !== true && p.item !== undefined && inp.open(p.zone) && inp.owned(p.item) && itemPortReasons(p, who).length === 0)
   const best = new Map<string, ZonePort>()
   for (const p of [...kept, ...clicks]) {
     const held = best.get(p.zone)

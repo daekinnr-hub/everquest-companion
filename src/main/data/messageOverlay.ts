@@ -113,12 +113,6 @@ export interface OverlayRegister {
   sources: OverlaySourceCounts[]
 }
 
-/** One seed handed to a miner at construction: counts, and the source key they are filed under. */
-export interface OverlaySeed {
-  key: string
-  counts: OverlayCounts | null | undefined
-}
-
 /**
  * The buckets worth writing to userData: everything except the committed baseline, which is
  * re-seeded from the bundle on every launch (persisting it would only make a staler second copy).

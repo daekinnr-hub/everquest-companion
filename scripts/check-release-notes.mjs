@@ -4,7 +4,8 @@
 // SOURCE — so the failure mode is not a crash, it is silence: tag v0.9.0, publish it, the fleet
 // auto-updates, and the What's new panel simply has nothing to say about the build everybody is
 // now running. Nothing anywhere would have complained. This is the thing that complains, in the
-// one job that publishes.
+// one job that publishes. (That was the original's build.yml; the fork removed it on 2026-12-15,
+// and community-release.yml does not run this script.)
 //
 // It runs the SAME `releaseNotesProblems` the unit suite runs, so the shape rules have one
 // definition, and adds the only rule CI can check that a checkout cannot: the tag being built

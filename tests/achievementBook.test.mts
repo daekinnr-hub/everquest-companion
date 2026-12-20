@@ -342,6 +342,24 @@ test("an achievement's name points at a map when it names a zone the table knows
   assert.equal(namedZone('Bat Country!'), null)
 })
 
+test("every zone the Rulers of Kunark achievements name finds its map (Drywrought's dump, 2026-12-08)", () => {
+  // The four the table lacked; stems from the install's ZoneNames.txt ids as eqgame.exe registers them.
+  assert.equal(namedZone('Cabilis Traveler'), 'cabeast')
+  assert.equal(namedZone('West Cabilis Traveler'), 'cabwest')
+  assert.equal(namedZone("Tomar's Terrorfields Traveler"), 'firiona')
+  assert.equal(namedZone('Hunter of Veksar'), 'veksar')
+  assert.equal(namedZone('Veksar Traveler'), 'veksar')
+  assert.equal(namedZone('Hunter of Chardok: The Halls of Betrayal'), 'chardokb')
+  assert.equal(namedZone('Chardok: The Halls of Betrayal Traveler'), 'chardokb')
+  assert.equal(namedZone('Hunter of Chardok'), 'chardok', 'the raid zone keeps its own stem')
+  // Patch of 2026-12-14: "Faydedar now counts toward Lake of Ill Omen for Conqueror achievements" (the 2026-12-13 dump
+  // files him under Conqueror of Timorous Deep). Either name finds its map; no table of ours lists Conqueror rows.
+  assert.equal(namedZone('Conqueror of Lake of Ill Omen'), 'lakeofillomen')
+  assert.equal(namedZone('Conqueror of Timorous Deep'), 'timorous')
+  // The expansion itself is not a zone.
+  assert.equal(namedZone('Conqueror of The Rulers of Kunark'), null)
+})
+
 test("an achievement works here by its own name, an open counter placed here, or a mob filed here", () => {
   const slayer = { category: 'Slayer: Skill', family: 'Slayer', name: 'Skill', achievements: [] }
   const general = { category: 'EverQuest: Hunter', family: 'EverQuest', name: 'Hunter', achievements: [] }

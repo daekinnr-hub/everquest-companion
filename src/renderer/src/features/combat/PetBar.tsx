@@ -11,7 +11,7 @@ import type { JSX } from 'react'
 import { Typography } from '@mui/material'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Bar, KIND_COLOR } from './combatShared'
-import { formatNum, formatRate } from '../../lib/formatRate'
+import { rateTotal } from './BothCols'
 import type { PetRow } from './petRows'
 import { isPetPackId } from '@shared/combatPetGroups'
 // The quiet link to the Pet Den (owner, 2026-12-04: a link from where the pets already show).
@@ -49,7 +49,8 @@ export function PetBar({
       // `rate · total`, the SAME right end every other row of a drill now carries (JOS-35): the
       // pet's dps used to ride in the stat run, which left it as the one line in the list whose
       // rate was somewhere else.
-      right={`${formatRate(pet.dps)} · ${formatNum(pet.total)}`}
+      // In Both, the three columns under the panel's header line (BothCols.tsx).
+      right={rateTotal(pet)}
     />
   )
 }

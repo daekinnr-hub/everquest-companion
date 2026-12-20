@@ -147,14 +147,6 @@ export interface RosterView {
   nameOf(key: string): string | undefined
 }
 
-/** The view a session with no group model has — every default, so nothing changes for a solo
- *  player and every pre-existing caller of `classify()` behaves exactly as before. */
-export const EMPTY_ROSTER_VIEW: RosterView = {
-  members: new Set<string>(),
-  admitted: new Set<string>(),
-  nameOf: () => undefined
-}
-
 // ----- Meter scope (design doc §2) -----
 
 /**
@@ -217,11 +209,6 @@ export function chipLabel(scope: MeterScope, roster: Pick<RosterSnap, 'seen'>): 
   return SCOPE_LABEL[scope]
 }
 
-/** Next scope in the You → Group → Everyone cycle (the overlay's one-click control). */
-export function nextScope(scope: MeterScope): MeterScope {
-  return scope === 'you' ? 'group' : scope === 'group' ? 'everyone' : 'you'
-}
-
 /**
  * The source kinds this filter knows about. Spelled out rather than imported from
  * `shared/combat.ts`: this module is PURE (zero imports, see the header) so that the roster module,
@@ -237,35 +224,4 @@ export type ScopeKind = 'you' | 'pet' | 'member' | 'enemy' | 'allyPet' | 'other'
  *  ask the roster either way. */
 export function isScopedKind(kind: ScopeKind): boolean {
   return kind === 'member' || kind === 'allyPet' || kind === 'other'
-}
-
-/**
- * THE ROW FILTER. `kind` is the recorded source kind and `key` is the canonical member key for
- * a 'member'/'other' row (ignored otherwise).
- *
- * Incoming rows ('enemy') are never filtered — scope is about WHOSE DAMAGE, and the incoming
- * meter is always about what is hitting YOU. Mobs hitting your group are deliberately out of
- * the model (design doc §3.5); nothing here pretends otherwise.
- *
- * `'other'` (JOS-430) filters exactly like `'member'` and NOT by its kind: a name the roster
- * has not learned is not on the roster, so Group hides it and Everyone shows it — which is the
- * whole ruling ("Everyone means any fight the log can see"). Asking the ROSTER rather than the
- * kind is what keeps the two answers from being able to disagree while a name is being upgraded.
- */
-export function scopeAllows(
-  scope: MeterScope,
-  roster: RosterSnap,
-  kind: ScopeKind,
-  key?: string
-): boolean {
-  if (kind === 'enemy') return true
-  const eff = effectiveScope(scope, roster)
-  // AN ALLY'S CHARM PET FILTERS LIKE ITS CHARMER (JOS-250), which is what `key` carries for one:
-  // the row belongs to a person, so "show me my group" must mean the same thing whether that
-  // person is swinging themselves or their charmed giant is doing it for them. Under the You scope
-  // it is hidden for the same reason a group-mate's row is — it is not yours.
-  if (!isScopedKind(kind)) return true // you + your pets are in every scope
-  if (eff === 'you') return false
-  if (eff === 'everyone') return true
-  return key !== undefined && roster.members.some((m) => m.key === key)
 }

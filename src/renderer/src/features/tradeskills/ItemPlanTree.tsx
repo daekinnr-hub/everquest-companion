@@ -8,11 +8,13 @@
 // don't have to look at 400 indented sub-items?"), and "What to gather" below adds up the whole tree.
 //
 // Every row is the shared material table (`materialGrid`): nesting indents the name only, so Need,
-// Have and Where stay in their columns at any depth.
+// Have, Where and Buy at stay in their columns at any depth.
 //
 // Every item is the section's standard item link. A leaf says where it comes from with the recipe
 // panel's own lines (`RecipePanel.WhereCell`): the wiki's source words, drop mobs and zones,
-// forage zones, the player's last merchant and price, the guide's merchant with zone and loc.
+// forage zones. Where to buy it is the recipe panel's Buy at cell (MaterialBuy.tsx, owner
+// 2026-12-07): the player's last merchant and price, else the nearest wiki merchant, every merchant
+// (the guide's with zone and loc among them) on hover; a made material has one only when it is bought.
 // A material some recipe makes has the recipe button after its name, and its "Made with" line is
 // a link too: both open that recipe as the plan (Planner.tsx keeps the way back).
 
@@ -21,7 +23,8 @@ import { Box, Paper, Typography } from '@mui/material'
 import { guideMaterialTail } from '@shared/tradeskillGuide'
 import { closedText, madeWithText, type PlanNode, type PlanRecipe } from '@shared/tradeskillPlan'
 import { DEPTH_INDENT, GRID_SX, NAME_INDENT, NUMBER_SX, OPEN_COL, ROW_SX, WHERE_SX, nameCell } from './materialGrid'
-import { GuideSourceLine, Have, MATERIAL_LINE } from './MaterialWhere'
+import { BuyAtCell, BuyAtHead } from './MaterialBuy'
+import { GuideSourceLine, Have, MATERIAL_LINE, guideSells } from './MaterialWhere'
 import { OpenToggle, WhereCell } from './RecipePanel'
 import { ItemLabel, RecipeTextLink, type PlanTarget } from './tradeskillLinks'
 import { WikiGapLine } from './WikiGap'
@@ -59,7 +62,7 @@ function LeafWhere({ node }: { node: PlanNode }): JSX.Element {
   return (
     <Box sx={{ minWidth: 0 }}>
       {node.linked && <WhereCell ingredient={node.ingredient} own={node.guide ?? undefined} />}
-      {!node.linked && node.guide !== null && <GuideSourceLine source={node.guide.source} />}
+      {!node.linked && node.guide !== null && !guideSells(node.guide.source) && <GuideSourceLine source={node.guide.source} />}
       {why !== '' && (
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }} data-testid="tradeskill-plan-closed">
           {why}
@@ -107,6 +110,7 @@ function NodeRow({ node, depth, controls }: { node: PlanNode; depth: number; con
         <Box sx={WHERE_SX}>
           {node.made === null ? <LeafWhere node={node} /> : <MadeWhere node={node} />}
         </Box>
+        <Box sx={WHERE_SX}>{(node.made === null || node.bought) && <BuyAtCell ingredient={node.ingredient} own={node.guide ?? undefined} />}</Box>
       </Box>
       {showing && node.made !== null && (
         <Box data-testid="tradeskill-plan-sub">
@@ -155,6 +159,7 @@ function ColumnHeads(): JSX.Element {
         Have
       </Typography>
       <Typography variant="caption">Where it comes from</Typography>
+      <BuyAtHead />
     </Box>
   )
 }

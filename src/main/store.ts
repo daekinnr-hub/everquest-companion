@@ -19,6 +19,7 @@ import type {
 } from '../shared/types'
 import { clampBgAlpha, clampTextScale } from '../shared/types'
 import type { InventorySource } from '../shared/outputs/baseline'
+import type { StorageSnapshots } from '../shared/outputs/storageSnapshots'
 // The turn-in ledger's write rule (JOS-131). Shared with the renderer so "what a stored turn-in
 // list may contain" has ONE definition on both sides of the IPC.
 import { applyTurnIns } from '../shared/questTurnIns'
@@ -59,7 +60,9 @@ import { seedAlertsWith } from './alertSeeds'
 import { seedBazaarAlertOnce, withBazaarAlert } from './alertBazaarSeed'
 import { seedRespawnAlertOnce, withRespawnAlert } from './alertRespawnSeed'
 import { seedAaPointsAlertOnce, withAaPointsAlert } from './alertAaPointsSeed'
-import { seedQuestItemAlertsOnce, silenceQuestItemAlertsOnce, withQuestItemAlerts } from './alertQuestItemSeed'
+import { seedSpellOfferAlertOnce, withSpellOfferAlert } from './alertSpellOfferSeed'
+import { seedAuctionSoldAlertOnce, withAuctionSoldAlert } from './alertAuctionSoldSeed'
+import { recolorQuestItemAlertsOnce, seedQuestItemAlertsOnce, silenceQuestItemAlertsOnce, withQuestItemAlerts } from './alertQuestItemSeed'
 // The persisted SHAPE lives in ./storeShape.ts (this file is at its factoring ceiling). Nothing
 // moved but the declaration; every accessor below is still written against it.
 import type { StoreShape } from './storeShape'
@@ -198,12 +201,25 @@ export function setWindowBounds(b: WindowBounds): void {
   if (next) store.set('windowBounds', next)
 }
 
-function allProgress(): Record<string, ProgressState> {
-  return store.get('byCharacter', {})
+/** Every character's progress as stored: the cache's own object, never mutated here (`setProgress` replaces it). */
+function storedProgress(): Readonly<Record<string, ProgressState>> {
+  return store.peek('byCharacter') ?? {}
 }
 
+/** The character ids progress is stored under (alias groups prefer a name the app already keeps). */
+export function storedCharacterIds(): string[] {
+  return Object.keys(storedProgress())
+}
+
+/** One character's progress, a copy the caller may change (only this character's record is cloned, not every one). */
 export function getProgress(charId: string): ProgressState {
-  return allProgress()[charId] ?? emptyProgress
+  const p = storedProgress()[charId]
+  return p === undefined ? emptyProgress : structuredClone(p)
+}
+
+/** One character's progress as stored, for a reader that never mutates it: no copy at all. */
+export function readProgress(charId: string): Readonly<ProgressState> {
+  return storedProgress()[charId] ?? emptyProgress
 }
 
 /**
@@ -213,9 +229,9 @@ export function getProgress(charId: string): ProgressState {
  * It remains the only write path into `byCharacter`; the split moved code rather than widening it.
  */
 export function setProgress(charId: string, next: ProgressState): ProgressState {
-  const all = allProgress()
-  all[charId] = next
-  store.set('byCharacter', all)
+  // A new top-level object holding the other characters' stored records as they are, and a copy of this one
+  // (the caller keeps `next` and returns it to the renderer): one character cloned per write, not three times all.
+  store.setOwned('byCharacter', { ...storedProgress(), [charId]: structuredClone(next) })
   return next
 }
 
@@ -224,12 +240,8 @@ export function batchStore<R>(fn: () => R): R {
   return store.batch(fn)
 }
 
-export function setInventory(
-  charId: string,
-  counts: HeldCounts,
-  source: InventorySource
-): ProgressState {
-  return setProgress(charId, { ...getProgress(charId), inventory: counts, inventorySource: source })
+export function setInventory(charId: string, counts: HeldCounts, source: InventorySource, storages?: StorageSnapshots): ProgressState {
+  return setProgress(charId, { ...getProgress(charId), inventory: counts, inventorySource: source, ...(storages ? { inventoryStorages: storages } : {}) })
 }
 
 // The achievements dump's write pair (JOS-429) is `./storeAchievements.ts` — a split-out accessor,
@@ -503,6 +515,8 @@ export const DEFAULT_OVERLAY_CONFIG: Record<OverlayKind, OverlayConfig> = {
   quests: { open: false, locked: false, bgAlpha: 0.84, bounds: undefined, drill: null },
   // The Dungeon Crawl kill tracker (owner, 2026-12-04). Default off, no migration, as above.
   crawl: { open: false, locked: false, bgAlpha: 0.72, bounds: undefined, drill: null },
+  // The mote calculator (Malkil, relayed by the owner, 2026-12-16). Default off, no migration, as above.
+  motes: { open: false, locked: false, bgAlpha: 0.88, bounds: undefined, drill: null },
   // THE ALERT BANNER (JOS-378). `locked: true` is the resting state that makes it a notifier
   // rather than a window — the celebration toast's arrangement, and for the same reason: locked
   // is click-through, and the overlay flips capture on only while a line is actually on screen.
@@ -744,9 +758,15 @@ export function getAlerts(): AlertDef[] {
     // migration ever re-runs against a store that was born current.
     store.set('alertSoundMigration', ALERT_SOUND_MIGRATION_VERSION)
     store.set('alertTriggerMigration', ALERT_TRIGGER_MIGRATION_VERSION)
-    return silenceQuestItemAlertsOnce(seedQuestItemAlertsOnce(seedAaPointsAlertOnce(seedRespawnAlertOnce(seedBazaarAlertOnce(seeded, store), store), store), store), store)
+    return seedAlertsOnce(seeded)
   }
-  return silenceQuestItemAlertsOnce(seedQuestItemAlertsOnce(seedAaPointsAlertOnce(seedRespawnAlertOnce(seedBazaarAlertOnce(migrateStoredAlertTriggers(migrateStoredAlertSounds(existing)), store), store), store), store), store)
+  return seedAlertsOnce(migrateStoredAlertTriggers(migrateStoredAlertSounds(existing)))
+}
+
+/** Each later default added to the list the first time only, in the order they shipped, and each one-time change to one. */
+function seedAlertsOnce(alerts: AlertDef[]): AlertDef[] {
+  const steps = [seedBazaarAlertOnce, seedRespawnAlertOnce, seedAaPointsAlertOnce, seedQuestItemAlertsOnce, silenceQuestItemAlertsOnce, recolorQuestItemAlertsOnce, seedSpellOfferAlertOnce, seedAuctionSoldAlertOnce]
+  return steps.reduce((list, step) => step(list, store), alerts)
 }
 
 /**
@@ -778,7 +798,8 @@ export function deleteAlert(id: string): AlertDef[] {
 /** Restore the seeded built-in alert set, discarding any user edits (Task #22). */
 export function resetAlerts(): AlertDef[] {
   const packs = store.get('soundPacks')
-  return saveAlerts(withQuestItemAlerts(withAaPointsAlert(withRespawnAlert(withBazaarAlert(seedAlertsWith(SEED_ALERTS, packs), packs), packs), packs), packs))
+  const later = [withBazaarAlert, withRespawnAlert, withAaPointsAlert, withQuestItemAlerts, withSpellOfferAlert, withAuctionSoldAlert]
+  return saveAlerts(later.reduce((list, add) => add(list, packs), seedAlertsWith(SEED_ALERTS, packs)))
 }
 
 export function getAlertPrefs(): AlertPrefs {

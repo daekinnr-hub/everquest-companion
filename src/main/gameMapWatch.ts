@@ -21,6 +21,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import { IPC } from '../shared/ipc'
+import { primaryName } from '../shared/characterAliases'
 import { parseMapShown, pickUiIni } from '../shared/gameMapIni'
 import { readGameText } from './gameTextFile'
 import { resolveActiveCharacter } from './log/config'
@@ -66,7 +67,8 @@ async function findIni(): Promise<string | null> {
   const files = await Promise.all(
     names.map(async (n) => ({ name: n, mtime: (await stat(join(root, n))).mtimeMs }))
   )
-  const name = pickUiIni(files, c.name, c.server)
+  // The game keeps an alias's UI file under the ORIGINAL name (Rulers of Kunark): the primary's.
+  const name = pickUiIni(files, primaryName(c), c.server)
   return name == null ? null : join(root, name)
 }
 

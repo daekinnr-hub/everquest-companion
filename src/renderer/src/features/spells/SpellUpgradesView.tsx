@@ -5,7 +5,7 @@
 //
 // The Spellbook says, of any spell, what a tier would buy. This says which spell to buy it FOR, and
 // the difference is your own ladder: `observedSpellRanks` is what the log has watched this character
-// hold, so a row here reads "you are at IV, the next tier costs 16 motes" rather than describing a
+// hold, so a row here reads "you are at IV, the next tier costs 16 mote points" rather than describing a
 // hypothetical.
 //
 // ── THE MOTE CURVE IS THE WHOLE REASON THE QUESTION IS HARD ───────────────────────────────────
@@ -55,6 +55,7 @@ import { useLevelUnlocks } from '../leveling/useLevelUnlocks'
 import { useObservedSpellRanks } from '../../lib/useObservedSpellRanks'
 import { SpellTooltip } from '../../lib/SpellCard'
 import { SpellClassOffer, SpellClassPicker, useSpellClasses } from './SpellClassFilter'
+import { RankReachSection } from './RankReachSection'
 import { Tooltip } from '../../lib/Tooltip'
 import { romanRank, whole } from './spellbookFormat'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
@@ -212,8 +213,8 @@ function CandidateTable({ plan }: { plan: ReturnType<typeof buildUpgradePlan> })
             </Tooltip>
           </SortHeadCell>
           <SortHeadCell col="motes" state={sort} align="right" testid="upgrade-sort-motes">
-            <Tooltip title="Motes for that one rung. Each tier costs double the last.">
-              <span>Motes</span>
+            <Tooltip title="Upgrade points for that one rung. Each tier costs double the last. How many motes that is depends on their grade: Loot > Motes counts them.">
+              <span>Mote points</span>
             </Tooltip>
           </SortHeadCell>
         </TableRow>
@@ -242,7 +243,7 @@ export default function SpellUpgradesView(): JSX.Element {
       <Box>
         <Typography variant="h6">Your next motes</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Ranked by how much of its own base each spell gains per mote spent. Every tier costs double
+          Ranked by how much of its own base each spell gains per mote point spent. Every tier costs double
           the last, so the cheap rungs on a low-ranked spell beat the expensive ones on a high one.
         </Typography>
       </Box>
@@ -250,6 +251,8 @@ export default function SpellUpgradesView(): JSX.Element {
         <SpellClassPicker classes={picked} />
         <SpellClassOffer classes={picked} />
       </Stack>
+      {/* From Rulers of Kunark: spells above your level an upgrade makes usable now (nothing before). */}
+      <RankReachSection data={data} ranks={observed} classes={classes} />
 
       {plan.heldCount === 0 ? (
         <>

@@ -1,9 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Warlord Geot (\"Talk to Warlord Geot about the sarnak hatchlings\")",
-    "the no-step fallback draws it: a step the rules lack: kill a Sarnak hatchling [Sarnak Hatchling Brain] (\"Kill a sarnak hatchling for its brain\")",
-    "the no-step fallback draws it: a step the rules lack: give Warlord Geot [Sarnak Hatchling Brain] (\"Hand in four Sarnak Hatchling Brains to Warlord Geot\")",
+    "a hail to a known NPC: a step the rules lack: talk Warlord Geot (\"Talk to Warlord Geot about the sarnak hatchlings\")",
+    "where a handed item comes from: a step the rules lack: kill a Sarnak hatchling [Sarnak Hatchling Brain] (\"Kill a sarnak hatchling for its brain\")",
     "the giver position: giver at 5982.67, -6586.45 the rules lack"
   ],
   "models": [
@@ -88,7 +87,7 @@
     ],
     "wikiFix": "Add a Checklist section: talk to Warlord Geot; kill a sarnak hatchling for a Sarnak Hatchling Brain; hand in four brains to Warlord Geot; and name the reward item."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "01084d6f9c25",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "15362e24ba65",
   "verdict": "agrees"
 }

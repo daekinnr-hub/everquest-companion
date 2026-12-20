@@ -19,6 +19,7 @@
 // move is where the archive is: a path gone stale is replaced by where the file is now
 // (segmentStore.ts `resolveArchivePath`).
 
+import { triedAt } from '../../shared/logArchive/rereadEpoch'
 import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { compareModules, keepIdentity } from '../../shared/logArchive/refoldCompare'
@@ -36,18 +37,19 @@ const LEFTOVER = /\.segment\.json\.(old|next)(\.tmp)?$/
 
 export interface RefreshDeps {
   refold: (segment: Segment) => Promise<RefoldResult>
-  /** The build doing the refold, recorded as the segment's new producer. */
-  producedBy: () => { app: string; engine: string }
+  /** The build doing the refold, recorded as the segment's new producer (with its re-read epoch). */
+  producedBy: () => Segment['producedBy']
 }
 
 /**
  * The segment's respawn state has no learned evidence (respawn-first-sight, owner 2026-10-25: the
- * wiki respawn time from every kill, archived months included) AND no refresh by `version` has tried
- * yet. One refresh by an engine that publishes it adds the field, even empty; one that still lacks it
- * stamps `learnedTriedBy`, so a failing read costs one refold per version, not one per launch.
+ * wiki respawn time from every kill, archived months included) AND no refresh at `epoch` (the archive
+ * re-read epoch, rereadEpoch.ts) has tried yet. One refresh by an engine that publishes it adds the field,
+ * even empty; one that still lacks it stamps `learnedTriedEpoch`, so a failing read costs one refold per
+ * epoch, not one per launch.
  */
-export function lacksLearned(s: Segment, version: string): boolean {
-  if (s.learnedTriedBy === version || !Object.prototype.hasOwnProperty.call(s.modules, 'respawn')) return false
+export function lacksLearned(s: Segment, epoch: number): boolean {
+  if (triedAt(s.learnedTriedEpoch, epoch) || !Object.prototype.hasOwnProperty.call(s.modules, 'respawn')) return false
   const state = s.modules.respawn.state as { learned?: unknown } | null
   return state === null || typeof state !== 'object' || !Array.isArray(state.learned)
 }
@@ -89,8 +91,8 @@ function refreshed(old: Segment, fold: RefoldOk['fold'], producedBy: Segment['pr
   return {
     ...old,
     producedBy,
-    extrasTriedBy: producedBy.app,
-    learnedTriedBy: producedBy.app,
+    extrasTriedEpoch: producedBy.rereadEpoch ?? 0,
+    learnedTriedEpoch: producedBy.rereadEpoch ?? 0,
     modules: keepIdentity(old.modules, fold.modules),
     ...(fights === undefined || fights === null ? {} : { fights }),
     ...(respawnHistory === undefined || respawnHistory === null ? {} : { respawnHistory })

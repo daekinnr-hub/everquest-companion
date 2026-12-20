@@ -1,13 +1,14 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The page names the item Sealed List as required and picked up, but the final give line names it Sealed Letter; the hand-in is written as the page gives it. The page says the Deep Six Cutlass leads to the Sentry Xyrin Quest, which is not written as a prerequisite.",
+  "note": "The page picks up the Sealed List but the final give line says [[Sealed Letter]] (broken link); I read the one list item as Sealed List. The Deep Six Cutlass is received after the 'Why is the harpoon no more?' say, not on the give.",
   "override": {
     "handIns": [
       {
-        "item": "Sealed Letter"
+        "item": "Sealed List"
       },
       {
         "item": "Human Decapitated Head"
@@ -21,30 +22,27 @@
     ],
     "steps": [
       {
-        "id": "a347cb73",
+        "id": "782df2bf",
         "kind": "talk",
         "npc": "Weligon Steelherder",
         "order": 0,
-        "part": "Walkthrough",
         "say": "I am ready to prove allegiance to Erudin",
-        "text": "Say I am ready to prove allegiance to Erudin",
+        "text": "Tell Weligon Steelherder you are ready to prove allegiance to Erudin",
         "zone": "Erudin"
       },
       {
-        "id": "8c157721",
+        "id": "bd2c1e6e",
         "kind": "talk",
         "npc": "Hansl Bigroon",
         "order": 1,
-        "part": "Walkthrough",
         "say": "list of the engineers",
         "text": "Say list of the engineers to Hansl Bigroon so the list spawns on the ground",
         "zone": "Qeynos"
       },
       {
-        "id": "7da6b19a",
+        "id": "bf82d6eb",
         "kind": "get",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Sealed List"
         ],
@@ -52,41 +50,38 @@
         "zone": "Qeynos"
       },
       {
-        "id": "2a4df62f",
+        "id": "ddb06fd7",
         "kind": "kill",
         "npc": "Purchin Oddsbot",
         "order": 3,
-        "part": "Walkthrough",
         "receives": [
           "Human Decapitated Head"
         ],
-        "text": "Kill Purchin Oddsbot and loot the Human Decapitated Head",
+        "text": "Kill Purchin Oddsbot and loot Human Decapitated Head",
         "warn": "the three NPCs you have to kill for this quest have very large negative faction hits",
         "zone": "High Keep"
       },
       {
-        "id": "59a81a9f",
+        "id": "86327ce6",
         "kind": "kill",
         "npc": "Jogl Doobraugh",
         "order": 4,
-        "part": "Walkthrough",
         "receives": [
           "Gnome Decapitated Head"
         ],
-        "text": "Kill Jogl Doobraugh and loot the Gnome Decapitated Head",
+        "text": "Kill Jogl Doobraugh and loot Gnome Decapitated Head",
         "warn": "the three NPCs you have to kill for this quest have very large negative faction hits",
         "zone": "Steamfont Mountains"
       },
       {
-        "id": "f6bd6ef1",
+        "id": "064398f6",
         "kind": "kill",
         "npc": "Trantor Everhot",
         "order": 5,
-        "part": "Walkthrough",
         "receives": [
           "Dwarf Decapitated Head"
         ],
-        "text": "Kill Trantor Everhot and loot the Dwarf Decapitated Head",
+        "text": "Kill Trantor Everhot and loot Dwarf Decapitated Head",
         "warn": "the three NPCs you have to kill for this quest have very large negative faction hits",
         "zone": "Kaladim"
       },
@@ -115,7 +110,7 @@
         ],
         "gives": [
           {
-            "item": "Sealed Letter"
+            "item": "Sealed List"
           },
           {
             "item": "Human Decapitated Head"
@@ -131,10 +126,19 @@
         "kind": "give",
         "npc": "Weligon Steelherder",
         "order": 6,
+        "text": "Give Human Decapitated Head, Gnome Decapitated Head, Dwarf Decapitated Head to Weligon Steelherder",
+        "zone": "Erudin"
+      },
+      {
+        "id": "e141a0ef",
+        "kind": "talk",
+        "npc": "Weligon Steelherder",
+        "order": 7,
         "receives": [
           "Deep Six Cutlass"
         ],
-        "text": "Give Human Decapitated Head, Gnome Decapitated Head, Dwarf Decapitated Head to Weligon Steelherder",
+        "say": "Why is the harpoon no more?",
+        "text": "Say \"Why is the harpoon no more?\" to Weligon Steelherder",
         "zone": "Erudin"
       }
     ]
@@ -278,9 +282,9 @@
     ],
     "wikiFix": "Use one name for the list: change the final give line to Sealed List, or rename the item in the infobox and the pick-up line to Sealed Letter."
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "f6b2839f35c3",
+  "reason": "contradiction",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "9159e8ad34c5",
   "signals": [
     "unaccountedItems"
   ],
@@ -290,5 +294,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Use one name for the list: change the final give line to Sealed List, or rename the item in the infobox and the pick-up line to Sealed Letter."
+  "wikiFix": "In the final give line change [[Sealed Letter] to [[Sealed List]] (and close the link bracket)."
 }

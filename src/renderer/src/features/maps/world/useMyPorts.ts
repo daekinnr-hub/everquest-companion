@@ -4,34 +4,26 @@
 // it holds, and Gate to the bind the log saw when the book has Gate (M3). Asked for only while Plan quests, the
 // route and Use my ports are all on.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { ZonePort } from '@shared/zoneTravel'
-import type { SpellbookSnapshot } from '@shared/outputs/spellbook'
 import type { WorldNet } from '@shared/worldMap/net'
 import { classesPlayed, myPorts, type MyPorts } from '@shared/worldMap/routePorts'
-import { useComboSnap } from '../../profiles/ClassComboData'
+import { useSpellbookDump } from '../../../lib/useSpellbookDump'
+import { useComboSnap, useCurrentClasses } from '../../profiles/ClassComboData'
 import type { WorldBind } from './useWorldData'
 
 /** The character's ports, or undefined while off or until the port table and the book have answered. */
 export function useMyPorts(on: boolean, x: { rows: readonly ZonePort[] | undefined; net: WorldNet; owned: (item: string) => boolean; level: number | null; bind: WorldBind | null }): MyPorts | undefined {
-  const [book, setBook] = useState<SpellbookSnapshot | null | undefined>(undefined)
-  useEffect(() => {
-    if (!on) return undefined
-    let live = true
-    void window.eq.getSpellbook().then(
-      (b) => live && setBook(b),
-      () => live && setBook(null)
-    )
-    return () => {
-      live = false
-    }
-  }, [on])
+  // No dump (null): the classes played answer.
+  const bookNow = useSpellbookDump(on).book
   const intervals = useComboSnap().intervals
   const classes = useMemo(() => classesPlayed(intervals), [intervals])
+  // a held clickable that must be worn needs a class of the loadout on now (routePorts.ts)
+  const wearing = useCurrentClasses()
   const { rows, net, owned, level } = x
   const bindZone = x.bind === null ? undefined : x.bind.zone
   return useMemo(() => {
-    if (!on || rows === undefined || book === undefined) return undefined
-    return myPorts(rows, { book, classes, level, owned, open: (z) => net.byId.has(z), bind: bindZone === undefined ? null : { zone: bindZone } })
-  }, [on, rows, book, classes, level, owned, net, bindZone])
+    if (!on || rows === undefined || bookNow === undefined) return undefined
+    return myPorts(rows, { book: bookNow, classes, level, owned, wearing, open: (z) => net.byId.has(z), bind: bindZone === undefined ? null : { zone: bindZone } })
+  }, [on, rows, bookNow, classes, level, owned, wearing, net, bindZone])
 }

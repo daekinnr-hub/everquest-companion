@@ -24,34 +24,32 @@ interface Props<T extends OverviewAddableType> {
   plainTitle?: boolean
 }
 
-export function PinToOverview<T extends OverviewAddableType>({ type, settings, hint, blocked = null, testId, plainTitle = false }: Props<T>): JSX.Element {
+export interface OverviewPin {
+  /** Adds the widget. */
+  pin: () => void
+  disabled: boolean
+  /** What pinning adds, or why it cannot. */
+  title: string
+  /** "Pinned to Overview", for a moment after a press: draw it wherever the press was made from. */
+  said: JSX.Element
+}
+
+/** The pin itself, for a control that is not this file's button (the Auction House tab's menu line). */
+export function usePinToOverview<T extends OverviewAddableType>({ type, settings, hint, blocked = null }: Pick<Props<T>, 'type' | 'settings' | 'hint' | 'blocked'>): OverviewPin {
   const { layout, save } = useOverviewLayout()
   const [done, setDone] = useState(false)
   const full = layout !== null && overviewAddedRoom(layout) <= 0
-  const title = full ? 'Overview is full - remove a widget there first.' : (blocked ?? hint)
-  const button = (
-    <span title={plainTitle ? title : undefined}>
-      <Button
-        size="small"
-        variant="outlined"
-        startIcon={<PushPinIcon sx={{ fontSize: 16 }} />}
-        disabled={layout === null || full || blocked !== null}
-        data-testid={testId}
-        onClick={() => {
-          if (layout === null) return
-          const next = addOverviewWidget(layout, type, settings())
-          if (next.id === null) return
-          save(next.layout)
-          setDone(true)
-        }}
-      >
-        Pin to Overview
-      </Button>
-    </span>
-  )
-  return (
-    <>
-      {plainTitle ? button : <Tooltip title={title}>{button}</Tooltip>}
+  return {
+    disabled: layout === null || full || blocked !== null,
+    title: full ? 'Overview is full - remove a widget there first.' : (blocked ?? hint),
+    pin: () => {
+      if (layout === null) return
+      const next = addOverviewWidget(layout, type, settings())
+      if (next.id === null) return
+      save(next.layout)
+      setDone(true)
+    },
+    said: (
       <Snackbar
         open={done}
         autoHideDuration={2500}
@@ -61,6 +59,30 @@ export function PinToOverview<T extends OverviewAddableType>({ type, settings, h
         message="Pinned to Overview"
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
+    )
+  }
+}
+
+export function PinToOverview<T extends OverviewAddableType>({ testId, plainTitle = false, ...of }: Props<T>): JSX.Element {
+  const { pin, disabled, title, said } = usePinToOverview(of)
+  const button = (
+    <span title={plainTitle ? title : undefined}>
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<PushPinIcon sx={{ fontSize: 16 }} />}
+        disabled={disabled}
+        data-testid={testId}
+        onClick={pin}
+      >
+        Pin to Overview
+      </Button>
+    </span>
+  )
+  return (
+    <>
+      {plainTitle ? button : <Tooltip title={title}>{button}</Tooltip>}
+      {said}
     </>
   )
 }

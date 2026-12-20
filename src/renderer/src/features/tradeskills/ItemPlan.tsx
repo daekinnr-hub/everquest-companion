@@ -22,6 +22,7 @@ import { formatDate } from '../../lib/formatDate'
 import { Tooltip } from '../../lib/Tooltip'
 import { EraChip } from '../planner/PlannerChips'
 import { FactsProvider, type BenchFacts } from './benchFacts'
+import { SellerTravelProvider } from './sellerTravel'
 import { ItemPlanGather } from './ItemPlanGather'
 import { ItemPlanSkills, PlanStandLine, type OpenBench } from './ItemPlanSkills'
 import { ItemPlanTree } from './ItemPlanTree'
@@ -143,15 +144,18 @@ export function ItemPlan({ recipe, recipes, deps, facts, levels, plan, setPlan, 
           {clear && <PlanStandLine skills={skills} onOpenBench={onOpenBench} />}
         </Paper>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: clear ? 'minmax(0, 1fr)' : 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: 1.5, alignItems: 'start' }}>
-          <ItemPlanTree
-            tree={tree}
-            controls={{
-              expanded: new Set(plan.expanded),
-              setExpanded: (key, open) => {
-                setPlan(withExpanded(plan, key, open))
-              }
-            }}
-          />
+          {/* the tree's Buy at cells order the wiki's merchants by the route from where you stand */}
+          <SellerTravelProvider>
+            <ItemPlanTree
+              tree={tree}
+              controls={{
+                expanded: new Set(plan.expanded),
+                setExpanded: (key, open) => {
+                  setPlan(withExpanded(plan, key, open))
+                }
+              }}
+            />
+          </SellerTravelProvider>
           {!clear && <ItemPlanSkills skills={skills} routes={routes} served={levels.served} onOpenBench={onOpenBench} />}
         </Box>
         <ItemPlanGather

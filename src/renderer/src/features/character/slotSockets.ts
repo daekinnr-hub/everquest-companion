@@ -12,6 +12,8 @@
 // Pure and node-tested (tests/characterSlotSockets.test.mts): relative value imports, no React.
 
 import {
+  AMPLIFIED_STATS_NOTE,
+  EXALTATION_SLOT_TYPES,
   unlockedExaltationSlots,
   type ExaltationSlotType
 } from '../../../../shared/itemStats'
@@ -67,6 +69,30 @@ export interface SocketChip {
 export interface SocketedItem {
   tier?: number
   sockets: readonly { type: string; name: string | null }[]
+  /** the +11 Amplification slot as the dump states it (SheetItem.amplification) */
+  amplification?: string | null
+}
+
+/** The +11 slot's row of the item window's unlock table. */
+const AMPLIFICATION: ExaltationSlotType | undefined = EXALTATION_SLOT_TYPES.find((s) => s.type === 'Amplification')
+
+/**
+ * THE +11 AMPLIFICATION CHIP (2026-12-12): the slot the dump writes as `-Slot11`, after the four. Drawn only
+ * where it exists, a stated row or a +11 name; never a locked `@+11` on every lesser item. Its hover says what
+ * sits there and that the item is counted amplified in the totals (itemUpgrade.ts "THE AMPLIFIED +11", since
+ * 2026-12-12; `AMPLIFIED_STATS_NOTE` the words); no lock, no advice reads it.
+ */
+function amplificationChip(item: SocketedItem): SocketChip | null {
+  if (AMPLIFICATION === undefined) return null
+  const { type, unlocksAt } = AMPLIFICATION
+  const name = item.amplification
+  if (name != null) {
+    return { type, label: `${type}: ${name}`, state: 'filled', hover: `The +11 Amplification slot - ${name} (Exaltation) is in it, so the totals count this item amplified. ${AMPLIFIED_STATS_NOTE}.` }
+  }
+  if (name === null || (item.tier !== undefined && item.tier >= unlocksAt)) {
+    return { type, label: type, state: 'open', hover: 'The +11 Amplification slot - open and empty.' }
+  }
+  return null
 }
 
 /**
@@ -101,6 +127,8 @@ export function socketChips(item: SocketedItem): SocketChip[] {
       })
     }
   }
+  const amp = amplificationChip(item)
+  if (amp !== null) out.push(amp)
   return out
 }
 
@@ -111,9 +139,10 @@ export function socketChips(item: SocketedItem): SocketChip[] {
  */
 export function unplacedExaltations(
   exaltations: readonly string[],
-  sockets: readonly { name: string | null }[]
+  sockets: readonly { name: string | null }[],
+  amplification?: string | null
 ): string[] {
-  const placed = new Set(sockets.map((s) => s.name).filter((n): n is string => n !== null))
+  const placed = new Set([...sockets.map((s) => s.name), amplification ?? null].filter((n): n is string => n !== null))
   return exaltations.filter((n) => !placed.has(n))
 }
 

@@ -15,6 +15,8 @@ import type { QuestPackFiles } from '../src/shared/quests/questPackCodec'
 import { foldProse } from '../src/shared/quests/questProse'
 import { foldAdvice } from '../src/shared/quests/questStepRole'
 import { stepNodeKind } from '../src/shared/quests/questTemplate'
+import { questShortcutFolded } from '../src/shared/quests/questShortcut'
+import { questFoldSwap } from '../src/shared/quests/questSwap'
 import type { QuestEntry } from '../src/shared/types'
 import { detailWith, entry, input, step } from './questsGraphFixtures.mts'
 
@@ -104,10 +106,18 @@ test('the real files: every step that draws a node is still in its quest graph (
   for (const quest of cat.values()) {
     const d = full.details[quest.page]
     if (!d?.steps?.length) continue
-    const g = buildQuestGraph({ quests: [quest], catalog: (p) => cat.get(p), details: full.details, items: full.items, npcs: full.npcs, options: { fanOut: 1000 } })
+    const g = buildQuestGraph({ quests: [quest], catalog: (p) => cat.get(p), details: full.details, items: full.items, npcs: full.npcs, options: { fanOut: 1000, everyWay: true } })
     const drawn = new Set(g.nodes.flatMap((n) => (n.step ? [n.step.id] : [])))
-    const kept = foldAdvice(foldProse([...d.steps].sort((a, b) => a.order - b.order)).steps).steps
+    const folded = foldAdvice(foldProse([...d.steps].sort((a, b) => a.order - b.order)).steps).steps
+    // a swap's two combines are a note on the last step, not steps (questSwap.ts)
+    const kept = questFoldSwap(folded)?.steps ?? folded
+    // a heading's kill written out in its own part is the heading's shortcut node (questShortcut.ts `writtenKills`)
+    const asShortcut = questShortcutFolded(d.steps)
     for (const s of kept) {
+      if (asShortcut.has(s.id)) {
+        assert.ok(g.nodes.some((n) => n.step?.id.endsWith('~or') === true), `${quest.page}: "${s.text}" has no shortcut node`)
+        continue
+      }
       const kind = stepNodeKind(s)
       if (kind === null || kind === 'gate') continue
       checked++

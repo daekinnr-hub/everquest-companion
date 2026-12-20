@@ -9,14 +9,14 @@ description: Start the EQ Companion dev app from this clone for the owner to tes
 script) whatever folder it is started from: finds Node 24, refuses if this clone's Electron is
 already running, installs missing `node_modules`, rebuilds the release engine when `engine/`
 sources are newer than `engined.exe`, clears `ELECTRON_RUN_AS_NODE`, clears the vite pre-bundle
-and the dev Electron caches, then runs `npm run dev`. A person runs it from the repo root with
+and the dev Electron caches, backs up the game client's data files when a patch changed them
+(`docs/community/agent/CLIENT_FILES.md`), then runs `npm run dev`. A person runs it from the repo root with
 `powershell -ExecutionPolicy Bypass -File .\scripts\start_companion.ps1`.
 
 ## The procedure
 
 0. **The installed build is not running.** The dev app is not run beside it (owner, 2026-11-17:
-   "my installed version was running silly you can't run dev when its up"; a dev launch that day
-   came up, attached its engine, and was closed within a minute). Check for `EQ Legends Companion
+   "my installed version was running silly you can't run dev when its up"). Check for `EQ Legends Companion
    TEST.exe` first; if it is up, do not launch and never close it: say so and ask the owner to quit
    it (tray Quit) or to say when. The settings copy in step 2 can still be done while it runs.
 
@@ -32,9 +32,17 @@ and the dev Electron caches, then runs `npm run dev`. A person runs it from the 
 
 1. **Nothing is mid-merge in this clone.** `npm run dev` is `--watch`: a change under `src/main`
    relaunches Electron, so a merge or checkout here while it runs crashes the app on the owner.
-   Finish merges first, or pass `-NoWatch`.
+   Finish merges first. `-NoWatch` does NOT make merges safe: it stops main relaunching, but the
+   renderer still hot-reloads against the old main (2026-12-08: an alias merge hung the Quests overlay
+   and crashed the Gaps overlay publisher). While others keep merging, launch with `-Prod` (built once,
+   nothing reloads); rebuild and relaunch after the merge the owner wants. WORKFLOW.md has the trap.
 
-2. **Copy the owner's settings down from the installed build, every time** (owner, 2026-11-12:
+2. **NOT ON A RELAUNCH** (owner, 2026-12-08, after a relaunch's copy wiped the Warrior epic quest he had
+   just set up in the dev app: "stop re-copying settings"). A relaunch of a dev app he has been using
+   copies nothing. Copy only when he asks, or ask first when the dev copy is clearly stale (he played on the
+   installed build since). The copy itself, when it is wanted:
+
+   **Copy the owner's settings down from the installed build** (owner, 2026-11-12:
    "always copy my settings down from prod to the dev"). Prod is `%APPDATA%\everquest-companion-test`
    (the installed TEST build the owner plays on), dev is `%APPDATA%\everquest-companion-dev`. With
    the dev app closed (the installed one may stay open; never close it), copy prod over dev with no

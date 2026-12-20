@@ -16,6 +16,8 @@ import {
   DEFAULT_EXPANSION_PREFS,
   currentEraAt,
   currentEraLabelAt,
+  earlierLadderSteps,
+  expansionById,
   expansionInPlayAt,
   nextReleaseAfter,
   normalizeExpansionPrefs,
@@ -24,18 +26,18 @@ import {
   type ExpansionPrefs
 } from './expansions'
 import type { Era } from './planner/era'
-import { maxCharacterLevel, maxItemTier } from './planner/statCaps'
+import { ITEM_TIER_CAP, LEVEL_CAP, SPELL_RANK_CAP } from './planner/statCaps'
 
 /**
  * THE DAY THE UNIT TESTS STAND ON unless they set one. Under node's test runner (it sets
- * `NODE_TEST_CONTEXT` in every test process) the default clock is fixed at 2026-11-28, the day the
- * hand-flipped constant was replaced, so the hundreds of tests written against a classic server do
- * not all turn red by themselves on 2026-12-08. A test about the flip sets its own day
+ * `NODE_TEST_CONTEXT` in every test process) the default clock is fixed at 2026-12-09, the day after
+ * Rulers of Kunark opened, so a test reads the game as it is (Kunark in era) and does not move by
+ * itself when a later release's date passes. A test about a dated release sets its own day
  * (`setEraClock`). The app (main and renderer) never has the variable, so it always reads the real
  * clock. `globalThis` rather than `process`: the renderer has no `process`. The same variable keeps
  * the wiki ledger out of tests (`scripts/sources/wikiLedger.ts`).
  */
-export const TEST_DAY = new Date(2026, 10, 28)
+export const TEST_DAY = new Date(2026, 11, 9)
 
 function defaultClock(): () => Date {
   const proc = (globalThis as { process?: { env?: Record<string, string | undefined>; versions?: Record<string, string | undefined> } }).process
@@ -94,34 +96,49 @@ export function currentEra(): Era {
   return answer().era
 }
 
-/** What the current era is called on screen today ("Classic + Nektropos Castle"): one label for the
+/** What the current era is called on screen today ("Classic, Nektropos Castle and Rulers of Kunark"): one label for the
  *  Expansions card and every Current era control. */
 export function currentEraLabel(): string {
   return currentEraLabelAt(clock(), prefs)
 }
 
 /**
- * THE LEVEL CAP TODAY: 50, then 55 from Rulers of Kunark (`statCaps.ts KUNARK_LAUNCH`, local midnight).
- * Read at use time, never held in a module constant, so a running app flips at midnight; on the
- * app's clock, so the unit tests stand on `TEST_DAY` (50) unless they set a day. It follows the date,
- * not the Expansions boxes: the server's cap does not move because a player unticked Kunark.
+ * THE LEVEL CAP TODAY: 55 (`statCaps.LEVEL_CAP`, Rulers of Kunark; the date flag came out on 2026-12-08,
+ * owner: "no more feature flag around today's date"). Not the Expansions boxes: the server's cap does not
+ * move because a player unticked Kunark. A log line's own day reads `statCaps.levelCapOn`.
  */
 export function levelCapNow(): number {
-  return maxCharacterLevel(clock())
+  return LEVEL_CAP
 }
 
 /**
- * THE ITEM TIER CAP TODAY: +10, then +11 from Rulers of Kunark (`statCaps.ts maxItemTier`). Read at
- * use, on the app's clock, like `levelCapNow` (tests stand on `TEST_DAY`: +10). Merge exp still stops
- * at +10 (`itemStats.ITEM_MERGE_MAX_TIER`); the last step takes the Kunark raid item.
+ * THE ITEM TIER CAP TODAY: +11 (`statCaps.ITEM_TIER_CAP`). Merge exp still stops at +10
+ * (`itemStats.ITEM_MERGE_MAX_TIER`); the last step takes the Kunark raid item.
  */
 export function itemMaxTierNow(): number {
-  return maxItemTier(clock())
+  return ITEM_TIER_CAP
+}
+
+/**
+ * THE SPELL AND DISCIPLINE RANK CAP TODAY: XI (`statCaps.SPELL_RANK_CAP`). Motes still stop at X
+ * (`spellUpgrade.SPELL_MOTE_MAX_RANK`); the last rank takes the Kunark raid ingredient.
+ */
+export function spellMaxRankNow(): number {
+  return SPELL_RANK_CAP
 }
 
 /** Is this release (ladder step or side content) in play today for this player? */
 export function expansionInPlay(id: ExpansionId): boolean {
   return expansionInPlayAt(id, clock(), prefs)
+}
+
+/**
+ * Does this release COUNT today: for side content, its box; for a ladder step, every earlier step in as
+ * well (`currentEraAt` walks the ladder, so Velious ticked with Kunark unticked does not count).
+ */
+export function expansionCounts(id: ExpansionId): boolean {
+  if (expansionById(id)?.era === undefined) return expansionInPlay(id)
+  return expansionInPlay(id) && earlierLadderSteps(id).every((x) => expansionInPlay(x.id))
 }
 
 /** Moves whenever an era answer may have changed (header). */

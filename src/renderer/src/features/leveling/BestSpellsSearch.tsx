@@ -39,7 +39,7 @@ import {
 import { elsewhereLabel, type BestSpellSearchResults } from '@shared/bestSpellsSearch'
 import type { ObservedSpellRanksSnap } from '@shared/spellRanks'
 import type { SearchClassLevel } from '@shared/spellSearch'
-import { classLevelLabel } from '@shared/unlockSearch'
+import { ClassLevelText } from '../../lib/SpellLevelText'
 import { SearchField } from '../../lib/SearchField'
 import { HeadCell, SpellRow, widthOf } from './BestSpellsRows'
 import { OutOfEraChip } from './UnlockList'
@@ -99,7 +99,7 @@ function ClassLevelChips({
         <Chip
           key={p.cls}
           size="small"
-          label={classLevelLabel(p)}
+          label={<ClassLevelText pair={p} />}
           data-testid="best-spells-result-class"
           data-class={p.cls}
           color="secondary"

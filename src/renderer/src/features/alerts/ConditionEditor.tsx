@@ -14,7 +14,8 @@ import {
   conditionFieldKeyErr,
   conditionFieldValErr,
   conditionRawErr,
-  retypeDraft
+  retypeDraft,
+  APP_SIGNAL_LABEL
 } from './conditionDraft'
 
 // The LogEvent kinds an 'event' trigger can select. Derived from the LogEventKind union
@@ -22,18 +23,7 @@ import {
 // set of events a trigger can match (Task #47 — this absorbs the previously hand-maintained,
 // already-stale list which was missing buff/cast/cc kinds entirely).
 const EVENT_KINDS: readonly LogEventKind[] = ALL_LOG_EVENT_KINDS
-const APP_SIGNALS: AppSignal[] = ['bossDefeat', 'questComplete', 'bazaarWatch', 'respawnSoon', 'aaPointsUnspent', 'questItemKeep', 'questItemOffer', 'questItemLost']
-
-const APP_SIGNAL_LABEL: Record<AppSignal, string> = {
-  bossDefeat: 'Raid target defeated',
-  questComplete: 'Quest completed',
-  bazaarWatch: 'Bazaar watchlist match',
-  respawnSoon: 'Respawn timer ending',
-  aaPointsUnspent: 'Unspent AA points',
-  questItemKeep: 'Quest item looted',
-  questItemOffer: 'Quest item offered to a merchant',
-  questItemLost: 'Quest item sold or destroyed'
-}
+const APP_SIGNALS: AppSignal[] = ['bossDefeat', 'questComplete', 'bazaarWatch', 'respawnSoon', 'aaPointsUnspent', 'questItemKeep', 'questItemOffer', 'questItemLost', 'spellOffer']
 
 interface ConditionFieldProps {
   draft: ConditionDraft

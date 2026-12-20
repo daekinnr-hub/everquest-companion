@@ -17,6 +17,7 @@ import SpellTableNoticeFrame from './features/spells/SpellTableNotice'
 
 const LazySpellbook = lazyView(() => import('./features/spells/SpellbookView'))
 const LazyUpgrades = lazyView(() => import('./features/spells/SpellUpgradesView'))
+const LazyCopytext = lazyView(() => import('./features/spells/SpellCopytextView'))
 const LazyLines = lazyView(() => import('./features/spells/SpellLinesView'))
 
 /**
@@ -40,7 +41,9 @@ export default function UnreleasedSpellsView({
         ? LazyUpgrades
         : view === 'spellLines'
           ? LazyLines
-          : null
+          : view === 'spellCopytext'
+            ? LazyCopytext
+            : null
   if (!Lazy) return null
   return (
     <SpellTableNoticeFrame>

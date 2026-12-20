@@ -1,12 +1,15 @@
 # Engine checkpoint: resume the log read instead of reading the whole log at every launch (2026-12-05)
 
-Status 2026-12-05: P0 (inputs audit, the key) and P1 (save and restore, proven on committed logs
-and the owner's 99 MB log; not wired into the app) built on branch `engine-checkpoint-1205`; P2
-(wiring at the landing) next. Owner answers and both phases' results are in their sections below.
+Status 2026-12-15: P0 (inputs audit, the key) and P1 (save and restore, proven) built 2026-12-05 on
+branch `engine-checkpoint-1205`; P2 (wired at the landing, restored at the attach, dev verifier)
+built 2026-12-15 on branch `engine-checkpoint-p2-1215`, not merged yet. On a copy of the owner's
+80 MB log a launch goes live in 1.3 s with nothing new and 2.3 s after a day's 7 MB of play,
+against 9.3-9.6 s for a full read ("P2: built", below). P3 and P4 not started. Owner answers and
+each phase's results are in their sections below.
 Measured on a copy of the owner's live log (deleted after). Rules first: `docs/community/RULES.md`, then `agent/INDEX.md`. Related:
 [2026-11-19-reading-log-robustness.md](2026-11-19-reading-log-robustness.md) ("Deferred": the read
 checkpoint), [../audits/2026-12-03-efficiency-review.md](../audits/2026-12-03-efficiency-review.md)
-(engine: "Full re-fold at every launch"), BRANCH_NOTES "Log archive", `AGENTS.md` "The fold
+(engine: "Full re-fold at every launch"), BRANCH_NOTES "Log archive", `docs/agents-archive.md` "The fold
 checkpoint, and why there isn't one".
 
 ## The ask
@@ -341,7 +344,7 @@ after the go-live tick.
 - What P2 would save on this log: a launch restores in ~0.4 s and folds only what came since the
   last landing, instead of the 9-14 s whole read.
 
-## P2: what the wiring must handle (not started)
+## P2: what the wiring must handle (built 2026-12-15; how, in "P2: built")
 
 From the independent review of P1 (2026-12-05), E1 to E8, with this branch's own items folded in.
 
@@ -388,6 +391,103 @@ The reviewer's doubts, to keep in mind (C3 to C7): `Persisting` is a flag, not a
 `CharacterModule.pending` `Some(None)` collapses to `None` (unreachable); constant regexes are
 restored from their text (harmless while the key carries the engine stamp); the spell catalog is
 deep-cloned three times per restore (a cost only).
+
+## P2: built (2026-12-15, branch `engine-checkpoint-p2-1215`)
+
+- Where: `engined/src/checkpoint.rs` (the file: key, print, read, durable write, sweep),
+  `engined/src/ingest/resume.rs` (attach and landing), `ingest/landing.rs` (the landing, split out
+  of `run` for the factoring ceilings), `ingest/verify.rs` (the dev verifier), `FoldSink::checkpoint`
+  / `restore`; in `fold`, `Fold::save_checkpoint_for` and `restore_checkpoint_over_seeds`.
+- The file: `<stateDir>/fold-checkpoint/<name>_<server>.json`, line 1 the header (format 1: key,
+  the live log's print at B, each prior log's print, the event count, body length and SHA-256),
+  then the P1 body. No `stateDir`, no file: `parity`, the goldens and every client that states none
+  stay file-free. The archive's second engine has a temp `stateDir` since 2026-12-08, so it writes
+  one into that folder (about 0.2 s and the file, removed with the folder).
+- The key, as P0 has it, plus the bucket key (`characterKey`) and the prior logs (`priorLogs`) as
+  the attach names them. The engine stamp is SHA-256 of `current_exe` (once per process). The
+  defines are hashed per family (file format 2; a refusal names the families that moved). The push
+  before an attach leaves out data that loads late (`buffTrust`'s spell-table formulas), so two
+  launches with nothing changed key alike; it is sent when the fold begins and applied at the
+  landing (2026-12-15, after the dev app's consecutive launches keyed differently).
+- The print: size >= B, the file's creation time, SHA-256 of the first 64 KiB, the 64 KiB before B
+  and 16 blocks of 4 KiB at offsets fixed by B (Q1's default; no file id: Rust's is not stable, and
+  the head hash catches a new file that tunnelled the old creation time). A prior log must not have
+  grown at all.
+- Attach order (E2): a marker another engine process left (`<file>.resuming`, holding its token:
+  it died in a resume) deletes the file; then the key; the live log's print; each prior log's print;
+  the body's length and digest; only then the restore. Any refusal is a full read; one after the
+  restore began builds the sink again (E1) and deletes the file. The event count must come back as
+  the header says. The read goes on from B with the seq from the count (E4).
+- Other sources (E6): the checkpoint holds only this log's resist and overlay buckets (the others
+  are holes in the slot layout); the restore puts the seeded buckets of the day back around it, and
+  the overlay's revision and announce cursor are rebased onto today's seeds, so a restore reads as
+  a full read even when another character played between the launches
+  (`a_restore_takes_every_other_source_from_the_files_as_they_are_now`). The state files' trackers
+  are settled again after the restore (E6b, `StateDir::seeded`).
+- Landing (A7, E5, E7): after the last progress frame, before the go-live beat, serialized on the
+  ingest thread, written off it (temp + fsync + rename, one write at a time; an attach's read waits
+  for the write in flight), then a sweep of files whose log is gone or unused 30 days. A define
+  pushed during the read is held by the world and applied at the landing, after the checkpoint
+  (`Resume::catch_up`): the history is folded under the set held at the attach, whenever a push
+  arrives (2026-12-15: the real app pushes `buffTrust` again seconds into every read, when the
+  client spell table lands, and the first wiring refused every checkpoint for it;
+  `ingest/resume_push_tests.rs` replays those sends). Not written when a confirmed sighting moved a
+  clock during the read (a session mark is refused while hydrating), when the path
+  no longer names the file read (an archive under the read), when nothing came since the checkpoint
+  it resumed from, or, for several logs, when a prior log grew during the read, did not open, or
+  holds a line stamped at or after the live log's last (then a full read later would fold new live
+  lines before it). No write at quit.
+- Failure (E3): a generation that panics or errors deletes its log's checkpoint, after waiting for
+  a write in flight, and any write handed over before the failure is dropped before its rename
+  (`checkpoint::fail`): the landing's own checkpoint cannot land after the delete. The resume
+  marker (this process's token, pid plus start instant, and the generation) stays until the world
+  has gone live (the go-live beat and the first served rows, the likeliest panic point for a bad
+  restored state), so a process that dies there leaves it and the next attach reads in full. A
+  generation a newer attach takes cleanly clears its own marker (review 2026-12-15).
+  `ingest/resume_tests.rs` panics a resumed world at go-live: no checkpoint survives, the next
+  attach reads whole.
+- Several logs: the stitch reports what it read of each prior log; a resumed attach skips the stitch
+  and reads the live log from B.
+- The performance panel (A9): `perf.snapshot`'s ingest has `resumedAt`, `restoreMs`, `fullRead`
+  (why the read was whole), `checkpointMs`, `resumeCheck`; the panel shows "read: resumed at ..." or
+  "whole log: <why>", "checkpoint: saved in ...", and the verifier's word. A resumed read leaves the
+  fold-rate budget unmeasured. stderr says the same (`checkpoint: resumed at byte ...`, `full read:
+  ...`, `written, ... bytes in ... ms`, `not written: ...`).
+- Dev verifier (A8, E8): the dev app's spawn sets `EQC_VERIFY_RESUME=1` (`engineHost.ts`, only when
+  not packaged). After a resumed landing a second fold on its own thread reads `[0, B)` whole with the
+  corpus, the same defines and the seeds read without a write (`StateDir::peek`), and the two whole
+  states are compared part by part, canonically. Stitched attaches are not verified.
+- Tests: `engined/tests/checkpoint.rs` (real engine processes: a second launch resumes and serves
+  every module snapshot and the combat snapshot as a full read does, the verifier says equal; every
+  guard a full read with its reason: a setting changed, nothing new (resumed, not written), a damaged
+  body, another engine's marker, a cut log, a replaced log; several logs resume, a grown prior log is
+  a full read); `engined/src/checkpoint_tests.rs` (names, the print, damage, the marker, the sweep);
+  `foldsink_checkpoint_tests.rs` (P1's production law over the engine's own path, plus other sources
+  taken from today's files). A deliberate one-off seq broke the wire test at once.
+
+Measured 2026-12-15 on a copy of the owner's live log (80,023,471 bytes; it was archived since the
+99 MB of P1) and copies of his state files (21 MB ledger, 4.5 MB overlay), release engines, the game
+running; `launch_read_before_and_after_on_a_real_log` (`#[ignore]`d, its header says how), two runs.
+Attach to live is the whole launch as the app waits for it (spawn, spell DB, seeds, the read).
+
+| Launch | Attach to live | Of it | Notes |
+| --- | --- | --- | --- |
+| Full read, 80 MB, no checkpoint | 9.26, 9.58 s | scan 8.10, 8.41 s; checkpoint 0.18, 0.19 s | today's launch plus the save |
+| First 72.7 MB, no checkpoint | 8.73, 8.87 s | scan 7.52, 7.69 s; checkpoint 0.18 s | writes the checkpoint |
+| Resumed, 7.3 MB since (a day's play) | 2.26, 2.32 s | restore 0.33, 0.36 s; whole read 1.11, 1.17 s; checkpoint 0.15 s | |
+| Resumed, nothing since | 1.30, 1.37 s | restore 0.33, 0.34 s; whole read 0.35, 0.36 s | nothing written |
+
+- The file: 49.5 MB (48.4 MB at the 80 MB end), written in 50-59 ms on the writer thread. The
+  serialize before live: 0.15-0.19 s, the cost a full read pays now.
+- The fixed ~1 s in every row is the engine's start, the spell DB and the 26 MB of seeds.
+- Equality: the dev verifier said "equal to a full read" (14.6-15.2 s on its own thread) in both
+  runs, and the resumed engine served every module snapshot and the combat snapshot as the full
+  read's did.
+
+Not done in P2, and why: the file is not deleted by the archive step itself (the next attach finds
+the log is another file, reads in full and overwrites it); a body that parses but holds a wrong
+index (E2) is caught by nothing before it is used (a panic deletes the file, E3); a same-length edit
+between the samples is missed (Q1).
 
 ### Later: postcard + zstd (B1)
 

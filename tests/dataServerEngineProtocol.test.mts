@@ -419,6 +419,30 @@ test('AN OUTRIGHT NAME WINS, and is still only a candidate (JOS-501)', () => {
   )
 })
 
+test('A PACKAGED APP RUNS ITS OWN ENGINE: no cargo candidate, from any root (2026-12-10)', () => {
+  // The owner's installed app, started from a shell inside the checkout, ran the checkout's stale
+  // `engine/target/release` build ahead of the engine it shipped with.
+  const installed = { appPath: 'C:/app/resources/app.asar', resourcesPath: 'C:/app/resources', cwd: 'C:/repo', binName: 'e' } as const
+  assert.deepEqual(engineBinaryCandidates({ ...installed, packaged: true }), [
+    'C:/app/resources/engine/e',
+    'C:/app/resources/e'
+  ])
+  // …whatever profile the shell asked for.
+  assert.deepEqual(
+    engineBinaryCandidates({ ...installed, packaged: true, profile: 'debug' }),
+    engineBinaryCandidates({ ...installed, packaged: true })
+  )
+  // The harness's outright name still wins, exactly as it does unpackaged.
+  assert.deepEqual(engineBinaryCandidates({ ...installed, packaged: true, override: 'C:/built/e' }), [
+    'C:/built/e',
+    'C:/app/resources/engine/e',
+    'C:/app/resources/e'
+  ])
+  // A dev launch keeps the checkout first; `packaged: false` is the absent value said out loud.
+  assert.deepEqual(engineBinaryCandidates({ ...installed, packaged: false }), engineBinaryCandidates(installed))
+  assert.equal(engineBinaryCandidates({ ...installed, packaged: false })[1], 'C:/repo/engine/target/release/e')
+})
+
 test('an unknown root contributes no candidates rather than a path rooted at nothing', () => {
   assert.deepEqual(engineBinaryCandidates({ appPath: '', resourcesPath: '', binName: 'e' }), [])
   assert.deepEqual(engineBinaryCandidates({ appPath: 'C:/r', resourcesPath: '', binName: 'e' }), [

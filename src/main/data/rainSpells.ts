@@ -43,7 +43,7 @@
 // So the roster below is not a hand list and not a name stem. It is the AGREEMENT of three sources
 // that were read separately, and the disagreements between them are the interesting part.
 //
-// ── INSTRUMENT 1: THE CAST MESSAGE (JOS-414's derivation, still computed below) ───────────────
+// ── INSTRUMENT 1: THE CAST MESSAGE (JOS-414's derivation) ─────────────────────────────────────
 //
 // A rain's landing sentence often says the damage RAINS DOWN on you:
 //
@@ -51,7 +51,7 @@
 //   Rain of Swords "Your skin shreds as swords rain down from above."
 //   Poison Storm   "Your skin blisters as poison rains down on you."
 //
-// `\brains? down\b` over the DB's two cast messages gives 17 spells (`messageRainNames`). It is
+// `\brains? down\b` over the DB's two cast messages gives 17 spells. It is
 // word-anchored at both ends on purpose: without the leading `\b` it matches the whole `drain`
 // family (`You feel your life force drain away.` — 42 rows, every lifetap in the game).
 //
@@ -206,27 +206,6 @@ export const RAIN_PAGES: readonly RainPage[] = [
   { name: 'Torrent of Poison', waves: 3, quote: 'Creates a rain of poison, causing 1-3 waves of 540 damage to 1-4 creatures in a small radius around your target.' }
 ]
 
-/**
- * The wiki phrasing instrument 1 reads: "… as fire rains down from above.", "… as swords rain
- * down from above.", "… as poison rains down on you."
- *
- * Word-anchored at both ends on purpose. Without the leading `\b` it matches the whole `drain`
- * family (`You feel your life force drain away.` — 42 rows, every lifetap in the game).
- */
-const RAIN_MESSAGE_RE = /\brains? down\b/i
-
-const saysRain = (s: SpellEntry): boolean =>
-  RAIN_MESSAGE_RE.test(`${s.msgCastOnYou ?? ''} ${s.msgCastOnOther ?? ''}`)
-
-/**
- * INSTRUMENT 1, still derived at runtime: the spells whose own cast message says the damage rains
- * down. A strict SUBSET of `RAIN_PAGES` (the audit test asserts it), kept because it is the one
- * signal that costs nothing and would notice a re-scrape rewriting a message.
- */
-export function messageRainNames(): readonly string[] {
-  return [...new Set(correctedPair().raw.filter(saysRain).map((s) => s.name))].sort()
-}
-
 /** Canonical keys (rank tail stripped, lowercased — law 2) to wave count, for both spellings. */
 let rainWaveKeys: ReadonlyMap<string, number> | null = null
 function RAIN_WAVES(): ReadonlyMap<string, number> {
@@ -253,9 +232,6 @@ function buildRainWaves(): ReadonlyMap<string, number> {
   return keys
 }
 
-/** Display names of the roster, sorted — the audit test's subject. */
-export const RAIN_SPELL_NAMES: readonly string[] = RAIN_PAGES.map((p) => p.name).sort()
-
 /**
  * HOW MANY WAVES ONE CAST OF THIS SPELL DELIVERS, or 1 for everything that is not a rain.
  *
@@ -268,9 +244,4 @@ export const RAIN_SPELL_NAMES: readonly string[] = RAIN_PAGES.map((p) => p.name)
  */
 export function rainWaves(spell: string): number {
   return RAIN_WAVES().get(spellCanonKey(spell)) ?? 1
-}
-
-/** True when a spell delivers its damage in WAVES from one cast. */
-export function isRainSpell(spell: string): boolean {
-  return RAIN_WAVES().has(spellCanonKey(spell))
 }

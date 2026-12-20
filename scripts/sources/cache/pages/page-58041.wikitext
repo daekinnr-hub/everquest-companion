@@ -34,4 +34,12 @@ To use, simply Hail the translocator.  They will tell you the available options,
 |[[Translocator Fithop]]
 |[[Butcherblock Mountains]]
 |[[Ocean of Tears]]
+|-
+|[[Translocator Gethia]]
+|[[Butcherblock Mountains]]
+|[[Timorous Deep]]
+|-
+|[[Translocator Deela]]
+|[[Timorous Deep]]
+|[[Butcherblock Mountains]], [[Field of Bone]]
 |}

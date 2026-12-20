@@ -243,6 +243,22 @@ test('in our data: every class epic page and the epic chains are on the list, an
   for (const e of real) assert.ok(e.items.length > 0, `${e.page} keeps items`)
 })
 
+test("an owner override's items not needed stay off the epic's list; its other required items stay on (owner 2026-12-14: Rogue Epic's rapiers)", () => {
+  const ROGUE = 'Rogue Epic Quest'
+  const rogue = entry(ROGUE, { eraTag: 'Epics', classes: ['Rogue'], requiredItems: ["Stanos' Pouch", 'Burning Rapier', 'Eyerazzia'], rewards: [{ name: 'Ragebringer' }] })
+  const one = (notNeeded?: string[]): string[] =>
+    questEpicList({ quests: [rogue], details: { [ROGUE]: { epic: true, ...(notNeeded === undefined ? {} : { notNeeded }) } }, items: {} })[0]?.items.map((i) => i.item) ?? []
+  assert.deepEqual(one(), ["Stanos' Pouch", 'Burning Rapier', 'Eyerazzia', 'Ragebringer'])
+  assert.deepEqual(one(['burning rapier', 'Eyerazzia']), ["Stanos' Pouch", 'Ragebringer'], 'taken off by name, any case')
+})
+
+test('in our data: while the Rogue Epic owner override stands, its keep list has none of the items it says are not needed', () => {
+  const notNeeded = pack.details['Rogue Epic Quest']?.notNeeded ?? []
+  const items = new Set(real.find((e) => e.page === 'Rogue Epic Quest')?.items.map((i) => i.key))
+  for (const item of notNeeded) assert.ok(!items.has(questCountKey(item)), item)
+  assert.ok(items.has(questCountKey('Ragebringer')))
+})
+
 test("in our data: the Necromancer epic's Head is the game's Head of Sir Edwin Motte, and the epics keep their finished weapons", () => {
   const head = real.find((e) => e.page === NECRO)?.items.find((i) => i.item === 'Head')
   assert.equal(head?.alias, questCountKey('Head of Sir Edwin Motte'))

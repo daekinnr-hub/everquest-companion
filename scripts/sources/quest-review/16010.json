@@ -1,20 +1,107 @@
 {
   "by": "ai",
-  "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Windscribe Thaloria (\"Hail Windscribe Thaloria and ask about the pages\")",
-    "the no-step fallback draws it: a step the rules lack: kill [Forgotten Page 1] (\"Kill any mob on Floor 1 in Tower of Frozen Shadow (chance to\")",
-    "the no-step fallback draws it: a step the rules lack: kill [Forgotten Page 2] (\"Kill any mob on Floor 2 in Tower of Frozen Shadow (chance to\")",
-    "the no-step fallback draws it: a step the rules lack: kill An Armored Shadow [Forgotten Page 3] (\"Kill An Armored Shadow on Floor 3 in Tower of Frozen Shadow \")",
-    "the no-step fallback draws it: a step the rules lack: kill [Forgotten Page 4] (\"Kill any mob on Floor 4 in Tower of Frozen Shadow (chance to\")",
-    "the no-step fallback draws it: a step the rules lack: give Windscribe Thaloria [Forgotten Page 1, Forgotten Page 2, Forgotten Page 3, Forgotten Page 4, Chapter III, When Stars Forget Their Light, Holiday Gift] (\"Hand all four pages to Windscribe Thaloria\")",
-    "the hand-ins the fallback draws: hand-in Forgotten Page 1 the rules lack",
-    "the hand-ins the fallback draws: hand-in Forgotten Page 2 the rules lack",
-    "the hand-ins the fallback draws: hand-in Forgotten Page 3 the rules lack",
-    "the hand-ins the fallback draws: hand-in Forgotten Page 4 the rules lack"
-  ],
   "models": [
     "haiku"
   ],
+  "note": "The floor 3 note (Seems Skeletons can drop Page 1 on this floor) is a player guess, not a step, and is left out. Floor kills name any mob, so those steps have no NPC. The drop chance is not given as a number. Infobox classes and related NPCs are ??, so the level and class are unknown.",
+  "override": {
+    "handIns": [
+      {
+        "item": "Forgotten Page 1"
+      },
+      {
+        "item": "Forgotten Page 2"
+      },
+      {
+        "item": "Forgotten Page 3"
+      },
+      {
+        "item": "Forgotten Page 4"
+      }
+    ],
+    "steps": [
+      {
+        "id": "20f99d53",
+        "kind": "talk",
+        "npc": "Windscribe Thaloria",
+        "order": 0,
+        "part": "Walkthrough",
+        "text": "Hail Windscribe Thaloria and ask about the pages",
+        "zone": "Great Divide"
+      },
+      {
+        "id": "7956d920",
+        "kind": "kill",
+        "order": 1,
+        "part": "Walkthrough",
+        "receives": [
+          "Forgotten Page 1"
+        ],
+        "text": "Kill any mob on Floor 1 in Tower of Frozen Shadow (chance to drop a page)",
+        "zone": "Tower of Frozen Shadow"
+      },
+      {
+        "id": "42d997f1",
+        "kind": "kill",
+        "order": 2,
+        "part": "Walkthrough",
+        "receives": [
+          "Forgotten Page 2"
+        ],
+        "text": "Kill any mob on Floor 2 in Tower of Frozen Shadow (chance to drop a page)",
+        "zone": "Tower of Frozen Shadow"
+      },
+      {
+        "id": "a3420677",
+        "kind": "kill",
+        "npc": "An Armored Shadow",
+        "order": 3,
+        "receives": [
+          "Forgotten Page 3"
+        ],
+        "text": "Kill An Armored Shadow",
+        "zone": "Tower of Frozen Shadow"
+      },
+      {
+        "id": "37381a2f",
+        "kind": "kill",
+        "order": 4,
+        "part": "Walkthrough",
+        "receives": [
+          "Forgotten Page 4"
+        ],
+        "text": "Kill any mob on Floor 4 in Tower of Frozen Shadow (chance to drop a page)",
+        "zone": "Tower of Frozen Shadow"
+      },
+      {
+        "gives": [
+          {
+            "item": "Forgotten Page 1"
+          },
+          {
+            "item": "Forgotten Page 2"
+          },
+          {
+            "item": "Forgotten Page 3"
+          },
+          {
+            "item": "Forgotten Page 4"
+          }
+        ],
+        "id": "a5b61009",
+        "kind": "give",
+        "npc": "Windscribe Thaloria",
+        "order": 5,
+        "part": "Walkthrough",
+        "receives": [
+          "Chapter III, When Stars Forget Their Light",
+          "Holiday Gift"
+        ],
+        "text": "Hand all four pages to Windscribe Thaloria",
+        "zone": "Great Divide"
+      }
+    ]
+  },
   "page": "The Four Fragments",
   "pageRev": 32069,
   "pageid": 16010,
@@ -116,11 +203,18 @@
     ],
     "wikiFix": "Add a Checklist section with one line per floor (mob, zone, page) and the turn-in line."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "1c8a07458973",
+  "reason": "missing",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "bf51f501fa77",
   "signals": [
     "unaccountedItems",
     "walkthroughNoSteps"
   ],
-  "verdict": "agrees"
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override",
+  "wikiFix": "Add a Checklist section with one line per floor (mob, zone, page) and the turn-in line."
 }

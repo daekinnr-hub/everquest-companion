@@ -21,6 +21,7 @@ export type LogReadAction =
 export const LOG_READ_WORDS: Readonly<Record<LogReadWait, string>> = {
   noCharacter: 'No character log is selected.',
   engineMissing: 'The data engine program is missing.',
+  engineOutdated: 'The data engine is from a different version than the app.',
   engineFailing: 'The data engine keeps failing to start.',
   engineStarting: 'Starting the data engine.',
   connecting: 'Connecting to the data engine.',
@@ -48,6 +49,7 @@ export const LOG_READ_WORDS: Readonly<Record<LogReadWait, string>> = {
 export const LOG_READ_TRY: Readonly<Record<LogReadWait, string | null>> = {
   noCharacter: 'Pick your character in the title bar.',
   engineMissing: 'Check your antivirus quarantine, then reinstall.',
+  engineOutdated: 'Built from source: run npm run build:engine, then restart. Otherwise reinstall.',
   engineFailing: 'Press Try again. If it keeps failing, reinstall.',
   engineStarting: 'Nothing to do. This takes a few seconds.',
   connecting: 'Nothing to do. The app keeps trying.',
@@ -78,6 +80,8 @@ export const LOG_READ_TRY_NO_ARCHIVE: Readonly<Partial<Record<LogReadWait, strin
 export const LOG_READ_ACTION: Readonly<Record<LogReadWait, LogReadAction | null>> = {
   noCharacter: null,
   engineMissing: 'relaunch',
+  // On purpose: a retry starts the same engine binary; the binary itself has to change.
+  engineOutdated: null,
   engineFailing: 'relaunch',
   engineStarting: null,
   connecting: null,
@@ -109,6 +113,7 @@ export const LOG_READ_SHORT_MAX = 22
 export const LOG_READ_SHORT: Readonly<Record<LogReadWait, string>> = {
   noCharacter: 'No character',
   engineMissing: 'Engine missing',
+  engineOutdated: 'Wrong engine version',
   engineFailing: 'Engine not starting',
   engineStarting: 'Starting engine',
   connecting: 'Connecting',

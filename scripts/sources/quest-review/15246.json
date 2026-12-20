@@ -28,15 +28,14 @@
         "zone": "Dagnor's Cauldron"
       },
       {
-        "id": "e6ac9690",
+        "id": "3edad5a9",
         "kind": "kill",
         "npc": "Faldor Hendrys",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Emerald Shard"
         ],
-        "text": "Kill Faldor Hendrys, or pickpocket him, to obtain the Gem of Tunare",
+        "text": "Kill Faldor Hendrys",
         "zone": "Qeynos"
       },
       {
@@ -126,8 +125,8 @@
     "wikiFix": "Name the guildmaster in the final hand-in line, and add a Checklist section: talk to Tylfon, find and take the Emerald Shard from Faldor Hendrys, return it to the guildmaster."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "f6495bc34f27",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "1fd431e2555c",
   "signals": [
     "walkthroughNoSteps"
   ],

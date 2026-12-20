@@ -7,7 +7,8 @@
 // `kill-line`): the kills the log credits to the player, a killing blow of their own or their bound
 // pet's (killRows.ts). Not sent: a destroyed item, Reward Chest loot, loot with no source, a player's
 // corpse or a player slain (the player's own characters and the group's members), a row folded before
-// the log reached a zone line. No `characterName`, ever.
+// the log reached a zone line. `characterName` only with the player's consent, put on when a batch
+// is built (`nextBatch`, `creditName`), never on the event itself: off by default (2026-12-17).
 //
 // WHAT EACH FIELD SAYS (2026-12-04 audit and the owner's answers, requirements rows of that date):
 // the zone as the log names it without its instance tail (a city's quarter stays itself, `East
@@ -17,7 +18,10 @@
 // under the raw name and would give every tier its own entry.
 //
 // IDS ARE DETERMINISTIC, so a resend after a reinstall is the same report on the wiki's side, never a
-// second one: `eqc-` (loot) or `eqck-` (kill) + the first 40 hex of sha256 over the row's own facts
+// second one. Since 2026-12-10 the ID holds the server, never the character's name: aliases stitch one
+// character's logs, and hashing the attached name made an alias switch re-send the whole history. The
+// old name-based IDs ride beside each event (`legacyIdsOf`), never sent, so what was booked under one
+// is not sent again. `eqc-` (loot) or `eqck-` (kill) + the first 40 hex of sha256 over the row's own facts
 // and its place among identical rows at the same instant (EQ stamps to the second; three bone chips
 // off one rat are three rows at one ts). A kill's key also starts with `kill`, so a kill ID can never
 // be a loot ID. The ID hashes the row only: the wiki titles and the catalog version ride beside it
@@ -27,7 +31,8 @@
 import { createHash } from 'node:crypto'
 import type { LootEvent } from '../../shared/types'
 import { zoneBaseName } from '../../shared/gapWikiZone'
-import { zoneShortName } from '../../shared/zones'
+import { isRaidZoneLine } from '../../shared/lootPlace'
+import { itemBaseName, itemTier } from '../../shared/itemTierName'
 import type { TitleResolver } from './titles'
 
 /** One `loot` module row as the engine serves it (engine/crates/fold/src/modules/loot.rs). */
@@ -61,6 +66,9 @@ export interface LootObsEvent {
   instance: ObsInstance
   sourceKind: 'explicit-corpse'
   catalogVersion?: string
+  /** The player's character, only with their consent (the credit switch) and only when the wiki's
+   *  status advertises it; put on at batch time (`nextBatch`), omitted (never null) otherwise. */
+  characterName?: string
 }
 
 /** A schema 1 kill event: an NPC, no item, quantity 1, from the kill line. */
@@ -77,6 +85,8 @@ export interface KillObsEvent {
   instance: ObsInstance
   sourceKind: 'kill-line'
   catalogVersion?: string
+  /** As on a loot event. */
+  characterName?: string
 }
 
 export type ObsEvent = LootObsEvent | KillObsEvent
@@ -91,7 +101,13 @@ export interface ObservationBatch {
 /** Who the rows belong to, and the names that are players rather than NPCs. */
 export interface EventContext {
   server: string
+  /** The name of the attached log. Not in a new ID (2026-12-10: since aliases stitch one
+   *  character's logs, a name switch re-IDed the whole history and sent it all again); kept for the
+   *  legacy IDs only (`legacyIdsOf`). */
   character: string
+  /** Every name of the character (aliases, the primary included): the names a report may have been
+   *  sent under before IDs dropped the name. Absent: `character` alone. */
+  names?: readonly string[]
   /** Lower-cased: the player's own characters and anyone else the app knows is a player. */
   players: ReadonlySet<string>
   /** Epoch ms. A row stamped past this (plus a minute) is refused by the wiki; it is left out. */
@@ -103,9 +119,9 @@ export interface EventContext {
 }
 
 /** The wiki's limits (schema 1): names 230, server 80, catalog version 120, client version 40
- *  (`ObservationPayload::batch`: a longer one refuses the whole batch), quantity 1..1000, event 4096
- *  bytes as the wiki normalizes it (`admittedBytes`). */
-export const LIMITS = { name: 230, server: 80, catalogVersion: 120, clientVersion: 40, maxQuantity: 1000, eventBytes: 4096, events: 100, bytes: 262_144 } as const
+ *  (`ObservationPayload::batch`: a longer one refuses the whole batch), character name 1..120
+ *  characters, quantity 1..1000, event 4096 bytes as the wiki normalizes it (`admittedBytes`). */
+export const LIMITS = { name: 230, server: 80, catalogVersion: 120, clientVersion: 40, characterName: 120, maxQuantity: 1000, eventBytes: 4096, events: 100, bytes: 262_144 } as const
 
 /** A kill ID's prefix (a loot ID's is `eqc-`): the status counts kills by it. */
 export const KILL_ID_PREFIX = 'eqck-'
@@ -115,47 +131,21 @@ export const FUTURE_SLACK_MS = 60_000
 
 const REWARD_CHEST = 'reward chest'
 
-/** The name, then a ` +N` tier tail (0..10), with or without ` (Exaltation)`. */
-const TIER_TAIL = /^(.+?)\s*\+(10|[0-9])(?:\s*\(Exaltation\))?$/i
-
-/** `Shin Greaves +2` → 2; `Shin Greaves +3 (Exaltation)` → 3; anything else → null. Tiers run 0..10. */
-export function itemTier(item: string): number | null {
-  const m = TIER_TAIL.exec(item.trim())
-  return m !== null && m[1].trim() !== '' ? Number(m[2]) : null
-}
-
-/** `Shin Greaves +2` → `Shin Greaves`: the name every tier shares, case kept; the name itself when it
- *  has no tier. The wiki keeps a report with no `itemTitle` under this raw name and never strips a
- *  tier, so a ` +N` here would file each tier as an item of its own (a red link). No item page title
- *  ends in ` +N` (items.json, 2026-12-04). */
-export function itemBaseName(item: string): string {
-  const m = TIER_TAIL.exec(item.trim())
-  return m !== null && m[1].trim() !== '' ? m[1].trim() : item.trim()
-}
-
-/** ` - Group` / ` - Solo` in a zone line: instance selection (`The Plane of Hate - Group 4 (Refined)`). */
-const SOLO_GROUP = /\s-\s*(?:Solo|Group)\b/i
+// The tier rule is shared with the mob cards (shared/itemTierName.ts); re-exported for this module's readers.
+export { itemTier, itemBaseName }
 
 /**
- * The zones whose ` - Group` / ` - Solo` line is the RAID instance, by the zone table's map stem
- * (shared/zones.ts): Permafrost (`The Permafrost Caverns`), Nagafen's Lair, the Planes of Fear and
- * Hate, Old Paineel, Kedge Keep. MEASURED.md "Places of a zone" (correction of 2026-11-29): Vox,
- * Nagafen, Cazic-Thule and Innoruuk died there in 92 of 99 stays and never in a plain version, and
- * none of the 99 printed a crawl completion; every ` - Group` / ` - Solo` line in the owner's logs
- * (Aug 12 to Dec 4) is in one of these six. Elsewhere the same tail may be a Dungeon Crawl. A new
- * raid zone (Kunark) is `normal` until it is measured and added here.
- */
-const RAID_INSTANCE_ZONES: ReadonlySet<string> = new Set(['permafrost', 'soldungb', 'fearplane', 'hateplane', 'hole', 'kedge'])
-
-/**
- * The report's `instance` from the zone line it was made in: `raid` when the line names one of the
- * raid instances above, else `normal` (the open world, a tier, a private instance, a Dungeon Crawl).
- * Owner, 2026-12-04: "raid is only when we've created a raid instance to kill one of the raid
- * bosses"; everything else is normal. `unknown` only for no zone line at all (never sent).
+ * The report's `instance` from the zone line it was made in: `raid` for a ` - Group` / ` - Solo`
+ * zone line, the raid instance in any zone (`shared/lootPlace.ts isRaidZoneLine`, the loot chips'
+ * rule too; measured in MEASURED.md "Places of a zone"), else `normal` (the open world, a tier, a
+ * private instance, a Dungeon Crawl, which keeps the plain zone line). Owner, 2026-12-04: "raid is
+ * only when we've created a raid instance to kill one of the raid bosses"; everything else is
+ * normal. Until 2026-12-15 only the six classic raid zones counted, so Kunark raid reports went as
+ * `normal` (BRANCH_NOTES "Loot place"). `unknown` only for no zone line at all (never sent).
  */
 export function instanceOf(zoneLine: string): ObsInstance {
   if (zoneLine.trim() === '') return 'unknown'
-  return SOLO_GROUP.test(zoneLine) && RAID_INSTANCE_ZONES.has(zoneShortName(zoneLine) ?? '') ? 'raid' : 'normal'
+  return isRaidZoneLine(zoneLine) ? 'raid' : 'normal'
 }
 
 const sha = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
@@ -195,12 +185,13 @@ export function obsEvent(row: LootRowIn, ctx: EventContext, occurrence: number):
   if (npc === null || zone === '' || item === '' || quantity === null || server === '') return null
   if (!Number.isFinite(row.ts) || row.ts <= 0 || row.ts > ctx.now + FUTURE_SLACK_MS) return null
   if ([npc, zone, item].some((s) => s.length > LIMITS.name) || server.length > LIMITS.server) return null
-  // The ID's key is the row's own facts, as it was before titles existed: a loot ID never changes.
-  const key = JSON.stringify([server, ctx.character, row.ts, item, npc, quantity, occurrence])
+  // The ID's key is the server and the row's own facts, no name: EQL allows one character per
+  // server, and an alias switch must never make the same row a new report (2026-12-10).
+  const facts = [row.ts, item, npc, quantity, occurrence]
   const tier = itemTier(item)
   const t = titlesOf(ctx)
-  return admitted({
-    id: `eqc-${sha(key).slice(0, 40)}`,
+  return withLegacy(admitted({
+    id: `eqc-${sha(JSON.stringify(['v2', server, ...facts])).slice(0, 40)}`,
     kind: 'loot',
     observedAt: new Date(row.ts).toISOString(),
     server,
@@ -217,7 +208,7 @@ export function obsEvent(row: LootRowIn, ctx: EventContext, occurrence: number):
     instance: instanceOf(zoneLine),
     sourceKind: 'explicit-corpse',
     ...optional('catalogVersion', catalogVersionOf(ctx))
-  })
+  }), ctx, (name) => `eqc-${sha(JSON.stringify([server, name, ...facts])).slice(0, 40)}`)
 }
 
 /** No titles: every field left off. */
@@ -244,11 +235,10 @@ export function killEvent(row: KillRowIn, ctx: EventContext, occurrence: number)
   if (ctx.players.has(npc.toLowerCase())) return null
   if (!Number.isFinite(row.ts) || row.ts <= 0 || row.ts > ctx.now + FUTURE_SLACK_MS) return null
   if (npc.length > LIMITS.name || zone.length > LIMITS.name || server.length > LIMITS.server) return null
-  // `kill` first: a kill's key can never be a loot row's, whatever the names.
-  const key = JSON.stringify(['kill', server, ctx.character, row.ts, npc, occurrence])
+  // `kill` first: a kill's key can never be a loot row's. No name, as for loot.
   const t = titlesOf(ctx)
-  return admitted({
-    id: `${KILL_ID_PREFIX}${sha(key).slice(0, 40)}`,
+  return withLegacy(admitted({
+    id: `${KILL_ID_PREFIX}${sha(JSON.stringify(['kill-v2', server, row.ts, npc, occurrence])).slice(0, 40)}`,
     kind: 'kill',
     observedAt: new Date(row.ts).toISOString(),
     server,
@@ -260,7 +250,24 @@ export function killEvent(row: KillRowIn, ctx: EventContext, occurrence: number)
     instance: instanceOf(zoneLine),
     sourceKind: 'kill-line',
     ...optional('catalogVersion', catalogVersionOf(ctx))
-  })
+  }), ctx, (name) => `${KILL_ID_PREFIX}${sha(JSON.stringify(['kill', server, name, row.ts, npc, occurrence])).slice(0, 40)}`)
+}
+
+/** An event's IDs from before 2026-12-10, one per name of the character: the ID hashed the attached
+ *  log's name then. Held on the event under a non-enumerable symbol, never sent; `readyEvents` skips an event any of them is
+ *  booked under, so nothing delivered before the change goes again. */
+const LEGACY_IDS = Symbol.for('everquest-companion.dropObs.legacyIds')
+
+export function legacyIdsOf(event: ObsEvent): readonly string[] {
+  return ((event as unknown as Record<symbol, unknown>)[LEGACY_IDS] as readonly string[] | undefined) ?? []
+}
+
+function withLegacy<E extends ObsEvent>(event: E | null, ctx: EventContext, idFor: (name: string) => string): E | null {
+  if (event === null) return null
+  const names = new Set([ctx.character, ...(ctx.names ?? [])].filter((n) => n !== ''))
+  // A symbol, not enumerable: never in the JSON that is sent, never in a batch ID, never a key.
+  Object.defineProperty(event, LEGACY_IDS, { value: [...names].map(idFor), enumerable: false })
+  return event
 }
 
 /** Identical rows already seen, by their facts: a row's `occurrence` (its place among them). */
@@ -326,6 +333,31 @@ export function fitClientVersion(version: string): string {
   return Array.from(clean(version)).slice(0, LIMITS.clientVersion).join('').trim()
 }
 
+/**
+ * The name the credit switch sends, as the schema takes it (API_Documentation, schema 1: 1 to 120
+ * Unicode characters, without controls, paths or URLs), or undefined when there is none or it
+ * does not qualify: then the field is left off, never null (a default null changes the wiki's hashes).
+ */
+export function creditName(name: string | null | undefined): string | undefined {
+  const n = clean(name ?? '')
+  const length = Array.from(n).length
+  if (length < 1 || length > LIMITS.characterName) return undefined
+  if (/[/\\]|:\/\/|^www\./i.test(n)) return undefined
+  return n
+}
+
+/** The event with the name added last, or the event as it is when there is none. */
+function named(event: ObsEvent, name: string | undefined): ObsEvent {
+  return name === undefined ? event : { ...event, characterName: name }
+}
+
+/** The event without a name: the credit switch turned off after its batch was built. */
+export function unnamed(event: ObsEvent): ObsEvent {
+  if (!('characterName' in event)) return event
+  const { characterName: _gone, ...rest } = event
+  return rest
+}
+
 /** The batch ID: the hash of everything else in the batch. */
 export function batchIdFor(clientVersion: string, events: readonly ObsEvent[]): string {
   return `eqcb-${sha(JSON.stringify([1, clientVersion, events])).slice(0, 40)}`
@@ -337,8 +369,11 @@ export interface BatchLimits {
   eventBytes: number
 }
 
-/** The next batch from `ready` (already newest first), within the limits; null when nothing fits. */
-export function nextBatch(ready: readonly ObsEvent[], appVersion: string, limits: BatchLimits): ObservationBatch | null {
+/** The next batch from `ready` (already newest first), within the limits; null when nothing fits.
+ *  `characterName`: the credit switch's name (`creditName`), on every event of the batch; absent,
+ *  none. Sized with the name on, so a named batch keeps within the limits too. */
+export function nextBatch(ready: readonly ObsEvent[], appVersion: string, limits: BatchLimits, characterName?: string): ObservationBatch | null {
+  const name = creditName(characterName)
   const clientVersion = fitClientVersion(appVersion)
   const maxEvents = Math.min(LIMITS.events, Math.max(1, limits.events))
   const maxBytes = Math.min(LIMITS.bytes, limits.bytes)
@@ -346,8 +381,9 @@ export function nextBatch(ready: readonly ObsEvent[], appVersion: string, limits
   // The envelope with a placeholder ID of the real ID's length, so the byte count is exact.
   let bytes = bytesOf({ schemaVersion: 1, batchId: 'x'.repeat(45), clientVersion, events: [] })
   const events: ObsEvent[] = []
-  for (const event of ready) {
+  for (const plain of ready) {
     if (events.length >= maxEvents) break
+    const event = named(plain, name)
     if (admittedBytes(event) > maxEventBytes) continue
     const size = bytesOf(event)
     if (bytes + size + 1 > maxBytes) break
@@ -356,4 +392,13 @@ export function nextBatch(ready: readonly ObsEvent[], appVersion: string, limits
   }
   if (events.length === 0) return null
   return { schemaVersion: 1, batchId: batchIdFor(clientVersion, events), clientVersion, events }
+}
+
+/** A built batch with every name taken off, under the new content's ID; the batch as it is when it
+ *  carries none. The drain's answer to the switch turned off while a named batch waits for its
+ *  answer (drain.ts). */
+export function unnamedBatch(batch: ObservationBatch): ObservationBatch {
+  if (!batch.events.some((e) => 'characterName' in e)) return batch
+  const events = batch.events.map(unnamed)
+  return { ...batch, batchId: batchIdFor(batch.clientVersion, events), events }
 }

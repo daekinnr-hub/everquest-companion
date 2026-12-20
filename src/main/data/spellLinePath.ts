@@ -38,6 +38,7 @@ import type { SpellLinePath, SpellLineStep } from '../../shared/spellDetail'
 import type { SpellEntry } from '../../shared/types'
 import { spellOutOfEra } from '../../shared/spellEra'
 import { parseSpellClassLevels, spellLineKey } from '../../shared/spellLines'
+import { spellUpgrade } from '../../shared/spellKey'
 import { lineContaining, replacedBy, type Placement } from './spellLineLookup'
 import type { SpellDb } from './spellDb'
 
@@ -54,16 +55,26 @@ import type { SpellDb } from './spellDb'
  * IT LIVES HERE RATHER THAN IN `spellDetail.ts` (JOS-508) because both files need it and the
  * dependency has to point one way: the detail builder imports the ladder builder, never the
  * reverse. Moving it was the whole change — the body is verbatim what `spellDetail.ts` held.
+ *
+ * AN UPGRADE OF A NUMBERED SPELL READS THAT SPELL'S ROW (2026-12-11): `Burnout III X` is Burnout III
+ * at upgrade X, so its facts are Burnout III's, not the family row Burnout's (`spellUpgrade`).
  */
 export function dbRowFor(db: SpellDb, name: string): SpellEntry | undefined {
-  const wanted = name.trim().toLowerCase()
-  const exact = db.spells.find((s) => s.name.trim().toLowerCase() === wanted)
+  const exact = exactRow(db, name)
   if (exact) return exact
+  const ownRow = exactRow(db, spellUpgrade(name).spell)
+  if (ownRow) return ownRow
   // `db.byKey` is keyed by the one spell key since 2026-11-30, so the walk below is only reached
   // for a name the DB does not hold at all. (Until then byKey kept apostrophes and the client's
   // `O`Keil's Radiation` missed the wiki's `O'Keils Radiation` here.)
   const line = spellLineKey(name)
   return db.byKey.get(line) ?? db.spells.find((s) => spellLineKey(s.name) === line)
+}
+
+/** The DB row spelled exactly `name`, case and outer spaces aside. */
+function exactRow(db: SpellDb, name: string): SpellEntry | undefined {
+  const wanted = name.trim().toLowerCase()
+  return db.spells.find((s) => s.name.trim().toLowerCase() === wanted)
 }
 
 /** One class that files this spell, and where in that class's ladder it sits. */

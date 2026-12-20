@@ -90,6 +90,4 @@ const cursorApi = {
   }
 }
 
-export type EqCursorApi = typeof cursorApi
-
 contextBridge.exposeInMainWorld('eqCursor', cursorApi)

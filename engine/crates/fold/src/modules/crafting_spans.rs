@@ -67,9 +67,16 @@ impl Spans {
 
     /// A combine at `ts`: the open span grows, or a new one opens.
     pub fn combine(&mut self, ts: i64, made: bool) {
-        let open = self.recent.back().is_some_and(|s| ts - s.end <= SPAN_GAP_MS);
+        let open = self
+            .recent
+            .back()
+            .is_some_and(|s| ts - s.end <= SPAN_GAP_MS);
         if !open {
-            self.recent.push_back(Span { start: ts, end: ts, ..Span::default() });
+            self.recent.push_back(Span {
+                start: ts,
+                end: ts,
+                ..Span::default()
+            });
             self.fold_oldest();
         }
         let Some(span) = self.recent.back_mut() else {

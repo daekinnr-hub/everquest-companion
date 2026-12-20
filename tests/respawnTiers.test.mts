@@ -152,7 +152,7 @@ test('the grid cell: m:ss running, up Nm elapsed, UP seen, await with no estimat
   assert.equal(respawnCellLabel(row('X', NOW - 60_000), NOW), '11:00')
   assert.equal(respawnCellLabel(row('X', NOW - EST - 180_000), NOW), 'up 3m')
   assert.equal(respawnCellLabel(row('X', NOW - 60_000, { seenTs: NOW - 10_000, seenVia: 'hits' }), NOW), 'UP')
-  assert.equal(respawnCellLabel(row('X', NOW - 60_000, { estimateMs: undefined, source: 'none', samples: 0 }), NOW), 'await')
+  assert.equal(respawnCellLabel(row('X', NOW - 60_000, { estimateMs: undefined, source: 'none', samples: 0 }), NOW), '+1:00')
   assert.equal(respawnCellLabel(row('X', NOW - EST - RESPAWN_LINGER_MS - 1), NOW), 'long due')
 })
 

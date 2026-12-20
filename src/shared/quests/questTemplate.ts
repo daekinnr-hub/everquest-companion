@@ -9,14 +9,21 @@
 import type { QuestEntry } from '../types'
 import { questItemKinds } from './questItemTags'
 import type { QuestNodeHow, QuestNodeKind } from './questGraphTypes'
-import type { QuestDetail, QuestFactionGate, QuestItemIndex, QuestItemNeed, QuestStep, QuestStepFaction } from './types'
+import type { QuestTakes } from './questWaitTime'
+import type { QuestDetail, QuestEndMark, QuestFactionGate, QuestItemIndex, QuestItemNeed, QuestStep, QuestStepFaction } from './types'
 
 export interface TEdge {
   t: TNode
   n: number
   /** the items this edge takes from a step yielding several (each with its count), so split mode can move it to
-   *  that item's own node (questYieldSplit.ts); unset for an order edge or a one-item producer */
+   *  that item's own node (questYieldSplit.ts), or from a hand-in that gave one back (questCameBack.ts); unset for an order
+   *  edge or a one-item producer */
   items?: QuestItemNeed[]
+  /** asked once per run of its quest, however often the step over it is repeated there (questGraphNeeds.ts): a step that
+   *  only comes before, and a player's own tradeskill kit */
+  once?: true
+  /** some of it is an item the step took and gave back (questCameBack.ts): the step is done once for all the edge takes */
+  back?: true
 }
 
 export interface TNode {
@@ -43,8 +50,18 @@ export interface TNode {
   from?: string
   /** what the step hands over (the hand-in evidence rule) */
   gives?: QuestItemNeed[]
-  /** a quest root: the quest's reward names */
+  /** a quest root: the rewards the quest ends in, the final step's own first (questFinalReward.ts) */
   rewards?: string[]
+  /** other node keys of this quest whose ticks are this node's too: the box or item it took in (questPrereqPlace.ts) */
+  alsoKeys?: string[]
+  /** the quests this step, with the steps under it, is the whole of: the page writes them out (questPrereqPlace.ts) */
+  folds?: string[]
+  /** a quest to do first that gives nothing the page's steps use: its box names its final reward (questGraph.ts) */
+  prereq?: boolean
+  /** the quicker way the page offers beside written steps ("Kill X and loot Y OR perform the following", questShortcut.ts) */
+  shortcut?: boolean
+  /** one of a run of kills of which the step with this id asks one (questOneOf.ts) */
+  oneOf?: string
   /** page lines folded into this step (notes, travel lines): the panel shows them */
   notes?: string[]
   /** every item the step yields, when it yields more than one (a kill dropping two) */
@@ -61,6 +78,10 @@ export interface TNode {
   warn?: string
   /** a plain tip the page states for the step, no danger (`QuestStep.note`) */
   note?: string
+  /** the era the page tags the step's part with (`QuestStep.era`) */
+  era?: string
+  /** a derived last step's mark (`QuestStep.end`) */
+  end?: QuestEndMark
   /** steps of one quest sharing this number can be done in any order (`QuestStep.group`) */
   group?: number
   /** the NPCs the step says it spawns that a step of its quest names (questSpawn.ts) */
@@ -69,6 +90,20 @@ export interface TNode {
   spawnedBy?: TNode[]
   /** a talk that starts sub-quests: their pages (questSubQuest.ts `startedSubQuests`) */
   starts?: string[]
+  /** a hail step: every NPC it names (questTalk.ts `questHailNpcs`) */
+  hails?: string[]
+  /** a talk with no words of its own: the walkthrough's say lines to its NPC, in order (questSayChain.ts) */
+  sayChain?: string[]
+  /** a hand-in's follow-up talk: the walkthrough's short lead-in between the hand-in and the say (questSayChain.ts) */
+  afterLead?: string
+  /** the walkthrough's WARNING / NOTE / DO NOT sentences that belong to this step (questPageWarns.ts) */
+  pageWarns?: string[]
+  /** the first talk of a timed run: the walkthrough's minutes and the run's steps (questWaitTime.ts) */
+  waitRun?: QuestTakes
+  /** the owner's observations for this step (questPageWarns.ts `questAddObserved`) */
+  observed?: { note: string; source: string }[]
+  /** a quest ending in a swap: the other form of this step's item, all held together (questSwap.ts) */
+  swapWith?: string[]
   /** a quest root: the quest's other roots (each piece of an armour set) */
   alsoRoots?: TNode[]
   sparse?: boolean
@@ -80,6 +115,8 @@ export interface TemplateCtx {
   catalog: (page: string) => QuestEntry | undefined
   /** lower-cased reward name -> page, over the quests in view (used only when the item has no data) */
   rewardPages: Map<string, string>
+  /** what a quest's own steps hand the player (questPrereqPlace.ts `questGivenItems`), beside its page's Rewards list */
+  gives?: (page: string) => readonly string[]
   /** one node for a step's several items (the "One step per source" switch); else one node per item (questYieldSplit.ts) */
   combine?: boolean
 }
@@ -89,11 +126,16 @@ export const questKey = (page: string): string => 'q:' + page
 /** Every quest's own root is keyed by its page, never by its reward (48 rewards are shared). */
 export const rootKey = (page: string): string => 'r:' + page
 
-/** Marks a node as quest `q`'s root: keyed by page, carrying the quest's reward names. */
-export function markRoot(root: TNode, q: QuestEntry): TNode {
+/** A last combine read without what it makes was keyed by its step (Armor of Ro's forge line, until 2026-12-16): its ticks
+ *  are the root's too. */
+const namelessKey = (t: TNode): string[] => (t.stepId === undefined || (t.yields?.length ?? 0) < 2 ? [] : [`s:${t.page}:${t.stepId}`])
+
+/** Marks a node as quest `q`'s root: keyed by page, carrying the rewards it ends in (`names`, all the page lists unless
+ *  told: questFinalReward.ts). A combine was keyed by its item before it was a root: its ticks come along. */
+export function markRoot(root: TNode, q: QuestEntry, names: readonly string[] = (q.rewards ?? []).map((r) => r.name)): TNode {
+  if (root.kind === 'combine') root.alsoKeys = [...(root.alsoKeys ?? []), root.key, ...namelessKey(root)]
   root.key = rootKey(q.page)
-  const names = (q.rewards ?? []).map((r) => r.name)
-  if (names.length) root.rewards = names
+  if (names.length) root.rewards = [...names]
   return root
 }
 
@@ -160,19 +202,55 @@ export function addEdge(parent: TNode, t: TNode, n = 1, sum = true): void {
   if (parent === t) return
   const old = parent.kids.find((e) => e.t.key === t.key)
   if (!old) parent.kids.push({ t, n })
+  else if (boxGivesMore(old, t, n)) old.n = Math.max(old.n, n)
   else if (sum && t.kind !== 'gate' && t.kind !== 'coin') old.n += n
 }
 
-/** Quest-wide kids every root carries: the infobox gates, the prerequisite quests, the page's coin. */
-export function addQuestExtras(root: TNode, q: QuestEntry, detail: QuestDetail | undefined, ctx: TemplateCtx): void {
-  for (const g of detail?.factionGates ?? []) addEdge(root, gateNode(g, q.page))
-  for (const p of detail?.prereqQuests ?? []) if (p !== q.page) addEdge(root, prereqNode(p, q.page, ctx), 1, false)
-  const coinOnStep = detail?.steps?.some((s) => s.coin) ?? false
-  if (q.coin && !coinOnStep) addEdge(root, coinNode(q.coin, q.page))
+/**
+ * A quest's box asked for another of its rewards: the one box gives them all, each edge saying what it takes (`items`),
+ * as a step yielding several does, and the quest is done once (Shadow Knight Epic Quest hands Kurron Ni the Darkforge
+ * Breastplate, Greaves and Helm: 2026-12-16, the box asked for five Breastplates and never named the other two).
+ */
+function boxGivesMore(old: TEdge, t: TNode, n: number): boolean {
+  const [box, item] = [old.t, t.item]
+  if (t.kind !== 'quest' || n === 0 || item === undefined || box.item === undefined || itemKey(item) === itemKey(box.item)) return false
+  const had = (old.items ??= [{ item: box.item, count: old.n }])
+  if (had.some((g) => itemKey(g.item) === itemKey(item))) return false
+  had.push({ item, count: n })
+  addBoxItems(box, t)
+  return true
 }
 
-function prereqNode(p: string, page: string, ctx: TemplateCtx): TNode {
-  return { kind: 'quest', key: questKey(p), page, quest: p, item: ctx.catalog(p)?.rewards?.[0]?.name, kids: [] }
+/** What box `t` of the same quest gives joins `box`'s. */
+export function addBoxItems(box: TNode, t: TNode): void {
+  const out = new Map([...boxItems(box), ...boxItems(t)].reverse().map((i) => [itemKey(i), i]))
+  if (out.size > 1) box.yields = [...out.values()].reverse()
+}
+
+const boxItems = (t: TNode): string[] => t.yields ?? (t.item === undefined ? [] : [t.item])
+
+/** Every item a tree names (its nodes' items, every item a step yields, and the rewards its quest nodes stand for). */
+export function questTreeItems(root: TNode): Set<string> {
+  const out = new Set<string>()
+  const seen = new Set<TNode>()
+  const walk = (t: TNode): void => {
+    if (seen.has(t)) return
+    seen.add(t)
+    if (t.item) out.add(t.item.toLowerCase())
+    // a kill dropping Miragul's Robe AND Head is the source of both: the Head is no hand-in the tree lacks
+    for (const y of t.yields ?? []) out.add(y.toLowerCase())
+    for (const e of t.kids) walk(e.t)
+  }
+  walk(root)
+  return out
+}
+
+/** Quest-wide kids every root carries: the infobox gates, the page's coin. The quests to do first are placed where what
+ *  they give is used (questPrereqPlace.ts). */
+export function addQuestExtras(root: TNode, q: QuestEntry, detail: QuestDetail | undefined): void {
+  for (const g of detail?.factionGates ?? []) addEdge(root, gateNode(g, q.page))
+  const coinOnStep = detail?.steps?.some((s) => s.coin) ?? false
+  if (q.coin && !coinOnStep) addEdge(root, coinNode(q.coin, q.page))
 }
 
 /** The giver an NPC line names: the first one, its parenthesised position stripped ("Groflah Steadirt (-211, -884)"). */
@@ -204,7 +282,7 @@ export function sparseTemplate(q: QuestEntry, detail: QuestDetail | undefined, c
     kids: []
   }
   for (const g of gives) addEdge(root, leafNode(g.item, q.page, ctx), g.count ?? 1)
-  addQuestExtras(root, q, detail, ctx)
+  addQuestExtras(root, q, detail)
   return markRoot(root, q)
 }
 
@@ -230,4 +308,26 @@ export function consumes(s: QuestStep): boolean {
 /** The leaf metadata a "get / buy / loot X" step lends to item X (zone, how, from). */
 export function leafMetaFrom(s: QuestStep): Pick<TNode, 'zone' | 'how' | 'from'> {
   return { zone: s.zone, how: HOW[s.kind], from: s.npc }
+}
+
+/** The step's faction changes, danger (plan D20), quiet note, its part's own era and a derived last step's mark, only when
+ *  stated (questStepTree.ts; moved here at that file's line ceiling). */
+export function stepMarks(s: QuestStep): Pick<TNode, 'factions' | 'warn' | 'note' | 'era' | 'end'> {
+  return {
+    ...(s.factions !== undefined && s.factions.length > 0 ? { factions: s.factions } : {}),
+    ...(s.warn !== undefined && s.warn !== '' ? { warn: s.warn } : {}),
+    ...(s.note !== undefined && s.note !== '' ? { note: s.note } : {}),
+    ...(s.era !== undefined && s.era !== '' ? { era: s.era } : {}),
+    ...(s.end === undefined ? {} : { end: s.end })
+  }
+}
+
+/** A graph node's copy of the step's quiet note, its part's era, its any-order group and a derived last step's mark, only when set. */
+export function stepMarkFields(t: TNode): Pick<TNode, 'note' | 'era' | 'group' | 'end'> {
+  return {
+    ...(t.note === undefined ? {} : { note: t.note }),
+    ...(t.era === undefined ? {} : { era: t.era }),
+    ...(t.group === undefined ? {} : { group: t.group }),
+    ...(t.end === undefined ? {} : { end: t.end })
+  }
 }

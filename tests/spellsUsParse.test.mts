@@ -333,3 +333,20 @@ test('2026-11-30: effect 79, the hit a spell lands once, joins `hp`, never per t
   assert.deepEqual(table['test pox'].hpSlot, { base: -97, max: 156, calc: 102 })
   assert.equal(table['test ward'].hp, undefined)
 })
+
+test('2026-12-11: a spell whose own name ends in a numeral keeps its own row beside the family key', () => {
+  // Cannibalize (id 265) and Cannibalize II (id 754, a spell of its own: spellNumeralNames.json)
+  // are two rows in the client file. The family key keeps the first (`cannibalize`, -50) exactly as
+  // before; `cannibalize ii` now holds the second row's -67 instead of losing it to the fold.
+  const base = row({ id: 265, name: 'Cannibalize', targetType: 6, classes: { [SHM]: 23 }, slots: '1|0|-50|0|100|50' })
+  const two = row({ id: 754, name: 'Cannibalize II', targetType: 6, classes: { [SHM]: 38 }, slots: '1|0|-67|0|100|67' })
+  const npc = row({ id: 7257, name: 'Cannibalize II', targetType: 6, slots: '1|0|-1|0|100|1' })
+  const table = parseSpellsUs([base, two, npc].join('\n'))
+  assert.deepEqual(Object.keys(table).sort(), ['cannibalize', 'cannibalize ii'])
+  assert.equal(table.cannibalize.id, 265)
+  assert.equal(table['cannibalize ii'].id, 754, 'the playable row wins its own key too')
+  assert.deepEqual(table['cannibalize ii'].hp, [{ base: -67, max: 67, calc: 100, perTick: false }])
+  // An upgrade-rank row (no numeral of its own) still folds onto the family key only.
+  const arrow = parseSpellsUs([SCORCHING_ARROW, SCORCHING_ARROW_IV].join('\n'))
+  assert.deepEqual(Object.keys(arrow), ['scorching arrow'])
+})

@@ -11,12 +11,13 @@ import poskyJson from '../../renderer/src/data/eqlegends/posky.json'
 import questsJson from '../../renderer/src/data/eqlegends/quests.json'
 import respawnsJson from '../data/respawns.json'
 import type { SourceIndex } from '../../shared/itemSources'
+import { eraVersion } from '../../shared/metInLog'
 import type { SupplyContext } from '../../shared/planner/itemSupply'
 import { soleDroppers, type SoleDropItem } from '../../shared/planner/soleDroppers'
 import { supplyContextOf, type SupplyData } from '../../shared/planner/supplyContext'
 import type { ItemDbFile } from '../itemsDb'
 
-let COMMITTED: { sources: SourceIndex; items: ItemDbFile | undefined; ctx: SupplyContext } | null = null
+let COMMITTED: { sources: SourceIndex; items: ItemDbFile | undefined; at: number; ctx: SupplyContext } | null = null
 
 /** Not a Magic Item and no stat, save or effect: plain gear (`soleDroppers.ts`). No stat block is not plain: nothing is known. */
 function plainGear(stats: ItemDbFile['items'][string]['stats']): boolean {
@@ -46,12 +47,14 @@ function* itemPages(items: ItemDbFile): Generator<SoleDropItem> {
   }
 }
 
-let SOLE: { items: ItemDbFile; set: Set<string> } | null = null
+let SOLE: { items: ItemDbFile; at: number; set: Set<string> } | null = null
 
-/** The mobs that alone drop some piece of gear, over the committed item file (the Zone & loot overlay reads it too). */
+/** The mobs that alone drop some piece of gear, over the committed item file (the Zone & loot overlay reads it too).
+ *  Kept per `eraVersion()`: an out-of-era mob is no sole dropper, and the Dec 8 launch lifts the Kunark ones. */
 export function committedSoleDroppers(items: ItemDbFile): Set<string> {
-  if (SOLE?.items === items) return SOLE.set
-  SOLE = { items, set: soleDroppers(itemPages(items), (readCorpus('mobs') as { mobs: SupplyData['mobs'] }).mobs) }
+  const at = eraVersion()
+  if (SOLE?.items === items && SOLE.at === at) return SOLE.set
+  SOLE = { items, at, set: soleDroppers(itemPages(items), (readCorpus('mobs') as { mobs: SupplyData['mobs'] }).mobs) }
   return SOLE.set
 }
 
@@ -60,7 +63,8 @@ export function committedSoleDroppers(items: ItemDbFile): Set<string> {
  * mobs that alone drop some piece of gear (`soleDroppers`) too.
  */
 export function committedSupplyContext(sources: SourceIndex, items?: ItemDbFile): SupplyContext {
-  if (COMMITTED?.sources === sources && COMMITTED.items === items) return COMMITTED.ctx
+  const at = eraVersion()
+  if (COMMITTED?.sources === sources && COMMITTED.items === items && COMMITTED.at === at) return COMMITTED.ctx
   // Read through `unknown`: each JSON's inferred type changes with the data.
   const data: SupplyData = {
     mobs: (readCorpus('mobs') as { mobs: SupplyData['mobs'] }).mobs,
@@ -72,6 +76,6 @@ export function committedSupplyContext(sources: SourceIndex, items?: ItemDbFile)
   }
   const ctx = supplyContextOf(data, sources)
   if (items !== undefined) ctx.soleDroppers = committedSoleDroppers(items)
-  COMMITTED = { sources, items, ctx }
+  COMMITTED = { sources, items, at, ctx }
   return COMMITTED.ctx
 }

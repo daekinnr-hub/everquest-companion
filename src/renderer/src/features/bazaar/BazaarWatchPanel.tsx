@@ -1,15 +1,16 @@
 // BazaarWatchPanel — the picked item's watch: on or off, this tier or every tier, and whether a WTS,
 // a WTB, both or neither alert, each with its optional price (shared/bazaarWatch.ts says what each
-// means). How an alert sounds and looks is the Alerts tab's "Bazaar watchlist match" alert, the
+// means), and his own price for one, the one the Inventory tab's Manual column shows (shared/itemPrice.ts). How an alert sounds and looks is the Alerts tab's "Bazaar watchlist match" alert, the
 // same as every other alert's.
 
 import { type JSX, useEffect, useState } from 'react'
 import { Checkbox, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
 import { everyTierAlsoLine, everyTierTaken, findWatch, sharePercent, watchOnItem } from '@shared/bazaarWatch'
 import { formatPlatExact, platFieldCommit, type BazaarItem } from '@shared/bazaar'
+import { typedPrice } from '@shared/itemPrice'
 import { useBazaarWatch } from './useBazaarWatch'
 
-function PriceField({ label, value, onCommit, testId }: { label: string; value: number | null; onCommit: (v: number | null) => void; testId: string }): JSX.Element {
+function PriceField({ label, value, onCommit, testId, placeholder = 'any' }: { label: string; value: number | null; onCommit: (v: number | null) => void; testId: string; placeholder?: string }): JSX.Element {
   // The stored price in full (12,500 reads 12.5k, never 13k), so the field shows the threshold that alerts.
   const shown = value === null ? '' : formatPlatExact(value)
   const [text, setText] = useState(shown)
@@ -19,7 +20,7 @@ function PriceField({ label, value, onCommit, testId }: { label: string; value: 
     <TextField
       size="small"
       label={label}
-      placeholder="any"
+      placeholder={placeholder}
       value={text}
       onChange={(ev) => setText(ev.target.value)}
       onBlur={() => {
@@ -37,6 +38,13 @@ function PriceField({ label, value, onCommit, testId }: { label: string; value: 
 
 function Tick({ label, checked, onChange, testId }: { label: string; checked: boolean; onChange: (on: boolean) => void; testId?: string }): JSX.Element {
   return <FormControlLabel control={<Checkbox size="small" checked={checked} onChange={(_e, on) => onChange(on)} data-testid={testId} />} label={label} sx={{ minWidth: 270 }} />
+}
+
+/** His own price for one of this tier (shared/itemPrice.ts): the Inventory tab's Manual column shows the same. */
+function OwnPrice({ item }: { item: BazaarItem }): JSX.Element {
+  const { list, setPrice } = useBazaarWatch()
+  const named = item.tier > 0 ? `${item.item} +${String(item.tier)}` : item.item
+  return <PriceField label="Your price for one" placeholder="none" value={typedPrice(list, named)} onCommit={(v) => setPrice(named, v)} testId="bazaar-watch-price" />
 }
 
 export default function BazaarWatchPanel({ item }: { item: BazaarItem }): JSX.Element {
@@ -72,6 +80,8 @@ export default function BazaarWatchPanel({ item }: { item: BazaarItem }): JSX.El
             label="Every tier"
           />
         )}
+        {/* His price is for one tier: a combined row stands for several, so it has none. */}
+        {!combined && <OwnPrice item={item} />}
       </Stack>
       {w !== null && (
         <>
@@ -106,7 +116,7 @@ export default function BazaarWatchPanel({ item }: { item: BazaarItem }): JSX.El
             </Typography>
           )}
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Blank prices alert on any offer; a WTB naming no price always alerts. Sound, voice and banner: the &quot;Bazaar watchlist match&quot; alert in the Alerts tab.
+            Alerts hear trade chat only, never an Auction House listing. Blank prices alert on any offer; a WTB naming no price always alerts. Sound, voice and banner: the &quot;Bazaar watchlist match&quot; alert in the Alerts tab.
           </Typography>
         </>
       )}

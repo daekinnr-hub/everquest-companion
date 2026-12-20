@@ -17,7 +17,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { heldPull } from '@shared/heldPull'
 import { EMPTY_UNLOCK_DATA, comboClassesOf, type ComboClasses, type LevelUnlockData } from '@shared/levelUnlocks'
 import { liftedUnlocks } from '@shared/spellEra'
+import { OBSERVED_SPELL_RANKS_MODULE_ID, type ObservedSpellRanksSnap } from '@shared/spellRanks'
+import { rankedUnlocks } from '@shared/spellRankLevel'
 import { useMetVersion } from '../../lib/useMetInLog'
+import { useModule } from '../../lib/useModule'
 import { useComboSnap } from '../profiles/ClassComboData'
 
 /**
@@ -33,10 +36,12 @@ const held = heldPull<LevelUnlockData>({
 })
 
 /** The shared pull, its era marks read at today's era (`shared/spellEra.ts liftedUnlocks`: main's
- *  mark is the build era's, so a Preferences > Expansions tick or the Dec 8 flip lifts it here).
- *  Exported for the detector, which needs the data outside React's render. */
-export function levelUnlocks(): Promise<LevelUnlockData> {
-  return held.get().then(liftedUnlocks)
+ *  mark is the build era's, so a Preferences > Expansions tick or the Dec 8 flip lifts it here), and
+ *  from Rulers of Kunark its levels lowered by the player's own ranks (`ranks`, the observed-rank
+ *  module's snapshot; `shared/spellRankLevel.ts`). Exported for the detector, which needs the data
+ *  outside React's render. */
+export function levelUnlocks(ranks: ObservedSpellRanksSnap | null = null): Promise<LevelUnlockData> {
+  return held.get().then((d) => rankedUnlocks(liftedUnlocks(d), ranks))
 }
 
 /** The dataset, or the empty one until it lands. Never null — an unloaded panel shows empty lists. */
@@ -61,11 +66,15 @@ export function useLevelUnlocks(): LevelUnlockData {
   }, [])
   // The era scope moved (a box in Preferences > Expansions, a release date passing): re-read the
   // marks. `liftedUnlocks` hands back the same object until the scope or the dataset moves.
+  // From Rulers of Kunark (a release time, so `met` moves at that instant too) a spell's upgrades
+  // lower its levels: `rankedUnlocks` reads the player's observed ranks, one shared object per
+  // (dataset, ranks, rule on) so every reader holds the same rows.
   const met = useMetVersion()
+  const ranks = useModule<ObservedSpellRanksSnap>(OBSERVED_SPELL_RANKS_MODULE_ID)
   return useMemo(() => {
     void met
-    return liftedUnlocks(data)
-  }, [data, met])
+    return rankedUnlocks(liftedUnlocks(data), ranks)
+  }, [data, met, ranks])
 }
 
 /**

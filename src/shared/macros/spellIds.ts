@@ -136,6 +136,20 @@ export function idsForNames(index: readonly IndexedSpell[], names: readonly stri
   return out
 }
 
+/** The spells of these exact names (apostrophes and case folded), once each; a name no class can scribe is left out. */
+export function spellsNamed(index: readonly IndexedSpell[], names: readonly string[]): SpellIdRow[] {
+  const folds = new Set(names.map((n) => foldName(n).trim()))
+  const first = new Map<string, SpellIdRow>()
+  for (const { id, name, classes, fold } of index) if (folds.has(fold) && !first.has(fold)) first.set(fold, { id, name, classes })
+  return [...first.values()]
+}
+
+/** The spells a text may name right after `Spell:` or `Song:`, as the game's item link writes a scroll. */
+export function scrollsIn(index: readonly IndexedSpell[], text: string): string[] {
+  const after = [...text.matchAll(/(?:Spell|Song):\s+/gi)].map((m) => foldName(text.slice(m.index + m[0].length)))
+  return [...new Set(index.filter((r) => after.some((t) => t.startsWith(r.fold))).map((r) => r.name))]
+}
+
 /** Strings from the renderer, bounded in count and length; null when absent. */
 function readStrings(raw: unknown, max: number, length: number): string[] | null {
   if (!Array.isArray(raw)) return null

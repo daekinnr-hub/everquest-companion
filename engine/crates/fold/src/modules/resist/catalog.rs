@@ -305,9 +305,21 @@ mod tests {
 
     #[test]
     fn the_committed_mob_catalog_answers_by_either_spelling() {
-        // The page's `|name` is the spelling a `/con` prints; the folded key finds it any casing.
-        assert!(catalog_knows("a Alchemist`s Acolyte"));
-        assert!(catalog_knows("A ALCHEMIST'S ACOLYTE"));
+        // The page's `|name` is the spelling a `/con` prints; the folded key finds it any casing and
+        // either apostrophe. Keeps that over every backtick name the catalog holds, read from the
+        // committed bytes, not one named mob (2026-12-14: the wiki renamed "a Alchemist`s Acolyte").
+        let file: MobFile = serde_json::from_str(MOBS_JSON).expect("mobs.json is not readable");
+        let ticked: Vec<&str> = file
+            .mobs
+            .iter()
+            .map(|m| m.name.as_str())
+            .filter(|n| n.contains('`'))
+            .collect();
+        assert!(ticked.len() >= 50, "only {} catalog names carry a backtick", ticked.len());
+        for name in ticked {
+            assert!(catalog_knows(name), "{name}");
+            assert!(catalog_knows(&name.to_uppercase().replace('`', "'")), "{name} upper, with '");
+        }
         assert!(!catalog_knows("Dranix"));
     }
 

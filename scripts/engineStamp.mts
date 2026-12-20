@@ -22,9 +22,11 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -204,32 +206,77 @@ export function writeEngineStamp(root: string, binName: string, startedMs: numbe
 }
 
 /**
+ * The main clone `root` belongs to (`root` itself when it is the main clone), or null when git
+ * cannot say. A worktree's common git dir is the main clone's `.git`.
+ */
+export function mainCloneRoot(root: string): string | null {
+  const res = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    cwd: root,
+    encoding: 'utf8'
+  })
+  const common = res.status === 0 ? res.stdout.trim() : ''
+  return basename(common) === '.git' ? dirname(common) : null
+}
+
+/**
  * The main clone this worktree belongs to, or null when `root` is the main clone itself (or git
  * cannot say). `EQ_ENGINE_DONOR` names another checkout root instead.
  */
 export function donorRoot(root: string): string | null {
   const named = process.env.EQ_ENGINE_DONOR
-  let donor: string | null = named !== undefined && named !== '' ? resolve(named) : null
-  if (donor === null) {
-    const res = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
-      cwd: root,
-      encoding: 'utf8'
-    })
-    const common = res.status === 0 ? res.stdout.trim() : ''
-    if (basename(common) !== '.git') return null
-    donor = dirname(common)
-  }
+  const donor = named !== undefined && named !== '' ? resolve(named) : mainCloneRoot(root)
+  if (donor === null) return null
   return relative(donor, root) === '' ? null : donor
 }
 
 /**
- * Copy the donor checkout's binary into this one when its stamp proves the same inputs. A COPY,
- * never a link: the donor may be rebuilt while this tree runs. The copy is hashed again before it
- * is put in place, so a donor rebuilt mid-copy is caught; the stamp goes in last, so a crash
- * between the two leaves a binary with no stamp, which the next run does not trust.
+ * The persistent cargo target of `scripts/community/delta-gate.sh`, under the main clone. The delta
+ * gate's worktree junctions its `engine/target` here, so the binary its e2e lane built and stamped
+ * stays after that worktree moves on. Keep in step with delta-gate.sh.
  */
-export function reuseDonorEngine(root: string, donor: string, binName: string): Decision {
-  const from = releaseDir(donor)
+export const GATE_ENGINE_TARGET = '.claude/worktrees/.gate-engine-target'
+
+/** A directory's real path (junctions and links followed), or its plain resolved path. */
+function realDir(p: string): string {
+  try {
+    return realpathSync.native(p)
+  } catch {
+    return resolve(p)
+  }
+}
+
+/**
+ * Every release directory whose stamped binary may stand for `root`'s, in the order tried: the
+ * donor checkout's (`donorRoot`), then the delta gate's persistent target under the main clone
+ * (2026-12-15: after a delta merge the trunk gate compiled the engine the delta gate had just built
+ * from the same inputs). A directory that is `root`'s own (the delta gate's worktree reaches the
+ * gate target through its junction), a repeat, or a missing one is left out. Each is only a
+ * CANDIDATE: `reuseEngineFrom` copies nothing its stamp does not prove.
+ */
+export function donorReleaseDirs(root: string, main: string | null = mainCloneRoot(root)): string[] {
+  const donor = donorRoot(root)
+  const candidates = [
+    ...(donor === null ? [] : [releaseDir(donor)]),
+    ...(main === null ? [] : [join(main, GATE_ENGINE_TARGET, 'release')])
+  ]
+  const seen = new Set([realDir(releaseDir(root))])
+  const out: string[] = []
+  for (const dir of candidates) {
+    const real = realDir(dir)
+    if (seen.has(real) || !existsSync(dir)) continue
+    seen.add(real)
+    out.push(dir)
+  }
+  return out
+}
+
+/**
+ * Copy the binary in `from` (a cargo release directory) into this checkout when its stamp proves
+ * the same inputs. A COPY, never a link: the donor may be rebuilt while this tree runs. The copy is
+ * hashed again before it is put in place, so a donor rebuilt mid-copy is caught; the stamp goes in
+ * last, so a crash between the two leaves a binary with no stamp, which the next run does not trust.
+ */
+export function reuseEngineFrom(root: string, from: string, binName: string): Decision {
   const stamp = readStamp(from)
   const verdict = checkDecision(root, from, binName)
   if (!verdict.reuse || stamp === null) return verdict
@@ -249,4 +296,31 @@ export function reuseDonorEngine(root: string, donor: string, binName: string): 
     return { reuse: false, why: `the copy failed: ${err instanceof Error ? err.message : String(err)}` }
   }
   return verdict
+}
+
+/** `reuseEngineFrom` with a donor CHECKOUT root (its `engine/target/release`). */
+export function reuseDonorEngine(root: string, donor: string, binName: string): Decision {
+  return reuseEngineFrom(root, releaseDir(donor), binName)
+}
+
+export interface DonorsVerdict {
+  /** The release directory copied from, or null when none proved this checkout's inputs. */
+  from: string | null
+  /** Each directory tried and refused, with the reason. */
+  refused: { dir: string; why: string }[]
+}
+
+/** Try `dirs` (default `donorRoot`'s, then the delta gate's) in turn; copy the first that proves. */
+export function reuseFromDonors(
+  root: string,
+  binName: string,
+  dirs: string[] = donorReleaseDirs(root)
+): DonorsVerdict {
+  const refused: DonorsVerdict['refused'] = []
+  for (const dir of dirs) {
+    const v = reuseEngineFrom(root, dir, binName)
+    if (v.reuse) return { from: dir, refused }
+    refused.push({ dir, why: v.why })
+  }
+  return { from: null, refused }
 }

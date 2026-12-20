@@ -21,6 +21,12 @@ export function parseSlotKey(key: string): { page: number; button: number } | nu
   return m ? { page: Number(m[1]), button: Number(m[2]) } : null
 }
 
+/** A slot as the player reads it: "page 3, button 4". */
+export function buttonText(slot: string): string {
+  const at = parseSlotKey(slot)
+  return at === null ? 'this button' : `page ${String(at.page)}, button ${String(at.button)}`
+}
+
 export function bySlot(a: { page: number; button: number }, b: { page: number; button: number }): number {
   return a.page - b.page || a.button - b.button
 }

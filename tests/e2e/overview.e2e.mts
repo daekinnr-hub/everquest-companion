@@ -69,6 +69,7 @@ import { mainWindow, makeUserData, removeUserData } from './appWindow.mjs'
 import { stepGlanceDrill } from './drill.mjs'
 import { PULL_DAMAGE, playPull } from './gameplay.mjs'
 import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
+import { expectNoBrokenWords } from './layoutGuards.mjs'
 // The widget steps (Customize, the new cards, the relaunch), beside this file for its length.
 import {
   stepAddedWidgets,
@@ -377,6 +378,7 @@ async function stepRoundTrip(page: Page): Promise<void> {
   // The layout has to have STOPPED MOVING before "it does not scroll the page" means anything;
   // a settled overflow reading is that positive signal, where 800ms was a guess at it.
   const over = await settleStable(() => pageOverflow(page), { timeoutMs: 10_000 })
+  await expectNoBrokenWords(page, '[data-testid="app-content"]', 'Overview')
   check(
     '…and the Overview never scrolls the page (the grid scrolls inside itself)',
     over.doc === 0 && over.content === 0,

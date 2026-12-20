@@ -14,7 +14,7 @@ import type { Page } from 'playwright-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { ROOT } from './build.mjs'
-import { countIn, hoverAt, nextFrames, settle, settleCount, settleGone, sleep } from './settle.mjs'
+import { countIn, hoverAt, nextFrames, settle, settleCount, settleGone, sinceStart, sleep } from './settle.mjs'
 
 // The out-e2e/ build gate and the binaries it needs live in build.mts — re-exported here so
 // every spec keeps its single `./appHarness.mjs` import.
@@ -57,18 +57,36 @@ export const HYDRATE_TIMEOUT_MS = 60_000
 export const failures: string[] = []
 export const notes: string[] = []
 
+/** Each line carries the seconds since the spec started (`sinceStart`, audit 2026-12-14 row 12). */
 export function check(name: string, ok: boolean, detail = ''): boolean {
-  if (ok) console.log(`  ok   ${name}${detail ? ` — ${detail}` : ''}`)
-  else {
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-    failures.push(`${name}${detail ? ` — ${detail}` : ''}`)
-  }
+  const line = `${name}${detail ? ` — ${detail}` : ''}`
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${sinceStart()} ${line}`)
+  if (!ok) failures.push(line)
   return ok
 }
 
 export function note(msg: string): void {
   notes.push(msg)
-  console.log(`  note ${msg}`)
+  console.log(`  note ${sinceStart()} ${msg}`)
+}
+
+/**
+ * PICTURES ARE ASKED FOR BY NAME (audit 2026-12-14, row 9): `EQ_E2E_SHOTS` (a folder),
+ * `EQ_E2E_SHOT_DIR` (spell sets' folder) or `EQ_E2E_SHOT=1` (sky-cleanup). No check reads a picture,
+ * and a gate sets none of these, so a gate takes none and shows no window on the desktop.
+ */
+export function shotsAsked(): boolean {
+  return (
+    (process.env.EQ_E2E_SHOTS ?? '') !== '' ||
+    (process.env.EQ_E2E_SHOT_DIR ?? '') !== '' ||
+    process.env.EQ_E2E_SHOT === '1'
+  )
+}
+
+/** A picture of a HIDDEN window (capturePage, never shown): when asked, or once the spec is failing,
+ *  so a red run keeps its evidence. A picture that SHOWS a window asks `shotsAsked` alone. */
+export function picturesWanted(): boolean {
+  return shotsAsked() || failures.length > 0
 }
 
 /** The run's verdict: the notes, then every failure, then the exit code. */
@@ -600,6 +618,10 @@ export async function dumpArtifacts(page: Page, tag: string): Promise<void> {
   } catch (err) {
     console.log(`artifact: DOM dump failed — ${String(err)}`)
   }
+  // NO PNG ON A PASS (audit 2026-12-14, row 9): nobody reads it, and on a hidden window the 3 s
+  // budget below was waited out by six passing specs a run. A failing spec, or one asked for
+  // pictures, still gets it.
+  if (!picturesWanted()) return
   try {
     // A hidden window is not composited on every platform, and a FAILING run is exactly when
     // waiting 20 s for a frame that will never arrive costs the most. The HTML above is the

@@ -8,16 +8,17 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { linkTargets, dedupe } from './questPage'
+import { pageLineEdits } from './questPageEdits'
 import { carriedRuling, decideReading, diffLines } from './questReviewDecide'
 import type { PageContext } from './questReviewDecide'
 import { JUDGE_CAPS, READER_CAPS, auditSize, makeBatches, needRank, planPage, reviewEraOf, seededShuffle, tokensOf } from './questReviewSelect'
 import type { Batch, BatchItem, ReviewEra } from './questReviewSelect'
 import { needSignals, pageChangedWhy } from './questReviewSignals'
-import { readQuestReviews, readReview } from './questReviewStore'
+import { isHandOrLog, readQuestReviews, readReview } from './questReviewStore'
 import type { QuestReview } from './questReviewStore'
 import { trimForReader } from './questReviewTrim'
 import { questHiddenByDefault } from '../../src/shared/quests/questWikiDeleted'
-import { JUDGE_BRIEF, READER_BRIEF, catalogView, loadCorpus, nearView, pageContext, pageFile, readJsonFile, readRun, rulesView, today, workPaths, writeJson, writeRun, writeWorkFile } from './questReviewWork'
+import { JUDGE_BRIEF, READER_BRIEF, catalogView, editLink, loadCorpus, nearView, pageContext, pageFile, readJsonFile, readRun, revOf, rulesView, today, workPaths, writeJson, writeRun, writeWorkFile } from './questReviewWork'
 import type { Corpus, RunPage, RunState } from './questReviewWork'
 
 export interface PrepareOptions {
@@ -27,6 +28,11 @@ export interface PrepareOptions {
   limit?: number
   audit: number
   seed: string
+  /**
+   * `--recheck` (2026-12-13, owner: after a delta read the overrides again): an owner or log override whose page
+   * moved, or one named with `--pages`, is read again like a page with no review; `collect` replaces it and says so.
+   */
+  recheck?: boolean
 }
 
 export interface Sorted {
@@ -138,10 +144,21 @@ function budgetOf(batches: readonly Batch[]): RunState['budget'] {
 
 const kb = (n: number): string => `${(n / 1024).toFixed(1)} KB`
 
+/** The owner or log overrides `--recheck` reads again: among the candidates, those whose page moved, and any named with `--pages`. */
+export function recheckPages(c: Corpus, candidates: readonly string[], reviews: ReadonlyMap<number, QuestReview>, named: ReadonlySet<string> = new Set()): string[] {
+  return candidates.filter((page) => {
+    const id = c.idOf.get(page)
+    const r = id === undefined ? undefined : reviews.get(id)
+    return r !== undefined && isHandOrLog(r) && (named.has(page) || r.pageRev !== revOf(c, r.pageid))
+  })
+}
+
 function printPrepare(run: RunState, s: Sorted, batches: readonly Batch[]): void {
   console.log(`eras: ${run.eras.join(', ')}; seed ${run.seed}`)
   console.log(`up to date ${String(s.current)}; to read ${String(run.pages.filter((p) => !p.reused).length)} (audit ${String(run.pages.filter((p) => p.audit).length)}); stored reading compared again ${String(s.reuse.length)}; rules stamps ${String(run.stamps.length)}; owner/log overrides to re-check ${String(s.recheck.length)}`)
   console.log(`need signals: ${Object.entries(run.signalCounts).map(([k, v]) => `${k} ${String(v)}`).join(', ') || 'none'}`)
+  for (const p of run.rechecked ?? []) console.log(`owner/log override read again (--recheck): ${p}; collect replaces it with the new reading and says which`)
+  for (const p of s.recheck) console.log(`owner/log override to re-check, not read (prepare --recheck reads it): ${p}  ${editLink(p)}`)
   for (const sk of s.skipped) console.log(`skipped: ${sk}`)
   if (s.wikiDeleted.length) console.log(`left unread, their {{Delete}} tag gives a reason (name one with --pages to read it): ${s.wikiDeleted.join(', ')}`)
   for (const b of batches) console.log(`batch ${String(b.n)}: ${String(b.files.length)} pages, wikitext ${kb(b.wikitextBytes)} (whole pages ${kb(b.fullWikitextBytes)}), work files ${kb(b.fileBytes)}, ~${String(b.tokens)} tokens`)
@@ -157,6 +174,16 @@ export function prepare(root: string, opts: PrepareOptions, c: Corpus = loadCorp
   for (const u of named.unknown) console.log(`not a quest page of the catalog: ${u}`)
   const candidates = opts.pages ? named.pages : [...c.quests.values()].filter((q) => opts.eras.includes(reviewEraOf(q))).map((q) => q.page)
   const s = sortPages(c, candidates, new Set(named.pages), reviews)
+  const again = opts.recheck ? recheckPages(c, candidates, reviews, new Set(named.pages)) : []
+  if (again.length > 0) {
+    // read again as a page with no review (a reader, the page's own revision); the stored one stays until `collect`
+    const bare = new Map([...reviews].filter(([id]) => !again.some((a) => c.idOf.get(a) === id)))
+    const more = sortPages(c, again, new Set(again), bare)
+    s.current -= again.filter((p) => !s.recheck.includes(p)).length
+    s.recheck = s.recheck.filter((p) => !again.includes(p))
+    s.read.push(...more.read)
+    s.skipped.push(...more.skipped)
+  }
   const signalCounts = countSignals(s.read)
   const ranked = [...s.read].sort((a, b) => needRank(c.rules[a.page]) - needRank(c.rules[b.page]) || (a.page < b.page ? -1 : 1))
   const read = opts.limit === undefined ? ranked : ranked.slice(0, opts.limit)
@@ -164,7 +191,7 @@ export function prepare(root: string, opts: PrepareOptions, c: Corpus = loadCorp
   const auditIds = new Set(audit.map((p) => p.pageid))
   const toRead = [...read, ...audit]
   const batches = writeReaderFiles(c, toRead, s.reuse, reviews)
-  const run: RunState = { createdAt: new Date().toISOString(), eras: opts.eras, seed: opts.seed, auditAsked: opts.audit, pages: [...toRead, ...s.reuse], stamps: s.stamp.filter((p) => !auditIds.has(p.pageid)), recheck: s.recheck, signalCounts, budget: budgetOf(batches), decided: [], judge: [], flagged: [], auditDiffs: [], compared: false }
+  const run: RunState = { createdAt: new Date().toISOString(), eras: opts.eras, seed: opts.seed, auditAsked: opts.audit, pages: [...toRead, ...s.reuse], stamps: s.stamp.filter((p) => !auditIds.has(p.pageid)), recheck: s.recheck, rechecked: again, signalCounts, budget: budgetOf(batches), decided: [], judge: [], flagged: [], auditDiffs: [], compared: false }
   writeRun(c.work, run)
   printPrepare(run, s, batches)
   return run
@@ -191,6 +218,10 @@ function judgeFile(c: Corpus, ctx: PageContext, p: RunPage, d: Extract<ReturnTyp
     wikitext: trimForReader(ctx.wikitext, true).text
   }
   if (ctx.witness) file.witness = ctx.witness
+  // the lines the wiki changed since our first copy, newest first: on a self-contradicting page the newer edit wins
+  // (owner 2026-12-14; JUDGE.md "Newer lines")
+  const newer = pageLineEdits(c.root, p.pageid)
+  if (newer !== undefined && newer.length > 0) file.newerLines = newer.map((e) => `${e.since} line ${String(e.line)}: ${e.text}`)
   return file
 }
 

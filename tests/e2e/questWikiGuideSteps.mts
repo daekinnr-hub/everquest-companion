@@ -55,8 +55,24 @@ async function checkCreditLinks(page: Page): Promise<void> {
   )
 }
 
+/** Scrolled to its end, the panel still shows its name and its buttons, and the close button is on top there. */
+async function checkHeaderStays(page: Page): Promise<void> {
+  const at = await page.evaluate(() => {
+    const panel = document.querySelector('[data-testid="quests-panel"]')
+    panel?.scrollTo(0, panel.scrollHeight)
+    const box = panel?.getBoundingClientRect()
+    const x = document.querySelector('[data-testid="quests-panel-close"]')?.getBoundingClientRect()
+    const hit = x === undefined ? null : document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)
+    return { scrolled: panel?.scrollTop ?? 0, below: Math.round((x?.top ?? -999) - (box?.top ?? 0)), onTop: hit?.closest('[data-testid="quests-panel-close"]') !== null && hit !== null }
+  })
+  check('scrolled down, the panel keeps its title and buttons at the top', at.scrolled > 100 && at.below >= 0 && at.below < 40 && at.onTop, JSON.stringify(at))
+  await shoot(page, 'panel-header-scrolled')
+  await page.evaluate(() => document.querySelector('[data-testid="quests-panel"]')?.scrollTo(0, 0))
+}
+
 /** The text, its credit line above it, and the graph still drawn beside the panel. */
 async function checkGuideShown(page: Page): Promise<void> {
+  await checkHeaderStays(page)
   const seen = await guideText(page)
   const side = await besideGraph(page)
   check('the guide has the Walkthrough heading and no raw wikitext', seen.walkthrough && !seen.raw, JSON.stringify({ w: seen.walkthrough, raw: seen.raw }))
@@ -79,6 +95,30 @@ async function checkGuideLinks(page: Page): Promise<void> {
   check('Back returns to The Fiery Avenger with its guide open again', back === FIERY && still, String(back))
 }
 
+/** The page's hints and checks reach the screen (owner, 2026-12-07: "a wall of text ... steps aren't checked off
+ *  ... links are not obvious"): the sections fold (Checklist open, Walkthrough folded on a page with a checklist),
+ *  Checklist lines tied to steps carry a check whose click rings that step in the graph with the guide still open,
+ *  and the opened Walkthrough draws its faction lines as chips. WIRING ONLY: which lines tie and what the hints
+ *  read are tests/questGuideChecklist.test.mts and tests/wikiTextHints.test.mts. */
+async function checkGuideFormat(page: Page): Promise<void> {
+  const folds = await page.evaluate(() =>
+    Object.fromEntries([...document.querySelectorAll('[data-testid="quests-panel"] [data-testid="wiki-text-section"]')].map((s) => [s.getAttribute('data-title') ?? '', s.getAttribute('data-open')]))
+  )
+  check('the guide folds by section: Checklist open, Walkthrough folded', folds.Checklist === 'true' && folds.Walkthrough === 'false', JSON.stringify(folds))
+  // since 2026-12-08 every checklist row has a ring; one the app cannot tie to a step is faint and not a button,
+  // so only the tied ones (role="button") are counted and clicked
+  const checks = page.locator(`${PANEL_TEXT} [data-testid="wiki-text-check"][role="button"]`)
+  const count = await checks.count()
+  if (!check('Checklist lines tied to the quest\'s steps carry a check', count > 0, String(count))) return
+  await checks.first().click()
+  const rung = await settle(() => page.evaluate(() => document.querySelector('[data-guide-focus="true"]') !== null), (r) => r, { timeoutMs: 5_000 })
+  const still = (await page.$(PANEL_TEXT)) !== null
+  check("a check's click rings its step in the graph; the guide stays open", rung && still, JSON.stringify({ rung, still }))
+  await page.click('[data-testid="quests-panel"] [data-testid="wiki-text-section"][data-title="Walkthrough"] [data-testid="wiki-text-section-head"]')
+  const chips = await settle(() => page.evaluate(() => document.querySelectorAll('[data-testid="quests-panel"] [data-testid="wiki-text-faction"]').length), (n) => n > 0, { timeoutMs: 5_000 })
+  check('the opened Walkthrough draws its faction lines as chips', chips > 0, String(chips))
+}
+
 export async function stepWikiGuide(page: Page): Promise<void> {
   if (!check('The Fiery Avenger opens for its wiki guide', await openQuest(page, FIERY))) return
   await settle(() => nodeCount(page), (n) => n > 0, { timeoutMs: 15_000 })
@@ -95,6 +135,7 @@ export async function stepWikiGuide(page: Page): Promise<void> {
   if (!check('the link opens the page text in the side panel', shown)) return
   await checkGuideShown(page)
   await shoot(page, 'quest-guide-open')
+  await checkGuideFormat(page)
   await checkGuideLinks(page)
   await page.keyboard.press('Escape')
   const gone = await settle(() => page.evaluate(() => document.querySelector('[data-testid="quests-panel"]') === null), (g) => g, { timeoutMs: 5_000 })

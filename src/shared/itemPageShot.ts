@@ -1,5 +1,7 @@
 // itemPageShot.ts — what a screenshot of an item's window gives its page: the fields in the page's order
 // and the price as the wiki writes it. Split out of wikiPage.ts (its size bar), which re-exports these. Pure.
+import type { TierWindow } from './itemTiers'
+
 
 /** Copper as the wiki writes a price: `2s 7c`, `1p 4g`, zero parts left out. */
 export function wikiCoin(copper: number): string {
@@ -12,6 +14,12 @@ export function wikiCoin(copper: number): string {
   }
   return parts.length > 0 ? parts.join(' ') : '0c'
 }
+
+/** The game's words for a zero Value line, and the pages' (61 cached item pages write it, 5 write `0`; 2026-12-10). */
+export const NO_VALUE = 'absolutely nothing'
+
+/** `merchant_value` as the pages write it: a price, or `absolutely nothing` for zero (Broken Arrow, 2026-12-10). */
+export const merchantValueText = (copper: number): string => (Math.round(copper) <= 0 ? NO_VALUE : wikiCoin(copper))
 
 /**
  * The statsblock's empty lines to type into, when no screenshot has been taken of the item's window
@@ -44,6 +52,8 @@ export interface ItemPageShot {
   tier?: number
   /** The upgrade rule's +0 guess for `statsblock`, offered to the player (shared/itemDelevel.ts). */
   baseStatsblock?: string
+  /** Every window kept for the item, one per tier (a new paste of a tier replaces that tier's): their base stats are worked together (shared/itemTiers.ts). */
+  tiers?: TierWindow[]
 }
 
 /** A +0 window's statsblock is the page's; never a +N number as a base one (owner, 2026-10-21, D3). */
@@ -57,7 +67,7 @@ export function shotFields(shot: ItemPageShot, merchantValue: number | undefined
   // Always written, empty when the icon is not known: a page without the line draws the template's raw
   // `[[File:item_{{{lucy_img_ID}}}.png]]` (owner, 2026-11-17; 11,754 of 11,756 item pages carry it, 23 empty).
   fields.push(['lucy_img_ID', shot.iconId === undefined ? '' : String(shot.iconId)])
-  if (value !== undefined) fields.push(['merchant_value', wikiCoin(value)])
+  if (value !== undefined) fields.push(['merchant_value', merchantValueText(value)])
   // The wiki's own marker for lore not yet transcribed (466 pages), so the page is listed with them.
   if (shot.lore) fields.push(['notes', `{{Item Lore|${shot.lore}}}`])
   else if (shot.loreTab === true) fields.push(['notes', '{{Item Lore Missing}}'])

@@ -20,12 +20,10 @@
 //   THE LANES PARTITION. Every row is in exactly one lane, the lane counts sum to the row count,
 //   and each lane holds what its name claims. This is the filter-chip contract in one test.
 //
-//   THE UNMEASURED SHAPES ARE HANDLED WITHOUT BEING NAMED. No dump in this repo or on the internet
-//   contains Dragon's Hoard rows, so there is no `Dragon Hoard` chip — the awaiting-sample law. Both
-//   shapes the hoard could take (a second item-shaped section; an unclassifiable base token in the
-//   `Location` table) are driven here with SYNTHETIC text, which is legitimate because the subject
-//   is this module's own classification and not a claim about what EQ prints. Those cases are
-//   labelled as synthetic in their test names so nobody reads them as evidence.
+//   THE DRAGON'S HOARD is `Hoard <n>` rows in the `Location` table (the owner's real exports with its
+//   window open, 2026-12-16) and has its own lane. Two shapes nobody has seen (a second item-shaped
+//   section; an unclassifiable base token) are driven here with SYNTHETIC text, labelled as synthetic
+//   in their test names so nobody reads them as evidence.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -134,7 +132,7 @@ test('the lanes partition the rows - every row in exactly one, and the counts ad
 test('the real dump’s lanes are Worn, Bags, Depot and Key rings, in chip order', () => {
   assert.deepEqual(
     lanes.map((l) => `${l.id}:${l.label}:${String(l.count)}`),
-    ['worn:Worn:28', 'bags:Bags:57', 'depot:Depot:1', 'keyring:Key rings:37']
+    ['worn:Worn:28', 'bags:Bags:57', 'depot:Tradeskill Depot:1', 'keyring:Key rings:37']
   )
 })
 
@@ -221,9 +219,7 @@ test('SYNTHETIC: a second item-shaped section becomes a lane labelled with its O
   // The location says which table it came from, since the base token alone would not.
   const hoard = out.rows.find((r) => r.lane === id)
   assert.equal(hoard?.location, "Dragon's Hoard / Dragon's Hoard1")
-  // The chip reads what the CLIENT called the table. That is the whole design: the day a real hoard
-  // dump exists, this surface names it correctly with no code change, and if the hoard turns out to
-  // deserve a lane of its own, THAT is the edit a real dump earns.
+  // The chip reads what the CLIENT called the table.
   assert.equal(laneLabel(id), "Dragon's Hoard")
 })
 
@@ -243,6 +239,38 @@ test('SYNTHETIC: an unclassifiable base token in the Location table lands in ELS
   )
   // Surfaced under the file's own spelling rather than dropped — the point of having the lane.
   assert.equal(out.rows.find((r) => r.lane === 'elsewhere')?.location, 'DragonHoard3')
+})
+
+test("Hoard rows, as the owner's exports spell them, are the Dragon's Hoard lane", () => {
+  const text = synth(
+    'Location\tName\tID\tCount\tSlots',
+    'Hoard 1\tDiamond Dust\t16884\t1\t11',
+    'Hoard 3\tGnoll Fang\t13915\t65\t11',
+    'Hoard 4\tEfreeti War Club\t20845\t1\t11',
+    'Hoard 4-Slot2\tEmpty\t0\t0\t0'
+  )
+  assert.deepEqual(carryAll(parseInventoryDump(text)).lanes, [{ id: 'hoard', label: "Dragon's Hoard", count: 3 }])
+})
+
+test('a socket row names the item it sits in; a bag row and a key ring row name none', () => {
+  const socketed = rows.filter((r) => r.socketOf !== undefined)
+  assert.equal(socketed.length, rows.filter((r) => r.name.endsWith('(Exaltation)') && r.lane !== 'keyring').length)
+  assert.ok(socketed.length > 6 && socketed.every((r) => /-Slot\d+$/.test(r.location)))
+  const text = synth(
+    'Location\tName\tID\tCount\tSlots',
+    'Head\tRubicite Helm +3\t1\t1\t10',
+    'Head-Slot2\tRubicite Helm (Ornamentation)\t2\t1\t0',
+    'Head-Slot7\tBatfang Headband (Exaltation)\t3\t1\t0',
+    'General 1\tBackpack*\t4\t1\t8',
+    'General 1-Slot1\tCrown of Rile\t5\t1\t10',
+    'General 1-Slot1-Slot8\tFishbone Earring (Exaltation)\t6\t1\t0',
+    'Bank2\tPawbuster\t7\t1\t10',
+    'Bank2-Slot2\tPawbuster (Ornamentation)\t8\t1\t0'
+  )
+  assert.deepEqual(
+    carryAll(parseInventoryDump(text)).rows.map((r) => r.socketOf ?? null),
+    [null, 'Rubicite Helm +3', 'Rubicite Helm +3', null, null, 'Crown of Rile', null, 'Pawbuster']
+  )
 })
 
 test('SYNTHETIC: a dump with nothing in it produces no rows and no chips', () => {

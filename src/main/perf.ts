@@ -33,6 +33,7 @@
 // `src/shared/perf.ts` and is pinned by `tests/perf.test.mts`. What is left here is I/O.
 
 import { app } from 'electron'
+import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { PerformanceObserver } from 'node:perf_hooks'
 import { appendSlowReads } from './dataServer/slowReads'
@@ -50,14 +51,9 @@ import {
   PERF_SAMPLE_INTERVAL_MS,
   phaseMarked,
   replayDutyOf,
-  STALL_LOG_MS,
-  stallLine,
-  stallOf,
   STARTUP_STUTTER_INTERVAL_MS,
   totalsOf,
   type BlockSample,
-  type PerfGcPause,
-  type PerfLagTick,
   type PerfSample,
   type RawProcessMetric,
   type ReplayDutyStats,
@@ -67,6 +63,16 @@ import {
   type StartupProfile,
   type StartupStutterProbe
 } from '../shared/perf'
+import {
+  pcBusyPercent,
+  pcCpuTimesOf,
+  STALL_LOG_MS,
+  stallLine,
+  stallOf,
+  type PcCpuTimes,
+  type PerfGcPause,
+  type PerfLagTick
+} from '../shared/perfStall'
 import { formatDataWeight } from '../shared/dataWeight'
 // The per-file decomposition of the `dataLoaded` phase (JOS-458). A leaf holding one committed
 // table plus this launch's own heap reading.
@@ -426,6 +432,10 @@ let lagDueAt = 0
 /** The previous tick's clock and main's CPU then, so each tick knows main's CPU over its span. */
 let lastTickAt = 0
 let lastTickCpu: NodeJS.CpuUsage | null = null
+/** The whole PC's CPU times at the previous tick, so each tick knows how busy the PC was over its
+ *  span: a low-CPU stall on a full PC is this below-normal app starved, not waiting (shared/perfStall.ts
+ *  `stallCause`). `os.cpus()` measured 0.23 ms a call on the owner's 16-core PC, two calls a second. */
+let lastTickPc: PcCpuTimes | null = null
 /** GC pauses of the last few seconds (fork #20). A pause is reported after it ends, often after the
  *  lag tick it delayed, so they are matched to the worst tick at sample time, by their clock. */
 let gcPauses: PerfGcPause[] = []
@@ -442,15 +452,25 @@ const GC_KEEP_MS = 10_000
 function startLagProbe(): void {
   lastTickAt = performance.now()
   lastTickCpu = process.cpuUsage()
+  lastTickPc = pcCpuTimesOf(cpus())
   lagDueAt = lastTickAt + PERF_LAG_PROBE_INTERVAL_MS
   lagTimer = setInterval(() => {
     const now = performance.now()
     // Main's CPU over this tick's span (fork #20): a late tick with the CPU spent was main's own
     // work; a late tick without it was main waiting. `process.cpuUsage(prev)` is the delta, in µs.
     const cpu = process.cpuUsage(lastTickCpu ?? undefined)
-    ticks.push({ driftMs: Math.max(0, now - lagDueAt), atMs: now, spanMs: now - lastTickAt, cpuMs: (cpu.user + cpu.system) / 1000 })
+    const pc = pcCpuTimesOf(cpus())
+    const pcBusyPct = pcBusyPercent(lastTickPc, pc)
+    ticks.push({
+      driftMs: Math.max(0, now - lagDueAt),
+      atMs: now,
+      spanMs: now - lastTickAt,
+      cpuMs: (cpu.user + cpu.system) / 1000,
+      ...(pcBusyPct === undefined ? {} : { pcBusyPct })
+    })
     lastTickAt = now
     lastTickCpu = process.cpuUsage()
+    lastTickPc = pc
     lagDueAt = now + PERF_LAG_PROBE_INTERVAL_MS
   }, PERF_LAG_PROBE_INTERVAL_MS)
   lagTimer.unref()
@@ -502,11 +522,6 @@ function emitSample(): void {
     appendSlowReads(app.getPath('userData'), [`${new Date().toISOString()} ${stallLine(lag, stall ?? undefined)}`])
   }
   sendToMain(IPC.onPerfSample, sample)
-}
-
-/** Is the HUD's machinery running right now? (The gating tests' seam — and the IPC's guard.) */
-export function perfSamplerRunning(): boolean {
-  return sampleTimer !== null
 }
 
 /**

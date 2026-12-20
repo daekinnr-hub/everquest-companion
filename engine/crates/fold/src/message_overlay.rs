@@ -225,12 +225,18 @@ pub struct OverlayRegister {
     pub sources: Vec<OverlaySourceCounts>,
 }
 
+#[path = "message_overlay_seeds.rs"]
+mod seeds;
+pub use seeds::SeededSources;
+
 /// The mining accumulator + verdict derivation. Dependency-free and pure over its inputs, so it
 /// runs identically in a replay-only generator script and in the live module.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct MessageOverlayMiner {
     /// sourceKey → (messageText → record). Insertion order is merge order then fold order, and
-    /// every serialization sorts, so two runs over the same inputs produce identical output.
+    /// every serialization sorts, so two runs over the same inputs produce identical output. In a
+    /// checkpoint, only the attached source's bucket (`crate::persist::sources`).
+    #[serde(with = "crate::persist::sources")]
     sources: JsMap<JsMap<MessageRecord>>,
     /// Which bucket `observe_message` writes into — the log currently being folded.
     current: String,

@@ -20,9 +20,19 @@ const listeners = new Set<() => void>()
 function readMarks(name: string): ItemMarks | undefined {
   return marks.get(name) ?? undefined
 }
+/** The three-way read: the marks; null once main answered that the DB does not know the name;
+ *  undefined while it has no answer (never asked, or asked and on its way). `readMarks` folds the
+ *  last two together, which a row that only draws marks wants and a filter does not (the Loot
+ *  tab's Era chip: an item the DB does not know is the Unknown era, not "not landed yet"). */
+function readSettled(name: string): ItemMarks | null | undefined {
+  if (!marks.has(name) || unsettled.has(name)) return undefined
+  return marks.get(name) ?? null
+}
 /** The read as a SNAPSHOT: a new identity each time a batch lands and the same one between, so a
  *  memo keyed on it rebuilds exactly when the marks change (the Overview's rows). */
 let reader: (name: string) => ItemMarks | undefined = readMarks
+/** `readSettled` as the same kind of snapshot. */
+let settledReader: (name: string) => ItemMarks | null | undefined = readSettled
 
 function subscribe(l: () => void): () => void {
   listeners.add(l)
@@ -38,6 +48,7 @@ function settle(names: readonly string[], got: Record<string, ItemMarks>): void 
   }
   version++
   reader = (name) => readMarks(name)
+  settledReader = (name) => readSettled(name)
   for (const l of listeners) l()
 }
 
@@ -101,15 +112,22 @@ function collect(names: readonly string[]): Record<string, ItemMarks> {
 export const subscribeItemMarks = subscribe
 export const itemMarksVersion = (): number => version
 export const itemMarksOf = readMarks
+export const itemMarksSettled = readSettled
 
 /** The synchronous read, re-issued when a batch lands: a memo over many names keys on it. */
 export function useItemMarksReader(): (name: string) => ItemMarks | undefined {
   return useSyncExternalStore(subscribe, () => reader)
 }
 
+/** The three-way read (`readSettled`) as a hook, re-issued when a batch lands. */
+export function useItemMarksSettledReader(): (name: string) => ItemMarks | null | undefined {
+  return useSyncExternalStore(subscribe, () => settledReader)
+}
+
 /** The marks for an item name: undefined until its batch answers, or when the DB does not know it. */
 export function useItemMarks(name: string): ItemMarks | undefined {
-  useSyncExternalStore(subscribe, () => version)
+  // The third read serves a static render (a unit test's renderToStaticMarkup of a panel with icons).
+  useSyncExternalStore(subscribe, () => version, () => version)
   useEffect(() => requestItemMarks(name), [name])
   return marks.get(name) ?? undefined
 }

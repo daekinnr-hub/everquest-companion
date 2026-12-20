@@ -22,6 +22,7 @@ import {
   respawnSourceLabel,
   type RespawnRow
 } from '@shared/respawn'
+import { RESPAWN_LATE_LABEL, respawnIsRange } from '@shared/respawnLate'
 import type { RespawnOverlaySort } from '@shared/respawnOverlayConfig'
 import { respawnRowPlan, type RespawnHereState, type RespawnTierEntry, type RespawnTierGroup } from '@shared/respawnTiers'
 import { fmtDuration } from '../features/buffs/format'
@@ -123,13 +124,14 @@ function ClockLine({
   )
 }
 
-function RungLine({ row }: { row: RespawnRow }): JSX.Element {
+function RungLine({ row, range }: { row: RespawnRow; range: boolean }): JSX.Element {
   const basis = respawnBasisLabel(row)
   const over = respawnOverridden(row)
   return (
     <div data-testid="respawn-overlay-rung" style={{ fontSize: 9, color: over ? OVERRIDDEN : 'rgba(255,255,255,0.42)', marginTop: 1 }}>
       {respawnDurationText(row, fmtDuration)} · {respawnSourceLabel(row)}
       {basis.length > 0 ? ` · ${basis}` : ''}
+      {range ? ` · ${RESPAWN_LATE_LABEL}` : ''}
     </div>
   )
 }
@@ -241,7 +243,7 @@ function ClockRow({
       )}
       {/* NOTHING RE-BASES ITSELF: the affordance below is the only path to `basis: 'sighting'`. */}
       {r.seen && <SeenLine row={row} nowMs={nowMs} interactive={interactive} onConfirm={onConfirm} />}
-      <RungLine row={row} />
+      <RungLine row={row} range={respawnIsRange(r)} />
       {places}
     </div>
   )

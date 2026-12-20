@@ -669,11 +669,11 @@
     "wikiFix": "Name the reward item in each 'Reward:' line, and name the doctrine's item in the Regent hand-in line."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
+  "reviewedAt": "2026-12-12",
   "ruled": [
     "steps: step \"Loot Encrypted Document\": kind kill against the rules' loot"
   ],
-  "rulesHash": "fbe72f0a2a26",
+  "rulesHash": "4566cca22f3d",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

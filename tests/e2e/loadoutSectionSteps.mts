@@ -24,9 +24,11 @@
  */
 import type { Page } from 'playwright-core'
 import { check, countOf, note, settle, settleStable, waitHydrated } from './appHarness.mjs'
+import { chipOn } from './chips.mjs'
 
 /** The grouping switch (JOS-239 added the testid — nothing had ever driven this branch). */
 const BY_LOADOUT = '[data-testid="boss-by-loadout"]'
+const BY_ZONE = '[data-testid="boss-by-zone"]'
 /** One section header, carrying which of the three sentences it is in `data-loadout`. */
 const HEADER = '[data-testid="boss-loadout-header"]'
 /** Spelled again rather than imported: this file must not make bosses-week export its constants. */
@@ -75,24 +77,18 @@ function loadoutView(page: Page): Promise<LoadoutView> {
 }
 
 /** Whether the by-loadout switch is on. `null` when the control is not mounted. */
-function byLoadoutOn(page: Page): Promise<boolean | null> {
-  return page.evaluate((sel) => {
-    const root = document.querySelector(sel)
-    const input = root instanceof HTMLInputElement ? root : (root?.querySelector('input') ?? null)
-    return input instanceof HTMLInputElement ? input.checked : null
-  }, BY_LOADOUT)
-}
+const byLoadoutOn = (page: Page): Promise<boolean | null> => chipOn(page, BY_LOADOUT)
 
 /** Flip the grouping and wait for the control itself to report the new state. */
 async function setByLoadout(page: Page, on: boolean): Promise<boolean> {
   if ((await byLoadoutOn(page)) === on) return true
-  await page.click(BY_LOADOUT, { timeout: 15_000 })
+  await page.click(on ? BY_LOADOUT : BY_ZONE, { timeout: 15_000 })
   return (await settle(() => byLoadoutOn(page), (v) => v === on, { timeoutMs: 8_000 })) === on
 }
 
 export async function stepLoadoutSectionsAreHonest(page: Page): Promise<void> {
   await waitHydrated(page)
-  if (!check('the by-loadout switch is on the toolbar', (await byLoadoutOn(page)) === false)) return
+  if (!check('the By class loadout view is on the toolbar', (await byLoadoutOn(page)) === false)) return
   if (!(await setByLoadout(page, true))) {
     check('the roster regroups by class loadout', false)
     return

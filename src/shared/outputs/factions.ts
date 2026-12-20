@@ -88,12 +88,17 @@ export interface FactionsSource {
  * Name column: 36 of 40 agree up to case, and these four do not. Keyed lowercased, achievement
  * spelling → this file's spelling. The same achievements dump names all four again, as their own
  * faction achievements, in THIS file's spelling — so the pairing is the server's, not a guess.
+ *
+ * A FACTION THE GAME RENAMED joins the same way, old name → new (2026-12-15 patch notes: "The Kunark faction
+ * Foreign Quarter Inhabitants has been renamed Foreign Explorers"), so a log line or a dump from before the patch
+ * and one after it are one faction. The engine's copy is `faction_log.rs FACTION_ALIASES`.
  */
 const ACHIEVEMENT_FACTION_ALIASES: ReadonlyMap<string, string> = new Map([
   ['coalition of tradesfolk', 'Coalition of Tradefolk'],
   ['freeport militia', 'The Freeport Militia'],
   ['corrupt qeynos guard', 'Corrupt Qeynos Guards'],
-  ['da bashers', 'DaBashers']
+  ['da bashers', 'DaBashers'],
+  ['foreign quarter inhabitants', 'Foreign Explorers']
 ])
 
 /**

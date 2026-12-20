@@ -7,10 +7,10 @@
 // seven key-ring rows — and every one of them was parsed, counted into `heldCounts` and then never
 // shown to the person who typed `/outputfile inventory`. This is that list, and nothing else.
 //
-// READ-ONLY, DELIBERATELY. No stars, no "add to plan", no upgrade simulation, no row click. Those
-// all exist one tab to the left, on surfaces whose whole job is deciding what you SHOULD have; this
-// one answers "what do I have and where did I put it", and a surface that answers one question
-// completely is worth more than a surface that half-answers two. A row is text.
+// READ-ONLY, DELIBERATELY. No stars, no "add to plan", no upgrade simulation, no row click: this one
+// answers "what do I have and where did I put it". What each item is FOR, the link to its page and the
+// keep and junk marks are the Inventory tab's (2026-12-16), which the line beside the title opens. Both
+// draw the one table (inventory/CarryTable.tsx) and the one kind of button row (inventory/CountChips.tsx).
 //
 // ---------------------------------------------------------------------------
 // TWO CONTROLS, ONE AXIS EACH
@@ -19,7 +19,7 @@
 // `shared/carryAll.ts` the row is in). The split is why the search key is the name alone — folding
 // the location in was measured and made `ring` match all thirty-seven `KeyRing` rows, which is not
 // what anybody typing `ring` wants. See the carryAll header for the lanes themselves, including
-// why there is no chip named after the Dragon's Hoard.
+// why an empty one has no chip.
 //
 // THE CHIP CHOICE IS PERSISTED AND THE QUERY IS NOT, and that is the standing law rather than a
 // coin toss: a view unmounts on every tab switch, so anything the user set ON PURPOSE lives in a
@@ -36,37 +36,18 @@
 // this paragraph is the original statement of): it comes back when you step to another module and
 // return, and it is gone when you next launch the app, which is exactly what the sentence above
 // asks for. The lane is unchanged, on the restart tier, under its own key.
-//
-// THE LIST IS WINDOWED AND THE BOX IS BOUNDED — `useWindowedRows` over a `tableLayout: fixed`
-// table whose every row is exactly `ROW_HEIGHT` tall (the fixed-height contract, lootRows.tsx),
-// inside its own `overflow: auto` scroller that takes the height the sheet above it leaves. A
-// hundred and twenty-three rows would not need windowing; a bank-clearing session's dump might,
-// and the pattern costs nothing.
 
 import { type JSX, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
-import {
-  Box,
-  Chip,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography
-} from '@mui/material'
+import { Link, Paper, Stack, TableCell, TextField, Typography } from '@mui/material'
 import type { CarryAll as CarryAllData, CarryRow } from '@shared/carryAll'
-import { EQ_ITEM_COLORS } from '../../lib/ItemWindow'
-import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { normalizeQuery } from '../../lib/search'
-import { useWindowedRows } from '../../lib/useWindowedRows'
 import { useRememberedSearch } from '../gear/useAreaMemory'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
-import { SortHeadCell } from '../../lib/SortHeadCell'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
+import { TABLE_WIDTH_KEYS } from '../../lib/columnResize'
 import { ClearFilters } from '../../lib/ClearFilters'
+import { CARRY_NAME_EXTRA, CarryNameCell, CarryTable, type CarryColumn } from '../inventory/CarryTable'
+import { CountChips } from '../inventory/CountChips'
 
 type CarryCol = 'name' | 'location' | 'count'
 // The rows start in the file's own order (bag by bag); a third click on a column returns to it.
@@ -76,105 +57,24 @@ const carryValue = (r: CarryRow, k: CarryCol): SortValue => r[k]
 /** Where the chip choice is remembered. Renderer-only and machine-local, like `eq.view`. */
 const LANE_KEY = 'eq.character.carryLane'
 
-/** Dense row height (px), MUI `size="small"` — the number the windowing hook is handed. */
-const ROW_HEIGHT = 37
-
-/** The fixed-height contract as CSS — see lootRows.tsx, which states why every clause is here. */
-const FIXED_ROW = {
-  height: ROW_HEIGHT,
-  maxHeight: ROW_HEIGHT,
-  '& td': {
-    py: 0,
-    maxHeight: ROW_HEIGHT,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis'
-  }
-} as const
-
-/**
- * `tableLayout: fixed` — the other half of that contract. An auto-layout table sizes its columns
- * from the widest cell it can SEE, and a windowed table only ever sees a screenful, so scrolling
- * would re-measure the columns and move the row heights under a hook that assumes they cannot.
- */
-const FIXED_TABLE = { tableLayout: 'fixed' } as const
-
-/** The spacer rows that reserve the full scroll height — see useWindowedRows. */
-function PadRow({ height }: { height: number }): JSX.Element | null {
-  if (height <= 0) return null
-  return (
-    <TableRow style={{ height }}>
-      <TableCell colSpan={3} sx={{ p: 0, border: 0 }} />
-    </TableRow>
-  )
-}
-
-/** One row: what it is, where the file says it is, and how many. */
-function CarryTableRow({ row }: { row: CarryRow }): JSX.Element {
-  return (
-    <TableRow hover data-testid="character-carry-row" data-lane={row.lane} sx={FIXED_ROW}>
-      {/* The name VERBATIM, ` +N` and all — the whole point of the column (carryAll.ts header).
-          It was a native `title` (the JOS-143 dense-row rule); the item card is the click-through
-          one now (JOS-181; owner ask, 2026-10-03), which opens below the row, takes no pointer
-          events and states the full name a clipped cell cannot. */}
-      <KnownItemTooltip name={row.name} clickThrough>
-        <TableCell sx={{ color: EQ_ITEM_COLORS.name }}>{row.name}</TableCell>
-      </KnownItemTooltip>
-      <TableCell sx={{ color: 'text.secondary', fontSize: 12 }} title={row.location}>
-        {row.location}
+/** What it is, where the file says it is, and how many. */
+const COLUMNS: readonly CarryColumn<CarryRow, CarryCol>[] = [
+  { id: 'name', label: 'Item', kind: 'name', sortable: true, max: 440, extra: CARRY_NAME_EXTRA, cell: (r) => r.name, draw: (r) => <CarryNameCell shown={r.name} item={r.name} /> },
+  {
+    id: 'location',
+    label: 'Location',
+    kind: 'text',
+    sortable: true,
+    size: 12,
+    cell: (r) => r.location,
+    draw: (r) => (
+      <TableCell sx={{ color: 'text.secondary', fontSize: 12 }} title={r.location}>
+        {r.location}
       </TableCell>
-      <TableCell align="right">{row.count}</TableCell>
-    </TableRow>
-  )
-}
-
-/**
- * The lane chips, plus the All chip that clears them.
- *
- * Every chip prints its own count, so the partition is legible before anything is clicked — and a
- * lane with no rows was never emitted, so there is no chip here that filters to nothing.
- */
-function LaneChips({
-  lanes,
-  lane,
-  total,
-  onPick
-}: {
-  lanes: CarryAllData['lanes']
-  lane: string | null
-  total: number
-  onPick: (id: string | null) => void
-}): JSX.Element {
-  return (
-    <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-      <Chip
-        label={`All ${String(total)}`}
-        size="small"
-        data-testid="character-carry-chip-all"
-        color={lane === null ? 'primary' : 'default'}
-        variant={lane === null ? 'filled' : 'outlined'}
-        onClick={() => {
-          onPick(null)
-        }}
-      />
-      {lanes.map((l) => (
-        <Chip
-          key={l.id}
-          label={`${l.label} ${String(l.count)}`}
-          size="small"
-          data-testid={`character-carry-chip-${l.id}`}
-          color={lane === l.id ? 'primary' : 'default'}
-          variant={lane === l.id ? 'filled' : 'outlined'}
-          onClick={() => {
-            // Clicking the chip you are already on clears it — the same affordance both ways, so
-            // nobody has to find the All chip to undo one click.
-            onPick(lane === l.id ? null : l.id)
-          }}
-        />
-      ))}
-    </Stack>
-  )
-}
+    )
+  },
+  { id: 'count', label: 'Count', kind: 'number', align: 'right', sortable: true, cell: (r) => String(r.count), draw: (r) => <TableCell align="right">{r.count}</TableCell> }
+]
 
 /** The remembered lane, validated against the lanes THIS dump produced (see the header). */
 function loadLane(lanes: CarryAllData['lanes']): string | null {
@@ -182,7 +82,7 @@ function loadLane(lanes: CarryAllData['lanes']): string | null {
   return stored !== null && lanes.some((l) => l.id === stored) ? stored : null
 }
 
-export default function CarryAll({ carry }: { carry: CarryAllData }): JSX.Element {
+export default function CarryAll({ carry, onOpenInventory }: { carry: CarryAllData; onOpenInventory: () => void }): JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [text, setText] = useRememberedSearch('eq.character.search', 'character')
   // The initializer runs once, on mount — which is once per character rebuild, since the whole tab
@@ -206,8 +106,6 @@ export default function CarryAll({ carry }: { carry: CarryAllData }): JSX.Elemen
     return sortByColumn(kept, sort.sort, carryValue, (r) => r.name)
   }, [carry.rows, lane, deferred, sort.sort])
 
-  const win = useWindowedRows({ count: rows.length, rowHeight: ROW_HEIGHT, scrollRef })
-
   return (
     <Paper
       variant="outlined"
@@ -229,6 +127,12 @@ export default function CarryAll({ carry }: { carry: CarryAllData }): JSX.Elemen
         <Typography variant="subtitle2" sx={{ flexShrink: 0 }}>
           Everything you carry
         </Typography>
+        <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
+          What each item is for:{' '}
+          <Link component="button" variant="caption" data-testid="character-carry-open-inventory" onClick={onOpenInventory} sx={{ verticalAlign: 'baseline' }}>
+            Inventory tab
+          </Link>
+        </Typography>
         <TextField
           size="small"
           value={text}
@@ -240,7 +144,7 @@ export default function CarryAll({ carry }: { carry: CarryAllData }): JSX.Elemen
           sx={{ width: { xs: '100%', md: 220 } }}
         />
         <ClearFilters view="character" />
-        <LaneChips lanes={carry.lanes} lane={lane} total={carry.rows.length} onPick={pickLane} />
+        <CountChips label="Where it is" chips={carry.lanes} value={lane} onPick={pickLane} testId="character-carry-chip" all={{ label: 'All', count: carry.rows.length }} />
         {/* The count is the honest answer to "is the box doing anything" — and the number the e2e
             reads, because a windowed table's mounted row count is a fact about the viewport. */}
         <Typography
@@ -252,51 +156,7 @@ export default function CarryAll({ carry }: { carry: CarryAllData }): JSX.Elemen
         </Typography>
       </Stack>
 
-      <Box
-        ref={scrollRef}
-        data-testid="character-carry-list"
-        sx={{
-          flexGrow: 1,
-          minHeight: 0,
-          overflow: 'auto',
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: 1
-        }}
-      >
-        <Table size="small" stickyHeader sx={FIXED_TABLE} data-testid="character-carry-table">
-          <TableHead>
-            <TableRow>
-              {/* No width on Item: the name takes whatever the two stated columns leave. */}
-              <SortHeadCell col="name" state={sort} testid="character-carry-sort-name">
-                Item
-              </SortHeadCell>
-              <SortHeadCell col="location" state={sort} sx={{ width: '38%' }} testid="character-carry-sort-location">
-                Location
-              </SortHeadCell>
-              <SortHeadCell col="count" state={sort} align="right" sx={{ width: 72 }} testid="character-carry-sort-count">
-                Count
-              </SortHeadCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            <PadRow height={win.topPad} />
-            {rows.slice(win.start, win.end).map((r) => (
-              <CarryTableRow key={r.line} row={r} />
-            ))}
-            <PadRow height={win.bottomPad} />
-          </TableBody>
-        </Table>
-        {rows.length === 0 && (
-          <Typography
-            variant="caption"
-            data-testid="character-carry-empty"
-            sx={{ color: 'text.disabled', display: 'block', p: 1 }}
-          >
-            Nothing here matches.
-          </Typography>
-        )}
-      </Box>
+      <CarryTable testId="character-carry" rows={rows} columns={COLUMNS} flex="name" widthsKey={TABLE_WIDTH_KEYS.carryAll} sort={sort} rowKey={(r) => r.line} lane={(r) => r.lane} scrollRef={scrollRef} />
     </Paper>
   )
 }

@@ -332,7 +332,7 @@ test('every fixture message VALIDATES against the schema and narrows through the
     'combo.define',
     'roster.define',
     'knowledge.item', 'knowledge.mob', 'knowledge.spell',
-    'knowledge.search', 'knowledge.define',
+    'knowledge.search', 'knowledge.trade', 'knowledge.define',
     'reply',
     'error',
     'reset',
@@ -342,6 +342,7 @@ test('every fixture message VALIDATES against the schema and narrows through the
     'knowledgeMiss',
     'sessionMarks.add',
     'respawn.confirmSighting',
+    'respawn.history',
     'conCard',
     'moduleChanged'
   ]) {

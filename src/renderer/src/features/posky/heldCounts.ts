@@ -10,6 +10,8 @@
 //   'depot'    — stored in the tradeskill depot (bank-type storage) → held.
 //   'sold'     — auto-vendored the instant it dropped → GONE, never held; skipping it
 //      here also keeps reconcile from ever subtracting a never-held item downstream.
+//   'collection' — filed straight into the Collections book by Auto-collect → never in the bags,
+//      skipped like 'sold' (`skippedBags`); the piece is owned In collection through shared/owned.ts.
 //   'combined' — the looted copy merged with an ALREADY-HELD copy to create the upgraded
 //      `created` item (`… to create a <item> +N`). Net-ZERO on the counting key: the
 //      counting key strips ` +N` (Task #42), so consumed base, consumed held copy, and
@@ -41,9 +43,9 @@ import type { LootEvent, TurnInEvent } from '@shared/types'
 // Relative, per the repo's node-tested-module rule (this file is imported by the golden-window
 // loot suites): a `@shared/*` VALUE import needs the renderer's bundler alias, a type-only one
 // does not.
-import { isDestroyed } from '../../../../shared/lootDisposition'
+import { isDestroyed, skippedBags } from '../../../../shared/lootDisposition'
 import { itemCountKey } from '../../lib/itemName'
-import { currencyLedger } from '../../../../shared/currencyLedger'
+import { currencyLedger, isSilentlySpentCurrency } from '../../../../shared/currencyLedger'
 
 /**
  * Fold loot history into held counts keyed by the normalized counting key.
@@ -82,7 +84,7 @@ function foldLootRow(
   e: LootEvent,
   keep: (e: LootEvent, key: string) => boolean
 ): void {
-  if (e.disposition === 'sold' || e.disposition === 'combined') return
+  if (skippedBags(e) || e.disposition === 'combined') return
   // Fold +N variants onto the base counting key (Task #42): `Sphinx Claw` and
   // `Sphinx Claw +1` are two of the same held item for quest purposes.
   const k = itemCountKey(e.item)
@@ -195,7 +197,7 @@ export function computeHeldCountsAfterPerKey(
  * The disposition rule differs from held counts on exactly two row types, deliberately:
  *   'sold'     — SKIPPED. Auto-vendored the instant it dropped, so it never affected a quest;
  *      counting it would float a quest to the top of "most recent drop" for an item the user
- *      never held.
+ *      never held. 'collection' (Auto-collect, straight into the Collections book) is skipped with it.
  *   'combined' — COUNTED, unlike in held counts. It is net-ZERO on the count (see above) but it
  *      is a real drop of a real item that is still held on this key, so its recency is true.
  *   'destroyed' — SKIPPED (JOS-401). This map answers "when did this last DROP", and a destroy is
@@ -210,7 +212,7 @@ export function computeHeldCountsAfterPerKey(
 export function computeLastLootedAt(lootHistory: readonly LootEvent[]): Record<string, number> {
   const t: Record<string, number> = {}
   for (const e of lootHistory) {
-    if (e.disposition === 'sold' || isDestroyed(e)) continue
+    if (skippedBags(e) || isDestroyed(e)) continue
     const k = itemCountKey(e.item)
     const prev = t[k]
     if (prev === undefined || e.ts > prev) t[k] = e.ts
@@ -257,8 +259,9 @@ export function computeLogOnlyCounts(
     foldLootRow(held, e, () => true)
   }
   while (j < turnIns.length) take(turnIns[j++])
-  // a currency item reads the one currency ledger (shared/currencyLedger.ts): the same in and out, plus the mote
-  // condenser's return the log never prints (2026-12-06)
+  // a currency item reads the one currency ledger (shared/currencyLedger.ts): the same in and out; a silently spent
+  // one (motes, fragments: upgrades print nothing) is not counted from the log at all (owner, 2026-12-06)
   for (const [k, r] of Object.entries(currencyLedger(lootHistory, turnIns, itemCountKey))) held[k] = r.held
-  return { held, givenTo }
+  const counted = Object.fromEntries(Object.entries(held).filter(([k]) => !isSilentlySpentCurrency(k)))
+  return { held: counted, givenTo }
 }

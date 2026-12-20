@@ -89,3 +89,13 @@ test('with no skill raised in the live log, the archived levels still show, sess
     { skill: 'Baking', value: 40, lastTs: 90, sessionUps: 0 }
   ])
 })
+
+test('best: the largest level either log stated is kept (owner 2026-12-12), and only where it adds something', () => {
+  const older: SkillsSnap = { rows: [{ skill: 'Dual Wield', value: 240, best: 252, lastTs: 100, sessionUps: 0 }, { skill: 'Kick', value: 80, lastTs: 90, sessionUps: 0, firstValue: 95 }] }
+  const newer: SkillsSnap = { rows: [{ skill: 'Dual Wield', value: 245, best: 245, lastTs: 900, sessionUps: 1, sessionFirstTs: 900, firstValue: 245, firstTs: 900 }] }
+  const merged = mergeSkills(older, newer)
+  assert.equal(merged?.rows[0].best, 252, 'the older log stated more')
+  assert.equal(merged?.rows[0].value, 245, 'the level shown stays the newest')
+  assert.equal(merged?.rows[1].best, 95, "a carried row keeps its first line's level when that was the larger")
+  assert.equal(mergeSkills(ARCHIVED, LIVE)?.rows[0].best, undefined, 'nothing to add, the row is left as it was')
+})

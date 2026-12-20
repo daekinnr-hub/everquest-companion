@@ -23,7 +23,7 @@
  * loot, task and faction lines may be quoted, never another player's chat. PURE.
  */
 import type { QuestEntry } from '../../src/shared/types'
-import type { QuestDetail, QuestItemNeed, QuestSpelling } from '../../src/shared/quests/types'
+import type { QuestDetail, QuestItemNeed, QuestLoc, QuestSpelling } from '../../src/shared/quests/types'
 import { zoneEntryFor } from '../../src/shared/zones'
 import type { QuestNames } from './questNames'
 import type { NameIndexes } from './questPack'
@@ -138,8 +138,27 @@ export function warnFault(warn: string, words: ReadonlySet<string>): string | un
   return missing.length > 0 ? `not the page's words (${missing.slice(0, 3).join(', ')})` : undefined
 }
 
-function stepCounts(s: ReaderStep, lines: readonly PageLine[], dropped: Set<string>, words: ReadonlySet<string>): ReaderStep {
+/** Why an owner step's `loc` cannot stand, or undefined: both numbers must be on the page (`p305, p2470`, `-1609, -2679`). */
+export function locFault(loc: QuestLoc, hay: string): string | undefined {
+  const stated = (n: number): boolean => new RegExp(`(?<![0-9])${String(Math.abs(n))}(?![0-9])`).test(hay)
+  return stated(loc.y) && stated(loc.x) ? undefined : 'its numbers are not on the page'
+}
+
+/** The page as a warn reads it (its words) and as a loc reads it (its searchable text). */
+interface PageText {
+  words: ReadonlySet<string>
+  hay: string
+}
+
+function stepCounts(s: ReaderStep, lines: readonly PageLine[], dropped: Set<string>, { words, hay }: PageText): ReaderStep {
   const out = { ...s }
+  // an owner step's own position (two NPCs of one name, Monk Epic's mad and sane Kaiaren): the page's numbers only
+  const loc = (s as { loc?: QuestLoc }).loc
+  const locBad = loc === undefined ? undefined : locFault(loc, hay)
+  if (loc !== undefined && locBad !== undefined) {
+    dropped.add(`loc ${String(loc.y)}, ${String(loc.x)}: ${locBad}, dropped`)
+    delete (out as { loc?: QuestLoc }).loc
+  }
   if (s.gives) out.gives = keptCounts(s.gives, lines, dropped)
   if (s.needs) out.needs = keptCounts(s.needs, lines, dropped)
   if (s.factions) out.factions = s.factions.map((x) => keptAmount(x, lines, dropped))
@@ -155,9 +174,9 @@ function stepCounts(s: ReaderStep, lines: readonly PageLine[], dropped: Set<stri
   return out
 }
 
-function withStatedCounts(f: ReadingFields, lines: readonly PageLine[], dropped: Set<string>, words: ReadonlySet<string>): ReadingFields {
+function withStatedCounts(f: ReadingFields, lines: readonly PageLine[], dropped: Set<string>, page: PageText): ReadingFields {
   const out: ReadingFields = { ...f }
-  if (f.steps) out.steps = f.steps.map((s) => stepCounts(s, lines, dropped, words))
+  if (f.steps) out.steps = f.steps.map((s) => stepCounts(s, lines, dropped, page))
   if (f.handIns) out.handIns = keptCounts(f.handIns, lines, dropped)
   return out
 }
@@ -195,7 +214,7 @@ export function validateReading(f: ReadingFields, ctx: ValidateContext): Checked
     if (!onPage(hay, name)) unmatched.add(`${kind} "${name}": not on the page`)
     else if (!ctx.resolves[kind](name)) unresolved.add(`${kind} "${name}": not in our data`)
   }
-  const fields = withStatedCounts(f, pageLines(ctx.wikitext, extra), unresolved, pageWords(ctx.wikitext, extra))
+  const fields = withStatedCounts(f, pageLines(ctx.wikitext, extra), unresolved, { words: pageWords(ctx.wikitext, extra), hay })
   if (f.spellings) {
     const kept = keptSpellings(f.spellings, { hay, records: ctx.records ?? ctx.resolves, unmatched, dropped: unresolved })
     if (kept.length > 0) fields.spellings = kept

@@ -42,7 +42,7 @@ import { requestItemMarks, useItemMarksReader } from '../../lib/itemMarks'
 import { useMetVersion } from '../../lib/useMetInLog'
 import { useFollowingClasses, useGearIndex } from '../gear/gearData'
 import { useRememberedSearch } from '../gear/useAreaMemory'
-import { currentEraLabel, eraHides, indexDonors, useDonors, useEraOnly } from '../planner/plannerData'
+import { eraHides, indexDonors, useDonors, useEraOnly } from '../planner/plannerData'
 import { groupNeeds, type FarmNeed } from '../planner/plannerFarm'
 import { usePlannerProgress } from '../planner/plannerProgress'
 import WishAdd from './WishAdd'
@@ -51,7 +51,8 @@ import { collectWishNeeds, indexGear, wishFulfilled, type WishIndices } from './
 import { plannedWishes } from './wishSeed'
 import { wishFromHit } from './wishSearch'
 import { useWishlist } from './useWishlist'
-import { EraWarning } from '../../components/EraWarning'
+import { useEraView } from '../../lib/useEraFilter'
+import type { EraView } from '@shared/eraView'
 import { ClearFilters } from '../../lib/ClearFilters'
 
 /** The empty state. It names what the tab is FOR, not what it is missing. */
@@ -127,7 +128,7 @@ interface FoldInputs {
   list: WishList
   index: WishIndices
   progressOf: ProgressOf
-  eraOnly: boolean
+  era: EraView
   /** the search box over the WISHES — matched against what the row says, not the corpus's haystack */
   text: string
   /** the item data's marks by name: a wish that cannot be worn is in neither index */
@@ -145,7 +146,7 @@ interface FoldInputs {
  * the WANTED half meets the era filter — a fulfilled Velious wish is not a route entry the filter
  * has any business hiding, it is a thing you already have.
  */
-function foldWishes({ list, index, progressOf, eraOnly, text, marksOf }: FoldInputs): WishView {
+function foldWishes({ list, index, progressOf, era, text, marksOf }: FoldInputs): WishView {
   const needle = text.trim().toLowerCase()
   const cleared = new Set(list.clearedDone)
   const byKey = new Map(list.entries.map((e) => [e.itemKey, e]))
@@ -164,9 +165,9 @@ function foldWishes({ list, index, progressOf, eraOnly, text, marksOf }: FoldInp
     if (entry !== undefined && wishFulfilled(entry, need.progress)) done.push(need)
     else wanted.push(need)
   }
-  const kept = wanted.filter((n) => !eraHides(n.subject, eraOnly))
+  const kept = wanted.filter((n) => !eraHides(n.subject, era))
   return {
-    groups: groupNeeds(kept, { eraOnly }),
+    groups: groupNeeds(kept, { eraOnly: era }),
     done,
     hidden: wanted.length - kept.length,
     outstanding: wanted.length
@@ -197,6 +198,7 @@ export default function WishlistView({ onOpenLoot, onOpenMob, onOpenMapZone }: W
   // the rule, and a wish-list search is the clearest case for it: the list is one you WROTE, so
   // "where is that helm on here" is a question you finish, not a lens you keep.
   const [eraOnly, setEraOnly] = useEraOnly()
+  const era = useEraView('wishlist', !eraOnly)
   const [text, setText] = useRememberedSearch('eq.wishlist.search', 'wishlist')
 
   const index: WishIndices = useMemo(
@@ -227,8 +229,8 @@ export default function WishlistView({ onOpenLoot, onOpenMob, onOpenMapZone }: W
   }, [entries])
   const view = useMemo(() => {
     void met
-    return foldWishes({ list, index, progressOf: progress.of, eraOnly, text, marksOf })
-  }, [list, index, progress, eraOnly, text, met, marksOf])
+    return foldWishes({ list, index, progressOf: progress.of, era, text, marksOf })
+  }, [list, index, progress, era, text, met, marksOf])
   const wished = useMemo(() => new Set(entries.map((e) => e.itemKey)), [entries])
   const nothing = view.groups.length === 0 && view.done.length === 0
 
@@ -289,8 +291,7 @@ export default function WishlistView({ onOpenLoot, onOpenMob, onOpenMapZone }: W
             list read as "you want nothing" (the JOS-67 lesson, in its smallest form). */}
         {!nothing && view.groups.length === 0 && view.outstanding > 0 && (
           <Typography variant="body2" data-testid="wishlist-all-out-of-era" sx={{ color: 'text.secondary', p: 2 }}>
-            Every wish still to find is out of {currentEraLabel()}.
-            <EraWarning />
+            Every wish still to find is outside the expansions picked under Era.
           </Typography>
         )}
       </Box>

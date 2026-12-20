@@ -77,6 +77,9 @@ own 5 Greater for +5 to +6 is 30 against the 32 the tier costs.
 
 ## The algorithm
 
+Since 2026-12-16 a +10 piece is a row too, for the Void Fragment of the Beyond (+10 to +11): ranked by gain alone, above the
+rest while a Fragment and one more void mote are on hand (`planner/voidMotes.ts` header; BRANCH_NOTES, "Mote calculator").
+
 For each worn item below +10:
 
 1. **Gain**: what the next tier adds for the chosen focus or stat (unchanged).

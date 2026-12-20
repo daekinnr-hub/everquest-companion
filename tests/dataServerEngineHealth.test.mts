@@ -259,6 +259,15 @@ test('THE REFUSALS AND THE MISMATCH ARE UNTOUCHED', async () => {
     assert.equal((err as EngineHealthError).reason, 'protocolMismatch')
     return true
   })
+  // A REAL engine on another protocol refuses the hello (`ok: false`) and names its own version
+  // (engined conn.rs): that is the build, not the token, as the client already reads it.
+  const older = wire((_frame, wr) => {
+    wr.send(EPOCH_PROGRESS, { ...HELLO, ok: false, protocolVersion: PROTOCOL - 1 })
+  })
+  await assert.rejects(probe(older).result, (err: unknown) => {
+    assert.equal((err as EngineHealthError).reason, 'protocolMismatch')
+    return true
+  })
 })
 
 test('SKIPPING DOES NOT RESET THE CLOCK — a chatty engine that never answers still times out', async () => {

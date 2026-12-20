@@ -24,6 +24,18 @@ import type { CSSProperties, JSX, KeyboardEvent } from 'react'
 export const HALO =
   '-1px 0 0 rgba(0,0,0,0.85), 1px 0 0 rgba(0,0,0,0.85), 0 -1px 0 rgba(0,0,0,0.85), 0 1px 0 rgba(0,0,0,0.85)'
 
+/** Every mark's thin dark edge. */
+const EDGE = '0 0 0 1px rgba(0,0,0,0.85)'
+/** The teardrop's size in CSS pixels; no mark scales with zoom, as label text does not. */
+export const PIN_PX = 9
+/** The diamond's, under the teardrop's, so a shared spawn point shows both. */
+export const DIAMOND_PX = 8
+
+/** THE SYMBOLS, drawn by their layer and by the icon legend (ZoneMapLegend.tsx): a mob's teardrop, a timer's diamond, the track list's ring. */
+export const teardropStyle = (color: string): CSSProperties => ({ width: PIN_PX, height: PIN_PX, borderRadius: '50% 50% 50% 0', transform: 'rotate(-45deg)', background: color, boxShadow: EDGE })
+export const diamondStyle = (color: string): CSSProperties => ({ width: DIAMOND_PX, height: DIAMOND_PX, transform: 'rotate(45deg)', background: color, boxShadow: EDGE })
+export const ringStyle = (color: string, px: number): CSSProperties => ({ width: px, height: px, borderRadius: '50%', border: `2px solid ${color}`, boxShadow: '0 0 0 1px rgba(0,0,0,0.6)' })
+
 /** The two keys a `role="button"` activates on. Pure, so the rule has its own node test. */
 export function isActivationKey(key: string): boolean {
   return key === 'Enter' || key === ' '
@@ -93,8 +105,8 @@ export function PinHoverCard({
             ev.currentTarget.style.display = 'none'
           }}
           style={{
-            width: 44,
-            height: 44,
+            width: 72,
+            height: 72,
             objectFit: 'cover',
             borderRadius: 4,
             boxShadow: '0 0 0 1px rgba(0,0,0,0.85)'

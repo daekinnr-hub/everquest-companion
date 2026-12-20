@@ -12,7 +12,7 @@
 //! what keeps a replay a pure function of its bytes.
 
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
@@ -28,12 +28,17 @@ use eqlog::tail::{FileTail, TailCore, TailStart, LIVE};
 use eqlog::{spelldb, Clock};
 
 use crate::views::{self, Meter};
-use crate::world::{FoldMark, World};
+use crate::world::World;
 use crate::{clock, spawn::DIAGNOSTIC_PREFIX};
 
 mod kept;
+mod landing;
 mod nap;
+mod resume;
+mod stitch;
 mod turns;
+mod verify;
+use landing::{live_mark, mark, pct_of, Cadence};
 use nap::{nap, Quiet};
 use turns::{AskName, Asked, Turn};
 pub use turns::{Noted, Phase, Turns};
@@ -278,6 +283,13 @@ pub trait EventSink {
         Vec::new()
     }
 
+    /// Every remembered (zone, mob) of these keys as the row a plain watch would give it, the watch
+    /// list untouched (`RespawnModule::history_rows`). A sink with no respawn module answers with no
+    /// rows, `mob_levels`'s choice for `mob_levels`'s reason.
+    fn respawn_history(&self, _keys: &[String]) -> Vec<fold::modules::respawn::RespawnRow> {
+        Vec::new()
+    }
+
     /// A monotonic signal that moves whenever `source` could have changed.
     ///
     /// The view layer's whole cost model rests on this: a subscription is re-cut only when its
@@ -287,6 +299,18 @@ pub trait EventSink {
     /// window stand.
     fn source_revision(&self, _source: &'static views::SourceDef) -> Option<u64> {
         None
+    }
+
+    /// The whole fold state as a checkpoint body (`ingest/resume.rs`), or `None` for a sink that
+    /// keeps none (no fold, or no `stateDir`). Asked once, at the landing, before the first beat.
+    fn checkpoint(&self) -> Option<io::Result<Vec<u8>>> {
+        None
+    }
+
+    /// Put back a body [`EventSink::checkpoint`] wrote, into a sink built exactly as a full read
+    /// builds it. On an error the sink may be half-restored and is thrown away.
+    fn restore(&mut self, _body: &[u8]) -> Result<(), String> {
+        Err("this sink keeps no fold state".to_owned())
     }
 }
 
@@ -497,6 +521,8 @@ pub enum Ask {
     Loot(LootAsk),
     /// How old some creatures are, as the resist fold knows it — see [`MobLevelAsk`].
     MobLevels(MobLevelAsk),
+    /// Some mobs' learned respawn rows, the watch list untouched — see [`RespawnHistoryAsk`].
+    RespawnHistory(RespawnHistoryAsk),
     /// No question: the world handed the fold a write or a new subscription and is ending the tail's
     /// nap so it is taken now rather than when a long idle nap runs out (`ingest/nap.rs`).
     Wake,
@@ -517,6 +543,19 @@ pub struct MobLevelAsk {
     /// can state nothing about. A short list is the honest answer rather than a padded one — see
     /// the schema's `ResistLevelsResult`.
     pub answer: std::sync::mpsc::Sender<Vec<(String, fold::modules::resist::world::MobLevelFact)>>,
+}
+
+/// One `respawn.history` question (app review 2026-12-13, architecture-4).
+///
+/// Same door as [`MobLevelAsk`], for the same reason: the gaps are session state inside the respawn
+/// fold on the ingest thread. A read, so the watch list the player pushed is never swapped to get
+/// at them.
+pub struct RespawnHistoryAsk {
+    /// The canonical mob keys to answer for, already bounded by the op table.
+    pub keys: Vec<String>,
+    /// Where the answer goes: one row per remembered (zone, mob) of those keys, none for a key the
+    /// fold never saw die.
+    pub answer: std::sync::mpsc::Sender<Vec<fold::modules::respawn::RespawnRow>>,
 }
 
 /// One request for the combat engine's snapshot.
@@ -596,6 +635,8 @@ pub struct EnginePerf {
     /// How long the thread was busy at a stretch on the live tail (`ingest/turns.rs`); `None`
     /// until the tail has timed one.
     pub turns: Option<Turns>,
+    /// The dev verifier's word on a resumed read (`ingest/verify.rs`): `None` until it has one.
+    pub resume_check: Option<String>,
 }
 
 /// What starting one generation cost, measured rather than modelled.
@@ -611,6 +652,14 @@ pub struct IngestCost {
     pub scan_ms: Option<u64>,
     /// Bytes the scan read, up to the mark it landed on.
     pub scan_bytes: Option<u64>,
+    /// The byte the read resumed from (a fold checkpoint), `None` for a read from byte 0.
+    pub resumed_at: Option<u64>,
+    /// How long the checkpoint's restore took.
+    pub restore_ms: Option<u64>,
+    /// Why the read was whole, when a checkpoint was looked for and not used.
+    pub full_read: Option<&'static str>,
+    /// How long the landing's checkpoint took to serialize, on this thread, before going live.
+    pub checkpoint_ms: Option<u64>,
 }
 
 /// What a sink volunteers about itself.
@@ -693,6 +742,10 @@ pub struct SinkInputs<'a> {
     /// for every caller but the app, and it means no persistence at all — no read, no write, and
     /// the file-free fold the equivalence oracle records. See [`crate::state`].
     pub state_dir: Option<&'a Path>,
+    /// The key the fold's resist and message-overlay buckets are filed under, when the attach
+    /// named one (`characterKey`: one character folded from several logs files one bucket, under
+    /// its primary name). `None` is the log's own `<name>_<server>`, as always.
+    pub key: Option<&'a str>,
 }
 
 /// Builds the sink one attach folds into. The construction seam — see [`EventSink`].
@@ -723,6 +776,11 @@ pub struct Attach {
     pub state_dir: Option<PathBuf>,
     /// What the host says about its own clock. Empty means the engine resolves alone.
     pub clock: eqlog::ZoneHint,
+    /// The character's other logs (`priorLogs`: one character, several names), folded with `log`
+    /// as one history merged by stamp (`ingest/stitch.rs`). Empty is one log, as always.
+    pub prior: Vec<PathBuf>,
+    /// The bucket key the attach named (`characterKey`), or `None` for the log's own.
+    pub key: Option<String>,
 }
 
 /// The starter a real engine uses: one ingest thread per attach, folding into `sinks`.
@@ -833,12 +891,13 @@ pub fn start(world: &World, generation: u64, attach: Attach, sinks: SinkFactory)
                 run(&owner, generation, &attach, &sinks)
             }));
             match ending {
-                Ok(Ok(Ended::Preempted)) => {}
+                Ok(Ok(Ended::Preempted)) => resume::after_preempted(&attach, generation),
                 Ok(Err(e)) => {
                     eprintln!(
                         "{DIAGNOSTIC_PREFIX} the ingest of {} ended: {e}",
                         log.display()
                     );
+                    resume::after_failure(&attach);
                     owner.report_idle(generation);
                 }
                 Err(_) => {
@@ -847,6 +906,7 @@ pub fn start(world: &World, generation: u64, attach: Attach, sinks: SinkFactory)
                          epoch is untouched",
                         log.display()
                     );
+                    resume::after_failure(&attach);
                     owner.report_idle(generation);
                 }
             }
@@ -904,24 +964,17 @@ fn run(world: &World, generation: u64, attach: &Attach, sinks: &SinkFactory) -> 
     // parser's own clock rather than a second one built from the same zone, so a fold resolving a
     // local-time anchor cannot drift from the timestamps it will compare against. `attached_at_ms`
     // is read once, now, because now is when this world was constructed.
-    let mut sink = sinks(&SinkInputs {
-        log,
-        character: character.as_deref(),
-        db: Some(&db),
-        clock: parser.clock(),
-        attached_at_ms: wall_clock_ms(),
-        state_dir: attach.state_dir.as_deref(),
-    });
+    let world_at = (world, generation);
+    let at = resume::Attaching::new(attach, character.as_deref(), &db, resolved.zone, world_at);
+    let fresh = || build_sink(sinks, &at, parser.clock());
+    let mut sink = fresh();
 
-    // App knowledge, applied before the first byte. A `*.define` pushed before this attach — an
+    // App knowledge, applied before the first byte (`fresh`, above). A `*.define` pushed before this attach — an
     // ordinary launch, since the app pushes all five on connect and attaches afterwards — is held
     // by the world and applied here, at construction. Alert defs, buff trust, respawn watches,
     // combo corrections and roster edits all change what a fold produces, so taking them after the
     // historical scan would fold the log twice into two different answers. It is the same instant
     // `pipeline.ts` passes them to `createModules`.
-    for (family, payload) in world.held_defines() {
-        sink.define(&family, &payload);
-    }
 
     let mut file = File::open(log)?;
     let size = file.metadata()?.len();
@@ -930,34 +983,54 @@ fn run(world: &World, generation: u64, attach: &Attach, sinks: &SinkFactory) -> 
         return Ok(Ended::Preempted);
     }
 
-    // The snapshot door opens before the first byte is folded, so `module.snapshot` can be asked
-    // during the scan and answered with a real prefix state. Installed through a `report_*` method
-    // like every other statement an ingest makes, so a turn that has already lost installs nothing.
-    let (asks, answers) = channel::<Ask>();
-    if !world.serve_asks(generation, asks) {
+    // The two doors, the snapshot door and the define door, open before the first byte (`open_doors`).
+    let Some((answers, writes)) = open_doors(world, generation) else {
         return Ok(Ended::Preempted);
-    }
-
-    // …and so does the define door, at the same instant: a preference the user changes while a
-    // 200 MB log is folding must reach the fold that is folding it, not the next one. A second
-    // channel rather than a second arm on the first, because the two carry opposite directions and
-    // share nothing but the boundary they are serviced at.
-    let (write_to, writes) = channel::<Write>();
-    if !world.serve_writes(generation, write_to) {
-        return Ok(Ended::Preempted);
-    }
+    };
 
     // The scan: the whole file, at full speed. The line splitting is `eqlog::tail::TailCore`'s
     // rather than `scan_bytes`'s, and the two are the same law — a tail's line sequence equals the
     // scan's over any chunking at all. The chunked one buys three things the whole-file one cannot:
     // a 200 MB log is never a 200 MB allocation, the read cursor is a live measurement to report
     // progress from, and every read boundary is a place to ask who owns the world.
-    let mut core = TailCore::at(0);
+    //
+    // THE FOLD CHECKPOINT (`ingest/resume.rs`): a valid one is restored here and the read goes on
+    // from the byte it covers, with the seq going on from its event count; else the whole log.
+    let scanning = Instant::now();
+    let mut resume = resume::Resume::new(&at);
+    let from = resume.open(&mut sink, &mut file, &fresh, &mut serving.cost)?;
+    let mut core = TailCore::at(from.offset);
     let mut ev = Ev::new();
-    let mut seq: i64 = 0;
+    let mut seq: i64 = from.seq;
     let mut buf = vec![0u8; SCAN_READ_BYTES];
     let mut cadence = Cadence::new();
-    let scanning = Instant::now();
+    // ONE CHARACTER, SEVERAL LOGS (aliases): the other names' logs and this one are folded as one
+    // history merged by stamp (`ingest/stitch.rs`), and the loop below reads on from where that left
+    // this log. A single-log attach is the loop alone, unchanged; a resumed one reads on from its
+    // checkpoint, every prior log already in it.
+    if !attach.prior.is_empty() && !from.resumed {
+        let Some(live) = stitch::scan(stitch::Scan {
+            world,
+            generation,
+            log,
+            prior: &attach.prior,
+            live: &parser,
+            db: &db,
+            sink: &mut *sink,
+            ev: &mut ev,
+            seq: &mut seq,
+            cadence: &mut cadence,
+            answers: &answers,
+            writes: &writes,
+            serving: &mut serving,
+        })?
+        else {
+            return Ok(Ended::Preempted);
+        };
+        file.seek(SeekFrom::Start(live.0.read_offset()))?;
+        core = live.0;
+        resume.folded(live.1);
+    }
     loop {
         let got = file.read(&mut buf)?;
         if got == 0 {
@@ -986,62 +1059,28 @@ fn run(world: &World, generation: u64, attach: &Attach, sinks: &SinkFactory) -> 
             return Ok(Ended::Preempted);
         }
         answer_asks(&answers, None, &*sink, &mut serving);
-        // A define mid-scan is taken mid-scan and the fold does not restart for it. That is the
-        // honest reading of a full-set replace: it is a fact about the world from here on, and the
-        // events already folded were folded under what the user had said at the time.
+        // A define mid-scan is answered here and applied at the landing (`answer_writes`): the
+        // history is folded under the set held at the attach, so the fold does not depend on the
+        // instant a push arrived, and a checkpoint of it is what a full read reaches.
         answer_writes(&writes, &mut *sink, &mut serving);
     }
 
-    // The final measurement is not optional and does not ask the cadence. It is the one frame that
-    // states the whole fold — `pct` at its ceiling and the exact event count — and a client whose
-    // loading bar depends on it must never lose it to a fold that finished inside one interval.
-    let landed = mark(&core, size, seq, &*sink);
-    let landed_at = Instant::now();
-    // The scan's own bill, closed at the instant it landed. `read_offset` rather than the file's
-    // size at open: the file may have grown under the scan, and this measurement is about the bytes
-    // this fold actually read.
-    serving.cost.scan_ms = Some(u64::try_from(scanning.elapsed().as_millis()).unwrap_or(u64::MAX));
-    serving.cost.scan_bytes = Some(core.read_offset());
-    if !world.report_progress(generation, landed) {
-        return Ok(Ended::Preempted);
-    }
-
-    // The fold lands. The handoff is `ScanResult.endOffset` → `TailStart::At`: the tail picks up at
-    // the end of the last complete line the scan folded, so bytes appended during the scan are read
-    // rather than skipped and none are read twice. The landing is a reset per open subscription,
-    // carrying rows; `landed_at` is the instant the scan finished, so the first frame of a
-    // generation reports the honest fold-to-frame cost.
-    //
-    // One tick before the cadence, ordered BEFORE `report_fold_landed` on purpose. That call
-    // publishes `status: "live"`, which is the edge every client waits on, so ticking afterwards
-    // would leave a window in which the engine served a world the app had already swept. It is also
-    // exactly what `session.ts startHeartbeat` does: one `registry.tick(Date.now())` before the
-    // interval is armed and before anything publishes.
-    let mut ticking = Ticking::new();
-    ticking.beat(&mut *sink);
-    if !world.report_fold_landed(
+    // The landing (`ingest/landing.rs`): the whole fold's frame, the checkpoint, the go-live beat.
+    let scanned = landing::Scanned {
+        world,
         generation,
-        landed,
-        &SinkRows(&*sink),
-        Some(landed_at),
-        &mut serving.meter,
-    ) {
+        log,
+        core: &core,
+        size,
+        seq,
+        file: &file,
+        scanning,
+    };
+    let Some((landed, mut ticking)) =
+        landing::land(&scanned, &mut *sink, &mut serving, &mut resume)
+    else {
         return Ok(Ended::Preempted);
-    }
-    // Read back through the one door: this diagnostic states the world's copy of the coordinate
-    // rather than the ingest's local one, so a mark the world failed to record cannot print as if
-    // it had.
-    let recorded = world.mark();
-    eprintln!(
-        "{DIAGNOSTIC_PREFIX} fold landed: {} events, mark {} of {}, now live",
-        recorded.events,
-        recorded.checkpoint,
-        recorded.log.as_deref().unwrap_or(log).display()
-    );
-    // …and beside it, what serving every open window off that fold cost. Forced rather than left to
-    // the meter's cadence: a session quiet enough never to reach the cadence would otherwise never
-    // report the one pass it did make.
-    serving.say(true);
+    };
     let mut tail = FileTail::open(log, TailStart::At(landed.checkpoint));
 
     // The tail: live, until something newer takes the world. `announced` is what has been
@@ -1103,22 +1142,7 @@ fn run(world: &World, generation: u64, attach: &Attach, sinks: &SinkFactory) -> 
         // an idle poll, which is what keeps an idle session silent. `pct` is the mark over the
         // bytes read, which is 100 exactly when the game is not mid-line.
         if seq != announced && cadence.due() {
-            let live_total = tail.read_offset();
-            let skew_ms = clock::skew_of(sink.report().last_ts, &resolved, &mut skew_said);
-            let advanced = FoldMark {
-                checkpoint: tail.checkpoint_offset(),
-                events: seq,
-                pct: pct_of(tail.checkpoint_offset(), live_total),
-                // The live denominator is the tail's own read offset: the file has no fixed size
-                // once EverQuest is appending to it.
-                total: live_total,
-                last_ts: sink.report().last_ts,
-                skew_ms,
-                // The tail says so, with the same constant it stamps on every event it folds. The
-                // frame is otherwise indistinguishable from the last frame of a scan — `pct` at its
-                // ceiling, the count moving — so a client cannot tell them apart without it.
-                live: LIVE,
-            };
+            let advanced = live_mark(&tail, seq, &*sink, &resolved, &mut skew_said);
             announced = seq;
             if !world.report_progress(generation, advanced) {
                 return Ok(Ended::Preempted);
@@ -1170,42 +1194,6 @@ fn run(world: &World, generation: u64, attach: &Attach, sinks: &SinkFactory) -> 
     }
 }
 
-/// The live world's own clock — one cadence and one wall-clock read.
-///
-/// One per attach, constructed at the landing rather than at the top of the ingest: a heartbeat
-/// belongs to a live world, and that is where the value is created rather than a policy in a flag.
-///
-/// The interval is the app's `setInterval(…, 1000)`; the tail polls every 400 ms on a quiet log and
-/// every `nap::BUSY_POLL` while lines flow, so a beat lands on every third to twenty-fifth turn of
-/// the loop. It is a ceiling and not a promise: a turn that ran late
-/// beats once, not twice, because "age the model to now" is idempotent in `now`.
-struct Ticking {
-    cadence: Cadence,
-}
-
-impl Ticking {
-    /// Armed from now, not owed: [`Ticking::beat`] is called once at go-live, so the cadence's job
-    /// is the interval after that one.
-    fn new() -> Self {
-        Self {
-            cadence: Cadence::from_now(TICK_EVERY),
-        }
-    }
-
-    /// Beat if the cadence allows.
-    fn due(&mut self, sink: &mut dyn EventSink) {
-        if self.cadence.due() {
-            self.beat(sink);
-        }
-    }
-
-    /// Beat now, whatever the cadence says — the go-live sweep. Reads the wall clock once and hands
-    /// it in; nothing here interprets it, which is the whole of this seam's contract with the fold.
-    fn beat(&mut self, sink: &mut dyn EventSink) {
-        sink.tick(wall_clock_ms());
-    }
-}
-
 /// What the live tail owes the view layer: a cadence, the counters, and the fold instant the next
 /// frame will be measured against.
 ///
@@ -1246,6 +1234,16 @@ struct Serving {
     /// The asks and writes answered in the stretch being timed: emptied by [`Serving::begin_turn`],
     /// so a scan's asks never land on the first live stretch.
     asked: Asked,
+    /// Has a write that moved the fold (a mark it took, a confirmation that re-based a clock)
+    /// reached it during the read? Read at the landing: such a read is not checkpointed
+    /// (`ingest/resume.rs`).
+    wrote: bool,
+    /// The historical read is running: a define that arrives now is held by the world and applied
+    /// at the landing, after the checkpoint (`Resume::catch_up`), never in the middle of the
+    /// history. Cleared at the landing.
+    reading: bool,
+    /// The dev verifier's word, filled in from its thread (`ingest/verify.rs`).
+    resume_check: verify::Verdict,
 }
 
 /// The id the combat engine's cursor is announced under, beside the module cursors.
@@ -1268,6 +1266,9 @@ impl Serving {
             kept: kept::Kept::default(),
             turns: Turns::default(),
             asked: Asked::default(),
+            wrote: false,
+            reading: true,
+            resume_check: verify::Verdict::default(),
         }
     }
 
@@ -1309,6 +1310,7 @@ impl Serving {
             serve: self.meter.peek(),
             timeline: self.timeline.peek(),
             turns: (self.turns.timed > 0).then(|| self.turns.clone()),
+            resume_check: self.resume_check.read(),
         }
     }
 
@@ -1396,6 +1398,10 @@ fn answer_asks(
                 let _dropped = ask.answer.send(sink.mob_levels(&ask.names));
                 AskName::Op("resist.levels")
             }
+            Ask::RespawnHistory(ask) => {
+                let _dropped = ask.answer.send(sink.respawn_history(&ask.keys));
+                AskName::Op("respawn.history")
+            }
             Ask::Wake => continue,
         };
         serving.asked.took(began, name);
@@ -1415,6 +1421,16 @@ fn answer_writes(writes: &Receiver<Write>, sink: &mut dyn EventSink, serving: &m
         // Whatever this write moves, no kept answer is trusted past it (`ingest/kept.rs`).
         serving.kept.forget();
         let name = match write {
+            // DURING THE READ A DEFINE WAITS FOR THE LANDING (2026-12-15). The history is folded
+            // under the set held at the attach, whatever instant a push arrives at, so a full read
+            // and a resumed one are the same fold of the same inputs: the app pushes `buffTrust`
+            // again when the client spell table lands, seconds into the read, and taking it
+            // mid-history made every launch's fold depend on that timing and blocked every
+            // checkpoint. The world already holds the push; the landing applies what moved.
+            Write::Define(ask) if serving.reading => {
+                let _dropped = ask.answer.send(true);
+                AskName::Of("define (at the landing)", ask.family)
+            }
             Write::Define(ask) => {
                 let took = sink.define(&ask.family, &ask.payload);
                 let _dropped = ask.answer.send(took);
@@ -1425,6 +1441,7 @@ fn answer_writes(writes: &Receiver<Write>, sink: &mut dyn EventSink, serving: &m
             // world's status gate reads and the one that actually owns the model.
             Write::Mark(ask) => {
                 let took = sink.session_mark(ask.at);
+                serving.wrote |= took;
                 let _dropped = ask.answer.send(took);
                 AskName::Op("session.mark")
             }
@@ -1433,6 +1450,7 @@ fn answer_writes(writes: &Receiver<Write>, sink: &mut dyn EventSink, serving: &m
             // not a question that could bear on it.
             Write::Confirm(ask) => {
                 let moved = sink.confirm_sighting(&ask.row_id);
+                serving.wrote |= moved;
                 let _dropped = ask.answer.send(moved);
                 AskName::Op("respawn.confirmSighting")
             }
@@ -1458,84 +1476,45 @@ pub fn wall_clock_ms() -> i64 {
         .unwrap_or_default()
 }
 
-/// Build the measurement one progress frame carries, from the scan's own coordinates.
-fn mark(core: &TailCore, size: u64, events: i64, sink: &dyn EventSink) -> FoldMark {
-    // The file may have grown under the scan, so the denominator is the larger of what it was and
-    // what has actually been read. `pct` then never exceeds 100 and never claims an unseen byte.
-    let total = size.max(core.read_offset());
-    FoldMark {
-        checkpoint: core.checkpoint_offset(),
-        events,
-        pct: pct_of(core.checkpoint_offset(), total),
-        // The denominator rides along: computed here anyway, and it buys the loading bar its human
-        // units, which `pct` alone cannot reconstruct.
-        total,
-        last_ts: sink.report().last_ts,
-        // A historical line's age is not a clock reading — see the tail's own measurement.
-        skew_ms: None,
-        // The scan's own stamp. This helper is the scan's and only the scan's — the tail builds its
-        // `FoldMark` inline because its denominator is its own read offset — so the constant is
-        // honest here rather than a parameter every caller has to be trusted to pass correctly.
-        live: false,
+/// Build this attach's sink (`run`'s argument for when and with what is above its call).
+fn build_sink(sinks: &SinkFactory, at: &resume::Attaching<'_>, clock: &Clock) -> Box<dyn EventSink> {
+    let attach = at.attach;
+    let mut sink = sinks(&SinkInputs {
+        log: attach.log.as_path(),
+        character: at.character,
+        db: Some(at.db),
+        clock,
+        attached_at_ms: at.attached_at_ms,
+        state_dir: attach.state_dir.as_deref(),
+        key: attach.key.as_deref(),
+    });
+    // App knowledge, before the first byte: the held defines (`run`, above its call).
+    for (family, payload) in &at.defines {
+        sink.define(family, payload);
     }
+    sink
 }
 
-/// `offset / total * 100`, as a float, clamped to [0, 100] and answering 0 for a log with no bytes
-/// in it rather than a NaN.
-fn pct_of(offset: u64, total: u64) -> f64 {
-    if total == 0 {
-        return 0.0;
-    }
-    #[allow(clippy::cast_precision_loss)]
-    let pct = (offset as f64) / (total as f64) * 100.0;
-    pct.clamp(0.0, 100.0)
-}
-
-/// A pacer: it decides how often something is announced, never what is announced, and a skipped
-/// tick changes no state — which is why it may read a clock at all.
+/// Open the fold's two doors before its first byte, or `None` when this turn no longer owns the world.
 ///
-/// Two cadences use it at different rates: progress is ~4/s because a loading bar needs no more,
-/// and the view layer is ~10/s, the rate the diff protocol names for a live meter.
-struct Cadence {
-    last: Instant,
-    every: Duration,
-}
-
-impl Cadence {
-    /// The progress pacer.
-    fn new() -> Self {
-        Self::every(PROGRESS_EVERY)
+/// The snapshot door opens before the first byte is folded, so `module.snapshot` can be asked
+/// during the scan and answered with a real prefix state. Installed through a `report_*` method
+/// like every other statement an ingest makes, so a turn that has already lost installs nothing.
+///
+/// …and so does the define door, at the same instant: a preference the user changes while a
+/// 200 MB log is folding must reach the fold that is folding it, not the next one. A second
+/// channel rather than a second arm on the first, because the two carry opposite directions and
+/// share nothing but the boundary they are serviced at.
+fn open_doors(world: &World, generation: u64) -> Option<(Receiver<Ask>, Receiver<Write>)> {
+    let (asks, answers) = channel::<Ask>();
+    if !world.serve_asks(generation, asks) {
+        return None;
     }
-
-    fn every(interval: Duration) -> Self {
-        // Set back a full interval so the first boundary of a long fold announces immediately
-        // rather than after a quarter second of silence.
-        Self {
-            last: Instant::now() - interval,
-            every: interval,
-        }
+    let (write_to, writes) = channel::<Write>();
+    if !world.serve_writes(generation, write_to) {
+        return None;
     }
-
-    /// The same pacer, armed rather than owed: the first `due()` comes one whole interval from now.
-    ///
-    /// For a caller that has already done the thing once — [`Ticking`], whose go-live beat mirrors
-    /// `session.ts`'s single `registry.tick(Date.now())` before its `setInterval` is armed. Built
-    /// with `every()` instead, the loop's very next turn would beat again a millisecond later.
-    fn from_now(interval: Duration) -> Self {
-        Self {
-            last: Instant::now(),
-            every: interval,
-        }
-    }
-
-    fn due(&mut self) -> bool {
-        let now = Instant::now();
-        if now.duration_since(self.last) < self.every {
-            return false;
-        }
-        self.last = now;
-        true
-    }
+    Some((answers, writes))
 }
 
 #[cfg(test)]

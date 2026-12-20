@@ -2,13 +2,16 @@
 // revision 201842, cached at scripts/sources/cache/pages/page-50581.wikitext). Hand-copied tables;
 // the wiki is the source.
 //
-// Every summoned pet is a Warrior plus one class (the guide's "Multiclass Pets" table). The class
-// pair decides which items the pet can wear. Delay is fixed per pet; only haste lowers it. The
-// tables are the Classic era's; Kunark pets are added when the wiki has them.
+// Every summoned pet is a Warrior plus one class (the guide's "Multiclass Pets" table), except the
+// magician's epic pet, which is three (below). The classes decide which items the pet can wear.
+// Delay is fixed per pet; only haste lowers it. The tables are the Classic era's; Kunark pets are
+// added when the wiki has them.
 
 import type { ClassAbbr } from '../classCombo'
 import type { PetSpellCast } from '../characterTypes'
 import { spellRank, stripRankTail } from '../spellKey'
+import { effectiveSpellLevel } from '../spellRankLevel'
+import { levelCapNow } from '../eraScope'
 
 /** One pet spell tier: the guide's row. `dw` is the dual wield measure in percent, null when unknown. */
 export interface PetTier {
@@ -17,24 +20,26 @@ export interface PetTier {
   spell: string
   /** the summoned pet's level at rank 0 */
   petLevel: number
-  /** base melee damage, before the mote modifier */
-  dmg: number
-  /** fixed attack delay in tenths of a second */
-  delay: number
+  /** base melee damage, before the mote modifier; null when no source states it (the epic pet) */
+  dmg: number | null
+  /** fixed attack delay in tenths of a second; null when no source states it (the epic pet) */
+  delay: number | null
   dw: number | null
 }
 
-export type PetFamilyId = 'bst' | 'shm' | 'enc' | 'magAir' | 'magEarth' | 'magFire' | 'magWater' | 'magMonster' | 'nec' | 'shd'
+export type PetFamilyId = 'bst' | 'shm' | 'enc' | 'magAir' | 'magEarth' | 'magFire' | 'magWater' | 'magMonster' | 'magEpic' | 'nec' | 'shd'
 
 export interface PetFamily {
   id: PetFamilyId
   name: string
   /** the class that summons it */
   who: ClassAbbr
-  /** the pet's own classes: always WAR plus one */
+  /** the pet's own classes: WAR plus one, or WAR/MNK/ROG for the magician's epic pet */
   pair: readonly ClassAbbr[]
-  /** the pet casts spells (guide: "INT/WIS can increase their mana, if they cast spells"; MEASURED.md "Pet spells and mana"); no score counts mana (petScore.ts) */
-  casts: boolean
+  /** the pet casts spells (guide: "INT/WIS can increase their mana, if they cast spells"; MEASURED.md "Pet spells and mana"); null when unknown; no score counts mana (petScore.ts) */
+  casts: boolean | null
+  /** how the spell is had, when it is not a scroll the class buys or finds (the epic's reward) */
+  from?: string
   /** the PET level it starts dual wielding (the guide's "Dual Wielding" list); null where the guide says "?" */
   dualWieldFrom: number | null
   tiers: readonly PetTier[]
@@ -46,7 +51,7 @@ export interface PetFamily {
  * one-hand weapons pair; a two-hander takes both hands.
  */
 const DUAL_WIELD_FROM: Readonly<Record<PetFamilyId, number | null>> = {
-  bst: 5, enc: null, magAir: 8, magEarth: 9, magFire: null, magWater: 6, magMonster: null, nec: 8, shd: null, shm: null
+  bst: 5, enc: null, magAir: 8, magEarth: 9, magFire: null, magWater: 6, magMonster: null, magEpic: null, nec: 8, shd: null, shm: null
 }
 
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
@@ -114,6 +119,18 @@ const FAMILIES: readonly Omit<PetFamily, 'dualWieldFrom'>[] = [
   {
     id: 'magMonster', name: 'Magician monster', who: 'MAG', pair: ['WAR', 'BER'], casts: false,
     tiers: tiers([[30, 'Monster Summoning I', 29, 15, 30, 33], [50, 'Monster Summoning II', 41, 21, 28, 65]])
+  },
+  // The epic pet, Manifest Elements. From the game's spells_us.txt (id 1936, pet PCPetMagS12L059Epic):
+  // a Magician spell at level 50. The cached Magician Epic Quest page: the Master of Elements gives the
+  // Orb of Mastery and a scroll of Manifest Elements. The log: "Malkil begins casting Manifest
+  // Elements X." (2026-12-08), so it has ranks. Player report via the owner, 2026-12-09: the pet is
+  // Warrior, Monk and Rogue at once, and level 49 at rank 0, one more per rank, never above the caster.
+  // Not known, left null and shown as unknown: its damage, delay, dual wield and spells. The Pet
+  // Guide's section on it (rev 201842) is traditional EverQuest's and gives none of those for Legends.
+  {
+    id: 'magEpic', name: 'Magician epic', who: 'MAG', pair: ['WAR', 'MNK', 'ROG'], casts: null,
+    from: 'The Magician Epic Quest reward, with the Orb of Mastery',
+    tiers: [{ at: 50, spell: 'Manifest Elements', petLevel: 49, dmg: null, delay: null, dw: null }]
   },
   { id: 'nec', name: 'Necromancer undead', who: 'NEC', pair: ['WAR', 'SHD'], casts: true, tiers: tiers(UNDEAD) },
   // The guide: "identical to the Necromancer pets, Shadowknights just get them at a later level".
@@ -191,12 +208,13 @@ export function petDualWield(family: PetFamily, tier: PetTier, petLevel: number,
  * 274,411 main-hand swings; fire and monster pets not measured on their own), shaman spirits 0.25
  * (the owner's, 78,252), beastlord warders 0.20 (Malkil, 31,012), necromancer and shadow knight
  * undead 0.20 (Malkil, 9,994), enchanter animations 0.35 (Malkil, 8,086 over 27 pets: the fewest).
+ * The epic pet is not measured on its own and takes the magician pets' rate.
  * `PET_CLEAVE_PER_SWING` is the shaman's, kept for no pet picked.
  */
 export const PET_CLEAVE_FROM = 5
 export const PET_CLEAVE_PER_SWING = 0.25
 export const PET_CLEAVE_BY_KIND: Readonly<Record<PetFamilyId, number>> = {
-  shm: 0.25, magAir: 0.21, magEarth: 0.21, magFire: 0.21, magWater: 0.21, magMonster: 0.21, bst: 0.2, nec: 0.2, shd: 0.2, enc: 0.35
+  shm: 0.25, magAir: 0.21, magEarth: 0.21, magFire: 0.21, magWater: 0.21, magMonster: 0.21, magEpic: 0.21, bst: 0.2, nec: 0.2, shd: 0.2, enc: 0.35
 }
 
 /** Cleave swings at the target per main-hand swing of this pet kind at this pet level: 0 below the Warrior's level for Cleave. */
@@ -205,16 +223,45 @@ export function petCleave(petLevel: number, family?: PetFamily): number {
   return family === undefined ? PET_CLEAVE_PER_SWING : PET_CLEAVE_BY_KIND[family.id]
 }
 
+/**
+ * Backstab: a pet with Rogue in its class pair backstabs (the magician's water pet, WAR/ROG). Pet
+ * Guide "Backstab Damage" (cache page-50581): its top backstab is 8 x its backstab damage, which is
+ * its own base weapon damage (the fist after motes), or the main-hand weapon's Backstab when that is
+ * higher. The logs agree on the first half, every water pet life topping at 8 x its fist (the
+ * owner's Elemental 72 = 8 x 9, Lesser Summoning IV 120 = 8 x 15; Malkil's Greater Conjuration X
+ * 336 = 8 x 42); pet gear was not exported to the log then, so what they held is unknown and the
+ * weapon half is the guide's word alone (owner, 2026-12-08: "lets just follow the wiki for now"),
+ * and the guide itself asks for a re-test since the 2026-10-13 pet overhaul. A weapon's
+ * Backstab (15 at most, 22 at +10 since it scales with upgrades) passes the fist only for the lower
+ * water pets. Rate: backstabs (hits and misses) per main-hand swing, 0.11 to 0.17 on the owner's
+ * three low water pets (Nov 6, 1,296 main-hand swings), where a weapon's Backstab can count; 0.19
+ * to 0.23 on Malkil's Greater Conjuration pets (MEASURED.md "Malkil's pets"). The low figure is used.
+ */
+export const PET_BACKSTAB_PER_SWING = 0.15
+export const PET_BACKSTAB_TOP_X = 8
+
+/** Backstabs per main-hand swing of this pet kind: 0 unless Rogue is one of its classes (the water pet, the epic pet). */
+export function petBackstab(family?: PetFamily): number {
+  return family?.pair.includes('ROG') === true ? PET_BACKSTAB_PER_SWING : 0
+}
+
 export function petFamily(id: string): PetFamily | undefined {
   return PET_FAMILIES.find((f) => f.id === id)
 }
 
 /** The newest tier a character of `level` can cast, or the first tier when the level is unknown or too low. */
-export function petTierAt(family: PetFamily, level: number | null): PetTier {
+export function petTierAt(family: PetFamily, level: number | null, needs: (t: PetTier) => number = (t) => t.at): PetTier {
   if (level === null) return family.tiers[family.tiers.length - 1]
   let best = family.tiers[0]
-  for (const t of family.tiers) if (t.at <= level && t.at >= best.at) best = t
+  // `needs` is the level the player needs for a tier's spell (from Rulers of Kunark a rank lowers it,
+  // `spellRankLevel.ts`); the newest is still the highest stated `at`.
+  for (const t of family.tiers) if (needs(t) <= level && t.at >= best.at) best = t
   return best
+}
+
+/** A tier's `needs` for `petTierAt`: its spell's stated level lowered by your observed rank of it. */
+export function ownTierNeeds(rankOf: (spell: string) => number | undefined): (t: PetTier) => number {
+  return (t) => effectiveSpellLevel(t.at, rankOf(t.spell) ?? 0)
 }
 
 /** A pet summon read back from its cast line: the family, the tier, the rank number the line printed (0 for none) and when. */
@@ -284,17 +331,18 @@ export function petRankOf(observed: number | undefined): number {
 
 /**
  * Pet level: the spell's pet level plus one per rank, never above `cap`, the player's CURRENT level
- * (null when unknown: no cap). Owner, 2026-12-06: "Pets start out at their level indicated on the
- * spell, and go up 1 level per spell upgraded level, up to a maximum of the player's level. So my pet
- * goes from 36 -> 46, but Malkil's stops at 50." The Pet Guide says the same. The game's level cap is
- * no cap of its own: a level 55 player's Greater Conjuration X pet is 51.
+ * (null when unknown), nor above the game's level cap (`levelCapNow`, 55: no caster is higher).
+ * Owner, 2026-12-06: "Pets start out at their level indicated on the spell, and go up 1 level per
+ * spell upgraded level, up to a maximum of the player's level. So my pet goes from 36 -> 46, but
+ * Malkil's stops at 50." The Pet Guide says the same. The level cap reaches only the epic pet (49 +
+ * rank: Manifest Elements X would be 59); the other pets top out below it (Greater Conjuration X is 51).
  */
 export function petLevelOf(tier: PetTier, rank: number, cap: number | null): number {
-  const lvl = tier.petLevel + rank
+  const lvl = Math.min(levelCapNow(), tier.petLevel + rank)
   return cap === null ? lvl : Math.min(cap, lvl)
 }
 
-/** The pet's fist damage after motes: base x (1 + rank/10) (the guide's "Mote Modifier"). */
-export function petBaseHit(tier: PetTier, rank: number): number {
-  return tier.dmg * (1 + rank / 10)
+/** The pet's fist damage after motes: base x (1 + rank/10) (the guide's "Mote Modifier"); null when its base is unknown. */
+export function petBaseHit(tier: PetTier, rank: number): number | null {
+  return tier.dmg === null ? null : tier.dmg * (1 + rank / 10)
 }

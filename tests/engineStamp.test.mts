@@ -6,18 +6,30 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import {
   decide,
   depInfoInputs,
+  donorReleaseDirs,
   donorRoot,
   engineIsFresh,
+  GATE_ENGINE_TARGET,
   inputDigest,
   parseStamp,
   relativeInputs,
   reuseDonorEngine,
+  reuseFromDonors,
   sha256File,
   STAMP_NAME,
   writeEngineStamp,
@@ -206,6 +218,57 @@ test('EQ_ENGINE_DONOR names the donor; a checkout is never its own donor', () =>
   } finally {
     if (before === undefined) delete process.env.EQ_ENGINE_DONOR
     else process.env.EQ_ENGINE_DONOR = before
+  }
+})
+
+// ── the delta gate's persistent target as a donor (2026-12-15) ─────────────────────────
+
+/** A cargo target directory OUTSIDE any checkout, as delta-gate.sh keeps one: a stamped release build. */
+function gateTarget(main: string, from: string): string {
+  const release = join(main, GATE_ENGINE_TARGET, 'release')
+  mkdirSync(release, { recursive: true })
+  for (const n of [BIN_NAME, STAMP_NAME]) {
+    writeFileSync(join(release, n), readFileSync(join(from, 'engine', 'target', 'release', n)))
+  }
+  return release
+}
+
+test('THE DELTA GATE\'S TARGET IS A DONOR: copied only when its stamp proves this checkout\'s inputs', () => {
+  const { donor: gateTree, here, done } = scratch()
+  const main = join(dirname(here), 'main')
+  const before = process.env.EQ_ENGINE_DONOR
+  try {
+    // The gate tree built and stamped; its target outlives it under the main clone.
+    built(gateTree, 'the gate engine')
+    assert.equal(writeEngineStamp(gateTree, BIN_NAME, Date.now() + 1000), true)
+    const release = gateTarget(main, gateTree)
+    process.env.EQ_ENGINE_DONOR = join(dirname(here), 'no-such-clone')
+    assert.deepEqual(donorReleaseDirs(here, main), [release], 'a missing donor checkout is left out')
+    assert.deepEqual(donorReleaseDirs(here, null), [], 'no main clone, no gate target')
+    // Inputs that differ: refused, nothing copied.
+    put(here, 'src/main/data/spells.json', '{"changed":true}')
+    const refused = reuseFromDonors(here, BIN_NAME, [release])
+    assert.equal(refused.from, null)
+    assert.deepEqual(refused.refused, [{ dir: release, why: 'the engine inputs differ' }])
+    assert.equal(sha256File(join(here, 'engine', 'target', 'release', BIN_NAME)), null)
+    // The same inputs: copied, binary and stamp, and fresh here after.
+    put(here, 'src/main/data/spells.json', '{}')
+    assert.deepEqual(reuseFromDonors(here, BIN_NAME, donorReleaseDirs(here, main)), { from: release, refused: [] })
+    assert.equal(readFileSync(join(here, 'engine', 'target', 'release', BIN_NAME), 'utf8'), 'the gate engine')
+    assert.equal(engineIsFresh(here, BIN_NAME), true)
+    // The main clone itself lists the gate target; a tree whose own release dir IS it does not.
+    delete process.env.EQ_ENGINE_DONOR
+    assert.deepEqual(donorReleaseDirs(main, main), [release])
+    process.env.EQ_ENGINE_DONOR = main
+    const throughIt = join(dirname(here), 'gate-wt')
+    mkdirSync(join(throughIt, 'engine'), { recursive: true })
+    symlinkSync(join(main, GATE_ENGINE_TARGET), join(throughIt, 'engine', 'target'), 'junction')
+    assert.deepEqual(donorReleaseDirs(throughIt, main), [], 'its own target, reached through the junction')
+    unlinkSync(join(throughIt, 'engine', 'target'))
+  } finally {
+    if (before === undefined) delete process.env.EQ_ENGINE_DONOR
+    else process.env.EQ_ENGINE_DONOR = before
+    done()
   }
 })
 

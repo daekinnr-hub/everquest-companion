@@ -102,6 +102,9 @@ test('the cure counters are read, because how much a cure strips is the whole qu
 test('a `per tick` line belongs to spellMetrics and is refused explicitly', () => {
   // It very nearly matches the flat shape. Reading it here would double-count against the module
   // that already owns regen and states it in its own units.
+  // A thousands comma is part of the number (Blessing of Aegolism, the 2026-12-12 delta).
+  assert.equal(parseStatLine('Increase Max Hitpoints by 1,150')?.flat, 1150)
+  assert.equal(parseStatLine('Increase Max Hitpoints by 1,150')?.line, 'Increase Max Hitpoints by 1,150')
   assert.equal(parseStatLine('Increase Hitpoints by 8 per tick'), null)
   assert.equal(parseStatLine('Increase Mana by 2 per tick'), null)
   assert.equal(spellStatGrants(['Increase Hit points by 1 per tick', 'Increase Wisdom by 5'], 50).length, 1)
@@ -263,8 +266,9 @@ test('coverage over the real bytes matches the header, within a band', () => {
   // 702 of them carry a noun the alias table knows. A band rather than an equality so a single
   // corrected wiki line does not fail the build, but tight enough that a grammar regression or a
   // dropped alias row cannot hide in it.
+  // 759 of 2232 since the 2026-12-12 delta's 86 new Kunark spell pages (band 680-730 before).
   assert.ok(
-    parsed.length >= 680 && parsed.length <= 730,
+    parsed.length >= 735 && parsed.length <= 785,
     `read ${String(parsed.length)} of ${String(BENEFICIAL_LINES.length)} beneficial effect lines; header says 702 of 727 shape-matches`
   )
 })
@@ -282,15 +286,27 @@ test('the 25-line gap is the enumerated one, and nothing has quietly joined it',
   assert.deepEqual(
     [...unread.keys()].sort(),
     [
+      // Since the 2026-12-12 delta's new pages (Warsong/Battlecry of the Vah Shir, Familiar, the
+      // three Visages, Magi Ward, Protection of Alendar/Vie, Spellshield): a haste cap, aggro, a
+      // fizzle rate and four rune spellings, none of them a stat the planner sums.
+      'AttackSpeedMax',
       'Current HP',
       'Current Hit Points',
       'Current Mana',
+      // Since the 2026-12-14 delta: Corruption of Life's "Increase Damage of Lifetap Spells by 50%",
+      // a spell-damage focus, not a stat the planner sums.
+      'Damage of Lifetap Spells',
       'Faction',
+      'Fizzle Rate',
       'HP regen',
+      'Hate',
       'MP regen',
       'Magnification',
+      'Melee Damage Rune',
       'Pet Size',
-      'Player Size'
+      'Player Size',
+      'SDR',
+      'SS'
     ]
   )
 })

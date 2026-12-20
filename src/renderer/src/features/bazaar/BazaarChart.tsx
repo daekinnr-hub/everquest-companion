@@ -1,25 +1,24 @@
-// The Bazaar's price-over-time chart: asking (WTS) and offered (WTB), one point per day.
+// The picked item's price-over-time chart: what trade chat asked (WTS) and offered (WTB), one point
+// per day, with the player's own Auction House sales and purchases as points on the same axes and
+// what a merchant pays as a dotted line ("Is this price good?", owner 2026-12-16).
 //
-// Each direction is its median line with a dot per day, over a faint band from that day's low to
-// its high. Hovering puts a crosshair on the nearest day and a card with both sides. Hand-drawn
-// SVG like the Leveling charts; the colors are the two below, checked for color-blind separation
-// and contrast against the paper surface with the dataviz validator (2026-10-06): the app's own
-// gold and blue read too light on the dark surface, so these are one step darker.
+// Each chat direction is its median line with a mark per day, over a faint band from that day's low
+// to its high. His own prices are marks only: they are in no line, band or prediction. Hovering puts
+// a crosshair on the nearest day and a card with all of it. Hand-drawn SVG like the Leveling charts;
+// the colours and shapes are auctionMarks.tsx.
 
 import { type JSX, useLayoutEffect, useRef, useState } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
-import { formatPlat, type BazaarItem, type BazaarPoint, type BazaarSide } from '@shared/bazaar'
+import { ownPriceText } from '@shared/auctionItems'
+import { formatPlat, type BazaarItem, type BazaarPoint, type BazaarSide, type OwnTrade, type OwnTrades } from '@shared/bazaar'
 import { ChartTooltip, type TooltipRow } from '../../lib/ChartTooltip'
-
-export const ASK_COLOR = '#b8860b'
-export const OFFER_COLOR = '#2f86d6'
-export const SURFACE = '#171a21'
-export const GRID = '#2a2f3a'
-export const AXIS_TEXT = 'rgba(255,255,255,0.6)'
+import { ASK_COLOR, AXIS_TEXT, GRID, Mark, MarkIcon, OFFER_COLOR, OWN_COLOR, PLAIN_LINE, SURFACE, type MarkKind } from './auctionMarks'
 
 const H = 240
 const M = { left: 48, right: 16, top: 12, bottom: 26 }
 const DAY = 86_400_000
+/** Between two day labels, in px. */
+const LABEL_ROOM = 54
 
 const timeOf = (day: string): number => Date.parse(`${day}T00:00:00Z`)
 const shortDay = (day: string): string =>
@@ -41,14 +40,23 @@ interface Geo {
   t1: number
 }
 
-function geometry(item: BazaarItem, endDay: string, w: number): Geo {
-  const { points } = item
-  const last = Math.max(timeOf(points[points.length - 1].day), timeOf(endDay))
-  const single = timeOf(points[0].day) === last
-  const t0 = timeOf(points[0].day) - (single ? DAY : 0)
+/** His own sales and purchases, each with the mark it draws. */
+const ownMarks = (own: OwnTrades | undefined): { kind: 'sold' | 'paid'; t: OwnTrade }[] => [
+  ...(own?.sold ?? []).map((t) => ({ kind: 'sold' as const, t })),
+  ...(own?.paid ?? []).map((t) => ({ kind: 'paid' as const, t }))
+]
+
+/** Every day with anything to show, oldest first. */
+const daysOf = (item: BazaarItem): string[] => [...new Set([...item.points.map((p) => p.day), ...ownMarks(item.own).map((m) => m.t.day)])].sort()
+
+function geometry(item: BazaarItem, days: readonly string[], endDay: string | null, w: number): Geo {
+  const last = Math.max(timeOf(days[days.length - 1]), endDay === null ? 0 : timeOf(endDay))
+  const single = timeOf(days[0]) === last
+  const t0 = timeOf(days[0]) - (single ? DAY : 0)
   const t1 = last + (single ? DAY : 0)
-  const highs = points.map((p) => Math.max(p.sell.high ?? 0, p.buy.high ?? 0))
-  const top = niceMax(Math.max(...highs, item.askingPredicted ?? 0, item.offeredPredicted ?? 0) * 1.05)
+  const highs = item.points.map((p) => Math.max(p.sell.high ?? 0, p.buy.high ?? 0))
+  const own = ownMarks(item.own).map((m) => m.t.price)
+  const top = niceMax(Math.max(...highs, ...own, item.own?.merchant ?? 0, item.askingPredicted ?? 0, item.offeredPredicted ?? 0) * 1.05)
   const pw = w - M.left - M.right
   const ph = H - M.top - M.bottom
   return {
@@ -62,7 +70,7 @@ function geometry(item: BazaarItem, endDay: string, w: number): Geo {
 }
 
 /** One direction: the low-to-high band, the median line, a ringed dot per day. */
-function Series({ points, side, color, g, hover }: { points: readonly BazaarPoint[]; side: 'sell' | 'buy'; color: string; g: Geo; hover: string | null }): JSX.Element {
+function Series({ points, side, kind, color, g, hover }: { points: readonly BazaarPoint[]; side: 'sell' | 'buy'; kind: MarkKind; color: string; g: Geo; hover: string | null }): JSX.Element {
   const at = points.map((p) => ({ day: p.day, s: p[side] })).map((v) => (v.s.median === null ? null : v))
   const drawn = at.flatMap((v) => (v === null ? [] : [v]))
   const band =
@@ -75,7 +83,7 @@ function Series({ points, side, color, g, hover }: { points: readonly BazaarPoin
       {drawn.length > 1 && <polygon points={band} fill={color} opacity={0.1} />}
       {drawn.length > 1 && <polyline points={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
       {drawn.map((v) => (
-        <circle key={v.day} cx={g.x(v.day)} cy={g.y(v.s.median ?? 0)} r={v.day === hover ? 6 : 4} fill={color} stroke={SURFACE} strokeWidth={2} />
+        <Mark key={v.day} kind={kind} x={g.x(v.day)} y={g.y(v.s.median ?? 0)} r={v.day === hover ? 6 : 4} />
       ))}
     </g>
   )
@@ -95,10 +103,16 @@ function Projection({ item, side, endDay, color, g }: { item: BazaarItem; side: 
   )
 }
 
-function Axes({ g, points }: { g: Geo; points: readonly BazaarPoint[] }): JSX.Element {
+function Axes({ g, days }: { g: Geo; days: readonly string[] }): JSX.Element {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * g.top)
-  const every = Math.max(1, Math.ceil(points.length / 6))
-  const labelled = points.map((p, i) => (i % every === 0 || i === points.length - 1 ? p.day : null))
+  // The newest day first, then each older one that leaves room for its words.
+  let edge = Infinity
+  const labelled = [...days].reverse().map((day) => {
+    const x = g.x(day)
+    if (edge - x < LABEL_ROOM) return null
+    edge = x
+    return day
+  })
   return (
     <g fontSize={11} fill={AXIS_TEXT}>
       {ticks.map((t) => (
@@ -127,21 +141,32 @@ function sideRow(label: string, s: BazaarSide, color: string): TooltipRow | null
   return { label, value: `${formatPlat(s.median)}${range} · ${count}`, color }
 }
 
-function Legend(): JSX.Element {
-  const key = (color: string, label: string): JSX.Element => (
-    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-      <Box sx={{ width: 14, height: 3, borderRadius: 2, bgcolor: color }} />
-      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        {label}
-      </Typography>
+function Legend({ item }: { item: BazaarItem }): JSX.Element {
+  return (
+    <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap' }} useFlexGap>
+      {item.points.length > 0 && <MarkKey kind="ask" label="Asking (selling)" />}
+      {item.points.length > 0 && <MarkKey kind="offer" label="Offered (buying)" />}
+      {(item.own?.sold.length ?? 0) > 0 && <MarkKey kind="sold" label="You sold" />}
+      {(item.own?.paid.length ?? 0) > 0 && <MarkKey kind="paid" label="You paid" />}
+      {item.own?.merchant != null && (
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+          <Box sx={{ width: 16, borderTop: `2px dotted ${PLAIN_LINE}` }} />
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            A merchant pays
+          </Typography>
+        </Stack>
+      )}
     </Stack>
   )
+}
+
+/** One mark and its word. */
+export function MarkKey({ kind, label }: { kind: MarkKind; label: string }): JSX.Element {
   return (
-    <Stack direction="row" spacing={2}>
-      {key(ASK_COLOR, 'Asking (selling)')}
-      {key(OFFER_COLOR, 'Offered (buying)')}
-      <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-        Line: daily median. Band: that day&apos;s low to high. Dashed to the ring: predicted.
+    <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}>
+      <MarkIcon kind={kind} />
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        {label}
       </Typography>
     </Stack>
   )
@@ -180,72 +205,115 @@ function quoteRows(s: BazaarSide, color: string): TooltipRow[] {
   return more > 0 ? [...shown, { value: `+${more} more (listed below the chart)` }] : shown
 }
 
-function HoverCard({ hov, p }: { hov: Hover; p: BazaarPoint }): JSX.Element {
+function chatRows(p: BazaarPoint | undefined): TooltipRow[] {
+  if (p === undefined) return []
   const sides = [sideRow('Asking', p.sell, ASK_COLOR), ...quoteRows(p.sell, ASK_COLOR), sideRow('Offered', p.buy, OFFER_COLOR), ...quoteRows(p.buy, OFFER_COLOR)]
-  const rows = sides.flatMap((r) => (r === null ? [] : [r]))
+  return sides.flatMap((r) => (r === null ? [] : [r]))
+}
+
+/** His own trades of the day: `You sold` · `950p x2`. */
+export function ownRow(kind: 'sold' | 'paid', t: OwnTrade): TooltipRow {
+  return { label: kind === 'sold' ? 'You sold' : 'You paid', value: `${ownPriceText(t)}${t.count > 1 ? ` x${String(t.count)}` : ''}`, color: OWN_COLOR[kind] }
+}
+
+function HoverCard({ hov, item }: { hov: Hover; item: BazaarItem }): JSX.Element {
+  const p = item.points.find((x) => x.day === hov.day)
+  const rows = [...chatRows(p), ...ownMarks(item.own).filter((m) => m.t.day === hov.day).map((m) => ownRow(m.kind, m.t))]
+  const trades = p?.trades ?? 0
   return (
     <ChartTooltip
       x={hov.x}
       y={hov.y}
-      title={shortDay(p.day)}
-      rows={rows.length > 0 ? rows : [{ value: `${p.trades} trade offer(s), no price` }]}
-      note={p.trades > 0 && rows.length > 0 ? `${p.trades} trade offer(s)` : undefined}
+      title={shortDay(hov.day)}
+      rows={rows.length > 0 ? rows : [{ value: `${trades} trade offer(s), no price` }]}
+      note={trades > 0 && rows.length > 0 ? `${trades} trade offer(s)` : undefined}
     />
   )
 }
 
-export function BazaarChart({ item, endDay }: { item: BazaarItem; endDay: string }): JSX.Element {
-  const box = useRef<HTMLDivElement>(null)
-  const w = useWidth(box)
-  const [hov, setHov] = useState<Hover | null>(null)
-  const g = geometry(item, endDay, w)
-  const nearest = (px: number): BazaarPoint => {
-    const t = g.t0 + ((px - M.left) / Math.max(1, w - M.left - M.right)) * (g.t1 - g.t0)
-    let best = item.points[0]
-    for (const p of item.points) if (Math.abs(timeOf(p.day) - t) < Math.abs(timeOf(best.day) - t)) best = p
-    return best
-  }
-  const hp = hov === null ? undefined : item.points.find((p) => p.day === hov.day)
+/** His own prices, and what a merchant pays across the whole chart. */
+function OwnLayer({ own, g, hover }: { own: OwnTrades | undefined; g: Geo; hover: string | null }): JSX.Element {
+  return (
+    <g>
+      {own?.merchant != null && <line x1={M.left} x2={g.w - M.right} y1={g.y(own.merchant)} y2={g.y(own.merchant)} stroke={PLAIN_LINE} strokeWidth={1.5} strokeDasharray="2 4" />}
+      {ownMarks(own).map(({ kind, t }, i) => (
+        <Mark key={i} kind={kind} x={g.x(t.day)} y={g.y(t.price)} r={t.day === hover ? 7 : 5} />
+      ))}
+    </g>
+  )
+}
+
+/** `endDay`: the newest day trade chat was heard, where the predictions are read; null when it is not read. */
+export function BazaarChart({ item, endDay }: { item: BazaarItem; endDay: string | null }): JSX.Element {
+  const days = daysOf(item)
   return (
     <Stack spacing={1}>
-      <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="bazaar-chart-title">
-        Price by day
-      </Typography>
-      <Legend />
-      <Box ref={box} sx={{ position: 'relative', width: '100%' }} data-testid="bazaar-chart">
-        <svg width={w} height={H} role="img" aria-label={`${item.item} asking and offered prices by day`}>
-          <Axes g={g} points={item.points} />
-          {hov !== null && <line x1={g.x(hov.day)} x2={g.x(hov.day)} y1={M.top} y2={H - M.bottom} stroke={AXIS_TEXT} strokeWidth={1} />}
-          <Series points={item.points} side="buy" color={OFFER_COLOR} g={g} hover={hov?.day ?? null} />
-          <Series points={item.points} side="sell" color={ASK_COLOR} g={g} hover={hov?.day ?? null} />
-          <Projection item={item} side="buy" endDay={endDay} color={OFFER_COLOR} g={g} />
-          <Projection item={item} side="sell" endDay={endDay} color={ASK_COLOR} g={g} />
-          <rect
-            x={M.left}
-            y={M.top}
-            width={Math.max(0, w - M.left - M.right)}
-            height={H - M.top - M.bottom}
-            fill="transparent"
-            onPointerMove={(e) => {
-              const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect()
-              if (r === undefined) return
-              const px = e.clientX - r.left
-              setHov({ day: nearest(px).day, x: px, y: e.clientY - r.top })
-            }}
-            onPointerLeave={() => setHov(null)}
-          />
-        </svg>
-        {hov !== null && hp !== undefined && <HoverCard hov={hov} p={hp} />}
+      <Box>
+        <Typography variant="subtitle2" data-testid="bazaar-chart-title">
+          Is this price good?
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          Price by day.{item.points.length > 0 ? " Line: the day's median. Band: that day's low to high. Dashed to the ring: predicted." : ''}
+        </Typography>
       </Box>
+      <Legend item={item} />
+      {days.length === 0 ? (
+        <Typography variant="body2" sx={{ color: 'text.secondary', py: 2 }}>
+          Nobody named a price yet, so there is nothing to draw.
+        </Typography>
+      ) : (
+        <Plot item={item} days={days} endDay={item.points.length > 0 ? endDay : null} />
+      )}
     </Stack>
   )
 }
 
-/** A row's 30-day trend: both medians, no axes, the newest value dotted. */
-export function BazaarSparkline({ sell, buy }: { sell: (number | null)[]; buy: (number | null)[] }): JSX.Element {
-  const SW = 110
+function Plot({ item, days, endDay }: { item: BazaarItem; days: readonly string[]; endDay: string | null }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const w = useWidth(box)
+  const [hov, setHov] = useState<Hover | null>(null)
+  const g = geometry(item, days, endDay, w)
+  const nearest = (px: number): string => {
+    const t = g.t0 + ((px - M.left) / Math.max(1, w - M.left - M.right)) * (g.t1 - g.t0)
+    return days.reduce((best, d) => (Math.abs(timeOf(d) - t) < Math.abs(timeOf(best) - t) ? d : best), days[0])
+  }
+  return (
+    <Box ref={box} sx={{ position: 'relative', width: '100%' }} data-testid="bazaar-chart">
+      <svg width={w} height={H} role="img" aria-label={`${item.item} prices by day`}>
+        <Axes g={g} days={days} />
+        {hov !== null && <line x1={g.x(hov.day)} x2={g.x(hov.day)} y1={M.top} y2={H - M.bottom} stroke={AXIS_TEXT} strokeWidth={1} />}
+        <Series points={item.points} side="buy" kind="offer" color={OFFER_COLOR} g={g} hover={hov?.day ?? null} />
+        <Series points={item.points} side="sell" kind="ask" color={ASK_COLOR} g={g} hover={hov?.day ?? null} />
+        {endDay !== null && <Projection item={item} side="buy" endDay={endDay} color={OFFER_COLOR} g={g} />}
+        {endDay !== null && <Projection item={item} side="sell" endDay={endDay} color={ASK_COLOR} g={g} />}
+        <OwnLayer own={item.own} g={g} hover={hov?.day ?? null} />
+        <rect
+          x={M.left}
+          y={M.top}
+          width={Math.max(0, w - M.left - M.right)}
+          height={H - M.top - M.bottom}
+          fill="transparent"
+          onPointerMove={(e) => {
+            const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect()
+            if (r === undefined) return
+            const px = e.clientX - r.left
+            setHov({ day: nearest(px), x: px, y: e.clientY - r.top })
+          }}
+          onPointerLeave={() => setHov(null)}
+        />
+      </svg>
+      {hov !== null && <HoverCard hov={hov} item={item} />}
+    </Box>
+  )
+}
+
+/** A row's 30-day trend: both chat medians, no axes, the newest value dotted, and his own prices as marks. */
+export function BazaarSparkline({ sell, buy, own, endDay }: { sell: (number | null)[]; buy: (number | null)[]; own?: OwnTrades; endDay: string }): JSX.Element {
+  const SW = 80
   const SH = 26
-  const vals = [...sell, ...buy].map((v) => v ?? 0)
+  const ago = (t: OwnTrade): number => (timeOf(endDay) - timeOf(t.day)) / DAY
+  const mine = ownMarks(own).filter(({ t }) => ago(t) >= 0 && ago(t) < sell.length)
+  const vals = [...[...sell, ...buy].map((v) => v ?? 0), ...mine.map((m) => m.t.price)]
   const top = Math.max(1, ...vals) * 1.1
   const n = Math.max(1, sell.length - 1)
   const pts = (vs: (number | null)[]): { x: number; y: number }[] =>
@@ -266,6 +334,9 @@ export function BazaarSparkline({ sell, buy }: { sell: (number | null)[]; buy: (
       <line x1={0} x2={SW} y1={SH - 1} y2={SH - 1} stroke={GRID} strokeWidth={1} />
       {draw(buy, OFFER_COLOR)}
       {draw(sell, ASK_COLOR)}
+      {mine.map(({ kind, t }, i) => (
+        <Mark key={i} kind={kind} x={3 + ((n - ago(t)) / n) * (SW - 6)} y={SH - 3 - (t.price / top) * (SH - 6)} r={2.5} edge={1} />
+      ))}
     </svg>
   )
 }

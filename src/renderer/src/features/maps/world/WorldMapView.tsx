@@ -20,7 +20,7 @@ import { fitWorld, layoutWorld, worldRegions } from '@shared/worldMap/layout'
 import { worldLines } from '@shared/worldMap/linePrefs'
 import { worldStartOptions } from '@shared/worldMap/panel'
 import { buildRoute, type Route, type RouteMode } from '@shared/worldMap/route'
-import { routeDrawing, worldKeepClear, worldScene, worldSites, worldWords } from '@shared/worldMap/scene'
+import { routeDrawing, worldKeepClear, worldScene, worldSites, worldWords, type SceneInput } from '@shared/worldMap/scene'
 import type { MyPorts } from '@shared/worldMap/routePorts'
 import type { WorldStep } from '@shared/worldMap/steps'
 import type { ZonePort } from '@shared/zoneTravel'
@@ -32,13 +32,14 @@ import handUrl from '../../../assets/fonts/PatrickHandSC-Regular-latin.woff2'
 // the fonts' OFL licence texts travel in the build beside them (the bundler emits each as an asset)
 import fellLicence from '../../../assets/fonts/OFL-IMFellEnglish.txt?url'
 import handLicence from '../../../assets/fonts/OFL-PatrickHandSC.txt?url'
+import { bindDay } from './bindDay'
 import { useWorldData, type WorldData } from './useWorldData'
 import { useMyPorts } from './useMyPorts'
 import { useWorldLayers, type WorldLayers } from './useWorldLayers'
 import { useWorldPorts } from './useWorldPorts'
 import type { PortsHere } from '@shared/worldMap/ports'
 import { shownItemPorts, type ItemPortsHere } from '@shared/worldMap/itemPorts'
-import type { WorldNet } from '@shared/worldMap/net'
+import { firepotTitles, type WorldNet } from '@shared/worldMap/net'
 import { useWorldFilter } from './useWorldFilter'
 import { useFigureSize, useWorldView, type ViewApi } from './useWorldView'
 import { setWorldPrefs, useWorldPrefs } from './worldPrefs'
@@ -50,9 +51,14 @@ import { paperUrl } from './underBasic'
 import { WorldUnderlay } from './WorldUnderlay'
 import { WorldLinks, WorldPortLegs, WorldRoute } from './WorldLines'
 import { WorldZones } from './WorldZones'
+import { WorldLegend } from './WorldLegend'
 import { WorldSheetWords, WorldZoneWords } from './WorldSheet'
 import { WorldControls } from './WorldControls'
 import { WorldSide } from './WorldSide'
+import { useSuccorTricks } from '../travelSuccorTricks'
+import { routeTrick, type RouteTrick } from '@shared/worldMap/routeTricks'
+import { useVoidlingsByStem } from '../useVoidlings'
+import type { VoidlingSpot } from '@shared/voidlings'
 
 export interface WorldMapProps {
   /** open the Zone view on this zone (a map stem) */
@@ -88,14 +94,11 @@ function useParkedPlan(): void {
 }
 
 /** The figure's corner furniture: the caption (bottom left) and the zoom buttons (bottom right). */
-function FigureUi({ theme, vp, fit, legend }: { theme: WorldTheme; vp: ViewApi; fit: View; legend: { ringsAt: number | null; ports: boolean; items: boolean; portLegs: boolean } }): JSX.Element {
+function FigureUi({ theme, vp, fit }: { theme: WorldTheme; vp: ViewApi; fit: View }): JSX.Element {
   return (
     <>
-      <Typography variant="caption" data-world-ui sx={{ position: 'absolute', left: 10, bottom: 8, px: 1, py: 0.25, borderRadius: 1, bgcolor: theme.light ? 'rgba(247,240,224,.85)' : 'rgba(15,17,21,.75)', color: theme.light ? '#4a3b26' : 'text.secondary' }}>
-        Approximate map, not to scale · dashed: dock or portal{legend.ports ? ' · D: druid port, W: wizard port' : ''}
-        {legend.items ? ' · C: clickable item, P: potion or other used-up item, gold ring: you have it' : ''}
-        {legend.portLegs ? ' · dotted with a mark: the route takes a port' : ''}
-        {legend.ringsAt !== null ? ` · rings: your level ${String(legend.ringsAt)}` : ''}
+      <Typography variant="caption" data-world-ui sx={{ position: 'absolute', left: 10, right: 56, bottom: 8, px: 1, py: 0.25, width: 'fit-content', maxWidth: 'calc(100% - 66px)', borderRadius: 1, bgcolor: theme.light ? 'rgba(247,240,224,.85)' : 'rgba(15,17,21,.75)', color: theme.light ? '#4a3b26' : 'text.secondary' }}>
+        Approximate map, not to scale
       </Typography>
       <Box data-world-ui sx={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
         <IconButton size="small" onClick={() => vp.zoomBy(1.3)} aria-label="Zoom in" data-testid="world-zoom-in" sx={{ bgcolor: 'background.paper' }}>
@@ -126,6 +129,7 @@ interface LayerData {
   level?: WorldLayers['level']
   ports?: ReadonlyMap<string, PortsHere>
   items?: ReadonlyMap<string, ItemPortsHere>
+  voidlings?: ReadonlyMap<string, VoidlingSpot>
 }
 
 /** The layers' data, worked out while the layer or its filter is on (`data`: the filters and the side panel
@@ -136,15 +140,22 @@ function useLayerMarks(prefs: WorldViewPrefs, net: WorldNet, owned: (item: strin
   const routePorts = prefs.plan && prefs.route && prefs.myPorts
   const { spells: ports, items, rows } = useWorldPorts(prefs.ports || prefs.clicks || prefs.consumables || f.ports.length > 0 || routePorts, net, owned)
   const { wish, level } = layers
+  const voidlings = useVoidlingsByStem()
   const data = useMemo(
     () => ({ ...(wish === undefined ? {} : { wish }), ...(level === undefined ? {} : { level }), ...(ports === undefined ? {} : { ports }), ...(items === undefined ? {} : { items }) }),
     [wish, level, ports, items]
   )
   const marks = useMemo(() => {
     const shown = shownItemPorts(items, { click: prefs.clicks, consumable: prefs.consumables })
-    return { ...(prefs.wish && wish !== undefined ? { wish } : {}), ...(prefs.level && level !== undefined ? { level } : {}), ...(prefs.ports && ports !== undefined ? { ports } : {}), ...(shown === undefined ? {} : { items: shown }) }
-  }, [prefs.wish, prefs.level, prefs.ports, prefs.clicks, prefs.consumables, wish, level, ports, items])
+    return { ...(prefs.wish && wish !== undefined ? { wish } : {}), ...(prefs.level && level !== undefined ? { level } : {}), ...(prefs.ports && ports !== undefined ? { ports } : {}), ...(shown === undefined ? {} : { items: shown }), ...(prefs.voidlings && voidlings.size > 0 ? { voidlings } : {}) }
+  }, [prefs.wish, prefs.level, prefs.ports, prefs.clicks, prefs.consumables, prefs.voidlings, wish, level, ports, items, voidlings])
   return { levelOf: layers.levelOf, data, marks, ...(rows === undefined ? {} : { rows }) }
+}
+
+/** The marks that are no layer's data: the portal room's with Ports on, and your bind point whenever the log has said it. */
+function usePlaceMarks(d: WorldData, ports: boolean): Pick<SceneInput, 'firepots' | 'bind'> {
+  const { net, bind } = d
+  return useMemo(() => ({ ...(ports ? { firepots: firepotTitles(net) } : {}), ...(bind?.zone ? { bind: { zone: bind.zone, title: `Your bind point, set ${bindDay(bind.ts)}` } } : {}) }), [net, bind, ports])
 }
 
 interface RouteAsk {
@@ -161,7 +172,7 @@ interface RouteAsk {
 
 /** The suggested route, taking the character's ports when Use my ports is on and some are known
  *  (routePorts.ts); `mine` is what the ports rest on, for the chip and the panel. */
-function useWorldRoute(a: RouteAsk): { route: Route | null; mine: MyPorts | undefined } {
+function useWorldRoute(a: RouteAsk): { route: Route | null; mine: MyPorts | undefined; trick: RouteTrick | null } {
   const { d, steps, start, mode } = a
   const mine = useMyPorts(a.on && a.myPorts, { rows: a.rows, net: d.net, owned: d.owned, level: a.level, bind: d.bind })
   const hops = a.myPorts ? mine?.hops : undefined
@@ -170,7 +181,11 @@ function useWorldRoute(a: RouteAsk): { route: Route | null; mine: MyPorts | unde
     if (!a.on || !d.linked || start === null) return null
     return buildRoute({ steps, adj: d.net.adj, start, mode, open: (z) => d.net.byId.has(z), ...(using ? { ports: hops } : {}) })
   }, [a.on, d.linked, d.net, steps, start, mode, using, hops])
-  return { route, mine }
+  // "Succor tricks" (travelSuccorTricks.ts): the one walk a succor spell or Pick Difficulty shortens most (routeTricks.ts)
+  const tricks = useSuccorTricks()
+  const { graph, standAt } = d
+  const trick = useMemo(() => (route === null || graph === null || tricks === undefined ? null : routeTrick(route, graph, tricks, standAt)), [route, graph, tricks, standAt])
+  return { route, mine, trick }
 }
 
 export default function WorldMapView(p: WorldMapProps): JSX.Element {
@@ -188,7 +203,7 @@ export default function WorldMapView(p: WorldMapProps): JSX.Element {
   const has = useCallback((z: string) => d.net.byId.has(z), [d.net])
   const [start, setStart] = useStart(d.here, has, planOn)
   // the layout reads every open step (bubbles keep their size and spot); the filters decide what they count
-  const { counts, all, kinds, zoneKinds, ...fl } = useWorldFilter(d, prefs.filter, data, planOn)
+  const { counts, all, kinds, zoneTypes, ...fl } = useWorldFilter(d, prefs.filter, data, planOn)
   const ids = useMemo(() => d.net.zones.map((z) => z.id), [d.net])
   const kunark = useMemo(() => d.net.zones.some((z) => z.kunark), [d.net])
   const layout = useMemo(() => layoutWorld({ ids, count: (id) => all.get(id)?.n ?? 0, w: Math.max(size.w, 320), h: Math.max(size.h, 320), scale: theme.bubbleScale, kunark }), [ids, all, size, theme.bubbleScale, kunark])
@@ -197,8 +212,9 @@ export default function WorldMapView(p: WorldMapProps): JSX.Element {
   const k = vp.view.k
   const regions = useMemo(() => worldRegions(ids, d.net.adj, (id) => d.net.byId.get(id)?.kunark === true), [ids, d.net])
   const routed = planOn && prefs.route
-  const { route, mine } = useWorldRoute({ on: routed, d, steps: fl.steps, start, mode: prefs.mode, myPorts: prefs.myPorts, rows, level: levelOf })
-  const scene = useMemo(() => worldScene({ net: d.net, layout, counts, regions, route, sel, hover, start, k, dim: fl.dim, ...marks }), [d.net, layout, counts, regions, route, sel, hover, start, k, fl.dim, marks])
+  const { route, mine, trick } = useWorldRoute({ on: routed, d, steps: fl.steps, start, mode: prefs.mode, myPorts: prefs.myPorts, rows, level: levelOf })
+  const places = usePlaceMarks(d, prefs.ports)
+  const scene = useMemo(() => worldScene({ net: d.net, layout, counts, regions, route, sel, hover, start, k, dim: fl.dim, ...marks, ...places }), [d.net, layout, counts, regions, route, sel, hover, start, k, fl.dim, marks, places])
   const reserved = useMemo(() => continentBoxes(layout.sheet, kunark), [layout, kunark])
   const labels = useMemo(() => placeLabels(layout.pos, { bigs: scene.bigs, minors: scene.minors, fs: (theme.labelSize * Math.min(Math.max(k, 0.6), 1.25)) / k, k, reserved }), [layout, scene, theme.labelSize, k, reserved])
   const sites = useMemo(() => worldSites(d.net, layout), [d.net, layout])
@@ -217,7 +233,7 @@ export default function WorldMapView(p: WorldMapProps): JSX.Element {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1, minHeight: 0 }} data-testid="world-map" data-font-licences={`${fellLicence} ${handLicence}`}>
       {FONTS}
-      <WorldControls options={options} start={start} here={d.here} onStart={setStart} known={mine === undefined ? null : mine.hops.length} filters={{ plan: d.plan, questName: d.questName, kinds, zoneKinds, levelOf }} />
+      <WorldControls options={options} start={start} here={d.here} onStart={setStart} known={mine === undefined ? null : mine.hops.length} filters={{ plan: d.plan, questName: d.questName, kinds, zoneTypes, levelOf }} />
       <Box sx={{ flexGrow: 1, minHeight: 360, display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) 360px' }, gap: 1 }}>
         <Paper
           variant="outlined"
@@ -245,7 +261,8 @@ export default function WorldMapView(p: WorldMapProps): JSX.Element {
               <WorldZoneWords texts={labels.texts} leaders={labels.leaders} theme={theme} k={k} hovering={hover !== null} />
             </g>
           </svg>
-          <FigureUi theme={theme} vp={vp} fit={fit} legend={{ ringsAt: marks.level !== undefined ? levelOf : null, ports: marks.ports !== undefined, items: marks.items !== undefined, portLegs: drawn.ports.length > 0 }} />
+          <FigureUi theme={theme} vp={vp} fit={fit} />
+          <WorldLegend zones={scene.zones} theme={theme} routeColor={lines.route.color} planOn={planOn} levelOf={levelOf} portLegs={drawn.ports.length > 0} />
         </Paper>
         <Paper variant="outlined" sx={{ overflow: 'auto', p: 1.75, minHeight: 0, maxHeight: { md: '100%' } }} aria-live="polite">
           <WorldSide
@@ -255,13 +272,14 @@ export default function WorldMapView(p: WorldMapProps): JSX.Element {
             here={d.here}
             bind={d.bind}
             steps={fl.steps}
-            {...(fl.on ? { filtered: { of: d.steps.length, onClear: () => setWorldPrefs({ filter: NO_WORLD_FILTER }) } } : {})}
+            {...(fl.on ? { filtered: { of: d.steps.length, ...(fl.own ? { onClear: () => setWorldPrefs({ filter: NO_WORLD_FILTER }) } : {}) } } : {})}
             dim={fl.dim}
             counts={counts}
             regions={regions}
             plan={d.plan}
             questName={d.questName}
             route={route}
+            trick={trick}
             {...(prefs.myPorts && mine !== undefined ? { myPorts: mine } : {})}
             mode={prefs.mode}
             start={start}

@@ -2,7 +2,7 @@
 // where each copy was, the log's loot since it lands in the bags, its destroys come off. Fixtures only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gapHeld, heldCaption, heldChipLabel, heldIndex, heldLine, heldPickOf, heldPickText, heldSince, heldTitle, heldWhere, isOwnExport, joinHeld, onlyHeld } from '../src/shared/gapHeld'
+import { gapHeld, heldCaption, heldChipLabel, heldIndex, heldLine, heldPickOf, heldPickText, heldSince, heldSinceLessSales, heldTitle, heldWhere, isOwnExport, joinHeld, onlyHeld } from '../src/shared/gapHeld'
 import type { GapRow } from '../src/shared/gaps'
 import type { OwnershipEntry, OwnershipRow } from '../src/shared/planner/ownership'
 import type { LootEvent } from '../src/shared/types'
@@ -158,4 +158,17 @@ test('heldSince is the two posky folds after the instant in one pass, kept per (
   }
   assert.notEqual(heldSince(loot, 15), heldSince(loot, 50))
   assert.notEqual(heldSince([...loot], 15), heldSince(loot, 15), 'a new ledger object is folded again')
+})
+
+test('sales since the export come off the held count, as destroys do', () => {
+  const since = { loot: { 'foo': 2 }, destroyed: { foo: 1 } }
+  const out = heldSinceLessSales(since, [
+    { item: 'Foo +1', count: 2, ts: 200 },
+    { item: 'Foo', count: 5, ts: 50 }
+  ], 100)
+  assert.deepEqual(out.destroyed, { foo: 3 }, 'the sale after the export, at any tier; the one before it is in the export already')
+  assert.deepEqual(out.loot, { foo: 2 })
+  assert.equal(heldSinceLessSales(since, [], 100), since)
+  const dump = { entries: [['foo', [{ name: 'Foo', place: 'inventory', count: 2, location: 'General1', exaltation: false }]]] as unknown as OwnershipEntry[], loadedAt: '2026-01-01T00:00:00Z' }
+  assert.equal(heldIndex(dump, {}, out.destroyed).get('foo'), undefined, 'two held, three gone: nothing held')
 })

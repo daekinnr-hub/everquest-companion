@@ -10,11 +10,16 @@
 // the map on the mob's own pin, never on the guide's numbers. The leveling guide's "Where to obtain
 // mats:" notes for the material follow as guide tips (`GuideTipLines`, owner 2026-11-28): beside
 // the wiki's drops and forage, never in their place; the chip's title names the guide.
+//
+// Where to BUY it is its own column since 2026-12-07 (MaterialBuy.tsx; owner: "can we split this out
+// a bit, it's overwhelming", picking "Separate Buy column"): the log's last purchase and the guide's
+// merchant are drawn there, in its hover, with the wiki's merchants. A guide line that names no
+// merchant ("Farmed", a zone and loc) is a source note and stays in the Where cell (`guideSells`).
 
 import { Fragment, type JSX } from 'react'
 import { Box, Chip, Typography } from '@mui/material'
-import { heldCount, type BookIngredient } from '@shared/tradeskillBook'
-import { GUIDE_TIP, guideTipTitle, tipsFor, type GuideSource } from '@shared/tradeskillGuide'
+import { dumpHeld, type BookIngredient } from '@shared/tradeskillBook'
+import { GUIDE_TIP, guideTipTitle, locatedSource, tipsFor, type GuideMaterialLine, type GuideSource } from '@shared/tradeskillGuide'
 import { depotTip, haveNow } from '@shared/tradeskillHistory'
 import { lastPaid, ppText } from '@shared/tradeskillMoney'
 import { needQty } from '@shared/tradeskillPicked'
@@ -24,6 +29,7 @@ import { formatDate, formatDateTime } from '../../lib/formatDate'
 import { Tooltip } from '../../lib/Tooltip'
 import { useFacts } from './benchFacts'
 import { MerchantLink, MerchantMapLink, ZoneLink } from './tradeskillLinks'
+import { WhereTip } from '../inventory/WhereTip'
 
 const CHIP_SX = { height: 16, fontSize: 10, mr: 0.5 } as const
 
@@ -31,13 +37,21 @@ const CHIP_SX = { height: 16, fontSize: 10, mr: 0.5 } as const
 export const MATERIAL_LINE = 24
 
 const LOG_TIP = 'From your own log.'
+const WIKI_TIP = "From the item's own wiki page (its Sold by list)."
 
-/** Which source a line came from: the player's log, or a community guide. A span, since it sits inside a line's Typography (a p or span), where a div is invalid HTML. */
-export function SourceChip({ kind }: { kind: 'log' | 'guide' }): JSX.Element {
+/** Which source a line came from: the player's log, the item's wiki page, or a community guide. A span, since it sits inside a line's Typography (a p or span), where a div is invalid HTML. */
+export function SourceChip({ kind }: { kind: 'log' | 'wiki' | 'guide' }): JSX.Element {
   if (kind === 'log') {
     return (
       <Tooltip title={LOG_TIP}>
         <Chip component="span" size="small" variant="outlined" color="success" label="your log" sx={CHIP_SX} data-testid="tradeskill-source-log" />
+      </Tooltip>
+    )
+  }
+  if (kind === 'wiki') {
+    return (
+      <Tooltip title={WIKI_TIP}>
+        <Chip component="span" size="small" variant="outlined" label="wiki" sx={CHIP_SX} data-testid="tradeskill-source-wiki" />
       </Tooltip>
     )
   }
@@ -119,6 +133,17 @@ function SourceWords({ source }: { source: GuideSource }): JSX.Element {
   )
 }
 
+/** The guide's line for a material: `own`, the guide's line for this very recipe, else the guide's merchant for the item; null when it has neither. */
+export function useGuideSource(key: string, own?: GuideMaterialLine): GuideSource | null {
+  const { guides } = useFacts()
+  return own?.source ?? locatedSource(guides, key)
+}
+
+/** A guide line that names a merchant: drawn under Buy at. One that names none ("Farmed", a zone and loc) is a source note, under Where. */
+export function guideSells(source: GuideSource | null): source is GuideSource {
+  return source?.merchant !== undefined
+}
+
 /** The recipe guide's merchant, zone and loc for a material. */
 export function GuideSourceLine({ source }: { source: GuideSource }): JSX.Element {
   return (
@@ -137,20 +162,23 @@ export function GuideSourceLine({ source }: { source: GuideSource }): JSX.Elemen
  */
 export function Have({ ingredient, line }: { ingredient: BookIngredient; line?: number }): JSX.Element {
   const { held, craft } = useFacts()
-  const dump = held.index === null ? null : { count: heldCount(held.index, ingredient.name), at: held.dumpedAt }
+  const dump = dumpHeld(held.index, ingredient.name, held.dumpedAt)
   const have = haveNow(dump, craft.depot.get(ingredient.key))
   if (have === null) return <span />
   const enough = have.count >= needQty(ingredient)
   return (
     <Box sx={{ textAlign: 'right' }}>
-      <Typography
-        variant="body2"
-        align="right"
-        sx={{ color: enough ? 'success.main' : 'text.secondary', lineHeight: line === undefined ? undefined : `${String(line)}px` }}
-        data-testid="tradeskill-material-have"
-      >
-        {have.count}
-      </Typography>
+      {/* where the copies are (owner, 2026-12-07: "can we say on hover where they are please?") */}
+      <WhereTip name={ingredient.name}>
+        <Typography
+          variant="body2"
+          align="right"
+          sx={{ color: enough ? 'success.main' : 'text.secondary', lineHeight: line === undefined ? undefined : `${String(line)}px` }}
+          data-testid="tradeskill-material-have"
+        >
+          {have.count}
+        </Typography>
+      </WhereTip>
       {have.source === 'depot' && have.ts !== null && (
         <Tooltip title={depotTip(formatDateTime(have.ts), held.dumpedAt === null ? '' : formatDate(held.dumpedAt))}>
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.1 }} data-testid="tradeskill-material-have-log">

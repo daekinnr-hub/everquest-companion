@@ -71,9 +71,19 @@ test('the events main really builds, every optional field present, carry no key 
   assert.ok(batch !== null)
   const keys = new Set([...Object.keys(batch), ...batch.events.flatMap((e) => Object.keys(e))].filter((k) => !CONTAINER.has(k)))
   for (const key of keys) assert.ok(listed.includes(key), `an event or batch carries "${key}", which the card's list does not name`)
-  assert.ok(!keys.has('characterName') && !JSON.stringify(batch).includes('Primitive'), 'no character name, ever')
+  assert.ok(!keys.has('characterName') && !JSON.stringify(batch).includes('Primitive'), 'no character name unless the switch hands one in')
+  // The credit switch on (2026-12-17): the name rides as `characterName`, which the card names.
+  const named = nextBatch(events, '0.1.64', { events: 100, bytes: 262_144, eventBytes: 4096 }, 'Primitive')
+  assert.ok(named !== null)
+  for (const key of new Set(named.events.flatMap((e) => Object.keys(e)))) assert.ok(listed.includes(key), `a named event carries "${key}", which the card's list does not name`)
+})
+
+test('the character name is on the list only as the switch\'s (2026-12-17)', () => {
+  const line = DROP_OBS_SENT.find((l) => l.fields.includes('characterName'))
+  assert.equal(line?.words, 'Your character name, if you turn this on')
 })
 
 test('the card says what is never sent', () => {
-  for (const words of ['character name', 'chat', 'log lines', 'file paths', 'coordinates']) assert.ok(DROP_OBS_NEVER_SENT.includes(words), words)
+  for (const words of ['chat', 'log lines', 'file paths', 'coordinates']) assert.ok(DROP_OBS_NEVER_SENT.includes(words), words)
+  assert.ok(!DROP_OBS_NEVER_SENT.includes('character name'), 'the name can be sent now, with the switch on')
 })

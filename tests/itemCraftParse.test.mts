@@ -97,6 +97,57 @@ test('a no-skill combine named in words is a recipe when a yield, container or m
   assert.deepEqual(parseCraftRecipes('* See the quest page'), { recipes: [], note: 'See the quest page' })
 })
 
+// The two parenthetical shapes before a source list in the 2026-12 cache: a size (Rebreather) and
+// a note (Halas 10lb Meat Pie, and Cream and the four Filleted pages with the same `(returned)`).
+const REBREATHER = `* [[Skill Tinkering|Tinkering]] (Trivial: 175)
+** '''Yield: Rebreather''' x1
+** In: [[Toolboxes]]
+:: {{SmIcon|1023}} 1 x [[Aqualung]] - Crafted
+:: {{SmIcon|830}} 1 x [[Firewater]] - Crafted
+:: {{SmIcon|1136}} 1 x [[Lime Coated Meshing]] - Bought
+:: {{SmIcon|906}} 1 x [[Metal Fastening]] - Bought
+:: {{SmIcon|550}} 1 x [[Platemail Helm]] (Med) - Bought
+:: {{SmIcon|853}} 1 x [[Sharkskin Tubing]] - Bought`
+
+const HALAS_MEAT_PIE = `* [[Baking]] (Trivial: 226)
+** '''Yield: Halas 10lb Meat Pie''' x6
+** In [[Oven]]:
+**: {{SmIcon|514}} 1 x [[Sage Leaf]] - Bought
+**: {{SmIcon|1090}} 2 x [[Clump of Dough]] - Crafted
+**: {{SmIcon|1013}} 1 x [[Pie Tin]] (returned) - Crafted`
+
+const MITHRIL_ARROW_SHAFTS = `* [[Skill Blacksmithing|Blacksmithing]] (Trivial: 57)
+** '''Yield: Mithril Bundled Arrow Shafts''' x2
+** In [[Feir\`Dal Forge]]:
+:: {{SmIcon|1035}} 1x [[File]] (Not Consumed)
+:: {{SmIcon|1151}} 1x [[Arrow Shaft Mold]]`
+
+test('a parenthetical size or note between the link and the source list keeps the source (Rebreather\'s Platemail Helm (Med) - Bought)', () => {
+  const rows = (field: string): string[] =>
+    parseCraftRecipes(field).recipes[0].ingredients.map((i) => `${String(i.qty)} ${i.name} - ${(i.sources ?? []).join(', ')}`)
+  assert.deepEqual(rows(REBREATHER), [
+    '1 Aqualung - Crafted',
+    '1 Firewater - Crafted',
+    '1 Lime Coated Meshing - Bought',
+    '1 Metal Fastening - Bought',
+    '1 Platemail Helm - Bought',
+    '1 Sharkskin Tubing - Bought'
+  ])
+  assert.deepEqual(rows(HALAS_MEAT_PIE), ['1 Sage Leaf - Bought', '2 Clump of Dough - Crafted', '1 Pie Tin - Crafted'])
+  // A note with no source after it states none, as before.
+  assert.deepEqual(rows(MITHRIL_ARROW_SHAFTS), ['1 File - ', '1 Arrow Shaft Mold - '])
+})
+
+test('COMMITTED DATA: the seven pages with a parenthetical before a source list carry that source', () => {
+  const items = buildItemDbIndex(itemsJson as unknown as ItemDbFile)
+  const sourceOf = (page: string, ingredient: string): string[] | undefined =>
+    items.get(page.toLowerCase())?.craftedBy?.flatMap((r) => r.ingredients).find((i) => i.name === ingredient)?.sources
+  assert.deepEqual(sourceOf('Rebreather', 'Platemail Helm'), ['Bought'])
+  assert.deepEqual(sourceOf('Halas 10lb Meat Pie', 'Pie Tin'), ['Crafted'])
+  assert.deepEqual(sourceOf('Cream', 'Dairy Spoon'), ['Crafted'])
+  for (const animal of ['Bear', 'Lion', 'Mammoth', 'Wolf']) assert.deepEqual(sourceOf(`Filleted ${animal}`, 'Filleting Knife'), ['Crafted'])
+})
+
 test('yield lines in their other spellings: markup off, a count alone means the item itself, and `In:` names the first container', () => {
   const one = (field: string): Record<string, unknown> => ({ ...parseCraftRecipes(`* [[Blacksmithing]] (Trivial: 21)\n${field}`).recipes[0], ingredients: undefined, tradeskill: undefined, trivial: undefined })
   assert.deepEqual(one("** '''Yield: Gnome Kabobs''' x2"), { ingredients: undefined, tradeskill: undefined, trivial: undefined, yieldItem: 'Gnome Kabobs', yieldQty: 2 })

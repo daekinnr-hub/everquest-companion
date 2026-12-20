@@ -13,9 +13,18 @@
 // that overlap in time but share no head are a stranger case (a log edited by hand); the later is
 // held back and the player is told.
 //
+// A CHARACTER WITH SEVERAL NAMES (Rulers of Kunark aliases) has one log per name, all folded as one,
+// and archives each name's log on its own (2026-12-08). Rule 2 holds against every log the engine
+// folds: whatever it read is never shown again. Rules 3 and 5 compare TIMES, and the names' logs
+// interleave in time by nature (one name played in the morning, the other at noon, the first again at
+// night), so they compare a segment only with its own name's log and its own name's archives
+// (`segmentLogName`): the game writes a name's lines into that name's file only, so another name's
+// log or archive cannot hold them. A log that names no file (`LiveLog.name` absent) is every
+// segment's own, which is the one-name rule as it always was.
+//
 // Pure: the caller reads the live log's head and passes it in.
 
-import type { Segment } from './segment'
+import { sameLogName, segmentLogName, type Segment } from './segment'
 
 /** Why a sealed segment of this character is not being shown. */
 export type HeldReason =
@@ -35,12 +44,21 @@ export interface LiveLog {
   headSha256: (n: number) => string | null
   /** The live log's first line stamp (`logStampKey`), or null for an empty log. */
   firstStamp: string | null
+  /** The log's file name (`eqlog_<Name>_<server>.txt`): rule 3 holds a segment back only against its
+   *  own name's log. Absent: the log is every segment's own (one log, the rule before aliases). */
+  name?: string
 }
 
 export interface EligibleInput {
   segments: readonly Segment[]
   character: string
   live: LiveLog
+  /**
+   * The character's other logs the engine folds with the live one (Rulers of Kunark aliases,
+   * `priorLogs`). Rule 2 holds a segment back against each of them as against the live log (whatever
+   * the engine read is never shown again from an archive), and rule 3 against the one of its own name.
+   */
+  alsoFolded?: readonly LiveLog[]
   sealedThisAttach: ReadonlySet<string>
 }
 
@@ -54,12 +72,27 @@ function byStart(a: Segment, b: Segment): number {
   return a.log.firstStamp.localeCompare(b.log.firstStamp) || a.log.bytes - b.log.bytes
 }
 
-/** Rules 2 to 4 for one segment, against the live log. */
+/** The log is the one the segment was archived from (`LiveLog.name`). */
+function ownLog(s: Segment, live: LiveLog): boolean {
+  return live.name === undefined || sameLogName(segmentLogName(s), live.name)
+}
+
+/** Rules 2 and 3 for one segment, against one log the engine folds: rule 3 only against its own name's log. */
+function foldedReason(s: Segment, live: LiveLog): HeldReason | null {
+  if (live.headSha256(s.log.headBytes) === s.log.headSha256) return 'live-log-contains-it'
+  if (!ownLog(s, live)) return null
+  const first = live.firstStamp
+  if (first !== null && first < s.log.lastStamp) return 'overlaps-live-log'
+  return null
+}
+
+/** Rules 2 to 4 for one segment, against the live log and every other log folded with it. */
 function liveReason(s: Segment, input: EligibleInput): HeldReason | null {
   if (input.sealedThisAttach.has(s.id)) return 'sealed-this-attach'
-  if (input.live.headSha256(s.log.headBytes) === s.log.headSha256) return 'live-log-contains-it'
-  const first = input.live.firstStamp
-  if (first !== null && first < s.log.lastStamp) return 'overlaps-live-log'
+  for (const live of [input.live, ...(input.alsoFolded ?? [])]) {
+    const reason = foldedReason(s, live)
+    if (reason !== null) return reason
+  }
   return null
 }
 
@@ -68,7 +101,7 @@ function sameLog(a: Segment, b: Segment): boolean {
   return n === a.log.headBytes && n === b.log.headBytes && a.log.headSha256 === b.log.headSha256
 }
 
-/** Rule 5: keep the longest capture of each log, then refuse what overlaps in time. */
+/** Rule 5: keep the longest capture of each log, then refuse what overlaps in time an archive of the same name's log. */
 function dedupe(candidates: Segment[], held: Held[]): Segment[] {
   const kept: Segment[] = []
   for (const s of candidates) {
@@ -83,13 +116,17 @@ function dedupe(candidates: Segment[], held: Held[]): Segment[] {
   }
   kept.sort(byStart)
   const shown: Segment[] = []
+  // The newest shown archive of each name's log (one name: the newest shown, as always).
+  const lastOf = new Map<string, Segment>()
   for (const s of kept) {
-    const prev = shown[shown.length - 1]
+    const name = segmentLogName(s).toLowerCase()
+    const prev = lastOf.get(name)
     if (prev !== undefined && s.log.firstStamp < prev.log.lastStamp) {
       held.push({ id: s.id, reason: 'overlaps-another-archive' })
       continue
     }
     shown.push(s)
+    lastOf.set(name, s)
   }
   return shown
 }

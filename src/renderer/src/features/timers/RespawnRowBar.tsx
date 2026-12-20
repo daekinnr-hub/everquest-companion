@@ -80,6 +80,10 @@
 // THE ROW RENDERS EVERY SECOND, ITS STILL PARTS DO NOT (efficiency review, 2026-12-03). `nowMs`
 // reaches only the clock line, the seen line and the bar; the where line, the duration unit and the
 // gaps line read nothing that ticks, so they are memoized and the clock's render passes them by.
+//
+// AND THE WHERE LINE LEADS WITH THE TIER (owner, 2026-12-14). The tab's zone view holds every tier of
+// the zone, so a clock in a tiered zone wears its D0-D4 chip before the zone line; an open-world zone
+// with no tier draws none (`respawnRowTier`, shared/respawnTiers.ts).
 
 import { Box, Button, IconButton, LinearProgress, Stack, Typography } from '@mui/material'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
@@ -98,10 +102,13 @@ import {
   type RespawnReading,
   type RespawnRow
 } from '@shared/respawn'
+import { RESPAWN_LATE_LABEL, respawnIsRange } from '@shared/respawnLate'
 import Tooltip from '../../lib/Tooltip'
+import { DifficultyChip } from '../../lib/DifficultyChip'
 import { MOB_CARD_SLOT_PROPS, MobCard } from '../../lib/hoverCards'
 import { fmtDuration } from '../buffs/format'
 import { mainMobLookup } from './mobLookup'
+import { MAIN_CARD_DROPS } from '../../lib/mainCardDrops'
 import { RespawnEditDialog } from './RespawnEditDialog'
 import { MobNameLink, ZoneLink, type TimerLinks } from './timerLinks'
 import { UnwatchButton } from './UnwatchButton'
@@ -394,10 +401,13 @@ export function RespawnRowBar({
   onConfirmSighting,
   onUnwatch,
   onSetCustom,
-  links
+  links,
+  tier
 }: {
   row: RespawnRow
   nowMs: number
+  /** The clock's difficulty chip (0 … 4); absent or null in a zone with no tiers, so no chip. */
+  tier?: number | null | undefined
   /** Absent on a surface with no way to write (nothing today) — the button then does not exist. */
   onConfirmSighting?: (rowId: string) => void
   /** Same contract: no writer, no control. Round 4's affordance, on the mob rather than in a list. */
@@ -438,7 +448,7 @@ export function RespawnRowBar({
           editing ? (
             ''
           ) : (
-            <MobCard mob={row.display} note={respawnCardNote(row, fmtDuration)} lookup={mainMobLookup} />
+            <MobCard mob={row.display} note={respawnCardNote(row, fmtDuration)} lookup={mainMobLookup} drops={MAIN_CARD_DROPS} />
           )
         }
         slotProps={MOB_CARD_SLOT_PROPS}
@@ -476,9 +486,16 @@ export function RespawnRowBar({
         >
             <NameAndClock row={row} nowMs={nowMs} r={r} t={t} onUnwatch={onUnwatch} links={links} />
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.25 }}>
+            {tier != null && <DifficultyChip tier={tier} testId="respawn-tier" />}
             <WhereLine zone={row.zone} basis={basis} links={links} />
             <DurationUnit row={row} onEdit={onSetCustom === undefined ? undefined : openEdit} />
           </Stack>
+          {/* Its own line: beside the zone name it was cut off in a narrow window. */}
+          {respawnIsRange(r) && (
+            <Typography variant="caption" data-testid="respawn-late" sx={{ display: 'block', mt: 0.25, color: 'text.secondary' }}>
+              {RESPAWN_LATE_LABEL}
+            </Typography>
+          )}
           <WorkingLine row={row} />
           {r.seen && <SeenRow row={row} nowMs={nowMs} onConfirmSighting={onConfirmSighting} />}
           <ClockBar hasEstimate={hasEstimate} r={r} t={t} />

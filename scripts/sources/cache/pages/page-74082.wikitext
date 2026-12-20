@@ -1,0 +1,6 @@
+<noinclude>This is the list of the Berserker Class Race Quests
+
+This has been put in its own document to make includes simpler from other documents rather than using #lsth: which is temperamental.</noinclude>
+* [[Berserker Epic Quest]]
+
+* [[Berserker Plane of Sky Tests]]

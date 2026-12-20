@@ -40,6 +40,9 @@ const priceAt = (b: AaBoardRow, rank: number): number | null => aaRankCosts(b.r.
 
 const orderOf = (n: number | null): number => n ?? Number.POSITIVE_INFINITY
 
+/** Points from the held rank to the top (the list's second sort key, and the plan's tie-break so the two agree). */
+const toMaxOf = (b: AaBoardRow): number => (b.cost === null ? 0 : b.cost.total - b.cost.spent)
+
 /** The cheapest next rank among the rows at their planned ranks; null when none has a stated price. */
 function cheapestStep(rows: readonly AaBoardRow[], reach: ReadonlyMap<AaBoardRow, number>): { b: AaBoardRow; c: number } | null {
   let best: { b: AaBoardRow; c: number } | null = null
@@ -47,7 +50,7 @@ function cheapestStep(rows: readonly AaBoardRow[], reach: ReadonlyMap<AaBoardRow
     const k = reach.get(b) ?? 0
     const c = k < b.max ? priceAt(b, k + 1) : null
     if (c === null) continue
-    if (best === null || c < best.c || (c === best.c && b.r.key < best.b.r.key)) best = { b, c }
+    if (best === null || c < best.c || (c === best.c && (toMaxOf(b) < toMaxOf(best.b) || (toMaxOf(b) === toMaxOf(best.b) && b.r.key < best.b.r.key)))) best = { b, c }
   }
   return best
 }
@@ -64,7 +67,7 @@ export function aaRecommend(board: readonly AaBoardRow[], budget: number): AaRec
   const items = rows.map((b) => ({
     b,
     next: b.cost?.next ?? null,
-    toMax: b.cost === null ? 0 : b.cost.total - b.cost.spent,
+    toMax: toMaxOf(b),
     gives: aaEffectValue(b.effect, b.r.rank + 1),
     reach: reach.get(b) ?? b.r.rank
   }))
@@ -88,4 +91,28 @@ export interface AaNotForPoints {
 export function aaNotForPoints(board: readonly AaBoardRow[]): AaNotForPoints {
   const bane = board.find((b) => b.r.row.name === 'Banestrike')
   return { banestrike: bane === undefined ? null : { rank: bane.r.rank, max: bane.max } }
+}
+
+/**
+ * The rows the Spend card lists: the ones the points actually buy (reach above their rank), first `max`, and
+ * how many more the points also buy. The card said "6 of 6 points" over four rows because it listed the first
+ * four of every buyable row, not the six the plan bought (UI review, 2026-12-11). With nothing bought (no
+ * points), the first `max` of the plan.
+ */
+export function aaSpendRows(recs: AaRecs, max: number): { shown: AaRecItem[]; more: number; morePts: number } {
+  const bought = recs.items.filter((i) => i.reach > i.b.r.rank)
+  if (bought.length === 0) return { shown: recs.items.slice(0, max), more: 0, morePts: 0 }
+  const rest = bought.slice(max)
+  return { shown: bought.slice(0, max), more: rest.length, morePts: rest.reduce((s, i) => s + (aaItemSpend(i) ?? 0), 0) }
+}
+
+/** The points the plan spends on one row: the prices of the ranks from the held one to `reach`; null when one is unstated. */
+export function aaItemSpend(i: AaRecItem): number | null {
+  let sum = 0
+  for (let k = i.b.r.rank + 1; k <= i.reach; k++) {
+    const c = priceAt(i.b, k)
+    if (c === null) return null
+    sum += c
+  }
+  return sum
 }

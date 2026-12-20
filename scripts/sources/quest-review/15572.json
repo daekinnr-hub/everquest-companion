@@ -5,43 +5,10 @@
   ],
   "note": "The page does not say where a Water Flask comes from. Guard Lasen spawns at 6am and despawns at 8pm game time; the page says the quest cannot be done at night. It is a time limit, not a faction gate, so it is not written as a gate. The Exp Gain tables are player data, not quest steps.",
   "override": {
-    "steps": [
+    "stepFacts": [
       {
-        "factions": [
-          {
-            "faction": "Merchants of Qeynos",
-            "up": true
-          },
-          {
-            "faction": "Circle of Unseen Hands",
-            "up": false
-          },
-          {
-            "faction": "Kane Bayle",
-            "up": true
-          },
-          {
-            "faction": "Corrupt Qeynos Guards",
-            "up": false
-          },
-          {
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Water Flask"
-          }
-        ],
-        "id": "345634b9",
-        "kind": "give",
-        "npc": "Guard Lasen",
-        "order": 0,
-        "part": "Walkthrough",
-        "text": "Bring Guard Lasen a Water Flask for coin and faction",
-        "warn": "This quest will make you KOS with Corrupt Qeynos Guards quickly",
-        "zone": "Qeynos"
+        "id": "b9b57ba8",
+        "warn": "This quest will make you KOS with Corrupt Qeynos Guards quickly"
       }
     ]
   },
@@ -103,8 +70,8 @@
     "wikiFix": "Add a Checklist section: get a Water Flask, give it to Guard Lasen in the daytime; move the Exp Gain tables under a Notes heading."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "a2c34676d983",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "66749e2acc11",
   "signals": [
     "walkthroughNoSteps"
   ],

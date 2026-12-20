@@ -34,11 +34,15 @@
 
 use crate::event::{Event, Kind};
 use crate::jsmap::JsMap;
+use crate::message_overlay::message_text_of;
+use crate::modules::consider::{mob_key, mob_key_ref};
+use crate::modules::loot_place::PlaceTrack;
+use crate::modules::respawn_away::Absences;
 use crate::modules::respawn_learned::{LearnedStore, WikiSays};
 use crate::modules::respawn_seen::seen_names_of;
-use crate::modules::respawn_wiki::{floor_of, resolve_respawn, wiki};
+use crate::modules::respawn_wiki::wiki_row;
 use crate::EqModule;
-use eqlog::names::{id_key, id_key_ref};
+use eqlog::names::id_key;
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -46,6 +50,10 @@ use serde_json::{json, Value};
 /// the zone's tiers and instances. A child module, for the fields.
 #[path = "respawn_places.rs"]
 mod places;
+
+/// `respawn.history` and the row builder the watch list shares with it. A child module, for the fields.
+#[path = "respawn_history.rs"]
+mod history;
 
 /// `shared/respawn.ts RESPAWN_SHAPE_VERSION`.
 const RESPAWN_SHAPE_VERSION: i64 = 4;
@@ -122,6 +130,12 @@ pub struct RespawnRow {
     /// The gap the kills agree on, when they do: under `wiki_ms` it is the floor in force.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agreed_ms: Option<i64>,
+    /// How long you were out of the place since `base_ts`, in absences that ended (`respawn_away.rs`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub away_ms: Option<i64>,
+    /// Since when you are out of it now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub away_since: Option<i64>,
 }
 
 /// A mob you recently killed, offered in the view as a one-click watch.
@@ -144,7 +158,7 @@ struct RespawnCandidate {
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RespawnWatchPref {
-    /// Canonical (lowercased) mob name — what a death line's name canonicalizes to.
+    /// The mob key (`consider::mob_key`) — what a death line's name canonicalizes to.
     pub key: String,
     /// The name as the log printed it, for display.
     pub display: String,
@@ -169,7 +183,7 @@ impl RespawnPrefs {
     ///
     /// It normalizes as `shared/respawn.ts normalizeRespawnPrefs` does, because an engine that
     /// trusted the wire would be a third place with its own idea of what a watch is. The key is
-    /// lowercased and capped, a watch with no key or a duplicate key is dropped, an out-of-range
+    /// the mob key (`canonRespawnKey`) and capped, a watch with no key or a duplicate key is dropped, an out-of-range
     /// `customSec` is dropped (reading as "use what you learn", never as zero), and the list is
     /// capped.
     ///
@@ -193,12 +207,9 @@ impl RespawnPrefs {
             .into_iter()
             .flatten()
         {
-            let key: String = w
-                .get("key")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .trim()
-                .to_lowercase()
+            // The mob key (`consider::mob_key`), so a watch stored as `deep`, as `*deep` (from a
+            // starred kill's row) or with a backtick meets the clock its kills key to.
+            let key: String = mob_key(w.get("key").and_then(Value::as_str).unwrap_or_default())
                 .chars()
                 .take(MAX_NAME)
                 .collect();
@@ -220,7 +231,10 @@ impl RespawnPrefs {
                 .filter(|s| s.is_finite())
                 .map(|s| s as i64)
                 .filter(|s| (MIN_SEC..=MAX_SEC).contains(s));
-            let shared_name = w.get("sharedName").and_then(Value::as_bool).unwrap_or(false);
+            let shared_name = w
+                .get("sharedName")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             watches.push(RespawnWatchPref {
                 display: if display.is_empty() {
                     key.clone()
@@ -316,12 +330,16 @@ pub struct RespawnModule {
     awaiting: std::collections::HashSet<String>,
     /// The learned evidence (`respawn_learned.rs`): every mob's gaps, apart from the history.
     learned: LearnedStore,
-    /// `Player X creating instance <Zone> <Id>.` not yet followed by a zone line: the base zone
-    /// (lowercase) and the id. A private instance's zone line is byte-identical to the open world's
-    /// (`Lake Nerius 4 (Refined)` both ways), so this notice is what keeps their clocks apart
-    /// (owner, 2026-11-03: "i'm in an INSTANCE +4 and the timer is showing the time from the
-    /// previous kill in the +4 OPEN WORLD non instance").
-    pending_instance: Option<(String, i64)>,
+    /// Open world or private instance. An instance's zone line is byte-identical to the open
+    /// world's (`Lake Nerius 4 (Refined)` both ways), so this tracker is what keeps their clocks
+    /// apart (owner, 2026-11-03: "i'm in an INSTANCE +4 and the timer is showing the time from the
+    /// previous kill in the +4 OPEN WORLD non instance"; `entered` in `respawn_places.rs`).
+    place: PlaceTrack,
+    /// In a stay the zone line could not place (`PlaceTrack::is_unsure`): what each mob named in it had
+    /// on the instance's clock before, so the stay's kills can go to the open world's.
+    unsure: std::collections::BTreeMap<String, Option<MobHistory>>,
+    /// When you were out of each place: a zone nobody is in runs its respawns slower (`respawn_away.rs`).
+    away: Absences,
 }
 
 impl RespawnModule {
@@ -336,11 +354,20 @@ impl RespawnModule {
             now_ms: construction_now_ms,
             watch_index: std::collections::HashMap::new(),
             awaiting: std::collections::HashSet::new(),
-            pending_instance: None,
+            place: PlaceTrack::default(),
+            unsure: std::collections::BTreeMap::new(),
+            away: Absences::default(),
             learned: LearnedStore::default(),
         };
         m.reindex_watches();
         m
+    }
+
+    /// `me` is the log's character name: only your own removal from an instance ends it (`loot_place.rs`).
+    #[must_use]
+    pub fn with_me(mut self, me: Option<&str>) -> Self {
+        self.place = PlaceTrack::new(me);
+        self
     }
 
     fn reindex_watches(&mut self) {
@@ -374,8 +401,9 @@ impl RespawnModule {
             return;
         }
         // Borrowed: the name is already its own key on nearly every line, and both refusals below
-        // are lookups.
-        let key = id_key_ref(name);
+        // are lookups. The mob key, so `*Deep` on a combat line is the `deep` a watch names.
+        let key = mob_key_ref(name);
+        self.named_up(&key, ts);
         if self.watch_of(&key).is_none() {
             // Not watched: only the learned evidence wants this line, and only for a mob that died in
             // this stay and has not shown life yet. Nothing is published for it (owner, 2026-10-25:
@@ -467,6 +495,7 @@ impl RespawnModule {
     }
 
     fn record_death(&mut self, key: &str, display: &str, ts: i64) {
+        self.named_up(key, ts);
         let id = format!("{}::{}", id_key(&self.zone), key);
         let mut learned_gap: Option<i64> = None;
         let mut h = match self.history.take(&id) {
@@ -535,58 +564,7 @@ impl RespawnModule {
     /// depends on `now`.
     fn row_for(&self, h: &MobHistory) -> Option<RespawnRow> {
         let watch = self.watch_index.get(&h.key)?;
-        let custom_ms = watch.custom_sec.map(|s| s * 1000);
-        let wiki_row = wiki().get(&h.key);
-        let wiki_ms = wiki_row.and_then(|w| w.seconds).map(|s| s * 1000);
-        // A shared name's short gaps are two spawns mixed (owner, 2026-11-09): only the gaps of ten
-        // minutes or more count, and the lowest of those is the estimate.
-        let (min_gap_ms, samples) = if watch.shared_name { self.pooled_gaps_above(h, SHARED_NAME_FLOOR_MS) } else { self.pooled_gaps(h) };
-        // Three agreeing gaps beat a longer wiki time (fork #8); a shared name's short gaps stay out.
-        let agreed_ms = self.agreed_gap(h, if watch.shared_name { SHARED_NAME_FLOOR_MS } else { 0 });
-        let (estimate_ms, source) = resolve_respawn(custom_ms, min_gap_ms, samples, floor_of(wiki_ms, agreed_ms));
-        let base = base_of(h);
-        let mut row = RespawnRow {
-            id: format!("{}::{}", id_key(&h.zone), h.key),
-            key: h.key.clone(),
-            display: h.display.clone(),
-            zone: h.zone.clone(),
-            base_ts: base,
-            basis: if base == h.last_ts {
-                "death"
-            } else {
-                "sighting"
-            },
-            source,
-            samples,
-            kills: h.kills,
-            seen_ts: None,
-            seen_via: None,
-            estimate_ms,
-            observed_ms: min_gap_ms,
-            gaps_ms: None,
-            custom_ms,
-            shared_name: watch.shared_name,
-            wiki_text: wiki_row.map(|w| w.text.clone()),
-            wiki_ms,
-            // The page those words came from, so the edit modal can link to it: quoting a source
-            // the reader cannot open is half a provenance.
-            wiki_page: wiki_row.map(|w| w.page.clone()),
-            agreed_ms,
-        };
-        // A mention from the fight that KILLED the mob is not a sighting of the spawn that follows,
-        // so a row must never open in the seen state.
-        if h.seen_ts.is_some_and(|s| s > base) {
-            row.seen_ts = h.seen_ts;
-            row.seen_via = h.seen_via;
-        }
-        // Newest first on the wire, and a COPY, so a reader holding a snapshot never sees the fold
-        // mutate it.
-        if !h.gaps.is_empty() {
-            let mut out = h.gaps.clone();
-            out.reverse();
-            row.gaps_ms = Some(out);
-        }
-        Some(row)
+        Some(self.row_with(h, watch))
     }
 
     /// `orderRespawnRows` — SEEN first, then live clocks by soonest due, then the ones with no
@@ -659,7 +637,7 @@ impl RespawnModule {
             "recent": recent,
             "prefs": self.prefs,
             // Every mob's gaps, watched or not, with what its wiki page says (respawn_learned.rs).
-            "learned": self.learned.published(|key| wiki().get(key).map(|w| WikiSays {
+            "learned": self.learned.published(|key| wiki_row(key).map(|w| WikiSays {
                 text: w.text.clone(),
                 ms: w.seconds.map(|s| s * 1000),
                 page: w.page.clone(),
@@ -715,7 +693,7 @@ impl RespawnModule {
                 }
             }
             if recent.len() < RESPAWN_MAX_RECENT {
-                let wiki_row = wiki().get(&h.key);
+                let wiki_row = wiki_row(&h.key);
                 recent.push(RespawnCandidate {
                     key: h.key.clone(),
                     display: h.display.clone(),
@@ -746,7 +724,9 @@ impl EqModule for RespawnModule {
         self.learned.clear();
         self.zone = String::new();
         self.zone_since = 0;
-        self.pending_instance = None;
+        self.place.clear();
+        self.unsure.clear();
+        self.away.clear();
         // Re-read the "wall clock", which here is the pinned construction instant — see the
         // header. Over there this line is `Date.now()`.
         self.now_ms = self.construction_now_ms;
@@ -754,6 +734,7 @@ impl EqModule for RespawnModule {
     }
 
     fn on_event(&mut self, ev: &Event, _live: bool) {
+        self.away.on_line(ev.ts());
         match ev.kind_of() {
             Kind::Epoch => {
                 // A character rebirth invalidates the live clocks and takes the learned gaps with
@@ -763,13 +744,29 @@ impl EqModule for RespawnModule {
                 self.history.clear();
                 self.awaiting.clear();
                 self.learned.clear();
+                self.unsure.clear();
                 self.rev += 1;
             }
             Kind::InstanceCreate => self.instance_created(ev),
             Kind::Zone => self.entered(ev),
+            Kind::SessionStart => {
+                self.place.on_login();
+                self.away.on_login(ev.ts());
+            }
+            Kind::CrawlDone => self.place.on_done(),
+            Kind::CastBegin | Kind::OtherCastBegin => {
+                self.place.on_cast(ev.ts(), ev.str("spell").unwrap_or_default());
+            }
+            Kind::Unknown | Kind::SelfWho => {
+                if self.place.on_line(ev.ts(), message_text_of(ev.raw())) {
+                    self.was_open();
+                }
+            }
             Kind::Death if is_counted_kill(ev) => {
                 let name = ev.str("name").unwrap_or_default();
-                self.record_death(&id_key(name), name, ev.ts());
+                // Keyed by the mob key (`*Deep` is `deep`, the page's and the watch's key); the row
+                // still draws the name as the log wrote it.
+                self.record_death(&mob_key(name), name, ev.ts());
             }
             _ => {}
         }

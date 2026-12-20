@@ -191,3 +191,49 @@ test('climbs: an earlier climb joins the reference at its known penalty, measure
   const edited = guideClimbs({ levels, spends, snap: s }, { [String(R1)]: 3 })
   assert.equal(edited.find((r) => r.ts === R2)?.measured?.factor, 1.2)
 })
+
+test('crawls: the running token task counts its zones since the last token; a token held stops it (owner log, Nov 19-20)', () => {
+  // The owner's log, 2026-11-19, every completion: `You have completed the Dungeon Crawl and earned reward loot!`,
+  // then in the same second `You have been assigned the task 'Dungeon Crawler's Reincarnation Token'.` (the first only)
+  // and `Your task 'Dungeon Crawler's Reincarnation Token' has been updated.` twice; the fifth adds
+  // `You have been given: Dungeon Crawlers Reincarnation Token`. On Nov 20 a crawl gets `You were unable to receive the
+  // task for a new Dungeon Crawlers Reincarnation Token because you already have a token.`
+  const at = (d: number, h: number, m: number, s: number): number => new Date(2026, 10, d, h, m, s).getTime()
+  const stays: [string, number, number][] = [
+    ['The Ruins of Old Guk', at(18, 23, 28, 40), at(19, 0, 5, 6)],
+    ['Permafrost Keep', at(19, 21, 24, 10), at(19, 21, 44, 5)],
+    ["Nagafen's Lair", at(19, 21, 45, 52), at(19, 22, 3, 26)],
+    ['Kedge Keep', at(19, 22, 6, 25), at(19, 22, 30, 38)],
+    ['The Ruins of Old Paineel', at(19, 22, 35, 15), at(20, 0, 4, 41)],
+    ["Nagafen's Lair", at(20, 19, 9, 32), at(20, 19, 24, 9)]
+  ]
+  const done = [at(19, 0, 1, 47), at(19, 21, 41, 37), at(19, 22, 0, 5), at(19, 22, 27, 4), at(19, 23, 56, 14), at(20, 19, 23, 13)]
+  const lines: [number, string][] = [
+    [done[0], 'assigned'], [done[0], 'updated'], [done[0], 'updated'],
+    ...done.slice(1, 5).flatMap((t): [number, string][] => [[t, 'updated'], [t, 'updated']]),
+    [done[4], 'given'],
+    [done[5], 'held']
+  ]
+  const upTo = (n: number, last: number) => {
+    const keep = lines.filter(([t]) => t <= last)
+    return snap({
+      zoneStart: stays.slice(0, n).map((s) => s[1]),
+      zoneEnd: stays.slice(0, n).map((s) => s[2]),
+      zoneName: stays.slice(0, n).map((s) => s[0]),
+      crawlTs: done.filter((t) => t <= last),
+      tokenTs: keep.map(([t]) => t),
+      tokenStep: keep.map(([, s]) => s)
+    })
+  }
+  // after Kedge Keep: four of five counted, in order
+  const four = playerCrawls(upTo(4, done[3]), [])
+  assert.deepEqual(four.toward, ['The Ruins of Old Guk', 'Permafrost Keep', "Nagafen's Lair", 'Kedge Keep'])
+  assert.equal(four.holding, false)
+  assert.equal(four.counted, 4)
+  // Old Paineel earns the token in its own second: that crawl closes this task, and a token is held
+  const given = playerCrawls(upTo(5, done[4]), [])
+  assert.deepEqual([given.toward, given.holding, given.counted, given.tokens], [[], true, 5, 1])
+  // the refused crawl next day counts toward nothing
+  const refused = playerCrawls(upTo(6, done[5]), [])
+  assert.deepEqual([refused.toward, refused.holding, refused.held], [[], true, 1])
+})

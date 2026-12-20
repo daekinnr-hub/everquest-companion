@@ -29,9 +29,12 @@ import CloseIcon from '@mui/icons-material/Close'
 import { Tooltip } from '../../lib/Tooltip'
 import { CellLink } from '../../lib/CellLink'
 import { MadeByLink } from '../../lib/tradeskillLink'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
 import { DonorName, EraChip, MismatchChip, NoSlotChip, StateChip } from '../planner/PlannerChips'
 import { classesMismatch } from '../planner/plannerClasses'
-import { currentEraLabel } from '../planner/plannerData'
+import type { MobPlaces } from '@shared/mobPlace'
+import { useMobPlaces } from '../../lib/mobPlaces'
+import { PlaceChips } from '../../lib/PlaceChips'
 import { campTail, campText, costText, type FarmGroup, type FarmNeed, type FarmRow, type FarmZone } from '../planner/plannerFarm'
 // The drop trio's two doors (gear/dropLinks.ts), reused verbatim: this tab is where the Gear
 // tab's wish column sends items, so its zone and camp names open the same surfaces, by the same
@@ -41,7 +44,8 @@ import type { MobTarget } from '../mobs/mobTarget'
 import type { ZoneShort } from '@shared/maps'
 import type { ClassAbbr } from '@shared/classCombo'
 import { WantedFor } from './WishReason'
-import { EraWarning } from '../../components/EraWarning'
+import { EraFilterChip } from '../../components/EraFilterChip'
+import { HiddenByFiltersNote } from '../../components/HiddenByFiltersNote'
 
 const KIND_HINT: Record<FarmGroup['kind'], string> = {
   zone: 'Wishes whose best-known camp is in this zone.',
@@ -118,6 +122,8 @@ export interface WishRowProps {
   onOpenLoot?: (item: string) => void
   /** the camp mob's door to its page; absent, the camp line is the plain text it was */
   onOpenMob?: (t: MobTarget) => void
+  /** the camp mob's places (Open world, Dungeon Crawl, Raid: lib/mobPlaces.tsx), looked up once per group */
+  placeOf?: (mob: string) => MobPlaces
   /** the "also:" zones' door to the Maps tab; absent, plain text */
   onOpenMapZone?: (zone: ZoneShort) => void
 }
@@ -140,7 +146,19 @@ function CampLine({ row, onOpenMob }: { row: FarmRow; onOpenMob?: ((t: MobTarget
   )
 }
 
-function Row({ row, classes, imported, onRemove, onOpenLoot, onOpenMob, onOpenMapZone }: WishRowProps): JSX.Element {
+/** The camp mob's place chips, on a line of their own under the clipped camp line; nothing when nothing places it. */
+function CampPlaces({ row, placeOf }: { row: FarmRow; placeOf: ((mob: string) => MobPlaces) | undefined }): JSX.Element | null {
+  const first = row.sources[0]
+  const at = first === undefined || placeOf === undefined ? null : placeOf(first.mob)
+  if (at === null || at.places.length === 0) return null
+  return (
+    <Typography variant="caption" component="div" noWrap sx={{ ml: -0.5 }}>
+      <PlaceChips places={at.places} titles={at.titles} openGuess={at.openGuess} />
+    </Typography>
+  )
+}
+
+function Row({ row, classes, imported, onRemove, onOpenLoot, onOpenMob, onOpenMapZone, placeOf }: WishRowProps): JSX.Element {
   return (
     <Stack
       direction="row"
@@ -149,6 +167,7 @@ function Row({ row, classes, imported, onRemove, onOpenLoot, onOpenMob, onOpenMa
       data-item={row.itemKey}
       sx={{ alignItems: 'center', flexWrap: 'nowrap', py: 0.5, px: 1, borderBottom: 1, borderColor: 'divider' }}
     >
+      <ItemIcon name={row.name} />
       <Box sx={{ minWidth: 0, flexShrink: 1, width: 260 }}>
         <Typography variant="body2" component="div" noWrap sx={{ minWidth: 0 }}>
           <DonorName name={row.name} bold onOpen={onOpenLoot} card />
@@ -160,6 +179,7 @@ function Row({ row, classes, imported, onRemove, onOpenLoot, onOpenMob, onOpenMa
         <Typography variant="caption" noWrap sx={{ display: 'block' }}>
           <CampLine row={row} onOpenMob={onOpenMob} />
         </Typography>
+        <CampPlaces row={row} placeOf={placeOf} />
         {row.also.length > 0 && <AlsoZones zones={row.also} onOpenMapZone={onOpenMapZone} />}
       </Box>
 
@@ -225,6 +245,7 @@ function Group({
   // A ZONE heading is the trip itself, so it opens that zone's map — by the same resolve-or-stay-
   // text rule every zone name follows. The four non-zone headings are categories, not places.
   const stem = group.kind === 'zone' && onOpenMapZone !== undefined ? dropZoneTarget(group.title) : null
+  const placeOf = useMobPlaces()
   return (
     <Paper
       variant="outlined"
@@ -272,6 +293,7 @@ function Group({
           onOpenLoot={onOpenLoot}
           onOpenMob={onOpenMob}
           onOpenMapZone={onOpenMapZone}
+          placeOf={placeOf}
         />
       ))}
     </Paper>
@@ -367,6 +389,7 @@ export function DoneStrip({ rows, onClear, onOpenLoot }: DoneStripProps): JSX.El
           data-item={row.itemKey}
           sx={{ alignItems: 'center', flexWrap: 'nowrap', py: 0.5, px: 1, borderBottom: 1, borderColor: 'divider' }}
         >
+          <ItemIcon name={row.name} size={ITEM_ICON_DENSE_PX} />
           <Typography variant="body2" component="div" noWrap sx={{ minWidth: 0, flexShrink: 1 }}>
             <DonorName name={row.name} onOpen={onOpenLoot} card />
           </Typography>
@@ -395,29 +418,10 @@ export function WishEraBar({
 }): JSX.Element {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'nowrap', mb: 1 }}>
-      <Tooltip title={`Hide wishes whose only known sources are outside ${currentEraLabel()}.`}>
-        <Chip
-          size="small"
-          label="Current era"
-          data-testid="wishlist-era-toggle"
-          color={eraOnly ? 'primary' : 'default'}
-          variant={eraOnly ? 'filled' : 'outlined'}
-          onClick={() => setEraOnly(!eraOnly)}
-          sx={{ flexShrink: 0 }}
-        />
-      </Tooltip>
-      <EraWarning />
+      <EraFilterChip tab="wishlist" later={!eraOnly} onLater={(later) => setEraOnly(!later)} />
       {/* A filter that can hide a row the user JUST added must say so out loud — the JOS-67 lesson,
           and the reason the add control does not apply this filter at all (wishSearch.ts). */}
-      {hidden > 0 && (
-        <Typography
-          variant="caption"
-          data-testid="wishlist-era-hidden"
-          sx={{ color: 'text.secondary', flexShrink: 0 }}
-        >
-          {hidden} out of era, hidden
-        </Typography>
-      )}
+      <HiddenByFiltersNote count={hidden} title="Wishes the Era chip leaves out. Tick their expansion there to list them." testId="wishlist-era-hidden" />
       <Box sx={{ flexGrow: 1 }} />
       <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
         {outstanding} still to find

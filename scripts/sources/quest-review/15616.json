@@ -34,14 +34,13 @@
         "zone": "Swamp of No Hope"
       },
       {
-        "id": "8d93e76b",
+        "id": "0c8bab3f",
         "kind": "craft",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Full Fern Flower Pouch"
         ],
-        "text": "Combine the four Fern Flowers in the Fern Flower Pouch to make a Full Fern Flower Pouch"
+        "text": "Make Full Fern Flower Pouch"
       },
       {
         "factions": [
@@ -153,8 +152,8 @@
     "wikiFix": "Add a Checklist: get a Fern Flower Pouch from Jondin; collect four Fern Flowers from the man-eating plants in Swamp of No Hope and combine them in the pouch; give the Full Fern Flower Pouch back to Jondin."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "263a978d8556",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "66018bc43389",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems"

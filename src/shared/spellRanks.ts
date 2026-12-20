@@ -15,7 +15,7 @@
 
 import { aaMayHaveCast } from './aaSpellNames'
 import { RANK_NUMERALS, nameOwnsNumeral, spellUpgrade } from './spellKey'
-import { parseSpellRank, romanRank } from './spellLines'
+import { romanRank } from './spellLines'
 
 /** The module id, so the fold and the renderer subscription cannot disagree about the string. */
 export const OBSERVED_SPELL_RANKS_MODULE_ID = 'observedSpellRanks'
@@ -31,7 +31,7 @@ export interface ObservedSpellRankRow {
   key: string
   /** RAW base display name, tail stripped, as the evidence spelled it ("Shiftless Deeds"). */
   name: string
-  /** HIGHEST rank observed by ANY witness, 1..10. */
+  /** HIGHEST rank observed by ANY witness, 1..10 (11 from Rulers of Kunark). */
   rank: number
   /**
    * Highest rank proven by a MERGE line — the moment of levelling. Absent when this character
@@ -109,14 +109,6 @@ export function withoutUnprovenCasts(line: string, row: ObservedSpellRankRow): O
   return out
 }
 
-/** Merge a delta's changed rows over a held map. The ONE fold both windows would ever write. */
-export function applyObservedSpellRanks(
-  state: ObservedSpellRanksSnap,
-  delta: ObservedSpellRanksDelta
-): ObservedSpellRanksSnap {
-  return { ...state, ...delta.changed }
-}
-
 /**
  * The row answering for a display name, rank suffix or not, or undefined when nothing has been
  * observed. Undefined means UNKNOWN — never rank 1 (world-model law 1: an absent row is the
@@ -156,6 +148,6 @@ export function observedRankLabel(
  * the name says, and beside a suffixed name at the same rank it is a repetition.
  */
 export function nameStatesRank(name: string, row: ObservedSpellRankRow): boolean {
-  const parsed = parseSpellRank(name)
-  return parsed.suffixed && parsed.rank >= row.rank
+  const r = spellUpgrade(name).rank
+  return r > 0 && r >= row.rank
 }

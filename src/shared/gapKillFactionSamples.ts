@@ -22,13 +22,6 @@ export const KILL_FACTION_SAMPLES_MODULE = 'killFactionSamples'
 /** engine gaps_samples.rs `KILL_FACTION_SAMPLES`: three kills, two lines each. */
 const KILL_FACTION_SAMPLES = 6
 
-/** One pair's lines, as the module serves them: oldest first, each kill its faction line then its death line. */
-export interface KillFactionProof {
-  mob: string
-  faction: string
-  samples: string[]
-}
-
 /** Lines by `killFactionKey`. */
 export type KillFactionSamples = Readonly<Record<string, readonly string[]>>
 

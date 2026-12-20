@@ -31,18 +31,22 @@ import { useBackFallback, useForwardFallback } from './appBack'
 // Suspense boundary for all of them, around the content column (see App). The self-gating tabs go
 // through `lazyTab`, which keeps their view check ahead of the fetch.
 import { lazyTab, lazyView, preloadLazyViewsOnceEngineUp } from './lazyTab'
+import { BisWarm } from './features/gear/bisWarm'
 import { loadMobCatalog } from './features/mobs/mobCatalog'
 // The Sky tab names each item's droppers from the mob catalog, which is off the boot path
 // (features/mobs/mobCatalog.ts): the tab opens once both are in, so it never draws without them.
 const PoskyView = lazyView(async () => (await Promise.all([import('./features/posky/PoskyView'), loadMobCatalog()]))[0])
-const LootView = lazyView(() => import('./features/loot/LootView'))
+const LootView = lazyView(() => import('./features/loot/LootTabs'))
 const LevelingTabs = lazyView(() => import('./features/leveling/LevelingTabs'))
 const SkillsTab = lazyTab('skills', async () => (await import('./features/skills/SkillsView')).SkillsTab)
 const AaTab = lazyTab('aa', async () => (await import('./features/aa/AaView')).AaTab)
 const TradeskillsTab = lazyTab('tradeskills', async () => (await import('./features/tradeskills/TradeskillsView')).TradeskillsTab)
 const CollectionsTab = lazyTab('collections', async () => (await import('./features/collections/CollectionsTab')).CollectionsTab)
 // PETS (fork #18, 2026-12-04): the Pet Den, loaded on first use.
+const InventoryTab = lazyTab('inventory', async () => (await import('./features/inventory/InventoryTab')).InventoryTab)
 const PetsTab = lazyTab('pets', async () => (await import('./features/pets/PetsTab')).PetsTab)
+const ChatTab = lazyTab('chat', async () => (await import('./features/chat/ChatTab')).ChatTab)
+const MotesTab = lazyTab('motes', async () => (await import('./features/loot/motes/MotesView')).MotesTab)
 const MacrosTab = lazyTab('macros', async () => (await import('./features/macros/MacrosView')).MacrosTab)
 const PlannerView = lazyView(() => import('./features/planner/PlannerView'))
 const GearView = lazyView(() => import('./features/gear/GearView'))
@@ -98,6 +102,7 @@ import { WhatsNewTeaser } from './features/whatsnew/WhatsNewTeaser'
 import { useLiveDot } from './lib/useLiveDot'
 import { relistOnFocus, showsNoLogs } from './lib/noLogs'
 import { MetInLogFeed } from './lib/useMetInLog'
+import { FindBar } from './components/FindBar'
 
 /**
  * The views the router reaches with at most ONE callback — split out of `ViewContent` purely as
@@ -138,7 +143,7 @@ function PlainView({
           focusItem={routing.lootItem}
           focusNonce={routing.lootNonce}
           onFocusConsumed={routing.clearLootFocus}
-          nav={routing.nav} onOpenMob={routing.openMob} onOpenMapZone={routing.openMapZone} onOpenQuest={routing.openQuest}
+          nav={routing.nav} onOpenMob={routing.openMob} onOpenMapZone={routing.openMapZone} onOpenMapAt={routing.openMapAt} onOpenQuest={routing.openQuest}
         />
       )}
       {/* Maps remounts per character rebuild like the rest: the zone it auto-opens comes from
@@ -149,7 +154,7 @@ function PlainView({
           key={viewKey}
           nav={routing.nav}
           onOpenMob={routing.openMob}
-          onOpenLoot={routing.openLoot}
+          onOpenLoot={routing.openLoot} onOpenBis={() => { routing.openViewBack('bis') }}
           onOpenLeveling={() => {
             routing.openLeveling()
           }}
@@ -167,6 +172,7 @@ function PlainView({
           // JOS-78: the in-window drops panel links OUT to an item's Loot drill-down, through the
           // same opener the Planner's donor names use — so the drill's Back returns HERE.
           onOpenLoot={routing.openLoot}
+          onOpenWhereToLevel={routing.openWhereToLevel}
         />
       )}
       {/* The Planner's SETS need no props: they are character-scoped in the store, so the
@@ -192,6 +198,7 @@ function PlainView({
       {/* VOID MOTES (owner, 2026-11-19): a gear-area tab. Keyed like the rest: what is worn is one character's. */}
       {view === 'voidMotes' && <VoidMoteView key={viewKey} onOpenLoot={routing.openLoot} />}
       <BisTab view={view} viewKey={viewKey} onOpenLoot={routing.openLoot} />
+      <BisWarm view={view} />
 
       {view === 'buffs' && <BuffsView key={viewKey} onGo={routing.selectView} />}
       {/* SKILLS (fork #6). Its view check lives in its own file for the SpellDrill's reason. */}
@@ -200,8 +207,11 @@ function PlainView({
       {/* TRADESKILLS (fork #6). Its view check lives in its own file, as the Skills tab's does. */}
       <TradeskillsTab view={view} viewKey={viewKey} routing={routing} />
       <CollectionsTab view={view} viewKey={viewKey} onOpenLoot={routing.openLoot} />
+      <InventoryTab view={view} viewKey={viewKey} routing={routing} />
       <PetsTab view={view} viewKey={viewKey} routing={routing} />
+      <ChatTab view={view} viewKey={viewKey} />
       {/* MACROS (fork #11). Its view check lives in its own file; not keyed by character. */}
+      <MotesTab view={view} viewKey={viewKey} onOpenLoot={routing.openLoot} />
       <MacrosTab view={view} />
       {/* The Plan tab (its place in the gear area's tab bar comes from appViews, not this list).
           Its routes out (user rulings, 2026-08-18): item names to the Loot drill-down, zone chips
@@ -218,7 +228,7 @@ function PlainView({
           and the character's own inventory dump, so a machine with no EverQuest install has nothing
           to show it. Keyed like the rest — the sheet and its carry-all ledger are one character's,
           and the remount is how this app says that. */}
-      {view === 'character' && <CharacterView key={viewKey} />}
+      {view === 'character' && <CharacterView key={viewKey} onOpenView={routing.openViewBack} />}
       <UnreleasedSlayerView view={view} viewKey={viewKey} routing={routing} />
       <UnreleasedUnlocksView view={view} viewKey={viewKey} routing={routing} />
       <UnreleasedBazaarView view={view} viewKey={viewKey} onOpenLoot={routing.openLoot} />
@@ -282,7 +292,7 @@ function ViewContent({
   // no provider at all — keeps the plain text it has always had. `AppLinkProvider` (lib/appLinks.tsx)
   // is that spell provider plus the Tradeskills door (lib/tradeskillLink.tsx), mounted as one element.
   return (
-    <AppLinkProvider routing={routing}>
+    <AppLinkProvider routing={routing} openPrefs={openSection}>
       <PlainView
         view={view}
         viewKey={viewKey}
@@ -302,10 +312,10 @@ function ViewContent({
           // openLoot contract every other item name in the app already deep-links through —
           // and the page's own zone line out to the Maps tab, the drop trio's other door.
           // One line with nav on purpose: App.tsx sits at its 400-code-line ceiling.
-          nav={routing.nav} onOpenLoot={routing.openLoot} onOpenMapZone={routing.openMapZone}
+          nav={routing.nav} onOpenLoot={routing.openLoot} onOpenMapZone={routing.openMapZone} onOpenMapAt={routing.openMapAt}
         />
       )}
-      {view === 'bosses' && <BossView key={viewKey} onOpenMob={routing.openMob} />}
+      {view === 'bosses' && <BossView key={viewKey} onOpenMob={routing.openMob} onOpenMapZone={routing.openMapZone} />}
       {/* Sky quest items name the mob that drops them, so the tracker links out to the Mobs
           tab exactly the way the boss roster does — and, since 2026-08-04, out to the LOOT
           drill-down for the item itself (owner: clicking a Sky item you are hovering should
@@ -585,6 +595,7 @@ export default function App(): JSX.Element {
         onSelectCharacter={(logPath) => void selectCharacter(logPath, onCharacterSwitched)}
         onOpenPicker={() => void window.eq.listCharacters().then(setCharacters)}
         onOpenLootPrefs={() => prefsRouting.openSection('drop-obs')}
+        onOpenMacros={() => routing.openViewBack('macros')}
       />
 
       {/* Everything below the bar: nav drawer + main content, side by side. The engine's launch
@@ -630,6 +641,9 @@ export default function App(): JSX.Element {
       {/* The bottom edge: the what's-new teaser (JOS-73), a slim bar rather than a modal, which
           renders nothing most launches. See BottomStrips above. */}
       <BottomStrips prefs={prefsRouting} />
+
+      {/* Ctrl+F: find text on the page (owner, 2026-12-09). The app window only; overlays have their own root. */}
+      <FindBar />
     </Box>
   )
 }

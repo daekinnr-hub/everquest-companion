@@ -41,10 +41,10 @@
 // `floor(492 x 1.2216)` — the fitted figure wearing the same worn factor his base-rank casts wear.
 
 import { test } from 'node:test'
+import { spellMaxRankNow } from '../src/shared/eraScope'
 import assert from 'node:assert/strict'
 import {
   SPELL_DAMAGE_RANK_PERCENT,
-  SPELL_MAX_RANK,
   effectiveSpellRank,
   normalizeSpellRank,
   scaleSpellDamage,
@@ -216,11 +216,12 @@ test('a rank of nothing, one, or nonsense is the base spell', () => {
   assert.equal(scaleSpellDamage(333, 2), 372)
 })
 
-test('the ladder stops at ten, and a fraction of a rank is not a rank', () => {
-  assert.equal(normalizeSpellRank(11), SPELL_MAX_RANK)
-  assert.equal(normalizeSpellRank(99), SPELL_MAX_RANK)
+test('the ladder stops at the rank cap (XI), and a fraction of a rank is not a rank', () => {
+  assert.equal(normalizeSpellRank(11), spellMaxRankNow())
+  assert.equal(normalizeSpellRank(99), spellMaxRankNow())
   assert.equal(normalizeSpellRank(4.9), 4)
-  assert.equal(scaleSpellDamage(100, SPELL_MAX_RANK), 160)
+  assert.equal(scaleSpellDamage(100, 10), 160)
+  assert.equal(scaleSpellDamage(100, spellMaxRankNow()), 166)
 })
 
 test('nothing is scaled up out of nothing', () => {
@@ -274,7 +275,7 @@ test('the effective rank is the HIGHER of observed and simulated, never the slid
 
 test('the rate is stated once and the two constants are the ones the header argues for', () => {
   assert.equal(SPELL_DAMAGE_RANK_PERCENT, 6)
-  assert.equal(SPELL_MAX_RANK, 10)
+  assert.equal(spellMaxRankNow(), 11, 'XI (tests/spellRankKunark.test.mts)')
 })
 
 test('a STAT at a rank is 3% a tier, ROUNDED, sign kept: the owner`s eight spell-window readings', async () => {

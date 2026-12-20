@@ -1,5 +1,22 @@
 import { cloneElement, type JSX } from 'react'
+import type { Theme } from '@mui/material/styles'
 import MuiTooltip, { type TooltipProps as MuiTooltipProps } from '@mui/material/Tooltip'
+
+/**
+ * The surface of a tooltip that is a CARD rather than a word: the page's own colours, a border and
+ * a shadow, so links, chips and lines inside read as they do on the page (the BiS slot card, a
+ * material's Buy at list). A call site spreads it into its own module-scope `slotProps` with the
+ * width it needs, so every anchor of a list passes the same object.
+ */
+export const CARD_TIP_SX = {
+  bgcolor: (t: Theme) => (t.palette.mode === 'dark' ? '#15171d' : '#ffffff'),
+  backgroundImage: 'none',
+  opacity: 1,
+  color: 'text.primary',
+  border: 1,
+  borderColor: 'divider',
+  boxShadow: 8
+} as const
 
 /**
  * THE app's Tooltip. Import this everywhere; never `Tooltip` from `@mui/material` directly.

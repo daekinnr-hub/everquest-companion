@@ -127,13 +127,15 @@ const WAIT: WaitDeps = {
   }
 }
 
-/** Wait for the engine's next write of either file, up to `limitMs`. True when one was seen. */
-export async function waitForEngineWrite(userData: string, deps: WaitDeps = WAIT, limitMs = 65_000): Promise<boolean> {
+/** Wait for the engine's next write of either file, up to `limitMs`. True when one was seen. `since`: a write after
+ *  this instant counts (default: now); 0 takes any file there, for a fresh state folder whose first write is awaited. */
+export async function waitForEngineWrite(userData: string, deps: WaitDeps = WAIT, limitMs = 65_000, since?: number): Promise<boolean> {
   const start = deps.now()
+  const after = since ?? start
   // A write is the whole file or a record appended to its journal.
   const paths = ENGINE_FILES.flatMap((f) => [join(userData, f.name), journalPath(join(userData, f.name))])
   for (;;) {
-    if (paths.some((p) => (deps.mtime(p) ?? -Infinity) > start)) {
+    if (paths.some((p) => (deps.mtime(p) ?? -Infinity) > after)) {
       // The two files are written one after the other on the same beat.
       await deps.sleep(500)
       return true
@@ -178,16 +180,25 @@ export function archiveBuckets(userData: string, character: string, wait: WaitDe
       if (!skip) taken = takeBuckets(userData, character)
     },
     keep: (dir, segmentId, moved) => {
-      if (!moved) return
-      movedThisRun.add(character)
-      if (Object.keys(taken).length === 0) return
-      const stash: BucketStash = { v: 1, segmentId, character, buckets: taken }
-      try {
-        writeFileDurable(dir, stashPath(dir, segmentId), JSON.stringify(stash))
-      } catch {
-        // The archive itself is done; only this history is not carried over.
-      }
+      if (moved) keepBucketStash(dir, segmentId, character, taken)
     }
+  }
+}
+
+/**
+ * A moved log's buckets, kept beside its segment as `<id>.buckets.json` for the next launch to place,
+ * and the character noted as moved this run. The single-name archive keeps what it read off the
+ * running engine (`archiveBuckets`); a character with several names keeps what the second engine that
+ * folded that one log wrote (refold.ts `foldLogAlone`).
+ */
+export function keepBucketStash(dir: string, segmentId: string, character: string, taken: Record<string, StashedBucket>): void {
+  movedThisRun.add(character)
+  if (Object.keys(taken).length === 0) return
+  const stash: BucketStash = { v: 1, segmentId, character, buckets: taken }
+  try {
+    writeFileDurable(dir, stashPath(dir, segmentId), JSON.stringify(stash))
+  } catch {
+    // The archive itself is done; only this history is not carried over.
   }
 }
 

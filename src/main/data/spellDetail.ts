@@ -17,7 +17,8 @@
 import type { SpellDetail, SpellDetailFocus, SpellRankMember } from '../../shared/spellDetail'
 import { bestWornFocus, type WornFocus } from '../../shared/wornFocus'
 import { spellMetricsAt, type SpellMetrics } from '../../shared/spellMetrics'
-import { parseSpellClassLevels, parseSpellRank, spellLineKey } from '../../shared/spellLines'
+import { parseSpellClassLevels } from '../../shared/spellLines'
+import { spellUpgrade } from '../../shared/spellKey'
 import type { SpellResistTable } from '../../shared/resistTypes'
 import type { SpellEntry } from '../../shared/types'
 import { spellOutOfEra } from '../../shared/spellEra'
@@ -93,6 +94,12 @@ function notFound(queried: string, combo: readonly ClassAbbr[]): SpellDetail {
 /**
  * Every rank of `key` that a source names, ascending, deduped by display name.
  *
+ * `key` is ONE SPELL's upgrade key (`spellUpgrade(name).key`), not the family fold: `Clarity II`,
+ * `Cannibalize III` and `Burnout III` are spells of their own (spellNumeralNames.json), so the
+ * Burnout card never lists `Burnout III X` (Burnout III at upgrade X) and Clarity II is not
+ * Clarity's rank II (BRANCH_NOTES "Spell names that end in a numeral"). A member's rank is the
+ * upgrade its name states, an unupgraded name rank 1.
+ *
  * The DB side reads `db.spells` rather than `db.byKey`, which keeps only the FIRST row per line -
  * the rank siblings are invisible through the map. The log side reads the rank-preserving cast
  * recency map. A name both of them carry is `both`, and only a log-ONLY name is ever tagged on the
@@ -107,10 +114,10 @@ function lineMembers(key: string, db: SpellDb, observed: readonly string[]): Spe
       if (seen.source !== source) seen.source = 'both'
       return
     }
-    byName.set(dedupe, { name: name.trim(), rank: parseSpellRank(name).rank, source })
+    byName.set(dedupe, { name: name.trim(), rank: spellUpgrade(name).rank || 1, source })
   }
-  for (const s of db.spells) if (spellLineKey(s.name) === key) add(s.name, 'db')
-  for (const name of observed) if (spellLineKey(name) === key) add(name, 'log')
+  for (const s of db.spells) if (spellUpgrade(s.name).key === key) add(s.name, 'db')
+  for (const name of observed) if (spellUpgrade(name).key === key) add(name, 'log')
   return [...byName.values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
 }
 
@@ -127,9 +134,12 @@ function buildLineage(
   observed: readonly string[],
   row: SpellEntry
 ): SpellDetail['lineage'] {
-  const { base, rank, suffixed } = parseSpellRank(queried)
-  const key = spellLineKey(queried)
-  const members = lineMembers(key, db, observed)
+  // The UPGRADE the name states, not the family rank: `Burnout III` is upgrade 0 of its own spell.
+  const up = spellUpgrade(queried)
+  const suffixed = up.rank > 0
+  const rank = suffixed ? up.rank : 1
+  const base = up.spell
+  const members = lineMembers(up.key, db, observed)
   if (!suffixed && members.length <= 1) return null
   // A ROW STANDING IN FOR THE WHOLE LINE CANNOT ALSO BE THE RANK BELOW YOU. When the DB carries no
   // row for the rank asked about, its single unsuffixed row supplies the facts on the card AND

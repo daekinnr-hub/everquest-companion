@@ -8,7 +8,7 @@
 // no caption explaining our own bookkeeping. A row says what the log saw, and where a row has too
 // little it says how little rather than drawing a zero.
 
-import type { ResistAxisBenchmark, ResistEstimate, ResistSpellEvidence } from '@shared/resistTypes'
+import type { ResistAxisBenchmark, ResistEstimate, ResistSpellEvidence, ResistTag } from '@shared/resistTypes'
 // VALUE import, so it is spelled RELATIVELY — the node suite imports this module directly and the
 // `@shared/*` alias is a bundler fact (AGENTS.md; `features/mobs/seenVariants.ts`'s own rule).
 import { RANK_RESIST_ADJ } from '../../../../shared/resistFormula'
@@ -118,6 +118,32 @@ export function resistRateText(empirical: { total: number; resisted: number }): 
 /** Marks a claim that came from the raw rate rather than from the model. */
 export const FROM_RESIST_RATE_NOTE = 'from resist rate'
 
+// ---- the label's word and count (owner, 2026-12-13, review queue section 2 options A and B) ----
+
+/**
+ * The word a provisional label wears before its tag: `likely resistant`. Under `PROVISIONAL_BELOW`
+ * informative casts the tag is already right for every mob that ends up resistant, and wrong for a
+ * few that do not; `likely` is what makes showing it from the first cast honest.
+ */
+export const LIKELY_WORD = 'likely'
+
+/** The tag as a label prints it: `likely resistant` while provisional, `resistant` after. */
+export function tagText(tag: ResistTag, isProvisional: boolean): string {
+  return isProvisional ? `${LIKELY_WORD} ${tag}` : tag
+}
+
+/** `5 of 6 resisted`: the count beside every label, in casts that could have been resisted. */
+export function resistedText(empirical: { total: number; resisted: number }): string {
+  return `${String(empirical.resisted)} of ${String(empirical.total)} resisted`
+}
+
+/**
+ * What a cell says when casts were seen but no level was known for them (option A): the mob's or
+ * the caster's, and the fit needs both. Printed with `resistedText` beside it, in place of
+ * `no data` on the mob page and of nothing at all on the con card.
+ */
+export const LEVEL_UNKNOWN_TEXT = 'level unknown'
+
 /**
  * Every observation behind this number was cast by a pet or another creature (owner review).
  *
@@ -134,19 +160,10 @@ export const NPC_ONLY_NOTE = 'from pets and other creatures only'
  * nothing to be uncertain ABOUT.
  *
  * It replaces `not enough data (n=2)`, which used to stand in for the answer at anything under five
- * observations. The ruling is that the answer is always shown; a thin cell reports in full and
- * wears `LOW_SAMPLE_NOTE` beside it.
+ * observations. The ruling is that the answer is always shown; a thin cell reports in full, with
+ * `likely` before its word and its count beside it (`tagText`, `resistedText`; 2026-12-13).
  */
 export const NO_DATA_TEXT = 'no data'
-
-/**
- * The quieter caveat a thin cell wears BESIDE its answer — never instead of it.
- *
- * It carries no count of its own on purpose: every surface that prints this already prints `n=3`
- * within a few pixels of it (the mob page in its own column, the con card on the line underneath),
- * and saying the same number twice on one row reads as two different numbers at a glance.
- */
-export const LOW_SAMPLE_NOTE = 'low samples'
 
 /**
  * `baseline 480 + you 120` - where the evidence came from, said on the row rather than in a

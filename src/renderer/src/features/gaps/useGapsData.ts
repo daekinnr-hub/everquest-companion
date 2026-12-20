@@ -10,9 +10,11 @@
 // why every `?? []` / `?? {}` below falls back to a module constant, never a fresh literal.
 
 import { useDeferredValue, useMemo } from 'react'
-import type { GapDomain, GapsSnap } from '@shared/gaps'
+import type { GapDomain, GapRow, GapsSnap } from '@shared/gaps'
+import { outsideWindow } from '@shared/gapsDaysHidden'
 import type { GapEditMap } from '@shared/gapEdits'
 import { GAPS_MODULE_ID } from '@shared/gaps'
+import { localDayOfIso } from '@shared/localDay'
 import type { ConsiderSnap, LootSnap } from '@shared/types'
 import { killIndex, type KillMap, type KillsSnap } from '@shared/kills'
 import { lootedItemNames, type DropAliases, type DropGroups, type ItemMobs } from '@shared/gapDrops'
@@ -43,16 +45,18 @@ import type { QuestThread } from '@shared/gapQuestThreads'
 import { popupLinksOfRows } from '@shared/questPopup'
 import { withZoneRedirects } from '@shared/gapZoneRedirects'
 import { withNpcGifts } from '@shared/gapNpcGifts'
+import { withQuestGifts, type QuestGiftIndex } from '@shared/gapQuestGifts'
 import { givenProofNames, withGiftUpdates } from '@shared/gapGiftUpdates'
 import { zoneKey } from '@shared/zones'
 import { useForcedQuests, type ForcedQuests } from './useForcedQuests'
+import { useQuestGifts } from './useQuestGifts'
 import type { ForcedScope } from './ForcedQuests'
 import { useEditedSnap, useGapEdits } from './gapEditsStore'
 
 /** Each drop group's members, and the drop-list links that redirect to an item (scrape-drop-groups.ts). */
 const DROPS = dropGroupsJson as { groups: DropGroups; aliases?: DropAliases }
-/** The wiki data's date, `2026-10-19`: the chips' tooltips and the tab's caption say it. */
-export const GAPS_DATA_DATE = ((mobsJson as { scrapedAt?: string }).scrapedAt ?? '').slice(0, 10)
+/** The wiki data's LOCAL date, `2026-10-19`: the chips' tooltips and the tab's caption say it. */
+export const GAPS_DATA_DATE = localDayOfIso((mobsJson as { scrapedAt?: string }).scrapedAt)
 /** When the wiki data was scraped, to the second: a Done mark made before it clears (keptDoneMarks). */
 export const GAPS_DATA_STAMP = (mobsJson as { scrapedAt?: string }).scrapedAt ?? ''
 
@@ -161,6 +165,30 @@ export interface GapsData {
   forced: ForcedScope
   /** The attached character's hand edits: the rows added after this hook (captured items, pasted spells) take them too. */
   edits: GapEditMap
+  /** The rows Days back alone left out (gapsDaysHidden.ts), for the tab's count; none on the overlay's one-domain copy. */
+  older: readonly GapRow[]
+}
+
+const NO_ROWS: readonly GapRow[] = []
+
+/** A saved state's gaps snapshot, or null when it holds none. */
+const gapsOf = (x: unknown): GapsSnap | null => (x !== null && typeof x === 'object' && Array.isArray((x as GapsSnap).rows) ? (x as GapsSnap) : null)
+
+/** What Days back keeps off the list: the uncut log's, the derived list's and each other character's rows before the cut. */
+function useOlderRows(
+  window: { stamp: string } | null | undefined,
+  sources: { only: GapDomain | undefined; live: GapsSnap | null; derived: GapsSnap | null | undefined; joined: JoinedGaps | null; all: AllCharacters | null },
+  kept: GapsSnap | null | undefined
+): readonly GapRow[] {
+  const { live, derived } = sources
+  // The tab alone asks, not the overlay's one-domain copy.
+  const cut = sources.only === undefined ? window : null
+  // Under All characters, each other character's save too.
+  const others = sources.joined === null ? undefined : sources.all?.others
+  return useMemo(() => {
+    if (!cut || !kept) return NO_ROWS
+    return outsideWindow([live, derived, ...(others ?? []).map((o) => gapsOf(o.gaps))], kept.rows, cut.stamp)
+  }, [cut, live, derived, others, kept])
 }
 
 const NO_TALKS: readonly TalkVisit[] = []
@@ -168,6 +196,8 @@ const NO_TALKS: readonly TalkVisit[] = []
 const talkSnapOf = (snap: object | null | undefined): TalkSnap | null => snap ?? null
 /** The character a TalkSnap is for: whose hand edits the rows take. */
 const characterOf = (snap: TalkSnap | null): string | null | undefined => snap?.character
+/** Whether this read derives the Items rows (the tab, or the overlay's Items copy): only then is the quest data loaded. */
+const readsItems = (only: GapDomain | undefined): boolean => only === undefined || only === 'item'
 const NO_THREADS: readonly QuestThread[] = []
 
 /** All characters ticked: the others' inputs, the attached one's label, and the day window. */
@@ -247,6 +277,8 @@ interface JoinInputs {
   journals: Readonly<Record<string, QuestJournalFacts>>
   /** What each item's page names under `|dropsfrom` (gapItemMobs.ts): a known item's giver is checked against it. */
   itemMobs: ItemMobs | undefined
+  /** The quest data's talk-step givers (gapQuestGifts.ts), once it has loaded. */
+  questGifts: QuestGiftIndex | undefined
   only: GapDomain | undefined
 }
 
@@ -256,11 +288,12 @@ interface JoinInputs {
  * copy), in their own slot so a remount hits; the overlay's one-domain copy apart.
  */
 function joinedSnap(derived: GapsSnap, x: JoinInputs): GapsSnap {
-  return (x.only === undefined ? lastJoined : lastJoinedOnly)([derived, x.live?.talks, x.live?.questThreads, x.forced, x.livePages, x.journals, x.itemMobs], () => {
+  return (x.only === undefined ? lastJoined : lastJoinedOnly)([derived, x.live?.talks, x.live?.questThreads, x.forced, x.livePages, x.journals, x.itemMobs, x.questGifts], () => {
     // The live snapshot's talks and chains: a joined or day-cut snapshot is rebuilt without them.
     const named = withForcedQuests({ ...derived, talks: x.live?.talks ?? [], questThreads: x.live?.questThreads ?? [] }, x.forced)
     // An item an NPC handed over for a keyword: its giver from every visit, picked for a quest or not (gapNpcGifts.ts).
-    const gifted = withNpcGifts(named.rows, x.live?.talks)
+    // Then a sourceless item the log names no giver for: the quest page's talk step that hands it over (gapQuestGifts.ts).
+    const gifted = withQuestGifts(withNpcGifts(named.rows, x.live?.talks), x.questGifts)
     // A known item an NPC handed over whose page lacks the giver: a Drops row; the engine's proof rows go (gapGiftUpdates.ts).
     const updated = withGiftUpdates(gifted, { itemMobs: x.itemMobs, mobPage: PAGE_EXTRAS.mobPage, drops: x.only === undefined || x.only === 'drop' })
     const totals = updated.added === 0 ? named.totals : { ...named.totals, drop: (named.totals.drop ?? 0) + updated.added }
@@ -339,14 +372,19 @@ export function useGapsData(all: AllCharacters | null = null, opts: GapsDataOpti
   const forced = useForcedQuests(live?.character)
   // A popup's reward joins its item's page as soon as the popup is pasted (useQuestJournals is live).
   const journals = useQuestJournals()
+  // The quest data's givers, loaded only where Items rows are read (owner, 2026-12-10: the Shaman Epic's Small Gem).
+  const questGifts = useQuestGifts(readsItems(only))
   const snap = useMemo(
-    () => (engine ? joinedSnap(derive(engine, { loot, kills: killMobs, cons, itemMobs, itemForage, respawn }, WIKI, only), { live, forced: forced.forced, livePages, journals, itemMobs, only }) : engine),
-    [derive, engine, loot, killMobs, itemMobs, itemForage, respawn, cons, only, livePages, live, forced.forced, journals]
+    () => (engine ? joinedSnap(derive(engine, { loot, kills: killMobs, cons, itemMobs, itemForage, respawn }, WIKI, only), { live, forced: forced.forced, livePages, journals, itemMobs, questGifts, only }) : engine),
+    [derive, engine, loot, killMobs, itemMobs, itemForage, respawn, cons, only, livePages, live, forced.forced, journals, questGifts]
   )
   const kills = lastKills([killMobs], () => killIndex(killMobs))
-  const shown = inWindow(snap, joined === null ? cut : deferredAll?.cut, only)
+  const window = joined === null ? cut : deferredAll?.cut
+  const shown = inWindow(snap, window, only)
   // The rows the player corrected by hand (owner, 2026-10-23: "EDIT values in the gaps tab").
   const edited = useEditedSnap(shown, live)
   const edits = useGapEdits(characterOf(live))
-  return { snap: edited, edits, engine, loot, ownLoot: liveLoot, kills, seenBy: joined?.seenBy, joining: all !== deferredAll, forced: useForcedScope(forced, snap, livePages) }
+  // Days back says how many it keeps off (owner, 2026-12-15).
+  const older = useOlderRows(window, { only, live: liveEngine, derived: snap, joined, all: deferredAll }, shown)
+  return { snap: edited, edits, engine, loot, ownLoot: liveLoot, kills, seenBy: joined?.seenBy, joining: all !== deferredAll, forced: useForcedScope(forced, snap, livePages), older }
 }

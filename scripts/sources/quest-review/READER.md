@@ -62,6 +62,12 @@ You are given a list of work files (`.../quest-review/todo/<pageid>.json`). Each
   kill, `needs` would say the player must bring those items before the kill.
 - A combine stays its own step; its ingredients are its needs (a `craft` step: what goes in, the container
   too, in `needs`; what comes out in `receives`), never folded into a kill or a hand-in.
+- A talk step whose words the page gives carries them in `say` (every one: "say 'I want to see the
+  master'" is `"say": "I want to see the master"`); a hail with no words has none.
+- A mob that a hand-in or a talk spawns, which the page says to kill, is its own `kill` step after the
+  step that spawns it.
+- Every hand-in and every combine the page states is kept as its own step, even when two sit in one
+  sentence; never merge two hand-ins, or a hand-in and a combine, into one step.
 - `text`: the act only, what the player does ("Hand the Rusty Key to Old Tobin"). Never append what the NPC says or does in reply, what it hands back (`receives` says
   it), or the page writer's own tale ("; she sends you to ...", "; he thanks you", "the author got no
   reward").

@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The 'Upon handing in Erudite Meat? (what?)' heading has no hand-in, receipts or dialogue, and {{expand}} marks it unfinished. The Gobbler sends you back to Chef Dooga for froglok legs, but the page does not say the Preserved Leg is those legs; the Preserved Leg is only a receipt from Dooga. The Human Flesh gate says 'works at indifferent, not at dubious' and names no faction.",
+  "note": "The page's note says only 3 HEHE Meat and the Tattered Recipe are needed; the flesh, leg and locker side quests are marked optional. The Human Flesh line says it works at indifferent and not at dubious without naming the faction, so no gate is written.",
   "override": {
     "handIns": [
       {
@@ -28,6 +29,15 @@
     ],
     "steps": [
       {
+        "id": "577d0fe0",
+        "kind": "talk",
+        "npc": "Carver Cagrek",
+        "order": 0,
+        "say": "HEHE meat",
+        "text": "Say \"HEHE meat\" to Carver Cagrek",
+        "zone": "Grobb"
+      },
+      {
         "factions": [
           {
             "faction": "Clurg",
@@ -50,21 +60,17 @@
             "up": true
           }
         ],
-        "gate": {
-          "standing": "Indifferent",
-          "text": "works at indifferent, not at dubious"
-        },
         "gives": [
           {
             "item": "Human Flesh"
           }
         ],
-        "id": "c74c7459",
+        "id": "63dd82ad",
         "kind": "give",
         "npc": "Chef Dooga",
-        "order": 0,
-        "part": "Walkthrough",
-        "text": "Hand Human Flesh to Chef Dooga (works at indifferent, not at dubious)",
+        "optional": true,
+        "order": 1,
+        "text": "Hand Human Flesh to Chef Dooga",
         "zone": "Oggok"
       },
       {
@@ -95,24 +101,25 @@
             "item": "High Elf Flesh"
           }
         ],
-        "id": "65ebefdd",
+        "id": "82635d57",
         "kind": "give",
         "npc": "Chef Dooga",
-        "order": 1,
-        "part": "Walkthrough",
+        "optional": true,
+        "order": 2,
         "text": "Hand High Elf Flesh to Chef Dooga",
         "zone": "Oggok"
       },
       {
-        "id": "ab13e77f",
+        "id": "d6ab4d6f",
         "kind": "talk",
         "npc": "Chef Dooga",
-        "order": 2,
-        "part": "Walkthrough",
+        "optional": true,
+        "order": 3,
         "receives": [
           "Preserved Leg"
         ],
-        "text": "Agree to deliver froglok legs for Chef Dooga",
+        "say": "I will deliver froglok legs",
+        "text": "Say \"I will deliver froglok legs\" to Chef Dooga",
         "zone": "Oggok"
       },
       {
@@ -127,11 +134,11 @@
             "item": "Preserved Leg"
           }
         ],
-        "id": "87d8d950",
+        "id": "8400ce98",
         "kind": "give",
         "npc": "The Gobbler",
-        "order": 3,
-        "part": "Walkthrough",
+        "optional": true,
+        "order": 4,
         "receives": [
           "Ogre Butcher Gloves"
         ],
@@ -139,15 +146,16 @@
         "zone": "Neriak Foreign Quarter"
       },
       {
-        "id": "2c9d1aa1",
+        "id": "99ed6a32",
         "kind": "talk",
         "npc": "The Gobbler",
-        "order": 4,
-        "part": "Walkthrough",
+        "optional": true,
+        "order": 5,
         "receives": [
           "Grub Locker"
         ],
-        "text": "Agree to deliver a grub locker to Nerbilik",
+        "say": "I will deliver grub locker.",
+        "text": "Say \"I will deliver grub locker.\" to The Gobbler",
         "zone": "Neriak Foreign Quarter"
       },
       {
@@ -173,11 +181,12 @@
             "item": "Grub Locker"
           }
         ],
-        "id": "ff644dc0",
+        "id": "3fc7fce0",
         "kind": "give",
+        "note": "in the far northwest islands at +125, +9300",
         "npc": "Nerbilik",
-        "order": 5,
-        "part": "Walkthrough",
+        "optional": true,
+        "order": 6,
         "text": "Turn in the Grub Locker to Nerbilik",
         "zone": "Ocean of Tears"
       },
@@ -199,11 +208,10 @@
             "up": false
           }
         ],
-        "id": "983fc39a",
+        "id": "10137aa7",
         "kind": "kill",
         "npc": "Nerbilik",
-        "order": 6,
-        "part": "Walkthrough",
+        "order": 7,
         "receives": [
           "Tattered Recipe"
         ],
@@ -211,11 +219,10 @@
         "zone": "Ocean of Tears"
       },
       {
-        "id": "345a8c66",
+        "id": "83464b2e",
         "kind": "buy",
         "npc": "Chef Dooga",
-        "order": 7,
-        "part": "Walkthrough",
+        "order": 8,
         "receives": [
           "HEHE Meat"
         ],
@@ -249,11 +256,10 @@
             "item": "Tattered Recipe"
           }
         ],
-        "id": "880409ea",
+        "id": "15bbf028",
         "kind": "give",
         "npc": "Carver Cagrek",
-        "order": 8,
-        "part": "Walkthrough",
+        "order": 9,
         "receives": [
           "Grobb Cleaver"
         ],
@@ -519,13 +525,13 @@
     ],
     "wikiFix": "Add a Checklist section with one line per step (Human Flesh, High Elf Flesh, Preserved Leg, Ogre Butcher Gloves, Grub Locker, Tattered Recipe, three HEHE Meat) and name the Erudite Meat hand-in."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "45bd2a9f797e",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "8d24bc258a87",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",
-    "walkthroughNoSteps"
+    "stepsPartial"
   ],
   "validation": {
     "ok": true,
@@ -533,5 +539,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section with one line per step (Human Flesh, High Elf Flesh, Preserved Leg, Ogre Butcher Gloves, Grub Locker, Tattered Recipe, three HEHE Meat) and name the Erudite Meat hand-in."
+  "wikiFix": "Add a Checklist section with one line per step (Human Flesh, High Elf Flesh, Preserved Leg, Grub Locker, Tattered Recipe, three HEHE Meat) and name the faction in the 'works at indifferent, not at dubious' line; the Erudite Meat heading has no content."
 }

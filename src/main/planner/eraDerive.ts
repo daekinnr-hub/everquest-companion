@@ -213,9 +213,13 @@ import { runSteps, type Steps } from '../yieldingSteps'
 import {
   currentEra,
   eraBadge,
+  eraBadgeOverrides,
+  ERA_ORDER,
   eraRank,
-  eraVerdict,
+  eraVerdictAt,
   layeredVerdict,
+  layeredVerdictAt,
+  questStartsLater,
   zoneEra,
   type Era,
   type EraDerivation,
@@ -256,7 +260,18 @@ export interface EraDeriveCatalogs {
   catalogDroppers: ReadonlyMap<string, readonly string[]>
   /** the committed verdicts for the pages and mobs the item corpus cannot hold (`pageEraDb.ts`) */
   pageEra: PageEraFile
+  /** `pageEraKey(mob)` → the mob's page banner (`buildCatalogMobTags`), the lift for `pageEra.mobs`'
+   *  classic-era booleans. Absent (hand-built test catalogs): no lift, the old reading. */
+  catalogMobTags?: ReadonlyMap<string, string>
+  /** `pageEraKey(mob)` → the zones the catalog places it in (`buildCatalogMobZones`), the lift for a flagged
+   *  dropper with no banner. Absent (hand-built test catalogs): no lift. */
+  catalogMobZones?: ReadonlyMap<string, readonly string[]>
+  /** The era the edges are judged at. Absent: `currentEra()`. Only `eraOpensAt` sets it. */
+  at?: Era
 }
+
+/** The era these catalogs are judged at (`EraDeriveCatalogs.at`). */
+const judgedAt = (catalogs: EraDeriveCatalogs): Era => catalogs.at ?? currentEra()
 
 // ---- the two committed catalogs ---------------------------------------------------------------
 
@@ -337,9 +352,43 @@ export function committedCatalogs(): EraDeriveCatalogs {
     questByName: buildQuestIndex(questsJson),
     catalogZones: buildCatalogZones(readCorpus('mobs') as MobData),
     catalogDroppers: buildCatalogDroppers(readCorpus('mobs') as MobData),
+    catalogMobTags: buildCatalogMobTags(readCorpus('mobs') as MobData),
+    catalogMobZones: buildCatalogMobZones(readCorpus('mobs') as MobData),
     pageEra: readCorpus('pageEra') as PageEraFile
   }
   return COMMITTED
+}
+
+/** `pageEraKey(mob name or page)` → the zones the mob catalog places that mob in (first writer wins). */
+export function buildCatalogMobZones(catalog: MobData): Map<string, readonly string[]> {
+  const m = new Map<string, readonly string[]>()
+  for (const mob of catalog.mobs) {
+    const zones = mob.zones ?? []
+    if (zones.length === 0) continue
+    for (const spelling of [mob.name, mob.page]) {
+      const key = pageEraKey(spelling)
+      if (key !== '' && !m.has(key)) m.set(key, zones)
+    }
+  }
+  return m
+}
+
+/**
+ * `pageEraKey(mob name or page)` → the banner token the mob catalog read off that mob's page. The
+ * dropper table (`PageEraFile.mobs`) is a bare boolean the wiki answered against ITS era (classic),
+ * so every `{{Kunark Era}}` scarab reads `true` there forever. This is the banner beside it, so the
+ * dropper edge can lift a mob whose banner no longer overrules today's era (`droppersOut`).
+ */
+export function buildCatalogMobTags(catalog: MobData): Map<string, string> {
+  const m = new Map<string, string>()
+  for (const mob of catalog.mobs) {
+    if (mob.eraTag === undefined || mob.eraTag === '') continue
+    for (const spelling of [mob.name, mob.page]) {
+      const key = pageEraKey(spelling)
+      if (key !== '' && !m.has(key)) m.set(key, mob.eraTag)
+    }
+  }
+  return m
 }
 
 // ---- resolving ONE edge target ----------------------------------------------------------------
@@ -349,14 +398,20 @@ function pageZones(entry: ItemDbEntry): string[] {
   return (entry.dropsFrom ?? []).flatMap((s) => (s.zone === undefined ? [] : [s.zone]))
 }
 
-/** Would the wiki draw the pill on a link to this page? The register, and nothing else. */
-function badgedOut(entry: ItemDbEntry | undefined): entry is ItemDbEntry & { eraTag: string } {
-  return entry?.eraTag !== undefined && entry.eraTag !== '' && eraBadge(entry.eraTag) === 'out'
+/**
+ * Does this page's banner still wall it off TODAY? The register's `out`, and only while the
+ * expansion the token names has not opened (`eraBadgeOverrides` at `currentEra()`, the item's own
+ * banner rule): a `{{Kunark Era}}` component stops walling its recipe the day Kunark ships, and a
+ * token that names no expansion (`Epics`, `FearHateRevamp`) keeps walling. (2026-12-08: this read
+ * the bare register, so every Kunark-bannered link stayed out after launch.)
+ */
+function badgedOut(entry: ItemDbEntry | undefined, at: Era): entry is ItemDbEntry & { eraTag: string } {
+  return entry?.eraTag !== undefined && entry.eraTag !== '' && eraBadgeOverrides(entry.eraTag, at)
 }
 
 /** Is this expansion one the server has not opened? `null` (nothing resolved) is never a yes. */
-function unopened(era: Era | null): boolean {
-  return era !== null && eraRank(era) > eraRank(currentEra())
+function unopened(era: Era | null, at: Era): boolean {
+  return era !== null && eraRank(era) > eraRank(at)
 }
 
 /**
@@ -395,7 +450,7 @@ function dropWall(
   const target = corpus.get(itemKey(ingredient.name))
   if (target === undefined || !droppedOnly(ingredient.sources)) return null
   const zones = materialZones(target, catalogs)
-  if (layeredVerdict(zones, target.eraTag) !== 'out-of-era') return null
+  if (layeredVerdictAt(zones, target.eraTag, judgedAt(catalogs)) !== 'out-of-era') return null
   return { basis: 'component-zone', verdict: 'out-of-era', target: ingredient.name, detail: zones.join(', ') }
 }
 
@@ -406,7 +461,7 @@ function componentEdge(
   catalogs: EraDeriveCatalogs
 ): EraDerivation | null {
   const target = corpus.get(itemKey(ingredient.name))
-  if (badgedOut(target)) {
+  if (badgedOut(target, judgedAt(catalogs))) {
     return { basis: 'component', verdict: 'out-of-era', target: ingredient.name, detail: target.eraTag }
   }
   return dropWall(ingredient, corpus, catalogs)
@@ -428,10 +483,11 @@ function recipeDropWall(
 ): EraDerivation | null {
   const recipes = entry.craftedBy ?? []
   if (recipes.length === 0 || (entry.questUses ?? []).some((use) => use.role === 'reward')) return null
-  if (eraVerdict([...pageZones(entry), ...(catalogs.catalogZones.get(itemKey(entry.page)) ?? [])]) === 'in-era') return null
+  const at = judgedAt(catalogs)
+  if (eraVerdictAt([...pageZones(entry), ...(catalogs.catalogZones.get(itemKey(entry.page)) ?? [])], at) === 'in-era') return null
   const walled = (ingredient: ItemCraftIngredient): EraDerivation | null => {
     const target = corpus.get(itemKey(ingredient.name))
-    if (target === undefined || eraVerdict(materialZones(target, catalogs)) !== 'out-of-era') return null
+    if (target === undefined || eraVerdictAt(materialZones(target, catalogs), at) !== 'out-of-era') return null
     return dropWall(ingredient, corpus, catalogs)
   }
   let wall: EraDerivation | null = null
@@ -458,7 +514,7 @@ function recipeEdges(
     }
     if (recipe.yieldItem === undefined || itemKey(recipe.yieldItem) === selfKey) continue
     const yielded = corpus.get(itemKey(recipe.yieldItem))
-    if (badgedOut(yielded)) {
+    if (badgedOut(yielded, judgedAt(catalogs))) {
       edges.push({ basis: 'yield', verdict: 'out-of-era', target: recipe.yieldItem, detail: yielded.eraTag })
     }
   }
@@ -484,13 +540,14 @@ function questEdges(
   catalogs: EraDeriveCatalogs
 ): EraDerivation[] {
   const edges: EraDerivation[] = []
+  const at = judgedAt(catalogs)
   for (const use of entry.questUses ?? []) {
     const quest = catalogs.questByName.get((use.page ?? use.quest).trim().toLowerCase())
     if (quest?.startZone === undefined) continue
     const era = zoneEra(quest.startZone)
-    if (unopened(era)) {
+    if (unopened(era, at)) {
       edges.push({ basis: 'quest', verdict: 'out-of-era', target: quest.name, detail: quest.startZone })
-    } else if (era !== null && !(quest.requiredItems ?? []).some((name) => badgedOut(corpus.get(itemKey(name))))) {
+    } else if (era !== null && !(quest.requiredItems ?? []).some((name) => badgedOut(corpus.get(itemKey(name)), at))) {
       edges.push({ basis: 'quest', verdict: 'in-era', target: quest.name, detail: quest.startZone })
     }
   }
@@ -521,10 +578,21 @@ function pageEdges(entry: ItemDbEntry, catalogs: EraDeriveCatalogs): EraDerivati
   for (const title of catalogs.pageEra.refs[itemKey(entry.page)] ?? []) {
     const target = catalogs.pageEra.pages[pageEraKey(title)]
     if (target === undefined) continue
-    if (target.outOfEra) {
-      edges.push({ basis: 'page', verdict: 'out-of-era', target: title, detail: target.eraTag ?? 'out of era' })
-    } else if (target.eraTag !== undefined && eraBadge(target.eraTag) === 'in') {
-      edges.push({ basis: 'page', verdict: 'in-era', target: title, detail: target.eraTag })
+    const tag = target.eraTag
+    // THE RUNTIME LIFT (2026-12-08): `outOfEra` is the wiki's answer at ITS era (classic). A page whose
+    // banner names an expansion that has since opened (`{{Kunark Era}}` after launch, unless unticked)
+    // no longer walls anything, and its token is then a claim of being in era, like an `in` badge.
+    // The lift reads the BANNER, not the wiki's boolean (2026-12-10): once the wiki itself moved its
+    // Epics pages in era (`outOfEra` false, banner still `Epics`), the old `target.outOfEra &&` guard
+    // left those pages with no edge at all, so the cultural armour lost its era verdict.
+    // The same banner still walls the page while its expansion is NOT open (a classic-era view), whatever
+    // the wiki's boolean, which now answers at the wiki's own (Kunark) era.
+    const banner = tag !== undefined && eraBadge(tag) === 'out'
+    const lifted = banner && !eraBadgeOverrides(tag, judgedAt(catalogs))
+    if ((target.outOfEra || banner) && !lifted) {
+      edges.push({ basis: 'page', verdict: 'out-of-era', target: title, detail: tag ?? 'out of era' })
+    } else if (tag !== undefined && (lifted || eraBadge(tag) === 'in')) {
+      edges.push({ basis: 'page', verdict: 'in-era', target: title, detail: tag })
     }
   }
   return edges
@@ -563,6 +631,34 @@ function nameList(names: readonly string[]): string {
  * the fetch enumerates today's corpus, so a rescrape can add a mob before the next fetch runs —
  * and silence is not `false`. A page whose `|dropsfrom` names nobody has no edge at all.
  */
+/**
+ * Is this dropper out of era TODAY? The wiki's boolean (asked at ITS era, classic) and then the
+ * runtime lift `shared/mobEra.ts mobOutOfEra` makes for a catalog row: a mob whose own banner no
+ * longer overrules `currentEra()` (a `{{Kunark Era}}` scarab once Kunark ships, unless the player
+ * unticked Kunark in Preferences > Expansions) is in. ONE DIRECTION: the banner never flags a mob
+ * the wiki left in. (Owner 2026-12-08, Imbued Fighters Staff hidden under Current era after launch.)
+ */
+function dropperOut(name: string, catalogs: EraDeriveCatalogs): boolean {
+  const key = pageEraKey(name)
+  // `?? false` and not `=== true`: a mob ABSENT from the table was never asked about, and law 1
+  // makes that silence rather than a `false` the edge could read past.
+  if (!(catalogs.pageEra.mobs[key] ?? false)) return false
+  const tag = catalogs.catalogMobTags?.get(key)
+  if (tag !== undefined) return eraBadgeOverrides(tag, judgedAt(catalogs))
+  return !kunarkZonesOnly(catalogs.catalogMobZones?.get(key), judgedAt(catalogs))
+}
+
+/**
+ * A FLAGGED DROPPER WITH NO BANNER, LIFTED BY ITS ZONES (owner, 2026-12-08: "everything Kunark is in era"):
+ * every zone the catalog places it in is a Kunark zone (`zones.ts` era `kunark`) and Kunark is open today
+ * (`currentEra()`, so an unticked Kunark keeps it out). Korocust stands only in Chardok. A mob with a classic
+ * zone (a revamp the wiki flags) or a Velious one is not lifted, and no zone list means no lift.
+ */
+function kunarkZonesOnly(zones: readonly string[] | undefined, at: Era): boolean {
+  if (zones === undefined || zones.length === 0 || eraRank('kunark') > eraRank(at)) return false
+  return zones.every((z) => zoneEra(z) === 'kunark')
+}
+
 function dropMobEdge(entry: ItemDbEntry, catalogs: EraDeriveCatalogs): EraDerivation | null {
   const names = [
     ...new Set([
@@ -571,9 +667,7 @@ function dropMobEdge(entry: ItemDbEntry, catalogs: EraDeriveCatalogs): EraDeriva
     ])
   ]
   if (names.length === 0) return null
-  // `?? false` and not `=== true`: a mob ABSENT from the table was never asked about, and law 1
-  // makes that silence rather than a `false` the edge could read past.
-  if (!names.every((n) => catalogs.pageEra.mobs[pageEraKey(n)] ?? false)) return null
+  if (!names.every((n) => dropperOut(n, catalogs))) return null
   return { basis: 'drop-mob', verdict: 'out-of-era', definitive: true, target: names[0], detail: nameList(names) }
 }
 
@@ -621,7 +715,87 @@ export function deriveEra(
   catalogs: EraDeriveCatalogs = committedCatalogs()
 ): EraDerivation | null {
   const edges = eraEdges(entry, corpus, catalogs)
-  return strongest(edges, 'out-of-era') ?? strongest(edges, 'in-era')
+  const out = strongest(edges, 'out-of-era')
+  if (out !== null) return questsOnlyLater(entry, catalogs) ? { ...out, overTag: true } : out
+  return strongest(edges, 'in-era')
+}
+
+/**
+ * The quest edge that outranks the page's own banner (`overTag`), or null: what the walk asks of a
+ * page that already states an era, beside the two definitive edges.
+ */
+export function questOverTag(
+  entry: ItemDbEntry,
+  corpus: ReadonlyMap<string, ItemDbEntry>,
+  catalogs: EraDeriveCatalogs
+): EraDerivation | null {
+  if (!questsOnlyLater(entry, catalogs)) return null
+  const out = strongest(questEdges(entry, corpus, catalogs), 'out-of-era')
+  return out === null ? null : { ...out, overTag: true }
+}
+
+/**
+ * IS EVERY STATED WAY IN A QUEST THAT STARTS IN A LATER EXPANSION? Then the start zone outranks the
+ * item's own banner (`EraDerivation.overTag`; 2026-12-12, a tester's report relayed by the owner:
+ * Essence Lens, the Western Wastes quest's reward, was bannered Kunark at community-0.1.71 and the
+ * banner alone put it on Best in slot). Narrow on purpose, so a mis-tag cannot hide gear you can get:
+ * no drop source (its page's or the mob catalog's), no recipe, vendor or forage, at least one quest
+ * whose catalog `rewards` name it, and every such quest starting in a later zone by the Quests tab's
+ * own rule (`questStartsLater`). A quest the item is only handed IN to says nothing about getting it,
+ * and a `|relatedquests` use states no role (Thunder Salmon, fished in the Karanas, is a turn-in of a
+ * Cobalt Scar quest), so only the catalog's reward list counts.
+ */
+function questsOnlyLater(entry: ItemDbEntry, catalogs: EraDeriveCatalogs): boolean {
+  if (hasOtherSource(entry, catalogs)) return false
+  const rewarding = rewardQuests(entry, catalogs)
+  const at = judgedAt(catalogs)
+  return rewarding.length > 0 && rewarding.every((quest) => questStartsLater(quest, at))
+}
+
+/** Any stated way in other than a quest: a drop (its page's or the mob catalog's), a recipe, a vendor, a forage. */
+function hasOtherSource(entry: ItemDbEntry, catalogs: EraDeriveCatalogs): boolean {
+  const key = itemKey(entry.page)
+  const lists = [entry.dropsFrom, entry.craftedBy, entry.soldBy, entry.foraged, catalogs.catalogZones.get(key), catalogs.catalogDroppers.get(key)]
+  return lists.some((list) => (list ?? []).length > 0)
+}
+
+/** The catalog quests whose `rewards` name this item, through its quest uses (a `required` use never). */
+function rewardQuests(entry: ItemDbEntry, catalogs: EraDeriveCatalogs): QuestEntry[] {
+  const names = new Set([itemKey(entry.page), itemKey(entry.name ?? entry.page)])
+  const found: QuestEntry[] = []
+  for (const use of entry.questUses ?? []) {
+    if (use.role === 'required') continue
+    const quest = catalogs.questByName.get((use.page ?? use.quest).trim().toLowerCase())
+    if (quest !== undefined && (quest.rewards ?? []).some((r) => names.has(itemKey(r.name)))) found.push(quest)
+  }
+  return found
+}
+
+/**
+ * WHICH LADDER STEP LAYER 3 OPENS THIS ITEM WITH, or null: the first step from which no edge puts it out
+ * of era, when an earlier step did. A verdict answers "in or out today"; a tab's Era menu
+ * (`shared/eraView.ts`) asks which expansion a row belongs to, and an item no banner and no drop zone
+ * places (a cultural breastplate whose mold came with Kunark) has only these edges to say so.
+ */
+export function eraOpensAt(
+  entry: ItemDbEntry,
+  corpus: ReadonlyMap<string, ItemDbEntry>,
+  catalogs: EraDeriveCatalogs
+): Era | null {
+  const open = judgedAt(catalogs)
+  let opens: Era | null = null
+  for (const at of ERA_ORDER) {
+    if (eraRank(at) >= eraRank(open)) break
+    const out = strongest(eraEdges(entry, corpus, { ...catalogs, at }), 'out-of-era') !== null
+    if (out) opens = ERA_ORDER[eraRank(at) + 1]
+  }
+  if (opens === null) return null
+  return strongest(eraEdges(entry, corpus, catalogs), 'out-of-era') === null ? opens : null
+}
+
+/** The derivations by page key, and beside them the step each item opens with (`eraOpensAt`). */
+export class EraDerivations extends Map<string, EraDerivation> {
+  readonly opens = new Map<string, Era>()
 }
 
 /**
@@ -635,7 +809,7 @@ export function deriveEra(
 export function buildEraDerivations(
   file: ItemDbFile,
   catalogs: EraDeriveCatalogs = committedCatalogs()
-): Map<string, EraDerivation> {
+): EraDerivations {
   return runSteps(eraDerivationSteps(file, catalogs))
 }
 
@@ -657,25 +831,30 @@ const PAGES_PER_STEP = 64
 export function* eraDerivationSteps(
   file: ItemDbFile,
   given?: EraDeriveCatalogs
-): Steps<Map<string, EraDerivation>> {
+): Steps<EraDerivations> {
   yield
   const catalogs = given ?? committedCatalogs()
   yield
   const corpus = new Map(Object.entries(file.items ?? {}))
-  const out = new Map<string, EraDerivation>()
+  const out = new EraDerivations()
   const seen = new Set<string>()
   for (const entry of corpus.values()) {
     if (seen.has(entry.page)) continue
     seen.add(entry.page)
     if (seen.size % PAGES_PER_STEP === 0) yield
     // A page that already states an era, or that any zone places, is not layer 3's business —
-    // EXCEPT for the two definitive edges, the only things here entitled to overrule a witness.
+    // EXCEPT for the two definitive edges, the only things here entitled to overrule a witness, and
+    // the quest edge that outranks a banner (`questOverTag`; `donorEra` lets it speak over the tag only).
     // Asked with the page's OWN zones only: the renderer folds the catalog in as well and can
     // therefore only be MORE decided than this, so a non-definitive edge computed here can never
     // overrule a witness it did not see.
     const decided = layeredVerdict(pageZones(entry), entry.eraTag) !== 'unknown'
-    const derived = decided ? (dropMobEdge(entry, catalogs) ?? recipeDropWall(entry, corpus, catalogs)) : deriveEra(entry, corpus, catalogs)
+    const derived = decided
+      ? (dropMobEdge(entry, catalogs) ?? recipeDropWall(entry, corpus, catalogs) ?? questOverTag(entry, corpus, catalogs))
+      : deriveEra(entry, corpus, catalogs)
     if (derived !== null) out.set(itemKey(entry.page), derived)
+    const opens = decided ? null : eraOpensAt(entry, corpus, catalogs)
+    if (opens !== null) out.opens.set(itemKey(entry.page), opens)
   }
   return out
 }

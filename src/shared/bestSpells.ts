@@ -76,6 +76,7 @@ import type { ClassAbbr } from './classCombo'
 import { comboClassSet, type ComboClasses, type LevelUnlockData, type UnlockSpell } from './levelUnlocks'
 import { spellMetricsAt, type SpellMetrics } from './spellMetrics'
 import { observedRankRow, type ObservedSpellRanksSnap } from './spellRanks'
+import { lowestGain, type GainLevels } from './spellRankLevel'
 import { clampSpellRank, effectiveSpellRank, normalizeSpellRank } from './spellScale'
 import { bestWornFocus, wornFocusLabel, type FocusKind, type WornFocus } from './wornFocus'
 
@@ -241,8 +242,11 @@ export interface BestSpellRow {
   name: string
   /** The client's gem icon, when this machine's install answered. See `UnlockSpell.iconId`. */
   iconId?: number
-  /** The LOWEST level a class in the loadout gained it at - when it became yours. */
+  /** The LOWEST level a class in the loadout gained it at - when it became yours. The STATED level
+   *  (a worn focus's `Limit Max Level` reads it); `loweredAt` is the level a rank lowered it to. */
   gainedAt: number
+  /** From Rulers of Kunark: the level the player's rank lowered `gainedAt` to (`spellRankLevel.ts`). */
+  loweredAt?: number
   /** The loadout classes that have it at or below the viewed level, sorted. */
   classes: ClassAbbr[]
   /** The catalog's mana cost, or null when the page states none. Never 0 as a stand-in. */
@@ -251,7 +255,7 @@ export interface BestSpellRow {
   /** The wiki badges this spell's page out of era. `false` is a real answer here; absent is not. */
   outOfEra: boolean
   /**
-   * The mote rank `metrics` was evaluated at, 0..10 - `max(observed, simulated)` (JOS-447). 0 is the
+   * The mote rank `metrics` was evaluated at, 0..10 (11 from Rulers of Kunark) - `max(observed, simulated)` (JOS-447). 0 is the
    * base spell, and it is what every row reads before anybody touches the slider.
    */
   rank: number
@@ -345,7 +349,7 @@ export interface BestSpellsView {
   /** JOS-446's observed-rank map, joined by spell line key. Null before hydration, which is base. */
   observed?: ObservedSpellRanksSnap | null
   /**
-   * The panel's simulate slider, 0..10. Every row is lifted to AT LEAST this rank; a row already
+   * The panel's simulate slider, 0..10 (11 from Rulers of Kunark). Every row is lifted to AT LEAST this rank; a row already
    * above it keeps its own (`effectiveSpellRank`), which is the owner's ask read literally.
    */
   simulate?: number
@@ -554,17 +558,14 @@ export function ownedBy(
   spell: UnlockSpell,
   want: ReadonlySet<string>,
   level: number
-): { classes: ClassAbbr[]; gainedAt: number } | null {
-  const lowest = new Map<ClassAbbr, number>()
-  for (const p of spell.at) {
-    if (p.level > level || !want.has(p.cls)) continue
-    const seen = lowest.get(p.cls)
-    if (seen === undefined || p.level < seen) lowest.set(p.cls, p.level)
-  }
-  if (lowest.size === 0) return null
+): ({ classes: ClassAbbr[] } & GainLevels) | null {
+  // Castable reads the level the player needs (lowered by a rank from Rulers of Kunark); the level
+  // printed and tested against a focus is the stated one (`lowestGain`).
+  const owned = spell.at.filter((p) => p.level <= level && want.has(p.cls))
+  if (owned.length === 0) return null
   return {
-    classes: [...lowest.keys()].sort((a, b) => a.localeCompare(b)),
-    gainedAt: Math.min(...lowest.values())
+    classes: [...new Set(owned.map((p) => p.cls))].sort((a, b) => a.localeCompare(b)),
+    ...lowestGain(owned)
   }
 }
 
@@ -624,7 +625,7 @@ interface RowContext {
 function buildRow(
   spell: UnlockSpell,
   ctx: RowContext,
-  owned: { classes: ClassAbbr[]; gainedAt: number }
+  owned: { classes: ClassAbbr[] } & GainLevels
 ): BestSpellRow | null {
   const view = ctx.fold.view
   // JOS-446's map is keyed by spell LINE, so the join is the display name and `observedRankRow`
@@ -646,6 +647,7 @@ function buildRow(
     name: spell.name,
     ...(spell.iconId === undefined ? {} : { iconId: spell.iconId }),
     gainedAt: owned.gainedAt,
+    ...(owned.loweredAt === undefined ? {} : { loweredAt: owned.loweredAt }),
     classes: owned.classes,
     mana: catalogMana(spell),
     metrics,

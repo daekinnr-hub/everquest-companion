@@ -13,6 +13,7 @@ import { error, health, report, MB, NOW } from './logReadFactsHarness.mts'
 const WAITS: Record<LogReadWait, true> = {
   noCharacter: true,
   engineMissing: true,
+  engineOutdated: true,
   engineFailing: true,
   engineStarting: true,
   connecting: true,

@@ -22,7 +22,7 @@
 // function of the row, so the groups partition it.
 
 import { ERA_LABEL, ERA_ORDER, eraRank, type Era } from '../../../../shared/planner/era'
-import { effectOneLiner } from '../../../../shared/planner/effectText'
+import { effectOneLiner, withoutLevelCap } from '../../../../shared/planner/effectText'
 import { EQUIP_SLOTS, SOCKET_TYPES, type SocketType } from '../../../../shared/planner/types'
 import type { DonorRow } from './plannerData'
 
@@ -248,15 +248,26 @@ function familyNote(donors: readonly DonorRow[], label: string): string {
  * The row-level half is `rowNamesSays`: a row goes quiet exactly when its own line is the one the
  * header took, which is the same rule read from the other end and needs no second decision.
  */
-function sharedSays(donors: readonly DonorRow[]): string {
+function sharedSays(donors: readonly DonorRow[], lineOf: (d: DonorRow) => string = effectOneLiner): string {
   let says = ''
   for (const d of donors) {
-    const line = effectOneLiner(d)
+    const line = lineOf(d)
     if (line === '') continue
     if (says === '') says = line
     else if (says !== line) return ''
   }
   return says
+}
+
+/**
+ * A FAMILY header's line: the shared one-liner, else what the ranks share once each rank's level
+ * cap is left out (2026-12-17, owner: a collapsed family header shows the effect "without the
+ * per-rank level cap"). Burning Affliction I to IV all read "Spell damage +20%, DoTs only (24s+)"
+ * and differ only in "spells to L20 / L44 / L60", so the header states that and each row keeps its
+ * own whole line (`rowNamesSays` sees it differ from the header's), cap included.
+ */
+function familySays(donors: readonly DonorRow[]): string {
+  return sharedSays(donors) || sharedSays(donors, (d) => withoutLevelCap(effectOneLiner(d)))
 }
 
 /**
@@ -286,7 +297,7 @@ function toGroup(bucket: Bucket, axis: GroupAxis): Ranked {
       // FAMILY ONLY. Every other axis groups rows whose effects genuinely differ, so there is no
       // shared line to lift; the effect axis could lift one, but its rows have the room already
       // (the header names the effect, so the row does not) and moving it would buy nothing.
-      says: axis === 'family' ? sharedSays(bucket.donors) : '',
+      says: axis === 'family' ? familySays(bucket.donors) : '',
       socket: bucket.socket,
       hasteLocked: bucket.hasteLocked,
       topTier: axis === 'family' ? topTierOf(bucket.donors) : null,

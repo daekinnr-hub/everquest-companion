@@ -34,16 +34,15 @@
         "zone": "Halas"
       },
       {
-        "id": "6d92d75a",
+        "id": "96c46d58",
         "kind": "talk",
         "npc": "Holana Oleary",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "A Tattered Note"
         ],
         "say": "Jinkus sent me",
-        "text": "Talk to Holana Oleary in Ye Majik on the east side of Halas and say Jinkus sent me",
+        "text": "Say \"Jinkus sent me\" to Holana Oleary",
         "zone": "Halas"
       },
       {
@@ -299,8 +298,8 @@
     "wikiFix": "Add a Checklist section listing the four steps (Jinkus, Holana, Einhorst, Holana turn-in) and name the faction in the amiable requirement."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "1248634ee789",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "a934a2e3e9d2",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

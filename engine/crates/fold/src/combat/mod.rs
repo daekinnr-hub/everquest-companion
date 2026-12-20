@@ -33,6 +33,7 @@ pub mod others;
 pub mod ownclock;
 pub mod ownpets;
 pub mod petcap;
+pub mod petclaim;
 pub mod petnudge;
 pub mod poisons;
 pub mod procbuffs;
@@ -556,7 +557,9 @@ mod tests {
 
     /// Owner, 2026-11-17: a row's DPS is over the time that attacker spent attacking. The mob opens
     /// the fight three seconds before your first hit; your 7,000 damage over your own 14 seconds is
-    /// 500 DPS, while the fight's own rate still divides by its 17.
+    /// 500 DPS. The fight's length is still its 17 s, but since 2026-12-13 its rate divides by its
+    /// Fight clock, the attacks on the mob (owner, "yes like EQL Parser"): the same 14 s here, 7,000 /
+    /// 17 before.
     #[test]
     fn a_rows_dps_divides_by_its_own_first_to_last_swing() {
         let e = fold(&[
@@ -567,7 +570,7 @@ mod tests {
         let snap = e.snapshot(18_000, &SnapshotOpts::full(), None);
         let seg = &snap["selected"];
         assert_eq!(seg["durationSec"], json!(17.0), "{seg}");
-        assert_eq!(seg["outDps"], json!(7_000.0 / 17.0));
+        assert_eq!(seg["outDps"], json!(7_000.0 / 14.0));
         let you = &seg["entities"][0];
         assert_eq!(you["ownSec"], json!(14.0));
         assert_eq!(you["dps"], json!(500.0));

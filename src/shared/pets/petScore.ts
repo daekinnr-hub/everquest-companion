@@ -16,6 +16,13 @@
 // counts 1.25 times and a big main hand gains on a pair (owner, 2026-12-05, on counting it: "if we
 // know true numbers sure"). Delay is fixed per pet, so only haste speeds it up, cleave included,
 // and worn haste does not add up: the highest counts.
+// A weapon worn in Hands (Celestial Fists) swings in an empty hand, the pet's too (Malkil, 2026-12-18;
+// `petHands`, planner/handsWeapon.ts): with the main hand empty it is the main hand's weapon, with the
+// off hand empty beside a one-hander the off hand's. Not measured on a pet: the tester's word.
+// Backstab (a pet with Rogue in its pair, the water pet): its top is 8 x its fist, or 8 x the
+// main-hand weapon's Backstab when that is higher (Pet Guide "Backstab Damage"; petFacts
+// `petBackstab`). The bare pet's own backstab is in every set alike, so only a weapon's Backstab
+// above the fist adds: 8 x the excess, `ctx.backstab.perSwing` times per main-hand swing.
 // STR, ATK and DEX add a little through the damage roll. Armor adds damage only through those
 // stats; AC, HP, STA, AGI, resists and CHA add none. INT, WIS, mana and mana regen add no melee
 // damage, so no score counts them, a casting pet's included (owner, 2026-12-05, on Talisman of
@@ -32,6 +39,8 @@ import type { EquipSlot } from '../planner/types'
 import type { GearRow, GearStatKey, GearStats } from '../planner/gear'
 import { gearHandedness, isRangedWeapon } from '../planner/roleWeights'
 import { gearRatio } from '../planner/gearScale'
+import { effectiveHands, type EffectiveHand } from '../planner/handsWeapon'
+import { PET_BACKSTAB_TOP_X } from './petFacts'
 
 /**
  * THE PET WEIGHTS: the one place the Pets tab's scores come from.
@@ -61,6 +70,8 @@ export interface PetScoreContext {
   dw: number
   /** cleave swings at the target per main-hand swing, each a main-hand hit (petFacts `petCleave`) */
   cleave: number
+  /** set only when a picked pet backstabs (Rogue in its pair): backstabs per main-hand swing over every picked pet, and the backstabbers' fist */
+  backstab?: { perSwing: number; fist: number }
 }
 
 /** One item placed in one pet slot. */
@@ -74,6 +85,9 @@ const sumWeighted = (stats: GearStats, w: Partial<Record<GearStatKey, number>>):
   for (const k of Object.keys(w) as GearStatKey[]) s += (stats[k] ?? 0) * (w[k] ?? 0)
   return s
 }
+
+/** The percent more damage an item's STR, ATK and DEX add. */
+export const damagePercent = (row: GearRow): number => sumWeighted(row.stats, PET_WEIGHTS.damagePct)
 
 /** A melee weapon's ratio, or 0 for a ranged weapon or a non-weapon. */
 export function meleeRatio(row: GearRow): number {
@@ -93,15 +107,33 @@ export function isTwoHand(row: GearRow): boolean {
  * +10 alone (the owner, 2026-12-05: "wouldn't giving my 2 wu fists be better??"). A cleave swings
  * the main hand only, so it does not multiply the off-hand hits.
  */
-function roundHit(set: readonly Placed[], ctx: PetScoreContext): number {
-  const main = set.find((p) => p.slot === 'PRIMARY')
-  const r = main !== undefined ? meleeRatio(main.row) : 0
-  const two = main !== undefined && isTwoHand(main.row)
+export function roundHit(set: readonly Placed[], ctx: PetScoreContext): number {
+  const hands = petHands(set)
+  const main = hands.primary.row
+  const r = main !== undefined ? meleeRatio(main) : 0
+  const two = main !== undefined && isTwoHand(main)
   const mainHit = ctx.baseHit + r * (two ? PET_WEIGHTS.twoHand : PET_WEIGHTS.oneHand)
-  const off = two ? undefined : set.find((p) => p.slot === 'SECONDARY')
-  const offR = off !== undefined && !isTwoHand(off.row) ? meleeRatio(off.row) : 0
+  const off = hands.secondary.row
+  const offR = off !== undefined && !isTwoHand(off) ? meleeRatio(off) : 0
   const offHits = offR > 0 && r > 0 ? ctx.dw * (ctx.baseHit + offR * PET_WEIGHTS.oneHand) : 0
-  return mainHit * (1 + ctx.cleave) + offHits
+  return mainHit * (1 + ctx.cleave) + offHits + backstabGain(main, ctx)
+}
+
+/**
+ * EACH HAND'S EFFECTIVE WEAPON IN A PET SET (Malkil, 2026-12-18: Celestial Fists in Hands swing in an empty
+ * hand, "This also applies to pets if they can equip them"): `handsWeapon.effectiveHands` over the set's
+ * Primary, Secondary and Hands. The Pets tab's words read the same answer.
+ */
+export function petHands(set: readonly Placed[]): { primary: EffectiveHand<GearRow>; secondary: EffectiveHand<GearRow> } {
+  const at = (slot: EquipSlot): GearRow | undefined => set.find((p) => p.slot === slot)?.row
+  return effectiveHands({ primary: at('PRIMARY'), secondary: at('SECONDARY'), hands: at('HANDS') })
+}
+
+/** What the main-hand weapon's Backstab adds to a round: only the part above the pet's own (its fist). */
+function backstabGain(main: GearRow | undefined, ctx: PetScoreContext): number {
+  const bs = main?.stats.BACKSTAB
+  if (ctx.backstab === undefined || bs === undefined || bs <= ctx.backstab.fist) return 0
+  return ctx.backstab.perSwing * PET_BACKSTAB_TOP_X * (bs - ctx.backstab.fist)
 }
 
 /** The bare pet's main-hand round: its fist and the fist's cleave share, the zero every set is scored over. */
@@ -109,15 +141,20 @@ export function bareRound(ctx: PetScoreContext): number {
   return ctx.baseHit * (1 + ctx.cleave)
 }
 
+/** Damage per main-hand round over the bare pet: the round's hits, raised by the set's STR, ATK and DEX percent and its highest haste. */
+export function damageOf(round: number, pct: number, haste: number, ctx: PetScoreContext): number {
+  return round * (1 + pct / 100) * (1 + haste / 100) - bareRound(ctx)
+}
+
 /** Damage per main-hand round the set adds over the bare pet. */
 export function damageValue(set: readonly Placed[], ctx: PetScoreContext): number {
   let pct = 0
   let haste = 0
   for (const p of set) {
-    pct += sumWeighted(p.row.stats, PET_WEIGHTS.damagePct)
+    pct += damagePercent(p.row)
     haste = Math.max(haste, p.row.stats.HASTE ?? 0)
   }
-  return roundHit(set, ctx) * (1 + pct / 100) * (1 + haste / 100) - bareRound(ctx)
+  return damageOf(roundHit(set, ctx), pct, haste, ctx)
 }
 
 export function tankValue(set: readonly Placed[]): number {

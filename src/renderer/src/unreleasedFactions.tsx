@@ -36,6 +36,8 @@ export default function UnreleasedFactionsView({
         onOpenLoot={routing.openLoot}
         onOpenMob={routing.openMob}
         onOpenMapZone={routing.openMapZone}
+        onOpenMapAt={routing.openMapAt}
+        onOpenTradeskills={routing.openTradeskills}
         focus={routing.factionFocus}
         focusNonce={routing.factionNonce}
         onFocusConsumed={routing.clearFactionFocus}

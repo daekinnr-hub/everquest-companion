@@ -2,6 +2,7 @@
 // book, the inventory dump's counts, the era setting, the player's own combines and merchant
 // prices (the engine's `crafting` module), and the two community guides.
 
+import type { EraAsk } from '@shared/eraView'
 import { createContext, useContext } from 'react'
 import type { BookIndex } from '@shared/tradeskillBook'
 import type { GuideIndex } from '@shared/tradeskillGuide'
@@ -12,7 +13,7 @@ import type { HeldState } from './tradeskillData'
 export interface BenchFacts {
   index: BookIndex
   held: HeldState
-  eraOnly: boolean
+  eraOnly: EraAsk
   craft: CraftBook
   money: MoneyBook
   guides: GuideIndex

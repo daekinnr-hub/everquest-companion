@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { insertSpellId, memSpellHint, memSpellIds, memSpellOf } from '../src/shared/macros/memSpell'
-import { idsForNames, parseSpellLine, readSpellIdAsk, readSpellRows, searchSpells } from '../src/shared/macros/spellIds'
+import { idsForNames, parseSpellLine, readSpellIdAsk, readSpellRows, scrollsIn, searchSpells, spellsNamed } from '../src/shared/macros/spellIds'
 
 /** A row of the file: id, name, filler to field 36, the sixteen class levels, then more columns. */
 function row(id: number, name: string, levels: Record<number, number> = {}): string {
@@ -98,4 +98,11 @@ test('a found id completes an unfinished line, or goes in at the cursor', () => 
   assert.deepEqual(insertSpellId('/cast  now', { start: 6, end: 6 }, 13), { line: '/cast 13 now', cursor: 8 })
   assert.deepEqual(insertSpellId('/cast 99', { start: 6, end: 8 }, 13), { line: '/cast 13', cursor: 8 })
   assert.deepEqual(insertSpellId('ab', { start: 50, end: 60 }, 7), { line: 'ab7', cursor: 3 })
+})
+
+test('a message names its scrolls right after Spell: or Song:, and a name finds its classes', () => {
+  const { rows } = readSpellRows([row(1704, 'Wind of Tashanian', { 13: 60 }), row(1702, 'Wind of Tash', { 13: 5 }), row(9, "Selo's Accelerando", { 7: 5 })].join('\n'), 0, 10)
+  assert.deepEqual(scrollsIn(rows, 'WTS Spell: Wind of Tashanian 5k / song: Selo`s Accelerando').sort(), ["Selo's Accelerando", 'Wind of Tash', 'Wind of Tashanian'])
+  assert.deepEqual(scrollsIn(rows, 'Wind of Tashanian is great'), [])
+  assert.deepEqual(spellsNamed(rows, ['wind of tashanian', 'Nobody Knows']).map((s) => [s.name, s.classes]), [['Wind of Tashanian', 'ENC 60']])
 })

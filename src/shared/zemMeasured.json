@@ -1,0 +1,20 @@
+{
+  "measured": "2026-12-09",
+  "doc": "docs/community/agent/MEASURED.md, Zone experience modifiers (ZEM), measured (2026-12-09)",
+  "reference": "The Ruins of Old Guk",
+  "method": "Exact pairs within 0.0015 of solo stated kills keyed by climb + player level + mob level (/con: names with one con level per zone), the event boost, measured reincarnation penalty and difficulty tier divided out, capped kills dropped. Ratios only: the log gives percent of a level, so no absolute ZEM.",
+  "zones": [
+    { "zone": "The Ruins of Old Guk", "zemRelative": 1, "pairs": 0, "nextRatioPairs": 0, "players": ["owner", "Malkil"], "against": "reference" },
+    { "zone": "Kedge Keep", "zemRelative": 1.5, "pairs": 546, "nextRatioPairs": 23, "players": ["owner", "Malkil"], "against": "The Ruins of Old Guk (154, next 6, with the x8/7 hours taken out) and The Ruins of Old Paineel (392, next 23)" },
+    { "zone": "The Ruins of Old Paineel", "zemRelative": 1, "pairs": 546, "nextRatioPairs": 23, "players": ["owner", "Malkil"], "against": "through Kedge Keep: Kedge / Old Paineel and Kedge / Old Guk both 1.500" },
+    { "zone": "The Plane of Hate", "zemRelative": 1.111, "pairs": 971, "nextRatioPairs": 6, "players": ["Malkil"], "against": "The Ruins of Old Paineel (971, next 6); Kedge Keep / Hate 1.350 (45, next 0)" },
+    { "zone": "The Castle of Mistmoore", "zemRelative": 1, "pairs": 158, "nextRatioPairs": 0, "players": ["owner", "Malkil"], "against": "The Ruins of Old Guk, with the x8/7 hours taken out (without: 97 at 8/7, 61 at 1.000)" }
+  ],
+  "unproven": [
+    { "zone": "Nagafen's Lair", "zemRelative": 1, "pairs": 16, "nextRatioPairs": 0, "note": "matches the wiki; under dozens of pairs" },
+    { "zone": "The Plane of Fear", "zemRelative": 1.11, "pairs": 67, "nextRatioPairs": 30, "note": "Fear / Old Paineel 1.112; leans away from the wiki" },
+    { "zone": "The Lair of the Splitpaw", "zemRelative": 1, "pairs": 56, "nextRatioPairs": 12, "note": "2 keys, con-joined, the owner" },
+    { "zone": "The Rathe Mountains", "zemRelative": 1, "pairs": 28, "nextRatioPairs": 16, "note": "con-joined, Malkil" }
+  ],
+  "tiers": { "1": 1.15, "2": 1.2, "3": 1.3, "4": 1.4 }
+}

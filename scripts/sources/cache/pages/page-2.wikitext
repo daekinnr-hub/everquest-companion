@@ -207,12 +207,12 @@
 
 </div>
 
-== <div style="background: #E0BD9F;">Kunark (Out of Era)</div> ==
+== <div style="background: #E0BD9F;">Rulers of Kunark</div> ==
 
 <div style="display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 16px; align-items: start;">
 
   <div id="Kunark" style="padding: 16px; border: 1px solid #7d6846; border-radius: 8px;"><div style="text-align: center; margin-bottom: 14px;">
-      [[File:Kunarktempmap.webp|none]]
+      [[File:Map_rav_kunark.jpg|none]]
     </div>
   </div>
 
@@ -225,13 +225,13 @@
           <li style="margin: 3px 0;">[[Dreadlands]]</li>
           <li style="margin: 3px 0;">[[Emerald Jungle]]</li>
           <li style="margin: 3px 0;">[[Field of Bone]]</li>
-          <li style="margin: 3px 0;">[[Firiona Vie]]</li>
           <li style="margin: 3px 0;">[[Frontier Mountains]]</li>
           <li style="margin: 3px 0;">[[Lake of Ill Omen]]</li>
           <li style="margin: 3px 0;">[[The Overthere]]</li>
           <li style="margin: 3px 0;">[[Skyfire Mountains]]</li>
           <li style="margin: 3px 0;">[[Swamp of No Hope]]</li>
           <li style="margin: 3px 0;">[[Timorous Deep]]</li>
+          <li style="margin: 3px 0;">[[Tomar's Terrorfields]] ([[Firiona Vie]])</li>
           <li style="margin: 3px 0;">[[Trakanon's Teeth]]</li>
           <li style="margin: 3px 0;">[[Warsliks Woods]]</li>
         </ul>

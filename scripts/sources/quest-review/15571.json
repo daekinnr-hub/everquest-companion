@@ -1,95 +1,20 @@
 {
   "by": "ai",
+  "minor": [
+    "where a handed item comes from: a step the rules lack: loot [Poacher's Head] (\"Loot a Poacher's Head from one of the 5 named poachers in To\")",
+    "where a handed item comes from: a step the rules lack: kill Poacher [Poacher's Head] (\"Kill the Poacher at Waterfall Cave for a Poacher's Head\")",
+    "where a handed item comes from: a step the rules lack: kill Gnoll Poacher [Gnoll Head] (\"Kill the Gnoll Poacher at Hidden Cave for a Gnoll Head\")",
+    "where a handed item comes from: a step the rules lack: kill a poacher [Poacher's Head] (\"Kill a poacher at Hidden Cave for a Poacher's Head\")",
+    "a reward on a step: step \"Give Gnoll Head to Gillarian Naelev\": receives Rough Elm Recurve Bow the rules lack",
+    "the giver position: giver at 179.39, -35.15 the rules lack"
+  ],
   "models": [
     "haiku",
     "sonnet"
   ],
   "note": "The page has two turn-ins: a Gnoll Head (bow, faction 25/6) and a Poacher's Head (faction 15/5). The parser put the Gnoll Head's faction hits on the Poacher's Head step and dropped the spawn steps and the bow.",
   "override": {
-    "giverLoc": {
-      "x": -35.15,
-      "y": 179.39
-    },
-    "steps": [
-      {
-        "id": "f7198109",
-        "kind": "loot",
-        "order": 0,
-        "receives": [
-          "Poacher's Head"
-        ],
-        "text": "Loot a Poacher's Head from one of the 5 named poachers in Toxxulia Forest",
-        "zone": "Toxxulia Forest"
-      },
-      {
-        "id": "48b8f4c6",
-        "kind": "kill",
-        "npc": "Poacher",
-        "order": 1,
-        "receives": [
-          "Poacher's Head"
-        ],
-        "text": "Kill the Poacher at Waterfall Cave for a Poacher's Head",
-        "zone": "Surefall Glade"
-      },
-      {
-        "id": "5f55df60",
-        "kind": "kill",
-        "npc": "Gnoll Poacher",
-        "order": 2,
-        "receives": [
-          "Gnoll Head"
-        ],
-        "text": "Kill the Gnoll Poacher at Hidden Cave for a Gnoll Head",
-        "zone": "Surefall Glade"
-      },
-      {
-        "id": "bb5ed7ef",
-        "kind": "kill",
-        "npc": "a poacher",
-        "order": 3,
-        "receives": [
-          "Poacher's Head"
-        ],
-        "text": "Kill a poacher at Hidden Cave for a Poacher's Head",
-        "zone": "Surefall Glade"
-      },
-      {
-        "factions": [
-          {
-            "amount": 25,
-            "faction": "Protectors of Pine",
-            "up": true
-          },
-          {
-            "amount": 6,
-            "faction": "Jaggedpine Treefolk",
-            "up": true
-          },
-          {
-            "faction": "Sabertooths of Blackburrow",
-            "up": false
-          },
-          {
-            "faction": "Guards of Qeynos",
-            "up": true
-          }
-        ],
-        "gives": [
-          {
-            "item": "Gnoll Head"
-          }
-        ],
-        "id": "c48132fc",
-        "kind": "give",
-        "npc": "Gillarian Naelev",
-        "order": 4,
-        "receives": [
-          "Rough Elm Recurve Bow"
-        ],
-        "text": "Hand Gillarian Naelev a Gnoll Head",
-        "zone": "Surefall Glade"
-      },
+    "stepFacts": [
       {
         "factions": [
           {
@@ -111,17 +36,7 @@
             "up": true
           }
         ],
-        "gives": [
-          {
-            "item": "Poacher's Head"
-          }
-        ],
-        "id": "71142ea7",
-        "kind": "give",
-        "npc": "Gillarian Naelev",
-        "order": 5,
-        "text": "Give Poacher's Head to Gillarian Naelev",
-        "zone": "Surefall Glade"
+        "id": "71142ea7"
       }
     ]
   },
@@ -258,12 +173,8 @@
     "wikiFix": "Give each Surefall Glade spawn its own Checklist line with the zone, the mob and the item it drops, and remove the open-question lines from the walkthrough."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "steps: step \"Give Poacher's Head to Gillarian Naelev\": faction Jaggedpine Treefolk up 5 against the rules' Jaggedpine Treefolk up 6",
-    "steps: step \"Give Poacher's Head to Gillarian Naelev\": faction Protectors of Pine up 15 against the rules' Protectors of Pine up 25"
-  ],
-  "rulesHash": "917b6c2063a1",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "243da7b7b628",
   "validation": {
     "ok": true,
     "unmatched": [],

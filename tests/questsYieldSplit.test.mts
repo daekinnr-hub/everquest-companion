@@ -161,7 +161,7 @@ test('Torn Page of Mastery Earth: the item data names more droppers than the pag
   const s = n.sources
   assert.ok(s !== undefined)
   assert.equal(s.total, dropped)
-  assert.equal(n.lines[0], `Kill A Magician +${String(dropped - 1)} more`)
+  assert.equal(n.lines[0], `Kill A Magician · ${String(dropped - 1)} more`)
   assert.ok(s.shown.length <= QUEST_SOURCES_MAX)
   // the page's own first (its NPC, then the mobs its line names, in its order), then the rest: the step's zone first
   assert.deepEqual(s.shown.slice(0, 3).map((x) => [x.name, x.named]), [['A Magician', true], ['A Goblin Magician', true], ['An alligator', true]])
@@ -169,7 +169,7 @@ test('Torn Page of Mastery Earth: the item data names more droppers than the pag
   assert.equal(questSourcesRest(s), dropped - s.shown.length)
   const line = questSourcesLine(s) ?? ''
   assert.match(line, /^Drops from: A Magician \(Najena, L17/)
-  assert.ok(line.endsWith(`+${String(questSourcesRest(s))} more`))
+  assert.ok(line.endsWith(` and ${String(questSourcesRest(s))} more`))
   assert.ok(questNodeTitle(n).includes(line), 'the hover lists them, capped as the panel is')
   // combined mode keeps its title: no source line on a node yielding several items
   assert.equal(must(graph(MAGE, true).byKey, KEYS[0]).sources, undefined)

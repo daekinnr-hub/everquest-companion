@@ -40,6 +40,7 @@ import {
 import { mainWindow, makeUserData, removeUserData } from './appWindow.mjs'
 import { stepLoadoutSectionsAreHonest } from './loadoutSectionSteps.mjs'
 import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
+import { chipOn } from './chips.mjs'
 
 const NAV_OVERVIEW = '[data-testid="nav-overview"]'
 const NAV_BOSSES = '[data-testid="nav-bosses"]'
@@ -65,12 +66,7 @@ async function tallyTotal(page: Page): Promise<number | null> {
 }
 
 /** The switch's checked state, or null while it is not mounted at all. */
-function peekState(page: Page): Promise<boolean | null> {
-  return page.evaluate((sel) => {
-    const input = document.querySelector<HTMLInputElement>(`${sel} input`)
-    return input ? input.checked : null
-  }, SHOW_HIDDEN)
-}
+const peekState = (page: Page): Promise<boolean | null> => chipOn(page, SHOW_HIDDEN)
 
 /** Record every text the tally shows from here on, so a flash too short to poll is still caught. */
 function watchTally(page: Page): Promise<void> {

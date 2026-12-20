@@ -197,6 +197,17 @@ test('THE QUARANTINE REMEDY IS ON THE TWO CLASSES IT EXPLAINS, AND NOT THE OTHER
   assert.match(failureWords(fault('bad-announce')).remedy ?? '', /[Rr]einstall/)
 })
 
+test('AN ENGINE FROM ANOTHER VERSION IS NOT CALLED UNRESPONSIVE (2026-12-10)', () => {
+  // The health probe heard another protocol version: the binary is from another build.
+  const words = failureWords({ ...fault('unhealthy'), outdated: true })
+  assert.match(words.headline, /different version/)
+  assert.match(words.remedy ?? '', /npm run build:engine/)
+  assert.match(words.remedy ?? '', /reinstall/i)
+  assert.doesNotMatch(`${words.headline} ${words.body}`, /stops answering|stopped responding/)
+  // Without the flag the class keeps its own words.
+  assert.match(failureWords(fault('unhealthy')).headline, /stopped responding/)
+})
+
 test('THE CARD NEVER LIES ABOUT DEGRADED FUNCTION', () => {
   // Post-cutover there is no second fold to fall back to, so "some features are unavailable" would
   // be describing a product that does not exist. The sentence has to say there is no data at all.

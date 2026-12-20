@@ -23,11 +23,14 @@
 // node-tested in tests/spellLineRef.test.mts. Plan: docs/community/plans/BASICALLY_DONE/2026-11-29-spell-sets.md.
 
 import { type JSX, useEffect, useMemo } from 'react'
-import { Alert, Box, Chip, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
+import { Alert, Box, Chip, Stack, Tab, TextField, Typography } from '@mui/material'
+import { FilterChip } from '../../components/FilterChip'
+import { SectionTabs } from '../../components/SectionTabs'
 import type { ClassAbbr } from '@shared/classCombo'
 import { spellLineReference, type LineRefPick } from '@shared/spellLineRef'
 import { useLevelUnlocks } from '../leveling/useLevelUnlocks'
 import { SpellTooltip } from '../../lib/SpellCard'
+import { ClassLevelText, GainLevelText } from '../../lib/SpellLevelText'
 import LoadoutClasses, { useLoadoutClasses } from './LoadoutClasses'
 import { TINY_CHIP } from './LoadoutRows'
 import SpellIcon from './SpellIcon'
@@ -55,14 +58,14 @@ function LineRow({ p, casters }: { p: LineRefPick; casters: number }): JSX.Eleme
           {p.name}
         </Typography>
       </SpellTooltip>
-      <Chip size="small" variant="outlined" label={`L${String(p.gainedAt)}`} sx={TINY_CHIP} />
+      <Chip size="small" variant="outlined" label={<>L<GainLevelText gain={p} /></>} sx={TINY_CHIP} />
       {casters > 1 && <Chip size="small" variant="outlined" label={p.classes.join(' / ')} sx={TINY_CHIP} />}
       <Typography variant="caption" sx={{ color: 'text.secondary' }} data-testid="spell-lines-line">
         {p.line ?? 'not part of a line'}
       </Typography>
       {p.next !== undefined && (
         <Typography variant="caption" sx={{ color: 'info.main' }} data-testid="spell-lines-next">
-          next: {p.next.name} at {p.next.cls} {String(p.next.level)}
+          next: {p.next.name} at <ClassLevelText pair={p.next} />
         </Typography>
       )}
     </Stack>
@@ -190,15 +193,15 @@ function LineListPane(): JSX.Element {
             What the suggested set picks from: the newest spell of each line at this level, by job,
             and the next one in its line.
           </Typography>
-          <Chip
-            label="Only spells in a line"
-            data-testid="spell-lines-only-lines"
-            color={linesOnly ? 'primary' : 'default'}
-            variant={linesOnly ? 'filled' : 'outlined'}
-            onClick={() => setLinesOnly(!linesOnly)}
-            title="Hide spells that are not part of any spell line the app knows (one-off spells)."
-            sx={{ alignSelf: 'flex-start', mb: 1 }}
-          />
+          <Box sx={{ mb: 1 }}>
+            <FilterChip
+              label="Only spells in a line"
+              on={linesOnly}
+              onChange={setLinesOnly}
+              title="Hide spells that are not part of any spell line the app knows (one-off spells)."
+              testId="spell-lines-only-lines"
+            />
+          </Box>
           {ref.count === 0 ? (
             <Alert severity="info" data-testid="spell-lines-empty">
               No spell for these classes at this level yet.
@@ -235,22 +238,11 @@ export default function SpellLinesView(): JSX.Element {
   const { pane } = useSpellSetsView()
   return (
     <Stack sx={{ maxWidth: pane === 'sets' ? 1500 : 900, pb: 4 }} data-testid="spell-lines-view">
-      <Tabs
-        value={pane}
-        onChange={(_e, v: SpellSetsPane) => setSpellSetsView({ pane: v })}
-        data-testid="spell-lines-panes"
-        sx={{
-          minHeight: 36,
-          mb: 1.5,
-          borderBottom: 1,
-          borderColor: 'divider',
-          '& .MuiTab-root': { minHeight: 36, py: 0, textTransform: 'none' }
-        }}
-      >
+      <SectionTabs value={pane} onChange={(_e, v: SpellSetsPane) => setSpellSetsView({ pane: v })} data-testid="spell-lines-panes" sx={{ mb: 1.5 }}>
         <Tab value="lines" label="Suggested" data-testid="spell-lines-pane-lines" />
         <Tab value="sets" label="Saved Set Workbench" data-testid="spell-lines-pane-sets" />
         <Tab value="ref" label="Spell Lines" data-testid="spell-lines-pane-ref" />
-      </Tabs>
+      </SectionTabs>
       {pane === 'lines' ? <LinesPane /> : pane === 'sets' ? <SavedSpellSets /> : <LineListPane />}
     </Stack>
   )

@@ -48,6 +48,13 @@
  * The cache SHAPE is unchanged, so no CACHE_VERSION bump and no purge: the old ' (N)'-keyed
  * entries simply become unreachable, and being negatives they age out under NEG_TTL_MS anyway.
  *
+ * STAR FOLD — a leading `*`. The game marks a named or quest mob with it (`*Deep`, `*Guard Willia`,
+ * `*Xenevorash`) on every line about it: the con (which then ends `(loot locked)`), the combat,
+ * `You have slain *Deep!`, `--You have looted a X from *Deep's corpse.--`. No wiki title and no
+ * quest step carries it, so without this fold the Monk epic's `Kill Deep` never met the kill, and
+ * the con card found no page (owner's log, 2026-12-17). DISPLAY keeps the star, which is also what
+ * keeps a one-word named mob from reading as a player. The engine's `consider::mob_key` folds it too.
+ *
  * Deliberately does NOT strip the leading article: "a giant rat" and "giant rat" are different
  * page titles on the wiki, and the log always prints the article, so keeping it is both honest
  * and lossless. Article-insensitive matching is a BOSS-matching rule (law 2), not this one.
@@ -55,6 +62,7 @@
 export function mobKey(name: string): string {
   return name
     .trim()
+    .replace(/^\*+\s*/, '')
     .replace(/\s*\(\d+\)$/, '')
     .toLowerCase()
     .replace(/[`’´]/g, "'")

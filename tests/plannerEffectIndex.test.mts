@@ -26,7 +26,7 @@
 // The identities are the interesting half: one row per (key, effect, socket) with NO duplicates,
 // and every slot token canonical. Both are properties the UI depends on and neither is a count.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json'
 import type { ItemDbFile } from '../src/main/itemsDb'
@@ -47,6 +47,13 @@ import {
   knowledgeWithResearch,
   type ItemResearchFile
 } from '../src/main/itemsResearch'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const file = itemsJson as unknown as ItemDbFile
 const index = buildPlannerIndex(file)
@@ -309,8 +316,32 @@ test('THE EPIC PIN: a dropperless epic reward is out-of-era on a classic server 
   // `{{Epics Era}}` banner is the ONLY witness the planner has. While `Epics` mapped to classic it
   // rendered CLEAN with the era filter ON — a level-46 rogue epic offered as farmable loot on a
   // server whose epic chains do not exist (owner, 2026-08-05).
-  for (const key of ['ragebringer', 'spear of fate']) {
-    const row = donors.find((d) => d.key === key)
+  // The pinned rows are inline, as the corpus stated them on 2026-12-14: the live banners move (the wiki retagged
+  // Ragebringer `{{Kunark Era}}` from `{{Epics Era}}` on 2026-12-12). A quest reward with no drop source, carrying
+  // only its banner, is exactly the shape the fix exists for.
+  const reward = (page: string, eraTag: string, quest: string): unknown => ({
+    page,
+    lore: true,
+    quest: true,
+    questUses: [{ quest, page: quest, source: 'wiki' }],
+    stats: { flags: ['Magic Item', 'Lore Item', 'No Drop'], stats: [{ key: 'STR', value: '+20' }], saves: [], effects: [{ kind: 'worn', name: 'Seething Fury', detail: 'Worn' }], exaltationSlots: [], extras: [], slot: 'PRIMARY', classes: ['ALL'], races: ['ALL'] },
+    eraTag
+  })
+  const frozen = buildPlannerIndex({
+    scrapedAt: '2026-12-14',
+    source: 'tests/plannerEffectIndex.test.mts',
+    count: 3,
+    items: {
+      ragebringer: reward('Ragebringer', 'Kunark', 'Rogue Epic Quest'),
+      'jagged blade of war': reward('Jagged Blade of War', 'Epics', 'Warrior Epic Quest'),
+      'spear of fate': reward('Spear of Fate', 'Epics', 'Paladin Epic Quest')
+    }
+  } as unknown as ItemDbFile).donors
+  const rage = frozen.find((d) => d.key === 'ragebringer')
+  assert.equal(rage?.eraTag, 'Kunark')
+  assert.equal(layeredVerdict([], rage?.eraTag), 'out-of-era', 'ragebringer')
+  for (const key of ['jagged blade of war', 'spear of fate']) {
+    const row = frozen.find((d) => d.key === key)
     assert.ok(row, `${key} is no longer a donor`)
     assert.equal(row.quest, true, `${key} must still read as a quest reward`)
     assert.equal(row.eraTag, 'Epics', `${key} must still carry the epic banner`)
@@ -321,6 +352,7 @@ test('THE EPIC PIN: a dropperless epic reward is out-of-era on a classic server 
   // names no zone anywhere reads out-of-era today.
   const epics = donors.filter((d) => /^epic/i.test(d.eraTag ?? ''))
   assert.ok(epics.length >= 20, `only ${epics.length} epic-bannered donors`)
+  for (const d of epics.filter((x) => x.wikiSources === undefined)) assert.equal(layeredVerdict([], d.eraTag), 'out-of-era', d.name)
   assert.equal(eraFromTag('Epics'), 'kunark')
 })
 

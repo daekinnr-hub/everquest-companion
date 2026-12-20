@@ -169,6 +169,9 @@ export async function stepRestore(app: ElectronApplication, page: Page, path: st
   await page.click(`${row} [data-testid="spell-sets-restore"]`)
   await settle(() => countOf(page, '[data-testid="spell-sets-restore-dialog"]'), (n) => n === 1, { timeoutMs: 5_000 })
   await shoot(app, page, '5a-restore-confirm')
+  // A copy is named by the second, and the send above kept one: a restore in that same second is refused (nothing
+  // written, by design). No player is that fast, this spec is (2026-12-17).
+  await new Promise((r) => setTimeout(r, 1_100))
   await page.click('[data-testid="spell-sets-restore-confirm"]')
   const answer = await settle(
     () =>

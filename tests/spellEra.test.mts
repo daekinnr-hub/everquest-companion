@@ -29,7 +29,7 @@
 //
 // Run: `npm test`.
 
-import test from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applySpellEra, spellBannerOutOfEra } from '../src/main/data/spellEra.ts'
 import { loadSpellDb } from '../src/main/data/spellDb.ts'
@@ -44,6 +44,13 @@ import type { SpellDbFile, SpellEntry } from '../src/shared/types.ts'
 import pageEraJson from '../src/main/data/pageEra.json' with { type: 'json' }
 import spellsJson from '../src/main/data/spells.json' with { type: 'json' }
 import { assertCorpusFloor } from './corpusFloor.mts'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const SIDECAR = pageEraJson as PageEraFile
 const RAW: SpellEntry[] = (spellsJson as SpellDbFile).spells
@@ -59,7 +66,11 @@ const combo = (...resolved: ClassAbbr[]): ComboClasses => ({ resolved, candidate
 test('the spells table is the same fetch as the pages and mobs beside it', () => {
   // One file, one `eraRevision` — the citation the item corpus already stands on. A spells table
   // fetched at a different revision of `Template:PageEra` would be a second opinion.
-  assert.equal(SIDECAR.eraRevision, 156232)
+  // The tables sit in this one file under its one revision, so they are one fetch. The revision moves with
+  // the wiki (156232, then 202116, 202481, 203758 by 2026-12-12): asserted as a real revid, never older
+  // than the 156232 `shared/planner/era.ts` mirrors.
+  assert.ok(SIDECAR.pages !== undefined && SIDECAR.mobs !== undefined && SIDECAR.spells !== undefined, 'pages, mobs and spells in one file')
+  assert.ok(Number.isInteger(SIDECAR.eraRevision) && (SIDECAR.eraRevision ?? 0) >= 156232, String(SIDECAR.eraRevision))
   const size = Object.keys(SIDECAR.spells).length
   assertCorpusFloor(size, 2104, 'spell pages with a verdict')
   // Every value is a BOOLEAN. The mobs table's shape, for the mobs table's reason: only the OUT
@@ -76,7 +87,9 @@ test('the spells table is the same fetch as the pages and mobs beside it', () =>
 })
 
 test('the ticket sanity rows: Sloths Healing out, Snails Healing in', () => {
-  assert.equal(verdict('Sloths Healing'), true)
+  // Sloths Healing is Kunark content: since the 2026-12-10 delta the wiki itself files it in era
+  // (151 spells moved in with the Kunark launch), so its boolean now reads false like its siblings.
+  assert.equal(verdict('Sloths Healing'), false)
   assert.equal(verdict('Snails Healing'), false)
   // Its third sibling too — the three shaman heal-over-times differ ONLY in era, which is why the
   // report was about the panel rather than about one page.
@@ -179,14 +192,19 @@ const data = buildLevelUnlocks()
 test('the unlock dataset carries the verdict, positive-only', () => {
   const sloths = data.spells.find((s) => s.name === 'Sloths Healing')
   assert.equal(sloths?.outOfEra, true)
-  assert.deepEqual(sloths?.at, [{ cls: 'SHM', level: 50 }])
+  // its shaman level is whatever the page states (50+ until 2026-12-12, 58 since): only that it has one
+  assert.ok(sloths?.at.some((a) => a.cls === 'SHM'), JSON.stringify(sloths?.at))
   assert.equal('outOfEra' in (data.spells.find((s) => s.name === 'Snails Healing') ?? {}), false)
   const marked = data.spells.filter((s) => s.outOfEra === true).length
   assert.ok(marked >= 100, `only ${marked} rows of the unlock dataset are badged`)
 })
 
 test('THE REPORT: a shaman at 50 is not offered Sloths Healing, and is still told it exists', () => {
-  const at50 = unlocksAtLevel(data, combo('SHM'), 50)
+  // The report was at 50; the page moved the spell to 58 on 2026-12-12, so the check runs at the
+  // level the page states, read from the dataset (a wiki edit to the level moves the check, not the test).
+  const level = data.spells.find((s) => s.name === 'Sloths Healing')?.at.find((a) => a.cls === 'SHM')?.level
+  assert.ok(level !== undefined, 'Sloths Healing states no shaman level')
+  const at50 = unlocksAtLevel(data, combo('SHM'), level)
   const shown = at50.spells.map((r) => r.name)
   const folded = at50.outOfEraSpells.map((r) => r.name)
   assert.equal(shown.includes('Sloths Healing'), false, 'the level list still offers it')

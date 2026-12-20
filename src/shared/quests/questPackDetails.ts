@@ -39,12 +39,13 @@ const STANDINGS = enumOf<string>(['Ally', 'Warmly', 'Kindly', 'Amiable', 'Indiff
 const EPIC = 1
 const UNSOLVED = 2
 const PARTIAL = 4
+const OPTIONS = 8
 const OPTIONAL = 1
 const UP = 1
 const DOWN = 2
 const FROM_MOB = 1
 
-const DETAIL_KEYS = new Set(['pageId', 'pageRev', 'epic', 'giverLoc', 'sayLines', 'keywords', 'factionGates', 'steps', 'stepsFrom', 'handIns', 'mentioned', 'checklist', 'prereqQuests', 'unsolved', 'stepsPartial', 'wikiDeleted'])
+const DETAIL_KEYS = new Set(['pageId', 'pageRev', 'epic', 'giverLoc', 'sayLines', 'keywords', 'factionGates', 'steps', 'stepsFrom', 'handIns', 'mentioned', 'checklist', 'prereqQuests', 'unsolved', 'stepsPartial', 'wikiDeleted', 'options'])
 const STEP_KEYS = new Set(['id', 'order', 'part', 'group', 'optional', 'kind', 'text', 'npc', 'zone', 'loc', 'gives', 'receives', 'needs', 'gate', 'say', 'coin', 'container', 'factions', 'warn', 'note', 'role'])
 /** `QuestStep.role` (an AI reading's label for a line with nothing to link) */
 const ROLES = enumOf<NonNullable<QuestStep['role']>>(['action', 'advice'])
@@ -72,8 +73,8 @@ function packGate(g: QuestFactionGate | undefined, t: Tables): Cell {
 /** `[faction, 1 up | 2 down, amount, 1 from the mob]`; the amount `null` when unstated. */
 const packFaction = (f: QuestStepFaction, t: Tables): Cell => trimmed([t.factions.id(f.faction), f.up ? UP : DOWN, f.amount ?? null, f.from === 'mob' ? FROM_MOB : 0])
 
-/** `[npc, say, reply]`. */
-const packSay = (s: QuestSayLine, t: Tables): Cell => trimmed([t.npcs.id(s.npc), s.say, s.reply ?? 0])
+/** `[npc, say, reply, gave, lead, go, warn, giveWarn, near, wait, left, greet]`. */
+const packSay = (s: QuestSayLine, t: Tables): Cell => trimmed([t.npcs.id(s.npc), s.say, s.reply ?? 0, s.gave ?? 0, s.lead ?? 0, s.go ?? 0, s.warn ?? 0, s.giveWarn ?? 0, s.near ?? 0, s.wait ?? 0, s.left ?? 0, s.greet ?? 0])
 
 /**
  * `[kind, text, part, npc, gives, receives, needs, zone, flags, gate, say, coin, container, loc,
@@ -114,7 +115,7 @@ function packSteps(d: SlimQuestDetail, t: Tables): Cell {
   return d.steps.map((s, i) => packStep(s, t, lines, derived[i]))
 }
 
-const flagsOf = (d: SlimQuestDetail): number => (d.epic ? EPIC : 0) | (d.unsolved ? UNSOLVED : 0) | (d.stepsPartial ? PARTIAL : 0)
+const flagsOf = (d: SlimQuestDetail): number => (d.epic ? EPIC : 0) | (d.unsolved ? UNSOLVED : 0) | (d.stepsPartial ? PARTIAL : 0) | (d.options ? OPTIONS : 0)
 
 /**
  * `[pageId, pageRev, flags, stepsFrom, giverLoc, sayLines, keywords, factionGates, steps, handIns,
@@ -177,7 +178,16 @@ function unpackSay(c: Cell, n: Names): QuestSayLine {
   return record<QuestSayLine>([
     ['npc', nameOf(n.npcs, s[0])],
     ['say', str(s[1]) ?? ''],
-    ['reply', str(s[2])]
+    ['reply', str(s[2])],
+    ['gave', str(s[3])],
+    ['lead', list(s[4])?.flatMap((x) => (typeof x === 'string' ? [x] : []))],
+    ['go', str(s[5])],
+    ['warn', list(s[6])?.flatMap((x) => (typeof x === 'string' ? [x] : []))],
+    ['giveWarn', list(s[7])?.flatMap((x) => (typeof x === 'string' ? [x] : []))],
+    ['near', list(s[8])?.flatMap((x) => (typeof x === 'string' ? [x] : []))],
+    ['wait', list(s[9])?.flatMap((x) => (typeof x === 'string' ? [x] : []))],
+    ['left', list(s[10])?.flatMap((x) => (typeof x === 'string' ? [x] : []))],
+    ['greet', str(s[11])]
   ])
 }
 
@@ -242,6 +252,7 @@ function unpackDetail(d: readonly Cell[], n: Names): SlimQuestDetail {
       ['prereqQuests', namesOf(n.quests, d[12])],
       ['unsolved', flag(d[2], UNSOLVED)],
       ['stepsPartial', flag(d[2], PARTIAL)],
+      ['options', flag(d[2], OPTIONS)],
       ['wikiDeleted', str(d[13])]
     ]),
     ...extrasIn(d[14])

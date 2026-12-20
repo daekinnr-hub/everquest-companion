@@ -45,13 +45,14 @@
 // ships `DEFAULT_STAT_WEIGHTS` as an explicitly PROVISIONAL default. The day roleWeights merges, the
 // Loadout tab passes it and nothing in the optimizer changes.
 
-import type { UnlockSpell } from './levelUnlocks'
+import type { SpellClassLevel, UnlockSpell } from './levelUnlocks'
 import type { ClassAbbr } from './classCombo'
 import { compareStatKeys, grantsShareASlot, rampAt, type SpellStatGrant, type SpellStatKey } from './spellStats'
 import { conflictsAsSeen, stacksAsSeen } from './spellStackSeen'
 import type { SeenConflicts } from './buffConflictsSeen'
 import { parseHpLine, parseManaLine, type HpLine } from './spellMetrics'
 import { statAtRank } from './spellScale'
+import { baseLevelOf } from './spellRankLevel'
 import { levelCapNow } from './eraScope'
 import {
   conflictComponents,
@@ -157,7 +158,7 @@ export interface LoadoutCandidate {
   /** The client's gem icon, when this machine's install answered. See `UnlockSpell.iconId`. */
   iconId?: number
   /** The classes in the trio that can cast it, with the level each gets it. */
-  at: readonly { cls: ClassAbbr; level: number }[]
+  at: readonly SpellClassLevel[]
   grants: readonly SpellStatGrant[]
   score: number
   /** The client's stacking view, when the player's own spell file could answer for it. */
@@ -288,7 +289,7 @@ export interface CandidateQuery {
    */
   minDurationMs?: number
   /**
-   * THE RANK EACH SPELL IS READ AT, already resolved to a tier 0..10 (`effectiveSpellRank`).
+   * THE RANK EACH SPELL IS READ AT, already resolved to a tier 0..10 (11 from Rulers of Kunark) (`effectiveSpellRank`).
    * A point stat grows 3% a tier (`statAtRank`). Absent means every spell at its base.
    */
   tierOf?: (name: string) => number
@@ -437,9 +438,10 @@ function grantsOf(s: UnlockSpell, level: number, tier: number): SpellStatGrant[]
   return [...read, ...regenGrants(s, level), ...proc]
 }
 
-/** The newest level a class in the trio gains it at: the tie-break between two equal scores. */
+/** The newest level a class in the trio gains it at: the tie-break between two equal scores. The
+ *  STATED level (`baseLevelOf`): a rank that lowered it does not make a spell older. */
 function newest(c: LoadoutCandidate): number {
-  return Math.max(0, ...c.at.map((p) => p.level))
+  return Math.max(0, ...c.at.map((p) => baseLevelOf(p)))
 }
 
 /** The catalog's `Pet` and `Summoned Pet` targets (owner, 2026-11-15, on Strengthen Death). */

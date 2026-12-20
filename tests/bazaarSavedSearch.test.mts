@@ -35,6 +35,9 @@ test('each field is read on its own: junk takes the default, numbers clamp, text
     tradeskill: 'Underwater Basket Weaving',
     quest: 'Ring of the Ancients',
     ignoreOutliers: false,
+    src: 'elsewhere',
+    cls: 'Shaman',
+    kind: 'spell',
     sort: { key: 'volume', desc: 'yes' },
     rows: 0,
     title: 'T'.repeat(60)
@@ -50,6 +53,7 @@ test('each field is read on its own: junk takes the default, numbers clamp, text
   assert.equal(s.tradeskill, '', 'only a tradeskill the tab knows')
   assert.equal(s.quest, 'Ring of the Ancients')
   assert.equal(s.ignoreOutliers, false)
+  assert.deepEqual([s.src, s.cls, s.kind], ['both', '', 'spell'], 'a class is a code the app knows')
   assert.deepEqual(s.sort, { key: 'volume', desc: true })
   assert.equal(s.rows, 1)
   assert.equal(s.title.length, 40)
@@ -73,11 +77,13 @@ test('PIN: the tab\'s controls frozen, its order kept, the tab-only switches lef
 
 test('the name: the player\'s own, else the words of what narrows the search', () => {
   const d = defaultBazaarSavedSearch()
-  assert.equal(bazaarSearchLabel(d), 'Bazaar')
-  assert.equal(bazaarSearchLabel({ ...d, text: '  rapier ' }), 'Bazaar: rapier')
-  assert.equal(bazaarSearchLabel({ ...d, show: 'wish', dir: 'buy' }), 'Bazaar: wish list, buying')
-  assert.equal(bazaarSearchLabel({ ...d, tradeskill: 'Tailoring', minPrice: 10_000 }), 'Bazaar: Tailoring, 10K and up')
-  assert.equal(bazaarSearchLabel({ ...d, minPrice: 250 }), 'Bazaar: 250P and up')
-  assert.equal(bazaarSearchLabel({ ...d, quest: 'Ring', show: 'watched' }), 'Bazaar: watchlist, quest Ring')
+  assert.equal(bazaarSearchLabel(d), 'Auction House')
+  assert.equal(bazaarSearchLabel({ ...d, text: '  rapier ' }), 'Auction House: rapier')
+  assert.equal(bazaarSearchLabel({ ...d, show: 'wish', dir: 'buy' }), 'Auction House: wish list, buying')
+  assert.equal(bazaarSearchLabel({ ...d, tradeskill: 'Tailoring', minPrice: 10_000 }), 'Auction House: Tailoring, 10K and up')
+  assert.equal(bazaarSearchLabel({ ...d, minPrice: 250 }), 'Auction House: 250P and up')
+  assert.equal(bazaarSearchLabel({ ...d, quest: 'Ring', show: 'watched' }), 'Auction House: watchlist, quest Ring')
+  assert.equal(bazaarSearchLabel({ ...d, src: 'chat', text: 'rapier' }), 'Trade chat: rapier')
+  assert.equal(bazaarSearchLabel({ ...d, src: 'ah', cls: 'SHM', kind: 'spell', dir: 'sold' }), 'Auction House: Shaman, spell scrolls, sale')
   assert.equal(bazaarSearchLabel({ ...d, text: 'rapier', title: ' My rapier ' }), 'My rapier')
 })

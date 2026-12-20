@@ -11,13 +11,14 @@ import questDetailsJson from '../src/renderer/src/data/eqlegends/questDetails.js
 import questItemsJson from '../src/renderer/src/data/eqlegends/questItems.json'
 import questNpcsJson from '../src/renderer/src/data/eqlegends/questNpcs.json'
 import questsJson from '../src/renderer/src/data/eqlegends/quests.json'
+import type { HailRow } from '../src/shared/hails'
 import type { NpcTalkRow } from '../src/shared/npcTalk'
 import { buildQuestGraph, must } from '../src/shared/quests/questGraph'
 import type { QuestGraph, QuestGraphNode } from '../src/shared/quests/questGraphTypes'
 import { buildQuestEvidence, questCountKey } from '../src/shared/quests/questEvidence'
 import { questNodeLog } from '../src/shared/quests/questNodeLog'
 import { hydrateQuestPack, type QuestPackFiles } from '../src/shared/quests/questPackCodec'
-import { questReplyMatches, questSaidMatches, questSayLinesHeard, questTalkHeard, talkVerdict } from '../src/shared/quests/questTalk'
+import { questHailNpcs, questReplyMatches, questSaidMatches, questSayLinesHeard, questTalkHeard, talkVerdict, zonesAgree } from '../src/shared/quests/questTalk'
 import type { QuestEvidence, QuestItemIndex, QuestSayLine } from '../src/shared/quests/types'
 import type { QuestEntry } from '../src/shared/types'
 import { detailWith, entry, step } from './questsGraphFixtures.mts'
@@ -210,4 +211,100 @@ test('the sub-quest pages\' Start cards: Vira\'s quoted replies tick from the ga
   assert.deepEqual(questSayLinesHeard(lines, rows).map((h) => h?.ts), [1_000, 2_000, 3_000, 4_000])
   const shovel = questSayLinesHeard(FULL.details['Shovel Of Ponz Quest']?.sayLines, [...rows, row('Vira', 'I am interested in the shovel', SHOVEL_REPLY, 5_000)])
   assert.equal(shovel.at(-1)?.ts, 5_000, '"create", as the shovel page quotes it')
+})
+
+// ---- a hail step (owner 2026-12-08, "MORE CONFUSION": Warrior Epic Quest's "Hail Kargek Redblade and Wenden Blackhammer
+// in East Freeport" said "Not tracked from the log" though the log has both hails). The owner's own lines:
+//   [Tue Dec 08 15:53:19 2026] You say, 'Hail, Kargek Redblade'
+//   [Tue Dec 08 15:53:19 2026] Kargek Redblade looks up from his forge and says, 'Hello there. Can I help you?' ...
+//   [Tue Dec 08 15:54:48 2026] You say, 'Hail, Wenden Blackhammer'
+//   [Tue Dec 08 15:54:48 2026] Wenden Blackhammer says, 'What do you need?  Be specific, I'm busy right now!'
+// The engine's `hails` files both hails; its `npcTalk` files only Wenden's answer (Kargek's is an emote, no "says, '").
+
+const KARGEK_TS = Date.parse('2026-12-08T15:53:19')
+const WENDEN_TS = Date.parse('2026-12-08T15:54:48')
+const hail = (name: string, ts: number, zone = 'East Freeport'): HailRow => ({ key: name.toLowerCase(), name, ts, zone })
+const WENDEN_ANSWER = row('Wenden Blackhammer', 'Hail, Wenden Blackhammer', "What do you need?  Be specific, I'm busy right now!", WENDEN_TS)
+const evH = (hails: HailRow[], talks: NpcTalkRow[] = []): QuestEvidence => ({ ...ev(talks), hails })
+const HAIL_TEXT = 'Hail Kargek Redblade and Wenden Blackhammer in East Freeport'
+function warriorHail(e: QuestEvidence): QuestGraphNode {
+  const n = real('Warrior Epic Quest', e).nodes.find((x) => x.kind === 'talk' && x.text === HAIL_TEXT)
+  assert.ok(n, 'the Warrior Epic hail step')
+  return n
+}
+
+test('a hail line names its NPCs: the step\'s own first, then the quest\'s others before its place; not one that wants words', () => {
+  const names = ['Kargek Redblade', 'Wenden Blackhammer', 'Tenal Redblade', 'Mentrax Mountainbone']
+  assert.deepEqual(questHailNpcs(HAIL_TEXT, 'Kargek Redblade', names), ['Kargek Redblade', 'Wenden Blackhammer'])
+  assert.deepEqual(questHailNpcs('Hail Stofo Olan in Erudin (Must be level 50)', 'Stofo Olan', []), ['Stofo Olan'])
+  assert.deepEqual(questHailNpcs('Talk to Capt Linarius, who sends you to Camlend Serbold', 'Capt Linarius', ['Camlend Serbold']), ['Capt Linarius'], 'the "who" clause names no one to hail')
+  assert.deepEqual(questHailNpcs('Talk to an iksar knight in Warsliks Wood', 'an iksar knight', []), ['an iksar knight'])
+  assert.deepEqual(questHailNpcs('Hail the Lich of Miragul', 'Lich of Miragul', ['Miragul']), ['Lich of Miragul'], 'a longer name keeps its words')
+  assert.equal(questHailNpcs('Hail Umvera Dekash and agree to gather information', 'Umvera Dekash', []), undefined, 'words the page does not give')
+  assert.equal(questHailNpcs('Talk to Brother Estle about the blessed oil', 'Brother Estle', []), undefined)
+  assert.equal(questHailNpcs('Ask Clurg about the imposter drink', 'Clurg', []), undefined, 'no hail line')
+  assert.equal(questHailNpcs('Return to Dzan Amo for the reward', 'Dzan Amo', []), undefined)
+})
+
+test('zones agree: unknown, one zone, or one name inside the other ("Freeport" holds "East Freeport")', () => {
+  assert.ok(zonesAgree('Freeport', 'East Freeport'))
+  assert.ok(zonesAgree(undefined, 'East Freeport'))
+  assert.ok(zonesAgree('East Freeport', undefined))
+  assert.ok(!zonesAgree('Erudin', 'East Freeport'))
+})
+
+test('Warrior Epic Quest: "Hail Kargek Redblade and Wenden Blackhammer" ticks from the owner\'s two hails', () => {
+  const open = warriorHail(ev())
+  assert.deepEqual(open.hails, ['Kargek Redblade', 'Wenden Blackhammer'])
+  assert.equal(open.state, 'todo')
+  assert.equal(questNodeLog(open, undefined).text, 'Ticks itself when you hail Kargek Redblade and Wenden Blackhammer in game (seen in your log); or tick it yourself')
+
+  const both = warriorHail(evH([hail('Kargek Redblade', KARGEK_TS), hail('Wenden Blackhammer', WENDEN_TS)], [WENDEN_ANSWER]))
+  assert.equal(both.state, 'done')
+  assert.equal(both.why, 'talk')
+  assert.equal(both.evidence?.ts, WENDEN_TS, 'the newest hail')
+  const line = questNodeLog(both, undefined)
+  assert.equal(line.tone, 'ok')
+  assert.equal(line.text, 'Hailed Kargek Redblade and Wenden Blackhammer (seen in your log)')
+  assert.equal(line.ts, WENDEN_TS)
+})
+
+test('Warrior Epic Quest: one NPC hailed is "1 of 2 hailed", still todo', () => {
+  const one = warriorHail(evH([hail('Kargek Redblade', KARGEK_TS)]))
+  assert.equal(one.state, 'todo')
+  assert.deepEqual(one.evidence?.talked, ['Kargek Redblade'])
+  const line = questNodeLog(one, undefined)
+  assert.equal(line.tone, 'dim')
+  assert.equal(line.text, '1 of 2 hailed: Kargek Redblade (seen in your log); still to hail Wenden Blackhammer, or tick it yourself')
+  const wenden = warriorHail(ev([WENDEN_ANSWER]))
+  assert.deepEqual(wenden.evidence?.talked, ['Wenden Blackhammer'], "the NPC's answer counts without the hails rows")
+  assert.equal(wenden.state, 'todo')
+})
+
+test('a hail step: another zone, the Start over or the player\'s untick leave it open', () => {
+  const rows = [hail('Kargek Redblade', KARGEK_TS), hail('Wenden Blackhammer', WENDEN_TS)]
+  assert.equal(warriorHail(evH(rows.map((r) => ({ ...r, zone: 'Erudin' })))).state, 'todo', 'hailed in another zone')
+  const g = (o: { since?: Record<string, number>; ticks?: Record<string, boolean> }): QuestGraph =>
+    buildQuestGraph({
+      quests: [must(RCAT, 'Warrior Epic Quest')],
+      catalog: (p) => RCAT.get(p),
+      details: FULL.details,
+      items: FULL.items,
+      npcs: FULL.npcs,
+      inPlan: new Set(['Warrior Epic Quest']),
+      progress: { ticks: o.ticks ?? {}, plan: ['Warrior Epic Quest'], pins: [], since: o.since ?? {} },
+      evidence: evH(rows),
+      options: { countKey: questCountKey }
+    })
+  const pick = (x: QuestGraph): QuestGraphNode | undefined => x.nodes.find((n) => n.text === HAIL_TEXT)
+  assert.equal(pick(g({ since: { 'Warrior Epic Quest': WENDEN_TS + 1 } }))?.state, 'todo', 'before the Start over')
+  const key = pick(g({}))?.key ?? ''
+  assert.equal(pick(g({ ticks: { [`Warrior Epic Quest|${key}`]: false } }))?.state, 'todo', 'unticked')
+})
+
+test('a say of "Hail, X" counts the hail itself when the NPC answers in an emote', () => {
+  assert.equal(questTalkHeard({ npc: 'Kargek Redblade', say: 'Hail, Kargek Redblade', reply: 'Hello there. Can I help you?' }, [], 0, [hail('Kargek Redblade', KARGEK_TS)])?.ts, KARGEK_TS)
+  assert.equal(questTalkHeard({ npc: 'Kargek Redblade', say: 'Tell me about that scabbard.' }, [], 0, [hail('Kargek Redblade', KARGEK_TS)]), undefined, 'a hail is no keyword')
+  const card = questSayLinesHeard([{ npc: 'Wenden Blackhammer', say: 'Hail, Wenden Blackhammer', reply: "What do you need? Be specific, I'm busy right now!" }], [WENDEN_ANSWER], 0, [hail('Wenden Blackhammer', WENDEN_TS)])
+  assert.equal(card[0]?.text, WENDEN_ANSWER.text, 'the answer, when there is one')
 })

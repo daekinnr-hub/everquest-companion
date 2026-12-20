@@ -21,17 +21,24 @@
 // stacking line, the group's share and the left-out list; Buffs has the group strip; every kind has
 // Simulate upgrade (figures and totals only). Those pieces are in SuggestedBuffSide.tsx.
 //
+// MOTE UP HIGHER SPELLS (owner, 2026-12-08: "it needs to look at spells that we could potentially mote
+// up to upgrade (with a checkbox for 'include higher level spells moted down' said in a shorter more
+// friendly way)"). The box, off by default and remembered with the kind, lets a spell above the level
+// that an upgrade makes usable now take a gem as if upgraded (spellMoteDown.ts); its row says the rank
+// and the motes it takes. Off, or before Rulers of Kunark, the set is today's.
+//
 // ITS INPUTS ARE FILL'S AND THE OVERLAY'S (useSpellSetSuggestInputs.ts), so the three suggest the same set.
 //
 // NOTHING HERE RANKS OR FILTERS (ruling 4): `suggestSpellSet` in src/shared/spellSetSuggest.ts,
 // node-tested in tests/spellSetSuggest.test.mts; the save and compare rules in SuggestedSave.tsx.
 
 import { type JSX, useMemo } from 'react'
-import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 import type { ClassAbbr } from '@shared/classCombo'
 import {
   gemFiguresText,
   isBuffKind,
+  moteDownText,
   suggestSpellSet,
   suggestPaneKinds,
   suggestedSetText,
@@ -40,7 +47,10 @@ import {
   type SuggestedGem,
   type SuggestedSet
 } from '@shared/spellSetSuggest'
+import { FilterChip } from '../../components/FilterChip'
+import { ViewToggle } from '../../components/ViewToggle'
 import { SpellTooltip } from '../../lib/SpellCard'
+import { GainLevelText } from '../../lib/SpellLevelText'
 import { TINY_CHIP } from './LoadoutRows'
 import SpellIcon from './SpellIcon'
 import { setLinesUndead } from './spellLinesPicks'
@@ -55,7 +65,7 @@ import { useSpellSetSuggestInputs } from './useSpellSetSuggestInputs'
 import { PetsLink } from '../../lib/petsLink'
 
 /** One gem: its number, icon, name, level, why it is here, its line, and a cast gem's figures. */
-function GemRow({ g, n, paint }: { g: SuggestedGem; n: number; paint?: (caster: string) => string }): JSX.Element {
+function GemRow({ g, n, level, paint }: { g: SuggestedGem; n: number; level: number; paint?: (caster: string) => string }): JSX.Element {
   return (
     <Stack
       direction="row"
@@ -74,7 +84,7 @@ function GemRow({ g, n, paint }: { g: SuggestedGem; n: number; paint?: (caster: 
           {g.name}
         </Typography>
       </SpellTooltip>
-      <Chip size="small" variant="outlined" label={`L${String(g.level)}`} sx={TINY_CHIP} />
+      <Chip size="small" variant="outlined" label={<>L<GainLevelText gain={{ gainedAt: g.level, ...(g.loweredAt === undefined ? {} : { loweredAt: g.loweredAt }) }} /></>} sx={TINY_CHIP} />
       {g.seen === false && (
         <Chip
           size="small"
@@ -83,6 +93,17 @@ function GemRow({ g, n, paint }: { g: SuggestedGem; n: number; paint?: (caster: 
           label="not seen in your spellbook"
           data-testid="spell-suggest-unseen"
           title="The app reads no spellbook. It has not seen this spell memorized, cast or in one of your saved sets, so check your book before you plan on it."
+          sx={TINY_CHIP}
+        />
+      )}
+      {g.needs !== undefined && (
+        <Chip
+          size="small"
+          color="info"
+          variant="outlined"
+          label={moteDownText(g.needs, level)}
+          data-testid="spell-suggest-needs"
+          title="Above your level: every 2 upgrades lower the level a spell needs by 1 (Rulers of Kunark). The motes count from the rank the log saw; the Spell upgrades tab lists these under Reach higher spells sooner."
           sx={TINY_CHIP}
         />
       )}
@@ -137,7 +158,7 @@ function SuggestedList({
   const [showRanks, setShowRanks] = useSpellSetShowRanks()
   const details =
     set.buffs === undefined ? null : (
-      <BuffSideDetails side={set.buffs} paint={paint} gem={(g, n, caster) => <GemRow key={`${caster}|${g.name}`} g={g} n={n} paint={paint} />} />
+      <BuffSideDetails side={set.buffs} paint={paint} gem={(g, n, caster) => <GemRow key={`${caster}|${g.name}`} g={g} n={n} level={level} paint={paint} />} />
     )
   if (set.gems.length === 0) {
     // With a group, what they keep up on you still shows when you cast nothing yourself.
@@ -166,18 +187,12 @@ function SuggestedList({
         <FormControlLabel
           data-testid="spell-suggest-show-ranks"
           title="Put the rank the log saw after a spell's name, as in Frost Shock (rank IV), in Copy as text and on the Spell set overlay. The overlay's Rank button is the same setting."
-          control={
-            <Checkbox
-              size="small"
-              checked={showRanks}
-              onChange={(e) => setShowRanks(e.target.checked)}
-            />
-          }
+          control={<Switch checked={showRanks} onChange={(e) => setShowRanks(e.target.checked)} />}
           label={<Typography variant="body2">Show ranks</Typography>}
         />
       </Stack>
       {set.gems.map((g, i) => (
-        <GemRow key={g.name} g={g} n={i + 1} paint={paint} />
+        <GemRow key={g.name} g={g} n={i + 1} level={level} paint={paint} />
       ))}
       {details}
     </Box>
@@ -192,57 +207,58 @@ const BLURB: Record<SuggestPaneKind, string> = {
   damage: 'Everything a fight needs (no set switch in combat): damage first, then slow, malo, cripple, dispel, cure, haste, regen, heal, pet.'
 }
 
-/** The chips and, once one is picked, its list and the compare. */
+const KIND_TITLE: Partial<Record<SuggestPaneKind, string>> = {
+  pet: 'The buffs that land on your pet, solved apart from yours.',
+  permanent: 'The buffs that last until you die or zone (Yaulp, Shielding, the coats ...), kept out of Buffs so its gems go to timed buffs.'
+}
+
+/** The sets to pick from and, once one is picked, its list and the compare. */
 export default function SuggestedSpellSet({ classes }: { classes: readonly ClassAbbr[] }): JSX.Element {
   // The kind and Simulate upgrade (figures and totals only) outlive the pane and the tab
   // (owner, 2026-12-01: "when i swtch tabs i'm losing my selections"; spellSetsViewPicks.ts).
-  const { kind: picked, tier } = useSpellSetsView()
+  const { kind: picked, tier, moteDown } = useSpellSetsView()
   const setKind = (next: SuggestPaneKind | null): void => setSpellSetsView({ kind: next })
   const setTier = (next: number): void => setSpellSetsView({ tier: next })
   const group = useLoadoutGroup()
   const paint = (caster: string): string => paintOf(group.colorOf(caster))
   // The same inputs Fill and the overlay's feed use (useSpellSetSuggestInputs.ts): level, cap, the
   // known spells, the stacking rows, the seen pairs, the Undead box and the group.
-  const { data, level, cap, query } = useSpellSetSuggestInputs(classes, isBuffKind(picked))
+  const { data, level, cap, query } = useSpellSetSuggestInputs(classes, isBuffKind(picked), moteDown)
   const hasPet = useMemo(() => hasPetBuffs(data.spells, classes, level), [data.spells, classes, level])
   const hasPermanent = useMemo(() => hasPermanentBuffs(data.spells, classes, level, query.views), [data.spells, classes, level, query.views])
   const kind = (picked === 'pet' && !hasPet) || (picked === 'permanent' && !hasPermanent) ? null : picked
   const set = useMemo(
-    () => (kind === null ? null : suggestSpellSet(data, classes, level, { ...query, kind, simulate: tier })),
-    [data, classes, level, kind, query, tier]
+    () => (kind === null ? null : suggestSpellSet(data, classes, level, { ...query, kind, simulate: tier, moteDown })),
+    [data, classes, level, kind, query, tier, moteDown]
   )
   return (
     <Box sx={{ mb: 1.5 }} data-testid="spell-suggest">
       <SuggestedSaveBar />
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
         <Typography variant="overline" sx={{ color: 'text.secondary' }}>
           Suggested set
         </Typography>
-        {suggestPaneKinds(hasPet, hasPermanent).map((k) => (
-          <Chip
-            key={k.kind}
-            size="small"
-            label={k.label}
-            data-testid={`spell-suggest-${k.kind}`}
-            color={kind === k.kind ? 'primary' : 'default'}
-            variant={kind === k.kind ? 'filled' : 'outlined'}
-            onClick={() => setKind(kind === k.kind ? null : k.kind)}
-            {...(k.kind === 'pet' ? { title: 'The buffs that land on your pet, solved apart from yours.' } : {})}
-            {...(k.kind === 'permanent' ? { title: 'The buffs that last until you die or zone (Yaulp, Shielding, the coats ...), kept out of Buffs so its gems go to timed buffs.' } : {})}
-          />
-        ))}
+        <ViewToggle
+          label="Suggested set"
+          value={kind}
+          options={suggestPaneKinds(hasPet, hasPermanent).map((k) => ({ value: k.kind, label: k.label, title: KIND_TITLE[k.kind], testId: `spell-suggest-${k.kind}` }))}
+          onChange={setKind}
+          onNone={() => setKind(null)}
+        />
         {hasPet && <PetsLink text="Pet Den" testid="spell-suggest-pets-link" />}
-        <FormControlLabel
-          data-testid="spell-suggest-undead"
-          title="For a trip to an undead zone: let undead-only spells (Banish Undead and the like) compete for damage gems. Off, they are left out. The Spell set overlay follows this box."
-          control={
-            <Checkbox
-              size="small"
-              checked={query.undead === true}
-              onChange={(e) => setLinesUndead(e.target.checked)}
-            />
-          }
-          label={<Typography variant="body2">Undead</Typography>}
+        <FilterChip
+          label="Undead"
+          on={query.undead === true}
+          onChange={setLinesUndead}
+          title="For a trip to an undead zone: let undead-only spells (Banish Undead and the like) compete for damage gems. Off, they are left out. The Spell set overlay follows this filter."
+          testId="spell-suggest-undead"
+        />
+        <FilterChip
+          label="Mote up higher spells"
+          on={moteDown}
+          onChange={(on) => setSpellSetsView({ moteDown: on })}
+          title="Since Rulers of Kunark every 2 upgrades lower the level a spell needs by 1, so a spell up to 5 levels above yours can be used once upgraded. On, those compete for gems as if upgraded, and each says the rank and the motes it takes."
+          testId="spell-suggest-mote-down"
         />
       </Stack>
       {set !== null && (

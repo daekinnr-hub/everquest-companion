@@ -33,7 +33,8 @@ import type { MobDrop } from '@shared/types'
 // RELATIVE value imports (the mobSearch house law): the vite-only `@shared` alias does not resolve
 // under the node test runner, and the era join is reached from there.
 import { sourceItemKey } from '../../lib/itemSources'
-import { donorEra, type EraSubject } from '../planner/plannerData'
+import { eraHides, type EraSubject } from '../planner/plannerData'
+import type { EraAsk } from '../../../../shared/eraView'
 
 /**
  * A drop as the era join sees it. The KEY is the whole of layer 1's catalog half - `donorEra`
@@ -50,9 +51,9 @@ export function dropEraSubject(drop: MobDrop): EraSubject {
   return subject
 }
 
-/** Is this drop one the wiki marks as content this server has not opened? */
-export function dropIsOutOfEra(drop: MobDrop): boolean {
-  return donorEra(dropEraSubject(drop)).verdict === 'out-of-era'
+/** Is this drop one the wiki marks as content this server has not opened, or of a release the tab's Era menu leaves out? */
+export function dropIsOutOfEra(drop: MobDrop, ask: EraAsk = true): boolean {
+  return eraHides(dropEraSubject(drop), ask)
 }
 
 /** A drop list split by the fold rule. Both halves keep the PAGE'S OWN ORDER. */
@@ -64,10 +65,10 @@ export interface DropEraSplit {
 }
 
 /** The one split. A list nothing is out of era in yields an empty `out`, never a disclosure. */
-export function splitDropsByEra(drops: readonly MobDrop[]): DropEraSplit {
+export function splitDropsByEra(drops: readonly MobDrop[], ask: EraAsk = true): DropEraSplit {
   const shown: MobDrop[] = []
   const out: MobDrop[] = []
-  for (const drop of drops) (dropIsOutOfEra(drop) ? out : shown).push(drop)
+  for (const drop of drops) (dropIsOutOfEra(drop, ask) ? out : shown).push(drop)
   return { shown, out }
 }
 

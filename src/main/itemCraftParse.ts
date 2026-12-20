@@ -16,6 +16,9 @@ import type { ItemCraftRecipe } from '../shared/types'
 import { tradeskillOf } from '../shared/tradeskills'
 import { TRIVIAL_RE, bulletLines, firstLink } from './itemWikiLines'
 
+/** The source list after an ingredient's link, past any parenthetical size or note: `(Med) - Bought`. */
+const SOURCE_TAIL_RE = /^\s*(?:\([^()]*\)\s*)*-\s*(.+)$/
+
 /** One `::` ingredient row's item, quantity and source list. Null when the row names no
  *  item — we never invent an ingredient. */
 function parseIngredientRow(body: string): { name: string; qty?: number; sources?: string[] } | null {
@@ -25,9 +28,10 @@ function parseIngredientRow(body: string): { name: string; qty?: number; sources
   const qty = /(\d+)\s*x\s*\[\[/.exec(body)
   if (qty) ing.qty = Number(qty[1])
   // " - Bought, Dropped" trails the link; read it only AFTER the link so an item name
-  // containing a dash can't be mistaken for the source list.
+  // containing a dash can't be mistaken for the source list. A parenthetical may sit between
+  // the two (`[[Platemail Helm]] (Med) - Bought`, `[[Pie Tin]] (returned) - Crafted`).
   const close = body.indexOf(']]')
-  const tail = close >= 0 ? /^\s*-\s*(.+)$/.exec(body.slice(close + 2)) : null
+  const tail = close >= 0 ? SOURCE_TAIL_RE.exec(body.slice(close + 2)) : null
   const sources = tail ? tail[1].split(',').map((s) => s.trim()).filter(Boolean) : []
   if (sources.length > 0) ing.sources = sources
   return ing

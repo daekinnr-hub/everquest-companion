@@ -32,6 +32,7 @@ import type { Page } from 'playwright-core'
 import { buildIfStale, check, countOf, dumpArtifacts, failures, pickSkyCountSource, reportRun, settle } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
+import { chipOn } from './chips.mjs'
 
 const NAV_SKY = '[data-testid="nav-posky"]'
 const NAV_OVERVIEW = '[data-testid="nav-overview"]'
@@ -72,13 +73,8 @@ function paneText(page: Page): Promise<string> {
   return page.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', PANE)
 }
 
-/** Is the first-time box ticked? Reads the checkbox itself, never its wrapper's class. */
-function firstTimeTicked(page: Page): Promise<boolean | null> {
-  return page.evaluate((sel) => {
-    const input = document.querySelector(sel)?.querySelector('input')
-    return input instanceof HTMLInputElement ? input.checked : null
-  }, FIRST_TIME)
-}
+/** Is the first-time chip on? */
+const firstTimeTicked = (page: Page): Promise<boolean | null> => chipOn(page, FIRST_TIME)
 
 /** The tab label's own count, or null while the tab is countless. */
 function labelCount(page: Page): Promise<number | null> {

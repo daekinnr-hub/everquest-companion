@@ -43,7 +43,10 @@ fn the_pre_launch_character_is_still_wiped_and_the_boundary_line_is_kept() {
         r#"{"kind":"death","seq":1,"ts":1000,"raw":"d","name":"a launch rat","bySelf":true}"#,
         r#"{"kind":"death","seq":2,"ts":2000,"raw":"d","name":"a later rat","bySelf":true}"#,
     ]);
-    assert!(mobs.get("a beta rat").is_none(), "the beta character is wiped: {mobs}");
+    assert!(
+        mobs.get("a beta rat").is_none(),
+        "the beta character is wiped: {mobs}"
+    );
     assert_eq!(mobs["a launch rat"]["count"], 1, "{mobs}");
     assert_eq!(mobs["a later rat"]["count"], 1, "{mobs}");
 }

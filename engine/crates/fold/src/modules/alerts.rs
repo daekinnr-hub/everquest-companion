@@ -259,7 +259,7 @@ mod tests {
             "/^(Languid Pace|Tepid Deeds|Shiftless Deeds|Forlorn Deeds|Drowsy|Walking Sleep|",
             "Tagar.s Insects|Togor.s Insects|Turgur.s Insects|Tigir.s Insects|",
             "Largo.s Melodic Binding|Largo.s Assonant Binding)",
-            "(?: (?:I|II|III|IV|V|VI|VII|VIII|IX|X))?$/"
+            "(?: (?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI))?$/"
         );
         let mut def = json!({
             "id": "group:slow:mob",

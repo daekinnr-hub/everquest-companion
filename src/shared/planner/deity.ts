@@ -52,6 +52,8 @@ export const DEITIES: readonly string[] = [
   'EROLLISI MARR',
   'INNORUUK',
   'KARANA',
+  // In the block since the Kunark patch (Drywrought's dump of 2026-12-08: `Deity Unlock - Luclin`).
+  'LUCLIN',
   'MITHANIEL MARR',
   'PREXUS',
   'QUELLIOUS',
@@ -91,6 +93,11 @@ function fold(raw: string): string {
     .toUpperCase()
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** A folded key as a player reads it on a chip: `CAZIC THULE` -> `Cazic Thule`. */
+export function deityLabel(key: string): string {
+  return key.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())
 }
 
 /** Is this folded token one the game itself names? Unknown tokens are reported, never repaired. */
@@ -146,16 +153,33 @@ function piecesOf(piece: string): string[] {
  * THE WIKI SPELLS IT `Dieties` on most pages and `Deity` on others. Both are its spelling, not a
  * typo of ours, and both are accepted - a page corrected tomorrow must not silently stop
  * restricting anything.
+ *
+ * A BARE LINE OF DEITY NAMES IS THE SAME RESTRICTION, written the way the game's item window prints
+ * it: the god under `Race:` with no label (requirements/screenshot-to-wiki.md, 2026-10-21, the
+ * Surefall Fletching Kit's bare `Karana`). `Blessed Champion Arrows` is written so (`Tunare`, the
+ * only such page in the corpus on 2026-12-15), and read only off the label it passed the Gear
+ * tab's deity gate while its Karana twin, `Blessed Guardian Arrows`, did not. Only a line made of
+ * nothing but known names counts, so no other text can turn into a restriction.
  */
 export function deitiesOf(statsBlock: string | undefined): string[] {
   if (statsBlock === undefined) return []
   const line = /^\s*D[ei]{2}t(?:ies|y|ys)\s*:\s*(.+)$/im.exec(statsBlock)
-  if (line === null) return []
+  if (line === null) return bareDeityLine(statsBlock)
   const out: string[] = []
   for (const piece of line[1].split(/[,/]/)) {
     for (const key of piecesOf(piece)) if (!out.includes(key)) out.push(key)
   }
   return out
+}
+
+/** The first line of the block that is only deity names (`deitiesOf`'s unlabelled form), or `[]`. */
+function bareDeityLine(statsBlock: string): string[] {
+  for (const raw of statsBlock.split('\n')) {
+    if (raw.trim() === '' || raw.includes(':')) continue
+    const scan = scanDeities(fold(raw))
+    if (scan.found.length > 0 && scan.residue === '') return scan.found
+  }
+  return []
 }
 
 /**

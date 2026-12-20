@@ -12,8 +12,9 @@
 // - A price is the newest purchase line's, per unit (`tradeskillMoney.lastPaid`). The total is
 //   stated only when every line still to get has one; otherwise the lines without are named.
 
+import { FAIL_CHANCE_UNKNOWN } from './tradeskillChance'
 import type { OwnershipIndex } from './planner/ownership'
-import { heldCount, type BookRecipe } from './tradeskillBook'
+import { dumpHeld, type BookRecipe } from './tradeskillBook'
 import { haveNow, type CraftBook } from './tradeskillHistory'
 import { lastPaid, ppText } from './tradeskillMoney'
 import type { PlanNode, PlanRecipe } from './tradeskillPlan'
@@ -35,7 +36,7 @@ export interface PlanHolding {
 export function planHave(held: PlanHolding, craft: CraftBook): PlanHave {
   return (node) => {
     if (!node.linked) return null
-    const dump = held.index === null ? null : { count: heldCount(held.index, node.name), at: held.dumpedAt }
+    const dump = dumpHeld(held.index, node.name, held.dumpedAt)
     return haveNow(dump, craft.depot.get(node.key))?.count ?? null
   }
 }
@@ -198,7 +199,7 @@ export function gatherHeading(count: number, item: string): string {
 }
 
 export const GATHER_NOTE =
-  'Counts assume every combine succeeds. Failure rates have not been measured for this game, so nothing is added for failures.'
+  `Counts assume every combine succeeds. ${FAIL_CHANCE_UNKNOWN}.`
 
 export const GATHER_EMPTY_TEXT = 'No material is listed for this recipe, so there is nothing to add up.'
 

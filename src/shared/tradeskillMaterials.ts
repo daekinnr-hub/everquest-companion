@@ -17,7 +17,7 @@
 
 import { sourceItemKey } from './itemSources'
 import type { OwnershipIndex } from './planner/ownership'
-import { heldCount, recipeOrder, subRecipes, type BookIndex, type BookIngredient, type BookRecipe } from './tradeskillBook'
+import { dumpHeld, recipeOrder, subRecipes, type BookIndex, type BookIngredient, type BookRecipe } from './tradeskillBook'
 import { guideMaterialsFor, locatedSource, type GuideIndex, type GuideSource } from './tradeskillGuide'
 import { haveNow, type CraftBook } from './tradeskillHistory'
 import { enchantedFrom, lastPaid, returnedOnSuccess } from './tradeskillMoney'
@@ -34,7 +34,7 @@ export interface HeldFacts {
 /** The Have cell's own count for any material: the dump's, or the log's depot line when it is newer. */
 export function haveLookup(held: HeldFacts, craft: Pick<CraftBook, 'depot'>): HaveLookup {
   return (key, name) => {
-    const dump = held.index === null ? null : { count: heldCount(held.index, name), at: held.dumpedAt }
+    const dump = dumpHeld(held.index, name, held.dumpedAt)
     return haveNow(dump, craft.depot.get(key))?.count ?? null
   }
 }

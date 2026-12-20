@@ -119,6 +119,8 @@ export type OwnershipPlace =
   | 'personalDepot'
   | 'keyring'
   | 'unknown'
+  /** a piece on a completed collection page that the export names nowhere (shared/owned.ts); never folded from a dump */
+  | 'collection'
 
 /** How a row hangs off the row above it — see "BAG CONTENTS vs EXALTATION SOCKETS". */
 export type OwnershipContainment = 'top' | 'bag' | 'socket'
@@ -160,6 +162,10 @@ export interface OwnershipRow {
   slot?: EquipSlot | null
   /** the ` +N` the name stated. ABSENT means the name carried none — NOT `+0`. */
   tier?: number
+  /** a `collection` row only: the time of the older export whose `tier` this is (shared/collections/tierSeen.ts) */
+  tierSeenAt?: string
+  /** a `collection` row only: the log said this +N when the piece went in (`collectionLog`), newer than any export; `tierSeenAt` is then the log line's time */
+  tierFromLog?: true
   /** how many copies this row states (a Count of 0 or nonsense is 1; a keyring row is 1) */
   count: number
   /** the section the row was read under (`Location` for the primary item table) */
@@ -202,7 +208,7 @@ export function placeOfLocation(place: InventoryPlace): OwnershipPlace {
 }
 
 /** See "BAG CONTENTS vs EXALTATION SOCKETS" — the child's own name first, the place kind after. */
-function containmentOf(entry: InventoryEntry): OwnershipContainment {
+export function containmentOf(entry: InventoryEntry): OwnershipContainment {
   if (entry.path.length === 0) return 'top'
   if (entry.parsedName.exaltation) return 'socket'
   if (entry.place.kind === 'container' && entry.path.length === 1) return 'bag'

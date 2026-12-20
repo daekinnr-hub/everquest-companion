@@ -103,7 +103,7 @@ export async function stepNotableChips(card: Page): Promise<void> {
       const word = await textOf(card, `[data-testid="con-chip-tag-${axis}"]`)
       check(
         `the ${axis} chip survived on one of the words that change what you cast`,
-        /^(resistant|very resistant)|^resists \d+% of casts/.test(word),
+        /^(likely )?(resistant|very resistant) · \d+ of \d+ resisted|^resists \d+% of casts|^level unknown · \d+ of \d+ resisted/.test(word),
         word
       )
     }
@@ -147,7 +147,8 @@ export async function stepResistantChip(
   check('the card keeps ONLY the axes this creature resists', shown.join(',') === 'magic,fire', shown.join(',') || '(none)')
   if (shown.length === 0) return
   const word = await textOf(card, `[data-testid="con-chip-tag-${shown[0]}"]`)
-  check('the chip is labelled with the scannable WORD', /^(resistant|very resistant)/.test(word), word)
+  // `likely` under eight casts, and the count beside the word (owner, 2026-12-13, option B).
+  check('the chip is labelled with the scannable WORD and its count', /^(likely )?(resistant|very resistant) · \d+ of \d+ resisted$/.test(word), word)
   const guidance = await textOf(card, `[data-testid="con-chip-guidance-${shown[0]}"]`)
   check(
     '…with the guidance sentence under it',
@@ -156,6 +157,6 @@ export async function stepResistantChip(
   )
   const bench = await textOf(card, `[data-testid="con-chip-bench-${shown[0]}"]`)
   check('…and BOTH percentages under that', /^lands \d+% · with overchannel \d+%$/.test(bench), bench)
-  check('…and the number and its interval and its count are still on the chip', /R \d+ \(\d+-\d+\) n=\d+/.test(text), text.slice(0, 240))
+  check('…and the number and its interval are still on the chip', /R \d+ \(\d+-\d+\)/.test(text), text.slice(0, 240))
 }
 

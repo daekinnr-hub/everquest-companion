@@ -30,7 +30,7 @@ import { eraVersion } from '../../shared/metInLog'
 import { versionedMemo } from '../../shared/versionedMemo'
 
 // KEYED ON `eraVersion()` (2026-11-29). Layer 3's `quest` edge reads `currentEra()` (`eraDerive.ts
-// unopened`), so a box in Preferences > Expansions or the Dec 8 midnight flip moves the answer. Main
+// unopened`), so a box in Preferences > Expansions or the Dec 8 launch flip moves the answer. Main
 // feeds no log evidence, so in main the version moves only with the era scope. Both indexes spread
 // the derivations, so all three rebuild together; the renderer refetches on the same push
 // (`IPC.onExpansions` moves its own era scope: `gearData.ts`, `plannerData.ts`).

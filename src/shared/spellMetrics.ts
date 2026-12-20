@@ -421,7 +421,7 @@ export interface SpellMetricsInput {
   /** `target_type` verbatim. `Lifetap` changes what the Increase line means - see below. */
   targetType?: string
   /**
-   * THE MOTE UPGRADE LEVEL this reading is taken at (JOS-447), 0..10. Absent and 1 both mean the
+   * THE MOTE UPGRADE LEVEL this reading is taken at (JOS-447), 0..10 (11 from Rulers of Kunark). Absent and 1 both mean the
    * base spell — `shared/spellScale.ts normalizeSpellRank` owns that reading and says why.
    *
    * It rides on the INPUT rather than beside `level` for `recastMs`'s reason: it has to be resolved
@@ -431,7 +431,7 @@ export interface SpellMetricsInput {
    */
   rank?: number
   /**
-   * THE SAME THING AS A SLIDER TIER rather than an observed rank: an integer 0..10 that is CLAMPED
+   * THE SAME THING AS A SLIDER TIER rather than an observed rank: an integer 0..10 (11 from Rulers of Kunark) that is CLAMPED
    * and never folded, so 1 is one mote spent and not "the log could not tell". The Spellbook's tier
    * slider reads through this (`shared/spellbook.ts`), so its rung I prints the tier-I figures the
    * ladder beside it prints, while every OBSERVED rank keeps arriving as `rank` and keeps its fold.

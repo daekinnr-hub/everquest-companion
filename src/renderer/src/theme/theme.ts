@@ -1,4 +1,4 @@
-import { createTheme, alpha, type PaletteOptions, type Theme } from '@mui/material/styles'
+import { createTheme, alpha, type Components, type PaletteOptions, type Theme } from '@mui/material/styles'
 import { POPUP_MODIFIERS } from '../lib/popupBounds'
 // Relative, not `@shared/*`: a node test imports this file (tests/goodBad.test.mts).
 import { GOOD_BAD_COLORBLIND, GOOD_BAD_STANDARD, goodBadVars } from '../../../shared/goodBad'
@@ -158,6 +158,22 @@ const popupBounds = {
 }
 
 /**
+ * A WORD TOOLTIP IS NEVER UNDER A HOVER CARD (owner, 2026-12-15, a Best in slot ring card: "sometimes the hover text
+ * appears behind the comparison"). Word tooltips and hover cards (the item, spell and mob cards, the Gear and Best in
+ * slot compares, the Tradeskills material card, the Maps travel card) are all MUI Tooltips on the theme's tooltip layer
+ * (1500), so whichever opened LAST drew on top: the card's compare (350 ms delay) covered the lock's "Lock: always put
+ * this item in this slot" (100 ms). A tooltip whose title is plain text sits one layer up; a card (a JSX title) keeps
+ * 1500. lib/quietHover.tsx also keeps a card shut while the pointer is on its anchor's own buttons.
+ */
+export const wordTipsOnTop: Components<Theme> = {
+  MuiTooltip: {
+    styleOverrides: {
+      popper: ({ ownerState, theme }) => (typeof ownerState.title === 'string' ? { zIndex: theme.zIndex.tooltip + 1 } : {})
+    }
+  }
+}
+
+/**
  * EVERY SPINNER ONLY TURNS (resource diet, 2026-12-05; audits/2026-12-05-resource-diet.md). MUI's
  * indeterminate spinner runs two animations: a turn (`transform`, which the compositor draws on its
  * own) and an arc that grows and shrinks (`stroke-dasharray`, which makes the page repaint on the
@@ -167,6 +183,18 @@ const popupBounds = {
  */
 const spinners = {
   MuiCircularProgress: { defaultProps: { disableShrink: true } }
+}
+
+/**
+ * ONE SWITCH SIZE (the visual review, 2026-12-12: Loot's and Raid Targets' filter switches were MUI's medium ones
+ * beside Bazaar's, Chat's and Quests' small ones, in toolbars of small fields and buttons). A toolbar is MUI's
+ * `small` throughout, so every switch is small unless a call site asks for another size.
+ */
+const switches = {
+  MuiSwitch: { defaultProps: { size: 'small' as const } },
+  // A label's -11 px pulls a medium control's padding back to its edge; a small switch's track starts 7 px in, so
+  // beside it -4 does the same, and a switch never pokes into the control before it in a tight toolbar.
+  MuiFormControlLabel: { styleOverrides: { root: { '&:has(> .MuiSwitch-sizeSmall)': { marginLeft: -4 } } } }
 }
 
 /** The whole theme for one look. The colorblind look also puts shared/goodBad.ts's custom
@@ -179,7 +207,9 @@ function makeTheme(colorblind: boolean): Theme {
         styleOverrides: { ...scrollbars, ...tooltipAnchors, ...(colorblind ? { ':root': vars } : {}) }
       },
       ...popupBounds,
-      ...spinners
+      ...wordTipsOnTop,
+      ...spinners,
+      ...switches
     }
   })
 }

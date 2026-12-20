@@ -52,6 +52,11 @@
     "source": "eqlwiki.com/Denon's Horn of Disaster — stats block: \"Brass Resonance: 14\"",
     "checkedAt": "2026-08-06"
   },
+  "drolvarg warcaller": {
+    "instrument": "brass",
+    "source": "eqlwiki.com/Drolvarg Warcaller — |focus_effect: \"Exaltation and Brass Resonance 15\"",
+    "checkedAt": "2026-12-10"
+  },
   "drums of the beast": {
     "instrument": "percussion",
     "source": "eqlwiki.com/Drums of the Beast — stats block: \"Percussion Resonance: 16\"",
@@ -206,6 +211,12 @@
     "source": "eqlwiki.com/Mystical Lute — stats block: \"String Resonance: 11\"",
     "checkedAt": "2026-08-06"
   },
+  "necklace of superiority": {
+    "noLiveSource": true,
+    "note": "no live source: its one listed dropper, Drusella Sathir, now drops Venril Sathir's old table in Karnor's Castle and never this necklace",
+    "source": "the owner's log: 7 Drusella Sathir kills in Karnor's Castle (2026-12-09 x3, 2026-12-11 x4) looted Pulsing Green Stone, Mirror of Self-Loathing, Blackened Iksar Bones, Blackened Crystal Heart, Venril's greaves and staves, never Necklace of Superiority or Rod of Oblations; the wiki page still lists her old Charasis table",
+    "checkedAt": "2026-12-12"
+  },
   "nostrolo tambourine": {
     "instrument": "percussion",
     "source": "eqlwiki.com/Nostrolo Tambourine — stats block: \"Percussion Resonance: 12\"",
@@ -233,6 +244,12 @@
     "instrument": "wind",
     "source": "eqlwiki.com/Raw Bamboo — stats block: \"Wind Instrument\"",
     "checkedAt": "2026-08-06"
+  },
+  "rod of annihilation": {
+    "classes": ["MAG"],
+    "note": "the owner's own +11 windows (amplified and not) read Class: MAG where the page states NEC WIZ MAG ENC; the game's copy grows its penalties, so it was likely remade after the page was written",
+    "source": "owner's item windows, Rod of Annihilation +11 (Augmented), 2026-12-15: \"Class: MAG\" (page: \"Class: NEC WIZ MAG ENC\")",
+    "checkedAt": "2026-12-15"
   },
   "scorpion pincer": {
     "instrument": "wind",

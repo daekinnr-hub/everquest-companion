@@ -42,6 +42,9 @@ export const IPC = {
   onProgress: 'progress:changed',
   // main -> renderer: the active character's *-Inventory.txt was auto-reloaded.
   onInventoryReload: 'inventory:autoReloaded',
+  // main -> renderer: the active character's `/outputfile spellbook` was written again (no payload: the
+  // Spellbook's readers ask `mapsSpellbook` afresh, src/main/outputs/spellbookWatch.ts).
+  onSpellbookChanged: 'spellbook:changed',
 
   // ---- the Achievements tab ----
   // renderer -> main: the active character's `/outputfile achievements` dump as the tree the
@@ -184,6 +187,10 @@ export const IPC = {
   // renderer -> main: the game's saved spell sets, every character file's [SpellLoadouts] section
   // with names for the spell ids (fork #13, P0). Reads only; no argument. Returns SpellSetFiles.
   spellSetFiles: 'spells:setFiles',
+  // renderer -> main: the spell scrolls carried, with the filters. Payload: SpellCopytextFilters. Resolves to SpellCopytextResult (PR #35).
+  spellCopytext: 'spells:copytext',
+  // main -> the main window: another player offered spell scrolls in chat, live. Payload: SpellOffer (main/spellOfferWatch.ts).
+  onSpellOffer: 'spells:offer',
   // renderer -> main: the active character's saved /advl loot filters, the names set to Sell
   // (userdata/LF_<Character>_<server>.ini; main/lootFilters.ts). Reads only; no argument; one stat,
   // the file re-read only when it changed. Returns LootFilterResult (PR #21).
@@ -628,6 +635,18 @@ export const IPC = {
   // item names at once, from the committed DB plus the local quest sources (the Loot rows, one
   // call per paint). Returns Record<name, ItemMarks> for the names the DB knows.
   itemsMarks: 'items:marks',
+  // renderer -> main: what each item of an inventory export is for and its column facts (the Inventory tab, one ask
+  // for the whole list), from committed data only. Returns Record<name, ItemRowFacts> (shared/itemUse.ts).
+  itemsRowFacts: 'items:rowFacts',
+  // renderer -> main: the item names inside each of the given texts (the Chat tab's links, only for the rows it is
+  // drawing; at most 200 texts of 2,000 characters). Returns ItemSpan[][] (shared/itemTextMatch.ts), one list per text.
+  itemsInText: 'items:inText',
+  // renderer -> main: the Chat tab's quick filters (main/chatMentions.ts). `chatMentionBits`: the name bits
+  // (shared/chatMentions.ts NAME_BIT: item, NPC, zone) of each text, at most 2,000 texts a call (the renderer walks a
+  // history in chunks, only while a name chip needs it). `chatMentionSpans`: the NPC and zone names in each of the
+  // texts on screen (at most 200), for the highlight.
+  chatMentionBits: 'chat:mentionBits',
+  chatMentionSpans: 'chat:mentionSpans',
   // renderer -> main: the Tradeskills section's recipe book: every wiki recipe (tradeskill,
   // trivial, container, yield, materials) and where each material drops or is foraged, off the
   // committed item database. Returns TradeskillBookPayload (shared/tradeskillBook.ts). Built on
@@ -722,6 +741,11 @@ export const IPC = {
   // from before the 2026-11-30 patch, or no install found). Kept by the files' mtimes.
   collectionsCatalogue: 'collections:catalogue',
 
+  // renderer -> main: A CLASS'S HP AND MANA AT A LEVEL (shared/classPools.ts), the install's
+  // `Resources/basedata.txt` parsed. Returns ClassPoolsPayload; no rows and `file: null` when there
+  // is no file to read (Best in slot keeps the classic formulas). Kept by the file's own stamp.
+  classPools: 'client:classPools',
+
   // ---- gear planner (JOS-286, phase 5) ----
   // The active character's saved GEAR SETS — named virtual loadouts, one item per equipment cell,
   // each assignment carrying its own tracked plus-state (shared/planner/gearSet.ts). Read/write
@@ -767,6 +791,8 @@ export const IPC = {
   mapsListPacks: 'maps:listPacks',
   // renderer -> main: zone stems, all packs or one. Args: (packId?). Returns ZoneShort[].
   mapsListZones: 'maps:listZones',
+  // renderer -> main: the stems among them the EQL client has a zone file for (shared/clientZones.ts); null = unknown, show all.
+  mapsListClientZones: 'maps:listClientZones',
   // renderer -> main: one zone's parsed map. Args: (zone, prefs?) where prefs picks the pack
   // PER LAYER — geometry and labels routinely come from different packs (§6.3), and the
   // outcome is reported back in MapData.sources. Returns MapGetResult.
@@ -971,6 +997,15 @@ export const IPC = {
   // `BuffAllowPrefs`. This is the half that makes a checkbox reach an ALREADY-OPEN overlay within
   // one delta rather than at the next launch.
   onBuffAllow: 'buffAllow:changed',
+  // WHERE EACH CHECKED BUFF WAS LAST CAST (owner 2026-12-17, shared/buffCastOn.ts), beside the
+  // overlay options in the same store, filed per character by main (`activeCharId`).
+  // renderer(buffs overlay) -> main: the tailed character's memory. Returns CastOnMap.
+  buffCastOnGet: 'buffCastOn:get',
+  // renderer(buffs overlay) -> main: newer casts it saw land. Merged (a newer landing wins),
+  // persisted under the tailed character, and pushed back. Returns the stored CastOnMap.
+  buffCastOnNote: 'buffCastOn:note',
+  // main -> the buffs overlay: the tailed character's memory changed. Payload: CastOnMap.
+  onBuffCastOn: 'buffCastOn:changed',
 
   // ---- respawn clocks (JOS-194 — shared/respawn.ts) -------------------------------------
   //
@@ -990,9 +1025,11 @@ export const IPC = {
   // ways, normalized at the handler; returns what was stored.
   bazaarWatchGet: 'bazaarWatch:get',
   bazaarWatchSet: 'bazaarWatch:set',
-  // renderer -> main: save the Bazaar's offers as a CSV through a save dialog. Returns the path,
+  // renderer -> main: save the Auction House tab's ledger as a CSV through a save dialog. Returns the path,
   // or null when the player cancelled.
   bazaarSaveCsv: 'bazaar:saveCsv',
+  // renderer -> main: the class and type of each item named (shared/bazaarFacts.ts ItemTradeFacts).
+  bazaarItemFacts: 'bazaar:itemFacts',
   // renderer -> main: "that sighting WAS the spawn — start this row's clock from it" (owner
   // ruling, prototype round 3). The app never does this on its own: a sighting proves the mob is
   // up and says nothing about when it spawned, so re-basing a clock is a judgement and needs a
@@ -1090,6 +1127,30 @@ export const IPC = {
   // renderer -> main: store a layout. Returns what was stored, normalized.
   overviewLayoutSet: 'overviewLayout:set',
 
+  // ---- the Raid Targets notepad (shared/raidNotes.ts, main/ipc/raidNotes.ts) ---------------------
+  // renderer -> main: every boss note, normalized. Returns RaidNotes.
+  raidNotesGet: 'raidNotes:get',
+  // renderer -> main: set one boss's note (blank removes it). Returns every note as stored.
+  raidNoteSet: 'raidNotes:set',
+
+  // ---- the Dungeon Crawl 100% marks (shared/crawlMark.ts, main/ipc/crawlMarks.ts) -----------
+  // renderer -> main: the kept marks, newest first. Returns CrawlMark[].
+  crawlMarksGet: 'crawlMarks:get',
+  // renderer -> main: keep one mark. Returns the marks after.
+  crawlMarksPut: 'crawlMarks:put',
+
+  // ---- what each class loadout has equipped (fork #43; shared/loadoutGear.ts, main/ipc/loadoutGear.ts) ----
+  // renderer -> main: the active character's loadouts and pending exports. Returns LoadoutGearState.
+  loadoutGearGet: 'loadoutGear:get',
+  // renderer -> main: file a pending export, on the player's click. Payload: { at, to: { id } | { name } }. Returns the state after.
+  loadoutGearFile: 'loadoutGear:file',
+  // renderer -> main: add a loadout by name, rename one, or set the character's stale days. Payload: { add: true, name } | { rename: id, name } | { staleDays }. Returns the state after.
+  loadoutGearEdit: 'loadoutGear:edit',
+  // renderer -> main: forget a loadout (its id) or dismiss a pending export (its time). Payload: { loadout?, pending? }.
+  loadoutGearForget: 'loadoutGear:forget',
+  // main -> the main window: the active character's state after an export was kept or a change. Payload: LoadoutGearState.
+  onLoadoutGear: 'loadoutGear:changed',
+
   // ---- dev restart (JOS-61, JOS-63 — src/main/devRestart.ts) ----------------------------
   //
   // renderer -> main: restart the app. Hand-testing startup performance means restarting it
@@ -1172,6 +1233,12 @@ export const IPC = {
   logArchiveRefoldTrial: 'logArchive:refoldTrial',
   // Arg: segment id. Refold a segment an older build produced, and swap the new totals in (5.5).
   logArchiveRefresh: 'logArchive:refresh',
+  // The Chat tab's source picker (main/logArchive/chatArchive.ts): the shown archives, newest first, and one
+  // archive's chat (arg: segment id), read from its cache or folded on demand.
+  chatArchives: 'chat:archives',
+  chatArchive: 'chat:archive',
+  // The Chat tab's channel colours: the game's own, from eqclient.ini [TextColors] (main/chatColors.ts).
+  chatColors: 'chat:colors',
 
   // ---- Send loot to the wiki's drop database (main/ipc/dropObs.ts; requirements/drop-db-submit.md) ----
   // renderer -> main. Each returns DropObsReply (shared/dropObs.ts) except the status read, which
@@ -1185,8 +1252,13 @@ export const IPC = {
   dropObsSendNow: 'dropObs:sendNow',
   // Sign in and ask the wiki's status. No payload.
   dropObsTest: 'dropObs:test',
-  // Remove the saved sign-in and turn sending off. What was delivered stays booked (no resends).
+  // Delete stored credentials: the saved Bot user name and encrypted password removed from disk,
+  // every wiki session (loot and Publish) ended, sending off. What was delivered stays booked (no resends).
   dropObsForget: 'dropObs:forget',
+  // Sign out: every wiki session (loot and Publish) ended and sending off; the saved Bot password kept.
+  dropObsSignOut: 'dropObs:signOut',
+  // Arg: boolean. The credit switch: send the character's name with each report (off by default).
+  dropObsSetCreditName: 'dropObs:setCreditName',
 
   // ---- Publish to wiki from the Gaps tab (main/ipc/wikiPublish.ts; plans/2026-11-29-gaps-publish.md) ----
   // renderer -> main. Status and sign-in (the saved Bot password, its edit and create grants checked)
@@ -1196,7 +1268,6 @@ export const IPC = {
   wikiPublishSignIn: 'wikiPublish:signIn',
   wikiPublishReview: 'wikiPublish:review',
   wikiPublishSend: 'wikiPublish:send',
-  wikiPublishSignOut: 'wikiPublish:signOut',
 
   // ---- The wiki's drop numbers on a mob page (main/ipc/wikiDrops.ts; requirements/drop-db-submit.md) ----
   // renderer -> main. Args: (names: string[], zone?: string): the mob's name and its wiki page
@@ -1209,7 +1280,6 @@ export const IPC = {
   wikiDropsSetOn: 'wikiDrops:setOn',
 
   // ---- misc pushes ----
-  onLine: 'log:line',
   onCharacter: 'log:character',
   // main -> renderer: the attached log has been silent for minutes while a SIBLING character log
   // is growing — offer a one-click switch (JOS-432). Payload: LogSwitchNudge. At most one per
@@ -1258,8 +1328,21 @@ export const IPC = {
   // Payload: (png: Uint8Array, mode?: 'journal'): a Quest Journal is read its own way, with each
   // line's shade (shared/questJournal.ts). Answers ShotTextReply.
   shotReadText: 'shot:readText',
+  // A pasted picture read as the game's Storage > Currencies window (src/main/shot/currencyShot.ts): each row's
+  // name and quantity. Payload: (png: Uint8Array). Answers CurrencyShotReply (shared/currencyWindow.ts).
+  shotReadCurrency: 'shot:readCurrency',
+  // main -> renderer: a capture found the currency window open and read it. Payload: CurrencyShotReply & { at: number }.
+  onShotCurrency: 'shot:currency',
+  // A pasted picture read as the game's Merchant > Parcels window (src/main/shot/parcelsShot.ts): each parcel's row.
+  // Payload: (png: Uint8Array). Answers ParcelsShotReply (shared/parcelsWindow.ts).
+  shotReadParcels: 'shot:readParcels',
+  // main -> renderer: a capture found the Parcels window open and read it. Payload: ParcelsShotReply.
+  onShotParcels: 'shot:parcels',
   // overlay -> main: capture the EverQuest window now (an overlay's camera button; shotCapture.ts). Payload: none.
   shotCaptureNow: 'shot:captureNow',
+  // The mote calculator's Read screen: one capture, its item windows and currency rows answered to the caller, nothing
+  // kept for the Gaps tab (src/main/ipc/moteScreen.ts). Payload: none. Answers MoteScreenReply (shared/moteScreen.ts).
+  moteReadScreen: 'motes:readScreen',
   // The captures waiting for the Gaps tab, taken (emptied) by the call. Payload: none.
   shotCaptures: 'shot:captures',
   // The latest Channels line's numbers by channel name (the capture macro's channel). Payload: none.

@@ -25,7 +25,7 @@
 import type { ClassAbbr } from '../classCombo'
 import type { EffectFacts } from './effectText'
 import type { FocusBenefit } from './gear'
-import type { EraDerivation } from './era'
+import type { Era, EraDerivation } from './era'
 
 /**
  * Canonical equipment slots, normalized from the dirty wiki tokens (normalize.ts owns the
@@ -377,6 +377,8 @@ export interface PlannerDonor extends EffectFacts {
    * and the Gear tab give one item one verdict. Absent when no edge speaks.
    */
   eraDerived?: EraDerivation
+  /** the expansion the item opened with, where only layer 3 says so (`main/planner/eraDerive.ts eraOpensAt`) */
+  eraOpens?: Era
 }
 
 /**

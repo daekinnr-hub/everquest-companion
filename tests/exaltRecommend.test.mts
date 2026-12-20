@@ -1,14 +1,14 @@
-// THE EXALTATION CLEANUP OF 2026-10-26 (Malkil via the owner): only gems that can help the loadout
-// are recommended, a locked gem stays where it is while the rest is re-solved, and the Recommended
+// THE EXALTATION CLEANUP OF 2026-10-26 (Malkil via the owner): only exaltations that can help the loadout
+// are recommended, a locked exaltation stays where it is while the rest is re-solved, and the Recommended
 // view's diff names what goes in and what comes out. What is pinned:
 //
 //   the spell list's focus rows decide who a focus helps (Resonance = BRD, Reanimation = a skeleton
 //   pet class, a spell focus = a class with spells), and an unknown focus helps anyone;
 //   a WAR/MNK/SHM loadout is offered no Resonance anywhere, a loadout with BRD is, and a Resonance
 //   already socketed on WAR/MNK/SHM is called useless (red, and pulled in the plan);
-//   a locked gem is never moved, replaced or flagged, its family is not seated twice, and the rest
+//   a locked exaltation is never moved, replaced or flagged, its family is not seated twice, and the rest
 //   of the board is solved around it;
-//   the diff counts and names the added and removed gems seat by seat.
+//   the diff counts and names the added and removed exaltations seat by seat.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -76,7 +76,7 @@ function seat({ cellId, slot, current = null, locked }: SeatSpec): SocketHostCel
   }
 }
 
-const gem = (name: string, socketed = false): OwnedExaltation => ({
+const exaltation = (name: string, socketed = false): OwnedExaltation => ({
   name,
   key: name,
   where: socketed ? 'equipped' : 'your bank',
@@ -118,7 +118,7 @@ const MANA = row({ key: 'mana', effects: focus('Mana Preservation II'), slots: [
 
 test('WAR/MNK/SHM is offered no Resonance; with BRD in the loadout it is', () => {
   const board = [seat({ cellId: 'primary', slot: 'PRIMARY' })]
-  const owned = [gem('horn')]
+  const owned = [exaltation('horn')]
   for (const [who, offered] of [
     [DRYWROUGHT, false],
     [BARD, true],
@@ -128,12 +128,12 @@ test('WAR/MNK/SHM is offered no Resonance; with BRD in the loadout it is', () =>
     const plan = planBoard(owned, [HORN], who, board)
     assert.equal(recs.fills.length > 0, offered, `fill for ${who.classes.join('/')}`)
     assert.equal(plan.placements.length > 0, offered, `plan for ${who.classes.join('/')}`)
-    assert.equal(plan.contested.length, 0, 'a gem that helps nobody is not benched either')
+    assert.equal(plan.contested.length, 0, 'an exaltation that helps nobody is not benched either')
   }
 })
 
 test('a Resonance already socketed on WAR/MNK/SHM is useless: red, replaced when it can be, pulled when not', () => {
-  const owned = [gem('horn', true), gem('mana')]
+  const owned = [exaltation('horn', true), exaltation('mana')]
   const board = [seat({ cellId: 'primary', slot: 'PRIMARY', current: 'horn' })]
   const recs = recommendSockets(owned, [HORN, MANA], DRYWROUGHT, board)
   assert.equal(recs.redundant.length, 1)
@@ -141,29 +141,29 @@ test('a Resonance already socketed on WAR/MNK/SHM is useless: red, replaced when
   assert.equal(recs.redundant[0].replaceWith?.name, 'mana')
   assert.ok(recs.flaggedByCell.get('primary')?.has('horn'))
   const plan = planBoard(owned, [HORN, MANA], DRYWROUGHT, board)
-  assert.deepEqual(plan.moves.map((m) => `${m.gemName}<${m.replacesName ?? ''}`), ['mana<horn'])
+  assert.deepEqual(plan.moves.map((m) => `${m.exaltationName}<${m.replacesName ?? ''}`), ['mana<horn'])
   // Nothing loose to put in: the plan pulls it and says why.
-  const alone = planBoard([gem('horn', true)], [HORN], DRYWROUGHT, board)
-  assert.deepEqual(alone.idle.map((i) => `${i.gemName}:${i.needs}`), ['horn:BRD'])
+  const alone = planBoard([exaltation('horn', true)], [HORN], DRYWROUGHT, board)
+  assert.deepEqual(alone.idle.map((i) => `${i.exaltationName}:${i.needs}`), ['horn:BRD'])
 })
 
 // ---- locks ---------------------------------------------------------------------------------------
 
-test('a locked gem is never moved: the rest is re-solved around it and the loser is benched', () => {
+test('a locked exaltation is never moved: the rest is re-solved around it and the loser is benched', () => {
   // Unlocked, Flexible (neck or waist) leaves the neck for Rigid (neck only): one move each.
   const flexible = row({ key: 'flexible', effects: focus('Effect A III'), slots: ['NECK', 'WAIST'] })
   const rigid = row({ key: 'rigid', effects: focus('Effect B III'), slots: ['NECK'] })
   const rows = [flexible, rigid]
-  const owned = [gem('flexible', true), gem('rigid')]
+  const owned = [exaltation('flexible', true), exaltation('rigid')]
   const board = (locked: boolean): SocketHostCell[] => [
     seat({ cellId: 'neck', slot: 'NECK', current: 'flexible', locked }),
     seat({ cellId: 'waist', slot: 'WAIST' })
   ]
   const free = planBoard(owned, rows, NOBODY, board(false))
-  assert.equal(new Map(free.placements.map((p) => [p.gemName, p.cellId])).get('rigid'), 'neck')
+  assert.equal(new Map(free.placements.map((p) => [p.exaltationName, p.cellId])).get('rigid'), 'neck')
   const held = planBoard(owned, rows, NOBODY, board(true))
-  const at = new Map(held.placements.map((p) => [p.gemName, p.cellId]))
-  assert.equal(at.get('flexible'), 'neck', 'the locked gem stays')
+  const at = new Map(held.placements.map((p) => [p.exaltationName, p.cellId]))
+  assert.equal(at.get('flexible'), 'neck', 'the locked exaltation stays')
   assert.equal(at.get('rigid'), undefined)
   assert.equal(held.moves.length, 0)
   assert.equal(held.clears.length, 0)
@@ -177,11 +177,11 @@ test('a lock pins the family at its tier: no copy that adds nothing elsewhere, n
   const high = row({ key: 'high', effects: focus('Effect A III'), slots: ['NECK'] })
   const other = row({ key: 'other', effects: focus('Effect B II'), slots: ['WAIST'] })
   const rows = [low, twin, high, other]
-  const owned = [gem('low', true), gem('twin'), gem('high'), gem('other')]
+  const owned = [exaltation('low', true), exaltation('twin'), exaltation('high'), exaltation('other')]
   const board = [seat({ cellId: 'neck', slot: 'NECK', current: 'low', locked: true }), seat({ cellId: 'waist', slot: 'WAIST' })]
   const plan = planBoard(owned, rows, NOBODY, board)
   assert.deepEqual(
-    plan.placements.map((p) => `${p.cellId}:${p.gemName}`).sort(),
+    plan.placements.map((p) => `${p.cellId}:${p.exaltationName}`).sort(),
     ['neck:low', 'waist:other'],
     'the waist goes to another family, not to a second Effect A I'
   )
@@ -194,22 +194,22 @@ test('a lock on a lower tier never pulls the higher tier that outranks it', () =
   // Affliction Efficiency I locked in an ear, II socketed in a wrist: the II stays where it is.
   const low = row({ key: 'low', effects: focus('Effect A I'), slots: ['EAR'] })
   const high = row({ key: 'high', effects: focus('Effect A II'), slots: ['WRIST'] })
-  const owned = [gem('low', true), gem('high', true)]
+  const owned = [exaltation('low', true), exaltation('high', true)]
   const board = [
     seat({ cellId: 'ear', slot: 'EAR', current: 'low', locked: true }),
     seat({ cellId: 'wrist', slot: 'WRIST', current: 'high' })
   ]
   const plan = planBoard(owned, [low, high], NOBODY, board)
-  assert.deepEqual(plan.placements.map((p) => `${p.cellId}:${p.gemName}`).sort(), ['ear:low', 'wrist:high'])
+  assert.deepEqual(plan.placements.map((p) => `${p.cellId}:${p.exaltationName}`).sort(), ['ear:low', 'wrist:high'])
   assert.equal(plan.moves.length + plan.clears.length, 0)
   assert.equal(boardDiff(plan, board, owned).bySeat.size, 0)
 })
 
-test('a locked gem that helps nobody stays, unflagged and unpulled', () => {
+test('a locked exaltation that helps nobody stays, unflagged and unpulled', () => {
   const board = [seat({ cellId: 'primary', slot: 'PRIMARY', current: 'horn', locked: true })]
-  const owned = [gem('horn', true), gem('mana')]
+  const owned = [exaltation('horn', true), exaltation('mana')]
   const plan = planBoard(owned, [HORN, MANA], DRYWROUGHT, board)
-  assert.deepEqual(plan.placements.map((p) => p.gemName), ['horn'])
+  assert.deepEqual(plan.placements.map((p) => p.exaltationName), ['horn'])
   assert.equal(plan.idle.length, 0)
   assert.equal(plan.moves.length, 0)
   const recs = recommendSockets(owned, [HORN, MANA], DRYWROUGHT, board)
@@ -222,7 +222,7 @@ test('a locked gem that helps nobody stays, unflagged and unpulled', () => {
 test('the diff names what comes out and what goes in, seat by seat', () => {
   const a = row({ key: 'a', effects: focus('Effect A III'), slots: ['NECK'] })
   const b = row({ key: 'b', effects: focus('Effect B III'), slots: ['WAIST'] })
-  const owned = [gem('horn', true), gem('a'), gem('b'), gem('keep', true)]
+  const owned = [exaltation('horn', true), exaltation('a'), exaltation('b'), exaltation('keep', true)]
   const keep = row({ key: 'keep', effects: focus('Effect K III'), slots: ['EAR'] })
   const hornNeck = row({ key: 'horn', effects: focus('Brass Resonance 14', BRD_ONLY), slots: ['NECK'] })
   const board = [
@@ -242,8 +242,8 @@ test('the diff names what comes out and what goes in, seat by seat', () => {
   assert.equal(diff.bySeat.get('waist|Focus')?.target, 'b')
   assert.equal(diff.bySeat.has('ear|Focus'), false, 'an unchanged seat is not a change')
   // With nothing loose for the neck, the horn is pulled (red alone), and the hover says why.
-  const bare = planBoard([gem('horn', true)], [hornNeck], DRYWROUGHT, board.slice(0, 1))
-  const pulled = boardDiff(bare, board.slice(0, 1), [gem('horn', true)]).bySeat.get('neck|Focus')
+  const bare = planBoard([exaltation('horn', true)], [hornNeck], DRYWROUGHT, board.slice(0, 1))
+  const pulled = boardDiff(bare, board.slice(0, 1), [exaltation('horn', true)]).bySeat.get('neck|Focus')
   assert.equal(pulled?.target, null)
   assert.equal(pulled?.why, 'It only helps BRD.')
 })
@@ -258,7 +258,7 @@ test('a haste proc is offered like any proc: the real Earthen Blade row carries 
   assert.equal(haste?.name, 'Haste')
   assert.equal(haste?.hasteLocked, undefined, 'a haste proc is not locked (R3 locks worn and click haste only)')
   const board: SocketHostCell[] = [{ ...seat({ cellId: 'primary', slot: 'PRIMARY' }), type: 'Proc' }]
-  const owned = [gem(earthen.key)]
-  assert.deepEqual(recommendSockets(owned, [earthen], DRYWROUGHT, board).fills.map((f) => f.gemName), ['Earthen Blade'])
+  const owned = [exaltation(earthen.key)]
+  assert.deepEqual(recommendSockets(owned, [earthen], DRYWROUGHT, board).fills.map((f) => f.exaltationName), ['Earthen Blade'])
   assert.equal(planBoard(owned, [earthen], DRYWROUGHT, board).placements.length, 1)
 })

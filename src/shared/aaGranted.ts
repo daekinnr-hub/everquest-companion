@@ -31,7 +31,8 @@ export interface AaRequirements {
   aas: { name: string; ranks: number[] }[]
 }
 
-const LIST = String.raw`(\d+(?:\s*\/\s*\d+)*)`
+// A `?` is a rank whose level no source states yet (the Kunark AAs, aaOfficial.ts: `Level 51/?/?`).
+const LIST = String.raw`((?:\d+|\?)(?:\s*\/\s*(?:\d+|\?))*)`
 const LEVEL = new RegExp(String.raw`^level\s+${LIST}$`, 'i')
 const OTHER_AA = new RegExp(String.raw`^(.+?)\s+(?:at\s+)?(?:level|rank)\s+${LIST}$`, 'i')
 const REQUIRES = new RegExp(String.raw`\bRequires\s+([^.]+?)\s+rank\s+${LIST}`, 'gi')
@@ -62,10 +63,15 @@ export function aaRequirements(row: AaTableRow): AaRequirements | null {
   return out
 }
 
-/** The value a rank (1-based) needs from a per-rank list; null when the list does not fit the row. */
+/**
+ * The value a rank (1-based) needs from a per-rank list; null when the list does not fit the row. A list
+ * shorter than the row states its first ranks only: a top rank raised past the wiki's (the Kunark patch,
+ * aaOfficial.ts, or the page's own: Unbound Boon's `Level 12/30/50` on 4 ranks) leaves the new rank's level
+ * unstated.
+ */
 function perRank(list: readonly number[], rank: number, ranks: number): number | null {
-  if (list.length === 1) return list[0]
-  return list.length === ranks ? list[rank - 1] : null
+  const v = list.length === 1 ? list[0] : list.length <= ranks && rank <= list.length ? list[rank - 1] : null
+  return v === null || Number.isNaN(v) ? null : v
 }
 
 /** Whether the row is one the character's classes have. */

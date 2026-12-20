@@ -1,9 +1,10 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The follow-on task This Means Warrr is only linked ('This leads to'); its steps are not on this page.",
+  "note": "The task is assigned by hailing and saying 'explorrre the island'; the totem drops from a kerran `amir kill, not a loose pickup; the hand-in gives Hamed's Ring of Tears.",
   "override": {
     "steps": [
       {
@@ -17,15 +18,14 @@
         "zone": "Kerra Island"
       },
       {
-        "id": "7d8ae3c2",
+        "id": "4c979b65",
         "kind": "kill",
         "npc": "a kerran `amir",
         "order": 1,
-        "part": "Step 1",
         "receives": [
           "Desecrated Kejaar Totem"
         ],
-        "text": "Kill a kerran `amir on the north side of the island for a Desecrated Kejaar Totem",
+        "text": "Loot Desecrated Kejaar Totem",
         "zone": "Kerra Island"
       },
       {
@@ -118,13 +118,16 @@
     "wikiFix": "Add the This Means Warrr steps to this page, or a Checklist line that says where they are."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "b5e45745d94b",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Desecrated Kejaar Totem\": kind kill against the rules' loot"
+  ],
+  "rulesHash": "04255529a725",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add the This Means Warrr steps to this page, or a Checklist line that says where they are."
+  "wikiFix": "Add a Checklist: Say 'explorrre the island' to [[The Kerran Sha`rr]]; Kill [[a kerran `amir]] (to receive [[Desecrated Kejaar Totem]]); Give [[Desecrated Kejaar Totem]] to [[The Kerran Sha`rr]] (to receive [[Hamed's Ring of Tears]])."
 }

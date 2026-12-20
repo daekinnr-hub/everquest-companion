@@ -2,13 +2,35 @@
 
 use crate::jsstr::{is_js_space, js_trim};
 
-/// The three two-word procs, pulled out before the remainder is split on whitespace. The order is
-/// load-bearing: the pull is greedy and runs first.
-const TWO_WORD: [&str; 3] = ["Slay Undead", "Finishing Blow", "Crippling Blow"];
+/// The modifiers of more than one word, pulled out before the remainder is split on whitespace.
+/// The order is load-bearing: the pull is greedy and runs first. `Double Bow Shot` (a ranger's
+/// second arrow; 108,261 lines in the owner's logs, Aug 12 to Dec 13) was three tokens until
+/// 2026-12-13. `Twincast` is one word and needs no entry.
+const PHRASES: [&str; 4] = [
+    "Slay Undead",
+    "Finishing Blow",
+    "Crippling Blow",
+    "Double Bow Shot",
+];
 
 /// `"Riposte Critical"` → `["Riposte", "Critical"]`, each token borrowed from the modifier (or
-/// one of the three phrases).
+/// one of the [`PHRASES`]).
+///
+/// `Riposte` beside `Strikethrough` is dropped: `(Riposte Strikethrough)` marks a swing that
+/// struck through the DEFENDER's riposte, so it is the attacker's own landed swing and no riposte
+/// of theirs (EQLogParser `LineModifiersParser.IsRiposte`). In the owner's logs (Aug 12 to Dec 13)
+/// 17,713 of 17,738 `You ... (Riposte)` hits follow `... but YOU riposte!` within a second; only
+/// 122 of 918 `(Riposte Strikethrough)` hits do.
 pub fn parse_modifiers(modifier: Option<&str>) -> Vec<&str> {
+    let mut mods = split_modifiers(modifier);
+    if mods.iter().any(|m| m.eq_ignore_ascii_case("strikethrough")) {
+        mods.retain(|m| !m.eq_ignore_ascii_case("riposte"));
+    }
+    mods
+}
+
+/// The paren modifier as tokens, every word kept.
+fn split_modifiers(modifier: Option<&str>) -> Vec<&str> {
     // The app's falsy test covers undefined and the empty string, hence two checks rather than one.
     let Some(modifier) = modifier else {
         return Vec::new();
@@ -20,19 +42,19 @@ pub fn parse_modifiers(modifier: Option<&str>) -> Vec<&str> {
     if raw.is_empty() {
         return Vec::new();
     }
-    if !TWO_WORD.iter().any(|tw| raw.contains(tw)) {
+    if !PHRASES.iter().any(|tw| raw.contains(tw)) {
         return raw.split(is_js_space).filter(|t| !t.is_empty()).collect();
     }
     parse_with_phrases(raw)
 }
 
-/// The rare annotation carrying a two-word proc: the app's algorithm verbatim on an owned copy,
+/// The rare annotation carrying a phrase: the app's algorithm verbatim on an owned copy,
 /// each token then mapped back onto `raw`. Every token is a run of the original characters, since
 /// the only character the pull inserts is a space and a token holds none, so the map always lands.
 fn parse_with_phrases(raw: &str) -> Vec<&str> {
     let mut mods: Vec<&str> = Vec::new();
     let mut rest = raw.to_string();
-    for tw in TWO_WORD {
+    for tw in PHRASES {
         if let Some(at) = rest.find(tw) {
             mods.push(tw);
             // The app's string `replace` cuts the first occurrence only.
@@ -78,5 +100,54 @@ pub fn damage_category<S: AsRef<str>>(dtype: &str, mods: &[S]) -> &'static str {
         "dot" => "dot",
         "ds" => "ds",
         other => unreachable!("unknown damage type {other}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_riposte_struck_through_is_no_riposte() {
+        assert_eq!(parse_modifiers(Some("Riposte")), ["Riposte"]);
+        assert_eq!(
+            parse_modifiers(Some("Riposte Critical")),
+            ["Riposte", "Critical"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Riposte Strikethrough")),
+            ["Strikethrough"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Riposte Strikethrough Finishing Blow")),
+            ["Finishing Blow", "Strikethrough"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Strikethrough Critical")),
+            ["Strikethrough", "Critical"]
+        );
+    }
+    #[test]
+    fn double_bow_shot_is_one_modifier_and_twincast_another() {
+        assert_eq!(
+            parse_modifiers(Some("Double Bow Shot")),
+            ["Double Bow Shot"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Critical Double Bow Shot")),
+            ["Double Bow Shot", "Critical"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Finishing Blow Double Bow Shot")),
+            ["Finishing Blow", "Double Bow Shot"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Strikethrough Critical Double Bow Shot")),
+            ["Double Bow Shot", "Strikethrough", "Critical"]
+        );
+        assert_eq!(
+            parse_modifiers(Some("Critical Twincast")),
+            ["Critical", "Twincast"]
+        );
     }
 }

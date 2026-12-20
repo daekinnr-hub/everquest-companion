@@ -148,15 +148,14 @@
             "item": "Lion Delight"
           }
         ],
-        "id": "d422be81",
+        "id": "059d3ce3",
         "kind": "give",
         "npc": "Iceberg",
         "order": 8,
-        "part": "Part 2: The Sweaty Shirt",
         "receives": [
           "Sweaty Shirt"
         ],
-        "text": "Give Lion Delight to Iceberg to take the Sweaty Shirt from his collar",
+        "text": "Give Lion Delight to Iceberg",
         "zone": "Everfrost Peaks"
       },
       {
@@ -452,8 +451,8 @@
     "wikiFix": "Add a Checklist section: Lion Meat Shipment (prerequisite), Lion Delight to Iceberg, Sweaty Shirt to Frostbite, kill Basil or Paglan, then the head to Renth McLanis; mark the Part 1 story as optional."
   },
   "reason": "ambiguous",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "86f1ebb273b9",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "7eed58b0d3b1",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

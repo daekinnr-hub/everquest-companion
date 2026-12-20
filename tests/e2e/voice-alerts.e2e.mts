@@ -252,8 +252,9 @@ async function stepRowPicker(page: Page): Promise<void> {
 
   await selectIn(page, `${FIRST_ROW} [data-testid="alert-output"]`, 'output:speech')
   // MUI pads a Select's rendered value with a zero-width space (its empty-value placeholder), so
-  // it has to come out before this compares text.
-  const shown = (await textOf(page, `${FIRST_ROW} [data-testid="alert-output"]`))
+  // it has to come out before this compares text. The shown value only: the select's outline also
+  // carries its label ("Pack or voice") in the notch since 2026-12-12.
+  const shown = (await textOf(page, `${FIRST_ROW} [data-testid="alert-output"] .MuiSelect-select`))
     .replace(/\u200b/g, '')
     .replace(/\s+/g, ' ')
     .trim()

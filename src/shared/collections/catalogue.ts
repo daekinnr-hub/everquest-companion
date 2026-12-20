@@ -33,12 +33,18 @@ export interface CollectionChapter {
   title: string
   /** the achievement completing the chapter grants; null when the file names none */
   achievementId: number | null
+  /** that achievement's name in `Achievements/AchievementsClient.txt`; absent when the file or row is not there */
+  achievementName?: string
 }
 
 export interface CollectionPage {
   id: number
   chapterId: number
   title: string
+  /** the page's own achievement (`CollectionPages.txt` ACHIEVEMENT_ID, Rulers of Kunark client); null when none */
+  achievementId: number | null
+  /** its name, `Collections: <title>` for most pages but `Collections: <class> Epic` for an epic page */
+  achievementName?: string
 }
 
 export interface CollectionItem {
@@ -69,10 +75,15 @@ export interface CollectionFiles {
   pages: string
   itemPages: string
   items: string
+  /** `Achievements/AchievementsClient.txt`, optional: it names the chapters' and pages' achievements */
+  achievements?: string
 }
 
+/** The optional achievements table under `<install>/Resources`: not one of the five, never "missing". */
+export const COLLECTION_ACHIEVEMENTS_FILE = 'Achievements/AchievementsClient.txt'
+
 /** The file names under `<install>/Resources`, by role. */
-export const COLLECTION_FILE_NAMES: Readonly<Record<keyof CollectionFiles, string>> = {
+export const COLLECTION_FILE_NAMES: Readonly<Record<Exclude<keyof CollectionFiles, 'achievements'>, string>> = {
   books: 'CollectionBooks.txt',
   chapters: 'CollectionChapters.txt',
   pages: 'CollectionPages.txt',
@@ -100,12 +111,24 @@ export interface CollectionsPayload {
 
 /** The five tables joined. A slot no page lists, or a page row naming no slot, is left out. */
 export function parseCollectionCatalogue(files: CollectionFiles): CollectionCatalogue {
+  const achievementNames = new Map<number, string>()
+  for (const r of parseCaretTable(files.achievements ?? '')) {
+    const name = (r[1] ?? '').trim()
+    if (name.startsWith('Collections: ')) achievementNames.set(num(r[0]), name)
+  }
+  const named = <T extends { achievementId: number | null }>(row: T): T => {
+    const name = row.achievementId === null ? undefined : achievementNames.get(row.achievementId)
+    return name === undefined ? row : { ...row, achievementName: name }
+  }
   const books = parseCaretTable(files.books).map((r) => ({ id: num(r[0]), title: (r[1] ?? '').trim() }))
   const chapters = parseCaretTable(files.chapters).map((r) => {
     const ach = num(r[4])
-    return { id: num(r[0]), bookId: num(r[1]), title: (r[2] ?? '').trim(), achievementId: ach > 0 ? ach : null }
+    return named({ id: num(r[0]), bookId: num(r[1]), title: (r[2] ?? '').trim(), achievementId: ach > 0 ? ach : null })
   })
-  const pages = parseCaretTable(files.pages).map((r) => ({ id: num(r[0]), chapterId: num(r[1]), title: (r[2] ?? '').trim() }))
+  const pages = parseCaretTable(files.pages).map((r) => {
+    const ach = num(r[4])
+    return named({ id: num(r[0]), chapterId: num(r[1]), title: (r[2] ?? '').trim(), achievementId: ach > 0 ? ach : null })
+  })
   const slots = new Map(
     parseCaretTable(files.items).map((r) => [num(r[0]), { itemId: num(r[1]), name: (r[3] ?? '').trim(), slotMask: num(r[4]) }])
   )

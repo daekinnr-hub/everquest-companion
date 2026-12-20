@@ -86,8 +86,10 @@
 // dps and hps UNDERSTATE slightly (the real cast is faster), and the per-mana ratios UNDERSTATE
 // (the real mana is lower).
 
-/** The highest mote upgrade level a spell line is known to reach. Ten, like the item engine's tiers. */
-export const SPELL_MAX_RANK = 10
+// THE TOP RANK FOLLOWS THE DATE: X, then XI from Rulers of Kunark (`eraScope.spellMaxRankNow`, read at
+// use; the 2026-12-08 notes: "+11 Spells, Disciplines and Gear are now available"). It was the constant
+// `SPELL_MAX_RANK = 10` until then. Motes stop at X (`spellUpgrade.SPELL_MOTE_MAX_RANK`).
+import { spellMaxRankNow } from './eraScope'
 
 /**
  * Percent of the base amount ONE rank adds to a DIRECT damage line. Measured, not ported — see the
@@ -130,7 +132,7 @@ export const SPELL_DOT_DAMAGE_RANK_PERCENT = 3
 export const SPELL_HEAL_RANK_PERCENT = 3
 
 /**
- * A rank as this file will read it: an integer 0..10, where 0 is "no upgrade".
+ * A rank as this file will read it: an integer 0..today's cap (X, XI from Kunark), where 0 is "no upgrade".
  *
  * ONE AND ZERO ARE THE SAME ANSWER HERE, and that is a limitation of the evidence rather than a
  * choice. The observed-rank fold (`shared/spellRanks.ts`) records rank 1 both for a name the log
@@ -144,11 +146,11 @@ export function normalizeSpellRank(rank: number | null | undefined): number {
   if (typeof rank !== 'number' || !Number.isFinite(rank)) return 0
   const n = Math.trunc(rank)
   if (n <= 1) return 0
-  return Math.min(SPELL_MAX_RANK, n)
+  return Math.min(spellMaxRankNow(), n)
 }
 
 /**
- * A rank as ARITHMETIC: an integer 0..10, clamped, and 1 stays 1.
+ * A rank as ARITHMETIC: an integer 0..today's cap (X, XI from Kunark), clamped, and 1 stays 1.
  *
  * DELIBERATELY NOT `normalizeSpellRank`. That fold belongs to EVIDENCE - the log cannot tell
  * `Clarity I` from `Clarity`, so an OBSERVED 1 reads as base. A slider rung has no such doubt: tier
@@ -158,7 +160,7 @@ export function normalizeSpellRank(rank: number | null | undefined): number {
  */
 export function clampSpellRank(rank: number): number {
   if (!Number.isFinite(rank)) return 0
-  return Math.max(0, Math.min(SPELL_MAX_RANK, Math.trunc(rank)))
+  return Math.max(0, Math.min(spellMaxRankNow(), Math.trunc(rank)))
 }
 
 /**

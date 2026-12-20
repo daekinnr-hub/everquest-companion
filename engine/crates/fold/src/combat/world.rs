@@ -14,8 +14,9 @@
 //!                 spawn a fresh charmed one.
 //!   claim(name)   the summoned half, idempotent FIRST so a pet's repeat tells converge on one
 //!                 entity. Binding a new summoned pet retires the prior one; from Rulers of Kunark
-//!                 (`several_pets`, the line's date) only the ones seen least lately beyond
-//!                 `KUNARK_SUMMONED_PET_CAP` (`petcap.rs`).
+//!                 (`petcap::several_pets`, the line's time) only the ones seen least lately beyond
+//!                 `KUNARK_SUMMONED_PET_CAP` (`petcap.rs`), or beyond the allowance your own
+//!                 limit line last stated (`PetAllowance`).
 //!   uncharm(name) clear `charmed` on the same instance — hostile-capable again, not retired.
 //!   death(…)      decide WHICH instance dies; four cases, all biased toward the pet.
 //!   zone(ts)      retire everything except summoned pets, which the real log proves follow you.
@@ -31,6 +32,7 @@
 //! `Encounter.cc_active_until` claims a mez'd mob is still alive; once the instance is retired that
 //! claim is false forever, because a later sighting of the name spawns a fresh `nameKey#gen`.
 
+use crate::combat::petcap::PetAllowance;
 use crate::combat::state::name_key_of;
 use crate::jsmap::JsMap;
 use eqlog::names::{id_key, id_key_ref};
@@ -144,10 +146,9 @@ pub struct WorldModel {
     pub retired_ids: Vec<String>,
     /// The last DoT tick on you per caster nameKey, for `is_dead_casters_tick`.
     last_tick: HashMap<String, i64>,
-    /// The line being folded was written on or after Rulers of Kunark's launch day
-    /// (`petcap::several_pets`), so an owner may hold several summoned pets. Set before every line;
-    /// the line's date, not world state, so `reset` leaves it alone.
-    several_pets: bool,
+    /// How many summoned pets you may hold at the line being folded (`petcap.rs`). It reads every
+    /// line before the line is folded (`ingest_event`).
+    pub allowance: PetAllowance,
 }
 
 /// How long after its last tick (or its death) a dead caster's DoT may still be ticking: two 6 s
@@ -168,6 +169,7 @@ impl WorldModel {
         self.pet_tanked_by.clear();
         self.retired_ids.clear();
         self.last_tick.clear();
+        self.allowance.forget_stated();
     }
 
     /// Active (non-retired) handles for a nameKey, oldest→newest.

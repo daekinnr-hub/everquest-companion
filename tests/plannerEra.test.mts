@@ -28,7 +28,7 @@
 //
 // No Electron, no fixtures, no game directory ⇒ this suite never skips.
 
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   currentEra,
@@ -51,6 +51,13 @@ import { ZONES, zoneKey } from '../src/shared/zones'
 import mobsJson from '../src/renderer/src/data/eqlegends/mobs.json'
 import type { MobData } from '../src/shared/types'
 import { assertCorpusFloor } from './corpusFloor.mts'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 const catalog = mobsJson as unknown as MobData
 

@@ -56,6 +56,15 @@ Bring a [[Rusty Scythe]] and the [[ShadowBound Gloves]] pattern.
   assert.deepEqual(q.requiredItems, ['Rusty Scythe'])
 })
 
+test('what a quest\'s reward is FOR is no item it takes ("the highest headband you need to obtain for the [[...]]")', () => {
+  const wt = `== Reward ==
+{{:Harvester}}
+== Steps ==
+Bring a [[Rusty Scythe]]. The Harvester is the highest one you need to obtain for the [[ShadowBound Gloves]].
+`
+  assert.deepEqual(parseQuestPage('Monk Headband Quests', wt, isItem).requiredItems, ['Rusty Scythe'])
+})
+
 test('underscored page names fold to spaces the way MediaWiki reads them', () => {
   assert.deepEqual(transclusionTargets('{{:Rusty_Scythe}} {{:Harvester}}'), ['Rusty Scythe', 'Harvester'])
   assert.deepEqual(linkTargets('[[Rusty_Scythe|a scythe]]'), ['Rusty Scythe'])

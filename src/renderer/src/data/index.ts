@@ -18,7 +18,8 @@ const DATASETS: Record<string, PoskyData> = {
 }
 
 const BOSSES: Record<string, BossData> = {
-  eqlegends: eqlegendsBosses
+  // JSON widens `era` to string and `loc` to number[]; the scraper writes RaidTarget, the Kunark roster test checks it.
+  eqlegends: eqlegendsBosses as BossData
 }
 
 const PROFILE_KEY = 'eq.profile'
@@ -32,10 +33,6 @@ export function activeProfileId(): string {
   } catch {
     return DEFAULT_PROFILE
   }
-}
-
-export function setActiveProfileId(id: string): void {
-  localStorage.setItem(PROFILE_KEY, id)
 }
 
 /**

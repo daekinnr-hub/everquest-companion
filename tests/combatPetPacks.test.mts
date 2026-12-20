@@ -14,8 +14,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cat, skill, source, PET, YOU, ENTITIES } from './combatMeterFixture.mts'
-import { OWN_PETS_ID, allyPetsId, isPetPackId } from '../src/shared/combatPetGroups'
+import { OWN_PETS_ID, allyPetsId, isPetPackId, masterOfPet, petsByMaster } from '../src/shared/combatPetGroups'
 import { packPets, petsLabel, type PetPackOpts } from '../src/shared/combatPetPacks'
+import { rankByRate } from '../src/shared/meterRank'
 import {
   groupedPanel,
   meterPanel,
@@ -23,8 +24,6 @@ import {
   nestedRows,
   panelRate,
   panelTotals,
-  petSources,
-  selfSource,
   type MeterPanel
 } from '../src/renderer/src/features/combat/petRows'
 import { formatDrillText, formatSegmentText } from '../src/renderer/src/features/combat/copyText'
@@ -67,17 +66,20 @@ const LAYOUTS = [
 type Layout = (typeof LAYOUTS)[number]
 
 function panel(list: SourceView[], l: Layout, drill: string | null, pack: PetPackOpts | null): MeterPanel {
-  return groupedPanel(meterPanel(list, l.combine, drill === null ? null : { entityId: drill }, pack), l.grouped)
+  return groupedPanel(meterPanel(list, l.combine, drill === null ? null : { entityId: drill }, { pack }), l.grouped)
 }
 
 /** `meterPanel` as it was before the switch (main_community 2026-12-02), frozen here so "off is
- *  today" is checked against today's code rather than against the new code with `null` passed. */
+ *  today" is checked against today's code rather than against the new code with `null` passed.
+ *  Level 1 takes the DPS ranking of 2026-12-08 (shared/meterRank.ts), which is not the switch's;
+ *  nesting takes every owner's pets of 2026-12-14 (combatPetGroups.petsByMaster), not only yours. */
 function builtBefore(entities: SourceView[], combine: boolean, drill: string | null): MeterPanel {
   const subject = drill === null ? undefined : entities.find((e) => e.id === drill)
-  if (!subject) return { level: 1, sources: meterSources(entities, combine) }
-  const nestable = combine ? petSources(entities) : []
-  const pets = subject.kind === 'you' ? nestable : []
-  const parent = subject.kind === 'pet' && nestable.some((p) => p.id === subject.id) ? selfSource(entities) : null
+  if (!subject) return { level: 1, sources: rankByRate(meterSources(entities, combine)) }
+  const owned = combine ? petsByMaster(entities) : new Map<string, SourceView[]>()
+  const pets = owned.get(subject.id) ?? []
+  const master = masterOfPet(owned, subject.id)
+  const parent = master === null ? null : (entities.find((e) => e.id === master) ?? null)
   return { level: 2, subject, parent, pets, rows: nestedRows(subject, pets) }
 }
 
@@ -181,12 +183,21 @@ test('Inside your bar: your bar is unchanged; opened, it lists one "Malkil\'s Pe
   assert.equal(one.level === 2 && one.parent?.id, OWN_PETS_ID, 'Back from a pet goes to the pack')
 })
 
-test('Inside your bar: a group mate\'s two pets, which have bars of their own there, take one bar', () => {
-  const rows = level1(panel([PET, YOU, BOB, ZOB, ZOB2], LAYOUTS[0], null, ON))
-  assert.deepEqual(rows.map((r) => r.name), ['You', 'Bob', "Bob's Pets"])
+test('Inside its owner\'s bar: a group mate\'s two pets ride inside his bar; opened, it lists one "Bob\'s Pets" line', () => {
+  const list = [PET, YOU, BOB, ZOB, ZOB2]
+  const rows = level1(panel(list, LAYOUTS[0], null, ON))
+  assert.deepEqual(rows.map((r) => r.name), ['You', 'Bob'])
   assert.equal(rows[0].total, YOU.total + PET.total, 'your one pet stays inside your bar')
-  assert.equal(rows[2].id, allyPetsId('bob'))
-  assert.equal(rows[2].kind, 'allyPet')
+  assert.equal(rows[1].total, BOB.total + ZOB.total + ZOB2.total)
+  const bob = panel(list, LAYOUTS[0], 'member:bob', ON)
+  assert.equal(bob.level, 2)
+  if (bob.level !== 2) return
+  assert.deepEqual(bob.rows.filter((r) => r.kind === 'pet').map((r) => (r.kind === 'pet' ? r.pet.name : '')), ["Bob's Pets"])
+  assert.equal(panelTotals(bob, 1, 1).total, BOB.total + ZOB.total + ZOB2.total)
+  const pets = panel(list, LAYOUTS[0], allyPetsId('bob'), ON)
+  assert.equal(pets.level === 2 && pets.parent?.id, 'member:bob', 'Back from the pack goes to his bar')
+  const one = panel(list, LAYOUTS[0], ZOB.id, ON)
+  assert.equal(one.level === 2 && one.parent?.id, allyPetsId('bob'), 'Back from a pet goes to the pack')
 })
 
 test('With its owner: the pair\'s second line is the pack, its box the pair\'s total', () => {
@@ -228,7 +239,8 @@ test('every source is in exactly one place and the totals are conserved, in ever
   for (const l of LAYOUTS) {
     const rows = level1(panel(list, l, null, ON))
     assert.equal(sum(rows.map((r) => r.total)), all, l.name)
-    assert.equal(rows.filter((r) => isPetPackId(r.id)).length, l.combine ? 2 : 3, l.name)
+    // Inside its owner's bar: yours and Bob's ride inside their owners' bars; Nobody has no bar.
+    assert.equal(rows.filter((r) => isPetPackId(r.id)).length, l.combine ? 1 : 3, l.name)
   }
 })
 

@@ -182,9 +182,9 @@ async function stepLayers(app: ElectronApplication, page: Page): Promise<void> {
   check('both optional layers start off', off)
   await page.click(sel('world-layer-level'))
   await page.click(sel('world-layer-wish'))
+  // `main` stages a level line, so the layer has a level to ring zones by
   const rings = await settle(() => count(page, sel('world-level-ring')), (n) => n > 0, { timeoutMs: 10_000 })
-  if (rings > 0) check('Where to level rings zones by the character level', true, `rings=${String(rings)}`)
-  else note('the fixture log states no level: the Where to level rings were not checked')
+  check('Where to level rings zones by the character level', rings > 0, `rings=${String(rings)}`)
   await shot(app, 'layers')
   await page.click(sel('world-layer-level'))
   await page.click(sel('world-layer-wish'))
@@ -378,6 +378,9 @@ async function main(): Promise<void> {
   const log = stageFixture('e2e-maps.log', { maps: true })
   // the owner's bind of Nov 28 (tests/fixtures/bind-point.log), after the fixture's last line, then back where it ends
   log.appendAt(new Date(2026, 7, 5, 20, 53, 30), "You have entered Dagnor's Cauldron.", 'You feel yourself bind to the area.', 'You have entered The Southern Desert of Ro.')
+  // a level the log states, so Where to level has a level to ring zones by (without one its check never ran and its
+  // wait ran out every run); the ports read the spellbook export staged later, never the level
+  log.appendAt(new Date(2026, 7, 5, 20, 53, 40), 'You have gained a level! Welcome to level 30!')
   // two launches over one userData dir: the second proves what a restart keeps and what it drops
   const userData = makeUserData()
   const { app, close } = await launchOnFixture(log, { userData })

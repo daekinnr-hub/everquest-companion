@@ -191,7 +191,7 @@ const IGNORES = [
   // scripts/_* above. ESLint flat config does not read .gitignore, so the two
   // lists both need the entry.
   '.triage/**',
-  // THROWAWAY diagnostic replays. AGENTS.md's operating model has the planner
+  // THROWAWAY diagnostic replays. AGENTS.md's working rules have the planner
   // write `scripts/_*.mts`, run it once against the real log, and delete it.
   // They exist for minutes and are never committed — linting them made the
   // ratchet capture a file that vanished mid-session (observed: `_probe.mts`
@@ -381,7 +381,7 @@ export default tseslint.config(
     files: ['src/shared/releaseNotes.ts', 'src/shared/communityReleaseNotes.ts'],
     rules: {
       // The notes are committed DATA that grows by one release entry per tag,
-      // forever (a tag may not ship without one — AGENTS.md, Shipping). A line
+      // forever (a tag may not ship without one — docs/community/RELEASING.md). A line
       // ceiling on an append-only ledger is a deadline, not a design pressure:
       // it would fail some future release on the size of its changelog. Split
       // files would only relocate the growth.

@@ -27,12 +27,10 @@
  */
 import type { Page } from 'playwright-core'
 import { check, countOf, settle } from './appHarness.mjs'
-import { pickColumns, resetColumns } from './gearColumnSteps.mjs'
+import { pickColumns, resetColumns, typeAndSettle } from './gearColumnSteps.mjs'
 // The active sort header, as the area-memory fingerprint reads it.
 import { sortedBy } from './areaMemorySteps.mjs'
 
-const COUNT = '[data-testid="gear-count"]'
-const SEARCH = '[data-testid="gear-search"] input'
 const SORT_EFF_HP = '[data-testid="gear-sort-EFF_HP"]'
 const EFF_CELL = '[data-testid="gear-cell-EFF_HP"]'
 
@@ -47,28 +45,6 @@ const until = (fn: () => Promise<boolean>, ms: number): Promise<boolean> => sett
 
 const textOf = (page: Page, sel: string): Promise<string> =>
   page.evaluate((s) => (document.querySelector(s) as HTMLElement | null)?.innerText ?? '', sel)
-
-async function shownCount(page: Page): Promise<number> {
-  const text = await textOf(page, COUNT)
-  return Number((/[\d,]+/.exec(text)?.[0] ?? '0').replace(/,/g, ''))
-}
-
-/** Type into the search box and let the DEFERRED filter land — the count settling IS the condition. */
-async function typeAndSettle(page: Page, value: string): Promise<number> {
-  await page.fill(SEARCH, value, { timeout: 15_000 })
-  let last = -1
-  await settle(
-    async () => {
-      const shown = await shownCount(page)
-      const stable = shown === last
-      last = shown
-      return stable
-    },
-    (ok) => ok,
-    { timeoutMs: 15_000 }
-  )
-  return last
-}
 
 /** The stated (non-blank) effective-HP cells on screen, as text. */
 function statedCells(page: Page): Promise<string[]> {

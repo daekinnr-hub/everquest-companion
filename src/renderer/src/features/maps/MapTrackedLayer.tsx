@@ -7,6 +7,7 @@
 // this one".
 
 import { useMemo, type JSX } from 'react'
+import { ringStyle } from './mapPinChrome'
 import { TRACK_COLOR, type TrackedPoint } from './mapTrack'
 import type { MapViewport } from './useMapViewport'
 
@@ -28,12 +29,8 @@ export function MapTrackedLayer({ points, vp }: { points: readonly TrackedPoint[
             position: 'absolute',
             left: r.at.px,
             top: r.at.py,
-            width: RING_PX,
-            height: RING_PX,
             transform: 'translate(-50%, -50%)',
-            borderRadius: '50%',
-            border: `2px solid ${TRACK_COLOR}`,
-            boxShadow: '0 0 0 1px rgba(0,0,0,0.6)'
+            ...ringStyle(TRACK_COLOR, RING_PX)
           }}
         />
       ))}

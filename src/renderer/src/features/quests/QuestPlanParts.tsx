@@ -9,16 +9,19 @@ import { questGoneMark, type QuestGoneMark } from '@shared/quests/questBrowse'
 import { type JSX, useMemo } from 'react'
 import { Box, IconButton, Stack, Typography } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
-import type { QuestConflict, QuestPlanStats, QuestStillToGetRow } from '@shared/quests/questPlan'
+import { QUEST_SETTLED_TAG, questNeededFirst, type QuestConflict, type QuestPlanStats, type QuestStillToGetRow } from '@shared/quests/questPlan'
 import type { QuestEvidence } from '@shared/quests/types'
 import { questExportLine, questLootedSince } from '@shared/quests/questHeld'
 import { questCountKey } from '@shared/quests/questEvidence'
-import type { LootSnap } from '@shared/types'
+import type { LootSnap, ProgressionSnap } from '@shared/types'
+import { CRAFTING_MODULE, type CraftingSnap } from '@shared/crafting'
+import { acquiredFromCrafting } from '@shared/outputs/heldExport'
 import HeldExportNotice from '../../components/HeldExportNotice'
 import { useModule } from '../../lib/useModule'
 import { useHeldProgress } from '../posky/progressStore'
 import { useCountSource } from '../posky/useCountSource'
 import { questOrderFold } from '@shared/quests/questPlanFold'
+import { questOptionalWords } from '@shared/quests/questOtherWays'
 import type { QuestTabData } from './questData'
 import { planColor, type QuestColors } from './questColors'
 import { questDay, questHeldWords } from './questHeldUi'
@@ -40,6 +43,8 @@ export interface QuestPlanChipsProps {
   onOpen: (page: string) => void
   onRemove: (page: string) => void
   onStartOver: (page: string) => void
+  /** planned quests another planned quest can do without (`QuestGraph.optionalQuests`) */
+  optional?: Readonly<Record<string, { page: string; instead: string }>> | undefined
 }
 
 /** A planned quest the wiki marks for deletion keeps its place in the plan, marked. */
@@ -52,7 +57,17 @@ function PlanGoneMark({ mark }: { mark: QuestGoneMark | undefined }): JSX.Elemen
   )
 }
 
-export function QuestPlanChips({ pages, known, data, colors, onOpen, onRemove, onStartOver }: QuestPlanChipsProps): JSX.Element {
+/** "optional for Monk Epic Quest": the plan shows a quicker way to what the quest gives (questOtherWays.ts); why on hover. */
+function PlanOptional({ why }: { why: { page: string; instead: string } | undefined }): JSX.Element | null {
+  if (why === undefined) return null
+  return (
+    <Box component="span" data-testid="quest-plan-optional" title={questOptionalWords(why)} sx={{ color: 'warning.main', fontSize: 11 }}>
+      {`optional for ${why.page}`}
+    </Box>
+  )
+}
+
+export function QuestPlanChips({ pages, known, data, colors, onOpen, onRemove, onStartOver, optional }: QuestPlanChipsProps): JSX.Element {
   return (
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', my: 1.25 }}>
       {pages.map((page) => {
@@ -64,6 +79,7 @@ export function QuestPlanChips({ pages, known, data, colors, onOpen, onRemove, o
             <NameLink text={name} onOpen={i >= 0 ? () => onOpen(page) : undefined} />
             {i < 0 && <Box component="span" sx={dim}>no longer in the quest data</Box>}
             <PlanGoneMark mark={questGoneMark(data.details[page])} />
+            <PlanOptional why={optional?.[page]} />
             {i >= 0 && <QuestStartOver name={name} compact onConfirm={() => onStartOver(page)} />}
             <IconButton size="small" onClick={() => onRemove(page)} aria-label={`Remove ${name} from the plan`} data-testid="quest-plan-remove" sx={{ width: 22, height: 22, '&:hover': { color: 'error.main' } }}>
               <CloseIcon sx={{ fontSize: 14 }} />
@@ -142,12 +158,21 @@ export interface QuestStillToGetProps {
 
 const CELL = { px: 1, py: 0.5, borderBottom: 1, borderColor: 'divider', textAlign: 'left', verticalAlign: 'top' } as const
 
-/** The Have cell: the count, and under it where it came from ("export, Dec 1" / "log"), the full words on hover. */
+/** The Have cell: the count with the row's state tag beside it when nothing is left to do ("✓ enough" / "done" /
+ *  "covered", owner 2026-12-17: the 60% dim alone left him asking "why are these items grey?"), and under it where the
+ *  count came from ("export, Dec 1" / "log"), the full words on hover. */
 function HaveCell({ row, ev }: { row: QuestStillToGetRow; ev: QuestEvidence }): JSX.Element {
   const w = questHeldWords(row.item, row.have, ev)
   return (
     <Box component="td" title={w.caption === '' ? undefined : w.caption} data-testid="quest-still-have">
-      {row.have}
+      <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+        {row.have}
+        {row.settledWhy !== undefined && (
+          <Box component="span" data-testid="quest-still-settled" data-why={row.settledWhy} sx={{ color: 'success.main', fontSize: 11, fontWeight: 600, border: 1, borderColor: 'success.main', borderRadius: 1, px: 0.5, ml: 0.75, lineHeight: '15px', display: 'inline-block' }}>
+            {QUEST_SETTLED_TAG[row.settledWhy]}
+          </Box>
+        )}
+      </Box>
       {w.tag !== '' && <Box sx={{ ...dim, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap' }}>{w.tag}</Box>}
     </Box>
   )
@@ -156,6 +181,24 @@ function HaveCell({ row, ev }: { row: QuestStillToGetRow; ev: QuestEvidence }): 
 /** The item table the plan ("Still to get") and a quest page ("Items needed") share. */
 export function QuestStillToGet({ rows, plan, data, colors, onOpenItem, title = 'Still to get', empty = 'Nothing left to gather: every item is held or done.', testId = 'quest-still-to-get' }: QuestStillToGetProps): JSX.Element {
   const ev = useQuestStepView().evidence
+  const groups = questNeededFirst(rows)
+  const cols = plan === undefined ? 4 : 5
+  const row = (r: QuestStillToGetRow): JSX.Element => (
+    // a settled row reads in the secondary colour, its tag beside Have says why (no fade)
+    <Box component="tr" key={r.key} data-testid="quest-still-row" data-key={r.key} data-settled={r.settled ? 'true' : undefined} sx={r.settled ? { color: 'text.secondary' } : undefined}>
+      <td>
+        <QuestItemButton name={r.item} info={data.items[r.item]} fromThisQuest={r.fromQuest} onOpen={onOpenItem} />
+      </td>
+      <td>{r.need}</td>
+      <HaveCell row={r} ev={ev} />
+      <Box component="td" sx={{ color: 'text.secondary' }}>{r.fromQuest ? 'An earlier step gives it' : r.where}</Box>
+      {plan !== undefined && (
+        <td>
+          <PlanDotRow qs={r.for} plan={plan} colors={colors} />
+        </td>
+      )}
+    </Box>
+  )
   return (
     <Box component="details" open data-testid={testId} sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, px: 1.5, py: 1, my: 1.25 }}>
       <Box component="summary" sx={{ cursor: 'pointer', fontWeight: 600 }}>
@@ -176,21 +219,15 @@ export function QuestStillToGet({ rows, plan, data, colors, onOpenItem, title = 
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <Box component="tr" key={r.key} data-testid="quest-still-row" data-key={r.key} sx={{ opacity: r.settled ? 0.6 : 1 }}>
-                  <td>
-                    <QuestItemButton name={r.item} info={data.items[r.item]} fromThisQuest={r.fromQuest} onOpen={onOpenItem} />
-                  </td>
-                  <td>{r.need}</td>
-                  <HaveCell row={r} ev={ev} />
-                  <Box component="td" sx={{ color: 'text.secondary' }}>{r.fromQuest ? 'An earlier step gives it' : r.where}</Box>
-                  {plan !== undefined && (
-                    <td>
-                      <PlanDotRow qs={r.for} plan={plan} colors={colors} />
-                    </td>
-                  )}
-                </Box>
-              ))}
+              {groups.needed.map(row)}
+              {groups.settled.length > 0 && (
+                <tr data-testid="quest-still-settled-line">
+                  <Box component="td" colSpan={cols} sx={{ ...dim, fontSize: 11, fontWeight: 600, pt: 1.25 }}>
+                    Nothing left to get ({groups.settled.length})
+                  </Box>
+                </tr>
+              )}
+              {groups.settled.map(row)}
             </tbody>
           </Box>
           <Typography variant="caption" component="div" data-testid="quest-export-line" sx={{ ...dim, mt: 0.75 }}>
@@ -205,21 +242,25 @@ export function QuestStillToGet({ rows, plan, data, colors, onOpenItem, title = 
 const NO_LOOT: LootSnap = []
 
 /**
- * The prompt to run `/outputfile inventory` above a quest's steps (owner, 2026-12-06: held items count
- * from the export only). Under the export-only count source, and only where the quest needs items: no
- * export loaded, or items it still needs that the log shows looted after the export (they count once
- * the player exports again); else the quiet line with the export's age.
+ * The inventory export's note under a quest's item list (components/HeldExportNotice.tsx). Under the export-only
+ * count source, and only where the quest needs items: a short box when no export is loaded; one muted line for
+ * items it needs that the log shows arriving after the export (counted until the next export); else the quiet
+ * line with the export's age. Nothing at all once the page has nothing left to do (owner, 2026-12-06: "maybe we
+ * don't be so annoying about this message?").
  */
-export function QuestHeldExportNotice({ rows }: { rows: readonly QuestStillToGetRow[] }): JSX.Element | null {
+export function QuestHeldExportNotice({ rows, nothingLeft = false }: { rows: readonly QuestStillToGetRow[]; nothingLeft?: boolean }): JSX.Element | null {
   const ev = useQuestStepView().evidence
   const countSource = useCountSource()
   const loot = useModule<LootSnap>('loot') ?? NO_LOOT
+  const crafting = useModule<CraftingSnap>(CRAFTING_MODULE)
+  const progression = useModule<ProgressionSnap>('progression')
   const [progress] = useHeldProgress()
   const at = ev.inventory?.at
-  const lootedSince = useMemo(() => questLootedSince(rows, loot, at, questCountKey), [rows, loot, at])
+  const acquired = useMemo(() => acquiredFromCrafting(crafting, progression), [crafting, progression])
+  const lootedSince = useMemo(() => questLootedSince(rows, { loot, at, acquired }, questCountKey), [rows, loot, at, acquired])
   if (countSource !== 'inventory' || rows.length === 0) return null
   const loadedAt = ev.inventory === undefined ? null : (progress?.inventorySource?.readAt ?? ev.inventory.at ?? null)
-  return <HeldExportNotice loadedAt={loadedAt} lootedSince={lootedSince} testId="quest-held-export" />
+  return <HeldExportNotice loadedAt={loadedAt} lootedSince={lootedSince} nothingLeft={nothingLeft} testId="quest-held-export" />
 }
 
 /** "Also mentioned": items the page names but no step asks for. */

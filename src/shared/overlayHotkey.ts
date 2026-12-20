@@ -8,14 +8,15 @@
 // screenshot-capture hotkey used (2026-10-21).
 
 /** The things a hotkey can do. The order is the Hotkeys section's row order. */
-export const HOTKEY_ACTIONS = ['recover', 'cursorToggle', 'zoneInteract'] as const
+export const HOTKEY_ACTIONS = ['recover', 'cursorToggle', 'zoneInteract', 'hideAll'] as const
 export type HotkeyAction = (typeof HOTKEY_ACTIONS)[number]
 
 /** Each action's name, as the Hotkeys rows and a clash refusal say it. */
 export const HOTKEY_LABELS: Readonly<Record<HotkeyAction, string>> = {
   recover: 'Bring overlays back',
   cursorToggle: 'Cursor overlay on/off',
-  zoneInteract: 'Zone & loot overlay: interact'
+  zoneInteract: 'Zone & loot overlay: interact',
+  hideAll: 'Hide / show all overlays'
 }
 
 export function isHotkeyAction(v: unknown): v is HotkeyAction {
@@ -62,7 +63,10 @@ export function hotkeyProblem(accel: string): string | undefined {
   const parts = accel.split('+').map((s) => s.trim()).filter(Boolean)
   const keys = parts.filter((p) => !MODIFIERS.has(p))
   if (keys.length !== 1) return 'Press one key with Ctrl, Alt or Win held.'
-  if (!parts.some((p) => REQUIRED.has(p))) return "Hold Ctrl, Alt or Win with the key: a key alone (or with Shift) is the game's."
+  // Shift with an F key is allowed: F keys are never typed into chat (the hide-all key's default,
+  // Shift+F10; owner, 2026-12-10).
+  const shiftF = parts.includes('Shift') && /^F\d{1,2}$/.test(keys[0] ?? '')
+  if (!shiftF && !parts.some((p) => REQUIRED.has(p))) return "Hold Ctrl, Alt or Win with the key: a key alone (or with Shift) is the game's."
   return undefined
 }
 
@@ -214,4 +218,29 @@ export function makeHotkeyBoard(ports: Record<HotkeyAction, HotkeyPorts>): Hotke
     set: (action, accel) => ({ answer: keys[action].set(accel), hotkeys: get() }),
     get
   }
+}
+
+// ---- Hide / show all overlays (owner, 2026-12-10) ----------------------------------------------
+// The one key with a default: Shift+F10 while the store key is absent. Turning it off in
+// Preferences saves '' (HIDE_ALL_OFF), so the default never comes back by itself.
+
+export const HIDE_ALL_DEFAULT = 'Shift+F10'
+/** What the hide-all store key holds once the player turned the key off. */
+export const HIDE_ALL_OFF = ''
+
+/** The hide-all key as the store holds it: absent is the default, '' (or junk) is off. */
+export function hideAllStoredKey(stored: unknown): string | undefined {
+  if (stored === undefined) return HIDE_ALL_DEFAULT
+  return typeof stored === 'string' && stored !== HIDE_ALL_OFF ? stored : undefined
+}
+
+/**
+ * One press of the hide-all key: flip the hidden state main holds (windows.ts; per session, starts
+ * shown) and apply it. Reading the state each press keeps it in step with "Bring overlays back",
+ * which shows the overlays too. Answers the new state.
+ */
+export function pressHideAll(ports: { hidden: () => boolean; apply: (hidden: boolean) => void }): boolean {
+  const next = !ports.hidden()
+  ports.apply(next)
+  return next
 }

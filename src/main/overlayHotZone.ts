@@ -27,7 +27,12 @@
 //   'window' — the LIST kinds (events, buffs, debuffs). Their renderers hold capture over the
 //     WHOLE window while hovered (`onEnter`/`onLeave` on the root), which overlayScale.tsx already
 //     names as "the same trade taken at the other extreme". One rectangle: the window.
-//   'none'   — the three STRIPS (toast, alertBanner, conCard). They have no hover sensor at all;
+//   'close'  — the ALERT BANNER (owner, 2026-12-10: "it should not allow clicks except on the X").
+//     A line on screen is click-through everywhere but its × button, which sits at the right end
+//     of every line. One rectangle: the right-edge column the × buttons live in, full height.
+//     Published only while a line is on screen (overlayHover.ts reads the strip's idle flag), so
+//     an empty strip claims nothing.
+//   'none'   — the other two STRIPS (toast, conCard). They have no hover sensor at all;
 //     their capture comes from their QUEUE (cardQueue.ts `useQueueMouseCapture`) — a card is on
 //     screen, or it is not — and they never forwarded either. Nothing to watch.
 //
@@ -55,7 +60,17 @@ export interface ZoneRect {
 }
 
 /** Which sensor a kind's renderer runs, and therefore which rectangles main watches for it. */
-export type HotZoneStyle = 'chrome' | 'window' | 'tail' | 'none'
+export type HotZoneStyle = 'chrome' | 'window' | 'tail' | 'close' | 'none'
+
+/**
+ * The alert banner's × column, from the window's right edge (BannerLine.tsx / AlertBannerOverlay
+ * .tsx). UNSCALED: the root's 6 px padding sits outside the text-size zoom. SCALED: the line's
+ * 1 px border, 16 px right padding and the 20 px button sit inside it. Plus 4 px of slack on the
+ * safe side (CHROME_STRIP_PX's argument: too narrow is an X you cannot press).
+ */
+export const BANNER_CLOSE_EDGE_PX = 6
+export const BANNER_CLOSE_SCALED_PX = 37
+export const BANNER_CLOSE_SLACK_PX = 4
 
 /**
  * The stat line's sensor (owner, 2026-11-27): the pin at the right end of its one line, and
@@ -100,6 +115,7 @@ export const GRIP_BAND_PX = 23
 
 /** Which sensor this kind runs. */
 export function hotZoneStyle(kind: OverlayKind): HotZoneStyle {
+  if (kind === 'alertBanner') return 'close'
   if (isStripKind(kind)) return 'none'
   if (kind === 'statLine') return 'tail'
   return WHOLE_WINDOW_KINDS.includes(kind) ? 'window' : 'chrome'
@@ -122,11 +138,17 @@ export function hotZoneStyle(kind: OverlayKind): HotZoneStyle {
  * nothing and makes the strip right in both worlds instead of right in one and silently short in
  * the other. Widths and positions are the WINDOW's and are never scaled.
  */
-export function overlayHotZones(kind: OverlayKind, bounds: ZoneRect, zoom = 1): ZoneRect[] {
+export function overlayHotZones(kind: OverlayKind, bounds: ZoneRect, zoom = 1, textScale = 1): ZoneRect[] {
   const style = hotZoneStyle(kind)
   if (style === 'none') return []
   if (style === 'window') return [{ ...bounds }]
   const scale = zoom > 0 ? zoom : 1
+  if (style === 'close') {
+    const ts = textScale > 0 ? textScale : 1
+    const css = BANNER_CLOSE_EDGE_PX + BANNER_CLOSE_SCALED_PX * ts + BANNER_CLOSE_SLACK_PX
+    const w = Math.min(Math.round(css * scale), bounds.width)
+    return [{ x: bounds.x + bounds.width - w, y: bounds.y, width: w, height: bounds.height }]
+  }
   if (style === 'tail') {
     const tailW = Math.min(Math.round(TAIL_BAND_PX * scale), bounds.width)
     return [{ x: bounds.x + bounds.width - tailW, y: bounds.y, width: tailW, height: bounds.height }]

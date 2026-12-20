@@ -73,6 +73,7 @@ import type { EqLoc, LayerMask } from './mapGeometry'
 import ZoneSelect from './MapZoneSelect'
 import MapLocField from './MapLocField'
 import type { ZoneMode } from './zoneFollow'
+import { PlaceModeToggle } from './zonePlace'
 
 /** The three optional layers, in file order. Layer 0 (the zone's geometry) is always drawn. */
 const TOGGLEABLE: { layer: MapLayer; label: string }[] = [
@@ -227,6 +228,11 @@ export interface MapToolbarProps {
   /** The stem the viewer is pointed at, drawn or not. */
   zone: ZoneShort | null
   onPick: (zone: ZoneShort) => void
+  hiddenZones: ReadonlySet<ZoneShort>
+  showAllMaps: boolean
+  onShowAllMaps: (on: boolean) => void
+  /** Zones the Era chip leaves out of the picker, and the Show that ticks every release (useEraHiddenZones). */
+  eraHiddenZones?: { count: number; onShow: () => void }
   /** Is this map the log's answer or the user's? Stated beside the selector, never implied. */
   mode: ZoneMode
   /** Snap to the character's zone and follow it again — the only end to a pin. */
@@ -372,6 +378,9 @@ function DrawnControls(props: MapToolbarProps): JSX.Element {
         ))}
       </ToggleButtonGroup>
 
+      {/* Raid / Normal / All (owner, 2026-12-15): narrows the mob list, its pins and the loot lists (zonePlace.tsx). */}
+      <PlaceModeToggle />
+
       <FloorStepper bands={bands} floor={floor} onFloor={onFloor} />
 
       <PackSelect
@@ -432,7 +441,7 @@ function DrawnRow(props: MapToolbarProps): JSX.Element | null {
 }
 
 export default function MapToolbar(props: MapToolbarProps): JSX.Element {
-  const { zones, zone, onPick, mode, onFollowCurrent } = props
+  const { zones, zone, onPick, mode, onFollowCurrent, hiddenZones, showAllMaps, onShowAllMaps, eraHiddenZones } = props
   return (
     <Stack
       direction="row"
@@ -441,7 +450,7 @@ export default function MapToolbar(props: MapToolbarProps): JSX.Element {
       data-testid="maps-toolbar"
       sx={{ alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}
     >
-      <ZoneSelect zones={zones} zone={zone} onPick={onPick} />
+      <ZoneSelect zones={zones} zone={zone} onPick={onPick} hidden={hiddenZones} showAll={showAllMaps} onShowAll={onShowAllMaps} eraHidden={eraHiddenZones} />
       {/* Beside the selector and OUTSIDE the `hasMap` gate, for the same reason the selector is:
           "which rule is choosing the map" is exactly the question a user has when no map drew. */}
       <ZoneModeControls mode={mode} onFollowCurrent={onFollowCurrent} />

@@ -33,7 +33,7 @@ import { constants, setPriority } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { reapOrphanUserData } from './appWindow.mjs'
-import { buildIfStale } from './build.mjs'
+import { BUILD_CHECKED_ENV, buildIfStale } from './build.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(here, '..', '..')
@@ -84,7 +84,9 @@ function runSpec(spec: string, attempt = 1): Promise<Result> {
       // unreadable, so each spec's output is held and printed as one block when it finishes.
       stdio: serial ? 'inherit' : ['ignore', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
-      env: { ...process.env, EQ_E2E_RUN_ID: RUN_ID, EQ_E2E_SPEC: name }
+      // BUILD_CHECKED_ENV: this runner ran `buildIfStale()` before the first spec (below), so the
+      // spec's own call would only find both binaries fresh again (build.mts).
+      env: { ...process.env, EQ_E2E_RUN_ID: RUN_ID, EQ_E2E_SPEC: name, [BUILD_CHECKED_ENV]: '1' }
     })
     const out: string[] = []
     child.stdout?.on('data', (b: Buffer) => out.push(b.toString()))
@@ -111,6 +113,9 @@ function runSpec(spec: string, attempt = 1): Promise<Result> {
         }
       }
       if (timedOut) console.error(`[e2e] ${spec} TIMED OUT after ${String(capMs)}ms`)
+      // One line per failure the moment it happens (release-gate.sh prints it at once as "RED so
+      // far"), not only in the summary at the end. A first attempt may still pass alone later.
+      if (status !== 0) console.log(`[e2e] ✖ ${spec}${attempt > 1 ? ' failed again, alone' : ' failed'} (exit ${String(status)})`)
       resolve({ spec, ms, status, timedOut })
     })
   })
@@ -320,12 +325,14 @@ try {
 }
 
 // Build ONCE here rather than letting four specs discover staleness at the same instant (each
-// still calls buildIfStale and finds the output fresh), and sweep userData dirs from runs that
-// were killed before they could clean up after themselves.
+// still calls buildIfStale, which returns at once under BUILD_CHECKED_ENV), and sweep userData
+// dirs from runs that were killed before they could clean up after themselves.
 //
 // BOTH BINARIES SINCE JOS-490: `buildIfStale()` now asks cargo's gate as well as electron-vite's,
 // because the harness launches every app with `EQC_ENGINE=1` and a spec handed a stale or missing
 // `engined.exe` would take the engine's ABSENCE path and go quietly green.
+// The runner's own check is never skipped, whatever the shell it was started from carries.
+Reflect.deleteProperty(process.env, BUILD_CHECKED_ENV)
 buildIfStale()
 const reaped = reapOrphanUserData()
 if (reaped > 0) console.log(`[e2e] reaped ${String(reaped)} orphaned userData dir(s) older than 24h`)

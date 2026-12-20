@@ -62,6 +62,20 @@ test('owned clickables join either way; potions and items not held do not', () =
   assert.deepEqual(m.source, { kind: 'none' })
 })
 
+test('a held clickable the loadout on now cannot click stays off the route (owner 2026-12-14, Tolan`s breastplate)', () => {
+  const tolan: ZonePort = { ...item('lfaydark', "Tolan's Darkwood Breastplate", 'Ring of Faydark'), classes: ['RNG'], reqLevel: 45 }
+  const owned = (n: string): boolean => n === "Tolan's Darkwood Breastplate"
+  const hops = (inp: Partial<MyPortsInput>): string[] => myPorts([tolan], { ...base, owned, ...inp }).hops.map((h) => h.to)
+  assert.deepEqual(hops({ wearing: ['WAR', 'MNK', 'SHM'], level: 55 }), [], 'Class: RNG: not a WAR/MNK/SHM port')
+  assert.deepEqual(hops({ wearing: ['RNG', 'WAR', 'SHM'], level: 55 }), ['lfaydark'], 'a ranger in the loadout clicks it')
+  assert.deepEqual(hops({ wearing: ['RNG'], level: 44 }), [], 'below its Req Level 45')
+  assert.deepEqual(hops({ level: 55 }), ['lfaydark'], 'the loadout unknown checks nothing')
+  // an Any Slot click from the bags is class-limited too (owner 2026-12-15: "no you have to be that class to use it")
+  const wand: ZonePort = { ...item('cazicthule', 'Thulian Wand', 'Cazic Portal'), classes: ['WIZ'], reqLevel: 45 }
+  assert.deepEqual(myPorts([wand], { ...base, owned: () => true, wearing: ['WAR'], level: 55 }).items, [])
+  assert.deepEqual(myPorts([wand], { ...base, owned: () => true, wearing: ['WIZ', 'WAR'], level: 55 }).items, ['Thulian Wand'])
+})
+
 test('the words: a port leg in the stop list, and what the ports rest on', () => {
   const name = (z: string): string => (z === 'lavastorm' ? 'The Lavastorm Mountains' : z)
   const ring = myPorts(TABLE, { ...base, book: { names: ['Ring of Lavastorm'], at: 'x' } }).hops[0].port
@@ -118,4 +132,10 @@ test('Gate (M3): the words of the stop list, the route panel and the side panel'
   assert.equal(gateText(null, name), '')
   assert.equal(bindLine("Dagnor's Cauldron", 'Nov 28'), "Bind: Dagnor's Cauldron, set Nov 28", 'the owner`s wording')
   assert.equal(bindLine(null, 'Dec 4'), 'Bind: zone not in the log, set Dec 4')
+})
+
+test('a port the game renamed (2026-12-15) joins the book under its new name', () => {
+  const table = [cast('skyfire', 'druid', 'Wind of the North', 39), cast('skyfire', 'wizard', "Tishan's Relocation", 36)]
+  const m = myPorts(table, { ...base, book: { names: ['Circle of Skyfire Mountains'], at: 'x' } })
+  assert.deepEqual(m.hops.map((h) => [h.to, h.port.spell]), [['skyfire', 'Wind of the North']])
 })

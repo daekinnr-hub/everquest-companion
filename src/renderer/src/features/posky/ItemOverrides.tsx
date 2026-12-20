@@ -34,6 +34,7 @@ import type { ItemProgress } from './useProgress'
 // The one caveat that belongs in this cell without being about a statement (JOS-409) — see below.
 import { DUMP_BLIND_ITEM_NOTE, isDumpBlindItem } from './dumpBlindItems'
 import { handCountChipTitle } from './handCountWords'
+import { WhereTip } from '../inventory/WhereTip'
 
 /** State this item's count, or take the statement back with `null`. The name is what was drawn. */
 export type SetItemCount = (name: string, count: number | null) => void
@@ -265,9 +266,12 @@ export function ItemHaveCell({
 }): JSX.Element {
   return (
     <HandCountCell name={it.name} held={it.held} override={it.override} onSetItemCount={onSetItemCount}>
-      <Typography variant="body2" component="span">
-        {it.have}/{it.need}
-      </Typography>
+      {/* where the copies are (owner, 2026-12-07: "can we say on hover where they are please?") */}
+      <WhereTip name={it.name}>
+        <Typography variant="body2" component="span">
+          {it.have}/{it.need}
+        </Typography>
+      </WhereTip>
       {it.have < it.need && !it.override && isDumpBlindItem(it.name) && <DumpBlindNote />}
     </HandCountCell>
   )

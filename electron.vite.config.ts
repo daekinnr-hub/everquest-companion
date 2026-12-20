@@ -22,8 +22,9 @@ export default defineConfig({
       //
       // THE MAPS DO NOT SHIP, AND THAT IS ENFORCED BY THE PACKAGER RATHER THAN BY THIS FLAG:
       // `files:` in electron-builder.yml already excludes `**/*.map`, so they are emitted into
-      // `out/` and left behind. CI uploads them as a PRIVATE WORKFLOW ARTIFACT keyed by version
-      // (.github/workflows/build.yml) and never as a release asset — a public `.map` is the
+      // `out/` and left behind. No workflow keeps them (the original's build.yml uploaded them as a
+      // private artifact; removed from the fork 2026-12-15): for a release's maps, build its tagged
+      // commit. They are never a release asset — a public `.map` is the
       // whole source tree, which for this repo is not a leak but is also not a download anyone
       // asked for, and for a future closed dependency it would be.
       sourcemap: true,

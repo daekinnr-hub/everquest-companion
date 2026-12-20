@@ -14,7 +14,13 @@ export const QUEST_WIKI_DELETED_DEFAULT = 'Marked for deletion on the wiki'
 /** A reason that says the quest is gone from the game. */
 const GONE_RE = /\b(?:no longer in game|not present in game|not in game|removed)\b/i
 
-export type QuestWikiDeletedLabel = 'No longer in game' | 'Marked for deletion on the wiki'
+/** The mark every {{Delete}} page wears (owner, 2026-12-18, on Patriarch Armor Quest: "make sure that we just indicate
+ *  the same (wiki has this marked for deletion)"). */
+export const QUEST_WIKI_DELETED_MARK = 'The wiki has this page marked for deletion'
+/** The mark when the page's reason says the quest is gone from the game. */
+export const QUEST_GONE_MARK = 'No longer in game (the wiki has this page marked for deletion)'
+
+export type QuestWikiDeletedLabel = typeof QUEST_GONE_MARK | typeof QUEST_WIKI_DELETED_MARK
 
 /** The page carries the wiki's `{{Delete}}` template (with a reason or bare): it carries the mark. */
 export function questIsWikiDeleted(detail: Pick<QuestDetail, 'wikiDeleted'> | undefined): boolean {
@@ -35,11 +41,12 @@ export function questHiddenByDefault(detail: Pick<QuestDetail, 'wikiDeleted'> | 
   return questWikiDeletedHasReason(detail)
 }
 
-/** The mark's words: "No longer in game" when the page's reason says so, else "Marked for deletion on the wiki"; undefined for a live page. */
+/** The mark's words: always that the wiki has the page marked for deletion, led by "No longer in game" when the page's
+ *  reason says so; undefined for a live page. */
 export function questWikiDeletedLabel(detail: Pick<QuestDetail, 'wikiDeleted'> | undefined): QuestWikiDeletedLabel | undefined {
   const reason = detail?.wikiDeleted
   if (reason === undefined) return undefined
-  return GONE_RE.test(reason) ? 'No longer in game' : 'Marked for deletion on the wiki'
+  return GONE_RE.test(reason) ? QUEST_GONE_MARK : QUEST_WIKI_DELETED_MARK
 }
 
 /** The mark's hover: the page's own reason (the default words for a bare tag); undefined for a live page. */

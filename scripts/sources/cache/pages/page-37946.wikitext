@@ -18,6 +18,7 @@
 * [[Blank Scrolls]]
 * [[Note to Neclo Quest]]
 * [[Unsar's Glory]]
+* [[Rogue Epic Quest]]
 
 | quests_lower = 
 

@@ -6,7 +6,7 @@
 // use, measured on the cached quest pages (2026-12-05).
 
 import { wikiTextInline } from './wikiTextInline'
-import { wikiTextSource } from './wikiTextPrepass'
+import { CHECK_CLOSE, CHECK_OPEN, wikiTextSource } from './wikiTextPrepass'
 import type { WikiBlock, WikiCell, WikiItem, WikiList, WikiRun, WikiTextOptions } from './wikiTextTypes'
 
 const HEADING = /^(={1,6})\s*(.*?)\s*\1\s*$/
@@ -38,7 +38,7 @@ function joinLines(lines: readonly string[]): WikiRun[] {
 
 const isBlockStart = (line: string): boolean => {
   const t = line.trim()
-  return t === '' || HEADING.test(t) || t.startsWith('{|') || LIST.test(t) || RULE.test(t)
+  return t === '' || t === CHECK_OPEN || t === CHECK_CLOSE || HEADING.test(t) || t.startsWith('{|') || LIST.test(t) || RULE.test(t)
 }
 
 function readParagraph(lines: readonly string[], at: number, out: WikiBlock[]): number {
@@ -230,12 +230,68 @@ function dropEmptySections(blocks: readonly WikiBlock[]): WikiBlock[] {
   return out.reverse()
 }
 
+/** The checkbox list opened at `at` is closed (a close mark comes before the next open, or the page's end). */
+function closedAt(lines: readonly string[], at: number): boolean {
+  for (let i = at + 1; i < lines.length; i++) {
+    const t = (lines[i] ?? '').trim()
+    if (t === CHECK_CLOSE) return true
+    if (t === CHECK_OPEN) return false
+  }
+  return false
+}
+
+/** The checkbox list state while the page is read: the open list (the heading level it opened under, as an
+ *  unclosed one ends at the next heading of that level or higher, as its section does; whether the page closes
+ *  it; whether it has marked a list yet) and the level of the last heading. An unclosed list that has marked no
+ *  list when its section ends runs on to the page's end, as the wiki draws it (Totemic Armor Quests opens
+ *  it at the end of its lead, Necromancer Skullcap Quests over a paragraph). */
+interface CheckState {
+  open?: { level: number; closed: boolean; lists: boolean }
+  headLevel: number
+}
+
+/** A heading while a checkbox list is open: an unclosed one ends with its section, or, holding no list yet,
+ *  runs on to the page's end. */
+function checkAtHeading(st: CheckState, level: number): void {
+  const open = st.open
+  if (open === undefined || open.closed || level > open.level) return
+  if (open.lists) delete st.open
+  // as the wiki draws a box it is never told to close: to the page's end
+  else open.level = 0
+}
+
+/** The blocks read since `from` marked `check` while a checkbox list is open; a heading may end an unclosed one. */
+function markChecks(out: WikiBlock[], from: number, st: CheckState): void {
+  for (let n = from; n < out.length; n++) {
+    const b = out[n]
+    if (b?.k === 'h') {
+      st.headLevel = b.level
+      checkAtHeading(st, b.level)
+    } else if (st.open !== undefined && (b?.k === 'list' || b?.k === 'p')) {
+      out[n] = { ...b, check: true }
+      if (b.k === 'list') st.open.lists = true
+    }
+  }
+}
+
 /** The page's text as blocks. `text` may be the raw wikitext or what `wikiTextSource` made of it (the
- *  same blocks either way). */
+ *  same blocks either way). Paragraphs and lists inside the page's own checkbox list are marked `check`. */
 export function wikiTextBlocks(text: string, opts: WikiTextOptions = {}): WikiBlock[] {
   const lines = wikiTextSource(text, opts).split('\n')
   const out: WikiBlock[] = []
+  const st: CheckState = { headLevel: Number.POSITIVE_INFINITY }
   let i = 0
-  while (i < lines.length) i = readBlock(lines, i, out)
+  while (i < lines.length) {
+    const t = (lines[i] ?? '').trim()
+    if (t === CHECK_OPEN) st.open = { level: st.headLevel, closed: closedAt(lines, i), lists: false }
+    else if (t === CHECK_CLOSE) delete st.open
+    if (t === CHECK_OPEN || t === CHECK_CLOSE) {
+      i++
+      continue
+    }
+    const from = out.length
+    i = readBlock(lines, i, out)
+    markChecks(out, from, st)
+  }
   return dropEmptySections(out)
 }

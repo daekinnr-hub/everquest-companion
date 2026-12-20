@@ -1,28 +1,19 @@
 import { type JSX, useMemo, useState } from 'react'
-import { Box, Chip, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
+import { Box, Chip, Stack, Typography } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import AutoStoriesIcon from '@mui/icons-material/AutoStories'
 import type { ItemKnowledge, LootEvent } from '@shared/types'
 import { recipeUseLabel } from '@shared/itemKnowledge'
 import { itemDisplayName } from '@shared/itemDisplayName'
 import { itemCountKey } from '../../lib/itemName'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
-import { isTradeskillOnly } from '../../lib/itemKnowledgeView'
-import { useBoolPref } from '../combat/useCombatPrefs'
+import { stripOrder } from './lootFilter'
 import { useNotablePickups, type NotablePickup } from './useNotablePickups'
-
-// Renderer-local view pref (same shape as App.tsx's saved view / `eq.combat.scope`): does the
-// notable-pickups strip surface pure tradeskill components? Default OFF — a grinding session
-// loots hundreds of spider legs, and a strip full of ingredients drowns the one coin that
-// actually starts a quest. The loot HISTORY table is never filtered by this: it is a ledger.
-const TRADESKILL_KEY = 'eq.loot.showTradeskill'
 
 /** Everything the strip needs except the "open this item" callback the view owns. */
 export interface NotableStripState {
   notable: NotablePickup[]
-  hiddenTradeskill: number
-  showTradeskill: boolean
-  onToggleTradeskill: (v: boolean) => void
   onDismiss: (key: string) => void
 }
 
@@ -30,31 +21,21 @@ export interface NotableStripState {
  * "Notable pickups" (Task #53): probe the most-recent distinct looted items for lore/quest
  * knowledge (main: local-posky-first + cached wiki). Dismissed keys hide from the strip.
  * `byKey` also feeds the per-row LORE/quest indicator, so the view gets it back too.
+ *
+ * TRADESKILL: the toolbar's "Hide tradeskill items" chip governs the strip as it governs the table, by the same
+ * rule (`isTradeskill`, useLootRows). While the chip is off the ingredients come AFTER the rest, newest first in each:
+ * a grinding session loots hundreds of spider legs, and they must not push the one coin that starts a quest off the end.
  */
-export function useNotableStrip(history: LootEvent[]): {
+export function useNotableStrip(history: LootEvent[], hideTradeskill: boolean, isTradeskill: (item: string) => boolean): {
   knowledgeByKey: Map<string, ItemKnowledge>
   strip: NotableStripState
 } {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
   const { byKey, notable } = useNotablePickups(history, dismissed)
-  // Tradeskill-only pickups are hidden by default (see TRADESKILL_KEY).
-  // A renderer without storage just doesn't remember it — never a crash (useBoolPref guards both).
-  const [showTradeskill, setShowTradeskill] = useBoolPref(TRADESKILL_KEY, false)
-  const tradeskillHidden = useMemo(() => notable.filter((n) => isTradeskillOnly(n.knowledge)), [notable])
-  const visibleNotable = useMemo(
-    () => (showTradeskill ? notable : notable.filter((n) => !isTradeskillOnly(n.knowledge))),
-    [notable, showTradeskill]
-  )
-  const onToggleTradeskill = setShowTradeskill
+  const visible = useMemo(() => stripOrder(notable, hideTradeskill, isTradeskill), [notable, hideTradeskill, isTradeskill])
   return {
     knowledgeByKey: byKey,
-    strip: {
-      notable: visibleNotable,
-      hiddenTradeskill: showTradeskill ? 0 : tradeskillHidden.length,
-      showTradeskill,
-      onToggleTradeskill,
-      onDismiss: (key) => setDismissed((prev) => new Set(prev).add(key))
-    }
+    strip: { notable: visible, onDismiss: (key) => setDismissed((prev) => new Set(prev).add(key)) }
   }
 }
 
@@ -97,7 +78,12 @@ function PickupChip({
         variant="outlined"
         color={n.knowledge.lore ? 'warning' : 'secondary'}
         icon={n.knowledge.lore ? <AutoStoriesIcon /> : undefined}
-        label={label}
+        label={
+          <>
+            <ItemIcon name={n.item} size={16} inline sx={{ mr: 0.5 }} />
+            {label}
+          </>
+        }
         onClick={() => onSelect(n.item)}
         onDelete={() => onDismiss(key)}
         deleteIcon={<CloseIcon />}
@@ -107,50 +93,16 @@ function PickupChip({
   )
 }
 
-// The toggle that reveals the hidden components — it says how many are behind it rather
-// than pretending the pickups didn't happen. Its own label carries that count, so the tooltip
-// it used to wear was a second voice saying the same thing over the toolbar above it (JOS-127).
-function TradeskillToggle({
-  hiddenTradeskill,
-  showTradeskill,
-  onToggleTradeskill
-}: {
-  hiddenTradeskill: number
-  showTradeskill: boolean
-  onToggleTradeskill: (v: boolean) => void
-}): JSX.Element {
-  return (
-    <FormControlLabel
-      sx={{ m: 0 }}
-      control={
-        <Switch size="small" checked={showTradeskill} onChange={(e) => onToggleTradeskill(e.target.checked)} />
-      }
-      label={
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          show tradeskill{hiddenTradeskill > 0 ? ` (${hiddenTradeskill})` : ''}
-        </Typography>
-      }
-    />
-  )
-}
-
 // "Notable pickups" strip (Task #53): the last few looted items that are lore- or
 // quest-relevant. Dense, dismissable, no narration — a quiet "hey, that coin you grabbed
 // is for the Tashania spell quest". Clicking a chip opens that item's drill-down; nothing
 // here hovers (JOS-127 — see PickupChip).
-//
-// TRADESKILL (Task #62): components are hidden by default — see TRADESKILL_KEY above. The
-// strip stays mounted while any are hidden so the toggle that reveals them is reachable, and
-// it says how many are behind it rather than pretending the pickups didn't happen.
 export function NotablePickupsStrip({
   notable,
-  hiddenTradeskill,
-  showTradeskill,
-  onToggleTradeskill,
   onSelect,
   onDismiss
 }: NotableStripState & { onSelect: (item: string) => void }): JSX.Element | null {
-  if (notable.length === 0 && hiddenTradeskill === 0) return null
+  if (notable.length === 0) return null
   return (
     <Box
       sx={{
@@ -160,6 +112,7 @@ export function NotablePickupsStrip({
         borderRadius: 1,
         bgcolor: 'action.hover'
       }}
+      data-testid="loot-notable"
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
         <AutoStoriesIcon fontSize="small" sx={{ color: 'secondary.main' }} />
@@ -169,12 +122,6 @@ export function NotablePickupsStrip({
         {notable.slice(0, 8).map((n) => (
           <PickupChip key={itemCountKey(n.item)} n={n} onSelect={onSelect} onDismiss={onDismiss} />
         ))}
-        <Box sx={{ flexGrow: 1 }} />
-        <TradeskillToggle
-          hiddenTradeskill={hiddenTradeskill}
-          showTradeskill={showTradeskill}
-          onToggleTradeskill={onToggleTradeskill}
-        />
       </Stack>
     </Box>
   )

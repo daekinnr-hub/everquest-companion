@@ -15,13 +15,14 @@
 // no component library — every pixel here is plain React + inline styles. Do not import
 // @mui/* into this bundle. petRows/dashboardData/landEvidence are pure TS and import legally.
 
-import { type JSX, useMemo } from 'react'
+import { type JSX, type ReactNode, useMemo } from 'react'
 import type { OverlayDrill, CharacterSnap } from '@shared/types'
 import { type DamageCategory, type SegmentView, type SourceView } from '@shared/combat'
-import { formatNum as fmt, formatRate } from '../lib/formatRate'
+import { bothCells, formatNum as fmt, formatRate } from '../lib/formatRate'
 import { type FlatSkill, type SkillRow } from '../features/combat/dashboardData'
 import { groupedPanel, laneDps, meterPanel, type MeterPanel, type OwnRow, type PetRow } from '../features/combat/petRows'
-import { usePetLayout, usePetPack } from '../features/combat/useCombatPrefs'
+import { useDpsMode, usePetLayout, usePetPack } from '../features/combat/useCombatPrefs'
+import { DPS_ROWS_TAG, dpsClock, type DpsMode } from '../../../shared/meterDpsMode'
 import { isPetPackId } from '../../../shared/combatPetGroups'
 import { PetGroupBars } from './petGroupBars'
 import { useOverlayModule } from './useOverlayModule'
@@ -30,6 +31,7 @@ import { useShowSelfName } from '../features/combat/useSelfMeterName'
 import { scopeSources } from '../features/combat/meterScope'
 import { landEvidence } from '../features/combat/landEvidence'
 import { MeterCrumb, type CrumbTotal } from './meterCrumb'
+import { BothCols, BothHead, rateTotal } from './meterBothCols'
 // The app's ONE `m:ss` spelling, out of the MUI-free primitives module every plain-text and
 // plain-React surface already reads it from. The overlay does not get a second one.
 import { fmtDur } from '../features/combat/copyTable'
@@ -105,7 +107,8 @@ function Bar({
   pct: number
   rank?: number
   label: React.ReactNode
-  right: string
+  /** `rate · total`, or in Both the three columns (meterBothCols.tsx). */
+  right: ReactNode
   onClick?: () => void
   /** Full-height left stripe — keeps a skill row's category readable at any bar width. */
   accent?: string
@@ -212,7 +215,8 @@ function skillStat(s: FlatSkill): string {
  *  OWN rate at the right end beside its total (petRows.laneDps; owner ruling 2026-08-05). Every
  *  row in a level-2 list therefore ends `rate · total`, exactly like the pet line and like a
  *  level-1 source bar, so the three levels read as one column. */
-function SkillLine({ s, activeSec }: { s: SkillRow; activeSec: number }): JSX.Element {
+function SkillLine({ s, activeSec, both }: { s: SkillRow; activeSec: number; both: boolean }): JSX.Element {
+  const rate = s.dps ?? laneDps(s.total, activeSec)
   return (
     <Bar
       color={CAT_COLOR[s.category]}
@@ -237,7 +241,9 @@ function SkillLine({ s, activeSec }: { s: SkillRow; activeSec: number }): JSX.El
           <span style={{ marginLeft: 6, color: 'rgba(255,255,255,0.62)', fontWeight: 400 }}>{skillStat(s)}</span>
         </>
       }
-      right={`${formatRate(laneDps(s.total, activeSec))} · ${fmt(s.total)}`}
+      // In Both a lane prints its fight figure in the FIGHT column and leaves ACTIVE blank: it has no
+      // clock of its own (BRANCH_NOTES, "DPS mode").
+      right={both ? <BothCols cells={bothCells(rate, null, s.total)} /> : `${formatRate(rate)} · ${fmt(s.total)}`}
     />
   )
 }
@@ -264,7 +270,7 @@ function PetLine({ pet, pct, onDrill }: { pet: PetRow; pct: number; onDrill?: ()
           {!isPetPackId(pet.id) && <span style={{ color: 'rgba(255,255,255,0.62)', fontWeight: 400 }}> ·pet</span>}
         </>
       }
-      right={`${formatRate(pet.dps)} · ${fmt(pet.total)}`}
+      right={rateTotal(pet)}
       onClick={onDrill}
     />
   )
@@ -303,7 +309,7 @@ function SourceLines({
               {kindSuffix(e)}
             </>
           }
-          right={`${formatRate(e.dps)} · ${fmt(e.total)}`}
+          right={rateTotal(e)}
           onClick={setDrill ? () => setDrill({ entityId: e.id }) : undefined}
         />
       ))}
@@ -312,7 +318,7 @@ function SourceLines({
 }
 
 /** One row of a level-2 list: a lane of the subject's, or a whole pet folded into one line. */
-function ownLine(r: OwnRow, activeSec: number, setDrill: ((d: Drill | null) => void) | null): JSX.Element {
+function ownLine(r: OwnRow, activeSec: number, both: boolean, setDrill: ((d: Drill | null) => void) | null): JSX.Element {
   return r.kind === 'pet' ? (
     <PetLine
       key={r.pet.id}
@@ -321,7 +327,7 @@ function ownLine(r: OwnRow, activeSec: number, setDrill: ((d: Drill | null) => v
       onDrill={setDrill ? () => setDrill({ entityId: r.pet.id }) : undefined}
     />
   ) : (
-    <SkillLine key={`${r.skill.category}|${r.skill.name}`} s={r.skill} activeSec={activeSec} />
+    <SkillLine key={`${r.skill.category}|${r.skill.name}`} s={r.skill} activeSec={activeSec} both={both} />
   )
 }
 
@@ -340,14 +346,20 @@ function DrilledBars({
   activeSec,
   dur,
   total,
+  tag,
+  both,
   setDrill
 }: {
   panel: Extract<MeterPanel, { level: 2 }>
   activeSec: number
   dur: string
+  /** which DPS the rows show (MeterCrumb's `tag`); null while the Fight | Active | Both switch says it. */
+  tag: string | null
   /** the SEGMENT's aggregate, unchanged by the drill: it is the fight's number, not the
    *  subject's, which is exactly why it is labelled `all` (JOS-158). */
   total: CrumbTotal
+  /** Both: the rows print columns under one header line (meterBothCols.tsx). */
+  both: boolean
   setDrill: ((d: Drill | null) => void) | null
 }): JSX.Element {
   const out: Drill | null = panel.parent ? { entityId: panel.parent.id } : null
@@ -356,11 +368,38 @@ function DrilledBars({
       name={panel.subject.name}
       dur={dur}
       total={total}
+      tag={tag}
       onBack={setDrill ? () => setDrill(out) : null}
     >
-      {panel.rows.map((r) => ownLine(r, activeSec, setDrill))}
+      {both && <BothHead />}
+      {panel.rows.map((r) => ownLine(r, activeSec, both, setDrill))}
     </MeterCrumb>
   )
+}
+
+/** Level 1: the source list, or the "With its owner" rows; in Both, under one header line. */
+function Level1Bars({
+  panel,
+  both,
+  setDrill
+}: {
+  panel: Extract<MeterPanel, { level: 1 }>
+  both: boolean
+  setDrill: ((d: Drill | null) => void) | null
+}): JSX.Element {
+  if (panel.groups) return <PetGroupBars groups={panel.groups} both={both} setDrill={setDrill} />
+  return (
+    <>
+      {both && <BothHead />}
+      <SourceLines sources={panel.sources} setDrill={setDrill} />
+    </>
+  )
+}
+
+/** The crumb's `Rows: Fight DPS`, only while the window's Fight | Active | Both switch is not drawn
+ *  (locked, or a window too short for the row): with it drawn, the lit button says it (meterDpsTools.tsx). */
+function crumbModeTag(show: boolean, dpsMode: DpsMode): string | null {
+  return show ? DPS_ROWS_TAG[dpsMode] : null
 }
 
 /**
@@ -375,6 +414,7 @@ export function MeterBars({
   drill,
   setDrill,
   live,
+  modeTag
 }: {
   seg: SegmentView | undefined
   scope: MeterScope
@@ -382,6 +422,10 @@ export function MeterBars({
   drill: Drill | null
   setDrill: ((d: Drill | null) => void) | null
   live: boolean
+  /** caption the rows' DPS mode on the crumb: only while the window's Fight | Active | Both switch
+   *  (meterDpsTools.tsx) is not drawn (locked, or no room for the row), so a pinned meter's
+   *  screenshot still says. */
+  modeTag: boolean
 }): JSX.Element {
   // The SAME preference the Combat tab reads, out of the same localStorage key — one origin, one
   // store, and a 'storage' event when the other window's Preferences tab writes it.
@@ -409,10 +453,21 @@ export function MeterBars({
   // "With its owner" regroups level 1 over the separate list (petRows.groupedPanel).
   // "<Owner>'s Pets" rides on every layout (combatPrefs.PETS_TOGETHER_KEY), the same key again.
   const pack = usePetPack(selfName)
+  const activeSec = seg?.activeSec ?? 0
+  // The DPS mode (Fight | Active | Both), the same key the Combat tab reads; its divisor is the
+  // fight's length, the one the `all` figure below is over (shared/meterDpsMode.ts).
+  const [dpsMode] = useDpsMode()
+  const fightSec = seg ? dpsClock(dpsMode, seg, 'out').fightSec : 1
   const panel = useMemo(
-    () => groupedPanel(meterPanel(entities, petLayout === 'nested', drill, pack), petLayout === 'grouped'),
-    [entities, petLayout, drill, pack]
+    () =>
+      groupedPanel(
+        meterPanel(entities, petLayout === 'nested', drill, { pack, activeSec, clock: { mode: dpsMode, fightSec } }),
+        petLayout === 'grouped'
+      ),
+    [entities, petLayout, drill, pack, activeSec, dpsMode, fightSec]
   )
+  const tag = crumbModeTag(modeTag, dpsMode)
+  const both = dpsMode === 'both'
   const dur = fmtDur(seg?.durationSec ?? 0)
 
   if (!seg || (panel.level === 1 && panel.sources.length === 0)) return <MeterEmpty live={live} />
@@ -423,15 +478,11 @@ export function MeterBars({
   const total: CrumbTotal = { text: formatRate(seg.outDps), accent: ACCENT }
 
   if (panel.level !== 1)
-    return <DrilledBars panel={panel} activeSec={seg.activeSec} dur={dur} total={total} setDrill={setDrill} />
+    return <DrilledBars panel={panel} activeSec={seg.activeSec} dur={dur} total={total} tag={tag} both={both} setDrill={setDrill} />
 
   return (
-    <MeterCrumb name={null} dur={dur} total={total} onBack={null}>
-      {panel.groups ? (
-        <PetGroupBars groups={panel.groups} setDrill={setDrill} />
-      ) : (
-        <SourceLines sources={panel.sources} setDrill={setDrill} />
-      )}
+    <MeterCrumb name={null} dur={dur} total={total} tag={tag} onBack={null}>
+      <Level1Bars panel={panel} both={both} setDrill={setDrill} />
     </MeterCrumb>
   )
 }

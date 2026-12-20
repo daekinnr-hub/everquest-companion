@@ -13,13 +13,13 @@ import {
   statCapCaption,
   statCapOf
 } from '../src/shared/reincarnationCap'
-import { rankAas } from '../src/shared/aaRanks'
+import { rankAas, rankAasFrom } from '../src/shared/aaRanks'
 import { ATTRIBUTES, KUNARK_LAUNCH, attributeCaps, countedAmount } from '../src/shared/planner/statCaps'
 import { reincarnations } from '../src/shared/reincarnationClimbs'
 import type { AASpendEvent, LevelEvent } from '../src/shared/types'
 
 const BEFORE = new Date(2026, 10, 20, 12).getTime()
-const AFTER = new Date(2026, 11, 8, 0, 0, 1).getTime()
+const AFTER = KUNARK_LAUNCH.getTime() + 1000
 
 test('no reincarnation: the cap is hard at 510', () => {
   assert.deepEqual(reincarnationStatCap({ reincarnationTimes: [], humanRanks: 0, halfElfRanks: 0 }), {
@@ -102,4 +102,24 @@ test('the sheet says where its cap came from', () => {
   assert.match(hard, /^510 by default \(the hard cap/)
   const soft = statCapCaption(reincarnationStatCap({ reincarnationTimes: [BEFORE, AFTER], humanRanks: 0, halfElfRanks: 0 }))
   assert.match(soft, /^531 by default, a soft cap from your 2 reincarnations/)
+})
+
+test("the owner's 2026-12-13 /alt list (Planar Power 15 and 20 points, cost 2) does not drop Planar Power 3 to 1: 558", () => {
+  const T = (s: string): number => Date.parse(`${s} UTC`)
+  const spends: AASpendEvent[] = [
+    { ts: T('Nov 18 2026 21:51:42'), ability: 'Race Reincarnation: Half Elf', cost: 0 },
+    { ts: T('Dec 09 2026 19:14:31'), ability: 'Planar Power', cost: 2 },
+    { ts: T('Dec 12 2026 13:20:56'), ability: 'Planar Power 2', cost: 2, rank: 2 },
+    { ts: T('Dec 12 2026 17:55:29'), ability: 'Planar Power 3', cost: 2, rank: 3 }
+  ]
+  const planar = (by: number): { id: number; name: string; description: string; cost: number } => ({
+    id: 142,
+    name: 'Planar Power',
+    description: `This passive ability increases the maximum that your strength, stamina, agility, dexterity, wisdom, intelligence, and charisma can be raised to by ${String(by)} points.`,
+    cost: 2
+  })
+  const list = { ts: T('Dec 13 2026 14:33:50'), zoneBefore: T('Dec 13 2026 14:30:00'), blocks: [planar(15), planar(20)] }
+  const ranked = rankAasFrom({ spends, races: ['Iksar', 'Half Elf', 'Iksar'], list }, {})
+  const times = [T('Nov 12 2026 18:08:46'), T('Nov 18 2026 21:51:42'), T('Nov 25 2026 20:44:14')]
+  assert.equal(statCapOf(ranked, times).value, 510 + 30 + 3 + 15)
 })

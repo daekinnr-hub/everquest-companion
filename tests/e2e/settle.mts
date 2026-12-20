@@ -36,6 +36,42 @@ export interface SettleOpts {
 
 const DEFAULTS = { timeoutMs: 15_000, pollMs: 120 }
 
+/** Seconds since this spec's process started, as every `check`, `note` and timed-out wait prints it
+ *  (audit 2026-12-14, row 12): with a clock on each line, a slow step is a subtraction, not a guess. */
+export function sinceStart(): string {
+  return `+${process.uptime().toFixed(1)}s`
+}
+
+/** The first two frames outside this file: where the wait was asked from. */
+function callerOf(at: Error): string {
+  const frames = (at.stack ?? '')
+    .split('\n')
+    .slice(1)
+    .map((line) => /([^\\/()\s]+\.m?[jt]s):(\d+)/.exec(line))
+    .filter((m): m is RegExpExecArray => m !== null && m[1] !== 'settle.mts')
+    .slice(0, 2)
+    .map((m) => `${m[1]}:${m[2]}`)
+  return frames.join(' < ') || 'unknown'
+}
+
+/**
+ * A WAIT THAT RAN OUT SAYS SO (audit 2026-12-14, row 12). Most callers discard the reading, so a wait
+ * that can never come true used to burn its whole timeout in silence (four did, 85 s a run). Not a
+ * failure: an absence check waits out its time on purpose, and the check after it is the verdict.
+ * `at` is made when the wait starts, so the line names the step that asked for it.
+ */
+export function sayTimedOut(kind: string, timeoutMs: number, at: Error, last: unknown): void {
+  let shown: string
+  try {
+    shown = JSON.stringify(last) ?? String(last)
+  } catch {
+    shown = String(last)
+  }
+  console.log(
+    `  wait ${sinceStart()} ${kind} gave up after ${(timeoutMs / 1000).toFixed(1)}s at ${callerOf(at)} — last read ${shown.slice(0, 100)}`
+  )
+}
+
 /**
  * Poll `read` until `ok` holds, then return that reading; on timeout return the LAST one.
  * The caller decides whether that last reading is a note or a failure — this never throws.
@@ -46,10 +82,14 @@ export async function settle<T>(
   opts: SettleOpts = {}
 ): Promise<T> {
   const { timeoutMs, pollMs } = { ...DEFAULTS, ...opts }
+  const at = new Error('settle')
   const deadline = Date.now() + timeoutMs
   let last = await read()
   while (!ok(last)) {
-    if (Date.now() >= deadline) return last
+    if (Date.now() >= deadline) {
+      sayTimedOut('settle', timeoutMs, at, last)
+      return last
+    }
     await sleep(pollMs)
     last = await read()
   }
@@ -84,12 +124,16 @@ export async function settleStable<T>(
 ): Promise<T> {
   const { timeoutMs, pollMs } = { ...DEFAULTS, ...opts }
   const want = opts.stable ?? 3
+  const at = new Error('settleStable')
   const deadline = Date.now() + timeoutMs
   let last = await read()
   let key = JSON.stringify(last)
   let run = 1
   while (run < want) {
-    if (Date.now() >= deadline) return last
+    if (Date.now() >= deadline) {
+      sayTimedOut('settleStable', timeoutMs, at, last)
+      return last
+    }
     await sleep(pollMs)
     last = await read()
     const next = JSON.stringify(last)

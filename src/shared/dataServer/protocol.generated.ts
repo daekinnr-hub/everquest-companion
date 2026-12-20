@@ -8,7 +8,7 @@
 // schema edit that lands without regenerating turns tests/protocolSchema.test.mts red on the
 // TypeScript side and the protocol-codegen staleness test red on the Rust side.
 //
-// schema-digest: sha256:3e0aeca0e64a762d2e4d28a2d364ab14c217ab346cb873e24030d79a79a307d7
+// schema-digest: sha256:bcc80d5222c62ede418fc7ce11ce613414a1846fc525382858ceda0781512d66
 
 /**
  * Anything that can travel the wire, in either direction. The transport adapters are generic over exactly this: a transport moves ProtocolMessages and knows nothing else about the protocol.
@@ -40,9 +40,11 @@ export type ClientMessage =
   | KnowledgeMobRequest
   | KnowledgeSpellRequest
   | KnowledgeSearchRequest
+  | KnowledgeTradeRequest
   | KnowledgeDefineRequest
   | SessionMarkAddRequest
   | RespawnConfirmSightingRequest
+  | RespawnHistoryRequest
   | ResistLevelsRequest
   | ResistSpellRequest
   | SpellsSearchRequest
@@ -130,8 +132,10 @@ export type ReplyResult =
   | CombatSearchFightsResult
   | KnowledgeResult
   | KnowledgeSearchResult
+  | KnowledgeTradeResult
   | SessionMarkAck
   | RespawnConfirmAck
+  | RespawnHistoryResult
   | ResistLevelsResult
   | ResistSpellResult
   | SpellsSearchResult
@@ -144,6 +148,10 @@ export type Epoch = number
  * THE MODULE'S PUBLISHED STATE, AND THE PROTOCOL STATES NOTHING ABOUT ITS SHAPE — the same argument Cells makes, one level up: the field set belongs to the thing that publishes it, so a module growing a field is not a protocol change. `type` NAMES EVERY JSON TYPE rather than being omitted, and that is not decoration: an omitted `type` lowers to an INDEX-SIGNATURE object in TypeScript, which would forbid the ARRAY half of the registry — `kills` publishes an object, `loot`, `consider` and `eventFeed` publish arrays of rows, and a schema that named one of those shapes would be a rule the fold already breaks. IT IS THE SECOND HAND-WRITTEN REPLACEMENT ON THE RUST SIDE, for exactly the reason `Cell` is: typify lowers a multi-type schema to an untagged enum whose number arm is `f64`, and a module state is FULL of counts. The replacement is `serde_json::Value`, which is the same claim this definition makes, spelled in Rust.
  */
 export type ModuleState = {} | unknown[] | string | number | boolean | null
+/**
+ * Absent when the message offers it and does not say for what (`anyone need`).
+ */
+export type ScrollDeal = 'sale' | 'free'
 /**
  * WHO SAID SO, and the order is the fold's own precedence: a `/con` this session beats the committed catalog beats nothing. It reaches the card as prose (`level 52, from a con`), so it is a closed set rather than free text.
  */
@@ -199,7 +207,7 @@ export interface Hello {
   op: 'hello'
   token: Token
   /**
-   * The version the CLIENT was generated against. A mismatch is fatal by ruling: both sides log and the connection closes. Version skew is a build error, not a runtime state to recover from.
+   * The version the CLIENT was generated against. A mismatch is fatal by ruling: both sides log and the connection closes. Version skew is a build error, not a runtime state to recover from. Bump `x-protocolVersion` on any change an older build cannot read, and adding a field to any request is such a change, because the engine denies unknown fields: an engine built before the field rejects every request that carries it (2026-12-08: `priorLogs` and `characterKey` on `session.attach`, unbumped, made an older source-built engine refuse every attach; version 2 is that bump).
    */
   protocolVersion: number
 }
@@ -232,6 +240,14 @@ export interface SessionAttachParams {
    */
   stateDir?: string
   clock?: ClockHint
+  /**
+   * THE CHARACTER'S OTHER LOGS (Rulers of Kunark aliases: one character per server, several names, each name writing its own `eqlog_<Name>_<server>.txt`). Absolute paths of the other names' logs. The scan folds them and `logPath` as ONE history, every file's lines merged by their stamps (a line without a stamp stays behind its file's last stamped line; equal stamps keep the file last read from first), each file read as its own file and never written. Only `logPath` is tailed after the scan, and every offset the engine reports (the mark, the checkpoint) is `logPath`'s own. ABSENT OR EMPTY MEANS ONE LOG, byte for byte the fold this attach always made.
+   */
+  priorLogs?: string[]
+  /**
+   * The key this character's resist-ledger and message-overlay buckets are filed under (`<primary>_<server>`, lower-cased, the app's `characterId`). Given with `priorLogs` so one character folded from several logs files ONE bucket, under the name its earlier attaches already used. ABSENT MEANS THE LOG'S OWN `<name>_<server>`, as always.
+   */
+  characterKey?: string
 }
 /**
  * THE HOST'S OWN ANSWER TO 'WHAT ZONE IS THIS MACHINE ON', pushed in because the engine's platform probe can fail silently and a log stamp is a zone-less local wall clock. On Windows the probe is a WinRT call Wine does not implement, so it errors and the engine falls back to UTC — every stamp then parses hours away from the wall clock the game wrote it with, and everything the 1 s heartbeat ages (fights, buffs, timers) is skewed by that whole number of hours. ABSENT MEANS THE ENGINE RESOLVES ALONE, which is what the parity runner and every test say. The two fields are two different kinds of evidence and the engine ranks them: a NAME carries DST rules a fixed offset cannot, and an OFFSET is a measurement of the same ICU clock that stamped the log — so when both are present and they disagree at the current instant, the offset wins and the name is discarded.
@@ -600,6 +616,24 @@ export interface KnowledgeSearchParams {
   limit?: number
 }
 /**
+ * Which spell scrolls one chat message offers (owner, 2026-12-16). The app's live-line watch hands over the words of a line that names a `Spell:` or `Song:` item; the Bazaar's own trade reader (`fold::modules::bazaar_offers`) says whether they offer it, so there is one reader of trade chat and it is not in the app. Committed data only: no fold is asked.
+ */
+export interface KnowledgeTradeRequest {
+  id: RequestId
+  op: 'knowledge.trade'
+  params: KnowledgeTradeParams
+}
+export interface KnowledgeTradeParams {
+  /**
+   * What was said, without the speaker, the channel or the quotes.
+   */
+  message: string
+  /**
+   * Spells of the player's own spells_us.txt the message may name, for one the committed catalog lacks.
+   */
+  spells?: string[]
+}
+/**
  * THE ANSWER TO A MISS, PUSHED BACK (boundary verdict 5). The engine ships without a network stack; the app owns the wiki fetch and with it the scrape etiquette that is a LAW here (a serialized queue, 150 ms spacing, and the server's own `Retry-After` honoured across the whole queue). So the engine says `knowledgeMiss`, the app fetches, and this is how the answer arrives.
  *
  * IT IS NOT A FULL-SET REPLACE, and that is stated rather than slipped in. The other five `*.define` commands carry a WHOLE set because they carry user PREFERENCES — small, bounded, owned by a store that can restate them. This set is the WIKI: unbounded, not the app's to own, learned one entry at a time in answer to one miss at a time. A full-set replace would mean restating 11,288 item records on every push. What it KEEPS of the command law is the part the law is for: it is IDEMPOTENT and ORDER-INDEPENDENT per key — pushing the same entry twice leaves what pushing it once leaves, and two names commute — so a crash-respawn is still trivial (the overlay is empty, every name misses again, the app answers again) and the input is still hash-friendly for ruling 18's cache key, as the set of (key, entry) pairs. What it gives up is DELETE, which nothing asks for.
@@ -656,6 +690,24 @@ export interface RespawnConfirmSightingParams {
    * `<zone key>::<mob key>`, exactly as `RespawnRow.id` spells it. VALIDATED AT THE DOOR AND NOT TRUSTED HERE: the ipc handler refuses a non-string, an empty string and anything past 160 chars before this command is ever composed (the `sounds:getData` rule), and the engine's own seam refuses an id its history does not carry — which is the same `false` a stale click gets.
    */
   rowId: string
+}
+/**
+ * EVERY LEARNED RESPAWN ROW OF THESE MOBS, WITHOUT TOUCHING THE WATCH LIST (app review 2026-12-13, architecture-4). The respawn fold remembers the gaps of every mob it saw die but publishes a clock row only for a watched one. The log archive's capture keeps every remembered mob's rows, and it used to read them by pushing `respawn.define` with batches of mob keys and putting the player's list back afterwards, so every window watching the list (the Respawn overlay, Timers, the alert watcher) could see a batch of strangers for those seconds. This is a READ: the fold cuts each history entry of these keys into the row a plain watch would give it (no time of the player's own, no shared name), and `respawn.define` stays the player's list throughout. Answered from the fold on the ingest thread, through the same door and deadline as `module.snapshot`.
+ */
+export interface RespawnHistoryRequest {
+  id: RequestId
+  op: 'respawn.history'
+  params: RespawnHistoryParams
+}
+/**
+ * The mob keys to read, canonical (lowercased) as `RespawnWatch.key` spells them. Bounded like the watch list it replaces the swap of (200), and refused by name rather than truncated past it, as `resist.levels` refuses its own bound.
+ */
+export interface RespawnHistoryParams {
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  keys: [string, ...string[]]
 }
 /**
  * HOW OLD IS THIS CREATURE, as the resist fold knows it (JOS-497 item 1, cutover ledger item 6). The LAST synchronous main-side read of the app's own fold, and the reason it needed an op of its own rather than a mirror or a view. IT IS NOT A MIRROR. `serveMirrors.ts` holds a module's WHOLE published state, refreshed on the engine's own cursor; the resist module publishes two integers (`{rows, mobs}`) and this fact is in neither of them. Nor could a mirror carry it: the answer is keyed by creature name, so mirroring it would mean holding an unbounded map of every mob anybody has ever conned. IT IS NOT A VIEW EITHER. A view is filtered, sorted and windowed, and this is a point lookup keyed by a name the asker already has - `knowledge.mob`'s shape, not `kills.recent`'s. So it is an op, and the ledger's own rule about names applies: the caller sends the name as the LOG spells it and this engine folds the key, because a pre-folded key would be a second opinion about a join key (`mobKey`, then the verified alias roster).
@@ -880,6 +932,26 @@ export interface PerfIngest {
    * Bytes read by the scan, up to the mark it landed on. Absent while the scan is still running.
    */
   scanBytes?: number
+  /**
+   * THE FOLD CHECKPOINT (plan 2026-12-05 P2): the byte of the log the read resumed from, the end of what the restored checkpoint covered. Absent for a read from byte 0. `scanMs` then includes the restore, and `scanBytes` counts from byte 0.
+   */
+  resumedAt?: number
+  /**
+   * How long restoring the fold checkpoint took. Absent when the read did not resume.
+   */
+  restoreMs?: number
+  /**
+   * Why the read was whole when a checkpoint was looked for and not used (none yet, the engine was updated, a setting changed, the log is not the one it was written for, ...). Absent when the read resumed or no checkpoint applies (no state folder).
+   */
+  fullRead?: string
+  /**
+   * How long the landing's checkpoint took to serialize on the ingest thread, before the world went live. Absent when none was written.
+   */
+  checkpointMs?: number
+  /**
+   * Dev builds only: the background full read's verdict on a resumed read (equal, or the first difference). Absent until it has one, and always in an installed build.
+   */
+  resumeCheck?: string
 }
 /**
  * ONE SOURCE'S SERVE PATH, cumulative for this generation — the counters `views::meter` keeps, exactly as ruling 19 names them. QUEUE TIME IS NEVER COUNTED AS COMPUTE: `foldToFrameUs*` is measured from the instant the fold produced what the frame reports to the instant the frame reached the connection's outbox, and a frame with no fold behind it (the fresh reset a just-opened subscription is owed) is COUNTED but not TIMED — which is why the two latency fields are optional and their absence means `no frame here had a fold behind it`, never `zero microseconds`.
@@ -1148,6 +1220,23 @@ export interface KnowledgeHit {
   page?: string
 }
 /**
+ * The scrolls offered, in the order named. Empty for a want, a question, a link with no offer word and a spell the app does not know: none of those is an error.
+ */
+export interface KnowledgeTradeResult {
+  scrolls: OfferedScroll[]
+}
+export interface OfferedScroll {
+  /**
+   * The spell's name as the app's list spells it, without `Spell:`.
+   */
+  spell: string
+  deal?: ScrollDeal
+  /**
+   * Platinum, when one price was plainly stated.
+   */
+  price?: number
+}
+/**
  * TAKEN, OR NOT TAKEN, AND WHAT THE WORLD WAS DOING. `accepted: false` IS NOT AN ERROR — it is the census's own semantics (boundary verdict 6) and it mirrors `combat/engine.ts sessionMark`, which returns false while the historical fold is still running. A mark cannot enter a replaying fold at all, which is what makes the JOS-208 replay-versus-live divergence class structurally impossible here rather than carefully avoided. THE CALLER MUST TREAT A REFUSAL AS `NEITHER HALF` (`pressNewSession`'s own law): a mark the engine never took is a boundary only half the app has, so the app records nothing either and leaves its loading state up. `status` is here rather than left to a follow-up `session.health` because the two would RACE — a fold that went live between the refusal and the question would explain the refusal with a state that no longer holds — and because a refusal that cannot say what it was refusing under is a bug report with a hole in it. WHETHER THE MARK MINTED A RECORD IS A DIFFERENT QUESTION and this ack deliberately does not answer it: an empty stay mints nothing, which is also what makes a double press harmless, and the honest answer to `did anything change` is the history itself.
  */
 export interface SessionMarkAck {
@@ -1168,6 +1257,18 @@ export interface RespawnConfirmAck {
    * True when the fold re-based that row's clock onto its sighting. False when there was nothing to re-base.
    */
   confirmed: boolean
+}
+/**
+ * One row per remembered (zone, mob) of the keys asked about, unordered; a key the fold never saw die has none. `respawnHistory` is this shape's own word, so the op guard matrix can tell it from every other result, and it is required even when empty.
+ */
+export interface RespawnHistoryResult {
+  respawnHistory: RespawnHistoryRow[]
+}
+/**
+ * One row exactly as the respawn module publishes it in its snapshot's `rows` (`src/shared/respawn.ts RespawnRow`). The protocol states nothing about its shape, for `ModuleState`'s reason: the field set belongs to the module that publishes it.
+ */
+export interface RespawnHistoryRow {
+  [k: string]: unknown
 }
 /**
  * What the fold can state about each creature asked about. A CREATURE WITH NO LEVEL SIMPLY HAS NO ROW, which is why nothing here is nullable: `resist/world.ts levelOf` answers `null` for a mob nobody has conned and the committed catalog has never heard of, and an entry carrying four absent fields would be that same absence spelled less clearly. The caller maps name to row and reads a miss as the null it already handles. ORDER IS NOT PROMISED and `mob` is echoed on every row for exactly that reason - the same bookkeeping-free rule `KnowledgeResult.name` states.
@@ -1548,6 +1649,10 @@ export interface ConCardMessage {
    */
   rare?: boolean
   /**
+   * The line ended ` (loot locked)`, the game's tail on a starred named mob's con (`*Deep scowls at you, ... (Lvl: 58) (loot locked)`). Absent rather than false when it did not, as `rare` is.
+   */
+  lootLocked?: boolean
+  /**
    * The faction rung the line printed (`scowls`, `threatening`, `amiably`, `ally`, ...), the parser's 1:1 key for the phrase, never inferred. Absent when the event carried none. The card shows it so a player chatting in another window still sees their standing (upstream issue #75).
    */
   faction?: string
@@ -1659,4 +1764,4 @@ export interface ModuleChangedMessage {
  * build error, not a runtime state to recover from, because both sides generate from this one
  * artifact.
  */
-export const PROTOCOL_VERSION = 1
+export const PROTOCOL_VERSION = 2

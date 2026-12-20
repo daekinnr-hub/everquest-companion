@@ -82,6 +82,29 @@ test('importMobs never reverts: a page we hold at a newer revision keeps none of
   assert.deepEqual(r.skipped, [{ title: 'A Brown Bear', why: 'older', pack: 7, ours: 9 }])
 })
 
+test('a page we hold at a newer revision keeps the pack fields its newer text still states, and only those', () => {
+  // 2026-12-14: a delta re-read Gorenaire for a faction edit; the page still said Cleric, Raid Encounters
+  // and Dreadlands, and the import used to drop all three until the next pack.
+  const dragon: MobEntry = { page: 'Gorenaire', name: 'Gorenaire', zones: ['Skyfire Mountains'] }
+  const p = pack([
+    { wikiTitle: 'Gorenaire', revisionId: 7, class: 'Cleric', zone: 'Skyfire Mountains', raidInstance: true, categoryZones: ['Dreadlands'], instanceSources: [{ wikiTitle: 'Gorenaire', revisionId: 7, reason: 'Raid Encounters category' }] }
+  ])
+  const newer = held({ Gorenaire: { rev: 9 } })
+  const page = '{{Namedmobpage\n| name              = Gorenaire\n| class             = [[Cleric]]\n| zone              = [[Skyfire Mountains]]\n}}\n[[Category: Raid Encounters]]\n[[Category:Dreadlands]]\n'
+  const r = importMobs([dragon], p, newer, { ...opts, heldText: (t) => (t === 'Gorenaire' ? page : undefined) })
+  assert.deepEqual(r.mobs[0], { ...dragon, class: 'Cleric', raidZones: ['Skyfire Mountains'], categoryZones: ['Dreadlands'] })
+  assert.deepEqual(r.skipped, [{ title: 'Gorenaire', why: 'older', pack: 7, ours: 9 }], 'still reported as newer than the pack')
+  assert.deepEqual(r.restated, ['Gorenaire'])
+  // the newer revision changed the class and left the raid and Dreadlands categories: its own class, nothing it no longer states
+  const edited = '{{Namedmobpage\n| class = [[Shaman]]\n| zone = [[Skyfire Mountains]]\n}}\n[[Category:Skyfire Mountains]]\n'
+  assert.deepEqual(importMobs([dragon], p, newer, { ...opts, heldText: () => edited }).mobs[0], { ...dragon, class: 'Shaman' })
+  // a raid row whose zone the record no longer names is not kept, even in the raid category
+  const moved: MobEntry = { ...dragon, zones: ['Dreadlands'] }
+  assert.equal(importMobs([moved], p, newer, { ...opts, heldText: () => page }).mobs[0].raidZones, undefined)
+  // no cached text: as before, nothing
+  assert.deepEqual(importMobs([dragon], p, newer, opts).mobs[0], dragon)
+})
+
 test('importMobs is idempotent: a second run over its own output changes nothing', () => {
   const p = pack([{ wikiTitle: 'A Brown Bear', revisionId: 7, class: 'Warrior', categoryZones: ['Rathe Mountains'] }])
   const once = importMobs([bear], p, held({}), opts).mobs

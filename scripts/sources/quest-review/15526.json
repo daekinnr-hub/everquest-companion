@@ -167,11 +167,8 @@
     ]
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "ruled": [
-    "steps: the steps both sides have stand in a different order"
-  ],
-  "rulesHash": "4322748367eb",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "40263f826ccc",
   "signals": [
     "unaccountedItems"
   ],

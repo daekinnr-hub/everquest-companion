@@ -33,7 +33,7 @@ import type { CareOf } from '@shared/factionKills'
 import { questCountKey } from '@shared/quests/questEvidence'
 import type { QuestTabData } from './questData'
 import { zoneBandFor, type QuestLinks } from './questPlaces'
-import { NameLink, bandText } from './questUi'
+import { bandText, NameLink, ZoneNameLink } from './questUi'
 import { GameCommand } from '../../lib/GameCommand'
 import { Tooltip } from '../../lib/Tooltip'
 
@@ -293,7 +293,7 @@ export function QuestZonesCard({ quest, detail, links }: { quest: QuestEntry; de
       ) : (
         zones.map((z) => (
           <Typography key={z} variant="body2" sx={{ fontSize: 13 }}>
-            <NameLink text={z} onOpen={() => links.onOpenZone(z)} />{' '}
+            <ZoneNameLink zone={z} onOpen={() => links.onOpenZone(z)} />{' '}
             <Box component="span" sx={dim}>
               {bandText(zoneBandFor(z))}
             </Box>

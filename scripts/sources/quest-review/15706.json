@@ -269,8 +269,8 @@
     "wikiFix": "Add a Checklist with one line per turn-in, naming the zone for Jali and Khonza."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "a2365363a431",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "e8b2ddeedfaa",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

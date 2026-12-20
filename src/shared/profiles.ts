@@ -44,10 +44,6 @@ export const PROFILES: GameProfile[] = [
 
 export const DEFAULT_PROFILE = 'eqlegends'
 
-export function getProfile(id: string): GameProfile | undefined {
-  return PROFILES.find((p) => p.id === id)
-}
-
 // ===========================================================================================
 // ============================== SHARE PROFILES (settings sharing) ==========================
 // ===========================================================================================

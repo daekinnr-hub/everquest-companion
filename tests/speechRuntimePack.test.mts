@@ -13,7 +13,7 @@
 //   4. THE ENGINE'S ANSWER while only the pack is missing — 'engine-not-installed', and main is
 //      asked to fetch it.
 //   5. THE PINS — the pack and the model on the fork's releases, versions that match package.json,
-//      and the voice tags kept out of the creator's `v*` release workflow.
+//      and the voice tags kept out of every workflow's tag trigger (community-* only).
 //
 // Stand-ins are kilobytes throughout, for the reason the model download's `assets` seam exists:
 // no test can produce bytes that hash to the real pinned digests.
@@ -27,6 +27,7 @@ import { join } from 'node:path'
 import { createSpeechEngine } from '../src/main/speech/engine'
 import {
   KOKORO_ASSETS,
+  KOKORO_RELEASE_TAG,
   VC_RUNTIME_FILES,
   VOICE_RUNTIME_ENTRIES,
   VOICE_RUNTIME_PACK,
@@ -395,11 +396,25 @@ test('the installer leaves the engine out, and nothing unpacks it from the asar'
   assert.ok(!/^\s*- node_modules\/onnxruntime-node/m.test(yml), 'no asarUnpack line for onnxruntime-node')
 })
 
-test('the voice tags never start the creator release job (they begin with a v)', () => {
-  // build.yml runs its publish job on `v*` tags; `voice-model-v1.0` and the runtime tag match it.
-  const yml = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8')
-  assert.ok(yml.includes("tags: ['v*', '!voice-*']"))
-  assert.ok(VOICE_RUNTIME_TAG.startsWith('voice-'))
+test('the voice tags never start a release workflow (tag triggers are community-* only)', () => {
+  // The voice packs live on the fork's `voice-*` releases (VOICE_PACK.md). A workflow that ran on
+  // their tags would build and publish an app release under a voice tag. community-release.yml
+  // starts only on `community-*` tags, and no workflow in the folder may trigger on any other tag.
+  const dir = join(ROOT, '.github', 'workflows')
+  const files = readdirSync(dir).filter((name) => /\.ya?ml$/.test(name))
+  assert.ok(files.includes('community-release.yml'))
+  for (const name of files) {
+    const yml = readFileSync(join(dir, name), 'utf8').replace(/\r\n/g, '\n')
+    for (const line of yml.split('\n').filter((l) => /^\s*tags(-ignore)?:/.test(l))) {
+      assert.equal(line.trim(), "tags: ['community-*']", `${name}: a tag trigger other than community-*: ${line.trim()}`)
+    }
+  }
+  const release = readFileSync(join(dir, 'community-release.yml'), 'utf8').replace(/\r\n/g, '\n')
+  assert.match(release, /^on:\n {2}push:\n {4}tags: \['community-\*'\]\n\n/m, 'community-release runs on community-* tag pushes alone')
+  for (const tag of [KOKORO_RELEASE_TAG, VOICE_RUNTIME_TAG]) {
+    assert.ok(tag.startsWith('voice-'), tag)
+    assert.ok(!tag.startsWith('community-'), tag)
+  }
 })
 
 test('the VC++ step runs after the unpack and before done, and cannot fail the install', async () => {

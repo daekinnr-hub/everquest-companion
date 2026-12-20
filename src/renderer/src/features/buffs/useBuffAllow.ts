@@ -106,6 +106,8 @@ export interface BuffAllowState {
   prefs: BuffAllowPrefs
   /** Flip the mode. Every explicit verdict survives it (shared/buffAllow.ts, fact 3). */
   setOptIn: (optIn: boolean) => void
+  setShowMissing: (showMissing: boolean) => void
+  setSelfOnly: (selfOnly: boolean) => void
   /** Check or uncheck one spell line. Always writes an EXPLICIT verdict, in either mode. */
   setLine: (key: string, checked: boolean) => void
 }
@@ -135,10 +137,12 @@ export function useBuffAllow(bridge: BuffAllowBridge | undefined): BuffAllowStat
     [bridge]
   )
   const setOptIn = useCallback((optIn: boolean) => { patch({ optIn }) }, [patch])
+  const setShowMissing = useCallback((showMissing: boolean) => { patch({ showMissing }) }, [patch])
+  const setSelfOnly = useCallback((selfOnly: boolean) => { patch({ selfOnly }) }, [patch])
   const setLine = useCallback(
     (key: string, checked: boolean) => { patch(buffAllowCheck(key, checked)) },
     [patch]
   )
 
-  return { prefs, setOptIn, setLine }
+  return { prefs, setOptIn, setShowMissing, setSelfOnly, setLine }
 }

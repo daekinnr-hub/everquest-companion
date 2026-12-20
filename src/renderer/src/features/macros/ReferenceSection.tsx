@@ -3,7 +3,9 @@
 // copy it. The same lists sit under each macro's command lines (Finders.tsx) to put straight in.
 
 import { type JSX, useMemo, useState } from 'react'
-import { Box, Chip, List, ListItem, Paper, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Box, List, ListItem, Paper, Stack, Tab, Typography } from '@mui/material'
+import { FilterChip } from '../../components/FilterChip'
+import { SectionTabs } from '../../components/SectionTabs'
 import { type AaActivation, activationWho, aaActivations, findActivations } from '@shared/macros/aaActivations'
 import { type CommandGroup, MACRO_COMMANDS, MACRO_RULES, type MacroCommand, SOURCE_TEXT, findCommands } from '@shared/macros/commands'
 import { SearchField } from '../../lib/SearchField'
@@ -92,17 +94,13 @@ function Aas(): JSX.Element {
       />
       <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }} data-testid="macro-ref-aa-who">
         {choices.map((c) => {
-          const on = c === who
           return (
-            <Chip
+            <FilterChip
               key={c}
-              size="small"
               label={c}
-              color={on ? 'primary' : 'default'}
-              variant={on ? 'filled' : 'outlined'}
-              aria-pressed={on}
-              onClick={() => {
-                setWho(on ? null : c)
+              on={c === who}
+              onChange={(on) => {
+                setWho(on ? c : null)
               }}
             />
           )
@@ -130,17 +128,17 @@ export function ReferenceSection(): JSX.Element {
   return (
     <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto', overscrollBehavior: 'contain' }} data-testid="macro-reference">
       <Paper variant="outlined" sx={{ p: 1.5, maxWidth: 900 }}>
-        <Tabs
+        <SectionTabs
           value={part}
           onChange={(_e, next: Part) => {
             setPart(next)
           }}
-          sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5 } }}
+          sx={{ mb: 1 }}
         >
           <Tab value="commands" label="Commands" data-testid="macro-ref-tab-commands" />
           <Tab value="aas" label="AA activation IDs" data-testid="macro-ref-tab-aas" />
           <Tab value="rules" label="Macro rules" data-testid="macro-ref-tab-rules" />
-        </Tabs>
+        </SectionTabs>
         {part === 'commands' && <Commands />}
         {part === 'aas' && <Aas />}
         {part === 'rules' && <Rules />}

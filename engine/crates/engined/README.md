@@ -771,7 +771,7 @@ engine answers all of it before it has read a byte of anybody's log.
 ```js
 // scratch/drive486.mjs — node scratch/drive486.mjs <repo root>
 // (spawn and frame printing are drive.mjs's, verbatim; there is no log to stage)
-send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
 send({ id: 1, op: 'knowledge.item', params: { name: 'Cloak of Flames' } })   // a hit
 send({ id: 2, op: 'knowledge.mob',  params: { name: 'a sand giant' } })      // four sources, joined
 send({ id: 3, op: 'knowledge.item', params: { name: 'Shard of Nothing' } })  // a MISS
@@ -788,8 +788,8 @@ corpus's real records and the mob one runs to 6 KB of drop table:
 ```console
 $ cargo build --release -p engined
 $ node scratch/drive486.mjs .
-EQC-ENGINE PORT=62213 PROTOCOL=1
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+EQC-ENGINE PORT=62213 PROTOCOL=2
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 
 <- {"id":1,"kind":"reply","ok":true,"result":{"domain":"item","found":true,"name":"Cloak of Flames",
     "record":{"cached":true,"dropsFrom":[{"mob":"Lord Nagafen","zone":"Nagafen's Lair"}],
@@ -881,7 +881,7 @@ function talk(port) {
   let appended = false
   const send = (o) => { console.log('-> ' + JSON.stringify(o)); s.write(JSON.stringify(o) + '\n') }
   s.on('connect', () => {
-    send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+    send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
     // ALL FIVE, BEFORE THE ATTACH — which is what engineClientHost does on connect.
     send({ id: 1, op: 'alerts.define', params: { defs: [DEF] } })
     send({ id: 2, op: 'buffTrust.define', params: { trust: { externals: ['Dranix'] } } })
@@ -923,15 +923,15 @@ is what came off the socket.
 $ cargo build --release -p engined
 $ node scratch/drive482.mjs C:/Users/jmoye/everquest-companion 20
 # staged C:\Users\…\Temp\engined-482-E3FlHx\eqlog_Primitive_freeport.txt (9185395 bytes)
-EQC-ENGINE PORT=64051 PROTOCOL=1
--> {"op":"hello","token":"0f7d…7089","protocolVersion":1}
+EQC-ENGINE PORT=64051 PROTOCOL=2
+-> {"op":"hello","token":"0f7d…7089","protocolVersion":2}
 -> {"id":1,"op":"alerts.define","params":{"defs":[{"id":"a1","name":"Cloak of Flames","enabled":true,"sound":{"packId":"classic","soundId":"bell"},"trigger":{"type":"event","kind":"loot","where":{"item":"Cloak of Flames"}},"volume":0.8,"audio":"sound","note":"authored by hand for the JOS-482 transcript"}]}}
 -> {"id":2,"op":"buffTrust.define","params":{"trust":{"externals":["Dranix"]}}}
 -> {"id":3,"op":"respawn.define","params":{"prefs":{"watches":[{"key":"a fire giant warlord","display":"a fire giant warlord","customSec":1080}]}}}
 -> {"id":4,"op":"combo.define","params":{"corrections":[{"startTs":1787180400000,"endTs":null,"classes":["ENC","ROG"],"setAt":1787181000000}]}}
 -> {"id":5,"op":"roster.define","params":{"edits":[{"key":"rowel","name":"Rowel","action":"add","setAt":1787181000000}]}}
 -> {"id":6,"op":"session.attach","params":{"logPath":"C:\\Users\\…\\eqlog_Primitive_freeport.txt"}}
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"id":1,"kind":"reply","ok":true,"result":{"applied":true,"count":1}}
 <- {"id":2,"kind":"reply","ok":true,"result":{"applied":true}}
 <- {"id":3,"kind":"reply","ok":true,"result":{"applied":true}}
@@ -1003,7 +1003,7 @@ function talk(port) {
   let appended = false
   const send = (o) => { console.log('-> ' + JSON.stringify(o)); s.write(JSON.stringify(o) + '\n') }
   s.on('connect', () => {
-    send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+    send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
     send({ id: 7, op: 'view.subscribe', params: { source: 'loot.ledger', sort: [['at', 'desc']], window: { offset: 0, limit: 3 } } })
     send({ id: 8, op: 'view.subscribe', params: { source: 'combat.live' } })   // not served here
     send({ id: 3, op: 'session.attach', params: { logPath: log } })
@@ -1037,12 +1037,12 @@ function talk(port) {
 $ cargo build --release -p engined
 $ node scratch/drive480.mjs C:/Users/jmoye/everquest-companion 20
 # staged C:\Users\…\Temp\engined-480-fJUtbz\eqlog_Primitive_freeport.txt (9185598 bytes)
-EQC-ENGINE PORT=50834 PROTOCOL=1
--> {"op":"hello","token":"0f7d…7089","protocolVersion":1}
+EQC-ENGINE PORT=50834 PROTOCOL=2
+-> {"op":"hello","token":"0f7d…7089","protocolVersion":2}
 -> {"id":7,"op":"view.subscribe","params":{"source":"loot.ledger","sort":[["at","desc"]],"window":{"offset":0,"limit":3}}}
 -> {"id":8,"op":"view.subscribe","params":{"source":"combat.live"}}
 -> {"id":3,"op":"session.attach","params":{"logPath":"C:\\Users\\…\\eqlog_Primitive_freeport.txt"}}
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"id":7,"kind":"reply","ok":true,"result":{"subscribed":true,"subscription":7}}
 <- {"epoch":1,"id":7,"kind":"reset","rows":[],"total":0}
 <- {"error":{"code":"notFound","message":"this engine serves no view source named \"combat.live\"; it serves loot.ledger"},"id":8,"kind":"error","ok":false}
@@ -1137,7 +1137,7 @@ function talk(port) {
   let landed = false
   const send = (o) => { console.log('-> ' + JSON.stringify(o)); s.write(JSON.stringify(o) + '\n') }
   s.on('connect', () => {
-    send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+    send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
     send({ id: 1, op: 'combat.snapshot', params: {} })                       // nothing attached
     send({ id: 7, op: 'view.subscribe', params: { source: 'combat.live' } }) // before the attach
     send({ id: 2, op: 'session.attach', params: { logPath: log } })
@@ -1184,12 +1184,12 @@ function talk(port) {
 $ cargo build --release -p engined
 $ node scratch/drive485.mjs C:/Users/jmoye/everquest-companion 20
 # staged C:\Users\…\Temp\engined-485-w75M8Y\eqlog_Primitive_freeport.txt (9185639 bytes)
-EQC-ENGINE PORT=64808 PROTOCOL=1
--> {"op":"hello","token":"0f7d…7089","protocolVersion":1}
+EQC-ENGINE PORT=64808 PROTOCOL=2
+-> {"op":"hello","token":"0f7d…7089","protocolVersion":2}
 -> {"id":1,"op":"combat.snapshot","params":{}}
 -> {"id":7,"op":"view.subscribe","params":{"source":"combat.live"}}
 -> {"id":2,"op":"session.attach","params":{"logPath":"C:\\Users\\…\\eqlog_Primitive_freeport.txt"}}
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"error":{"code":"unavailable","message":"no log is attached, so there is no fold to ask"},"id":1,"kind":"error","ok":false}
 <- {"id":7,"kind":"reply","ok":true,"result":{"subscribed":true,"subscription":7}}
 <- {"epoch":1,"id":7,"kind":"reset","rows":[],"total":0}
@@ -1287,7 +1287,7 @@ stderr, so stdout stays clean):
 $ TOKEN=0f7d2c9a4b1e6538aa03d7c5e9124f86b0d3a7c1e2f4085967ab3cd12e4f7089
 $ cd engine
 $ { printf '%s\n' "$TOKEN"; sleep 20; } | cargo run -q -p engined
-EQC-ENGINE PORT=60869 PROTOCOL=1
+EQC-ENGINE PORT=60869 PROTOCOL=2
 ```
 
 The `sleep` is the whole trick: it holds stdin open. Pipe the token in on its own and the engine
@@ -1301,13 +1301,13 @@ $ node -e "$(cat <<'JS'
 const net=require('net');const s=net.connect({host:'127.0.0.1',port:60869});
 s.on('data',d=>process.stdout.write('<- '+d));
 s.on('connect',()=>{
-  s.write(JSON.stringify({op:'hello',token:process.env.TOKEN,protocolVersion:1})+'\n');
+  s.write(JSON.stringify({op:'hello',token:process.env.TOKEN,protocolVersion: 2})+'\n');
   s.write(JSON.stringify({id:1,op:'echo',params:{text:'hello from the app side'}})+'\n');
   setTimeout(()=>s.end(),400);
 });
 JS
 )"
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"id":1,"kind":"reply","ok":true,"result":{"text":"hello from the app side"}}
 ```
 
@@ -1358,7 +1358,7 @@ function talk(port) {
   let appended = false
   const send = (o) => { console.log('-> ' + JSON.stringify(o)); s.write(JSON.stringify(o) + '\n') }
   s.on('connect', () => {
-    send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+    send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
     send({ id: 5, op: 'session.progress', params: {} })
     send({ id: 7, op: 'view.subscribe', params: { source: 'loot.ledger' } })
     send({ id: 3, op: 'session.attach', params: { logPath: log } })
@@ -1389,12 +1389,12 @@ function talk(port) {
 $ cargo build --release -p engined
 $ node scratch/drive.mjs C:/Users/jmoye/everquest-companion 20
 # staged C:\Users\…\Temp\engined-manual-MWaZP7\eqlog_Primitive_freeport.txt (9185240 bytes)
-EQC-ENGINE PORT=61699 PROTOCOL=1
--> {"op":"hello","token":"0f7d…7089","protocolVersion":1}
+EQC-ENGINE PORT=61699 PROTOCOL=2
+-> {"op":"hello","token":"0f7d…7089","protocolVersion":2}
 -> {"id":5,"op":"session.progress","params":{}}
 -> {"id":7,"op":"view.subscribe","params":{"source":"loot.ledger"}}
 -> {"id":3,"op":"session.attach","params":{"logPath":"C:\\Users\\…\\eqlog_Primitive_freeport.txt"}}
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"id":5,"kind":"reply","ok":true,"result":{"subscribed":true,"subscription":5}}
 <- {"id":7,"kind":"reply","ok":true,"result":{"subscribed":true,"subscription":7}}
 <- {"epoch":1,"id":7,"kind":"reset","rows":[],"total":0}
@@ -1453,7 +1453,7 @@ function talk(port) {
   let landed = false
   const send = (o) => { console.log('-> ' + JSON.stringify(o)); s.write(JSON.stringify(o) + '\n') }
   s.on('connect', () => {
-    send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+    send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
     send({ id: 1, op: 'session.health', params: {} })     // no attach: no coordinate at all
     send({ id: 2, op: 'module.snapshot', params: { module: 'leveling' } })   // no fold to ask
     send({ id: 3, op: 'session.attach', params: { logPath: log } })
@@ -1489,12 +1489,12 @@ other byte is what came off the socket.
 $ cargo build --release -p engined
 $ node scratch/drive478.mjs C:/Users/jmoye/everquest-companion 20
 # staged C:\t478\engined-478-6ikaTi\eqlog_Primitive_freeport.txt (9185240 bytes)
-EQC-ENGINE PORT=64299 PROTOCOL=1
--> {"op":"hello","token":"0f7d…7089","protocolVersion":1}
+EQC-ENGINE PORT=64299 PROTOCOL=2
+-> {"op":"hello","token":"0f7d…7089","protocolVersion":2}
 -> {"id":1,"op":"session.health","params":{}}
 -> {"id":2,"op":"module.snapshot","params":{"module":"leveling"}}
 -> {"id":3,"op":"session.attach","params":{"logPath":"C:\\t478\\engined-478-6ikaTi\\eqlog_Primitive_freeport.txt"}}
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"id":1,"kind":"reply","ok":true,"result":{"epoch":1,"status":"idle","uptimeMs":1}}
 <- {"error":{"code":"unavailable","message":"no log is attached, so there is no fold to ask"},"id":2,"kind":"error","ok":false}
 <- {"epoch":2,"kind":"epoch","reason":"attach"}
@@ -1587,7 +1587,7 @@ function talk(port) {
   let live = false
   const send = (o) => { console.log('-> ' + JSON.stringify(o)); s.write(JSON.stringify(o) + '\n') }
   s.on('connect', () => {
-    send({ op: 'hello', token: TOKEN, protocolVersion: 1 })
+    send({ op: 'hello', token: TOKEN, protocolVersion: 2 })
     send({ id: 3, op: 'session.attach', params: { logPath: log } })
     send({ id: 4, op: 'sessionMarks.add', params: { at: Date.now() } })   // mid-fold, deliberately
     send({ id: 7, op: 'view.subscribe', params: { source: 'timers.rows', filter: { surface: 'debuffs' } } })
@@ -1622,12 +1622,12 @@ function talk(port) {
 $ cargo build --release -p engined
 $ node scratch/drive487.mjs C:/Users/jmoye/everquest-companion 20
 # staged C:\Users\…\Temp\engined-487-2VZKHE\eqlog_Primitive_freeport.txt (9185424 bytes)
-EQC-ENGINE PORT=61565 PROTOCOL=1
--> {"op":"hello","token":"0f7d…7089","protocolVersion":1}
+EQC-ENGINE PORT=61565 PROTOCOL=2
+-> {"op":"hello","token":"0f7d…7089","protocolVersion":2}
 -> {"id":3,"op":"session.attach","params":{"logPath":"C:\\Users\\…\\eqlog_Primitive_freeport.txt"}}
 -> {"id":4,"op":"sessionMarks.add","params":{"at":1787692441556}}
 -> {"id":7,"op":"view.subscribe","params":{"source":"timers.rows","filter":{"surface":"debuffs"}}}
-<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":1}
+<- {"engineVersion":"0.1.0","kind":"hello","ok":true,"protocolVersion":2}
 <- {"epoch":2,"kind":"epoch","reason":"attach"}
 <- {"id":3,"kind":"reply","ok":true,"result":{"accepted":true,"epoch":2}}
 <- {"id":4,"kind":"reply","ok":true,"result":{"accepted":false,"status":"attaching"}}

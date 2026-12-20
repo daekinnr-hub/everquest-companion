@@ -227,7 +227,7 @@ test('with no inventory dump nothing is held as far as the app knows: Have is un
   assert.equal(haveFromText(null, false), '')
   assert.equal(haveFromText(null, true), 'Have is the depot count your log last stated, for the materials it names.')
   assert.equal(haveFromText('Nov 20', false), 'Have is from your inventory dump of Nov 20.')
-  assert.equal(haveFromText('Nov 20', true), 'Have is from your inventory dump of Nov 20. Where your log states a newer depot count for a material, that count is used.')
+  assert.equal(haveFromText('Nov 20', true), 'Have is from your inventory dump of Nov 20. Where your log states a newer depot count for a material, it replaces the dump\'s depot count and bags and bank stay the dump\'s.')
 
   // The log's depot line stands in for a material it names, as on the recipe panel.
   const logged = ownerShopping({ held: null, snap: ownerSnap({ depot: [depot('Ruby', 50, SEP_12), depot('Enchanted Gold Bar', 9, SEP_12)] }) })

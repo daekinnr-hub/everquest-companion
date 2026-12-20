@@ -8,15 +8,17 @@
 import { useCallback, useDeferredValue, useEffect, useMemo } from 'react'
 import type { ClassAbbr } from '@shared/classCombo'
 import type { ZoneShort } from '@shared/maps'
+import type { PlannerTarget } from '@shared/factionPlanner'
+import type { TradeskillItemDoor } from '@shared/tradeskillItemDoor'
+import type { MapFocus } from '../maps/mapFocus'
 import type { NavBack } from '../../appRouting'
 import { kept, type Kept } from '../../lib/kept'
 import { useGearIndex } from '../gear/gearData'
 // THE LOUD WISHLIST JOIN: a faction whose quests reward something you have DECIDED you want is
 // the most valuable row on the table, and it says so before anyone expands anything.
 import { useWishlist } from '../wishlist/useWishlist'
-// Value imports used only under `typeof` — the controller returns exactly the prop bundles these
-// components take, so their signatures are the one source of the shapes.
-import { FilterBar, WorkFilterControls } from './FactionControls'
+// The controller returns exactly the prop bundles these components take, so their types are the one source of the shapes.
+import type { FilterBarProps, WorkFilterProps } from './FactionControls'
 import type { WorkLinks } from './FactionRow'
 import {
   DEFAULT_SORT,
@@ -78,7 +80,7 @@ function useRowFilterState(): {
   query: string
   rowFilters: RowFilters
   onQuery: (q: string) => void
-  toggles: Parameters<typeof FilterBar>[0]['toggles']
+  toggles: FilterBarProps['toggles']
   reveal: (name: string) => void
   recentMinutes: number
 } {
@@ -139,7 +141,7 @@ function useTableRows(
   f: { rows: RowFilters; sort: RowSort; work: WorkFilters; marks: ReadonlySet<string> },
   joins: DeriveJoins,
   killCounts: ReadonlyMap<number, number> | null
-): { rows: FactionRowVm[]; derivedById: ReadonlyMap<number, RowDerived> } {
+): { rows: FactionRowVm[]; derivedById: ReadonlyMap<number, RowDerived>; base: ReadonlyMap<number, RowDerived> } {
   const { rows: rowFilters, sort, work: workFilters, marks } = f
   const base = useMemo(() => deriveRows(all, workFilters, joins), [all, workFilters, joins])
   const visible = useMemo(
@@ -162,7 +164,7 @@ function useTableRows(
       return (w?.raise.length ?? 0) > 0 || (w?.nearby.length ?? 0) > 0 || (killsCount?.get(r.id) ?? 0) > 0
     })
   }, [visible, workFilters, derivedById, killCounts])
-  return { rows, derivedById }
+  return { rows, derivedById, base }
 }
 
 /** The bar's tallies of the WHOLE dump — they move with the dump, never with a keystroke. */
@@ -198,6 +200,9 @@ export interface FactionsViewProps {
   onFocusConsumed?: () => void
   /** the app's one Back contract: FactionBack.tsx draws "Back to <tab>" while a link in is parked */
   nav?: NavBack
+  /** the Faction Planner's quest page doors (quests/questContexts.ts): an NPC's pin on the Zone map, a recipe */
+  onOpenMapAt?: (focus: MapFocus) => void
+  onOpenTradeskills?: (door: TradeskillItemDoor) => void
 }
 
 /**
@@ -219,11 +224,13 @@ export interface FactionsController {
   readAt: number | null
   raceUnlocks: ReturnType<typeof useFactionData>['raceUnlocks']
   reveal: (name: string) => void
-  work: Parameters<typeof WorkFilterControls>[0]
-  bar: Parameters<typeof FilterBar>[0]
+  work: WorkFilterProps
+  bar: FilterBarProps
   head: { sort: RowSort; onSort: (key: SortKey) => void }
   rows: FactionRowVm[]
   derivedById: ReadonlyMap<number, RowDerived>
+  /** every row's work after the work filters, not the search (the planner's pickers: the search narrows the list only) */
+  baseDerived: ReadonlyMap<number, RowDerived>
   links: WorkLinks
   /** the Kills way's state, one object for every row */
   kills: RaiseContext
@@ -231,6 +238,77 @@ export interface FactionsController {
   killCounts: ReadonlyMap<number, number> | null
   expanded: ReadonlySet<number>
   toggleRow: (id: number) => void
+  /** find a faction's row and open it (a Quick win's click): the race chip's reveal, then the row expanded */
+  openRow: (id: number, name: string) => void
+  /** the Faction Planner on screen (FactionPlannerPage.tsx), or null for the list; rides the history entry */
+  planner: PlannerTarget | null
+  openPlanner: (t: PlannerTarget) => void
+  closePlanner: () => void
+}
+
+/** The race picker's closed list is the rulebook's race list, in the game's order — the same
+ *  names the row chips wear, so a pick and a chip agree by plain equality. The dump used to be
+ *  the only source; it still adds a race the rulebook lacks. */
+function useRaceOptions(raceUnlocks: ReturnType<typeof useFactionData>['raceUnlocks']): string[] {
+  return useMemo(() => {
+    const names = rulesOf('race').map((r) => r.name)
+    for (const c of raceUnlocks ?? []) if (!names.includes(c.race)) names.push(c.race)
+    return names
+  }, [raceUnlocks])
+}
+
+/** THE FACTION PLANNER (Malkil's idea, owner 2026-12-07): a Ways line opens it over the list, which stays mounted;
+ *  it rides the history entry a link leaves, so Back from another tab finds it again. */
+function usePlanner(): { planner: PlannerTarget | null; onPlan: (t: PlannerTarget) => void; closePlanner: () => void } {
+  const [planner, setPlanner] = useHistoryState<PlannerTarget | null>('factions', 'planner', null)
+  const closePlanner = useCallback(() => setPlanner(null), [setPlanner])
+  return { planner, onPlan: setPlanner, closePlanner }
+}
+
+/** The open rows: a SET, not a single id: comparing two factions' work side by side is the ordinary reading
+ *  posture, and an accordion that closes one panel to open another forbids it. `openRow` finds a row (the race
+ *  chip's reveal) and opens it (a Quick win's click). */
+function useExpandedRows(reveal: (name: string) => void): {
+  expanded: ReadonlySet<number>
+  toggleRow: (id: number) => void
+  openRow: (id: number, name: string) => void
+  onCollapseAll: () => void
+} {
+  const [expanded, setExpanded] = useHistoryState<ReadonlySet<number>>('factions', 'expanded', () => new Set())
+  const toggleRow = useCallback((id: number) => {
+    setExpanded((cur) => toggledSet(cur, id))
+  }, [setExpanded])
+  const openRow = useCallback((id: number, name: string) => {
+    reveal(name)
+    setExpanded((cur) => (cur.has(id) ? cur : toggledSet(cur, id)))
+  }, [reveal, setExpanded])
+  const onCollapseAll = useCallback(() => {
+    setExpanded(new Set())
+  }, [setExpanded])
+  return { expanded, toggleRow, openRow, onCollapseAll }
+}
+
+/** "Show" on a "N ways hidden by filters" line: every filter that sets a way to raise aside, off (the quest filters,
+ *  No loss I care about, Around my level). The rows' own filters (hide untouched, maxed, the search) stay. */
+function useShowWays(set: {
+  setClassSel: (v: ClassAbbr[]) => void
+  setSlot: (v: SlotFilter) => void
+  setCoinOnly: (v: boolean) => void
+  setRepeatableOnly: (v: boolean) => void
+  setFavoritesOnly: (v: boolean) => void
+  setCleanOnly: (v: boolean) => void
+  onAround: (on: boolean) => void
+}): () => void {
+  const { setClassSel, setSlot, setCoinOnly, setRepeatableOnly, setFavoritesOnly, setCleanOnly, onAround } = set
+  return useCallback(() => {
+    setClassSel([])
+    setSlot('ANY')
+    setCoinOnly(false)
+    setRepeatableOnly(false)
+    setFavoritesOnly(false)
+    setCleanOnly(false)
+    onAround(false)
+  }, [setClassSel, setSlot, setCoinOnly, setRepeatableOnly, setFavoritesOnly, setCleanOnly, onAround])
 }
 
 export function useFactionsController(props: FactionsViewProps): FactionsController {
@@ -249,15 +327,8 @@ export function useFactionsController(props: FactionsViewProps): FactionsControl
   const care = useMemo(() => careReader(all ?? [], dontCare.keys), [all, dontCare.keys])
   // Remembered across tab switches and restarts (the shared table-sort store).
   const [sort, setSort] = useSortPref<RowSort>(TABLE_SORT_KEYS.factions, sanitizeFactionSort)
-  // A SET, not a single id: comparing two factions' work side by side is the ordinary reading
-  // posture, and an accordion that closes one panel to open another forbids it.
-  const [expanded, setExpanded] = useHistoryState<ReadonlySet<number>>('factions', 'expanded', () => new Set())
-  const toggleRow = useCallback((id: number) => {
-    setExpanded((cur) => toggledSet(cur, id))
-  }, [setExpanded])
-  const onCollapseAll = useCallback(() => {
-    setExpanded(new Set())
-  }, [setExpanded])
+  const { expanded, toggleRow, openRow, onCollapseAll } = useExpandedRows(reveal)
+  const planner = usePlanner()
   // The favorite stars (the Quests tab's stored list): the quest data's page ids are loaded only once a
   // row is opened or Favorites only is on, never for a look at the standings.
   const favorites = useQuestFavorites(useQuestIdDataWhen(favoritesOnly || expanded.size > 0))
@@ -273,6 +344,8 @@ export function useFactionsController(props: FactionsViewProps): FactionsControl
     () => new Set(wishlist.list.entries.map((e) => e.itemKey)),
     [wishlist.list.entries]
   )
+  const kills = useFactionKills(all, care, cleanOnly)
+  const onShowWays = useShowWays({ setClassSel, setSlot, setCoinOnly, setRepeatableOnly, setFavoritesOnly, setCleanOnly, onAround: kills.ctx.onAround })
   const links: WorkLinks = useMemo(
     () => ({
       onOpenLoot,
@@ -285,9 +358,11 @@ export function useFactionsController(props: FactionsViewProps): FactionsControl
       dontCareBlocked: dontCare.blocked,
       care,
       raisable: raisedFactionKeys(),
-      favorites
+      favorites,
+      onPlan: planner.onPlan,
+      onShowWays
     }),
-    [onOpenLoot, onOpenMob, onOpenZone, held, wishKeys, dontCare.keys, dontCare.toggle, dontCare.blocked, care, favorites]
+    [onOpenLoot, onOpenMob, onOpenZone, held, wishKeys, dontCare.keys, dontCare.toggle, dontCare.blocked, care, favorites, planner.onPlan, onShowWays]
   )
   const joins = useMemo<DeriveJoins>(
     () => ({ maps: kept(GEAR_MAPS, [gearIndex.rows], () => gearMaps(gearIndex.rows)), wishKeys }),
@@ -303,16 +378,8 @@ export function useFactionsController(props: FactionsViewProps): FactionsControl
     [classSel, slot, coinOnly, repeatableOnly, cleanOnly, care, favoriteSet]
   )
   const tableFilters = useMemo(() => ({ rows: rowFilters, sort, work: workFilters, marks: dontCare.keys }), [rowFilters, sort, workFilters, dontCare.keys])
-  const kills = useFactionKills(all, care, cleanOnly)
-  const { rows, derivedById } = useTableRows(all, tableFilters, joins, kills.counts)
-  // The race picker's closed list is the rulebook's race list, in the game's order — the same
-  // names the row chips wear, so a pick and a chip agree by plain equality. The dump used to be
-  // the only source; it still adds a race the rulebook lacks.
-  const raceOptions = useMemo(() => {
-    const names = rulesOf('race').map((r) => r.name)
-    for (const c of raceUnlocks ?? []) if (!names.includes(c.race)) names.push(c.race)
-    return names
-  }, [raceUnlocks])
+  const { rows, derivedById, base: baseDerived } = useTableRows(all, tableFilters, joins, kills.counts)
+  const raceOptions = useRaceOptions(raceUnlocks)
   const tallies = useTallies(all)
   const total = all?.length ?? 0
   const counts = useMemo(() => ({ ...tallies, shown: rows.length, total }), [tallies, rows.length, total])
@@ -349,9 +416,10 @@ export function useFactionsController(props: FactionsViewProps): FactionsControl
     head: { sort, onSort },
     rows,
     derivedById,
+    baseDerived,
     links,
     kills: kills.ctx, killCounts: kills.counts,
     expanded,
-    toggleRow
+    toggleRow, openRow, planner: planner.planner, openPlanner: planner.onPlan, closePlanner: planner.closePlanner
   }
 }

@@ -291,7 +291,12 @@ impl ProgressionModule {
         // Offer it to the kill line that follows. An unclaimed older line is simply replaced: two
         // experience lines with no kill between them means the first one's kill never printed, and
         // a stale line handed to a later kill is a fabricated attribution.
-        self.pending_exp = Some(PendingExp { ts, pct, party, bonus });
+        self.pending_exp = Some(PendingExp {
+            ts,
+            pct,
+            party,
+            bonus,
+        });
         self.trim();
         self.columns_moved();
     }
@@ -309,7 +314,8 @@ impl ProgressionModule {
     fn on_consider(&mut self, ev: &Event) {
         let level = ev.int("level").unwrap_or(0);
         if level > 0 {
-            self.cons.insert(id_key(ev.str("mob").unwrap_or_default()), (ev.ts(), level));
+            self.cons
+                .insert(id_key(ev.str("mob").unwrap_or_default()), (ev.ts(), level));
         }
     }
 
@@ -346,10 +352,19 @@ impl ProgressionModule {
         self.s.kill_credit.push(credit);
         let at = self.name_index(name);
         self.s.kill_name.push(at);
-        self.s.kill_exp_pct.push(exp.and_then(|e| e.pct).unwrap_or(-1.0));
-        self.s.kill_exp_flag.push(exp.map_or(-1, |e| exp_flag(e.pct, e.party, e.bonus)));
-        let con = self.cons.get(&id_key(name)).filter(|(at, _)| ts >= *at && ts - at <= CON_KILL_JOIN_MS);
-        self.s.kill_con_level.push(con.map_or(-1, |&(_, level)| level));
+        self.s
+            .kill_exp_pct
+            .push(exp.and_then(|e| e.pct).unwrap_or(-1.0));
+        self.s
+            .kill_exp_flag
+            .push(exp.map_or(-1, |e| exp_flag(e.pct, e.party, e.bonus)));
+        let con = self
+            .cons
+            .get(&id_key(name))
+            .filter(|(at, _)| ts >= *at && ts - at <= CON_KILL_JOIN_MS);
+        self.s
+            .kill_con_level
+            .push(con.map_or(-1, |&(_, level)| level));
         self.push_kill_row(ts, credit, name, exp);
         self.trim();
         self.columns_moved();
@@ -444,95 +459,6 @@ impl ProgressionModule {
         state
     }
 
-    fn trim(&mut self) {
-        // A trim moves `windowStart` and `dropped`; every caller announces, this keys the memo.
-        self.cols_rev = self.cols_rev.wrapping_add(1);
-        let n = cap_drop(EXP_CAP, self.s.exp_ts.len());
-        if n > 0 {
-            self.s.exp_ts.drain(0..n);
-            self.s.exp_pct.drain(0..n);
-            self.s.exp_flag.drain(0..n);
-            self.dropped_by.exp += n as i64;
-            self.s.dropped += n as i64;
-        }
-        let n = cap_drop(KILL_CAP, self.s.kill_ts.len());
-        if n > 0 {
-            self.s.kill_ts.drain(0..n);
-            self.s.kill_zone.drain(0..n);
-            self.s.kill_credit.drain(0..n);
-            self.s.kill_name.drain(0..n);
-            self.s.kill_exp_pct.drain(0..n);
-            self.s.kill_exp_flag.drain(0..n);
-            self.s.kill_con_level.drain(0..n);
-            self.dropped_by.kill += n as i64;
-            self.s.dropped += n as i64;
-        }
-        let n = cap_drop(WITNESS_CAP, self.s.witness_ts.len());
-        if n > 0 {
-            self.s.witness_ts.drain(0..n);
-            self.dropped_by.witness += n as i64;
-            self.s.dropped += n as i64;
-        }
-        let n = cap_drop(LOOT_CAP, self.s.loot_ts.len());
-        if n > 0 {
-            self.s.loot_ts.drain(0..n);
-            self.dropped_by.loot += n as i64;
-            self.s.dropped += n as i64;
-        }
-        let n = cap_drop(ZONE_CAP, self.s.zone_start.len());
-        if n > 0 {
-            self.s.zone_start.drain(0..n);
-            self.s.zone_end.drain(0..n);
-            self.s.zone_name.drain(0..n);
-            // `killZone` is an index into `zoneName`, so a front-drop shifts every one of them. A
-            // kill whose zone aged out becomes -1 (unknown), never a WRONG zone.
-            let drop = n as i64;
-            for z in &mut self.s.kill_zone {
-                *z = (*z - drop).max(-1);
-            }
-            self.dropped_by.zone += drop;
-            self.s.dropped += drop;
-        }
-        let n = cap_drop(OFFLINE_CAP, self.s.offline_start.len());
-        if n > 0 {
-            self.s.offline_start.drain(0..n);
-            self.s.offline_end.drain(0..n);
-            self.s.offline_camped.drain(0..n);
-            self.dropped_by.offline += n as i64;
-            self.s.dropped += n as i64;
-        }
-        self.s.dropped += self.s.ledger.trim();
-        self.s.dropped += self.s.crawls.trim();
-        self.recompute_window();
-    }
-
-    /// The retention floor: 0 while nothing has aged out, else the max first-timestamp across the
-    /// columns that HAVE dropped. Below that instant the record is partial and any rate over it
-    /// would silently under-count; `clipped` is exactly "the selection reaches below this".
-    fn recompute_window(&mut self) {
-        let mut w = 0;
-        let pairs: [(i64, Option<i64>); 6] = [
-            (self.dropped_by.exp, self.s.exp_ts.first().copied()),
-            (self.dropped_by.kill, self.s.kill_ts.first().copied()),
-            (self.dropped_by.witness, self.s.witness_ts.first().copied()),
-            (self.dropped_by.loot, self.s.loot_ts.first().copied()),
-            (self.dropped_by.zone, self.s.zone_start.first().copied()),
-            (
-                self.dropped_by.offline,
-                self.s.offline_start.first().copied(),
-            ),
-        ];
-        for (dropped, first) in pairs {
-            if dropped > 0 {
-                if let Some(f) = first {
-                    w = w.max(f);
-                }
-            }
-        }
-        let ledger = self.s.ledger.floor().unwrap_or(0);
-        self.s.window_start = w.max(ledger).max(self.s.crawls.floor().unwrap_or(0));
-    }
-
     fn clear(&mut self) {
         self.s = Snap::default();
         self.dropped_by = DropFront::default();
@@ -550,7 +476,9 @@ impl ProgressionModule {
             self.columns_moved();
         }
         match ev.kind_of() {
-            Kind::ExpGain => self.push_exp(ev.ts(), ev.f64("pct"), ev.bool("party"), ev.bool("bonus")),
+            Kind::ExpGain => {
+                self.push_exp(ev.ts(), ev.f64("pct"), ev.bool("party"), ev.bool("bonus"))
+            }
             Kind::Death => self.on_death(ev),
             Kind::Zone => self.on_zone(ev.ts(), ev.str("zone").unwrap_or_default()),
             Kind::OfflineGap => self.push_offline(
@@ -595,6 +523,10 @@ impl ProgressionModule {
         }
     }
 }
+
+/// The trim and the window (2026-12-06): a child module for the factoring bar.
+#[path = "progression_window.rs"]
+mod window;
 
 impl EqModule for ProgressionModule {
     crate::persist_state!(keep: [], shared: []);

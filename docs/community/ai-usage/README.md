@@ -8,6 +8,8 @@ calls a model: the agent running the refresh spawns the subagents; the scripts w
 A quest-review line (written by `bash scripts/community/quest-review.sh collect` or `finish`):
 
 - `date`, `kind: "quest-review"`, `models` (the subagent models used: `haiku`, `sonnet`).
+- `started` (when `prepare` opened the run) and `ended` (when `collect` wrote the line), ISO times in
+  UTC, since 2026-12-15; earlier lines have only `date`.
 - `pages` read, `agreed`, `overrides` (`direct`: additive, no judge; `judged`: sent to Sonnet),
   `retired`, `flagged`, `stamps` (signal-free pages stamped with no model).
 - `byEra`: the same counts per review era (classic, nektropos, kunark).

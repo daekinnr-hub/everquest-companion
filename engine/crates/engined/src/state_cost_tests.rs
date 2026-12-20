@@ -76,6 +76,7 @@ fn state_write_cost() {
         clock: &clock,
         attached_at_ms: 1_800_000_000_000,
         state_dir: Some(&out),
+        key: None,
     });
     eprintln!(
         "state_write_cost: attach read + seed {:.0} ms",

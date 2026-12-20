@@ -32,12 +32,13 @@
 //!
 //! The same rung also refuses any name the game gives SUMMONED pets (`eqlog::names::
 //! is_summoned_pet_name`, a fixed table of 1,204 names), claimed or not: a group mate's pet never
-//! names you its leader, and it caught the burst all the same.
+//! names you its leader, and it caught the burst all the same. And any pet named after its owner
+//! (`Brindle`s warder`, `eqlog::names::owner_named_by_pet`).
 
 use crate::event::{Event, Kind};
 use crate::jsmap::JsMap;
 use crate::EqModule;
-use eqlog::names::{id_key, is_summoned_pet_name};
+use eqlog::names::{id_key, is_summoned_pet_name, owner_named_by_pet};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -300,7 +301,9 @@ impl RosterModule {
             // as people (owner, 2026-11-19: Jasekab, Gebarn, Genober and Xekn in the group list).
             // A player who really has such a name still gets in by a join line, a stated
             // membership, group chat or the user's own add: those rungs are not asked this.
-            if is_summoned_pet_name(&name) {
+            // …nor a pet the game names after its owner (`Brindle`s warder`, 2026-12-13): one group
+            // mate's warder was a group member, and its 547,874 damage a member's row of its own.
+            if is_summoned_pet_name(&name) || owner_named_by_pet(&name).is_some() {
                 continue;
             }
             // A burst comes WITH NAMES, unlike the party-exp line, and a roster with names in it is

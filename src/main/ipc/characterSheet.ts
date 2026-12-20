@@ -24,6 +24,9 @@
 // they typed the command. No dump ⇒ `null`, which is the instructions card, never an error.
 
 import { ipcMain } from 'electron'
+import { appSpellDb } from '../appSpellDb'
+import { clientSpellsNamed, idsBySpellName } from '../spellIds'
+import { carriedSpells, isSpellCopytextFilters, spellCopytextRows, type SpellCopytextResult } from '../../shared/spellCopytext'
 import { IPC } from '../../shared/ipc'
 import { carryAll } from '../../shared/carryAll'
 import {
@@ -36,6 +39,11 @@ import {
   type SheetItemView,
   type WornItemBlock
 } from '../../shared/characterSheet'
+import { committedSpellLines } from '../planner/spellLines'
+import { sheetWornEffect } from '../planner/wornSheet'
+import { withPenaltyRule } from '../../shared/itemUpgrade'
+import { withUpgradeRule } from '../../shared/itemNotUpgradeable'
+import { penaltiesGrowFor } from '../itemLaunchClass'
 import { loadInventoryDump } from '../outputs'
 import { getActiveCharacter } from '../session'
 import { itemKey, type ItemDbEntry } from '../itemsDb'
@@ -66,10 +74,42 @@ function joinCell(cell: SheetCell): SheetCellView {
  */
 function wornOf(cell: SheetCellView): WornItemBlock {
   if (!cell.item) return {}
-  return { tier: cell.item.tier, block: itemIndex().get(itemKey(cell.item.baseName))?.stats }
+  const entry = itemIndex().get(itemKey(cell.item.baseName))
+  // The item's penalty rule rides on the block (itemUpgrade.ts PENALTIES: new since the launch): `sumGear` scales by it.
+  // An exaltation in its +11 Amplification slot (the dump's `-Slot11` row) makes it read amplified (itemUpgrade.ts "+11").
+  const amplified = typeof cell.item.amplification === 'string'
+  // Its worn effect (owner, 2026-12-14): the Worn socket's exaltation, none for an emptied socket, else its own.
+  const socket = cell.item.sockets.find((s) => s.type === 'Worn')
+  const wornEffect = entry?.stats === undefined ? undefined : sheetWornEffect(entry.stats, socket, (name) => itemIndex().get(itemKey(name))?.stats, committedSpellLines)
+  return {
+    tier: cell.item.tier,
+    amplified,
+    ammo: cell.id === 'ammo',
+    item: cell.item.name,
+    block: entry?.stats && withUpgradeRule(withPenaltyRule(entry.stats, penaltiesGrowFor(cell.item.baseName, entry.page, entry.stats)), cell.item.baseName),
+    ...(wornEffect === undefined ? {} : { wornEffect })
+  }
+}
+
+
+/** The spell scrolls the active character carries, from the latest /outputfile inventory, with the game's ids (PR #35). */
+async function currentSpellCopytext(filters: unknown): Promise<SpellCopytextResult> {
+  if (!isSpellCopytextFilters(filters)) return { status: 'error', rows: [], loadedAt: null }
+  try {
+    const character = getActiveCharacter()
+    const loaded = character ? loadInventoryDump(character.name, character.server) : null
+    if (!loaded) return { status: 'missing', rows: [], loadedAt: null }
+    const carried = carryAll(loaded.dump).rows
+    const rows = spellCopytextRows(carried, appSpellDb().spells, filters, await clientSpellsNamed(carriedSpells(carried)))
+    const ids = await idsBySpellName(rows.map((r) => r.name))
+    return { status: 'ready', rows: rows.map((r) => (ids[r.name] === undefined ? r : { ...r, id: ids[r.name] })), loadedAt: Date.now() }
+  } catch {
+    return { status: 'error', rows: [], loadedAt: null }
+  }
 }
 
 export function registerCharacterSheetIpc(): void {
+  ipcMain.handle(IPC.spellCopytext, (_e, filters: unknown) => currentSpellCopytext(filters))
   ipcMain.handle(IPC.characterSheet, (): CharacterSheet | null => {
     const character = getActiveCharacter()
     const loaded = loadInventoryDump(character?.name, character?.server)

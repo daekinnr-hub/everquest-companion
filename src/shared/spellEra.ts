@@ -7,7 +7,7 @@
 // the fixed `DATA_BUILD_ERA` (classic). That mark is the build-era mark and never moves while the app
 // runs. This file lifts it at use time: a marked row whose banner overruled at the build era and no
 // longer overrules at `currentEra()` (Kunark from 2026-12-08 unless unticked) is in era, whichever
-// witness marked it. So a Preferences > Expansions tick or the midnight flip reaches every spell
+// witness marked it. So a Preferences > Expansions tick or the launch flip reaches every spell
 // surface with no reload of the catalog and no restart.
 //
 // ONE DIRECTION ONLY: the lift never marks a row the build left unmarked. A row with no banner, or a

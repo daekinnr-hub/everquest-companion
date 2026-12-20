@@ -39,9 +39,11 @@ function missesAt(from: ItemStatBlock, want: ReadonlyMap<string, { n: number; la
 /**
  * The numbers of `read` (the window's block, the upgrade's own lines off) that `base` does not give
  * back when scaled forward at the best of `states`, by their key as written; empty when it gives them all.
+ * `penaltiesGrow`: the item's penalties take the growing rule (itemUpgrade.ts PENALTIES), as `delevel` was told.
  */
-export function roundTripMisses(base: string, read: string, states: readonly ItemUpgradeState[]): string[] {
-  const from = parseStatsBlock(base)
+export function roundTripMisses(base: string, read: string, states: readonly ItemUpgradeState[], penaltiesGrow = false): string[] {
+  const parsed = parseStatsBlock(base)
+  const from: ItemStatBlock = penaltiesGrow ? { ...parsed, penaltiesGrow: true } : parsed
   const want = numbersOf(parseStatsBlock(read))
   let best: string[] | undefined
   for (const s of states) {

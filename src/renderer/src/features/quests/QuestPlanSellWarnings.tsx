@@ -9,9 +9,10 @@ import { Fragment, type JSX, useMemo } from 'react'
 import { Box, Button, Link, Stack, Typography } from '@mui/material'
 import { questFilterWarnings, questNeedKeys, type QuestFilterWarning } from '../../../../shared/quests/questFilterWarnings'
 import { epicFilterWarnings, type EpicFilterWarning } from '../../../../shared/quests/questEpicKeep'
-import { questItemAliases, questPlanItemNeeds, type QuestItemNeed } from '../../../../shared/quests/questLootWarn'
+import { questItemAliases, questPlanSellNeeds, type QuestItemNeed } from '../../../../shared/quests/questLootWarn'
 import { questCountKey } from '../../../../shared/quests/questEvidence'
 import type { QuestGraph } from '@shared/quests/questGraphTypes'
+import { ItemIcon, ITEM_ICON_DENSE_PX } from '../../lib/ItemIcon'
 import type { QuestTabData } from './questData'
 import { epicIndexOf } from './questEpicKeepData'
 import { useLootFilters } from './useLootFilters'
@@ -20,11 +21,17 @@ import { useQuestViewPrefs } from './questViewPrefs'
 const NO_EPIC: readonly EpicFilterWarning[] = []
 const NO_NEEDS: ReadonlyMap<string, QuestItemNeed> = new Map()
 
+/** What only a way not shown takes is warned about once some is held (shared/quests/questLootWarn.ts). */
+const heldOrNeeded = (needs: ReadonlyMap<string, QuestItemNeed>): ReadonlyMap<string, QuestItemNeed> => new Map([...needs].filter(([, n]) => n.from !== 'otherWay' || n.have > 0))
+
 function ItemLink({ item, onOpenItem }: { item: string; onOpenItem: (name: string) => void }): JSX.Element {
   return (
-    <Link component="button" variant="body2" onClick={() => onOpenItem(item)}>
-      {item}
-    </Link>
+    <>
+      <ItemIcon name={item} size={ITEM_ICON_DENSE_PX} inline sx={{ mr: 0.5 }} />
+      <Link component="button" variant="body2" onClick={() => onOpenItem(item)}>
+        {item}
+      </Link>
+    </>
   )
 }
 
@@ -114,7 +121,7 @@ export function QuestPlanSellWarnings({ graph, plan, data, onOpenItem, onOpenQue
   // The plan's needs and the epic list are walked only when the file sets something to Sell.
   const found = useMemo(() => {
     if (sell === null || sell.length === 0) return { plan: [], epic: NO_EPIC }
-    const needs = graph === null ? NO_NEEDS : questPlanItemNeeds(graph, plan, data.items, questCountKey)
+    const needs = graph === null ? NO_NEEDS : heldOrNeeded(questPlanSellNeeds(graph, plan, data.items, questCountKey))
     const aliases = questItemAliases(data.items, questCountKey)
     return { plan: questFilterWarnings(needs, sell, aliases), epic: epicFilterWarnings(epicIndexOf(data, epicKeep, plan), sell, questNeedKeys(needs)) }
   }, [graph, plan, data, sell, epicKeep])

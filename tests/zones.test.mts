@@ -378,3 +378,7 @@ test('no mobCatalogName can hijack another zone’s own name — the two indexes
     }
   }
 })
+
+test("the game's name for Old Sebilis, from its Kunark achievements, finds the zone (Drywrought's dump, 2026-12-08)", () => {
+  for (const name of ['The Ruins of Sebilis', 'Ruins of Sebilis', 'Old Sebilis']) assert.equal(zoneShortName(name), 'sebilis', name)
+})

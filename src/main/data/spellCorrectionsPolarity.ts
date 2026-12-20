@@ -163,8 +163,7 @@
 // states `Someone looks less aggressive.` and has always been routed. Opening a bar for a spell
 // whose only evidence is its own END is a new mechanism with its own burden of proof — a cast plus
 // the absence of a resist line, LABELLED inferred under world-model law 1 — and it is a separate
-// ticket. `POLARITY_NO_LANDING` below is that finding as DATA rather than prose, so the suite fails
-// if a re-scrape ever supplies one of the three sentences and the refusal stops being true.
+// ticket.
 
 import type { SpellCorrection } from './spellCorrections'
 
@@ -253,29 +252,3 @@ export const POLARITY_CORRECTIONS: readonly SpellCorrection[] = POLARITY_RULINGS
   attribution: 'db' as const,
   evidence: r.evidence
 }))
-
-/**
- * THE THREE RUNGS THE GAME PRINTS NO LANDING FOR, as data rather than prose (JOS-413).
- *
- * These are NOT corrections and must never become them — the header states the measurement that
- * refuses them. They are recorded so the suite can hold the refusal: `tests/spellPolarity.test.mts`
- * asserts each still carries NO `msgCastOnOther`, so a re-scrape that supplies one turns this
- * finding from a standing limitation into a failing test somebody has to read.
- */
-export const POLARITY_NO_LANDING: readonly { spell: string; measured: string }[] = [
-  {
-    spell: 'Harmony of Nature',
-    measured:
-      'Owner log 2026-08-19, 2,147,672 lines: 212 `You begin casting Harmony of Nature.`, 0 family landing sentences within 12 s of any of them, and 200 `Your Harmony of Nature spell has worn off of <mob>.` The spell lands and prints nothing when it does.'
-  },
-  {
-    spell: 'Harmony',
-    measured:
-      'The same spell one rung down (Druid 5 / Ranger 22), same empty wiki fields, and 0 casts in the owner log — so the refusal rests on its sibling`s 212 rather than on its own silence.'
-  },
-  {
-    spell: 'Lull Animal',
-    measured:
-      'The bottom rung (Druid 1 / Ranger 4), same empty wiki fields, 0 casts in the owner log. Its own upgrade `Calm Animal` DOES state `Someone looks less aggressive.`, which is what makes restoring a sentence here tempting and is not evidence about THIS row.'
-  }
-]

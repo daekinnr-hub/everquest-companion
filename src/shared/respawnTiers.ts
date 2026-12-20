@@ -16,7 +16,13 @@
 // the zone; in a fresh private instance, one with no kill there yet is simply UP (owner: "in an
 // instance, every mob is up at spawn time").
 //
-// Pure, like respawn.ts; tests/respawnTiers.test.mts.
+// THE TIMERS TAB'S ZONE VIEW IS EVERY PLACE TOO (owner, 2026-12-14: "don't restrict by difficulty,
+// show all +0 through +4"). Its zone switch holds the clocks of every place of the zone you stand in
+// (`respawnInZoneAllTiers`), titled by the zone without its tier (`respawnZoneHeading`), and each
+// clock wears its own tier chip (`respawnRowTier`). The tier-free key is `zones.zoneKey`, the place
+// fold zoneScope.ts calls `allTiers`; nothing here parses a zone line a second way.
+//
+// Pure, like respawn.ts; tests/respawnTiers.test.mts, tests/respawnTabTiers.test.mts.
 
 import {
   RESPAWN_LINGER_MS,
@@ -26,8 +32,9 @@ import {
   type RespawnRow,
   type RespawnSnap
 } from './respawn'
+import { clockMmSs, respawnLatestMs } from './respawnLate'
 import type { RespawnOverlaySort } from './respawnOverlayConfig'
-import { zoneKey } from './zones'
+import { zoneBaseName, zoneKey } from './zones'
 
 export type RespawnPlaceKind = 'open' | 'inst' | 'crawl'
 
@@ -58,6 +65,56 @@ export function respawnPlaceOf(zone: string): RespawnPlace | null {
 }
 
 const KIND_ORDER: Readonly<Record<RespawnPlaceKind, number>> = { open: 0, inst: 1, crawl: 2 }
+
+/**
+ * Everything in the zone `zone` names, in EVERY place of it: each open tier +0 … +4, your private
+ * instance, a crawl. The membership is `zones.zoneKey` (zoneScope.ts's `allTiers`). The empty zone is
+ * its own bucket, as in `respawnInZone`: an unplaced kill shows only while the app is unplaced.
+ */
+export function respawnInZoneAllTiers<T extends { zone: string }>(items: readonly T[], zone: string): T[] {
+  const want = zoneKey(zone)
+  return items.filter((i) => zoneKey(i.zone) === want)
+}
+
+/** Does a zone line carry a tier, an instance tag or a crawl's `- Solo` / `- Group`? */
+function namesAPlace(zone: string): boolean {
+  return zoneBaseName(zone) !== zone.trim()
+}
+
+/**
+ * The zones (by `zones.zoneKey`) any of `zones` shows to have places: a zone line naming a tier, an
+ * instance or a crawl. In one of these a bare zone line is +0; any other zone is open world with no
+ * tier, and its clocks wear no chip, as before.
+ */
+export function respawnTieredZones(zones: Iterable<string>): ReadonlySet<string> {
+  const out = new Set<string>()
+  for (const z of zones) if (namesAPlace(z)) out.add(zoneKey(z))
+  return out
+}
+
+/**
+ * The tiered zones one respawn snapshot shows: where you stand, every clock and every recent kill.
+ * The ONE set the Timers tab and Overview's "Respawns here" both read, so their chips cannot differ.
+ */
+export function respawnSnapTieredZones(snap: Pick<RespawnSnap, 'zone' | 'rows' | 'recent'>): ReadonlySet<string> {
+  return respawnTieredZones([snap.zone, ...snap.rows.map((r) => r.zone), ...snap.recent.map((c) => c.zone)])
+}
+
+/** The difficulty a Timers clock's chip shows (0 … 4): null in a zone with no tiers, so no chip. */
+export function respawnRowTier(zone: string, tiered: ReadonlySet<string>): number | null {
+  if (!tiered.has(zoneKey(zone))) return null
+  return respawnPlaceOf(zone)?.tier ?? null
+}
+
+/**
+ * The Timers tab's zone as its title and zone switch say it: the zone line without its tier,
+ * instance or crawl mark (`The Ruins of Sebilis 2 (Adaptive)` reads `The Ruins of Sebilis`), and
+ * whether the view spans tiers, which the title then says. '' before any zone line.
+ */
+export function respawnZoneHeading(zone: string, tiered: ReadonlySet<string>): { name: string; allTiers: boolean } {
+  if (zone.trim() === '') return { name: '', allTiers: false }
+  return { name: zoneBaseName(zone), allTiers: tiered.has(zoneKey(zone)) }
+}
 
 /** Open tiers first, then the private instance, each by difficulty: the grid's column order. */
 export function comparePlaces(a: RespawnPlace, b: RespawnPlace): number {
@@ -171,9 +228,8 @@ function sortGroups(groups: readonly RespawnTierGroup[], sort: RespawnOverlaySor
 /** The overlay's whole view at `nowMs`: one group per tracked mob with a clock in this zone. */
 export function respawnTierView(snap: Snap, nowMs: number, sort: RespawnOverlaySort): RespawnTierView {
   const here = respawnPlaceOf(snap.zone)
-  const base = zoneKey(snap.zone)
   const hereKey = respawnZoneKey(snap.zone)
-  const inZone = base === '' ? [] : snap.rows.filter((r) => zoneKey(r.zone) === base)
+  const inZone = zoneKey(snap.zone) === '' ? [] : respawnInZoneAllTiers(snap.rows, snap.zone)
   const byMob = new Map<string, RespawnRow[]>()
   for (const r of inZone) {
     const list = byMob.get(r.key) ?? []
@@ -246,20 +302,18 @@ export function respawnTierEmptyText(view: RespawnTierView, zone: string): strin
   return view.elsewhere > 0 ? `${mobs} - ${String(view.elsewhere)} running elsewhere.` : `${mobs}.`
 }
 
-function clockMmSs(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000))
-  return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`
-}
-
 /**
  * A grid cell's clock, short: `UP` (the log named it), `up 3m` (the estimate elapsed), `m:ss`
- * (running), `await` (no estimate), `long due` (stale). The same facts `respawnClockLabel` spells.
+ * (running), `m:ss-m:ss` (the earliest and the latest, when you left the zone: `lateMs`), `+m:ss` (no estimate yet: time since the death, as the Timers tab's `+` clock counts up),
+ * `await` (no estimate, past the linger window), `long due` (stale). The same facts `respawnClockLabel` spells.
  */
 export function respawnCellLabel(row: RespawnRow, nowMs: number): string {
   const r = respawnReading(row, nowMs)
   if (r.seen) return 'UP'
   if (r.stale) return row.estimateMs === undefined ? 'await' : 'long due'
-  if (r.due) return `up ${String(Math.max(1, Math.round(r.overdueMs / 60_000)))}m`
-  if (row.estimateMs === undefined) return 'await'
+  const latest = respawnLatestMs(r)
+  if (latest !== undefined) return `${clockMmSs(r.remainingMs ?? 0)}-${clockMmSs(latest)}`
+  if (r.due) return `up ${String(Math.max(1, Math.round((r.overdueMs - (r.lateMs ?? 0)) / 60_000)))}m`
+  if (row.estimateMs === undefined) return `+${clockMmSs(r.elapsedMs)}`
   return clockMmSs(r.remainingMs ?? 0)
 }

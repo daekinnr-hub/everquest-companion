@@ -17,7 +17,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mobKey } from '../src/shared/mobKey'
 import {
+  canonRespawnKey,
   RESPAWN_CUSTOM_MAX_SEC,
   RESPAWN_MAX_KEPT,
   RESPAWN_MAX_WATCHES,
@@ -399,4 +401,32 @@ test('the store normalizer keeps only a true switch, and a whole-list replace ca
   assert.deepEqual(read.watches, [{ key: 'a', display: 'a', sharedName: true }, { key: 'b', display: 'b' }, { key: 'c', display: 'c' }])
   const replaced = stored(respawnWithWatchList({ watches: [] }, read.watches))
   assert.deepEqual(replaced.watches[0], { key: 'a', display: 'a', sharedName: true })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// A STARRED NAMED MOB (2026-12-17): the log writes `*Deep`, the page and the watch say `Deep`
+// ─────────────────────────────────────────────────────────────────────────────
+
+test('a watch on the page name and the starred kill are one key, the mob key the engine clocks by', () => {
+  const fromPage = respawnWithWatch({ watches: [] }, 'Deep', 'Deep')
+  assert.deepEqual(fromPage.watches, [{ key: 'deep', display: 'Deep' }])
+  // The Recently-killed row of `You have slain *Deep!` offers the same watch, so it adds nothing.
+  assert.equal(respawnWithWatch(fromPage, '*Deep', '*Deep'), fromPage)
+  assert.equal(canonRespawnKey('*Deep'), mobKey('Deep'))
+  assert.equal(canonRespawnKey('Innoruuk`s Chosen'), mobKey('Innoruuk’s Chosen'))
+  assert.deepEqual(respawnWithoutWatch(fromPage, '*deep').watches, [])
+})
+
+test('a watch stored by an older build as the starred key reads as the mob key, a plain one as it was', () => {
+  const read = normalizeRespawnPrefs({
+    watches: [
+      { key: '*deep', display: '*Deep', customSec: 600 },
+      { key: 'deep', display: 'Deep' },
+      { key: 'a gnoll', display: 'a gnoll' }
+    ]
+  })
+  assert.deepEqual(read.watches, [
+    { key: 'deep', display: '*Deep', customSec: 600 },
+    { key: 'a gnoll', display: 'a gnoll' }
+  ])
 })

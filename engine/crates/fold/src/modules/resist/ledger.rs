@@ -362,6 +362,8 @@ pub fn add_damage(row: &mut ResistRow, amount: i64) {
 /// default key, so the ledger the goldens are counted over is one bucket wide.
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ResistLedgerStore {
+    /// In a checkpoint, only the attached source's bucket (`crate::persist::sources`).
+    #[serde(with = "crate::persist::sources")]
     buckets: JsMap<ResistBucket>,
     /// Moves when a bucket is replaced, which is the one way a row count can fall.
     generation: u64,
@@ -384,6 +386,22 @@ impl ResistLedgerStore {
     pub fn begin_source(&mut self, key: &str) {
         self.generation += 1;
         self.buckets.insert(key.to_string(), ResistBucket::new());
+    }
+
+    /// Take one source's bucket out whole, leaving a hole where it was: a checkpoint restore
+    /// moving the attached source's bucket into the store the files seeded
+    /// (`ResistModule::adopt_seeded_ledger`).
+    pub fn take_bucket(&mut self, key: &str) -> Option<ResistBucket> {
+        self.buckets.take(key)
+    }
+
+    /// Put a bucket in under `key`, in its place when the key is held, at the end when not, the
+    /// generation untouched: the other half of [`ResistLedgerStore::take_bucket`]. The store it goes
+    /// into has already discarded `key`'s seeded bucket (`begin_source`), which is the move a full
+    /// read made too.
+    pub fn put_bucket(&mut self, key: &str, bucket: ResistBucket) {
+        self.buckets.insert(key.to_string(), bucket);
+        *self.counts_at.borrow_mut() = None;
     }
 
     /// Every source key, ascending: the order the file's `sources` array is written in, so an

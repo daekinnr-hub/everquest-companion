@@ -16,6 +16,7 @@ import type {
 import { OVERLAY_KINDS } from '../shared/types'
 import { mapsBridge } from './maps'
 import { lootFrameBridge } from './lootFrame'
+import { moteScreenBridge } from './moteScreen'
 import { createModuleWatch, listenModuleChanged } from './moduleCursors'
 import { zoneLootBridge } from './zoneLoot'
 import type { OverlayTextSizePrefs } from '../shared/overlayTextScale'
@@ -23,6 +24,7 @@ import type { OverlayBgAlphaPrefs } from '../shared/overlayBgAlpha'
 import type { ExpansionPrefs } from '../shared/expansions'
 import type { ScopeSelection } from '../shared/scopeSelection'
 import type { BuffAllowPrefs } from '../shared/buffAllow'
+import type { CastOnMap } from '../shared/buffCastOn'
 import type { ToastPayload } from '../shared/toast'
 import type { AlertBannerPayload } from '../shared/alertBanner'
 import type { ConCardPayload } from '../shared/conCard'
@@ -100,6 +102,7 @@ const overlayApi = {
   getModuleSnapshot: <S>(id: string): Promise<ModuleSnapshot<S> | null> =>
     ipcRenderer.invoke(IPC.getModuleSnapshot, id),
   ...lootFrameBridge,
+  ...moteScreenBridge,
   /**
    * Subscribe to `module:changed` pushes — the SERVED world's dirty bit (JOS-493); the caller
    * filters by moduleId. Naming the module (`moduleId`) also tells main this window reads it, so
@@ -287,6 +290,19 @@ const overlayApi = {
     ipcRenderer.on(IPC.onBuffAllow, listener)
     return () => ipcRenderer.removeListener(IPC.onBuffAllow, listener)
   },
+  // ---- where each checked buff was last cast (owner 2026-12-17; shared/buffCastOn.ts) ----
+  // Not a preference: a fact this window reads off the landings it draws, so it is the one that
+  // notes it. Main files it under the tailed character.
+  /** The tailed character's memory. */
+  getBuffCastOn: (): Promise<CastOnMap> => ipcRenderer.invoke(IPC.buffCastOnGet),
+  /** Newer casts seen landing; returns the stored memory. */
+  noteBuffCastOn: (notes: CastOnMap): Promise<CastOnMap> => ipcRenderer.invoke(IPC.buffCastOnNote, notes),
+  /** The memory changed (a note from this window, after main stored it). */
+  onBuffCastOn: (cb: (m: CastOnMap) => void): (() => void) => {
+    const listener = (_e: unknown, m: CastOnMap): void => cb(m)
+    ipcRenderer.on(IPC.onBuffCastOn, listener)
+    return () => ipcRenderer.removeListener(IPC.onBuffCastOn, listener)
+  },
 
   /** Set locked (click-through) vs interactive for this kind. Persisted + applied to the window. */
   setLocked: (locked: boolean): void => ipcRenderer.send(IPC.overlaySetLocked, KIND, locked),
@@ -295,7 +311,10 @@ const overlayApi = {
    * `ignore:true` lets clicks fall through to the game, `false` captures them so a
    * hovered control (the pin button) is clickable. Fire-and-forget.
    */
-  setIgnoreMouse: (ignore: boolean): void => ipcRenderer.send(IPC.overlaySetIgnoreMouse, KIND, ignore),
+  setIgnoreMouse: (ignore: boolean, idle?: boolean): void =>
+    idle === undefined
+      ? ipcRenderer.send(IPC.overlaySetIgnoreMouse, KIND, ignore)
+      : ipcRenderer.send(IPC.overlaySetIgnoreMouse, KIND, ignore, idle),
   /**
    * "THE CURSOR IS NO LONGER OVER YOU" (JOS-381) — the one leave signal that does not come from
    * this window.

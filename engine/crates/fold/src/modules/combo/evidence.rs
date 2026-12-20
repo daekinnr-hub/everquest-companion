@@ -138,6 +138,12 @@ pub fn tables_ready() -> bool {
     tables().ready
 }
 
+/// The classes classes.json `skills` says hold `skill`, or empty for a skill it does not list (and
+/// for every skill while the table is the empty stub). Empty means "not known", never "nobody".
+pub fn skill_classes(skill: &str) -> &'static [ClassAbbr] {
+    tables().skills.get(skill).map_or(&[], Vec::as_slice)
+}
+
 /// `parseSpellClassString` — one `classes` field → the classes it names, deduped and sorted. The
 /// bullet grammar and the wiki-name table are [`crate::jsfn`]'s, shared with the resist catalog.
 pub fn parse_spell_class_string(classes: Option<&str>) -> Vec<ClassAbbr> {
@@ -253,8 +259,9 @@ pub fn withhold_item_clicks<S: AsRef<str>>(
 /// count; 0 for a passive AA, never cast). The app's `src/shared/aaSpellNames.ts` `AA_SPELL_CAST_TOPS`,
 /// which `tests/aaList.test.mts` holds this copy to. `You begin casting Rampage II.` is the Warrior and
 /// Berserker AA at rank 2 as often as the Enchanter spell at tier 2, and Rampage's only spell class is
-/// Enchanter, so read as the spell every AA use was an Enchanter-only label (2026-12-05).
-const AA_SPELL_CAST_TOPS: [(&str, i64); 3] = [("divine aura", 1), ("rampage", 2), ("stoicism", 0)];
+/// Enchanter, so read as the spell every AA use was an Enchanter-only label (2026-12-05). Rampage has 4
+/// ranks since the Kunark patch (the owner's AA window, 2026-12-08); the Cleric's Divine Aura 4 (the wiki, 2026-12-14).
+const AA_SPELL_CAST_TOPS: [(&str, i64); 3] = [("divine aura", 4), ("rampage", 4), ("stoicism", 0)];
 
 /// Whether this cast may be an AA's own (a shared name, a numeral within the AA's count): then it says
 /// nothing about class. A bare cast (the spell's tier 1) or a numeral past the count is the spell.
@@ -398,15 +405,17 @@ mod tests {
 
     #[test]
     fn an_aa_cast_a_spell_shares_the_name_of_is_no_class_evidence() {
-        // The Warrior and Berserker AA (2 ranks) and the Cleric AA (1 rank): not the spells' classes.
+        // The Warrior and Berserker AA (4 ranks) and the Cleric AA (4 ranks): not the spells' classes.
         assert_eq!(classes("Rampage I"), None);
         assert_eq!(classes("Rampage II"), None);
+        assert_eq!(classes("Rampage IV"), None);
         assert_eq!(classes("Divine Aura I"), None);
         // A bare cast is the spell's tier 1; a numeral past the AA's count is the spell's tier.
         let enc = as_class_abbr("ENC").into_iter().collect::<Vec<_>>();
         assert_eq!(classes("Rampage"), Some(enc.clone()));
-        assert_eq!(classes("Rampage III"), Some(enc.clone()));
-        assert_eq!(classes("Divine Aura IV").map(|c| c.len()), Some(2));
+        assert_eq!(classes("Rampage V"), Some(enc.clone()));
+        assert_eq!(classes("Divine Aura IV"), None);
+        assert_eq!(classes("Divine Aura V").map(|c| c.len()), Some(2));
         // Stoicism's AA is passive: every cast is the Shaman spell.
         assert_eq!(classes("Stoicism IV").map(|c| c.len()), Some(1));
         assert_eq!(classes("Stoicism I").map(|c| c.len()), Some(1));

@@ -23,15 +23,20 @@ import { type JSX, useMemo, useState } from 'react'
 import { Box, Button, Chip, Stack, Typography } from '@mui/material'
 import type { HeldCounts } from '@shared/types'
 import type { ZoneShort } from '@shared/maps'
+import type { PlannerTarget } from '@shared/factionPlanner'
 import { wikiPageUrl } from '@shared/wiki'
 import { zoneShortName, zoneShortNameFromCatalog } from '@shared/zones'
+import { ShowAllButton } from '../../components/ShowAllButton'
 import Tooltip from '../../lib/Tooltip'
+import { itemCountKey } from '../../lib/itemName'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { KnownItemTooltip } from '../../lib/KnownItemTooltip'
 import { CellLink } from '../../lib/CellLink'
 import { useQuestPageLink } from '../../lib/questPageLink'
 import { EQ_ITEM_COLORS } from '../../lib/ItemWindow'
 import { MOB_CARD_SLOT_PROPS, MobCard } from '../../lib/hoverCards'
 import { mainMobLookup } from '../timers/mobLookup'
+import { MAIN_CARD_DROPS } from '../../lib/mainCardDrops'
 // The reward-name fold (`*` off, corpus key) — the same one the filters and the wishlist use.
 import { rewardKey as rewardKeyOf } from './factionFilters'
 import { unlocksNeedingQuest } from '@shared/unlocks/unlockGraph'
@@ -41,7 +46,9 @@ import type { QuestFavorites } from '../quests/questProgressSeam'
 import UnlockChips from '../unlocks/UnlockChips'
 import type { FactionQuestRef, FactionWork } from './factionQuests'
 import FactionReceipt, { type ReceiptLinks } from './FactionReceipt'
-import { heldOfCounts, rankRaises, repeatPlanOf } from './factionRepeatRank'
+import { heldOfCounts, rankRaises, repeatPlanOf, type EffortOf } from './factionRepeatRank'
+import { effortCostWords, effortHowWords, type BuyOf } from './factionRepeatEffort'
+import { useRaiseEffort } from './useRaiseEffort'
 import { RepeatPlanWords } from './FactionRepeatPointer'
 
 /** The links a quest line can offer — threaded once rather than as four props per level. */
@@ -54,6 +61,11 @@ export interface WorkPanelLinks extends ReceiptLinks {
   wished?: ReadonlySet<string>
   /** the favorite quests and their toggle; absent = no stars (a reader with no store) */
   favorites?: QuestFavorites
+  /** open the Faction Planner on a quest or mob of the Ways list (FactionWaysList.tsx); absent = plain names */
+  onPlan?: (t: PlannerTarget) => void
+  /** switch off every filter that sets a way to raise aside (the quest filters, No loss I care about, Around my
+   *  level): the "N ways hidden by filters · Show" line's way back; absent = no Show */
+  onShowWays?: () => void
 }
 
 /**
@@ -75,22 +87,25 @@ function ItemName({
 }): JSX.Element {
   const bare = name.replace(/\*+$/, '').trim()
   return (
-    <KnownItemTooltip name={bare}>
-      <Box
-        component="span"
-        data-testid="factions-item-name"
-        onClick={onOpen === undefined ? undefined : () => onOpen(bare)}
-        sx={{
-          color: EQ_ITEM_COLORS.name,
-          fontWeight: bold ? 700 : 400,
-          textDecoration: 'underline dotted',
-          textUnderlineOffset: 2,
-          cursor: onOpen === undefined ? 'default' : 'pointer'
-        }}
-      >
-        {name}
-      </Box>
-    </KnownItemTooltip>
+    <>
+      <ItemIcon name={bare} size={16} inline hold={false} sx={{ mr: 0.5 }} />
+      <KnownItemTooltip name={bare}>
+        <Box
+          component="span"
+          data-testid="factions-item-name"
+          onClick={onOpen === undefined ? undefined : () => onOpen(bare)}
+          sx={{
+            color: EQ_ITEM_COLORS.name,
+            fontWeight: bold ? 700 : 400,
+            textDecoration: 'underline dotted',
+            textUnderlineOffset: 2,
+            cursor: onOpen === undefined ? 'default' : 'pointer'
+          }}
+        >
+          {name}
+        </Box>
+      </KnownItemTooltip>
+    </>
   )
 }
 
@@ -155,7 +170,7 @@ function ItemLinks({
     <Typography variant="caption" data-testid={testId} sx={{ color: 'text.secondary', display: 'block' }}>
       {label} {count !== undefined && `${String(count)} x `}
       {shown.map((n, i) => {
-        const have = held?.[n.toLowerCase()] ?? 0
+        const have = held?.[itemCountKey(n)] ?? 0
         const hot = wished?.has(rewardKeyOf(n)) === true
         return (
           <Box component="span" key={n}>
@@ -202,7 +217,7 @@ function GiverLink({
 }): JSX.Element {
   return (
     <Tooltip
-      title={<MobCard mob={giver} lookup={mainMobLookup} />}
+      title={<MobCard mob={giver} lookup={mainMobLookup} drops={MAIN_CARD_DROPS} />}
       slotProps={MOB_CARD_SLOT_PROPS}
       disableInteractive
       placement="top-start"
@@ -247,7 +262,8 @@ function QuestLine({
   tone,
   held,
   selfKey,
-  links
+  links,
+  effortOf
 }: {
   quest: FactionQuestRef
   tone: QuestTone
@@ -255,6 +271,8 @@ function QuestLine({
   /** the expanded faction's join key — its hit on the receipt is drawn bold */
   selfKey?: string
   links: WorkPanelLinks
+  /** the raise's effort estimate, for the "~26 min per +20" line (raising rows only) */
+  effortOf?: EffortOf
 }): JSX.Element {
   // The name opens the quest in the Quests tab when the app published that door; the arrow keeps the wiki.
   const openPage = useQuestPageLink()
@@ -338,6 +356,7 @@ function QuestLine({
           testId="factions-quest-items"
         />
         {tone === 'up' && selfKey !== undefined && <RepeatCount quest={quest} selfKey={selfKey} held={held} links={links} />}
+        {tone === 'up' && effortOf !== undefined && <EffortLine quest={quest} effortOf={effortOf} />}
         <ItemLinks
           label="rewards:"
           names={quest.rewards}
@@ -362,41 +381,20 @@ function RepeatCount({ quest, selfKey, held, links }: { quest: FactionQuestRef; 
   )
 }
 
-/** How many raising quests the section shows before "Show all N" (owner, 2026-12-04: the best 8). */
-export const QUEST_CAP = 8
-
-/** The cap's toggle under a list: "Show all N <noun>" / "Show the best N". */
-export function ShowAllButton({
-  all,
-  total,
-  cap,
-  noun,
-  onToggle,
-  testId
-}: {
-  all: boolean
-  total: number
-  cap: number
-  noun: string
-  onToggle: () => void
-  testId: string
-}): JSX.Element | null {
-  if (total <= cap) return null
+/** The raise's estimated cost and how its items are had: "~26 min per +20 · Minotaur Horn drops 7.8% from a minotaur
+ *  slaver (your log)" (owner, 2026-12-06: "it's easier than camping minos"). Nothing when it cannot be estimated. */
+function EffortLine({ quest, effortOf }: { quest: FactionQuestRef; effortOf: EffortOf }): JSX.Element | null {
+  const e = effortOf(quest)
+  if (e === undefined) return null
   return (
-    <Button
-      size="small"
-      variant="text"
-      data-testid={testId}
-      onClick={(e) => {
-        e.stopPropagation()
-        onToggle()
-      }}
-      sx={{ alignSelf: 'flex-start', textTransform: 'none', px: 0, minWidth: 0 }}
-    >
-      {all ? `Show the best ${String(cap)}` : `Show all ${String(total)} ${noun}`}
-    </Button>
+    <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }} data-testid="factions-quest-effort">
+      {`${effortCostWords(e)} (estimate) · ${effortHowWords(e)}`}
+    </Typography>
   )
 }
+
+/** How many raising quests the section shows before "Show all N" (owner, 2026-12-04: the best 8). */
+export const QUEST_CAP = 8
 
 /** What a quest list in the panel reads. */
 export interface QuestListProps {
@@ -405,6 +403,8 @@ export interface QuestListProps {
   /** the expanded faction's `factionNameKey` */
   selfKey?: string
   links: WorkPanelLinks
+  /** whether a merchant sells a turn-in item (useTurnInBuy.ts): a buyable item is priced as bought, not by drops */
+  buyOf?: BuyOf
 }
 
 /**
@@ -417,24 +417,28 @@ function favoredFirst(list: readonly FactionQuestRef[], links: WorkPanelLinks): 
   return links.favorites === undefined ? list : favoritesFirst(list, links.favorites.pages)
 }
 
-export default function FactionWorkPanel({ work, held, selfKey, links }: QuestListProps): JSX.Element {
+const NO_RAISES: readonly FactionQuestRef[] = []
+
+export default function FactionWorkPanel({ work, held, selfKey, links, buyOf }: QuestListProps): JSX.Element {
   const [all, setAll] = useState(false)
   // a repeat the player can do NOW with items in the bags leads (factionRepeatRank.ts, owner 2026-12-05); favorites stay first
-  const ranked = useMemo(() => rankRaises(work?.raise ?? [], selfKey ?? '', heldOfCounts(held)), [work, selfKey, held])
+  // …then a raise whose effort is known, by faction gained a minute (owner 2026-12-06: "easier than camping minos")
+  const effortOf = useRaiseEffort(work?.raise ?? NO_RAISES, selfKey, buyOf)
+  const ranked = useMemo(() => rankRaises(work?.raise ?? [], selfKey ?? '', heldOfCounts(held), effortOf), [work, selfKey, held, effortOf])
   const raise = favoredFirst(ranked, links)
   if (work === null || (raise.length === 0 && work.nearby.length === 0)) {
     return (
       <Typography variant="caption" data-testid="factions-no-work" sx={{ color: 'text.secondary', py: 0.5, display: 'block' }}>
         {work === null
-          ? "No quest on record names this faction. The catalog knows what the wiki's quest pages state; unlisted turn-ins still move it in game."
-          : 'No quest on record raises it with these filters.'}
+          ? "No known quest raises this faction. Turn-ins the wiki doesn't list still work in game."
+          : 'No quest raises it with these filters.'}
       </Typography>
     )
   }
   return (
     <Stack spacing={0.5} sx={{ py: 0.5 }} data-testid="factions-work">
       {(all ? raise : raise.slice(0, QUEST_CAP)).map((q) => (
-        <QuestLine key={q.name} quest={q} tone="up" held={held} selfKey={selfKey} links={links} />
+        <QuestLine key={q.name} quest={q} tone="up" held={held} selfKey={selfKey} links={links} {...(effortOf === undefined ? {} : { effortOf })} />
       ))}
       <ShowAllButton all={all} total={raise.length} cap={QUEST_CAP} noun="quests" onToggle={() => setAll((v) => !v)} testId="factions-quests-all" />
       {/* THE SILENT HOME-ZONE QUESTS — candidates, said as exactly that. The wiki attributes a
@@ -444,7 +448,7 @@ export default function FactionWorkPanel({ work, held, selfKey, links }: QuestLi
       {work.nearby.length > 0 && work.homeZone !== undefined && (
         <Box sx={{ pt: raise.length > 0 ? 1 : 0 }} data-testid="factions-nearby">
           <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-            Also in {work.homeZone} (faction effect unstated on the wiki):
+            Also in {work.homeZone} (the wiki doesn't say if these move it):
           </Typography>
           {favoredFirst(work.nearby, links).map((q) => (
             <QuestLine key={q.name} quest={q} tone="plain" held={held} selfKey={selfKey} links={links} />

@@ -61,6 +61,8 @@ export interface AttachTurnDeps {
   /** THE ARTIFACT HANDOVER (`artifactOwner.ts attachStateDir`): stops this process persisting,
    *  then answers the directory to send. */
   readonly stateDir: () => string | undefined
+  /** The character's other names' logs and its ledger key (log/config.ts `attachGroupOf`); none for one name. */
+  readonly group?: () => Pick<ParamsFor<'session.attach'>, 'priorLogs' | 'characterKey'>
   /** The host's clock hint, read fresh at each attach. */
   readonly clock: () => ParamsFor<'session.attach'>['clock']
   /** An attach is about to be sent. Answers what to call once the engine has taken it: the
@@ -153,9 +155,11 @@ async function sendAttach(turn: Turn): Promise<boolean> {
   const stateDir = deps.stateDir()
   const clock = deps.clock()
   const taken = deps.attaching()
+  // One character with several names folds all of their logs as one history (aliases).
+  const group = deps.group?.() ?? {}
   let result: { readonly epoch: number; readonly accepted: boolean }
   try {
-    result = await deps.attach(stateDir === undefined ? { logPath, clock } : { logPath, stateDir, clock })
+    result = await deps.attach(stateDir === undefined ? { logPath, clock, ...group } : { logPath, stateDir, clock, ...group })
   } catch (err) {
     return notAttached(turn, err, taken)
   }

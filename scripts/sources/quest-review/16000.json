@@ -79,12 +79,11 @@
             "item": "Bixie Stinger"
           }
         ],
-        "id": "2efb7e96",
+        "id": "9a977f45",
         "kind": "give",
         "npc": "Hendi Mrubble",
         "order": 5,
-        "part": "Walkthrough",
-        "text": "Hand 3 Bixie Stingers to Hendi Mrubble",
+        "text": "Give Bixie Stinger to Hendi Mrubble",
         "zone": "Rivervale"
       },
       {
@@ -99,12 +98,11 @@
       },
       {
         "coin": "10 gold",
-        "id": "1e9536d7",
+        "id": "aa3612fc",
         "kind": "give",
         "npc": "Hendi Mrubble",
         "order": 7,
-        "part": "Walkthrough",
-        "text": "Pay Hendi Mrubble for the cure disease",
+        "text": "Give 10 gold to Hendi Mrubble",
         "zone": "Rivervale"
       }
     ]
@@ -215,8 +213,8 @@
     "wikiFix": "Close the link in 'loot the [[Piranha Tooth], and bring it' so it reads [[Piranha Tooth]]."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "a41d52570c59",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "ab3cde6af6a6",
   "validation": {
     "ok": true,
     "unmatched": [],

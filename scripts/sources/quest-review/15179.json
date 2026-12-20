@@ -98,15 +98,14 @@
         "zone": "Qeynos"
       },
       {
-        "id": "83062a74",
+        "id": "7b71c1c2",
         "kind": "kill",
         "npc": "Zahal the Vile",
         "order": 5,
-        "part": "Walkthrough",
         "receives": [
           "Bag of Troll Guts"
         ],
-        "text": "Kill Zahal the Vile and loot the Bag of Troll Guts",
+        "text": "Kill Zahal the Vile and loot Bag of Troll Guts",
         "zone": "Northern Plains of Karana"
       },
       {
@@ -524,8 +523,8 @@
     "wikiFix": "Write one troll gut payment (10 gold or 1 pp) on the Sansa turn-in line and delete the other."
   },
   "reason": "contradiction",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "eec23aec9ca6",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "5b78ceecee88",
   "signals": [
     "uncoveredHandIn",
     "unaccountedItems",

@@ -179,16 +179,21 @@ export interface CapturedRead {
 /**
  * Keep an item part's or a spell window's picture under the picture root (main/ipc/shotPicture.ts);
  * the path written, or null (no folder chosen, an icon alone, or it failed: the reading never waits on it).
+ * `tier`: the `+N` of an item window, kept under its own file as well (main/ipc/shotPicture.ts is unchanged).
  */
-export function keepPartPicture(kind: 'item' | 'lore' | 'spell' | undefined, name: string, png: Uint8Array | undefined): Promise<string | null> {
+export function keepPartPicture(kind: 'item' | 'lore' | 'spell' | undefined, name: string, png: Uint8Array | undefined, tier = 0): Promise<string | null> {
   if (kind === undefined || png === undefined) return Promise.resolve(null)
+  // A +N window is also kept as its tier's own file (`item_<name>_t4.png`: the name's stem takes the ` t4`), so the
+  // next window of another tier does not write over it; `item_<name>.png` stays the latest, as it always was.
+  if (kind === 'item' && tier > 0) void window.eq.shotKeepPicture('item', `${name} t${String(tier)}`, png).catch(() => undefined)
   return window.eq
     .shotKeepPicture(kind, name, png)
     .then((r) => {
       if (r.status !== 'saved') return null
       // The row's picture beside its details shows now, not at the next focus (owner, 2026-10-24:
-      // "the picture doesn't show up on the right until 10+ seconds later").
-      refreshFolderPictures()
+      // "the picture doesn't show up on the right until 10+ seconds later"). Written over the last
+      // paste's file: the open card loads it again (owner, 2026-12-13, an overlay capture).
+      refreshFolderPictures(true)
       return r.path
     })
     .catch(() => null)

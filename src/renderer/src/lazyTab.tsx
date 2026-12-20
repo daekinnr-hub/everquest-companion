@@ -79,14 +79,19 @@ export function preloadLazyViews(): void {
  * Returns the unsubscribe for an effect's cleanup.
  */
 export function preloadLazyViewsOnceEngineUp(): () => void {
+  return whenEngineUp(preloadLazyViews)
+}
+
+/** Call `fn` once the engine has answered (or will not), and again on each later launch report past folding; the unsubscribe. */
+export function whenEngineUp(fn: () => void): () => void {
   const up = (phase: string): boolean => phase !== 'starting' && phase !== 'folding'
   const off = window.eq.onEngineLaunch((say) => {
-    if (up(say.phase)) preloadLazyViews()
+    if (up(say.phase)) fn()
   })
   void window.eq
     .engineLaunchState()
     .then((say) => {
-      if (up(say.phase)) preloadLazyViews()
+      if (up(say.phase)) fn()
     })
     .catch(() => undefined)
   return off

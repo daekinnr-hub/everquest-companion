@@ -18,14 +18,16 @@ export function headlineClockSec(total: number, dps: number, durationSec: number
 }
 
 /**
- * The Overview card's line under its headline: total · time · active-time rate.
+ * The Overview card's line under its headline: total · time · busy-time rate.
  *
- * The active rate is the fight's, scaled to the rows shown. A headline over a row's own clock can
- * already beat it, and an "active" figure below the headline would say nothing true, so it is
- * left off then (the Combat tab's `ActiveDpsNote` makes the same call).
+ * The busy rate (`SegmentView.activeDps`, over the capped-gap seconds) is the fight's, scaled to
+ * the rows shown. A headline over a row's own clock can already beat it, and a "busy" figure below
+ * the headline would say nothing true, so it is left off then (the Combat tab's `ActiveDpsNote`
+ * makes the same call). Worded "busy", not "active", since 2026-12-13: "active" is the DPS mode's
+ * word for a row's own clock (shared/meterDpsMode.ts), printed on the rows of the same card.
  */
 export function supportLine(v: { total: number; dps: number; activeDps: number }, durationSec: number): string {
   const parts = [`${formatNum(v.total)} total`, fmtDur(headlineClockSec(v.total, v.dps, durationSec))]
-  if (v.activeDps >= v.dps) parts.push(`${formatRate(v.activeDps)} active`)
+  if (v.activeDps >= v.dps) parts.push(`${formatRate(v.activeDps)} busy`)
   return parts.join(' · ')
 }

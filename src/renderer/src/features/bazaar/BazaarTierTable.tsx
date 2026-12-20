@@ -4,15 +4,18 @@
 
 import { type JSX } from 'react'
 import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { coinText } from '@shared/auctionLedger'
 import { formatPlat, type CombinedTiers, type TierLine } from '@shared/bazaar'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { SortHeadCell } from '../../lib/SortHeadCell'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
 
-type TierCol = 'tier' | 'asking' | 'offered' | 'offers' | 'estimate'
+type TierCol = 'tier' | 'asking' | 'offered' | 'offers' | 'sold' | 'paid' | 'estimate'
 // The tiers start in their own order, lowest first: the Tier column ascending.
-const SORT: ColumnSortSpec<TierCol> = { keys: ['tier', 'asking', 'offered', 'offers', 'estimate'], initial: { key: 'tier', dir: 'asc' }, natural: namesUpNumbersDown<TierCol>(['tier']) }
+const SORT: ColumnSortSpec<TierCol> = { keys: ['tier', 'asking', 'offered', 'offers', 'sold', 'paid', 'estimate'], initial: { key: 'tier', dir: 'asc' }, natural: namesUpNumbersDown<TierCol>(['tier']) }
 const value = (t: TierLine, k: TierCol): SortValue => t[k]
+
+const own = (pp: number | null | undefined): string => (pp == null ? '-' : coinText(pp))
 
 export default function BazaarTierTable({ c }: { c: CombinedTiers }): JSX.Element {
   const sort = useColumnSort(TABLE_SORT_KEYS.bazaarTiers, SORT)
@@ -22,7 +25,7 @@ export default function BazaarTierTable({ c }: { c: CombinedTiers }): JSX.Elemen
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         Every tier read as +{c.at}: each tier adds about {Math.round((c.rate - 1) * 100)}% for this item
       </Typography>
-      <Table size="small" sx={{ maxWidth: 560 }}>
+      <Table size="small" sx={{ maxWidth: 720 }}>
         <TableHead>
           <TableRow>
             <SortHeadCell col="tier" state={sort} testid="bazaar-tiers-sort-tier">
@@ -37,6 +40,12 @@ export default function BazaarTierTable({ c }: { c: CombinedTiers }): JSX.Elemen
             <SortHeadCell col="offers" state={sort} align="right" testid="bazaar-tiers-sort-offers">
               Offers
             </SortHeadCell>
+            <SortHeadCell col="sold" state={sort} align="right" testid="bazaar-tiers-sort-sold">
+              You sold
+            </SortHeadCell>
+            <SortHeadCell col="paid" state={sort} align="right" testid="bazaar-tiers-sort-paid">
+              You paid
+            </SortHeadCell>
             <SortHeadCell col="estimate" state={sort} align="right" testid="bazaar-tiers-sort-estimate">
               Estimate
             </SortHeadCell>
@@ -49,6 +58,8 @@ export default function BazaarTierTable({ c }: { c: CombinedTiers }): JSX.Elemen
               <TableCell align="right">{formatPlat(t.asking)}</TableCell>
               <TableCell align="right">{formatPlat(t.offered)}</TableCell>
               <TableCell align="right">{t.offers}</TableCell>
+              <TableCell align="right">{own(t.sold)}</TableCell>
+              <TableCell align="right">{own(t.paid)}</TableCell>
               <TableCell align="right" sx={{ color: 'text.secondary' }}>
                 {formatPlat(t.estimate)}
               </TableCell>

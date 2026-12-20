@@ -20,7 +20,10 @@ import {
   encodePage
 } from '@shared/quests/questProgressKeys'
 import { questFavoritePages } from '@shared/quests/questFavorites'
-import { EMPTY_QUEST_PROGRESS, type QuestDetailIndex, type QuestEvidence, type QuestProgressState } from '@shared/quests/types'
+import { questCountKey } from '@shared/quests/questEvidence'
+import { questEvidenceAliased } from '@shared/quests/questEvidenceAlias'
+import { questItemAliases } from '@shared/quests/questLootWarn'
+import { EMPTY_QUEST_PROGRESS, type QuestDetailIndex, type QuestEvidence, type QuestItemIndex, type QuestProgressState } from '@shared/quests/types'
 import { kept, type Kept } from '../../lib/kept'
 import { useQuestEvidence } from './useQuestEvidence'
 import { useQuestProgress, type UseQuestProgress } from './useQuestProgress'
@@ -44,10 +47,21 @@ export interface QuestTabProgress {
   setTick: (keys: readonly string[], value: boolean | null) => void
 }
 
-/** What the seam needs of the quest data: the page ids, and whether they have loaded. */
+/** What the seam needs of the quest data: the page ids, whether they have loaded, and the items (their game spellings). */
 export interface QuestSeamData {
   loading: boolean
   details: QuestDetailIndex
+  items?: QuestItemIndex
+}
+
+/**
+ * The evidence as the Quests tab's readers take it: the game's spelling of a quest item (`Small Gem` for the Shaman
+ * Epic's `A Small Gem`, `Head of Sir Edwin Motte` for `Head`) also filed under the quest's key
+ * (shared/quests/questEvidenceAlias.ts), so the step boxes, their held words, the overlay and the item warning read the
+ * same counts (owner, 2026-12-10). As it is while the quest data has not loaded. One answer per evidence and data load.
+ */
+export function questTabEvidenceOf(evidence: QuestEvidence, items: QuestItemIndex | undefined): QuestEvidence {
+  return items === undefined ? evidence : questEvidenceAliased(evidence, questItemAliases(items, questCountKey))
 }
 
 type Writers = Pick<QuestTabProgress, 'addToPlan' | 'removeFromPlan' | 'startOver' | 'togglePin' | 'setTick'>
@@ -104,7 +118,7 @@ export function useQuestTabProgress(data: QuestSeamData): QuestTabProgress {
     () => ({
       progress: questTabProgressOf(stored, data),
       loading: !ready,
-      evidence,
+      evidence: questTabEvidenceOf(evidence, data.items),
       ...seamWriters({ addToPlan, removeFromPlan, startOver, togglePin, setTicks }, stored ?? EMPTY_QUEST_PROGRESS, maps.pageToId)
     }),
     [ready, stored, data, maps, evidence, addToPlan, removeFromPlan, startOver, togglePin, setTicks]

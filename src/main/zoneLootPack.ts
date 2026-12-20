@@ -17,6 +17,7 @@ import { buildZoneLootPack, zoneCatalogMobs, type ZoneLootItemFacts, type ZoneLo
 import { readCorpus } from './data/corpusFiles'
 import { itemDb } from './itemLookup'
 import { itemKey, knowledgeFromDb, type ItemDbFile } from './itemsDb'
+import { withResearchedClasses } from './itemsResearch'
 import { committedSoleDroppers } from './planner/gearSupply'
 import { mobCatalog } from './mobLookupLocal'
 
@@ -25,8 +26,8 @@ let SOURCES: ZoneLootSources | null = null
 function itemFacts(name: string): ZoneLootItemFacts | null {
   const entry = itemDb().get(itemKey(name))
   if (!entry) return null
-  const k = knowledgeFromDb(entry)
-  return { stats: k.stats, recipes: (k.recipes?.length ?? 0) > 0, quest: k.quest || k.questUses.length > 0 }
+  const k = withResearchedClasses(knowledgeFromDb(entry))
+  return { stats: k.stats, recipes: (k.recipes?.length ?? 0) > 0, quest: k.quest || k.questUses.length > 0, lore: k.lore }
 }
 
 function sources(): ZoneLootSources {
@@ -55,6 +56,7 @@ export function zoneLootPack(zoneRaw: string): ZoneLootPack {
   if (at !== packsAt) {
     packs.clear()
     packsAt = at
+    SOURCES = null // its sole droppers are an era answer too (gearSupply.ts committedSoleDroppers)
   }
   const hit = packs.get(zoneRaw)
   if (hit) return hit

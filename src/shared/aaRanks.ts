@@ -253,11 +253,6 @@ export function aaClassGroups(ranked: readonly AaRanked[], mine: readonly ClassA
   return [...list.filter((g) => g.mine), ...(all ? list.filter((g) => !g.mine) : [])]
 }
 
-/** The rows of the class tables shown, for their points line. */
-export function aaGroupRows(groups: readonly AaClassGroup[]): AaRanked[] {
-  return groups.flatMap((g) => g.rows)
-}
-
 /** Stored picks, kept only where they are a name to a whole number of ranks. */
 export function sanitizeAaPicks(raw: unknown): AaPicksByCharacter {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}

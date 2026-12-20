@@ -25,12 +25,9 @@ import { useTheme } from '@mui/material'
 import type { ZoneShort } from '@shared/maps'
 import { MOB_CATALOG } from '../mobs/mobSearch'
 import { useRespawnSnap, useSecondsClock } from '../timers/useRespawn'
-import { PinHoverCard, pinTextStyle } from './mapPinChrome'
+import { DIAMOND_PX, PinHoverCard, diamondStyle, pinTextStyle } from './mapPinChrome'
 import { placeableTimerPins, timerPinLabels, timerPinRows, timerZone, type TimerPin } from './respawnPins'
 import type { MapViewport } from './useMapViewport'
-
-/** Diamond edge in CSS pixels — under the teardrop's 9, so a shared spawn point shows both. */
-const PIN_PX = 8
 
 /**
  * The zone's timer rows, joined and memoized — the ONE derivation both this layer and any
@@ -96,13 +93,9 @@ export function MapTimerPins({ timers, vp }: { timers: readonly TimerPin[]; vp: 
             position: 'absolute',
             left: at.px,
             top: at.py,
-            width: PIN_PX,
-            height: PIN_PX,
-            marginLeft: -PIN_PX / 2,
-            marginTop: -PIN_PX / 2,
-            transform: 'rotate(45deg)',
-            background: pinColor,
-            boxShadow: '0 0 0 1px rgba(0,0,0,0.85)',
+            marginLeft: -DIAMOND_PX / 2,
+            marginTop: -DIAMOND_PX / 2,
+            ...diamondStyle(pinColor),
             opacity: 0.9,
             pointerEvents: 'auto',
             zIndex: 2
@@ -119,7 +112,7 @@ export function MapTimerPins({ timers, vp }: { timers: readonly TimerPin[]; vp: 
           style={{
             position: 'absolute',
             left: at.px,
-            top: at.py + PIN_PX,
+            top: at.py + DIAMOND_PX,
             transform: 'translate(-50%, 0)',
             pointerEvents: 'none',
             zIndex: 3,
@@ -133,7 +126,7 @@ export function MapTimerPins({ timers, vp }: { timers: readonly TimerPin[]; vp: 
         <PinHoverCard
           testId="maps-timer-pin-name"
           at={hovered.at}
-          lift={PIN_PX}
+          lift={DIAMOND_PX}
           color={pinColor}
           text={labels.get(hovered.key)?.text ?? ''}
         />

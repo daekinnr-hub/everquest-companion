@@ -3,8 +3,8 @@
 // changes highlighted (red outline and text for removal, green outline and text for addition)").
 //
 // The plan (`socketOptimize.planBoard`) says what each seat should hold; this reads it as one
-// change per seat, so the grid draws a removed gem red and an added one green and nothing else.
-// A seat the plan names no gem for keeps today's gem, unless the plan pulls it (`clears`: its family
+// change per seat, so the grid draws a removed exaltation red and an added one green and nothing else.
+// A seat the plan names no exaltation for keeps today's exaltation, unless the plan pulls it (`clears`: its family
 // now lives elsewhere; `idle`: it helps no class you play). Pure and node-tested
 // (tests/socketDiff.test.mts).
 
@@ -13,22 +13,22 @@ import { ownershipKey } from '../../../../shared/planner/ownership'
 import type { BoardPlan } from './socketOptimize'
 import type { SocketHostCell } from './socketRecommend'
 
-/** One seat whose gem changes. `current` null = an empty socket filled; `target` null = a pull. */
+/** One seat whose exaltation changes. `current` null = an empty socket filled; `target` null = a pull. */
 export interface SeatChange {
   cellId: string
   type: string
   current: string | null
   target: string | null
-  /** the effect the added gem grants there */
+  /** the effect the added exaltation grants there */
   targetEffect?: string
-  /** where the added gem comes from, in the dump's words or the seat it leaves */
+  /** where the added exaltation comes from, in the dump's words or the seat it leaves */
   targetFrom?: string
-  /** why the removed gem goes, when it is not replaced: a sentence for its hover */
+  /** why the removed exaltation goes, when it is not replaced: a sentence for its hover */
   why?: string
 }
 
 export interface BoardDiff {
-  /** `cellId|type` → the change; seats that keep their gem are absent */
+  /** `cellId|type` → the change; seats that keep their exaltation are absent */
   bySeat: ReadonlyMap<string, SeatChange>
   added: number
   removed: number
@@ -38,16 +38,16 @@ export const seatKey = (cellId: string, type: string): string => `${cellId}|${ty
 
 const same = (a: string | null, b: string | null): boolean => (a ?? '').toLowerCase() === (b ?? '').toLowerCase()
 
-/** Where an added gem comes from: a loose copy first (nothing worn moves), else the seat it leaves. */
-function fromOf(gem: string, owned: readonly OwnedExaltation[], sockets: readonly SocketHostCell[]): string | undefined {
-  const key = ownershipKey(gem)
+/** Where an added exaltation comes from: a loose copy first (nothing worn moves), else the seat it leaves. */
+function fromOf(exaltation: string, owned: readonly OwnedExaltation[], sockets: readonly SocketHostCell[]): string | undefined {
+  const key = ownershipKey(exaltation)
   const loose = owned.find((o) => !o.socketed && o.key === key)
   if (loose !== undefined) return loose.where
   const seat = sockets.find((s) => s.currentKey === key)
   return seat === undefined ? undefined : `${seat.cellLabel} (${seat.item})`
 }
 
-/** Why the plan pulls a seat's gem without replacing it, by seat. */
+/** Why the plan pulls a seat's exaltation without replacing it, by seat. */
 function pulls(plan: BoardPlan): Map<string, string> {
   const out = new Map<string, string>()
   for (const c of plan.clears) out.set(seatKey(c.cellId, c.type), `Its effect now comes from ${c.movedTo}.`)
@@ -55,7 +55,7 @@ function pulls(plan: BoardPlan): Map<string, string> {
   return out
 }
 
-/** The whole diff: every seat the plan changes, and how many gems go in and come out. */
+/** The whole diff: every seat the plan changes, and how many exaltations go in and come out. */
 export function boardDiff(
   plan: BoardPlan,
   sockets: readonly SocketHostCell[],
@@ -70,12 +70,12 @@ export function boardDiff(
     const key = seatKey(s.cellId, s.type)
     const p = placed.get(key)
     const why = pulled.get(key)
-    const target = p !== undefined ? p.gemName : why !== undefined ? null : s.currentName
+    const target = p !== undefined ? p.exaltationName : why !== undefined ? null : s.currentName
     if (same(s.currentName, target)) continue
     const change: SeatChange = { cellId: s.cellId, type: s.type, current: s.currentName, target }
     if (p !== undefined) {
       change.targetEffect = p.effect
-      const from = fromOf(p.gemName, owned, sockets)
+      const from = fromOf(p.exaltationName, owned, sockets)
       if (from !== undefined) change.targetFrom = from
     } else if (why !== undefined) {
       change.why = why

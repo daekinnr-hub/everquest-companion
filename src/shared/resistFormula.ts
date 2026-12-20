@@ -282,15 +282,33 @@ export function expectedDamageFraction(rc: number): number {
 // The class bonus is real and it is modelled where it belongs — in the ESTIMATE of R, off the
 // observations that were actually made in overchannel.
 
-/** The one threshold all three bands are drawn at. Owner's number. */
+/**
+ * The overchannel line (`very resistant` below it), and the plain line's old single value. Owner's
+ * number. The plain line has two values since 2026-12-13, below.
+ */
 export const BENCHMARK_LANDS_AT = 0.6
+
+/**
+ * HYSTERESIS ON THE PLAIN LINE (owner, 2026-12-13, review queue section 2 option D). One line at
+ * 60% made a mob near it flip with every cast: the owner's Cleric of Innoruuk flipped 8 times in 14
+ * casts. Now a mob BECOMES `resistant` only when the plain spell lands under 50%, and a mob that is
+ * already resistant STOPS being resistant only when it lands over 70%. Between the two it keeps the
+ * word it had. With no word yet (a mob first seen this session) the 50% line is the one that
+ * applies. The memory of the last word is the caller's (`main/resist/profile.ts`).
+ */
+export const BECOMES_RESISTANT_BELOW = 0.5
+export const STOPS_RESISTANT_ABOVE = 0.7
 
 /** Under this R the top band says `weak` rather than `normal`. The one band drawn on R itself. */
 export const WEAK_BELOW = 10
 
-/** The band from the two probabilities. The boundary belongs to the more optimistic band. */
-export function benchmarkGuidance(pPlain: number, pOver: number): ResistGuidance {
-  if (pPlain >= BENCHMARK_LANDS_AT) return 'should land'
+/**
+ * The band from the two probabilities. `wasResistant` is the cell's last word (true for
+ * `resistant` and `very resistant`); it decides which of the two plain lines applies.
+ */
+export function benchmarkGuidance(pPlain: number, pOver: number, wasResistant = false): ResistGuidance {
+  const lands = wasResistant ? pPlain > STOPS_RESISTANT_ABOVE : pPlain >= BECOMES_RESISTANT_BELOW
+  if (lands) return 'should land'
   return pOver >= BENCHMARK_LANDS_AT ? 'needs overchannel' : 'may not land even with overchannel'
 }
 
@@ -305,12 +323,14 @@ export function benchmarkTag(R: number, guidance: ResistGuidance): ResistTag {
  * The benchmark for one R, at the viewer's level against this mob.
  *
  * `viewerLevel` null (or `mobLevel` null) means an even-level reading, which is exactly the reading
- * the old R bands used and the only one available when nothing states a level.
+ * the old R bands used and the only one available when nothing states a level. `wasResistant` is
+ * the hysteresis memory (`benchmarkGuidance`).
  */
 export function resistBenchmark(
   R: number,
   viewerLevel: number | null,
-  mobLevel: number | null
+  mobLevel: number | null,
+  wasResistant = false
 ): ResistBenchmark {
   const atMobLevel = viewerLevel === null || mobLevel === null
   const level = atMobLevel ? (mobLevel ?? 0) : viewerLevel
@@ -318,6 +338,6 @@ export function resistBenchmark(
   const rc0 = R + lm
   const pPlain = pFullDamage(rc0)
   const pOver = pFullDamage(rc0 + OVERCHANNEL_RESIST_ADJ)
-  const guidance = benchmarkGuidance(pPlain, pOver)
+  const guidance = benchmarkGuidance(pPlain, pOver, wasResistant)
   return { level, mobLevel, atMobLevel, pPlain, pOver, guidance, tag: benchmarkTag(R, guidance) }
 }

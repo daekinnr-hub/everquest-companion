@@ -86,6 +86,7 @@ import {
 import { launchApp, mainWindow, makeUserData, removeUserData } from './appWindow.mjs'
 // The remount guard (JOS-279) — see `skyMount` below and that module's header for the argument.
 import { mountGuard, type MountGuard } from './viewRemount.mjs'
+import { chipOn } from './chips.mjs'
 
 const NAV_SKY = '[data-testid="nav-posky"]'
 const NAV_OVERVIEW = '[data-testid="nav-overview"]'
@@ -134,13 +135,8 @@ const UNSTAR = '[aria-label="Unfavorite this quest"]'
  */
 const PAGE = 40
 
-/** Is the box ticked? `null` when it is not mounted — never confused with "unticked". */
-function boxState(page: Page, box: string = BOX): Promise<boolean | null> {
-  return page.evaluate(
-    (sel) => (document.querySelector(`${sel} input`) as HTMLInputElement | null)?.checked ?? null,
-    box
-  )
-}
+/** Is the chip on? `null` when it is not mounted, never confused with off. */
+const boxState = (page: Page, box: string = BOX): Promise<boolean | null> => chipOn(page, box)
 
 /** What the renderer has actually stored, verbatim. `null` when the key was never written. */
 function storedValue(page: Page, key: string = KEY): Promise<string | null> {
@@ -175,7 +171,7 @@ function expandedNames(page: Page): Promise<string[]> {
 
 /**
  * THE PRECONDITION EVERY EXPANDED-ROW ASSERTION IN THIS FILE RESTS ON, and which for six ledgered
- * runs was left to luck (AGENTS.md's flake ledger; fixed in JOS-279).
+ * runs was left to luck (the original's flake ledger, docs/agents-archive.md; fixed in JOS-279).
  *
  * This spec launches against the machine's OWN growing log rather than a staged fixture, so the
  * `viewKey` rebuilds `App` pushes as the historical fold lands arrive while the spec is already
@@ -630,7 +626,7 @@ async function main(): Promise<void> {
       // used to be the whole of this step's defence against the historical fold still remounting
       // the tab underneath — which it can be in the first seconds of a launch against a real log,
       // and which would close a row this step had just opened. Order alone was a bet, and it lost
-      // six times (AGENTS.md's ledger): both expanded-row steps now hold the precondition
+      // six times (the flake ledger, docs/agents-archive.md): both expanded-row steps now hold the precondition
       // themselves, through `withStableMount`, and the order is kept only for what it was always
       // also worth — starting from a paged list of closed rows.
       await stepCollapsedRowsDrawNoPanel(page)

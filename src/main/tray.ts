@@ -58,6 +58,7 @@ import {
   trayNoticeBounds,
   type CloseToTrayPrefs
 } from '../shared/closeToTray'
+import { devRendererUrl } from './devRendererUrl'
 import { E2E } from './e2e'
 import { logError } from './errorLog'
 import { getCloseToTray, setCloseToTray } from './storeCloseToTray'
@@ -329,7 +330,7 @@ function createTrayNoticeWindow(): BrowserWindow {
   w.on('closed', () => {
     noticeWindow = null
   })
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL
+  const rendererUrl = devRendererUrl()
   if (rendererUrl) void w.loadURL(`${rendererUrl}/tray.html`)
   else void w.loadFile(join(__dirname, '../renderer/tray.html'))
   return w

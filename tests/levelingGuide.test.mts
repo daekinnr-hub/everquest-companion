@@ -23,38 +23,37 @@ import {
   rangeOf,
   rankColumn,
   routeBands,
-  sanitizeGuidePrefs,
   DEFAULT_GUIDE_PREFS,
   zoneKind,
   type GuideData,
   type LevelRow
 } from '../src/shared/levelingGuide'
-import { CLASSIC_TOKEN_CRAWL_ZONES, tokenZones } from '../src/shared/levelingGuideToken'
+import { KUNARK_TOKEN_CRAWL_ZONES, tokenZones } from '../src/shared/levelingGuideToken'
+import { sanitizeGuidePrefs } from '../src/shared/levelingGuidePrefs'
 import { bandAlternates } from '../src/shared/levelingGuideAlternates'
-import { setEraClock } from '../src/shared/eraScope'
 import devRouteJson from '../src/renderer/src/data/levelingDevRoute.json'
 
 const empty: GuideData = { levels: [], gold: [], motes: [], dc: [] }
 
-test('a range "a-b" holds dings a+1..b; by 3 ends at 48-50', () => {
+test('a range "a-b" holds dings a+1..b; by 3 ends at 54-55', () => {
   assert.equal(rangeOf(2, 5), '1-5')
   assert.equal(rangeOf(5, 5), '1-5')
   assert.equal(rangeOf(6, 5), '5-10')
   assert.equal(rangeOf(50, 5), '45-50')
   assert.equal(rangeOf(2, 1), '1-2')
   assert.equal(rangeOf(48, 3), '45-48')
-  assert.equal(rangeOf(49, 3), '48-50')
-  assert.equal(rangeOf(50, 3), '48-50')
-  assert.deepEqual(levelRanges(3).slice(-2), ['45-48', '48-50'])
-  assert.equal(levelRanges(1).length, 49)
-  assert.equal(levelRanges(5).length, 10)
+  assert.equal(rangeOf(55, 3), '54-55')
+  assert.deepEqual(levelRanges(3).slice(-2), ['51-54', '54-55'])
+  assert.equal(levelRanges(1).length, 54)
+  assert.equal(levelRanges(5).length, 11)
 })
 
-test('gold and motes rows carry the level the player was at; 50 is its own column', () => {
+test('gold and motes rows carry the level the player was at; 55, the cap, is its own column', () => {
   assert.equal(farmRange(10, 5), '10-15') // at 10, working toward ding 11
   assert.equal(farmRange(9, 5), '5-10')
   assert.equal(farmRange(49, 5), '45-50')
-  assert.equal(farmRange(50, 5), atCapColumn())
+  assert.equal(farmRange(50, 5), '50-55', 'a row at 50 works toward ding 51')
+  assert.equal(farmRange(55, 5), atCapColumn())
   assert.deepEqual(guideColumns('levels', 5).includes(atCapColumn()), false)
   assert.deepEqual(guideColumns('gold', 5).at(-1), atCapColumn())
   assert.deepEqual(guideColumns('potential', 5).at(-1), atCapColumn())
@@ -122,7 +121,7 @@ test('gold counts kept loot only when asked; potential is motes over gold-row ho
     gold: [
       ['Z', 10, 'S', 1, 100, 50],
       ['Z', 10, 'G', 1, 100, 0],
-      ['Y', 50, 'S', 2, 400, 0]
+      ['Y', 55, 'S', 2, 400, 0]
     ],
     motes: [
       ['Z', 10, 6],
@@ -302,7 +301,7 @@ test('route: a one-level blip under 15% faster folds into the zone around it; th
   assert.equal(folded, 1)
   assert.deepEqual(
     bands.map((b) => [b.from, b.to, b.zone]),
-    [[1, 50, 'A']]
+    [[1, 55, 'A']]
   )
 })
 
@@ -315,30 +314,30 @@ test('route: a one-level band 15%+ faster stays; levels with no winner keep the 
       [1, 5, 'A'],
       [5, 6, 'B'],
       [6, 12, 'A'],
-      [12, 50, 'C'] // no data after 15: stays in C
+      [12, 55, 'C'] // no data after 15: stays in C
     ]
   )
 })
 
 test('token: fastest version per zone, the fastest five starred, hours per token', () => {
   const { zones, hoursPerToken } = tokenZones([
-    ['Kedge Keep', 2, 20],
-    ['Kedge Keep 4 (Refined)', 1, 40],
-    ['Permafrost Keep', 1, 10],
-    ["Nagafen's Lair", 1, 15],
-    ['The Plane of Hate 4 (Refined)', 1, 60],
-    ['The Plane of Fear', 1, 30],
-    ['The Ruins of Old Guk', 1, 90],
+    ['Chardok', 2, 20],
+    ['Chardok 4 (Refined)', 1, 40],
+    ['Kaesora', 1, 10],
+    ['City of Mist', 1, 15],
+    ["Karnor's Castle 4 (Refined)", 1, 60],
+    ['Old Sebilis', 1, 30],
+    ['Temple of Droga', 1, 90],
     ['New Sebilis Expedition 4 (Refined)', 30, 5]
   ])
-  assert.equal(zones.length, CLASSIC_TOKEN_CRAWL_ZONES.length)
+  assert.equal(zones.length, KUNARK_TOKEN_CRAWL_ZONES.length)
   assert.deepEqual(
     zones.filter((z) => z.pick).map((z) => z.zone),
-    ['Permafrost Keep', "Nagafen's Lair", 'Kedge Keep', 'The Plane of Fear', 'The Plane of Hate']
+    ['Kaesora', 'City of Mist', 'Chardok', 'Old Sebilis', "Karnor's Castle"]
   )
-  assert.equal(zones.find((z) => z.zone === 'Kedge Keep')?.runs, 3)
+  assert.equal(zones.find((z) => z.zone === 'Chardok')?.runs, 3)
   assert.equal(hoursPerToken, (10 + 15 + 20 + 30 + 60) / 60)
-  assert.equal(tokenZones([['Kedge Keep', 1, 20]]).hoursPerToken, null)
+  assert.equal(tokenZones([['Chardok', 1, 20]]).hoursPerToken, null)
 })
 
 test('formatting and stored settings', () => {
@@ -395,8 +394,9 @@ test('the developer route at base rate: New Sebilis 4, Befallen 4, Kedge Keep, t
   for (let d = 11; d <= 26; d++) if (at(d) === 'Befallen 4 (Refined)') befallen++
   assert.ok(befallen >= 12, `Befallen 4 holds ${String(befallen)} of 16 levels in 10-26`)
   // Either takes each level's better side (owner, 2026-11-29: "solo and group need to be split"), so
-  // the group-only Old Paineel wins 32-35 and Kedge Keep holds 35-46 solo
-  assert.ok(bands.some((b) => b.from <= 35 && b.to === 46 && b.zone === 'Kedge Keep' && b.side === 'S'))
+  // Kedge Keep holds the mid-30s to 46. Its side moves with the owner's play: solo until the
+  // 2026-12-12 evening regeneration, when more solo Kedge time let its group rows win from 34.
+  assert.ok(bands.some((b) => b.from <= 35 && b.to === 46 && b.zone === 'Kedge Keep'))
   for (let d = 47; d <= 50; d++) assert.ok(['The Plane of Hate', 'The Plane of Fear'].includes(baseZoneName(at(d))), `ding ${String(d)}: ${at(d)}`)
   assert.match((devRouteJson as { about: string }).about, /computed by the app's own Leveling guide code/)
 })
@@ -411,11 +411,8 @@ test('the player picks the minimums: time in zone and levels gained', () => {
   assert.equal(anyTime.shown.length, 0) // under 18 s is no rate
 })
 
-test('the cap follows the date (owner, 2026-11-29: "sure we can follow the date"): 50 now, 55 from Rulers of Kunark', () => {
-  assert.equal(guideLevelCap(), 50, 'the tests stand on 2026-11-28')
-  assert.equal(atCapColumn(), '50')
-  setEraClock(() => new Date(2026, 11, 8, 0, 0, 1))
-  try {
+test('the cap is 55 (Rulers of Kunark; no date flag since 2026-12-08)', () => {
+  {
     assert.equal(guideLevelCap(), 55)
     assert.equal(atCapColumn(), '55')
     assert.equal(rangeOf(50, 5), '45-50')
@@ -441,8 +438,29 @@ test('the cap follows the date (owner, 2026-11-29: "sure we can follow the date"
     assert.equal(gold.best.get('50-55')?.rate, 100)
     assert.equal(gold.best.get('55')?.rate, 300)
     const { bands } = routeBands(data.levels, 'A')
-    assert.deepEqual(bands.map((b) => [b.from, b.to, b.zone]), [[51, 55, 'A']], 'the route runs on past 50 to the new cap')
-  } finally {
-    setEraClock(null)
+    assert.deepEqual(bands.map((b) => [b.from, b.to, b.zone]), [[51, 55, 'A']], 'the route runs on past 50 to the cap')
   }
+})
+
+test('ten-level grouping is selectable and partitions ding milestones without overlap', () => {
+  assert.equal(sanitizeGuidePrefs({ by: 10 }).by, 10)
+  assert.equal(rangeOf(2, 10), '1-10')
+  assert.equal(rangeOf(10, 10), '1-10')
+  assert.equal(rangeOf(11, 10), '10-20')
+  assert.equal(rangeOf(20, 10), '10-20')
+  assert.equal(farmRange(10, 10), '10-20')
+})
+
+test('the run settings (PR #25) read from the one Guide key, and a broken value is the default', () => {
+  const d = sanitizeGuidePrefs({})
+  assert.equal(d.journey, false)
+  assert.equal(d.timeMode, 'active')
+  assert.deepEqual(d.runStarts, {})
+  const p = sanitizeGuidePrefs({ journey: true, timeMode: 'real', runStarts: { 'drywrought_oggok:enc/mnk/pal': 5, bad: 'x', neg: -1 } })
+  assert.equal(p.journey, true)
+  assert.equal(p.timeMode, 'real')
+  assert.deepEqual(p.runStarts, { 'drywrought_oggok:enc/mnk/pal': 5 })
+  assert.equal(sanitizeGuidePrefs({ timeMode: 'wall' }).timeMode, 'active')
+  assert.equal(sanitizeGuidePrefs({ by: 10 }).by, 10, 'groups of 10 sit beside 1, 2, 3 and 5')
+  assert.deepEqual(Object.keys(DEFAULT_GUIDE_PREFS).filter((k) => !(k in sanitizeGuidePrefs({}))), [])
 })

@@ -8,11 +8,18 @@
 // blue and 3.1 green, and the grade floor rises with difficulty. `shared/zoneAdvice.ts` carries
 // the figures, their provenance, and why "best gear" is not here yet.
 
-import test from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { MOTES_PER_100, moteGradeCap, nextAdviceSort, rankZones, sortAdvice } from '../src/shared/zoneAdvice'
 import { zoneLevelBand, type ZoneLevelBand } from '../src/shared/zoneLevels'
 import mobsJson from '../src/renderer/src/data/eqlegends/mobs.json'
+import { setExpansionPrefs as setKunarkScope } from '../src/shared/eraScope'
+
+// KUNARK_UNTICKED_SCOPE: these era rules are asked with Kunark unticked in Preferences > Expansions, the
+// classic scope (the date flag came out on 2026-12-08, so the default is Kunark). The hooks make the unit
+// runner give this file its own process.
+before(() => setKunarkScope({ excluded: ['kunark'] }))
+after(() => setKunarkScope({ excluded: [] }))
 
 function band(low: number, high: number): ZoneLevelBand {
   const levels: number[] = []

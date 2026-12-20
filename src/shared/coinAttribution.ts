@@ -18,6 +18,7 @@
 // bought is worth what that sale paid (`lootSales`), so a player who sells by hand is not valued at
 // nothing for every item that never auto-sold.
 
+import { skippedBags } from './lootDisposition'
 import type { ProgressionSnap } from './progressionTypes'
 import type { LootEvent } from './types'
 
@@ -25,10 +26,10 @@ type CoinColumns = Pick<ProgressionSnap, 'coinTs' | 'coinCopper' | 'coinSold'>
 
 const key = (item: string): string => item.trim().toLowerCase()
 
-/** Loot you held afterwards (bags, hoard, depot): an auto-sold, destroyed or combined item never
- *  reaches a merchant. */
+/** Loot you held afterwards (bags, hoard, depot): an auto-sold, auto-collected, destroyed or combined
+ *  item never reaches a merchant. */
 const kept = (ev: LootEvent): boolean =>
-  ev.disposition !== 'sold' && ev.disposition !== 'destroyed' && ev.disposition !== 'combined'
+  !skippedBags(ev) && ev.disposition !== 'destroyed' && ev.disposition !== 'combined'
 
 /** Per item, the indexes into `loot` of the kept copies not yet sold, oldest first. */
 type Pending = Map<string, number[]>

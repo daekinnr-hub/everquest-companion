@@ -47,6 +47,7 @@ pub enum Kind {
     AaPotion,
     AaSpend,
     AllyPetLeader,
+    ArteChange,
     BuffApply,
     BuffFade,
     BuffWearOff,
@@ -83,8 +84,10 @@ pub enum Kind {
     Mitigation,
     Offer,
     OtherCastBegin,
+    OtherCastFailed,
     OutputFile,
     PetClaim,
+    PetLimit,
     PetSay,
     PlayerDeath,
     PoisonCoat,
@@ -128,6 +131,7 @@ impl Kind {
             Kind::AaPotion => "aaPotion",
             Kind::AaSpend => "aaSpend",
             Kind::AllyPetLeader => "allyPetLeader",
+            Kind::ArteChange => "arteChange",
             Kind::BuffApply => "buffApply",
             Kind::BuffFade => "buffFade",
             Kind::BuffWearOff => "buffWearOff",
@@ -164,8 +168,10 @@ impl Kind {
             Kind::Mitigation => "mitigation",
             Kind::Offer => "offer",
             Kind::OtherCastBegin => "otherCastBegin",
+            Kind::OtherCastFailed => "otherCastFailed",
             Kind::OutputFile => "outputFile",
             Kind::PetClaim => "petClaim",
+            Kind::PetLimit => "petLimit",
             Kind::PetSay => "petSay",
             Kind::PlayerDeath => "playerDeath",
             Kind::PoisonCoat => "poisonCoat",
@@ -208,6 +214,7 @@ impl Kind {
             "aaPotion" => Kind::AaPotion,
             "aaSpend" => Kind::AaSpend,
             "allyPetLeader" => Kind::AllyPetLeader,
+            "arteChange" => Kind::ArteChange,
             "buffApply" => Kind::BuffApply,
             "buffFade" => Kind::BuffFade,
             "buffWearOff" => Kind::BuffWearOff,
@@ -244,8 +251,10 @@ impl Kind {
             "mitigation" => Kind::Mitigation,
             "offer" => Kind::Offer,
             "otherCastBegin" => Kind::OtherCastBegin,
+            "otherCastFailed" => Kind::OtherCastFailed,
             "outputFile" => Kind::OutputFile,
             "petClaim" => Kind::PetClaim,
+            "petLimit" => Kind::PetLimit,
             "petSay" => Kind::PetSay,
             "playerDeath" => Kind::PlayerDeath,
             "poisonCoat" => Kind::PoisonCoat,
@@ -275,7 +284,7 @@ impl Kind {
 
     /// Every kind this build knows, for the round-trip test. `Other` is deliberately absent: it is
     /// the answer to an unknown string, not a kind anything writes.
-    pub const ALL: [Kind; 67] = [
+    pub const ALL: [Kind; 70] = [
         Kind::AaActivate,
         Kind::AaGain,
         Kind::AaList,
@@ -283,6 +292,7 @@ impl Kind {
         Kind::AaPotion,
         Kind::AaSpend,
         Kind::AllyPetLeader,
+        Kind::ArteChange,
         Kind::BuffApply,
         Kind::BuffFade,
         Kind::BuffWearOff,
@@ -319,8 +329,10 @@ impl Kind {
         Kind::Mitigation,
         Kind::Offer,
         Kind::OtherCastBegin,
+        Kind::OtherCastFailed,
         Kind::OutputFile,
         Kind::PetClaim,
+        Kind::PetLimit,
         Kind::PetSay,
         Kind::PlayerDeath,
         Kind::PoisonCoat,
@@ -353,9 +365,12 @@ impl Kind {
 /// absent — so a user-authored alert naming a field that does not exist still matches nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
+    AbilitiesAllow,
     Ability,
     Action,
+    Allowed,
     Amount,
+    Arte,
     Attacker,
     AutoAttack,
     Bonus,
@@ -394,6 +409,8 @@ pub enum Key {
     Killer,
     Kind,
     Level,
+    /// A con line's ` (loot locked)` tail, written only when the line carried it.
+    LootLocked,
     Mob,
     Modifier,
     Modifiers,
@@ -436,6 +453,7 @@ pub enum Key {
     Value,
     Verb,
     Via,
+    ViaAllows,
     Who,
     Zone,
 }
@@ -446,9 +464,12 @@ impl Key {
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
+            Key::AbilitiesAllow => "abilitiesAllow",
             Key::Ability => "ability",
             Key::Action => "action",
+            Key::Allowed => "allowed",
             Key::Amount => "amount",
+            Key::Arte => "arte",
             Key::Attacker => "attacker",
             Key::AutoAttack => "autoAttack",
             Key::Bonus => "bonus",
@@ -487,6 +508,7 @@ impl Key {
             Key::Killer => "killer",
             Key::Kind => "kind",
             Key::Level => "level",
+            Key::LootLocked => "lootLocked",
             Key::Mob => "mob",
             Key::Modifier => "modifier",
             Key::Modifiers => "modifiers",
@@ -529,6 +551,7 @@ impl Key {
             Key::Value => "value",
             Key::Verb => "verb",
             Key::Via => "via",
+            Key::ViaAllows => "viaAllows",
             Key::Who => "who",
             Key::Zone => "zone",
         }
@@ -541,9 +564,12 @@ impl Key {
     pub fn parse(s: &str) -> Option<Key> {
         // A match on the string, not a map — a call site passing a literal folds to a constant.
         Some(match s {
+            "abilitiesAllow" => Key::AbilitiesAllow,
             "ability" => Key::Ability,
             "action" => Key::Action,
+            "allowed" => Key::Allowed,
             "amount" => Key::Amount,
+            "arte" => Key::Arte,
             "attacker" => Key::Attacker,
             "autoAttack" => Key::AutoAttack,
             "bonus" => Key::Bonus,
@@ -582,6 +608,7 @@ impl Key {
             "killer" => Key::Killer,
             "kind" => Key::Kind,
             "level" => Key::Level,
+            "lootLocked" => Key::LootLocked,
             "mob" => Key::Mob,
             "modifier" => Key::Modifier,
             "modifiers" => Key::Modifiers,
@@ -624,6 +651,7 @@ impl Key {
             "value" => Key::Value,
             "verb" => Key::Verb,
             "via" => Key::Via,
+            "viaAllows" => Key::ViaAllows,
             "who" => Key::Who,
             "zone" => Key::Zone,
             _ => return None,
@@ -631,10 +659,13 @@ impl Key {
     }
 
     /// Every key, for the round-trip test.
-    pub const ALL: [Key; 85] = [
+    pub const ALL: [Key; 90] = [
+        Key::AbilitiesAllow,
         Key::Ability,
         Key::Action,
+        Key::Allowed,
         Key::Amount,
+        Key::Arte,
         Key::Attacker,
         Key::AutoAttack,
         Key::Bonus,
@@ -673,6 +704,7 @@ impl Key {
         Key::Killer,
         Key::Kind,
         Key::Level,
+        Key::LootLocked,
         Key::Mob,
         Key::Modifier,
         Key::Modifiers,
@@ -715,6 +747,7 @@ impl Key {
         Key::Value,
         Key::Verb,
         Key::Via,
+        Key::ViaAllows,
         Key::Who,
         Key::Zone,
     ];

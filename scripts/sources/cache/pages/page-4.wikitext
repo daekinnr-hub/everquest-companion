@@ -259,7 +259,8 @@ We are excited to see what the community uncovers as we explore these lands toge
 |}
 *Cannot enter before level 46
 
-== Kunark ==
+== Rulers of Kunark ==
+''Blue dots mark prime hunting levels reported by players. Blank cells are unrated.''
 
 {| class="wikitable sortable sticky-header" style="width: 100%; table-layout: fixed;"
 |- style="position: sticky; top: 0; background-color: #eaecf0; z-index: 2;"
@@ -277,59 +278,56 @@ We are excited to see what the community uncovers as we explore these lands toge
 ! style=" min-width: 45px;" | 45
 ! style=" min-width: 45px;" | 50
 ! style=" min-width: 45px;" | 55
-! style=" min-width: 45px;" | 60
 |-
-| [[Field of Bone]] || 1 - 25 || || || || || || || || || || || || ||
+| [[Field of Bone]] || || || || || || || || || || || || ||
 |-
-| [[Swamp of No Hope]] || 1 - 25 || || || || || || || || || || || || ||
+| [[Swamp of No Hope]] || || || || || || || || || || || || ||
 |-
-| [[Lake of Ill Omen]] || 1 - 30 || || || || || || || || || || || || ||
+| [[Lake of Ill Omen]] || || || || || || || || || || || || ||
 |-
-| [[East Cabilis]] || 1 - 75 || || || || || || || || || || || || ||
+| [[Cabilis]] || || || || || || || || || || || || ||
 |-
-| [[West Cabilis]] || 1 - 75 || || || || || || || || || || || || ||
+| [[Kurn's Tower]] || 15 || || || || [[file:lightblueCircle.png]] || || || || || || || ||
 |-
-| [[Kurn's Tower]] || 5 - 30 || || || || || || || || || || || || ||
+| [[Warsliks Woods]] || || || || || || || || || || || || ||
 |-
-| [[Warsliks Woods]] || 5 - 30 || || || || || || || || || || || || ||
+| [[Timorous Deep]] || || || || || || || || || || || || ||
 |-
-| [[Timorous Deep]] || 1 - 20 || || || || || || || || || || || || ||
+| [[Tomar's Terrorfields]] || || || || || || || || || || || || ||
 |-
-| [[Firiona Vie]] || 20 - 35 || || || || || || || || || || || || ||
+| [[Frontier Mountains]] || || || || || || || || || || || || ||
 |-
-| [[Frontier Mountains]] || 20 - 45 || || || || || || || || || || || || ||
+| [[Dalnir]] || 20 - 25 || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || || || || || ||
 |-
-| [[Dalnir]] || 25 - 35 || || || || || || || || || || || || ||
+| [[The Overthere]] || || || || || || || || || || || || ||
 |-
-| [[The Overthere]] || 15 - 40 || || || || || || || || || || || || ||
+| [[Kaesora]] || 20 - 35 || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || || || ||
 |-
-| [[Kaesora]] || 30 - 50 || || || || || || || || || || || || ||
+| [[Trakanon's Teeth]] || 20 - 30 || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || || || || ||
 |-
-| [[Trakanon's Teeth]] || 30 - 50 || || || || || || || || || || || || ||
+| [[Emerald Jungle]] || || || || || || || || || || || || ||
 |-
-| [[Emerald Jungle]] || 30 - 45 || || || || || || || || || || || || ||
+| [[Mines of Nurga]] || 30 - 35 || || || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || || || ||
 |-
-| [[Mines of Nurga]] || 40 - 55 || || || || || || || || || || || || ||
+| [[Temple of Droga]] || 30 - 35 || || || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || || || ||
 |-
-| [[Temple of Droga]] || 45 - 60 || || || || || || || || || || || || ||
+| [[Dreadlands]] || || || || || || || || || || || || ||
 |-
-| [[Dreadlands]] || 35 - 50 || || || || || || || || || || || || ||
+| [[City of Mist]] || 35 || || || || || || || || [[file:lightblueCircle.png]] || || || ||
 |-
-| [[City of Mist]] || 35 - 50 || || || || || || || || || || || || ||
+| [[Burning Wood]] || || || || || || || || || || || || ||
 |-
-| [[Burning Woods]] || 35 - 50 || || || || || || || || || || || || ||
+| [[Karnor's Castle]] || 40 - 45 || || || || || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || ||
 |-
-| [[Karnor's Castle]] || 40 - 55 || || || || || || || || || || || || ||
+| [[Skyfire Mountains]] || || || || || || || || || || || || ||
 |-
-| [[Skyfire Mountains]] || 45 - 60 || || || || || || || || || || || || ||
+| [[Howling Stones]] || || || || || || || || || || || || ||
 |-
-| [[Howling Stones]] || 40 - 60 || || || || || || || || || || || || ||
+| [[Chardok]] || 50 || || || || || || || || || || || [[file:lightblueCircle.png]] ||
 |-
-| [[Chardok]] || 40 - 60 || || || || || || || || || || || || ||
+| [[Old Sebilis]] || 45 - 50 || || || || || || || || || || [[file:lightblueCircle.png]] || [[file:lightblueCircle.png]] || [[file:goldCircle.png]]
 |-
-| [[Old Sebilis]] || 40 - 60 || || || || || || || || || || || || ||
-|-
-| [[Veeshan's Peak]] || 60 - 75 || || || || || || || || || || || || ||
+| [[Veeshan's Peak]] || || || || || || || || || || || || ||
 |}
 
 == Velious ==

@@ -23,7 +23,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright-core'
-import { ARTIFACTS, check, countOf, hoverAt, note, settle, settleCount, settleGone } from './appHarness.mjs'
+import { ARTIFACTS, check, countOf, hoverAt, note, settle, settleCount, settleGone, shotsAsked } from './appHarness.mjs'
 import { playWho } from './gameplay.mjs'
 import type { FixtureLog } from './logFixture.mjs'
 
@@ -161,6 +161,9 @@ export async function stepNewAtLevel(page: Page, log: FixtureLog): Promise<void>
  * assertions about exactly those. A camera earns no right to disturb the thing it photographs.
  */
 export async function shootUnlockPanel(app: ElectronApplication, page: Page): Promise<void> {
+  // ONLY WHEN PICTURES ARE ASKED FOR (`shotsAsked`, audit 2026-12-14 row 9): this SHOWS an app
+  // window on the desktop, and no check reads the picture, so a gate takes none.
+  if (!shotsAsked()) return
   const setShown = (show: boolean): Promise<void> =>
     app.evaluate(({ BrowserWindow }, on) => {
       const w = BrowserWindow.getAllWindows().find((x) => !x.webContents.getURL().includes('kind='))
@@ -329,17 +332,24 @@ export async function stepUnlockSearch(page: Page): Promise<void> {
  * produced, and a shaman is not guaranteed; the SEARCH answers whether or not a loadout is known,
  * which makes this the one deterministic route to the same flag.
  *
- * TWO SPELLS, ONE LINE APART, and that is the whole point of the pair: `Sloths Healing` and
- * `Snails Healing` are the same shaman heal-over-time ladder and differ only in era. A chip on both
+ * TWO SPELLS, ONE LINE APART, and that is the whole point of the pair: `Chloroblast` and
+ * `Superior Healing` are the same druid and shaman heal ladder and differ only in era. A chip on both
  * would mean the join is marking everything; a chip on neither would mean it is marking nothing.
+ *
+ * A VELIOUS SPELL, NOT A KUNARK ONE. The pair was `Sloths Healing` (Kunark) and `Snails Healing` until
+ * Rulers of Kunark went live (2026-12-08): from then on the app lifts a Kunark mark at use
+ * (`shared/spellEra.ts spellOutOfEra`), so Sloths Healing is in era and rightly wears no chip. The app
+ * reads the real clock, so the out-of-era witness has to be content of an expansion that has not
+ * opened: Chloroblast's page banner is `{{Velious Era}}` and the sidecar says out of era. When Velious
+ * opens, pick a spell from the next unopened expansion.
  */
 export async function stepUnlockEra(page: Page): Promise<void> {
-  if ((await typeQuery(page, 'sloths healing')) !== 1) {
+  if ((await typeQuery(page, 'chloroblast')) !== 1) {
     check('a search for an out-of-era spell returns the results body', false)
     return
   }
   const named = await page.evaluate((s) => (document.querySelector(s) as HTMLElement | null)?.innerText ?? '', SPELL_NAME)
-  check('the search finds a spell the wiki badges out of era rather than hiding it', named === 'Sloths Healing', named)
+  check('the search finds a spell the wiki badges out of era rather than hiding it', named === 'Chloroblast', named)
   check('…and the row says so', (await countOf(page, ERA_CHIP)) === 1, `${String(await countOf(page, ERA_CHIP))} chips`)
 
   // The card behind the same name carries the same verdict — the surface that has no row to chip.
@@ -361,9 +371,9 @@ export async function stepUnlockEra(page: Page): Promise<void> {
     await settleGone(page, SPELL_CARD, { timeoutMs: 5_000 })
   }
 
-  await typeQuery(page, 'snails healing')
+  await typeQuery(page, 'superior healing')
   const inEra = await page.evaluate((s) => (document.querySelector(s) as HTMLElement | null)?.innerText ?? '', SPELL_NAME)
-  check('its in-era sibling is found the same way', inEra === 'Snails Healing', inEra)
+  check('its in-era sibling is found the same way', inEra === 'Superior Healing', inEra)
   check('…and wears nothing at all, because the wiki says nothing about it', (await countOf(page, ERA_CHIP)) === 0)
   await typeQuery(page, '')
 }

@@ -84,16 +84,17 @@ test('every kind gets the zone style its own renderer sensor implies', () => {
     quests: 'chrome',
     // The Dungeon Crawl kill tracker: the header strip wakes it, like the swing timer.
     crawl: 'chrome',
+    // The mote calculator: the header strip wakes it, like the crawl tracker.
+    motes: 'chrome',
     // The LIST kinds hold capture over their whole window while hovered (`onMouseEnter={onEnter}`
     // on the root) — overlayScale.tsx calls it the same trade taken at the other extreme.
     events: 'window',
     buffs: 'window',
     debuffs: 'window',
-    // The three STRIPS have no hover sensor at all: their capture comes from their QUEUE, and they
-    // never forwarded either. Growing one here would put a hit test on three windows that are
-    // empty almost all of the time.
+    // The alert banner watches only its x column (owner, 2026-12-10), and only while a line is up.
+    alertBanner: 'close',
+    // The other two STRIPS have no hover sensor at all: their capture comes from their QUEUE.
     toast: 'none',
-    alertBanner: 'none',
     conCard: 'none'
   }
   for (const kind of OVERLAY_KINDS) assert.equal(hotZoneStyle(kind), expected[kind], kind)
@@ -140,7 +141,7 @@ test('the stat line publishes only the pin corner at its right end, so the line 
 
 test('a window kind publishes its window, and a strip publishes nothing', () => {
   assert.deepEqual(overlayHotZones('events', WINDOW), [WINDOW])
-  for (const kind of ['toast', 'alertBanner', 'conCard'] as OverlayKind[]) {
+  for (const kind of ['toast', 'conCard'] as OverlayKind[]) {
     assert.deepEqual(overlayHotZones(kind, WINDOW), [], kind)
   }
 })
@@ -324,4 +325,16 @@ test('the hit test itself is half-open on the far edges, like every other window
   assert.equal(pointInHoverZone(15, 24, z), false)
   assert.equal(pointInHoverZone(14, 25, z), false)
   assert.equal(pointInHoverZone(9, 20, z), false)
+})
+
+test('the alert banner publishes only its x column, full height, scaled with the text size', () => {
+  const W: ZoneRect = { x: 100, y: 200, width: 900, height: 120 }
+  // 6 unscaled + 37 scaled + 4 slack = 47 at 100%.
+  assert.deepEqual(overlayHotZones('alertBanner', W), [{ x: 100 + 900 - 47, y: 200, width: 47, height: 120 }])
+  // At 200% text the scaled part doubles: 6 + 74 + 4 = 84.
+  assert.equal(overlayHotZones('alertBanner', W, 1, 2)[0].width, 84)
+  // Page zoom multiplies the whole band.
+  assert.equal(overlayHotZones('alertBanner', W, 1.25)[0].width, Math.round(47 * 1.25))
+  // Never wider than the window.
+  assert.equal(overlayHotZones('alertBanner', { x: 0, y: 0, width: 30, height: 40 })[0].width, 30)
 })

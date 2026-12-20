@@ -12,6 +12,7 @@
 
 import type { SegmentView } from '@shared/combat'
 import type { RosterSnap } from '@shared/roster'
+import type { DpsMode } from '@shared/meterDpsMode'
 import type { LootEvent, ProgressionSnap } from '@shared/types'
 import type { Timeslice } from '@shared/timeslice'
 import type { RateBasis } from '@shared/rateBasis'
@@ -20,7 +21,7 @@ import { STAT_LINE_SHORT, type StatLineId } from '../../../shared/statLine'
 import { rangeStats } from '../../../shared/progressionStats'
 import { basisRead, pickRate, type BasisRead } from '../../../shared/rateBasis'
 import { potentialRates } from '../../../shared/xpOverlay'
-import { scopeRate, scopeSources, scopeTotals } from '../features/combat/meterScope'
+import { scopeModeRate, scopeSources, scopeTotals } from '../features/combat/meterScope'
 import { NONE } from '../features/leveling/rangeStatsRows'
 import { fmtDuration } from '../features/buffs/format'
 import { formatDropRate, formatKillRate, formatNum } from '../lib/formatRate'
@@ -42,13 +43,15 @@ export interface StatCell extends StatValue {
 /** A stat with nothing to say: the em-dash, never a guessed 0. */
 export const STAT_NONE: StatValue = { value: NONE, unit: '', detail: '' }
 
-/** Your DPS (you and your pets, the meters' You scope) in the fight the meters show. */
-export function dpsValue(seg: SegmentView | null | undefined, roster: RosterSnap): StatValue {
+/** Your DPS (you and your pets, the meters' You scope) in the fight the meters show, under the
+ *  meters' DPS mode (Fight: your share of the fight's rate; Active: over your own clock). Both shows
+ *  the fight figure, the one its rows rank on. */
+export function dpsValue(seg: SegmentView | null | undefined, roster: RosterSnap, mode: DpsMode = 'active'): StatValue {
   if (!seg) return STAT_NONE
   const rows = scopeSources(seg.entities, 'you', roster)
   const share = scopeTotals(seg.entities, rows, seg.outTotal, seg.outDps)
   if (share.total <= 0) return STAT_NONE
-  return { value: formatNum(scopeRate(seg, 'you', roster, share)), unit: '', detail: '' }
+  return { value: formatNum(scopeModeRate(mode, seg, { scope: 'you', roster }, share)), unit: '', detail: '' }
 }
 
 /**

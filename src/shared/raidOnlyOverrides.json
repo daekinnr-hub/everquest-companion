@@ -1,0 +1,11 @@
+{
+  "about": "Mobs the wiki files under Category:Raid Encounters (mobs.json raidTarget) that the owner says also spawn outside the raid instance, so they count in their zone like any mob. Only names the owner named; the wiki flag stays the rule for every other mob.",
+  "notRaidOnly": [
+    {
+      "name": "Hand of the Maestro",
+      "zone": "The Plane of Hate",
+      "owner": "Hand of Maestro only spawns in DC or maybe even normal instance, but not raid. (Innoruuk, the final boss, is only in the raid.)",
+      "date": "2026-12-09"
+    }
+  ]
+}

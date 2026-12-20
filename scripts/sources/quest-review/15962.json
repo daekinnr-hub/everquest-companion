@@ -58,8 +58,8 @@
     ],
     "wikiFix": "Add a Checklist section with the line: * Hand [[a tattered note]] to [[Runethar Hamest]] in the Temple of Thunder (to receive the tunic), and name the Temple duties from [[Gehna Solbenya]] as a step or a link to their page."
   },
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "0be5a55281d0",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "41112e92603c",
   "validation": {
     "ok": true,
     "unmatched": [],

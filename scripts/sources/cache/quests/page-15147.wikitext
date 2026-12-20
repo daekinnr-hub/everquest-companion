@@ -1,9 +1,9 @@
 {{Kunark Era}}
 __NOTOC__
-[[File:npc_hierophant_oxyn.png|frame|Hierophant Oxyn]]
-[[File:npc_heirophant_zand.png|frame|Heirophant Zand]]
-[[File:npc_crusader_quarg.png|frame|Crusader Quarg]]
-[[File:npc_mystic_dovan.png|frame|Mystic Dovan]]
+[[File:npc_hierophant_oxyn.png|thumb|Hierophant Oxyn]]
+[[File:npc_heirophant_zand.png|thumb|Heirophant Zand]]
+[[File:npc_crusader_quarg.png|thumb|Crusader Quarg]]
+[[File:npc_mystic_dovan.png|thumb|Mystic Dovan]]
 {| class="questTopTable"
 ! ''' Start Zone: '''
 | [[Cabilis|East Cabilis]]

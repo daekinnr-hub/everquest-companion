@@ -30,7 +30,7 @@ import { applySpellCorrections } from './spellCorrections'
 // Legends does not have is not an inert row, it is the app sending the owner to a vendor for
 // nothing. Invigor reached three of his levels (PAL 22, SHM 24, RNG 30) that way. Applied BEFORE
 // the corrections overlay, the load order `spellDb.ts` states.
-import { applySpellRemovals } from './spellRemovals'
+import { applySpellRemovals, SPELLS_OUT_OF_PLAY } from './spellRemovals'
 // The ERA JOIN (JOS-393), applied here for the reason this module applies the other two: every row
 // here becomes a CARD telling the player what this level just gave them, and `Sloths Healing` —
 // `{{Kunark Era}}`, `Shaman - Level 50+` — is not a spell a level-50 shaman can go and buy on a
@@ -45,11 +45,6 @@ import { applySpellEra } from './spellEra'
 import { searchTextFor } from './spellDb'
 import { applyLegendsPagePreference } from './spellPagePreference'
 import { parseSpellClasses } from '../../shared/spellLevels'
-// The canon fold every spell join in this app uses - here so `dedupeByName` can LOOK UP the client
-// row for a group, because that is how the client table is keyed. It is deliberately NOT how the
-// groups themselves are formed: the fold strips a rank numeral, and a group made under it holds a
-// whole line. See `dedupeByName` for what that cost.
-import { spellCanonKey } from '../../shared/spellKey'
 import { foldSpellsByName } from '../../shared/spellFold'
 import { isClassAbbr, type ClassAbbr } from '../../shared/classCombo'
 import type { LevelUnlockData, UnlockSkill, UnlockSpell } from '../../shared/levelUnlocks'
@@ -80,7 +75,7 @@ import { spellStatGrants } from '../../shared/spellStats'
 // spell page files the same spell through the same function, and a second opinion here filed Blast
 // of Frost as a nuke on its row and a debuff on its page (2026-09-25).
 import { upgradeCategoryFor } from './spellUpgradeCategory'
-import type { SpellResistInfo, SpellResistTable } from '../../shared/resistTypes'
+import { clientSpellRow, type SpellResistInfo, type SpellResistTable } from '../../shared/resistTypes'
 import type { SpellDbFile } from '../../shared/types'
 
 /**
@@ -294,7 +289,7 @@ function writeFigures(
   // THE GEM ICON, straight off the client row (owner ask 2026-09-10: "spells need icons next to
   // them"). Absent on a machine with no install, which is what draws a blank box rather than an
   // error - `spellIcons.ts` states the whole arrangement.
-  const row = client?.[spellCanonKey(s.name)]
+  const row = client ? clientSpellRow(client, s.name) : undefined
   if (row?.icon !== undefined) spell.iconId = row.icon
   // The resist axis, the one fact the wiki catalog never states (the Combat set's DoT kinds).
   if (row?.axis) spell.resist = row.axis
@@ -485,6 +480,11 @@ function eraFields(s: SpellRow): Pick<UnlockSpell, 'outOfEra' | 'eraTag'> {
   }
 }
 
+/** Where the wiki's page says to get it (`SpellEntry.obtain`), carried as it is; absent when it says nothing. */
+function obtainFields(s: SpellRow): Pick<UnlockSpell, 'obtain'> {
+  return s.obtain === undefined ? {} : { obtain: s.obtain }
+}
+
 function unlockSpells(client: SpellResistTable | null): UnlockSpell[] {
   const file = spellsJson as SpellDbFile
   const out: NamedRow[] = []
@@ -501,7 +501,7 @@ function unlockSpells(client: SpellResistTable | null): UnlockSpell[] {
   for (const s of effective.filter((row) => !fired.has(row.name))) {
     const at = parseSpellClasses(s.classes)
     if (at.length === 0) continue
-    const spell: UnlockSpell = { name: s.name, at, ...eraFields(s) }
+    const spell: UnlockSpell = { name: s.name, at, ...eraFields(s), ...obtainFields(s) }
     if (typeof s.castTimeMs === 'number') spell.castTimeMs = s.castTimeMs
     // `mana` is written by `writeFigures`, which is the only place holding the client row it may
     // have to fall back to (JOS-451) — one resolution, so the row's column and its `dmg/mana` can
@@ -681,10 +681,10 @@ function pickAmong(group: readonly NamedRow[], row: SpellResistInfo | undefined)
  * machine with the game installed and none on a machine without, which is the worst shape a bug
  * can have (measured 2026-09-25: 1447 rows without the client, 1438 with).
  *
- * The canon key is still the right thing to LOOK THE CLIENT ROW UP by, because it is how the
- * client table is keyed - and it is exactly right there, since the four legitimate same-name pairs
- * (Imbue Emerald, Solon's Bewitching Bravura, Summon Orb, Swift Like The Wind) carry no numeral and
- * fold to the same row either way.
+ * The client row is LOOKED UP by `clientSpellRow` (resistTypes.ts): the spell's own row where its
+ * name owns its numeral (`Cannibalize II`, 2026-12-11), else the family key's - and either is right
+ * here, since the four legitimate same-name pairs (Imbue Emerald, Solon's Bewitching Bravura, Summon
+ * Orb, Swift Like The Wind) carry no numeral and fold to the same row either way.
  *
  * Exported as a test seam, so the rank case above can be pinned on a fixture rather than on whether
  * the machine running the tests has the game installed.
@@ -703,7 +703,7 @@ export function dedupeByName(
   const out: UnlockSpell[] = []
   for (const group of groups.values()) {
     const kept =
-      group.length === 1 ? group : pickAmong(group, client?.[spellCanonKey(group[0].spell.name)])
+      group.length === 1 ? group : pickAmong(group, client ? clientSpellRow(client, group[0].spell.name) : undefined)
     for (const r of kept) out.push(r.spell)
   }
   return out
@@ -738,7 +738,12 @@ export function buildLevelUnlocks(client: SpellResistTable | null = null): Level
     const listed = [...(skillTable[code] ?? []), ...(discTable[code] ?? [])]
     skills[code] = skillsFor(code, [...(skillTable[code] ?? []), ...aaUnlocks(aas, code, listed)], discTable[code] ?? [], disputed)
   }
-  cached = { spells: unlockSpells(client), skills, general: generalAaUnlocks(aas), scrapedAt: classesJson.scrapedAt }
+  // A spell the game took out of play is folded like any other and then kept apart (spellRemovals.ts ownersKeep):
+  // no surface offers it; the Spellbook tab shows it to a player whose book has it.
+  const all = unlockSpells(client)
+  const withdrawn = all.filter((s) => SPELLS_OUT_OF_PLAY.has(s.name)).map((s): UnlockSpell => ({ ...s, withdrawn: true }))
+  const spells = all.filter((s) => !SPELLS_OUT_OF_PLAY.has(s.name))
+  cached = { spells, withdrawn, skills, general: generalAaUnlocks(aas), scrapedAt: classesJson.scrapedAt }
   cachedClient = client
   return cached
 }

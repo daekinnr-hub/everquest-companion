@@ -13,7 +13,7 @@
 // module that pulls no MUI in behind it.
 
 import { type JSX, useEffect, useState } from 'react'
-import { type BuffTimerRow, rowRankLabel, timerReading } from '@shared/buffTimers'
+import { type BuffTimerRow, rowRankLabel, timerReading } from '../../../shared/buffTimers'
 import { fmtDuration } from '../features/buffs/format'
 
 const GOLD = '#d9b25f'
@@ -32,6 +32,7 @@ export function rowAccent(kind: BuffTimerRow['kind']): string {
  *  from a countdown without reading the bar (or its absence). */
 export function timeLabel(row: BuffTimerRow, nowMs: number): string {
   const r = timerReading(row, nowMs)
+  if (row.missing) return '0s'
   if (row.mode === 'permanent') return 'permanent'
   if (row.mode === 'elapsed') {
     // fmtDuration renders a 0 as an em-dash (it is the app's "no value" spelling); a buff that
@@ -144,7 +145,7 @@ function RowName({ row, showTarget }: { row: BuffTimerRow; showTarget: boolean }
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap',
         fontSize: 11,
-        color: '#f2f2f2'
+        color: row.missing ? RED : '#f2f2f2'
       }}
     >
       {row.name}
@@ -210,7 +211,7 @@ export function BuffTimerBar({
   onDismiss?: (row: BuffTimerRow) => void
 }): JSX.Element {
   const r = timerReading(row, nowMs)
-  const accent = rowAccent(row.kind)
+  const accent = row.missing ? RED : rowAccent(row.kind)
   const countdown = row.mode === 'countdown'
   const [hovering, setHovering] = useState(false)
   return (
@@ -223,6 +224,7 @@ export function BuffTimerBar({
         setHovering(false)
       }}
       data-timer-mode={row.mode}
+      data-missing={row.missing === true}
       // The row's own facts as ATTRIBUTES, so a test reads what the model decided rather than
       // re-deriving it from rendered text: the name span also carries the ~ chip, the count and
       // the caster, and the target is a chip here but a block heading in the other arrangement.
@@ -251,12 +253,12 @@ export function BuffTimerBar({
             flexShrink: 0,
             fontSize: 11,
             fontVariantNumeric: 'tabular-nums',
-            color: r.overdue ? 'rgba(255,255,255,0.4)' : accent
+            color: !row.missing && r.overdue ? 'rgba(255,255,255,0.4)' : accent
           }}
         >
           {timeLabel(row, nowMs)}
         </span>
-        {onDismiss && <DismissControl row={row} onDismiss={onDismiss} visible={hovering} />}
+        {onDismiss && !row.missing && <DismissControl row={row} onDismiss={onDismiss} visible={hovering} />}
       </div>
 
       {/* THE BAR, and only when a duration was STATED. Its absence on a count-up row is

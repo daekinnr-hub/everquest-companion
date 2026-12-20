@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { logError } from './errorLog'
 // THE ATOMIC WRITE, REUSED RATHER THAN RE-SPELLED (the storeFile.ts precedent, JOS-272): this app
 // has ONE answer to writing a whole file, and since JOS-371 it has an asynchronous one.
-import { writeFileDurableAsync } from './telemetry/durableWrite'
+import { writeFileDurableAsync, writeFileDurableFinal } from './telemetry/durableWrite'
 
 const NEG_TTL_MS = 7 * 24 * 60 * 60 * 1000 // negative results: retry after 7 days
 const OFFLINE_TTL_MS = 30 * 60 * 1000 // offline misses: retry after 30 min
@@ -55,6 +55,21 @@ export interface KnowledgeCache<T> {
   scheduleSave(): void
   /** A cache entry is usable when it's a positive result, or a still-fresh negative/offline. */
   hit(entry: CacheEntry<T>): boolean
+  /** Write a pending debounced save now, synchronously (the quit final). No-op when none is pending. */
+  flush(): void
+}
+
+/** Every cache created on this launch (its `flush`), for `flushKnowledgeCaches` at quit. */
+const flushes: (() => void)[] = []
+
+/**
+ * THE QUIT FINAL for the item and mob caches. A save is debounced 1.5 s and `app.quit` does not
+ * wait for timers, so lookups resolved in the last moments (or re-armed behind a write still in
+ * flight) were lost and fetched from the wiki again on the next launch. Called from main's
+ * `before-quit`.
+ */
+export function flushKnowledgeCaches(): void {
+  for (const flush of flushes) flush()
 }
 
 /** One service's cache. Nothing is read or written until the first `load`/`scheduleSave`. */
@@ -114,6 +129,11 @@ export function createKnowledgeCache<T extends Negatable>({ name, version, tag }
    */
   let saveTimer: ReturnType<typeof setTimeout> | null = null
   let saving = false
+  function cacheJson(): string {
+    const entries: Record<string, CacheEntry<T>> = {}
+    for (const [k, v] of (mem ?? new Map<string, CacheEntry<T>>()).entries()) entries[k] = v
+    return JSON.stringify({ version, entries } satisfies CacheFile<T>)
+  }
   function scheduleSave(): void {
     if (saveTimer) return
     saveTimer = setTimeout(() => {
@@ -126,10 +146,8 @@ export function createKnowledgeCache<T extends Negatable>({ name, version, tag }
         return
       }
       saving = true
-      const entries: Record<string, CacheEntry<T>> = {}
-      for (const [k, v] of (mem ?? new Map<string, CacheEntry<T>>()).entries()) entries[k] = v
       const path = cacheFilePath()
-      void writeFileDurableAsync(dirname(path), path, JSON.stringify({ version, entries } satisfies CacheFile<T>))
+      void writeFileDurableAsync(dirname(path), path, cacheJson())
         .catch((err: unknown) => {
           logError(tag, { message: `failed writing ${name} cache`, err })
         })
@@ -146,5 +164,24 @@ export function createKnowledgeCache<T extends Negatable>({ name, version, tag }
     return true // positive results don't expire (wiki item and mob data is static)
   }
 
-  return { load, scheduleSave, hit }
+  /**
+   * A pending save, written now. A timer armed means the map changed since the last write was
+   * taken (a change during a write in flight re-arms it too), so no timer means nothing is owed.
+   * It writes through the quit final's own scratch file (`writeFileDurableFinal`), so a write still
+   * in the threadpool cannot tear it.
+   */
+  function flush(): void {
+    if (saveTimer === null) return
+    clearTimeout(saveTimer)
+    saveTimer = null
+    const path = cacheFilePath()
+    try {
+      writeFileDurableFinal(dirname(path), path, cacheJson())
+    } catch (err) {
+      logError(tag, { message: `failed writing ${name} cache at quit`, err })
+    }
+  }
+
+  flushes.push(flush)
+  return { load, scheduleSave, hit, flush }
 }

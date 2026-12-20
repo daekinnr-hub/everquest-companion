@@ -45,7 +45,7 @@ import { readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import type { ElectronApplication } from 'playwright-core'
-import { sleep } from './settle.mjs'
+import { sayTimedOut, sleep } from './settle.mjs'
 
 /** The binary's file name — the same one `engineProtocol.ts ENGINE_BIN_NAME` resolves to on
  *  Windows, spelled here because a test asks the OS about it rather than importing main. */
@@ -55,7 +55,7 @@ export const ENGINE_PROC_NAME = 'engined.exe'
 export interface EngineTable {
   /** Every live `engined.exe` pid on this machine, ours and anybody else's. */
   readonly pids: readonly number[]
-  /** pid → parent pid for EVERY process, or null when this machine has no `wmic` to ask. It is the
+  /** pid → parent pid for EVERY process, or null when neither `wmic` nor CIM answers. It is the
    *  whole table rather than the engines' own row because the link that matters is a CHAIN — see
    *  the header's measurement of Playwright's extra Electron hop. */
   readonly parents: ReadonlyMap<number, number> | null
@@ -84,6 +84,46 @@ function parseWmicCsv(out: string): ProcRow[] {
   return rows
 }
 
+/** The same three columns from `Get-CimInstance Win32_Process`, one `pid parent name` row each. */
+function parseCimRows(out: string): ProcRow[] {
+  const rows: ProcRow[] = []
+  for (const line of out.split('\n')) {
+    const match = /^(\d+) (\d+) (.+)$/.exec(line.trim())
+    if (match) rows.push({ pid: Number(match[1]), parent: Number(match[2]), name: match[3] })
+  }
+  return rows
+}
+
+/** The whole table's rows and parent links, the way every parentage-aware reader returns them. */
+function tableOf(rows: readonly ProcRow[]): EngineTable {
+  const parents = new Map(rows.map((r) => [r.pid, r.parent] as const))
+  const pids = rows.filter((r) => r.name.toLowerCase() === ENGINE_PROC_NAME).map((r) => r.pid)
+  return { pids, parents }
+}
+
+/**
+ * THE SAME QUESTION WITHOUT `wmic` (audit 2026-12-14, row 3). Windows 11 removed `wmic`, and the
+ * pid-only `tasklist` fallback counted every engine another spec started in the same seconds as
+ * this launch's: `engine-absent` and `engine-boots` failed in parallel almost every run and passed
+ * alone. CIM answers the parent column; one read costs a PowerShell start (about 0.6 s, measured).
+ * Null when PowerShell is missing or says nothing, and the caller falls back as before.
+ */
+function cimTable(): EngineTable | null {
+  const ps = spawnSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId,$_.ParentProcessId,$_.Name }"
+    ],
+    { encoding: 'utf8', windowsHide: true }
+  )
+  if (ps.error || ps.status !== 0) return null
+  const rows = parseCimRows(ps.stdout)
+  return rows.length > 0 ? tableOf(rows) : null
+}
+
 /** `tasklist` rows: `"engined.exe","33324","Console","1","5,564 K"`. The fallback path — a pid list
  *  with no parentage in it. */
 function parseTasklistCsv(out: string): number[] {
@@ -96,9 +136,10 @@ function parseTasklistCsv(out: string): number[] {
 }
 
 /**
- * Ask the OS which engines are running. `wmic` first, because it answers the question that makes
- * identification POSITIVE; `tasklist` when it cannot, which is an honest degrade rather than a
- * failure — the caller checks `parents === null` and says which claim it is making.
+ * Ask the OS which engines are running. `wmic` first, then CIM through PowerShell, because both
+ * answer the question that makes identification POSITIVE; `tasklist` when neither can, which is an
+ * honest degrade rather than a failure — the caller checks `parents === null` and says which claim
+ * it is making.
  */
 export function engineTable(): EngineTable {
   // EVERY process, in one call, rather than a second query for the links: the chain from an engine
@@ -108,12 +149,9 @@ export function engineTable(): EngineTable {
     encoding: 'utf8',
     windowsHide: true
   })
-  if (!wmic.error && wmic.status === 0) {
-    const rows = parseWmicCsv(wmic.stdout)
-    const parents = new Map(rows.map((r) => [r.pid, r.parent] as const))
-    const pids = rows.filter((r) => r.name.toLowerCase() === ENGINE_PROC_NAME).map((r) => r.pid)
-    return { pids, parents }
-  }
+  if (!wmic.error && wmic.status === 0) return tableOf(parseWmicCsv(wmic.stdout))
+  const cim = cimTable()
+  if (cim !== null) return cim
   const list = spawnSync('tasklist', ['/FI', `IMAGENAME eq ${ENGINE_PROC_NAME}`, '/FO', 'CSV', '/NH'], {
     encoding: 'utf8',
     windowsHide: true
@@ -153,12 +191,14 @@ export async function settleTable(
   ok: (table: EngineTable) => boolean,
   timeoutMs = 30_000
 ): Promise<EngineTable> {
+  const at = new Error('settleTable')
   const t0 = Date.now()
   let table = engineTable()
   while (!ok(table) && Date.now() - t0 < timeoutMs) {
     await sleep(300)
     table = engineTable()
   }
+  if (!ok(table)) sayTimedOut('settleTable', timeoutMs, at, table.pids)
   return table
 }
 

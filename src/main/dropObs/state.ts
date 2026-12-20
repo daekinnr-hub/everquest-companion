@@ -1,5 +1,6 @@
 // dropObs/state.ts — what the drop-database submission keeps on this machine, in userData
-// (`wiki-observations.json` and two files beside it, THREE FILES below): the switch, the Bot
+// (`wiki-observations.json` and two files beside it, THREE FILES below): the switch, the credit
+// switch (the character's name with each report, 2026-12-17), the Bot
 // password's user name and its encrypted password, the IDs the wiki took, the events it refused
 // or found in conflict (kept for review with their
 // codes), the batch in flight, the retry schedule, when the last batch went out (so a restart or a
@@ -7,7 +8,7 @@
 // allowance may still count (drain.ts, PACING). Electron-free: the encryption is the caller's
 // (safeStorage), this file only holds its output as base64.
 //
-// Written atomically (temp file, then rename), so a crash mid-write leaves the last good file. A file
+// Written atomically (temp file, flushed, then rename), so a crash mid-write leaves the last good file. A file
 // that cannot be read or parsed starts the default state: nothing is sent until the player turns the
 // switch on again, and a resend of what was delivered is a duplicate on the wiki's side.
 //
@@ -27,7 +28,8 @@
 // between them keeps the ID and resends the batch, which the wiki answers as a duplicate. A torn last
 // line (no newline) is not read.
 
-import { appendFileSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { appendFileSync, closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { basename, dirname, join } from 'path'
 import type { ObservationBatch } from './events'
 
 export interface KeptEvent {
@@ -81,6 +83,10 @@ export interface ObsState {
    *  again once it has gone, so the next batch waits the spacing from it even across a restart, a
    *  crash mid-submit or a Sign in again. Files from before this existed read 0. */
   lastSubmitAt: number
+  /** The player's consent to send their character's name with each report (`characterName`),
+   *  owner 2026-12-17. Off by default; files from before this existed read false. Read when a batch
+   *  is built and before a batch in flight goes again (drain.ts), so turning it off stops it at once. */
+  creditName: boolean
 }
 
 export function defaultState(): ObsState {
@@ -100,7 +106,8 @@ export function defaultState(): ObsState {
     signedInAs: '',
     manual: false,
     recentBatches: [],
-    lastSubmitAt: 0
+    lastSubmitAt: 0,
+    creditName: false
   }
 }
 
@@ -133,7 +140,8 @@ export function asState(raw: unknown): ObsState {
     signedInAs: s(raw.signedInAs),
     manual: raw.manual === true,
     recentBatches: stamps.map((b) => ({ id: b.id, at: b.at })),
-    lastSubmitAt: num(raw.lastSubmitAt, 0)
+    lastSubmitAt: num(raw.lastSubmitAt, 0),
+    creditName: raw.creditName === true
   }
 }
 
@@ -195,11 +203,18 @@ export function loadState(file: string): ObsState {
   return loadStateAndMark(file).state
 }
 
-/** Temp file beside it, then rename: a torn write never sits under the real name. */
+/** Temp file beside it, flushed to the disk, then rename: a torn write never sits under the real
+ *  name, and a rename that outlives a power cut never points at an unwritten file. */
 function writeWhole(path: string, text: string): void {
   const tmp = `${path}.${String(process.pid)}.tmp`
   try {
-    writeFileSync(tmp, text, 'utf8')
+    const fd = openSync(tmp, 'w')
+    try {
+      writeFileSync(fd, text, 'utf8')
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
     renameSync(tmp, path)
   } catch (err) {
     removeQuietly(tmp)
@@ -240,4 +255,68 @@ export function saveStep(file: string, state: ObsState, mark: DiskMark): DiskMar
   const { delivered: _whole, ...rest } = state
   writeWhole(stepFile(file), JSON.stringify({ ...rest, base: mark.base }))
   return { ...mark, count: state.delivered.length, appended: mark.appended + fresh.length }
+}
+
+// ---- The saved sign-in: Sign out and Delete stored credentials (owner, 2026-12-07; requirements/drop-db-submit.md) ----
+
+/** Sign out: the account the sign-in proved is gone and sending is off (otherwise the drain would
+ *  sign straight back in); the saved user name and encrypted password stay for the next Sign in. */
+export function signOutFields(s: ObsState): void {
+  s.signedInAs = ''
+  s.enabled = false
+  s.manual = false
+}
+
+/** Delete stored credentials: the user name, the encrypted password and the proved account name
+ *  gone, sending off. What the wiki already took stays booked, so a later sign-in never resends it. */
+export function forgetSignInFields(s: ObsState): void {
+  signOutFields(s)
+  s.username = ''
+  s.passwordEnc = ''
+  s.stopped = null
+  s.lastError = null
+  s.failures = 0
+  s.nextAttemptAt = 0
+}
+
+/** Temp files a crashed write left beside the whole or the step file (`writeWhole`): they may hold
+ *  an older sign-in. */
+function strayTemps(file: string): string[] {
+  const owners = [basename(file), basename(stepFile(file))].map((n) => n.toLowerCase())
+  try {
+    return readdirSync(dirname(file))
+      .filter((n) => {
+        const m = /^(.*)\.\d+\.tmp$/i.exec(n)
+        return m !== null && owners.includes((m[1] ?? '').toLowerCase())
+      })
+      .map((n) => join(dirname(file), n))
+  } catch {
+    return []
+  }
+}
+
+/** A sign-in field is still set in this file. */
+function holdsSignIn(path: string): boolean {
+  const raw = readJson(path)
+  return isObj(raw) && (['username', 'passwordEnc', 'signedInAs'] as const).some((k) => typeof raw[k] === 'string' && raw[k] !== '')
+}
+
+/**
+ * The state, its sign-in already cleared (`forgetSignInFields`), written whole and flushed; the step
+ * file and any stray temp file removed; then checked. THROWS, naming the file (never a value), when
+ * a file this module writes still holds a user name, a password or an account name.
+ */
+export function saveSignInErased(file: string, state: ObsState): DiskMark {
+  if (state.username !== '' || state.passwordEnc !== '' || state.signedInAs !== '') throw new Error('the sign-in was not cleared before the save')
+  const mark = saveState(file, state)
+  for (const tmp of strayTemps(file)) removeQuietly(tmp)
+  // A step file saveState could not remove still holds the old fields: overwrite it with the cleared
+  // ones (its stamp '' is never a whole file's, so a load never reads it).
+  if (existsSync(stepFile(file))) {
+    const { delivered: _whole, ...rest } = state
+    writeWhole(stepFile(file), JSON.stringify({ ...rest, base: '' }))
+  }
+  const left = [...[file, stepFile(file)].filter(holdsSignIn), ...strayTemps(file)]
+  if (left.length > 0) throw new Error(`the saved sign-in is still in ${left.map((p) => basename(p)).join(', ')}`)
+  return mark
 }

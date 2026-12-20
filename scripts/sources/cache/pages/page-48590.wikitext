@@ -1,7 +1,7 @@
 <div style="float:right; margin-left: 20px;">__TOC__</div>
 '''Note about trivials!''' ''The kunark era pages at eqtraders.com list the trivials in the "Classic Trivial".
 
-Blacksmithing is an ancient craft.  Through its teachings you will learn to forge the primal elements of our lands into useful tools, as well as arms and armor.  Those highly skilled in the trade are even known to be able to create magical items.
+Blacksmithing is an ancient craft. Through its teachings, you will learn to forge the primal elements of our lands into useful tools, arms, and armor. Those highly skilled in the trade are even known to create magical items.
 
 == Overview ==
 
@@ -13,7 +13,7 @@ When you first enter the learning cycle of smithing, you have two options availa
 
 2) Learn on your own and not waste those precious training points.  I suggest this route.  Why? Because while smithing is an expensive craft to master, learning its basics is very inexpensive.  Simply find a merchant selling sharpening stones and buy a few packs full.  Then park your behind at the forge of choice, and offer to sharpen the rusty weapons of those adventurers around you.  This alone will progress your skill beyond that which your guildmaster can teach you.
 
-Many of the components required for your smithing, will be purchased either from various Merchants (NPCs), or from other Craftsmen.  However, as you progress in skill and start making the more difficult items, you will find that many things you need can only be found by adventuring, or by purchasing them from others who have adventured.  Your search for these more elusive components will literally span the known lands, but fret not, as the results of your trials will be worth it.   Imagine holding that magical war hammer in your hand, knowing that you forged it yourself with sweat and tears!
+Many of the components required for your smithing will be purchased either from various Merchants (NPCs) or from other Craftsmen. However, as you progress in skill and start making more difficult items, you will find that many things you need can only be found by adventuring, or by purchasing them from others who have traveled. Your search for these more elusive components will span the known lands, but fret not, as the results of your trials will be worth it. Imagine holding that magical war hammer in your hand, knowing that you forged it yourself with sweat and tears!
 
 === Quests ===
 

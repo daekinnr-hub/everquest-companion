@@ -58,7 +58,8 @@ export function worldPorts(ports: readonly ZonePort[], drawn: (zone: string) => 
     if (p.via === 'item' || !drawn(p.zone)) continue
     let here = acc.get(p.zone)
     if (here === undefined) acc.set(p.zone, (here = { druid: new Map(), wizard: new Map() }))
-    if (!here[p.via].has(p.spell)) here[p.via].set(p.spell, { spell: p.spell, ...(p.level === undefined ? {} : { level: p.level }), group: p.group })
+    // A renamed spell is named as the game names it now (`ZonePort.gameName`, the 2026-12-15 Kunark port renames).
+    if (!here[p.via].has(p.spell)) here[p.via].set(p.spell, { spell: p.gameName ?? p.spell, ...(p.level === undefined ? {} : { level: p.level }), group: p.group })
   }
   const out = new Map<string, PortsHere>()
   for (const [zone, here] of acc) {

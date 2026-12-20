@@ -18,6 +18,7 @@
 
 import { type JSX, Suspense, lazy, useEffect, useState } from 'react'
 import type { ItemKnowledge } from '@shared/types'
+import { itemFlavor } from '@shared/itemFlavor'
 import { questUseOutcomes, questUseWhere } from '../lib/itemKnowledgeView'
 import { CARD_ITEM, CARD_LABEL, CARD_MONO, LABEL_STYLE, TEXT_STYLE } from '../lib/hoverCards'
 import { nameUpgrade } from '../features/loot/itemUpgradeSim'
@@ -208,10 +209,11 @@ export function ItemHoverCard({ item, stats }: { item: string; stats?: string })
           stats={data?.stats}
           rawStats={stats ?? data?.statsBlock}
           iconId={data?.iconId}
-          flavor={data?.summary}
+          flavor={itemFlavor(data)}
           // The base block drawn at the name's own ` +N`, as the main window's hover card draws it.
           upgrade={nameUpgrade(item)}
           simulated={false}
+          penaltiesGrow={data?.penaltiesGrow === true}
           compact
         />
       </Suspense>

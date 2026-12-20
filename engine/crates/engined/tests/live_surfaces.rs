@@ -17,11 +17,11 @@ mod harness;
 
 use harness::{
     attach, health, module_snapshot, resist_levels, resist_spell, respawn_confirm, respawn_define,
-    respawn_define_shared, session_mark, subscribe, Client, Engine, PATIENCE,
+    respawn_define_shared, respawn_history, session_mark, subscribe, Client, Engine, PATIENCE,
 };
 use protocol::generated::{
-    ClientSpellDebuffAxis, ConCardMessage, EngineMessage, HealthResultStatus, ModuleChangedMessage,
-    ReplyResult, ResistAxis, ResistLevelSource, SpellTableState,
+    ClientSpellDebuffAxis, ConCardMessage, EngineMessage, ErrorCode, HealthResultStatus,
+    ModuleChangedMessage, ReplyResult, ResistAxis, ResistLevelSource, SpellTableState,
 };
 use std::io::Write;
 use std::path::PathBuf;
@@ -299,8 +299,15 @@ fn a_live_con_becomes_a_card_and_a_historical_one_becomes_nothing() {
         "the zone the module was holding when the line arrived"
     );
     assert_eq!(card.rare, None, "absent rather than false");
-    assert_eq!(card.faction.as_deref(), Some("threatening"), "the rung the line printed");
-    assert_eq!(card.difficulty.as_deref(), Some("looks like quite a gamble."));
+    assert_eq!(
+        card.faction.as_deref(),
+        Some("threatening"),
+        "the rung the line printed"
+    );
+    assert_eq!(
+        card.difficulty.as_deref(),
+        Some("looks like quite a gamble.")
+    );
 
     // Five empty chips, and the card says why: with no spell table engine-side this is
     // `mobResistProfile`'s own no-table branch rather than a stub.
@@ -542,6 +549,80 @@ fn a_confirmed_sighting_re_bases_the_clock_and_an_unknown_row_moves_nothing() {
     };
     assert!(!nothing.confirmed);
     assert_eq!(conn.state(24, "respawn")["rows"][0]["basis"], "sighting");
+}
+
+#[test]
+fn respawn_history_reads_an_unwatched_mob_and_leaves_the_watch_list_alone() {
+    // App review 2026-12-13, architecture-4: the archive capture read these rows by swapping the
+    // live watch list for batches of keys. Over a socket now: the rows come back, and the player's
+    // list (here: a different mob) is what the next snapshot still shows, at the same revision.
+    let staged = Staged::new("history", &format!("{A_WATCHED_DEATH}{A_SIGHTING}"));
+    let engine = Engine::start();
+    let mut conn = Conn::new(engine.connected());
+
+    conn.client.send(&respawn_define(
+        1,
+        &[("a lava guardian", "a lava guardian")],
+    ));
+    let _acked = conn.reply(1);
+    conn.client.send(&attach(2, &staged.path()));
+    let _accepted = conn.reply(2);
+    conn.wait_for_live(3);
+
+    let before = module_seq_and_state(&mut conn, 20);
+    assert!(
+        before.1["rows"].as_array().is_some_and(Vec::is_empty),
+        "the warlord is not watched, so no clock: {}",
+        before.1
+    );
+
+    conn.client.send(&respawn_history(
+        21,
+        &["a fire giant warlord", "a mob nobody killed"],
+    ));
+    let ReplyResult::RespawnHistoryResult(history) = conn.reply(21) else {
+        panic!("respawn.history answers a RespawnHistoryResult");
+    };
+    assert_eq!(history.respawn_history.len(), 1, "one remembered mob");
+    let row = &history.respawn_history[0].0;
+    assert_eq!(row["key"], "a fire giant warlord");
+    assert_eq!(row["basis"], "death");
+
+    let after = module_seq_and_state(&mut conn, 22);
+    assert_eq!(after.0, before.0, "no revision moved: nothing was defined");
+    assert_eq!(
+        after.1["prefs"], before.1["prefs"],
+        "the player's list stands"
+    );
+    assert_eq!(
+        after.1["prefs"]["watches"][0]["key"], "a lava guardian",
+        "{}",
+        after.1
+    );
+
+    // An empty ask is refused by name, as the bound is: the schema's `minItems`, enforced.
+    conn.client.send(&respawn_history(23, &[]));
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        assert!(Instant::now() < deadline, "no answer to request 23");
+        match conn.pump() {
+            EngineMessage::ErrorReply(refusal) if *refusal.id == 23 => {
+                assert!(matches!(refusal.error.code, ErrorCode::BadParams));
+                break;
+            }
+            EngineMessage::Reply(reply) if *reply.id == 23 => panic!("an empty ask was answered"),
+            _ => {}
+        }
+    }
+}
+
+/// The respawn module's published revision and state, off the live fold.
+fn module_seq_and_state(conn: &mut Conn, id: i64) -> (i64, serde_json::Value) {
+    conn.client.send(&module_snapshot(id, "respawn"));
+    match conn.reply(id) {
+        ReplyResult::ModuleSnapshotResult(result) => (result.seq, result.state.as_json().clone()),
+        other => panic!("module.snapshot answers a snapshot, got {other:?}"),
+    }
 }
 
 #[test]

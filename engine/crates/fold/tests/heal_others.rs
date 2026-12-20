@@ -111,7 +111,8 @@ fn a_heal_on_a_group_mate_during_a_fight_books_into_that_fight() {
 
 #[test]
 fn a_heal_you_land_on_an_engaged_hostile_stays_enemy_healing() {
-    let forged = "[Wed Oct 14 20:21:24 2026] You healed Terror for 76 hit points by Superior Healing.";
+    let forged =
+        "[Wed Oct 14 20:21:24 2026] You healed Terror for 76 hit points by Superior Healing.";
     let fight = fold(&[SWING, forged], None);
     assert!(healer(&fight, "you").is_none(), "{}", fight["healing"]);
     assert_eq!(fight["healing"]["enemyTotal"], 76);

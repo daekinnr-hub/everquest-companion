@@ -192,6 +192,25 @@
           ]
         }
       }
+    },
+    {
+      "dir": "client",
+      "message": {
+        "id": 8,
+        "op": "knowledge.trade",
+        "params": { "message": "WTS Spell: Call of Flame 25g / free Spell: Banishment" }
+      }
+    },
+    {
+      "dir": "engine",
+      "message": {
+        "kind": "reply",
+        "id": 8,
+        "ok": true,
+        "result": {
+          "scrolls": [{ "spell": "Call of Flame", "deal": "sale", "price": 2.5 }, { "spell": "Banishment" }]
+        }
+      }
     }
   ]
 }

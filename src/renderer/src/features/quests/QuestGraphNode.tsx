@@ -18,15 +18,21 @@ import { questNodeHave } from '@shared/quests/questHeld'
 import { QUEST_DIM_TEXT, questNodeFinished, type QuestMarkColors } from '@shared/quests/questLegend'
 import { caredHurts, NO_MARKS, questBadgeRoom, questMarkBadges, questMarkWords, type QuestNodeMarks } from '@shared/quests/questMarks'
 import { questNodeItems } from '@shared/quests/questItemCard'
-import { questInHand, questTakesLines, questYieldsLine } from '@shared/quests/questTakes'
+import { questMakeWords, questNodeTally, questTakesLines, questYieldsLine } from '@shared/quests/questTakes'
 import type { QuestEvidence } from '@shared/quests/types'
 import { planColor, type QuestColors } from './questColors'
 import { QUEST_DONE_BOX, QuestDoneCheck } from './QuestDoneCheck'
 import { questHeldWords } from './questHeldUi'
+import { questAwayBadge, questAwayLine } from '@shared/quests/questAway'
+import { QUEST_AWAY_COLOR, questAwayTime } from './QuestAwayTag'
 import { QuestItemText } from './QuestItemText'
 import { QuestNodeBadges } from './QuestNodeMarks'
+import { QuestWayBoxLines, useWayChipRoom } from './QuestWayLines'
 import { QuestPlanToggle } from './QuestPlanButton'
 import { useQuestStepView } from './questStepContext'
+import { linkKeyOf } from './QuestGraphHover'
+import { QUEST_GUIDE_FOCUS_SX, useQuestGuideRing } from './questGuideFocus'
+import { DRAG_SCROLL_STOP } from '../../lib/dragScroll'
 
 const LINE = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
 
@@ -53,7 +59,9 @@ function lookOf(n: QuestGraphNode, c: QuestColors, m: QuestMarkColors): Record<s
   const s = kindLook(n, c, m)
   if (n.state === 'done') Object.assign(s, { bgcolor: c.doneFill, borderColor: `${m.done}b3` })
   if (n.state === 'held' || n.state === 'met') s.borderColor = m.held
-  if (n.state === 'ready') s.boxShadow = `0 0 0 2px ${m.ready}`
+  if (n.state === 'ready') s.boxShadow = `0 0 0 2px ${n.fetch === undefined ? m.ready : QUEST_AWAY_COLOR}`
+  // held, but not on you: yellow, never the held green (owner 2026-12-08: "make it like YELLOW with IN bank")
+  if (n.away !== undefined) s.borderColor = QUEST_AWAY_COLOR
   // finished: the text steps back (border, state word, Done box and marks keep their strength)
   if (questNodeFinished(n.state)) Object.assign(s, { '& .qn-k, & .qn-p': { color: QUEST_DIM_TEXT.sub }, '& .qn-b, & .qn-c': { color: QUEST_DIM_TEXT.title } })
   return s
@@ -91,14 +99,14 @@ function Dots({ dots, plan, colors }: { dots: readonly number[]; plan: readonly 
   )
 }
 
-/** The gold counts after the name: have / need (or ×N), and "1 of 3 in hand" on a step taking several things. */
-function NameCounts({ v, gold }: { v: { count: string; have: string; inHand: string }; gold: string }): JSX.Element {
-  const sx = { flex: 'none', color: gold, fontSize: 11, ml: 0.5 }
+/** The ONE gold count after the name (questNodeTally): "1 of 3 in hand" on a step taking several things, else have / need
+ *  (or ×N). It never pushes the name out (owner 2026-12-16: the Orange Headband box had no name at all). */
+function NameCount({ v, gold }: { v: { tally: { text: string; inHand: boolean }; have: string }; gold: string }): JSX.Element | null {
+  if (v.tally.text === '') return null
   return (
-    <>
-      {v.count !== '' && <Box component="span" className="qn-c" data-testid={v.have === '' ? undefined : 'quest-node-have'} sx={sx}>{v.count}</Box>}
-      {v.inHand !== '' && <Box component="span" className="qn-c" data-testid="quest-node-in-hand" sx={sx}>{v.inHand}</Box>}
-    </>
+    <Box component="span" className="qn-c" data-testid={v.tally.inHand ? 'quest-node-in-hand' : v.have === '' ? undefined : 'quest-node-have'} sx={{ flex: 'none', color: gold, fontSize: 11, ml: 0.5 }}>
+      {v.tally.text}
+    </Box>
   )
 }
 
@@ -110,15 +118,17 @@ const questFirst = (n: QuestGraphNode): string | undefined => (n.kind === 'quest
 
 /** A quest to do first can join the plan from its node, without opening it (owner, relayed
  *  2026-12-02): the shared plan button, a sibling of the node's button like the Done box. */
-function QuestFirstPlan({ n }: { n: QuestGraphNode }): JSX.Element | null {
+function QuestFirstPlan({ n, up }: { n: QuestGraphNode; up: number }): JSX.Element | null {
   const page = questFirst(n)
   if (page === undefined) return null
   return (
-    <Box sx={{ position: 'absolute', right: 6, bottom: 5 }}>
+    <Box sx={{ position: 'absolute', right: 6, bottom: 5 + up }}>
       <QuestPlanToggle page={page} name={n.lines[1] === '' ? page : n.lines[1]} compact testId="quest-node-plan" />
     </Box>
   )
 }
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** What the node draws, worked out once: name and count, the hover and the accessible name, the room
  *  the badge row and plan dots take on the place line, and which loud marks it wears. */
@@ -127,15 +137,16 @@ function nodeView(n: QuestGraphNode, marks: QuestNodeMarks, dotCount: number, ev
   const have = questNodeHave(n)
   const held = have !== '' && n.item !== undefined ? questHeldWords(n.item, n.have, ev).caption : ''
   const words = questMarkWords(marks)
+  const make = questMakeWords(n)
   const dotsRoom = dotCount > 0 ? 7 + dotCount * DOT : 0
   return {
     name,
     have,
-    count: have !== '' ? have : need,
-    // a step taking several things says how many are in hand (its hover names them)
-    inHand: questInHand(n),
+    tally: questNodeTally(n, { name, have, need }),
+    // a step to do more than once says so before its kind line: "Make 2: give to Phin Esrinap"
+    make,
     place: [n.lines[2], nodeMoreText(n.more)].filter((s) => s !== '').join(' · '),
-    title: [questNodeTitle(n), held === '' ? '' : `Have ${have}: ${held}`, questYieldsLine(n), ...questTakesLines(n), ...words].filter((s) => s !== '').join('\n'),
+    title: [questNodeTitle(n), questAwayLine(n, questAwayTime), held === '' ? '' : `Have ${have}: ${held}`, make === '' ? '' : capital(make), questYieldsLine(n), ...questTakesLines(n), ...words].filter((s) => s !== '').join('\n'),
     label: [questNodeName(n), ...words].join(', '),
     dotsRoom,
     placeRoom: dotsRoom + questBadgeRoom(questMarkBadges(marks)) + (questFirst(n) === undefined ? 0 : PLAN_CHIP_ROOM),
@@ -144,22 +155,39 @@ function nodeView(n: QuestGraphNode, marks: QuestNodeMarks, dotCount: number, ev
   }
 }
 
+/** The state word at the top right and its colour: the place in yellow when held but not on you (owner 2026-12-08). */
+function badgeOf(n: QuestGraphNode, m: QuestMarkColors): [string, string] {
+  const away = questAwayBadge(n)
+  if (away !== undefined) return [away, QUEST_AWAY_COLOR]
+  return [BADGE[n.state], n.state === 'ready' ? m.ready : m.held]
+}
+
 export const QuestGraphNodeBox = memo(function QuestGraphNodeBox({ node: n, box, colors: c, markColors: m, marks = NO_MARKS, dots, plan, onClick }: QuestGraphNodeProps): JSX.Element {
   const v = nodeView(n, marks, dots.length, useQuestStepView().evidence)
-  const badge = BADGE[n.state]
+  const [badge, badgeColor] = badgeOf(n, m)
+  const ring = useQuestGuideRing<HTMLDivElement>(n.key)
+  // the other ways' blue chips stand under the box's border, in its slot (QuestWayLines.tsx)
+  const chips = useWayChipRoom(n)
   return (
     <Box
+      ref={ring.ref}
+      // a press on a step box never pans the graph (QuestGraphChart, lib/useDragScroll.ts)
+      {...DRAG_SCROLL_STOP}
       data-testid="quest-node-box"
       data-key={n.key}
+      {...linkKeyOf(n.key)}
       data-loud={v.hurts || v.danger ? 'true' : undefined}
-      sx={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: '9px', ...(v.danger ? { outline: `2px dashed ${m.danger}`, outlineOffset: '2px' } : {}) }}
+      data-guide-focus={ring.rung ? 'true' : undefined}
+      sx={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: '9px', ...(v.danger ? { outline: `2px dashed ${m.danger}`, outlineOffset: '2px' } : {}), ...(ring.rung ? QUEST_GUIDE_FOCUS_SX : {}) }}
     >
       <Box
         component="button"
         type="button"
         onClick={() => onClick(n.key)}
         aria-label={v.label}
-        title={v.title}
+        // the hover words, placed clear of the box's lines (QuestGraphHover.tsx); the browser's own tooltip sat on them
+        data-tip={v.title}
+        aria-description={v.title}
         data-testid="quest-node"
         data-key={n.key}
         data-kind={n.kind}
@@ -169,7 +197,7 @@ export const QuestGraphNodeBox = memo(function QuestGraphNodeBox({ node: n, box,
           position: 'absolute',
           inset: 0,
           width: '100%',
-          height: '100%',
+          height: box.h - chips,
           boxSizing: 'border-box',
           border: '1px solid',
           borderRadius: '7px',
@@ -187,25 +215,32 @@ export const QuestGraphNodeBox = memo(function QuestGraphNodeBox({ node: n, box,
         }}
       >
         <KindBar kind={n.kind} m={m} />
-        <Box className="qn-k" sx={{ ...LINE, fontSize: 11, lineHeight: '16px', height: 16, pr: badge === '' ? `${String(CHECK_ROOM)}px` : `${String(CHECK_ROOM + BADGE_ROOM)}px`, color: 'text.secondary' }}>{n.lines[0]}</Box>
+        {/* the three lines and the marks keep their place in a box made taller by its other ways */}
+        <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, top: 0, height: box.mid * 2 - 2, px: 1, py: '5px', boxSizing: 'border-box' }}>
+        <Box className="qn-k" sx={{ ...LINE, fontSize: 11, lineHeight: '16px', height: 16, pr: badge === '' ? `${String(CHECK_ROOM)}px` : `${String(CHECK_ROOM + BADGE_ROOM)}px`, color: 'text.secondary' }}>
+          {v.make !== '' && <Box component="span" data-testid="quest-node-make" sx={{ color: c.gold }}>{`${capital(v.make)}: `}</Box>}
+          {n.lines[0]}
+        </Box>
         <Box className="qn-b" sx={{ display: 'flex', alignItems: 'baseline', fontSize: 13, lineHeight: '19px', height: 19, fontWeight: 600 }}>
           <Box component="span" sx={{ ...LINE, minWidth: 0 }}>
             <QuestItemText text={v.name} items={questNodeItems(n)} />
           </Box>
-          <NameCounts v={v} gold={c.gold} />
+          <NameCount v={v} gold={c.gold} />
         </Box>
         <Box className="qn-p" sx={{ ...LINE, fontSize: 11, lineHeight: '16px', height: 16, color: 'text.secondary', pr: `${String(v.placeRoom)}px` }}>{v.place}</Box>
         {badge !== '' && (
-          <Box component="span" aria-hidden sx={{ position: 'absolute', right: CHECK_ROOM, top: 4, fontSize: 11, lineHeight: '16px', color: n.state === 'ready' ? m.ready : m.held }}>
+          <Box component="span" aria-hidden sx={{ position: 'absolute', right: CHECK_ROOM, top: 4, fontSize: 11, lineHeight: '16px', color: badgeColor }}>
             {badge}
           </Box>
         )}
         <QuestNodeBadges marks={marks} colors={m} right={(v.dotsRoom > 0 ? v.dotsRoom : 6) + (questFirst(n) === undefined ? 0 : PLAN_CHIP_ROOM)} />
         <Dots dots={dots} plan={plan} colors={c} />
+        </Box>
         {v.hurts && <Box component="span" aria-hidden data-testid="quest-node-hurts-bar" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, bgcolor: m.hurts }} />}
       </Box>
       <QuestDoneCheck node={n} color={m.done} sx={{ position: 'absolute', right: 6, top: 6 }} />
-      <QuestFirstPlan n={n} />
+      <QuestFirstPlan n={n} up={box.h - box.mid * 2} />
+      <QuestWayBoxLines n={n} />
     </Box>
   )
 })

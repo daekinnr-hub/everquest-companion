@@ -14,6 +14,9 @@
 //! Guards are told by name: the New Sebilis guards are `Trooper Axyl`, `Trooper Kraer`,
 //! `Trooper Loxra` and `Crusader Graez`, each with a `<guard> pet`. Any `Trooper <Name>` or
 //! `Crusader <Name>` killer counts as a guard, so a renamed or added guard still counts.
+//!
+//! NPCs the game stopped counting toward completion are skipped from the day it stopped
+//! (`NO_CRAWL_CREDIT`); a kill before that day keeps the old rule.
 
 use crate::jsfn::starts_with_you_word;
 use eqlog::names::{id_key, is_player_shaped_name, is_summoned_pet_name};
@@ -84,8 +87,32 @@ impl Pets {
     }
 }
 
+/// The official hotfix notes of 2026-12-10 (listing stamp 2026-12-10T21:00:00Z): "Lhranc in The
+/// City of Mist and Black Dire in The Castle of Mistmoore no longer count toward Dungeon Crawl
+/// completion."
+const HOTFIX_2026_12_10_MS: i64 = 1_796_936_400_000;
+
+/// NPCs whose kill no longer counts toward a crawl, each with the instant the game stopped
+/// counting it, by the name the death line prints. The 2026-12-11 hotfix also took the "Epic
+/// Quest NPCs" of Mistmoore, The Hole and other crawls out of the count without naming them: one
+/// goes here only when the game names it (plans/2026-12-15-patch-check.md).
+const NO_CRAWL_CREDIT: [(&str, i64); 2] = [
+    ("Lhranc", HOTFIX_2026_12_10_MS),
+    ("Black Dire", HOTFIX_2026_12_10_MS),
+];
+
+/// Does the game no longer count this NPC's death toward a crawl at `ts`?
+pub fn no_crawl_credit(victim: &str, ts: i64) -> bool {
+    let v = victim.trim();
+    NO_CRAWL_CREDIT
+        .iter()
+        .any(|(name, from)| ts >= *from && v.eq_ignore_ascii_case(name))
+}
+
 /// What the classifier needs to know about the world.
 pub struct Ctx<'a> {
+    /// When the death line was written (epoch ms): which counting rule it falls under.
+    pub ts: i64,
     /// The log's character, as an identity key (empty when unknown).
     pub me: &'a str,
     pub pets: &'a Pets,
@@ -155,6 +182,9 @@ fn is_friend(victim: &str, enemy_killer: bool, ctx: &Ctx) -> bool {
 
 /// One death line's verdict. `killer` is `None` for a killerless `X died.`.
 pub fn classify(victim: &str, killer: Option<&str>, by_self: bool, ctx: &Ctx) -> Verdict {
+    if no_crawl_credit(victim, ctx.ts) {
+        return Verdict::Skip;
+    }
     let Some(credit) = killer_credit(killer, by_self, ctx) else {
         return Verdict::Skip;
     };

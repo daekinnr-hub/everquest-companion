@@ -14,8 +14,9 @@
 //
 // THE MOUSE RULE: the window is PERSISTENT while enabled and fully click-through when the queue is
 // empty — an invisible strip across the middle of the screen must never eat a click meant for the
-// game. `useQueueMouseCapture` is the one implementation of that rule, shared with the toast and
-// read by main to decide whether an OPAQUE strip window is visible at all (windows.ts).
+// game. And with a line on screen it STAYS click-through except over the x column (owner,
+// 2026-12-10): `useBannerMouseCapture` (cardQueue.ts) captures only while main's hot-zone sensor
+// says the pointer is there, and tells main separately whether the strip is idle (windows.ts).
 //
 // INTERACTIVE MODE IS HOW YOU MOVE IT. Locked, there is nothing to grab — by design, since the
 // window is empty most of the time. Unlocked (Preferences → Overlays → "Move it"), the strip shows
@@ -44,8 +45,8 @@ import { BannerLine } from './BannerLine'
 import { ScaledContent } from './overlayScale'
 import {
   cardReduce,
+  useBannerMouseCapture,
   useCardClock,
-  useQueueMouseCapture,
   useUnpinOnPointerExit,
   type CardAction,
   type CardState
@@ -126,7 +127,7 @@ export default function AlertBannerOverlay(): JSX.Element {
   const cfg = bannerConfig(chrome.config)
   useIntroduction(chrome.config, chrome.patch, dispatch)
   useBannerFeed(cfg, dispatch)
-  useQueueMouseCapture(chrome.ready, chrome.locked, lines.length > 0)
+  useBannerMouseCapture(chrome.ready, chrome.locked, lines.length > 0)
   // A pointer that left without saying so must not leave a line pinned forever (JOS-381) — the
   // strip's own route into the stuck state, argued at `useUnpinOnPointerExit`.
   useUnpinOnPointerExit(lines, dispatch)

@@ -22,17 +22,16 @@
     ],
     "steps": [
       {
-        "id": "24b08924",
+        "id": "1262c38b",
         "kind": "talk",
         "note": "on the first floor of the Athenaeum Necromantia at (1136, 899)",
         "npc": "Ernax the Scholar",
         "order": 0,
-        "part": "Walkthrough",
         "receives": [
           "A Tattered Book"
         ],
         "say": "I wish to speak to you on a matter of the soul",
-        "text": "Ask Ernax the Scholar about Azrax's legacy",
+        "text": "Say \"I wish to speak to you on a matter of the soul\" to Ernax the Scholar",
         "zone": "Paineel"
       },
       {
@@ -152,6 +151,7 @@
         "zone": "Greater Faydark"
       },
       {
+        "container": "Soul Trap",
         "id": "f6cab194",
         "kind": "craft",
         "needs": [
@@ -421,8 +421,8 @@
     ]
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "196cfa68a000",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "c98eb9071066",
   "signals": [
     "unaccountedItems",
     "stepsPartial"

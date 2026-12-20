@@ -28,14 +28,14 @@ use protocol::generated::{
     EpochMessageKind, EpochReason, FireCaptures, FireMessage, FireMessageKind, FoldProgress,
     HealthResult, HealthResultStatus, KnowledgeMissMessage, KnowledgeMissMessageKind,
     KnowledgePushDomain, LogMark, ModuleChangedMessage, ModuleChangedMessageKind,
-    PerfBudgetsResult, PerfIngest, PerfSnapshotResult, PerfSnapshotResultClockSource,
-    PerfTimelineResult, RequestId, ResetMessage, ResetMessageKind, Row,
+    PerfBudgetsResult, PerfSnapshotResult, PerfSnapshotResultClockSource, PerfTimelineResult,
+    RequestId, ResetMessage, ResetMessageKind, Row,
 };
 
 use crate::budgets;
 use crate::clock::clock_source;
 use crate::ingest::{self, Starter};
-use crate::translate::{clamp_i64, moment_row, perf_status, perf_turns, serve_rows};
+use crate::translate::{moment_row, perf_ingest, perf_status, perf_turns, serve_rows};
 use crate::views::{self, FrameKind, Meter, Prepared, SourceDef};
 use crate::wire::Outbound;
 
@@ -698,11 +698,7 @@ impl World {
             clock_source: fold.clock_source,
             clock_skew_ms: fold.clock_skew_ms,
             mark,
-            ingest: PerfIngest {
-                spell_db_ms: measured.ingest.spell_db_ms.map(clamp_i64),
-                scan_ms: measured.ingest.scan_ms.map(clamp_i64),
-                scan_bytes: measured.ingest.scan_bytes.map(clamp_i64),
-            },
+            ingest: perf_ingest(&measured),
             serve: serve_rows(&measured.serve, &watched),
             turns: measured.turns.map(perf_turns),
         }))
@@ -748,7 +744,9 @@ impl World {
         PerfAnswer::Perf(Box::new(PerfBudgetsResult {
             epoch: Epoch(epoch),
             budgets: budgets::budgets(&budgets::Readings {
-                scan_ms: measured.ingest.scan_ms,
+                // A read resumed from a fold checkpoint folded only its tail: the fold-rate budget
+                // judges whole reads, so a resumed one is unmeasured rather than flattered.
+                scan_ms: measured.ingest.scan_ms.filter(|_| measured.ingest.resumed_at.is_none()),
                 scan_bytes: measured.ingest.scan_bytes,
                 // The worst across every source, and the generation's worst rather than any
                 // window's: a wedge detector that forgot the frame that wedged would clear itself.
@@ -851,6 +849,20 @@ impl World {
     ) -> Result<Vec<(String, fold::modules::resist::world::MobLevelFact)>, String> {
         let names = names.to_vec();
         self.ask_fold(|answer| ingest::Ask::MobLevels(ingest::MobLevelAsk { names, answer }))
+    }
+
+    /// Answer `respawn.history` — the learned rows of these mob keys, as a plain watch would cut
+    /// them, without touching the watch list (app review 2026-12-13, architecture-4).
+    ///
+    /// The same door and deadline as `resist_levels`, and the same one refusal: nobody to ask.
+    pub fn respawn_history(
+        &self,
+        keys: &[String],
+    ) -> Result<Vec<fold::modules::respawn::RespawnRow>, String> {
+        let keys = keys.to_vec();
+        self.ask_fold(|answer| {
+            ingest::Ask::RespawnHistory(ingest::RespawnHistoryAsk { keys, answer })
+        })
     }
 
     /// The client's spell table for the install this world is attached to. `None` when nothing has
@@ -1286,12 +1298,29 @@ impl World {
     /// nothing. Both are parameters rather than a second method, even though almost every caller
     /// here passes nothing, because a convenience wrapper would let a future call site attach
     /// without considering the question.
+    #[cfg(test)]
     pub fn attach(
         &self,
         log_path: &str,
         state_dir: Option<&str>,
         clock: eqlog::ZoneHint,
     ) -> AttachResult {
+        self.attach_character(log_path, state_dir, clock, &[], None)
+    }
+
+    /// [`World::attach`] for one character with several logs (aliases): `prior` are the other
+    /// names' logs, folded with `log_path` as one history (`ingest/stitch.rs`), and `key` is the
+    /// bucket key its ledgers are filed under. Empty and `None` are exactly [`World::attach`].
+    pub fn attach_character(
+        &self,
+        log_path: &str,
+        state_dir: Option<&str>,
+        clock: eqlog::ZoneHint,
+        prior: &[String],
+        key: Option<&str>,
+    ) -> AttachResult {
+        let prior = prior.iter().map(PathBuf::from).collect();
+        let key = key.map(str::to_owned);
         let log = PathBuf::from(log_path);
         let state_dir = state_dir.map(PathBuf::from);
         let generation;
@@ -1343,6 +1372,8 @@ impl World {
                 log,
                 state_dir,
                 clock,
+                prior,
+                key,
             },
         );
 

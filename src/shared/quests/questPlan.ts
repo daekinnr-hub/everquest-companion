@@ -9,8 +9,11 @@
 import type { QuestEntry } from '../types'
 import type { QuestGraph, QuestGraphNode } from './questGraphTypes'
 import { factionSquash, isIgnored, NO_IGNORED } from './questMarks'
-import { standingRank } from './questState'
+import { questOtherWayKeys, standingRank } from './questState'
+import { standInName } from './questGraphStandIn'
+import { questNeedLeft } from './questHeld'
 import { itemSourceLine } from './questText'
+import { questZonesShort } from './questZoneWords'
 import type { QuestItemIndex } from './types'
 
 export interface QuestPlanStats {
@@ -37,7 +40,7 @@ export interface QuestStillToGetRow {
   /** still to get: need minus have, never below 0 */
   left: number
   zone?: string
-  /** the zone, else the source line ("Dropped · a giant spider") */
+  /** the zone (the first two of several), else the source line ("Dropped · a giant spider") */
   where: string
   /** plan quests it serves, in plan order */
   for: string[]
@@ -45,6 +48,30 @@ export interface QuestStillToGetRow {
   fromQuest: boolean
   /** done, held or covered: nothing left to do for it */
   settled: boolean
+  /** why it is settled (present exactly when `settled`): the row's state tag (`QUEST_SETTLED_TAG`) */
+  settledWhy?: QuestSettledWhy
+}
+
+/** Why an Items needed row has nothing left to do (owner 2026-12-17, "the dim is confusing, can we do more"):
+ *  held: the count held covers the need; covered: a later step's item is held, so this one is not needed;
+ *  done: its own step is done, or the step that used it is. */
+export type QuestSettledWhy = 'held' | 'done' | 'covered'
+
+/** The row's state tag beside Have, said once (QuestPlanParts.tsx). */
+export const QUEST_SETTLED_TAG: Readonly<Record<QuestSettledWhy, string>> = { held: '✓ enough', done: 'done', covered: 'covered' }
+
+/** A node's settled reason, from its state: held is held; done by a held parent (questState.ts `parentVerdict`) is
+ *  covered; any other done (a hand-in, a tick, a kill, the step that used it done) is done. Open: undefined. */
+export function questSettledWhy(n: Pick<QuestGraphNode, 'state' | 'why' | 'evidence'>): QuestSettledWhy | undefined {
+  if (OPEN.has(n.state)) return undefined
+  if (n.state === 'held') return 'held'
+  return n.why === 'parent' && n.evidence?.source === 'held' ? 'covered' : 'done'
+}
+
+/** Items needed in two runs: the rows still needed first, then the settled ones, each in its own order (the table has no
+ *  header sort; the settled rows stay listed under their own line, never hidden). */
+export function questNeededFirst<R extends Pick<QuestStillToGetRow, 'settled'>>(rows: readonly R[]): { needed: R[]; settled: R[] } {
+  return { needed: rows.filter((r) => !r.settled), settled: rows.filter((r) => r.settled) }
 }
 
 export interface QuestZoneGroup {
@@ -88,41 +115,80 @@ export function questPlanStats(g: QuestGraph, plan: readonly string[], items: Qu
   }
 }
 
-/** A node that stands for an item the graph needs: a leaf item, a kill that drops it, or a step's yield a later step takes. */
-function needsItem(n: QuestGraphNode): boolean {
-  if (!n.item || n.kind === 'quest' || n.kind === 'gate' || n.kind === 'coin') return false
+/** Only another way to a copy a sibling step gives ("Or kill Brother Zephyl" beside the robe's combine): no second copy,
+ *  so no row and no count of its own, or the plan would ask for two robes. */
+function onlyOtherWay(n: QuestGraphNode, g: Pick<QuestGraph, 'byKey'>): boolean {
+  const parents = n.parents.flatMap((k) => g.byKey.get(k) ?? [])
+  return parents.length > 0 && parents.every((p) => questOtherWayKeys(p, (k) => g.byKey.get(k)).has(n.key))
+}
+
+/** A quest box a step takes the item of (the Purple Headband, the SoulFire): the item is needed, and from that quest. */
+const boxGives = (n: QuestGraphNode, g: Pick<QuestGraph, 'byKey'>): boolean =>
+  n.parents.some((k) => { const p = g.byKey.get(k); return p !== undefined && (p.kidCounts[p.kids.indexOf(n.key)] ?? 0) > 0 })
+
+/** Whether an open box's row is held by the steps drawn under it: one of them gives the item. */
+function heldBySteps(n: QuestGraphNode, g: Pick<QuestGraph, 'byKey'>, item: string): boolean {
+  if (n.kind !== 'quest' || n.kids.length === 0) return false
+  const is = (i: string | undefined): boolean => i !== undefined && standInName(i) === standInName(item)
+  const seen = new Set<string>()
+  const under = (key: string): boolean => {
+    const k = g.byKey.get(key)
+    if (k === undefined || seen.has(key)) return false
+    seen.add(key)
+    return (k.kind !== 'quest' && (is(k.item) || k.yields?.some(is) === true)) || k.kids.some(under)
+  }
+  return n.kids.some(under)
+}
+
+/** A node that stands for an item the graph needs: a leaf item, a kill that drops it, a step's yield a later step takes, or
+ *  another quest's box a step takes the item of. */
+function needsItem(n: QuestGraphNode, g: Pick<QuestGraph, 'byKey'>): boolean {
+  if (!n.item || n.kind === 'gate' || n.kind === 'coin' || onlyOtherWay(n, g)) return false
+  if (n.kind === 'quest') return boxGives(n, g)
   return n.kind === 'item' || n.kind === 'kill' || n.parents.length > 0
 }
 
 const byZoneThenName = (a: QuestStillToGetRow, b: QuestStillToGetRow): number =>
   Number(!a.zone) - Number(!b.zone) || (a.zone ?? '').localeCompare(b.zone ?? '') || a.item.localeCompare(b.item)
 
+const whereGot = (n: QuestGraphNode, items: QuestItemIndex): string => {
+  if (n.kind === 'quest') return `Quest: ${n.quest ?? ''}`
+  return n.zone === undefined ? itemSourceLine(n, items) : questZonesShort(n)
+}
+
 /** One row per item a node stands for: a kill dropping two items is two rows (the first keeps the node key). */
 function rowsOf(n: QuestGraphNode, plan: readonly string[], items: QuestItemIndex): QuestStillToGetRow[] {
   const yields = n.yields && n.yields.length > 1 ? n.yields : [n.item ?? '']
+  const where = whereGot(n, items)
+  const why = questSettledWhy(n)
   return yields.map((item, i) => {
     const have = i === 0 ? n.have : (n.yieldsHave?.[i] ?? 0)
+    // what the steps still open ask for: a copy a done step used up is not kept twice
+    const need = n.yieldsNeed?.[i] ?? questNeedLeft(n)
     return {
       key: i === 0 ? n.key : n.key + '#' + item.toLowerCase(),
       node: n.key,
       item,
-      need: n.need,
+      need,
       have,
-      left: Math.max(0, n.need - have),
+      left: Math.max(0, need - have),
       ...(n.zone === undefined ? {} : { zone: n.zone }),
-      where: n.zone ?? itemSourceLine(n, items),
+      where,
       for: plan.filter((q) => n.qs.includes(q)),
-      fromQuest: n.kind !== 'item' && n.kind !== 'kill',
-      settled: !isOpen(n)
+      fromQuest: n.kind !== 'item' && n.kind !== 'kill' && n.kind !== 'quest',
+      settled: why !== undefined,
+      ...(why === undefined ? {} : { settledWhy: why })
     }
   })
 }
 
-/** "Items needed": every item the graph needs, with count and have, by zone then name (no zone last). */
+/** "Items needed": every item the graph needs, with count and have, by zone then name (no zone last). THE ONE SUM of what a
+ *  plan needs: the Keep lines and alert, the Sell warnings, the maps' loot list and the overlay read it (questLootWarn.ts
+ *  `questPlanItemNeeds`), never a count of their own. */
 export function questItemsNeeded(g: QuestGraph, plan: readonly string[], items: QuestItemIndex): QuestStillToGetRow[] {
   return g.nodes
-    .filter(needsItem)
-    .flatMap((n) => rowsOf(n, plan, items))
+    .filter((n) => needsItem(n, g))
+    .flatMap((n) => rowsOf(n, plan, items).filter((r) => !heldBySteps(n, g, r.item)))
     .sort(byZoneThenName)
 }
 

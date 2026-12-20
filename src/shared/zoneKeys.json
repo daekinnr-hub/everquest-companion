@@ -1,0 +1,69 @@
+{
+  "keys": [
+    {
+      "zone": "Howling Stones",
+      "stem": "charasis",
+      "key": "Key to Charasis",
+      "quests": [
+        {
+          "page": "Key to Charasis Quest",
+          "catalog": true
+        }
+      ],
+      "soldBy": [],
+      "pieces": [
+        "Xalgozian Fang",
+        "Green Jade Chokidai Prod",
+        "Jade Chokidai Prod"
+      ]
+    },
+    {
+      "zone": "Old Sebilis",
+      "stem": "sebilis",
+      "key": "Trakanon Idol",
+      "quests": [
+        {
+          "page": "Sebilis and Veeshan's Peak Key Quest",
+          "catalog": true
+        }
+      ],
+      "soldBy": [],
+      "pieces": [
+        "Medallion of the Kunzar",
+        "Medallion of the Nathsar"
+      ]
+    },
+    {
+      "zone": "The Hole",
+      "stem": "hole",
+      "key": "Hole Key",
+      "quests": [],
+      "soldBy": [
+        {
+          "merchant": "Rallia Hapera",
+          "zone": "Paineel"
+        }
+      ],
+      "pieces": []
+    },
+    {
+      "zone": "Veeshan's Peak",
+      "stem": "veeshan",
+      "key": "Key of Veeshan",
+      "quests": [
+        {
+          "page": "Sebilis and Veeshan's Peak Key Quest",
+          "catalog": true
+        }
+      ],
+      "soldBy": [],
+      "pieces": [
+        "Head of Troveg",
+        "Runic Golem Core",
+        "Blackened Crystal Heart",
+        "Trakanon's Tooth",
+        "Defiled Key to the Peak"
+      ]
+    }
+  ]
+}

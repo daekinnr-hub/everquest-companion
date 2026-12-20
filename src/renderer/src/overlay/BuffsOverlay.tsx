@@ -55,9 +55,13 @@ import {
 // THE TRACKING ALLOW-LIST (JOS-168). The controls are on the Buffs TAB — this window only obeys
 // them, which is why the hook is handed the overlay bridge (no setter on it, by construction).
 import type { BuffAllowPrefs } from '@shared/buffAllow'
+import { applyBuffOverlayOptions, runningRowCount } from '@shared/buffOverlayOptions'
 import { useBuffAllow } from '../features/buffs/useBuffAllow'
+import { useBuffCastOn } from './useBuffCastOn'
+import type { CastOnMap } from '@shared/buffCastOn'
 import { useSecondsClock } from '../lib/useSecondsClock'
 import { useTimerDismissals } from './useTimerDismissals'
+import { logSwitch } from './logSwitch'
 import { OverlayHeader } from './OverlayHeader'
 import { FOOTER_ROW, OverlayContent } from './overlayScale'
 import { TextScaleStepper } from './TextScaleStepper'
@@ -130,7 +134,7 @@ const SURFACE: Record<
 
 /**
  * Hydrate one whole-snapshot module and ride its deltas. Both modules here ship their ENTIRE
- * state on every flush (`BuffsDelta = BuffsSnap`, `BuffTimersDelta = BuffTimersSnap`), so
+ * state on every flush (`BuffsDelta = BuffsSnap`, and a buff-timers delta is its whole snap), so
  * applying a delta is a replace and there is nothing to accumulate.
  *
  * A `log:character` rebuild resets a module and its seq restarts low, so a delta whose seq went
@@ -153,9 +157,11 @@ function useWholeSnapshot<S>(moduleId: string, empty: S): { state: S; hydrations
   const [state, setState] = useState<S>(empty)
   const [hydrations, setHydrations] = useState(0)
   const seqRef = useRef(-1)
+  const emptyRef = useRef(empty)
 
   useEffect(() => {
     let alive = true
+    const log = logSwitch()
     /**
      * `rebuilt` SAYS WHICH KIND OF READ THIS IS, and getting it wrong costs the drop flash (JOS-499).
      *
@@ -194,9 +200,24 @@ function useWholeSnapshot<S>(moduleId: string, empty: S): { state: S; hydrations
       // the drop flash is entitled to compare against what it was holding.
       hydrate(false)
     }, moduleId)
-    const offChar = window.eqOverlay.onCharacter(() => {
+    const offChar = window.eqOverlay.onCharacter((c) => {
+      // ANOTHER CHARACTER'S LOG, or none: the old world's timers come down NOW, before the answer (which never
+      // comes when the log folder went away), as useOverlayModule's rows do. Counted as a rebuild, so the drop
+      // flash never reads the emptied set as every buff dropping.
+      if (log.switched(c)) {
+        seqRef.current = -1
+        setState(emptyRef.current)
+        setHydrations((n) => n + 1)
+      }
       hydrate(true)
     })
+    // Which log is active now, so the first character frame can be told from a switch.
+    void window.eqOverlay.logReadReport().then(
+      (report) => {
+        if (alive) log.seed(report.logFile)
+      },
+      () => undefined
+    )
     // The FIRST read is a rebuild by definition: nothing was held before it. Asked after the
     // listener, which tells main this window reads the module (preload/moduleCursors.ts).
     hydrate(true)
@@ -465,8 +486,11 @@ function groupRows(
  * subject (JOS-119), and then the two DISPLAY filters run BEFORE the sort so everything downstream
  * — the groups, the header's count, the drop flash — is talking about what is on screen: the
  * permanent roster (JOS-215) and the tracking allow-list (JOS-168). Both remove rows the model
- * still believes in, and neither reaches the model. The dismissals (JOS-203) are LAST, over the
- * ordered rows, because a verdict names one reading of one row.
+ * still believes in, and neither reaches the model. The buffs window's two saved options come next
+ * (fork PR #37, `shared/buffOverlayOptions.ts`): your rows only, and a red 0s reminder for a checked
+ * buff that is not on you (the header's count leaves those out: it counts what is running). The
+ * dismissals (JOS-203) are LAST, over the ordered rows, because a verdict names one reading of one
+ * row.
  *
  * A function beside the component rather than lines inside it: the component is at the repo's
  * measured 100-line-per-function ceiling, and the answer is a split (AGENTS.md's rule, one
@@ -477,14 +501,19 @@ function drawnRows(
   view: {
     showPermanent: boolean
     allow: BuffAllowPrefs
+    castOn: CastOnMap
     grouping: TimerGrouping
     dismissals: TimerDismissals
   }
 ): BuffTimerRow[] {
   const mine = rowsForSurface(buildTimerRows(model.buffs, model.timers), model.kind)
   const shown = filterAllowedRows(filterPermanentRows(mine, view.showPermanent), view.allow)
-  return dismissTimerRows(orderTimerRows(shown, view.grouping), view.dismissals)
+  const rows = model.kind === 'buffs' ? applyBuffOverlayOptions(shown, model.buffs, view.allow, view.castOn) : shown
+  return dismissTimerRows(orderTimerRows(rows, view.grouping), view.dismissals)
 }
+
+/** The debuffs window notes no casts: the missing reminder is the buffs window's alone. */
+const NO_TRACKING: BuffAllowPrefs = { optIn: false, lines: {} }
 
 export default function BuffsOverlay({ kind }: { kind: TimerOverlayKind }): JSX.Element {
   const surface = SURFACE[kind]
@@ -507,10 +536,12 @@ export default function BuffsOverlay({ kind }: { kind: TimerOverlayKind }): JSX.
   // main whenever a box on the Buffs tab moves. Shipped-default until somebody sets it, which is
   // what makes this whole feature invisible to a user who never opens it.
   const { prefs: allow } = useBuffAllow(window.eqOverlay)
+  // Where each checked buff was last cast (owner 2026-12-17): the missing reminder's target.
+  const castOn = useBuffCastOn(buffs, kind === 'buffs' ? allow : NO_TRACKING)
   const { dismissals, changes: dismissalChanges, dismiss } = useTimerDismissals()
   const rows = useMemo(
-    () => drawnRows({ buffs, timers, kind }, { showPermanent, allow, grouping, dismissals }),
-    [buffs, timers, kind, grouping, showPermanent, allow, dismissals]
+    () => drawnRows({ buffs, timers, kind }, { showPermanent, allow, castOn, grouping, dismissals }),
+    [buffs, timers, kind, grouping, showPermanent, allow, castOn, dismissals]
   )
   const groups = useMemo(() => groupRows(rows, surface.selfLabel, grouping), [rows, surface.selfLabel, grouping])
   // ONE COUNTER OVER BOTH MODULES: either one re-hydrating is a rebuilt row set, and the two
@@ -558,7 +589,7 @@ export default function BuffsOverlay({ kind }: { kind: TimerOverlayKind }): JSX.
         tag={surface.tag}
         title={surface.title}
         titleColor={surface.accent}
-        tail={String(rows.length)}
+        tail={String(runningRowCount(rows))}
         tailTitle={surface.tailTitle}
         tailColor="rgba(255,255,255,0.5)"
         chrome={{ locked, hovering, dragRegion, noDrag, toggleLock }}

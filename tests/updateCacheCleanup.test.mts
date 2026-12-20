@@ -108,11 +108,11 @@ test('the cache folder comes from app-update.yml under LOCALAPPDATA, and a hosti
   }
 })
 
-test('initUpdater clears pending only in a packaged build, before any check is scheduled', () => {
+test('initUpdater clears pending only in a packaged community build, before any check is scheduled', () => {
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'main', 'updater.ts'), 'utf8')
-  const packagedGuard = src.indexOf('if (!app.isPackaged) {')
+  const packagedGuard = src.indexOf('if (!app.isPackaged || PERSONAL_BUILD) {')
   const call = src.indexOf('clearInstalledPending(currentVersion)')
-  assert.ok(packagedGuard > 0 && call > packagedGuard, 'the cleanup runs after the dev guard')
+  assert.ok(packagedGuard > 0 && call > packagedGuard, 'the cleanup runs after the dev and Krieg guard')
   const configured = src.indexOf('autoUpdater.autoDownload = false')
   assert.ok(configured > 0 && call < configured, 'the cleanup runs before electron-updater is configured or checks')
 })

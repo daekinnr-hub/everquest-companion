@@ -10,6 +10,9 @@
 import type { ConsiderFaction } from '../considerFaction'
 import type { QuestReadRow } from '../questReads'
 import type { NpcTalkRow } from '../npcTalk'
+import type { HailRow } from '../hails'
+import type { WhereIndex } from '../outputs/heldWhere'
+import type { DropWitness } from '../itemSources'
 
 /** A position as the wiki writes it, in the game's `/loc` order (y, x). */
 export interface QuestLoc {
@@ -100,6 +103,9 @@ export interface QuestStep {
   receives?: string[]
   /** items the step tells the player to obtain, with no hand-in ("Obtain Cloth Shirt") */
   needs?: QuestItemNeed[]
+  /** items to have with you for this step and keep, which no step of the quest takes ("You'll need your Key to Charasis"):
+   *  scripts/sources/questStatedCounts.ts rule f */
+  carry?: string[]
   gate?: QuestFactionGate
   /** standing changes this step causes (plan D20). A change the page states for the quest but ties
    *  to no step stays on `QuestEntry.factions` only, and the screen says "at some step". */
@@ -124,6 +130,20 @@ export interface QuestStep {
    *  Stated only by an AI reading (plan Q4); absent, the app's rules decide (questStepRole.ts). Outside
    *  `rulesHash`, like `note`. */
   role?: 'action' | 'advice' | 'story'
+  /** the era token of the page part the step is in, when the page tags that part with its own era (`{{Velious Era
+   *  Inline}}` under Monk Shackle Quests' Steel heading: `Velious`), the banner's spelling; read at today's era by
+   *  questStepEra.ts (scripts/sources/questPartEra.ts). Outside `rulesHash`, like `note`. */
+  era?: string
+  /** the quest's end: drawn after every other step, its root (questStepTree.ts `pickRoots`). Only a step the loader
+   *  derives carries it (a Trial of Cabilis's "Currently Unknown", questTrials.ts); never in the pack. */
+  end?: QuestEndMark
+}
+
+/** A derived last step's mark (questTrials.ts): the reward it ends in. The step is done only by a tick or by the log
+ *  showing the reward received after the quest's last Start over (questState.ts `endVerdict`, owner 2026-12-18:
+ *  "possession doesn't mean their current quest adventure is complete always"). */
+export interface QuestEndMark {
+  reward: string
 }
 
 /** One exchange of the start conversation. */
@@ -134,9 +154,48 @@ export interface QuestSayLine {
   say: string
   /** the NPC's reply, markup stripped, cut to one or two sentences */
   reply?: string
+  /** a line said after a hand-in: the walkthrough's hand-in line between it and the say line before it, markup
+   *  stripped (`Give Bondl the "Tiny Gem".`; scripts/sources/questSay.ts) */
+  gave?: string
+  /** with `gave`: the short bold instruction lines between the hand-in and this line, in order (`Next, wait for him to
+   *  move and follow him out of the sewers. There he will stop and speak to you.`) */
+  lead?: string[]
+  /** with `gave`: the first plain-prose instruction after the hand-in, its first sentences (`Follow Ooglyn. She will swim
+   *  past a ruined boat ... at location -1600, +4200. If you accidentally lose her, just go to the location.`) */
+  go?: string
+  /** the walkthrough's WARNING / NOTE / DO NOT sentences that belong to this line's step (nearest after it in page order,
+   *  or after the hand-in before it; questPageWarns.ts) */
+  warn?: string[]
+  /** with `gave`: the warnings after a part's heading and before the hand-in line: the hand-in step's */
+  giveWarn?: string[]
+  /** what places each warning, in `warn` then `giveWarn` order ('' for none): the hand-in line it follows (or, after a
+   *  part's heading, the one it comes before), else its own paragraph (`You receive a booklet ... (NOTE: ...)`);
+   *  questPageWarns.ts reads the item or NPC it names */
+  near?: string[]
+  /** the walkthrough's timed waits before this line (`Three minutes after Srafen appears, Dillon the Drowned will
+   *  appear.`): a talk split there is a new step, and they sum to the run's time (questWaitTime.ts) */
+  wait?: string[]
+  /** timed waits before this line where an NPC leaves asking you along (`3 minutes after Srafen speaks, he will say this
+   *  and depart.`): a "DON'T follow" on the step before */
+  left?: string[]
+  /** the NPC a repeat "Hail" just before this line greeted (the parser keeps that line once, so it is not here) */
+  greet?: string
 }
 
 /** Everything the tab shows for one quest page beyond its `QuestEntry`. Every field optional. */
+/** What the owner saw in his own log, on the step it is about (scripts/sources/quest-observations/, questPageWarns.ts `questAddObserved`):
+ *  kept through wiki updates until the wiki page says it. */
+export interface QuestObservation {
+  /** the step, stable across wiki edits: its NPC, and its kind and item when the NPC has several steps */
+  step: { npc: string; kind?: string; item?: string }
+  /** what to show on the step (`On EQL, answer "no" to "are you an illusion?"`) */
+  note?: string
+  /** a measured time for the step's timed run, minutes */
+  minutes?: number
+  /** where it was seen (`owner log 2026-12-08 20:13:57-21:12:44`) */
+  source: string
+}
+
 export interface QuestDetail {
   /** the wiki's page id: the stable key for stored progress (a page rename keeps it) */
   pageId?: number
@@ -147,6 +206,8 @@ export interface QuestDetail {
   /** the giver's position when the infobox or the page states one */
   giverLoc?: QuestLoc
   sayLines?: QuestSayLine[]
+  /** the owner's observations from his log (scripts/sources/questObservations.ts): outside the review's hash */
+  observed?: QuestObservation[]
   /** the NPC's bracketed `[keywords]`, shown apart as "the NPC reacts to" */
   keywords?: string[]
   /** quest-wide gates (the infobox's Required / Minimum Faction rows) */
@@ -163,6 +224,18 @@ export interface QuestDetail {
   checklist?: [number, string][]
   /** quests this one needs first, by wiki page title */
   prereqQuests?: string[]
+  /** the page is a list of options, not steps (an owner override, owner 2026-12-11, Bard Lambent Gems): its roots are
+   *  independent, no hand-in takes an item back from another, and the quest is done when any root is */
+  options?: true
+  /** passages of the page's wikitext, whole and verbatim, that the Wiki guide leaves out (an owner override; owner
+   *  2026-12-14 on Rogue Epic's Vilnius rapier chain: "those are not required to spawn Stanos", "we need to do a patch
+   *  to fix this until someone fixes the walkthrough"). Set only while the override applies, at its revision, so a
+   *  page edit retires it with the override (scripts/vite/questGuidePlugin.ts, shared/quests/questGuide.ts). */
+  guideCuts?: string[]
+  /** items the catalog lists for this page (`QuestEntry.requiredItems`, the page's links) that the quest does not need:
+   *  an owner override's game fact (owner 2026-12-14 on Rogue Epic's rapiers: "those are not required to spawn
+   *  Stanos"). The epic keep list leaves them off while the override stands (questEpicKeep.ts). */
+  notNeeded?: string[]
   /** the page carries `{{Unsolved}}` */
   unsolved?: boolean
   /** the walkthrough names more hand-ins than the steps cover */
@@ -205,14 +278,26 @@ export interface QuestItemSourceRow {
   kind: QuestItemSourceKind
   /** the mob, the vendor, the tradeskill, or the quest page */
   from?: string
+  /** as stated: one zone, or the page's own word for many ("Various") */
   zone?: string
+  /** every zone the mob's page names, when `zone` does not say it all (a mob of several zones, or "Various" with the
+   *  zones its page is filed under). Read both through questZone.ts `questSourceZones` */
+  zones?: string[]
   /** a mob's level text as stated ("36-40") */
   level?: string
   loc?: QuestLoc
   /** price, drop note, trivial: short, as stated */
   detail?: string
-  /** the row is out of the current data era (`MobEntry.outOfEra`) */
+  /** the DATA BUILD's era verdict on the row's mob (`MobEntry.outOfEra`, at `DATA_BUILD_ERA`): read it through
+   *  questSourceEra.ts `questRowOutOfEra`, never raw, or Kunark droppers stay out after Dec 8 */
   outOfEra?: true
+  /** the mob's banner (`MobEntry.eraTag`), carried with the flag so the runtime lift can re-read it */
+  eraTag?: string
+  /** a drop row's witnesses (shared/itemSources.ts `DropWitness`): `both` (the item page names the mob AND the
+   *  mob page's loot lists the item: a confirmed dropper), or one side only. Absent: the item page names no
+   *  dropper at all, so nothing disagrees (owner, 2026-12-08: "WHY DOES IT SAY A RHINO HOOF DROPS FROM A
+   *  SUCCULENT?") */
+  witness?: DropWitness
 }
 
 export interface QuestItemRecipe {
@@ -245,6 +330,10 @@ export interface QuestItemInfo {
    *  on page `Pen Key No. 7`). The key stays the quest's words, so no step id, graph node key or saved tick
    *  moves. */
   realName?: true
+  /** the game's own name for the item (the page's `|itemname`) when it is neither the quest's words nor `page`:
+   *  what the inventory export and the loot lines write (`A Sarnak War Braid` is `Sarnak War Braid` in game).
+   *  Only matched, never shown (questItemSpelling.ts `questItemGameSpelling`). */
+  gameName?: string
 }
 
 /** questItems.json: keyed by the item name as quest pages write it. */
@@ -264,6 +353,8 @@ export interface QuestNpcInfo {
   /** the mob page the name stands for when the quest spells it otherwise (`barkeep`, `gnolls`: a
    *  leading article or a plural, scripts/sources/questResolve.ts). Link to this. */
   page?: string
+  /** the mob page is in the wiki's Raid Encounters category (`MobEntry.raidTarget`): a raid target (owner Q50, 2026-12-08) */
+  raid?: true
 }
 
 /** questNpcs.json: keyed by the NPC name as quest pages write it. */
@@ -310,6 +401,8 @@ export interface QuestLootEvidence {
   ts: number
   source?: string
   zone?: string
+  /** how many the log ever shows looted, archives included (stacks counted); information only, never a held count */
+  count?: number
 }
 
 /** The newest loot from an NPC's corpse: the log's word that it died and that the player could loot it
@@ -341,6 +434,10 @@ export interface QuestEvidence {
   heldFrom?: Record<string, 'loot' | 'inventory'>
   handIns: QuestHandInEvidence[]
   looted: Record<string, QuestLootEvidence>
+  /** item key -> the newest instant the log shows it arriving by a road other than loot: an NPC handing it over
+   *  (`You have been given:`), placed in the inventory, a parcel, bought, crafted (questEverAcquired.ts roads). With
+   *  `looted`, when the log last shows the item RECEIVED (questState.ts `receivedAt`) */
+  arrived?: Record<string, number>
   /** NPC (`mobKey`) -> the newest loot from its corpse (`--You have looted a X from <NPC>'s corpse.--`) */
   corpses?: Record<string, QuestCorpseEvidence>
   /** NPC (`mobKey`) -> the newest kill credited to the player or their bound pet (the Leveling tab's kills) */
@@ -361,6 +458,9 @@ export interface QuestEvidence {
   /** each NPC line that answered the player's say (the engine's `npcTalk`, oldest first): a talk ticks itself from
    *  the NPC's answer (questTalk.ts, owner 2026-12-06) */
   talks?: readonly NpcTalkRow[]
+  /** each NPC the player hailed, its newest hail (the engine's `hails`, oldest first): a hail step ticks itself from
+   *  it (questTalk.ts, owner 2026-12-08) */
+  hails?: readonly HailRow[]
 }
 
 /** One /con of an NPC from the log (the consider ring, one row per NPC, the newest con wins). */
@@ -387,6 +487,8 @@ export interface QuestInventoryExport {
   only?: boolean
   /** the export's own count per `itemCountKey` item key (bags, and the bank when it saw it) */
   counts: Record<string, number>
+  /** where the copies are, per storage, by `questCountKey` (owner 2026-12-07: "can we say on hover where they are") */
+  where?: WhereIndex
 }
 
 export const EMPTY_QUEST_EVIDENCE: QuestEvidence = { held: {}, handIns: [], looted: {}, standings: {} }

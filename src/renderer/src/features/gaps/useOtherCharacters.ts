@@ -9,6 +9,7 @@ import { allCharactersCaption, otherAnswer, type OthersAnswer } from '@shared/ga
 import type { CharacterRef } from '@shared/types'
 import { useBoolPref, useRawPref } from '../combat/useCombatPrefs'
 import type { AllCharacters } from './useGapsData'
+import { characterKey } from '@shared/characterAliases'
 
 const REFRESH_MS = 5 * 60 * 1000
 /** Where the day window is remembered, per viewer. */
@@ -83,7 +84,7 @@ export function useAllCharacters(me: CharacterRef | null): AllCharactersState {
   const [on, setOn] = useBoolPref(ALL_CHARACTERS_KEY, false)
   const [days, setDays] = useGapDays()
   const cut = useGapCutoff(days)
-  const answer = useOtherCharacters(on, cut.stamp, me === null ? null : `${me.name}_${me.server}`.toLowerCase())
+  const answer = useOtherCharacters(on, cut.stamp, me === null ? null : characterKey(me))
   const others = answer?.value
   const liveLabel = me?.name ?? 'This character'
   const all = useMemo(() => (others === undefined ? null : { others, liveLabel, cut }), [others, liveLabel, cut])

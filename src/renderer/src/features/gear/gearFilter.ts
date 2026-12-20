@@ -54,13 +54,16 @@ import {
   type GearDerivedOpts
 } from '../../../../shared/planner/gearScale'
 import { tierScore } from '../../../../shared/planner/tierWeights'
+import { statsWithWorn } from '../../../../shared/planner/wornEffect'
 import { WEAPON_PICKS, weaponPicksMatch, type WeaponPick } from '../../../../shared/planner/weaponType'
 import { isShieldLike } from '../../../../shared/planner/shield'
+import { deityFits } from '../../../../shared/planner/deity'
 import { benefitsClasses } from '../../../../shared/planner/usability'
 import { skillModPercent } from '../../../../shared/planner/skillMod'
 import type { EquipSlot, SocketType } from '../../../../shared/planner/types'
 import type { ZoneShort } from '../../../../shared/maps'
 import { gearZoneOf } from './gearZones'
+import { correctWords, wordCounts } from '../../../../shared/fuzzy'
 
 // ---- the filter model ---------------------------------------------------------------------
 
@@ -147,6 +150,12 @@ export interface GearFilters {
    * exaltation made from one, or a loot line); this flag only says whether to apply it.
    */
   ownedOnly: boolean
+  /**
+   * APPLY THE CHARACTER'S DEITY (owner, 2026-12-15: "we need to make sure nothing is ever hidden if we don't have a
+   * filter to bring it back"). ON by default; it narrows only while the deity is known (`GearFilterDeps.deity`), and
+   * the toolbar's "Deity: X" chip shows it and switches it off. The count line says how many it hides.
+   */
+  deityOn: boolean
 }
 
 export const DEFAULT_GEAR_FILTERS: GearFilters = {
@@ -171,7 +180,9 @@ export const DEFAULT_GEAR_FILTERS: GearFilters = {
   // OFF by default, and that is the search-first ruling again: the tab opens on the CORPUS, which
   // is the question a planner asks first ("what is out there"). "What do I already have" is the
   // second question and it is one click away.
-  ownedOnly: false
+  ownedOnly: false,
+  // ON by default: an item your god forbids is not a candidate. The chip that says so is always drawn while it narrows.
+  deityOn: true
 }
 
 /**
@@ -210,6 +221,8 @@ export function matchesHeldKind(row: GearRow, picks: readonly GearWeaponPick[]):
 export interface GearFilterDeps {
   /** `plannerData.eraHides(row, true)`, injected. Default: nothing is ever hidden by era. */
   eraHidden?: (row: GearRow) => boolean
+  /** `plannerData.leftOutHere` for the tab's Era menu, injected. Absent while every release is ticked. */
+  leftOut?: (row: GearRow) => boolean
   /**
    * Does this character own or have they looted this row (`gearOwnership.ts`)? Injected for the
    * same reason `eraHidden` is: the answer comes from a live dump and the loot module, neither of
@@ -229,6 +242,11 @@ export interface GearFilterDeps {
    * worn, the first haste item a real upgrade.
    */
   ownedHaste?: number
+  /**
+   * The character's FOLDED deity key (`useDeity`): a row naming deities this one is not among is out, as on Plan and
+   * Best in slot (`deity.deityFits`). Null or absent is unknown and keeps every row.
+   */
+  deity?: string | null
   /** the Best in slot board BEST reads (`useTierScoring`); absent = the old balanced score */
   tier?: GearDerivedOpts['tier']
 }
@@ -285,12 +303,10 @@ export function parseGearQuery(text: string): GearQuery {
       run = []
     }
   }
-  for (const token of text.trim().toLowerCase().split(/\s+/)) {
-    if (token === '') continue
-    const m = THRESHOLD_TOKEN.exec(token)
-    const key = m === null ? undefined : THRESHOLD_KEYS.get(m[1])
-    if (m !== null && key !== undefined) {
-      thresholds.push({ key, op: m[2] as StatThreshold['op'], value: Number(m[3]) })
+  for (const token of queryTokens(text)) {
+    const t = thresholdOf(token)
+    if (t !== undefined) {
+      thresholds.push(t)
       flush()
     } else {
       run.push(token)
@@ -298,6 +314,39 @@ export function parseGearQuery(text: string): GearQuery {
   }
   flush()
   return { needles, thresholds }
+}
+
+/** The search text's tokens, lowercased, blanks dropped. */
+function queryTokens(text: string): string[] {
+  return text.trim().toLowerCase().split(/\s+/).filter((t) => t !== '')
+}
+
+/** A token as a threshold, or `undefined` when it is a word (a known key is what makes it one). */
+function thresholdOf(token: string): StatThreshold | undefined {
+  const m = THRESHOLD_TOKEN.exec(token)
+  const key = m === null ? undefined : THRESHOLD_KEYS.get(m[1])
+  return m === null || key === undefined ? undefined : { key, op: m[2] as StatThreshold['op'], value: Number(m[3]) }
+}
+
+/**
+ * THE TYPO-FORGIVING SEARCH (owner, 2026-12-08: "sure, with a 'searched for <> instead'"): the
+ * search text with its misspelt words swapped for the nearest word of an item NAME (`vocab`, from
+ * `wordCounts` over the names), thresholds kept as typed, or `null` when no word changed. A word
+ * `known` already matches (it is in some row's search key: a zone, a mob, a slot) is never
+ * changed. The view asks only when the typed text matched nothing, so exact results always win.
+ */
+export function correctedGearText(text: string, vocab: ReadonlyMap<string, number>, known: (word: string) => boolean): string | null {
+  const tokens = queryTokens(text)
+  const wordAt = tokens.flatMap((t, i) => (thresholdOf(t) === undefined ? [i] : []))
+  const fixed = correctWords(
+    wordAt.map((i) => tokens[i]),
+    vocab,
+    known
+  )
+  if (fixed === null) return null
+  const out = [...tokens]
+  wordAt.forEach((at, n) => (out[at] = fixed[n]))
+  return out.join(' ')
 }
 
 // ONE-ENTRY CACHE, not a memo library: the filter asks the same question 6,814 times per keystroke
@@ -366,7 +415,8 @@ export function derivedOpts(filters: Pick<GearFilters, 'ignoreHaste' | 'classes'
  * by the worn-haste rule, and the Ignore haste chip drops it), else the old balanced score.
  */
 function bestValue(row: GearRow, opts: GearDerivedOpts): number | undefined {
-  if (opts.tier === undefined) return gearBisValue(row.stats, opts)
+  // The worn effect's stats count like the item's own (owner, 2026-12-14; `wornEffect.ts`).
+  if (opts.tier === undefined) return gearBisValue(statsWithWorn(row), opts, row.skill)
   const ownedHaste = opts.ignoreHaste === true ? Number.POSITIVE_INFINITY : opts.ownedHaste
   const v = tierScore(row, { model: opts.tier.model, setup: opts.tier.setup, classes: opts.classes, ownedHaste })
   return v === 0 ? undefined : v
@@ -462,6 +512,7 @@ function matchesIdentity(row: GearRow, filters: GearFilters, deps: GearFilterDep
   if (!matchesHeldKind(row, filters.weaponTypes)) return false
   if (!zoneMatches(row, filters.zones)) return false
   if (!effectMatches(row, filters.effect, filters.classes)) return false
+  if (filters.deityOn && !deityFits(row.deities ?? [], deps.deity ?? null)) return false
   return !classMismatch(row.classes, filters.classes) && !benefitMismatch(row, filters.classes)
 }
 
@@ -474,6 +525,7 @@ function matchesIdentity(row: GearRow, filters: GearFilters, deps: GearFilterDep
 export function matchesGear(row: GearRow, filters: GearFilters, deps: GearFilterDeps = {}): boolean {
   if (!matchesIdentity(row, filters, deps)) return false
   if (filters.ownedOnly && !(deps.ownedOrLooted?.(row) ?? false)) return false
+  if (deps.leftOut?.(row) === true) return false
   return !(filters.eraOnly && (deps.eraHidden?.(row) ?? false))
 }
 
@@ -484,6 +536,69 @@ export function filterGearRows<T extends GearRow>(
   deps: GearFilterDeps = {}
 ): T[] {
   return rows.filter((r) => matchesGear(r, filters, deps))
+}
+
+/**
+ * HOW MANY OF YOUR OWN ITEMS THE ERA MENU ALONE KEEPS OFF THE LIST (owner, 2026-12-14: "just say N items hidden
+ * by filters or something"). Since the same day an unticked release hides a held or looted copy too, so a
+ * player's own item can leave the table without a word. Counted: rows you own or looted that the Era menu
+ * leaves out and every other filter would list. 0 while the menu leaves nothing out or ownership is unknown.
+ * Only your own rows are matched against the other filters, so the cost is one ownership pass over the index.
+ */
+export function ownedHiddenByEra(rows: readonly GearRow[], filters: GearFilters, deps: GearFilterDeps): number {
+  const { leftOut, ownedOrLooted } = deps
+  if (leftOut === undefined || ownedOrLooted === undefined) return 0
+  const noMenu: GearFilterDeps = { ...deps, leftOut: undefined }
+  let n = 0
+  for (const r of rows) if (ownedOrLooted(r) && leftOut(r) && matchesGear(r, filters, noMenu)) n++
+  return n
+}
+
+/**
+ * HOW MANY ROWS THE DEITY RULE ALONE KEEPS OFF THE LIST (owner, 2026-12-15: nothing is hidden without a control to
+ * bring it back). Counted: rows naming deities this character does not follow that every other filter would list.
+ * 0 while the rule is off or the deity unknown. Only deity-restricted rows (a few hundred) pay the full match.
+ */
+export function hiddenByDeity(rows: readonly GearRow[], filters: GearFilters, deps: GearFilterDeps): number {
+  const deity = deps.deity ?? null
+  if (!filters.deityOn || deity === null) return 0
+  const off: GearFilters = { ...filters, deityOn: false }
+  let n = 0
+  for (const r of rows) if (!deityFits(r.deities ?? [], deity) && matchesGear(r, off, deps)) n++
+  return n
+}
+
+/** The rows the typo-forgiving search found, and the text it searched for instead. */
+export interface GearSearchFix<T extends GearRow> {
+  /** the text as typed, trimmed */
+  typed: string
+  /** the corrected text the rows match */
+  text: string
+  rows: T[]
+}
+
+/** Item-name words → how many names hold them, once per row array (the index changes per data load). */
+const NAME_WORDS = new WeakMap<readonly GearRow[], Map<string, number>>()
+function nameWords(rows: readonly GearRow[]): Map<string, number> {
+  let words = NAME_WORDS.get(rows)
+  if (words === undefined) {
+    words = wordCounts(rows.map((r) => r.name))
+    NAME_WORDS.set(rows, words)
+  }
+  return words
+}
+
+/**
+ * The rows under the same filters with the search's misspelt words corrected (`correctedGearText`),
+ * or `null` when the text has no words, nothing was corrected, or the corrected text matches
+ * nothing either. The caller asks only when the typed text matched nothing: exact results win.
+ */
+export function gearSearchFix<T extends GearRow>(rows: readonly T[], filters: GearFilters, deps: GearFilterDeps = {}): GearSearchFix<T> | null {
+  if (queryOf(filters.text).needles.length === 0) return null
+  const text = correctedGearText(filters.text, nameWords(rows), (w) => rows.some((r) => r.searchKey.includes(w)))
+  if (text === null) return null
+  const hit = filterGearRows(rows, { ...filters, text }, deps)
+  return hit.length > 0 ? { typed: filters.text.trim(), text, rows: hit } : null
 }
 
 // ---- the sort ------------------------------------------------------------------------------
@@ -503,10 +618,13 @@ export function filterGearRows<T extends GearRow>(
 export type GearSortKey = 'name' | GearDropSortKey | GearListSortKey | 'RATIO' | 'EFF_HP' | 'EFF_DMG' | 'BIS' | 'SKILL_MOD' | GearStatKey
 
 /** The identity columns between Item and the numbers, sortable since 2026-12-03 (owner: every column sorts). */
-export type GearListSortKey = 'wish' | 'slot' | 'classes' | 'owned'
+export type GearListSortKey = 'wish' | 'source' | 'slot' | 'classes' | 'owned'
+
+/** Every column but Item that is no stat: what the Columns picker hides by name (gearColumns.HIDEABLE_COLUMNS). */
+export type GearHideableKey = GearListSortKey | GearDropSortKey
 
 export function isListSortKey(key: GearSortKey): key is GearListSortKey {
-  return key === 'wish' || key === 'slot' || key === 'classes' || key === 'owned'
+  return key === 'wish' || key === 'source' || key === 'slot' || key === 'classes' || key === 'owned'
 }
 
 /** Sixteen classes is `Class: ALL`, and sixteen chips would be the widest cell in the table. */
@@ -567,7 +685,7 @@ export function sortValue(row: GearRow, key: GearSortKey, opts: GearDerivedOpts 
   if (key === 'name' || isDropSortKey(key) || isListSortKey(key)) return undefined
   if (key === 'RATIO') return gearRatio(row.stats)
   if (key === 'EFF_HP') return gearEffectiveHp(row.stats)
-  if (key === 'EFF_DMG') return gearEffectiveDamage(row.stats, opts)
+  if (key === 'EFF_DMG') return gearEffectiveDamage(row.stats, opts, row.skill)
   if (key === 'BIS') return bestValue(row, opts)
   if (key === 'SKILL_MOD') return skillModPercent(row.skillMods)
   return row.stats[key]
@@ -606,6 +724,7 @@ export function sortGearRows<T extends GearRow & DropSortFields>(
   const sign = sort.dir === 'asc' ? 1 : -1
   if (sort.key === 'name') return [...rows].sort((a, b) => sign * a.name.localeCompare(b.name))
   if (sort.key === 'zone' || sort.key === 'mob') return sortByText(rows, (r) => (sort.key === 'zone' ? r.dropZones?.[0] : r.dropMobs?.[0]), sign)
+  if (sort.key === 'source') return sortByText(rows, (r) => r.source, sign)
   if (sort.key === 'slot') return sortByText(rows, (r) => r.slots.join(' '), sign)
   if (sort.key === 'classes') return sortByText(rows, (r) => classesCellText(r.classes), sign)
   if (sort.key === 'owned') return sortByText(rows, (r) => marks.ownedText?.(r), sign)

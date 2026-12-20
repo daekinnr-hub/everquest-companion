@@ -3,12 +3,8 @@
   "models": [
     "haiku"
   ],
-  "note": "The Trakanon method is written twice: the Undead Bard checklist step, and a walkthrough paragraph that says the guts drop from a Trakanon clone and that the Bard method came later (March 14, 2001). The Undead Bard step's zone (Old Sebilis) appears only in the walkthrough, not on the checklist line. Nezekezena or Phurzikon: the checklist accepts either named mob for the Red Wurm Gut; the walkthrough names no single one. The red and white dragon steps list several named mobs each and name no zone. Baldric's position is written +775, +9665 in one place and positive 770, positive 9700 in another; no axis order is labelled, so y and x are read as /loc order. Names vary within the page: Baenar is written Braenar in the walkthrough; Kelkim Menkia is also written Kelkin Mekia; Forpar is linked as Forpar Fizfla. The Maligar's Enraged Doppleganger kill has no zone on the checklist; the walkthrough places Maligar in West Karana and the doppleganger spawns after the note is given.",
+  "note": "The walkthrough calls the Serra part optional lore, but the checklist requires giving the Mechanical Doll to Serra. Baldric Slezaf's position is +775, +9665 in one place and 770, 9700 in another. The Trakanon step says to create a raid instance from the Voidling in Sebilis and 'kill him'; it is unclear whether the Voidling or Trakanon is the one killed. Kelkim Menkia is also written Kelkin Mekia and Kelkim Mekia in the walkthrough. The Page 25 Nezekezena step says 'or Phurzikon' but names only Nezekezena as the NPC. The red dragon step lists Lord Nagafen, Zordakalicus Ragefire, Talendor and Nortlav the Scalekeeper with no single zone.",
   "override": {
-    "giverLoc": {
-      "x": 9665,
-      "y": 775
-    },
     "handIns": [
       {
         "item": "Torch of Misty"
@@ -21,6 +17,9 @@
       },
       {
         "item": "Proof of Speed"
+      },
+      {
+        "item": "A Letter of Introduction"
       },
       {
         "item": "Solusek Mining Company Invoice"
@@ -68,19 +67,19 @@
         "item": "Petrified Werewolf Skull"
       },
       {
-        "item": "metal bits"
-      },
-      {
         "item": "Red Dragon Scales"
       },
       {
         "item": "White Dragon Scales"
       },
       {
-        "item": "Mystical Lute Body"
+        "item": "metal bits"
       },
       {
         "item": "Mystical Lute Head"
+      },
+      {
+        "item": "Mystical Lute Body"
       },
       {
         "item": "Undead Dragongut Strings"
@@ -100,14 +99,25 @@
     ],
     "steps": [
       {
+        "id": "f8488445",
+        "kind": "talk",
+        "note": "inside a pyramid, around the portal area",
+        "npc": "Baldric Slezaf",
+        "order": 0,
+        "part": "Walkthrough with Dialogue",
+        "text": "Talk to Baldric Slezaf in the Dreadlands",
+        "zone": "Dreadlands"
+      },
+      {
         "id": "bed0b45c",
         "kind": "talk",
         "npc": "Konia Swiftfoot",
-        "order": 0,
+        "order": 1,
         "part": "Maestro's Symphony Page 24 Top",
         "receives": [
           "Torch of Misty"
         ],
+        "say": "I would like to participate",
         "text": "Talk to Konia Swiftfoot in Western Karana (guard tower #4), receive a Torch of Misty",
         "zone": "Western Karana"
       },
@@ -120,7 +130,7 @@
         "id": "cc6ef80d",
         "kind": "give",
         "npc": "Fajio Knejo",
-        "order": 1,
+        "order": 2,
         "part": "Maestro's Symphony Page 24 Top",
         "receives": [
           "Torch of Ro"
@@ -137,7 +147,7 @@
         "id": "bf6acfb5",
         "kind": "give",
         "npc": "Andad Filla",
-        "order": 2,
+        "order": 3,
         "part": "Maestro's Symphony Page 24 Top",
         "receives": [
           "Torch of Rathe"
@@ -153,8 +163,9 @@
         ],
         "id": "6f274b68",
         "kind": "give",
+        "note": "near the entrance to the Arena",
         "npc": "Misty Tekcihta",
-        "order": 3,
+        "order": 4,
         "part": "Maestro's Symphony Page 24 Top",
         "receives": [
           "Proof of Speed"
@@ -171,7 +182,7 @@
         "id": "e05fe119",
         "kind": "give",
         "npc": "Konia Swiftfoot",
-        "order": 4,
+        "order": 5,
         "part": "Maestro's Symphony Page 24 Top",
         "receives": [
           "Maestro's Symphony Page 24 Top"
@@ -180,10 +191,53 @@
         "zone": "Western Karana"
       },
       {
+        "id": "cb6f1f43",
+        "kind": "talk",
+        "note": "This part of the quest is optional, and is for lore purposes only.",
+        "npc": "Serra",
+        "optional": true,
+        "order": 6,
+        "part": "Maestro's Symphony Page 24 Bottom",
+        "receives": [
+          "Ripped Qeynos Bards Guild Flyer"
+        ],
+        "text": "Talk to Serra in Unrest for the lore part",
+        "zone": "Unrest"
+      },
+      {
+        "coin": "50 platinum",
+        "id": "fd524b1a",
+        "kind": "give",
+        "npc": "Belious Naliedin",
+        "optional": true,
+        "order": 7,
+        "part": "Maestro's Symphony Page 24 Bottom",
+        "receives": [
+          "A Letter of Introduction"
+        ],
+        "text": "Hand 50 platinum to Belious Naliedin for a letter of introduction",
+        "zone": "Qeynos"
+      },
+      {
+        "gives": [
+          {
+            "item": "A Letter of Introduction"
+          }
+        ],
+        "id": "44955110",
+        "kind": "give",
+        "npc": "Baenar Swiftsong",
+        "optional": true,
+        "order": 8,
+        "part": "Maestro's Symphony Page 24 Bottom",
+        "text": "Hand the Letter of Introduction to Baenar Swiftsong",
+        "zone": "South Karana"
+      },
+      {
         "id": "84a3ca7a",
         "kind": "talk",
         "npc": "Baenar Swiftsong",
-        "order": 5,
+        "order": 9,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Solusek Mining Company Invoice"
@@ -200,8 +254,9 @@
         ],
         "id": "5547e1d9",
         "kind": "give",
+        "note": "the gnome that sells the Tinker's bag",
         "npc": "Marfen Binkdirple",
-        "order": 6,
+        "order": 10,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Mechanical Doll"
@@ -218,7 +273,7 @@
         "id": "4b45a0a9",
         "kind": "give",
         "npc": "Serra",
-        "order": 7,
+        "order": 11,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Note for Baenar"
@@ -235,7 +290,7 @@
         "id": "40e68464",
         "kind": "give",
         "npc": "Baenar Swiftsong",
-        "order": 8,
+        "order": 12,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Note to Maligar"
@@ -251,17 +306,19 @@
         ],
         "id": "bb6028d8",
         "kind": "give",
+        "note": "Maligar's Enraged Doppleganger spawns and Maligar despawns",
         "npc": "Maligar",
-        "order": 9,
+        "order": 13,
         "part": "Maestro's Symphony Page 24 Bottom",
         "text": "Give the note to Maligar in Western Plains of Karana",
+        "warn": "He is KoS, and you should sneak or charm him to turn in the note",
         "zone": "Western Plains of Karana"
       },
       {
         "id": "2bec0ca8",
         "kind": "kill",
         "npc": "Maligar's Enraged Doppleganger",
-        "order": 10,
+        "order": 14,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Maligar's Head"
@@ -277,7 +334,7 @@
         "id": "4a33244e",
         "kind": "give",
         "npc": "Baenar Swiftsong",
-        "order": 11,
+        "order": 15,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Mahlin's Mystical Bongos"
@@ -292,8 +349,9 @@
         ],
         "id": "668ddb39",
         "kind": "give",
+        "note": "guard tower #4",
         "npc": "Konia Swiftfoot",
-        "order": 12,
+        "order": 16,
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Maestro's Symphony Page 24 Bottom"
@@ -305,7 +363,7 @@
         "id": "06514af3",
         "kind": "kill",
         "npc": "Blackwing",
-        "order": 13,
+        "order": 17,
         "part": "Maestro's Symphony Page 25",
         "receives": [
           "Onyx Drake Gut"
@@ -317,7 +375,7 @@
         "id": "519c2314",
         "kind": "kill",
         "npc": "Nezekezena",
-        "order": 14,
+        "order": 18,
         "part": "Maestro's Symphony Page 25",
         "receives": [
           "Red Wurm Gut"
@@ -328,8 +386,9 @@
       {
         "id": "8d15f64a",
         "kind": "kill",
+        "note": "a rare spawn chromodrake",
         "npc": "Eldrig the Old",
-        "order": 15,
+        "order": 19,
         "part": "Maestro's Symphony Page 25",
         "receives": [
           "Chromodrac Gut"
@@ -352,7 +411,7 @@
         "id": "e6db555f",
         "kind": "give",
         "npc": "Kelkim Menkia",
-        "order": 16,
+        "order": 20,
         "part": "Maestro's Symphony Page 25",
         "receives": [
           "Maestro's Symphony Page 25"
@@ -361,56 +420,10 @@
         "zone": "South Karana"
       },
       {
-        "id": "f0d3b022",
-        "kind": "kill",
-        "npc": "Quag Maelstrom",
-        "optional": true,
-        "order": 17,
-        "part": "Mystical Lute Head",
-        "receives": [
-          "Alluring Horn"
-        ],
-        "text": "(OPTIONAL) Kill [45]Quag Maelstrom in Ocean of Tears, loot Alluring Horn.",
-        "zone": "Ocean of Tears"
-      },
-      {
-        "gives": [
-          {
-            "item": "Alluring Horn"
-          }
-        ],
-        "id": "45dc012f",
-        "kind": "give",
-        "npc": "Vedico Windwhisper",
-        "optional": true,
-        "order": 18,
-        "part": "Mystical Lute Head",
-        "receives": [
-          "Note to Forpar Fizfla"
-        ],
-        "text": "(OPTIONAL) Give Alluring Horn to Vedico Windwhisper in Butcherblock Mountains, receive a Note to Forpar Fizfla.",
-        "zone": "Butcherblock Mountains"
-      },
-      {
-        "gives": [
-          {
-            "item": "Note to Forpar Fizfla"
-          }
-        ],
-        "id": "402288b4",
-        "kind": "give",
-        "npc": "Forpar Fizfla",
-        "optional": true,
-        "order": 19,
-        "part": "Mystical Lute Head",
-        "text": "(OPTIONAL) Give Note to Forpar Fizfla to Forpar Fizfla in Steamfont Mountains.",
-        "zone": "Steamfont Mountains"
-      },
-      {
         "id": "1d243b5a",
         "kind": "kill",
         "npc": "Phinigel Autropos",
-        "order": 20,
+        "order": 21,
         "part": "Mystical Lute Head",
         "receives": [
           "Kedge Backbone"
@@ -422,7 +435,7 @@
         "id": "7b55db67",
         "kind": "kill",
         "npc": "Amygdalan warrior",
-        "order": 21,
+        "order": 22,
         "part": "Mystical Lute Head",
         "receives": [
           "Amygdalan Tendril"
@@ -434,7 +447,7 @@
         "id": "b97e8b30",
         "kind": "kill",
         "npc": "Drolvarg Warlord",
-        "order": 22,
+        "order": 23,
         "part": "Mystical Lute Head",
         "receives": [
           "Petrified Werewolf Skull"
@@ -443,16 +456,50 @@
         "zone": "Karnor's Castle"
       },
       {
-        "id": "9390e1a9",
-        "kind": "talk",
+        "id": "d0c417e4",
+        "kind": "kill",
+        "note": "generally on the Seafury Cyclops island",
+        "npc": "Quag Maelstrom",
+        "order": 24,
+        "part": "Mystical Lute Head",
+        "receives": [
+          "Alluring Horn"
+        ],
+        "text": "Kill [45]Quag Maelstrom in Ocean of Tears, loot Alluring Horn.",
+        "zone": "Ocean of Tears"
+      },
+      {
+        "gives": [
+          {
+            "item": "Alluring Horn"
+          }
+        ],
+        "id": "53117958",
+        "kind": "give",
+        "npc": "Vedico Windwhisper",
+        "order": 25,
+        "part": "Mystical Lute Head",
+        "receives": [
+          "Note to Forpar Fizfla"
+        ],
+        "text": "Give Alluring Horn to Vedico Windwhisper in Butcherblock Mountains, receive a Note to Forpar Fizfla.",
+        "zone": "Butcherblock Mountains"
+      },
+      {
+        "gives": [
+          {
+            "item": "Note to Forpar Fizfla"
+          }
+        ],
+        "id": "c2377554",
+        "kind": "give",
         "npc": "Forpar Fizfla",
-        "order": 23,
+        "order": 26,
         "part": "Mystical Lute Head",
         "receives": [
           "Forpar's Note to Himself"
         ],
-        "say": "What Components",
-        "text": "Say \"What Components\" to Forpar Fizfla in Steamfont Mountains, Receive Forpar's Note to Himself.",
+        "text": "Give Note to Forpar Fizfla to Forpar Fizfla in Steamfont Mountains, Receive Forpar's Note to Himself.",
         "zone": "Steamfont Mountains"
       },
       {
@@ -473,7 +520,7 @@
         "id": "76458ae2",
         "kind": "give",
         "npc": "Forpar Fizfla",
-        "order": 24,
+        "order": 27,
         "part": "Mystical Lute Head",
         "receives": [
           "Mystical Lute Head"
@@ -483,8 +530,9 @@
       {
         "id": "1b6aa6ed",
         "kind": "kill",
+        "note": "Lord Nagafen is in Nagafen's Lair",
         "npc": "Lord Nagafen",
-        "order": 25,
+        "order": 28,
         "part": "Mystical Lute Body",
         "receives": [
           "Red Dragon Scales"
@@ -494,8 +542,9 @@
       {
         "id": "0e4de7df",
         "kind": "kill",
+        "note": "Lady Vox in Permafrost, or Gorenaire in the Dreadlands",
         "npc": "Lady Vox",
-        "order": 26,
+        "order": 29,
         "part": "Mystical Lute Body",
         "receives": [
           "White Dragon Scales"
@@ -516,8 +565,9 @@
         ],
         "id": "f77bdb7a",
         "kind": "give",
+        "note": "you really only need one copy of this",
         "npc": "Forpar Fizfla",
-        "order": 27,
+        "order": 30,
         "part": "Mystical Lute Body",
         "receives": [
           "Mystical Lute Body"
@@ -525,22 +575,24 @@
         "text": "Give 1 metal bits (smithed), Red Dragon Scales and White Dragon Scales to Forpar, receive Mystical Lute Body"
       },
       {
-        "gives": [
-          {
-            "item": "Mystical Lute Body"
-          }
-        ],
-        "id": "e42c0e92",
-        "kind": "give",
-        "npc": "An Undead Bard",
-        "order": 28,
+        "id": "ea9feb07",
+        "kind": "other",
+        "order": 31,
+        "part": "Undead Dragongut Strings",
+        "role": "action",
+        "text": "Create a raid instance from the Voidling in Sebilis",
+        "zone": "Sebilis"
+      },
+      {
+        "id": "9fde3261",
+        "kind": "kill",
+        "npc": "Trakanon",
+        "order": 32,
         "part": "Undead Dragongut Strings",
         "receives": [
           "Undead Dragongut Strings"
         ],
-        "text": "Give An Undead Bard your Mystical Lute Body. Kill An Undead Bard, upon death he spawns Trakanon (triggered), kill Trakanon (triggered) and loot Undead Dragongut Strings.",
-        "warn": "If the real version is up, it will kill An Undead Bard",
-        "zone": "Old Sebilis"
+        "text": "Kill Trakanon in a raid instance and loot Undead Dragongut Strings."
       },
       {
         "gives": [
@@ -557,7 +609,7 @@
         "id": "8902d101",
         "kind": "give",
         "npc": "Forpar Fizfla",
-        "order": 29,
+        "order": 33,
         "part": "Mystical Lute",
         "receives": [
           "Mystical Lute"
@@ -582,7 +634,7 @@
         "id": "06f6cd46",
         "kind": "give",
         "npc": "Baldric Slezaf",
-        "order": 30,
+        "order": 34,
         "part": "Singing Short Sword!",
         "receives": [
           "Singing Short Sword"
@@ -593,14 +645,10 @@
     ]
   },
   "page": "Bard Epic Quest",
-  "pageRev": 176792,
+  "pageRev": 204247,
   "pageid": 15165,
   "reading": {
     "factionGates": [],
-    "giverLoc": {
-      "x": 9665,
-      "y": 775
-    },
     "handIns": [
       {
         "item": "Torch of Misty"
@@ -613,6 +661,9 @@
       },
       {
         "item": "Proof of Speed"
+      },
+      {
+        "item": "A Letter of Introduction"
       },
       {
         "item": "Solusek Mining Company Invoice"
@@ -660,19 +711,19 @@
         "item": "Petrified Werewolf Skull"
       },
       {
-        "item": "metal bits"
-      },
-      {
         "item": "Red Dragon Scales"
       },
       {
         "item": "White Dragon Scales"
       },
       {
-        "item": "Mystical Lute Body"
+        "item": "metal bits"
       },
       {
         "item": "Mystical Lute Head"
+      },
+      {
+        "item": "Mystical Lute Body"
       },
       {
         "item": "Undead Dragongut Strings"
@@ -691,18 +742,25 @@
       }
     ],
     "page": "Bard Epic Quest",
-    "pageRev": 176792,
+    "pageRev": 204247,
     "prereqQuests": [],
     "problems": [
-      "The Trakanon method is written twice: the Undead Bard checklist step, and a walkthrough paragraph that says the guts drop from a Trakanon clone and that the Bard method came later (March 14, 2001).",
-      "The Undead Bard step's zone (Old Sebilis) appears only in the walkthrough, not on the checklist line.",
-      "Nezekezena or Phurzikon: the checklist accepts either named mob for the Red Wurm Gut; the walkthrough names no single one.",
-      "The red and white dragon steps list several named mobs each and name no zone.",
-      "Baldric's position is written +775, +9665 in one place and positive 770, positive 9700 in another; no axis order is labelled, so y and x are read as /loc order.",
-      "Names vary within the page: Baenar is written Braenar in the walkthrough; Kelkim Menkia is also written Kelkin Mekia; Forpar is linked as Forpar Fizfla.",
-      "The Maligar's Enraged Doppleganger kill has no zone on the checklist; the walkthrough places Maligar in West Karana and the doppleganger spawns after the note is given."
+      "The walkthrough calls the Serra part optional lore, but the checklist requires giving the Mechanical Doll to Serra.",
+      "Baldric Slezaf's position is +775, +9665 in one place and 770, 9700 in another.",
+      "The Trakanon step says to create a raid instance from the Voidling in Sebilis and 'kill him'; it is unclear whether the Voidling or Trakanon is the one killed.",
+      "Kelkim Menkia is also written Kelkin Mekia and Kelkim Mekia in the walkthrough.",
+      "The Page 25 Nezekezena step says 'or Phurzikon' but names only Nezekezena as the NPC.",
+      "The red dragon step lists Lord Nagafen, Zordakalicus Ragefire, Talendor and Nortlav the Scalekeeper with no single zone."
     ],
     "steps": [
+      {
+        "kind": "talk",
+        "note": "inside a pyramid, around the portal area",
+        "npc": "Baldric Slezaf",
+        "part": "Walkthrough with Dialogue",
+        "text": "Talk to Baldric Slezaf in the Dreadlands",
+        "zone": "Dreadlands"
+      },
       {
         "kind": "talk",
         "npc": "Konia Swiftfoot",
@@ -710,7 +768,8 @@
         "receives": [
           "Torch of Misty"
         ],
-        "text": "Talk to Konia Swiftfoot in Western Karana (guard tower #4), receive a Torch of Misty",
+        "say": "I would like to participate",
+        "text": "Talk to Konia Swiftfoot in the guard tower #4 and say you would like to participate, then say you are ready",
         "zone": "Western Karana"
       },
       {
@@ -725,7 +784,7 @@
         "receives": [
           "Torch of Ro"
         ],
-        "text": "Give the torch to Fajio Knejo in Misty Thicket, receive Torch of Ro",
+        "text": "Give the torch to Fajio Knejo in Misty Thicket",
         "zone": "Misty Thicket"
       },
       {
@@ -740,7 +799,7 @@
         "receives": [
           "Torch of Rathe"
         ],
-        "text": "Give the torch to Andad Filla in South Ro, receive Torch of Rathe",
+        "text": "Give the torch to Andad Filla in South Ro",
         "zone": "Southern Desert of Ro"
       },
       {
@@ -750,12 +809,13 @@
           }
         ],
         "kind": "give",
+        "note": "near the entrance to the Arena",
         "npc": "Misty Tekcihta",
         "part": "Maestro's Symphony Page 24 Top",
         "receives": [
           "Proof of Speed"
         ],
-        "text": "Give the torch to Misty Tekcihta in Lake Rathetear, receive ring Proof of Speed",
+        "text": "Give the torch to Misty Tekcihta in Lake Rathetear",
         "zone": "Lake Rathetear"
       },
       {
@@ -770,8 +830,45 @@
         "receives": [
           "Maestro's Symphony Page 24 Top"
         ],
-        "text": "Give the ring to Konia Swiftfoot in W Karana, receive Maestro's Symphony Page 24 Top",
+        "text": "Give the ring to Konia Swiftfoot in W Karana",
         "zone": "Western Karana"
+      },
+      {
+        "kind": "talk",
+        "note": "This part of the quest is optional, and is for lore purposes only.",
+        "npc": "Serra",
+        "optional": true,
+        "part": "Maestro's Symphony Page 24 Bottom",
+        "receives": [
+          "Ripped Qeynos Bards Guild Flyer"
+        ],
+        "text": "Talk to Serra in Unrest for the lore part",
+        "zone": "Unrest"
+      },
+      {
+        "coin": "50 platinum",
+        "kind": "give",
+        "npc": "Belious Naliedin",
+        "optional": true,
+        "part": "Maestro's Symphony Page 24 Bottom",
+        "receives": [
+          "A Letter of Introduction"
+        ],
+        "text": "Hand 50 platinum to Belious Naliedin for a letter of introduction",
+        "zone": "Qeynos"
+      },
+      {
+        "gives": [
+          {
+            "item": "A Letter of Introduction"
+          }
+        ],
+        "kind": "give",
+        "npc": "Baenar Swiftsong",
+        "optional": true,
+        "part": "Maestro's Symphony Page 24 Bottom",
+        "text": "Hand the Letter of Introduction to Baenar Swiftsong",
+        "zone": "South Karana"
       },
       {
         "kind": "talk",
@@ -781,7 +878,7 @@
           "Solusek Mining Company Invoice"
         ],
         "say": "what doll",
-        "text": "Ask Baenar Swiftsong in South Karana, what doll, receive Solusek Mining Company Invoice",
+        "text": "Ask Baenar Swiftsong 'what doll'",
         "zone": "South Karana"
       },
       {
@@ -791,12 +888,13 @@
           }
         ],
         "kind": "give",
+        "note": "the gnome that sells the Tinker's bag",
         "npc": "Marfen Binkdirple",
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Mechanical Doll"
         ],
-        "text": "Take the invoice to Marfen Binkdirple in Solusek's Eye, receive Mechanical Doll",
+        "text": "Take the invoice to Marfen Binkdirple in Solusek's Eye",
         "zone": "Solusek's Eye"
       },
       {
@@ -811,7 +909,7 @@
         "receives": [
           "Note for Baenar"
         ],
-        "text": "Give the doll to Serra in Unrest, receive Note for Baenar",
+        "text": "Give the doll to Serra in Unrest",
         "zone": "Unrest"
       },
       {
@@ -826,7 +924,7 @@
         "receives": [
           "Note to Maligar"
         ],
-        "text": "Give the note to Baenar Swiftsong in South Karana, receive a Note to Maligar",
+        "text": "Give the note to Baenar Swiftsong in South Karana",
         "zone": "South Karana"
       },
       {
@@ -836,9 +934,11 @@
           }
         ],
         "kind": "give",
+        "note": "Maligar's Enraged Doppleganger spawns and Maligar despawns",
         "npc": "Maligar",
         "part": "Maestro's Symphony Page 24 Bottom",
         "text": "Give the note to Maligar in Western Plains of Karana",
+        "warn": "He is KoS, and you should sneak or charm him to turn in the note",
         "zone": "Western Plains of Karana"
       },
       {
@@ -848,7 +948,7 @@
         "receives": [
           "Maligar's Head"
         ],
-        "text": "Kill Maligar's Enraged Doppleganger, loot his head"
+        "text": "Kill Maligar's Enraged Doppleganger"
       },
       {
         "gives": [
@@ -862,7 +962,7 @@
         "receives": [
           "Mahlin's Mystical Bongos"
         ],
-        "text": "Give Maligar's Head to Baenar Swiftsong, receive Mahlin's Mystical Bongos"
+        "text": "Give Maligar's Head to Baenar Swiftsong"
       },
       {
         "gives": [
@@ -871,12 +971,13 @@
           }
         ],
         "kind": "give",
+        "note": "guard tower #4",
         "npc": "Konia Swiftfoot",
         "part": "Maestro's Symphony Page 24 Bottom",
         "receives": [
           "Maestro's Symphony Page 24 Bottom"
         ],
-        "text": "Give Mahlin's Mystical Bongos to Konia Swiftfoot in Western Karana (guard tower #4), receive Maestro's Symphony Page 24 Bottom",
+        "text": "Give Mahlin's Mystical Bongos to Konia Swiftfoot in Western Karana",
         "zone": "Western Karana"
       },
       {
@@ -886,7 +987,7 @@
         "receives": [
           "Onyx Drake Gut"
         ],
-        "text": "Kill Blackwing in Rathe Mountains, loot Onyx Drake Gut",
+        "text": "Kill Blackwing",
         "zone": "Rathe Mountains"
       },
       {
@@ -896,17 +997,18 @@
         "receives": [
           "Red Wurm Gut"
         ],
-        "text": "Kill Nezekezena or Phurzikon in Burning Woods, loot Red Wurm Gut",
+        "text": "Kill Nezekezena or Phurzikon",
         "zone": "Burning Woods"
       },
       {
         "kind": "kill",
+        "note": "a rare spawn chromodrake",
         "npc": "Eldrig the Old",
         "part": "Maestro's Symphony Page 25",
         "receives": [
           "Chromodrac Gut"
         ],
-        "text": "Kill Eldrig the Old in Skyfire Mountains, loot Chromodrac Gut",
+        "text": "Kill Eldrig the Old",
         "zone": "Skyfire Mountains"
       },
       {
@@ -927,18 +1029,48 @@
         "receives": [
           "Maestro's Symphony Page 25"
         ],
-        "text": "Give all the guts to Kelkim Menkia in South Karana, receive Maestro's Symphony Page 25",
+        "text": "Give all the guts to Kelkim Menkia in South Karana",
         "zone": "South Karana"
       },
       {
         "kind": "kill",
+        "npc": "Phinigel Autropos",
+        "part": "Mystical Lute Head",
+        "receives": [
+          "Kedge Backbone"
+        ],
+        "text": "Kill Phinigel Autropos",
+        "zone": "Kedge Keep"
+      },
+      {
+        "kind": "kill",
+        "npc": "Amygdalan warrior",
+        "part": "Mystical Lute Head",
+        "receives": [
+          "Amygdalan Tendril"
+        ],
+        "text": "Kill an Amygdalan warrior",
+        "zone": "Plane of Fear"
+      },
+      {
+        "kind": "kill",
+        "npc": "Drolvarg Warlord",
+        "part": "Mystical Lute Head",
+        "receives": [
+          "Petrified Werewolf Skull"
+        ],
+        "text": "Kill Drolvarg Warlord",
+        "zone": "Karnor's Castle"
+      },
+      {
+        "kind": "kill",
+        "note": "generally on the Seafury Cyclops island",
         "npc": "Quag Maelstrom",
-        "optional": true,
         "part": "Mystical Lute Head",
         "receives": [
           "Alluring Horn"
         ],
-        "text": "(Optional) Kill Quag Maelstrom in Ocean of Tears, loot Alluring Horn",
+        "text": "Kill Quag Maelstrom",
         "zone": "Ocean of Tears"
       },
       {
@@ -949,12 +1081,11 @@
         ],
         "kind": "give",
         "npc": "Vedico Windwhisper",
-        "optional": true,
         "part": "Mystical Lute Head",
         "receives": [
           "Note to Forpar Fizfla"
         ],
-        "text": "(Optional) Give Alluring Horn to Vedico Windwhisper in Butcherblock Mountains, receive a Note to Forpar Fizfla",
+        "text": "Give Alluring Horn to Vedico Windwhisper",
         "zone": "Butcherblock Mountains"
       },
       {
@@ -965,50 +1096,11 @@
         ],
         "kind": "give",
         "npc": "Forpar Fizfla",
-        "optional": true,
-        "part": "Mystical Lute Head",
-        "text": "(Optional) Give Note to Forpar Fizfla to Forpar Fizfla in Steamfont Mountains",
-        "zone": "Steamfont Mountains"
-      },
-      {
-        "kind": "kill",
-        "npc": "Phinigel Autropos",
-        "part": "Mystical Lute Head",
-        "receives": [
-          "Kedge Backbone"
-        ],
-        "text": "Kill Phinigel Autropos in Kedge Keep, loot Kedge Backbone",
-        "zone": "Kedge Keep"
-      },
-      {
-        "kind": "kill",
-        "npc": "Amygdalan warrior",
-        "part": "Mystical Lute Head",
-        "receives": [
-          "Amygdalan Tendril"
-        ],
-        "text": "Kill an Amygdalan warrior in Plane of Fear, loot Amygdalan Tendril",
-        "zone": "Plane of Fear"
-      },
-      {
-        "kind": "kill",
-        "npc": "Drolvarg Warlord",
-        "part": "Mystical Lute Head",
-        "receives": [
-          "Petrified Werewolf Skull"
-        ],
-        "text": "Kill Drolvarg Warlord in Karnor's Castle, loot Petrified Werewolf Skull",
-        "zone": "Karnor's Castle"
-      },
-      {
-        "kind": "talk",
-        "npc": "Forpar Fizfla",
         "part": "Mystical Lute Head",
         "receives": [
           "Forpar's Note to Himself"
         ],
-        "say": "What Components",
-        "text": "Say What Components to Forpar Fizfla in Steamfont Mountains, receive Forpar's Note to Himself",
+        "text": "Give Note to Forpar Fizfla to Forpar Fizfla",
         "zone": "Steamfont Mountains"
       },
       {
@@ -1032,25 +1124,27 @@
         "receives": [
           "Mystical Lute Head"
         ],
-        "text": "Give Forpar's Note to Himself, Kedge Backbone, Amygdalan Tendril, Petrified Werewolf Skull to Forpar Fizfla and receive Mystical Lute Head"
+        "text": "Give Forpar's Note to Himself, Kedge Backbone, Amygdalan Tendril and Petrified Werewolf Skull to Forpar"
       },
       {
         "kind": "kill",
+        "note": "Lord Nagafen is in Nagafen's Lair",
         "npc": "Lord Nagafen",
         "part": "Mystical Lute Body",
         "receives": [
           "Red Dragon Scales"
         ],
-        "text": "Kill a red dragon (Lord Nagafen, Zordakalicus Ragefire, Talendor) or Nortlav the Scalekeeper, loot Red Dragon Scales"
+        "text": "Kill a red dragon (Lord Nagafen, Zordakalicus Ragefire, Talendor) or Nortlav the Scalekeeper"
       },
       {
         "kind": "kill",
+        "note": "Lady Vox in Permafrost, or Gorenaire in the Dreadlands",
         "npc": "Lady Vox",
         "part": "Mystical Lute Body",
         "receives": [
           "White Dragon Scales"
         ],
-        "text": "Kill a white dragon (Lady Vox, Gorenaire), loot White Dragon Scales"
+        "text": "Kill a white dragon (Lady Vox, Gorenaire)"
       },
       {
         "gives": [
@@ -1065,28 +1159,29 @@
           }
         ],
         "kind": "give",
+        "note": "you really only need one copy of this",
         "npc": "Forpar Fizfla",
         "part": "Mystical Lute Body",
         "receives": [
           "Mystical Lute Body"
         ],
-        "text": "Give 1 metal bits (smithed), Red Dragon Scales and White Dragon Scales to Forpar Fizfla, receive Mystical Lute Body"
+        "text": "Give 1 metal bits (smithed), Red Dragon Scales and White Dragon Scales to Forpar"
       },
       {
-        "gives": [
-          {
-            "item": "Mystical Lute Body"
-          }
-        ],
-        "kind": "give",
-        "npc": "An Undead Bard",
+        "kind": "other",
+        "part": "Undead Dragongut Strings",
+        "role": "action",
+        "text": "Create a raid instance from the Voidling in Sebilis",
+        "zone": "Sebilis"
+      },
+      {
+        "kind": "kill",
+        "npc": "Trakanon",
         "part": "Undead Dragongut Strings",
         "receives": [
           "Undead Dragongut Strings"
         ],
-        "text": "Give Mystical Lute Body to An Undead Bard; kill it (it spawns Trakanon (triggered)); kill Trakanon (triggered), loot Undead Dragongut Strings",
-        "warn": "If the real version is up, it will kill An Undead Bard",
-        "zone": "Old Sebilis"
+        "text": "Kill Trakanon in a raid instance"
       },
       {
         "gives": [
@@ -1106,7 +1201,7 @@
         "receives": [
           "Mystical Lute"
         ],
-        "text": "Give Mystical Lute Head, Mystical Lute Body and Undead Dragongut Strings to Forpar Fizfla, receive the Mystical Lute"
+        "text": "Give Mystical Lute Head, Mystical Lute Body and Undead Dragongut Strings to Forpar"
       },
       {
         "gives": [
@@ -1129,20 +1224,25 @@
         "receives": [
           "Singing Short Sword"
         ],
-        "text": "Give Maestro's Symphony Page 24 top, Maestro's Symphony Page 24 bottom, Maestro's Symphony Page 25 and Mystical Lute to Baldric Slezaf, receive Singing Short Sword",
+        "text": "Give Maestro's Symphony Page 24 Top, Maestro's Symphony Page 24 Bottom, Maestro's Symphony Page 25 and Mystical Lute to Baldric Slezaf",
         "zone": "Dreadlands"
       }
     ],
-    "wikiFix": "Remove the older 'kill Trakanon' paragraph from the walkthrough so only the Undead Bard method remains, and add the zone Old Sebilis to the Undead Dragongut Strings checklist line."
+    "wikiFix": "Mark the Serra lore part as optional in the Checklist, or drop the Serra hand-in from it."
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "9e438694dac6",
+  "reason": "ambiguous",
+  "reviewedAt": "2026-12-14",
+  "rulesHash": "e3201339d693",
+  "signals": [
+    "pageChanged"
+  ],
   "validation": {
     "ok": true,
     "unmatched": [],
-    "unresolved": []
+    "unresolved": [
+      "item \"A Letter of Introduction\": not in our data"
+    ]
   },
   "verdict": "override",
-  "wikiFix": "Remove the older 'kill Trakanon' paragraph from the walkthrough so only the Undead Bard method remains, and add the zone Old Sebilis to the Undead Dragongut Strings checklist line."
+  "wikiFix": "Mark the Serra lore part as optional in the Checklist, or drop the Serra hand-in from it."
 }

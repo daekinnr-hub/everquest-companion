@@ -15,6 +15,7 @@ pub mod group;
 pub mod melee;
 pub mod miss;
 pub mod needles;
+pub mod petlimit;
 pub mod session;
 pub mod who;
 pub mod world;
@@ -231,6 +232,7 @@ impl Parser {
             || casts::classify_pet_claim(&self.casts, c, out)
             || casts::classify_pet_say(&self.casts, c, out)
             || casts::classify_pet_leaders(&self.casts, self.character_key.as_deref(), c, out)
+            || petlimit::classify_pet_limit(c, out)
             || world::classify_death(&self.world, c, out)
             || world::classify_zone(&self.world, c, out)
             || world::classify_instance_create(&self.world, c, out)

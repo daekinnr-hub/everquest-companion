@@ -9,6 +9,8 @@ import { EMPTY_QUEST_FILTERS, browseQuests, questFacets, questFiltersActive, que
 import { questUsedBy } from '../src/shared/quests/questGraphView'
 import {
   QUEST_WIKI_DELETED_DEFAULT,
+  QUEST_GONE_MARK as GONE,
+  QUEST_WIKI_DELETED_MARK as MARK,
   questHiddenByDefault,
   questIsWikiDeleted,
   questWikiDeletedHasReason,
@@ -42,15 +44,15 @@ const ctx = { details: DETAILS, pins: [] as string[], myClasses: [] as never[], 
 const f = (over: Partial<QuestFilters>): QuestFilters => ({ ...EMPTY_QUEST_FILTERS, ...over })
 const pages = (r: ReturnType<typeof browseQuests>): string[] => r.rows.map((x) => x.quest.page).sort()
 
-test('the mark: "No longer in game" when the reason says so, else "Marked for deletion on the wiki"; the reason is the hover', () => {
+test('the mark: always "The wiki has this page marked for deletion", led by "No longer in game" when the reason says so; the reason is the hover', () => {
   const label = (wikiDeleted: string): string | undefined => questWikiDeletedLabel({ wikiDeleted })
-  assert.equal(label('No longer in game'), 'No longer in game')
-  assert.equal(label('not present in game'), 'No longer in game')
-  assert.equal(label('Not in game anymore'), 'No longer in game')
-  assert.equal(label('Removed in the revamp'), 'No longer in game')
-  assert.equal(label('Duplicate page and wrong spelling'), 'Marked for deletion on the wiki')
-  assert.equal(label('quest was revamped, and this one is no longer valid a new page has been made for the updated quest'), 'Marked for deletion on the wiki')
-  assert.equal(label(QUEST_WIKI_DELETED_DEFAULT), 'Marked for deletion on the wiki')
+  assert.equal(label('No longer in game'), GONE)
+  assert.equal(label('not present in game'), GONE)
+  assert.equal(label('Not in game anymore'), GONE)
+  assert.equal(label('Removed in the revamp'), GONE)
+  assert.equal(label('Duplicate page and wrong spelling'), MARK)
+  assert.equal(label('quest was revamped, and this one is no longer valid a new page has been made for the updated quest'), MARK)
+  assert.equal(label(QUEST_WIKI_DELETED_DEFAULT), MARK)
   assert.equal(questWikiDeletedLabel({}), undefined)
   assert.equal(questWikiDeletedLabel(undefined), undefined)
   assert.equal(questWikiDeletedReason(DETAILS['Heretic Toy']), 'Duplicate page and wrong spelling')
@@ -118,11 +120,11 @@ test('"Used by" never offers a reasoned tag as the next quest; a bare tag is sti
 })
 
 test('the mark wherever a tagged page shows: hidden by default or not, with the reason (or its absence) as the hover', () => {
-  assert.deepEqual(questGoneMark(DETAILS['Heretic Toy']), { label: 'Marked for deletion on the wiki', hover: 'The wiki marks this page for deletion: Duplicate page and wrong spelling' })
-  assert.deepEqual(questGoneMark(DETAILS['Become PvP (Qeynos)']), { label: 'No longer in game', hover: 'The wiki marks this page for deletion: No longer in game' })
-  assert.deepEqual(questGoneMark(DETAILS['Badge Quests']), { label: 'Marked for deletion on the wiki', hover: 'The wiki marks this page for deletion (it gives no reason)' })
+  assert.deepEqual(questGoneMark(DETAILS['Heretic Toy']), { label: MARK, hover: "The wiki's reason: Duplicate page and wrong spelling" })
+  assert.deepEqual(questGoneMark(DETAILS['Become PvP (Qeynos)']), { label: GONE, hover: "The wiki's reason: No longer in game" })
+  assert.deepEqual(questGoneMark(DETAILS['Badge Quests']), { label: MARK, hover: 'The wiki gives no reason' })
   assert.equal(questGoneMark(undefined), undefined)
   const r = browseQuests(QUESTS, EMPTY_QUEST_FILTERS, ctx)
-  assert.equal(r.rows.find((x) => x.quest.page === 'Badge Quests')?.gone?.label, 'Marked for deletion on the wiki', 'a bare tag: listed and marked')
+  assert.equal(r.rows.find((x) => x.quest.page === 'Badge Quests')?.gone?.label, MARK, 'a bare tag: listed and marked')
   assert.equal(r.rows.find((x) => x.quest.page === 'Live Quest')?.gone, undefined)
 })

@@ -20,6 +20,7 @@ import {
   autoTickReleased,
   currentEraLabelAt,
   expansionTicked,
+  nextReleaseAfter,
   type ExpansionId
 } from '../src/shared/expansions'
 import { eraDisagreements } from '../src/shared/eraWarnings'
@@ -31,11 +32,15 @@ import { eraVerdict, layeredVerdict, pageEra, questOutOfEra, zoneLeftOut } from 
 import { mobOutOfEra } from '../src/shared/mobEra'
 import { metVersion, setMet } from '../src/shared/metInLog'
 import { zoneInEra } from '../src/shared/zoneTravel'
-import { zoneEntryFor } from '../src/shared/zones'
+import { zoneDisplayName, zoneEntryFor, zoneRetiredSpelling } from '../src/shared/zones'
+import { rankZones } from '../src/shared/zoneAdvice'
+import { zoneLevelBand } from '../src/shared/zoneLevels'
 import { eraBannerFor } from '../src/shared/wikiPage'
 
-const DEC_7_LATE = new Date(2026, 11, 7, 23, 59, 59)
-const DEC_8 = new Date(2026, 11, 8, 0, 0, 0)
+/** The last second before Rulers of Kunark, and its launch instant (2026-12-08 14:00 UTC, 06:00 PST:
+ *  the launch downtime's start, owner 2026-12-07). The same instant in every zone the tests run in. */
+const DEC_7_LATE = new Date(Date.UTC(2026, 11, 8, 13, 59, 59))
+const DEC_8 = new Date(Date.UTC(2026, 11, 8, 14, 0, 0))
 const DEC_9 = new Date(2026, 11, 9, 12, 0, 0)
 
 /** Run `fn` on `day` with these unticked releases, then put everything back. */
@@ -62,12 +67,19 @@ test('one registry: Kunark reuses KUNARK_LAUNCH, the base game is EQL launch, Ve
   )
 })
 
-test('the flip is by the date: classic up to Dec 7, Kunark from Dec 8 local midnight', () => {
+test('the flip is at the launch instant: classic up to 13:59:59 UTC Dec 8, Kunark from 14:00 UTC', () => {
   const none = { ticked: [], decided: [] }
   assert.equal(currentEraAt(DEC_7_LATE, none), 'classic')
+  assert.equal(currentEraAt(new Date(2026, 11, 8, 0, 0, 0), none), 'classic', 'local midnight is no longer the switch')
   assert.equal(currentEraAt(DEC_8, none), 'kunark')
   assert.equal(currentEraAt(DEC_9, none), 'kunark')
   assert.equal(currentEraAt(new Date(2030, 0, 1), none), 'kunark', 'Velious never comes in without a date')
+})
+
+test("the auto-tick timer's next release is the launch instant, not a midnight", () => {
+  // main/ipc/expansions.ts wakes at `nextReleaseAfter` (or within the hour) to record Kunark's one tick.
+  assert.equal(nextReleaseAfter(DEC_7_LATE), Date.UTC(2026, 11, 8, 14, 0, 0))
+  assert.equal(nextReleaseAfter(DEC_8), Infinity, 'nothing dated after Kunark')
 })
 
 test('an unticked Kunark stays out after its date; the base game cannot be unticked', () => {
@@ -82,9 +94,10 @@ test('an unticked Kunark stays out after its date; the base game cannot be untic
   assert.equal(expansionInPlayAt('classic', DEC_9, { ticked: [], decided: ['classic' as ExpansionId] }), true)
 })
 
-test('the unit tests stand on 2026-11-28 by default: classic', () => {
-  assert.equal(TEST_DAY.getTime(), new Date(2026, 10, 28).getTime())
-  assert.equal(currentEra(), 'classic')
+test('the unit tests stand on 2026-12-09 by default: Kunark is in, ticked by default, and nothing dated is ahead', () => {
+  assert.equal(TEST_DAY.getTime(), new Date(2026, 11, 9).getTime())
+  assert.equal(currentEra(), 'kunark')
+  assert.equal(nextReleaseAfter(TEST_DAY), Infinity)
 })
 
 test('after the flip, Kunark zones, banners, mobs and quests are in era; before it they are out', () => {
@@ -130,7 +143,7 @@ test('ticking or unticking moves metVersion, so every era memo recomputes', () =
   })
 })
 
-test('the clock crossing Dec 8 moves metVersion too (a running app flips at midnight)', () => {
+test('the clock crossing the launch instant moves metVersion too (a running app flips then)', () => {
   let now = DEC_7_LATE
   setEraClock(() => now)
   try {
@@ -162,14 +175,25 @@ test('Nektropos Castle is side content: unticked, its zones are out; the log and
   })
 })
 
-test('Firiona Vie is not routed through from Kunark launch (gone in EQL)', () => {
-  const fv = zoneEntryFor('Firiona Vie')
-  assert.ok(fv)
+test("Firiona Vie is Tomar's Terrorfields from Kunark launch: the zone is routed, the old name's mobs are no hunt (owner, 2026-12-08)", () => {
+  // ZoneNames.txt id 84 is Tomar's Terrorfields; eqgame.exe registers id 84 as firiona.
+  const tt = zoneEntryFor("Tomar's Terrorfields")
+  assert.ok(tt)
+  assert.equal(tt.short, 'firiona')
+  assert.equal(zoneEntryFor('Firiona Vie'), tt, 'old logs and pages still find the map')
+  assert.equal(zoneDisplayName(tt, 'Firiona Vie'), 'Firiona Vie', 'a Firiona Vie quest step keeps its name')
+  assert.equal(zoneDisplayName(tt, "Tomar's Terrorfields"), "Tomar's Terrorfields")
+  const levels: number[] = []
+  for (let l = 20; l <= 35; l++) for (let i = 0; i < 10; i++) levels.push(l)
+  const band = zoneLevelBand(levels)
+  assert.ok(band)
+  const bands = new Map([['Firiona Vie', band], ["Tomar's Terrorfields", band]])
   on(DEC_9, [], () => {
-    assert.equal(zoneInEra(fv), false)
-    const chardok = zoneEntryFor('Chardok')
-    assert.ok(chardok)
-    assert.equal(zoneInEra(chardok), true)
+    assert.equal(zoneInEra(tt), true)
+    assert.deepEqual(rankZones(bands, 30).map((r) => r.zone), ["Tomar's Terrorfields"])
+  })
+  on(new Date(KUNARK_LAUNCH.getTime() - 60_000), [], () => {
+    assert.equal(zoneRetiredSpelling('Firiona Vie', new Date(KUNARK_LAUNCH.getTime() - 60_000)), false, 'before launch the old name is the zone')
   })
 })
 
@@ -177,10 +201,14 @@ test('a page the app writes is bannered with its own era, not the player current
   on(DEC_9, [], () => {
     assert.equal(pageEra(['Lower Guk']), 'classic')
     assert.equal(eraBannerFor(['Lower Guk']), '{{Classic Era}}', 'a classic page after the flip stays Classic')
-    assert.equal(eraBannerFor(['Chardok', 'Lower Guk']), '{{Classic Era}}', 'the earliest era its zones state')
+    // Owner, 2026-12-08: "Kunark Era if it's in the new zones, Classic otherwise".
+    assert.equal(eraBannerFor(['Chardok', 'Lower Guk']), '{{Kunark Era}}', 'any Kunark zone makes it Kunark')
+    assert.equal(eraBannerFor(['Lower Guk', 'Old Sebilis']), '{{Kunark Era}}', 'a Kunark zone anywhere in the list')
     assert.equal(eraBannerFor(['Chardok']), '{{Kunark Era}}')
     assert.equal(eraBannerFor(['Lake Nerius']), '{{Classic Era}}', 'Nektropos content is bannered Classic')
-    assert.equal(eraBannerFor([]), '{{Kunark Era}}', 'no zone: the current era (the old behaviour)')
+    assert.equal(eraBannerFor([]), '{{Classic Era}}', 'no zone: Classic, never the current era')
+    assert.equal(pageEra(['Nowhere Known']), 'classic', 'an unknown zone: Classic')
+    assert.equal(eraBannerFor(['Kael Drakkel']), '{{Classic Era}}', 'not a Kunark zone: Classic, the editor corrects it')
     setMet('zones', ['Chardok'])
     assert.equal(eraBannerFor(['Chardok']), '{{Kunark Era}}', 'the log does not move a page era')
   })
@@ -324,15 +352,17 @@ test('the first stored shape migrates without losing a choice', () => {
   const nek = EXPANSIONS.find((x) => x.id === 'nektropos')
   assert.ok(nek)
   assert.equal(expansionTicked(nek, TEST_DAY, old), true)
-  assert.deepEqual(autoTickReleased(old, TEST_DAY), { ticked: ['nektropos'], decided: ['nektropos'] })
+  assert.deepEqual(autoTickReleased(old, TEST_DAY), { ticked: ['nektropos', 'kunark'], decided: ['nektropos', 'kunark'] }, 'Kunark is released too: ticked by default')
 })
 
 test('one current era label names the side content in play', () => {
-  assert.equal(currentEraLabelAt(TEST_DAY, NONE), 'Classic + Nektropos Castle')
-  assert.equal(currentEraLabelAt(TEST_DAY, { ticked: [], decided: ['nektropos'] }), 'Classic')
-  assert.equal(currentEraLabelAt(DEC_9, NONE), 'Rulers of Kunark + Nektropos Castle')
+  assert.equal(currentEraLabelAt(TEST_DAY, NONE), 'Classic, Nektropos Castle and Rulers of Kunark', 'every release that counts, oldest first')
+  assert.equal(currentEraLabelAt(TEST_DAY, { ticked: [], decided: ['nektropos'] }), 'Classic and Rulers of Kunark')
+  assert.equal(currentEraLabelAt(TEST_DAY, { ticked: ['velious', 'nektropos'], decided: ['kunark', 'nektropos'] }), 'Classic and Nektropos Castle', 'a later step does not count without the one before it')
+  assert.equal(currentEraLabelAt(TEST_DAY, { ticked: [], decided: ['nektropos', 'kunark'] }), 'Classic')
+  assert.equal(currentEraLabelAt(DEC_9, NONE), 'Classic, Nektropos Castle and Rulers of Kunark')
   assert.equal(currentEraLabelAt(new Date(2026, 9, 1), NONE), 'Classic', 'before Nektropos opened')
   on(DEC_9, [], () => {
-    assert.equal(currentEraLabel(), 'Rulers of Kunark + Nektropos Castle', 'the window scope says the same')
+    assert.equal(currentEraLabel(), 'Classic, Nektropos Castle and Rulers of Kunark', 'the window scope says the same')
   })
 })

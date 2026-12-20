@@ -14,6 +14,8 @@
 //! The version is fatal, not negotiable: [`generated::PROTOCOL_VERSION`] is one integer bumped on
 //! any breaking change, and a mismatch at hello closes the connection. There is no compatibility
 //! mode — both sides generate from the same committed artifact, so skew means half a build shipped.
+//! Adding a field to any request is a breaking change: the generated request types deny unknown
+//! fields, so an engine built before the field refuses every request that carries it.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

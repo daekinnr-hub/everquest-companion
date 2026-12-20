@@ -85,6 +85,9 @@ export async function stepPinClick(page: Page): Promise<void> {
     note('no wiki pin is drawn for this zone (its catalog rows state no coordinates) — the pin click is not asserted this run')
     return
   }
+  // The row step before this pinned that mob's card over the map (MapMobCard.tsx); a player shuts it before reaching for
+  // a pin it covers, and since the row's picture (2026-12-15) widened the pane, the card covers the first pin.
+  await page.keyboard.press('Escape')
   const before = await pinAt(page)
   await page.click(PIN, { timeout: 15_000 })
   const ringed = await until(async () => (await countOf(page, PANE_MARKER)) > 0, 4000)

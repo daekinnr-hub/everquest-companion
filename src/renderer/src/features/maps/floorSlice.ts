@@ -41,7 +41,8 @@
 // The hinted zones are the proof that `heightHint` is load-bearing rather than decorative: the
 // same algorithm gives befallen 9 bands without its hint and 3 with it.
 
-import type { MapHeightHint } from '@shared/maps'
+import type { MapData, MapHeightHint, MapLines } from '@shared/maps'
+import type { LayerMask } from './mapGeometry'
 
 /**
  * Hard cap on bands. A stepper is a list you step through, and past a dozen entries stepping is
@@ -228,4 +229,84 @@ export function inActiveBand(
 /** `-552 … -426` — the z extremes of a band, for the stepper's tooltip. Never invented units. */
 export function bandLabel(b: FloorBand): string {
   return `${String(Math.round(b.lo))} … ${String(Math.round(b.hi))}`
+}
+
+/**
+ * The bands the Maps tab steps through for one loaded map: `floorBands` over its z levels, with the
+ * pack's `Height_Filter` hint when it ships one. ONE call for every surface that slices a map (the
+ * Maps tab's stepper and the Faction Planner's minimap dots), so the two can never count a zone's
+ * floors differently.
+ */
+export function mapFloorBands(data: Pick<MapData, 'zLevels' | 'heightHint'>): FloorBand[] {
+  return floorBands(data.zLevels, data.heightHint ? { hint: data.heightHint } : {})
+}
+
+/**
+ * How near a wall must pass a pin, in map units, to count toward the pin's floor. About a room's
+ * half-width: wide enough to reach the walls around the spot, narrow enough to keep the floors
+ * stacked above and below out of a wide room.
+ */
+export const PIN_FLOOR_RADIUS = 25
+
+/** Squared distance from (px,py) to the segment (ax,ay)-(bx,by). */
+function segDist2(px: number, py: number, s: readonly [number, number, number, number]): number {
+  const [ax, ay, bx, by] = s
+  const dx = bx - ax
+  const dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / len2))
+  const qx = ax + t * dx - px
+  const qy = ay + t * dy - py
+  return qx * qx + qy * qy
+}
+
+/** The index of the largest count, the lowest band on a tie; -1 when every count is zero. */
+function argMax(counts: readonly number[]): number {
+  let best = -1
+  for (let i = 0; i < counts.length; i += 1) if (counts[i] > 0 && (best < 0 || counts[i] > counts[best])) best = i
+  return best
+}
+
+/**
+ * WHICH FLOOR A PIN IS ON — a GUESS, said as one wherever it is shown.
+ *
+ * The Maps tab has no rule for this and never guesses (the header: it defaults to All levels). A
+ * small fixed map has to open on one floor, so: a pin that states its height takes that height's
+ * band (`bandOfZ`); one that does not (a wiki loc is two numbers) takes the band with the most
+ * drawn segments passing within `radius` of it, each segment banded by the same `segmentZ` rule
+ * the canvas dims by. No segment that near: the band of the nearest one. No bands: -1.
+ */
+export function pinBand(
+  lines: MapLines,
+  bands: readonly FloorBand[],
+  pin: { x: number; y: number; z?: number },
+  opts: { layers: LayerMask; radius?: number }
+): number {
+  if (bands.length === 0) return -1
+  if (pin.z !== undefined) return bandOfZ(bands, pin.z)
+  const r2 = (opts.radius ?? PIN_FLOOR_RADIUS) ** 2
+  const counts = bands.map(() => 0)
+  let nearest = -1
+  let nearestD2 = Infinity
+  const { coords, layer } = lines
+  for (let i = 0; i < lines.count; i += 1) {
+    if (!opts.layers[layer[i]]) continue
+    const o = i * 6
+    const d2 = segDist2(pin.x, pin.y, [coords[o], coords[o + 1], coords[o + 3], coords[o + 4]])
+    const band = bandOfZ(bands, segmentZ(coords[o + 2], coords[o + 5]))
+    if (d2 <= r2) counts[band] += 1
+    if (d2 < nearestD2) {
+      nearestD2 = d2
+      nearest = band
+    }
+  }
+  const most = argMax(counts)
+  return most >= 0 ? most : nearest
+}
+
+/** The floor a set of pins opens on: the band most of them are on, the lowest on a tie; -1 for none. */
+export function commonBand(pinBands: readonly number[]): number {
+  const counts: number[] = []
+  for (const b of pinBands) if (b >= 0) counts[b] = (counts[b] ?? 0) + 1
+  return argMax(Array.from(counts, (c) => c ?? 0))
 }

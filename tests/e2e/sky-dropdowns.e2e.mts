@@ -333,6 +333,8 @@ async function stepCardNamesTheDropper(page: Page): Promise<void> {
   // rather than a wind rune's "random drop — any Plane of Sky mob" (which states no island at all).
   const named = text.includes('· Plane of Sky')
   check('…and names a catalog mob with its level and zone', named, text.replace(/\n/g, ' / '))
+  const twice = await page.locator('[data-testid="item-card-drop-sources"]').count()
+  check('…and the shared card does not list the droppers a second time (PR #36)', twice === 0, `blocks=${String(twice)}`)
   note(`first roster: ${text.replace(/\n/g, ' / ')}`)
   await pointerAway(page)
 }

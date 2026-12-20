@@ -1,13 +1,15 @@
 // tradeskills/materialGrid.ts — the one table every material line is drawn on: Material, Need,
-// Have, Where. The recipe panel and the plan share it, and a nested material indents only inside
-// its name cell, so Need, Have and Where stay in the same columns at any depth (owner, 2026-11-20:
-// "shouldn't the need, have, comes from be actgual columns so the values all line up?").
+// Have, Where, Buy at. The recipe panel and the plan share it, and a nested material indents only
+// inside its name cell, so Need, Have, Where and Buy at stay in the same columns at any depth (owner,
+// 2026-11-20: "shouldn't the need, have, comes from be actgual columns so the values all line up?").
+// Buy at split off Where on 2026-12-07 (MaterialBuy.tsx): the two halve Where's old room, and the
+// name column's floor gave up the new gap, so the table is no wider than it was.
 
 import { MATERIAL_LINE } from './MaterialWhere'
 
 export const GRID_SX = {
   display: 'grid',
-  gridTemplateColumns: 'minmax(200px, 2fr) 52px 52px minmax(0, 3fr)',
+  gridTemplateColumns: 'minmax(188px, 2fr) 52px 52px minmax(0, 1.5fr) minmax(0, 1.5fr)',
   columnGap: 1.5,
   alignItems: 'start'
 } as const
@@ -19,7 +21,7 @@ export const LINE_SX = { minHeight: MATERIAL_LINE, display: 'flex', alignItems: 
 
 export const NUMBER_SX = { lineHeight: `${String(MATERIAL_LINE)}px` } as const
 
-/** The Where cell's lines are 20 px tall: this centres the first on the line beside it. */
+/** The Where and Buy at cells' lines are 20 px tall: this centres the first on the line beside it. */
 export const WHERE_SX = { minWidth: 0, pt: `${String((MATERIAL_LINE - 20) / 2)}px` } as const
 
 /** The column the open/close arrow sits in. */

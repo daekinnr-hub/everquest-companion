@@ -199,7 +199,11 @@ function ChipRow({ stats, basis }: { stats: RangeStats; basis: RateBasis }): JSX
   )
 }
 
-const CELL_SX = { py: 0.35, fontSize: 12 } as const
+/** 4 px a side (owner, 2026-12-17: "as SMALL and SHORT as possible, without sacrificing UI/UX and information"): MUI's
+ *  16 made fourteen columns of 12 px numbers 479 px wider than the pane at a 1100 px window. */
+const CELL_SX = { py: 0.35, px: 0.5, fontSize: 12 } as const
+/** The sort arrow at the headers' own 12 px. */
+const HEAD_ARROW_SX = { '& .MuiTableSortLabel-icon': { fontSize: 12, mx: '1px' } } as const
 
 function ZoneRow({ row }: { row: ZoneStatRow }): JSX.Element {
   return (
@@ -290,6 +294,7 @@ function ZoneTable({ stats, basis }: { stats: RangeStats; basis: RateBasis }): J
   if (rows.length === 0) return null
   const head = (key: ZoneSort, label: string): JSX.Element => (
     <TableSortLabel
+      sx={HEAD_ARROW_SX}
       active={sort.key === key}
       direction={sort.key === key ? sort.dir : zoneSortNatural(key)}
       onClick={() => {

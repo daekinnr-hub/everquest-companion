@@ -1,6 +1,8 @@
 // RespawnsHereCard — the watched mobs where you stand that are UP or due soonest (plan quick win
 // 2). The `respawn` module the Timers tab and the Respawn overlay read, and the Timers tab's own
 // clock words (`respawnClockLabel`); `respawnsHere` (shared/overviewCards.ts) picks the rows.
+// "Here" is every tier of the zone, each clock with its D0-D4 chip, by the Timers tab's own rule
+// (owner, 2026-12-14: "don't restrict by difficulty, show all +0 through +4").
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
@@ -9,6 +11,7 @@ import { EMPTY_RESPAWN_SNAP, type RespawnSnap } from '@shared/respawn'
 import { respawnsHere, type RespawnHereRow } from '@shared/overviewCards'
 import { useModule } from '../../lib/useModule'
 import { useSecondsClock } from '../../lib/useSecondsClock'
+import { DifficultyChip } from '../../lib/DifficultyChip'
 import { fmtDuration } from '../buffs/format'
 import { DashCard, QuietNote } from '../combat/combatShared'
 import { OpenTabButton } from './OpenTabButton'
@@ -24,6 +27,7 @@ function Row({ row }: { row: RespawnHereRow }): JSX.Element {
       <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
         {row.display}
       </Typography>
+      {row.tier != null && <DifficultyChip tier={row.tier} testId="overview-respawn-tier" />}
       <Box sx={{ flexGrow: 1 }} />
       <Typography
         variant="body2"

@@ -16,6 +16,7 @@ import type { RaidTarget } from '../types'
 import { statedLevel } from './zoneLevels'
 import { namedOrRare, namedVerdict, type ConRow } from './namedVerdict'
 import { levelCapNow } from '../eraScope'
+import { mobKey as sharedMobKey } from '../mobKey'
 
 // ---- the raid roster ----------------------------------------------------------------------------
 
@@ -25,11 +26,12 @@ export interface RaidFacts {
   zones: ReadonlySet<string>
 }
 
-/** A mob name with case, a leading article and a page's trailing `(God)` folded (the roster's `match` names carry none). */
+/**
+ * A mob name on the shared `mobKey` (case, quotes and whitespace folded: the log's `Innoruuk`s Chosen` is the page's
+ * `Innoruuk's Chosen`), then a page's trailing `(God)` and a leading article folded (the roster's `match` names carry none).
+ */
 export function mobKey(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
+  return sharedMobKey(name)
     .replace(/\s*\([^)]*\)$/, '')
     .replace(/^(?:an?|the) /, '')
 }
@@ -40,15 +42,23 @@ export function zoneKey(zone: string): string {
 }
 
 /**
- * The roster's lookups. A zone is a raid zone only when the roster names a CATEGORY after it (the
- * planes): an open-world dragon's lair is an ordinary dungeon with one raid target in it.
+ * The zones that are raid zones WHOLE: the three planes. Named, not derived from "category equals zone": the Kunark
+ * rows file Lake of Ill Omen, Chardok and Karnor's Castle that way, and Lake of Ill Omen is open world.
+ * Kunark raid zones (Chardok, Karnor's Castle) are an open owner question: one joins only on the owner's word.
+ */
+const RAID_ZONES: ReadonlySet<string> = new Set(['plane of fear', 'plane of hate', 'plane of sky'])
+
+/**
+ * The roster's lookups. A zone is a raid zone only when it is one of `RAID_ZONES` and the roster names a CATEGORY
+ * after it: an open-world dragon's lair is an ordinary dungeon with one raid target in it.
  */
 export function raidFactsOf(targets: readonly Pick<RaidTarget, 'name' | 'category' | 'match' | 'zone'>[]): RaidFacts {
   const mobs = new Set<string>()
   const zones = new Set<string>()
   for (const target of targets) {
     for (const name of [target.name, ...target.match]) mobs.add(mobKey(name))
-    if (target.zone !== undefined && zoneKey(target.zone) === zoneKey(target.category)) zones.add(zoneKey(target.zone))
+    const category = zoneKey(target.category)
+    if (target.zone !== undefined && RAID_ZONES.has(category) && zoneKey(target.zone) === category) zones.add(category)
   }
   return { mobs, zones }
 }
@@ -109,7 +119,7 @@ export const SUPPLY = {
   craftedPerHour: 4,
   /**
    * the player level cap: a mob above it is harder by `levelStep` a level. Today's cap, read at each
-   * use (50, then 55 from Rulers of Kunark; `eraScope.levelCapNow`), so a running app moves at midnight.
+   * use (50, then 55 from Rulers of Kunark; `eraScope.levelCapNow`), so a running app moves at the launch instant.
    */
   get levelCap(): number {
     return levelCapNow()
@@ -199,6 +209,8 @@ export interface RewardPart {
 /** A quest that hands the item out. */
 export interface RewardRoad {
   quest: string
+  /** the quest is an epic (`questBrowse.isEpicQuest`): the Gear tab's Source column reads EPIC */
+  epic?: true
   parts: readonly RewardPart[]
 }
 

@@ -17,6 +17,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   BASELINE_K,
+  BLIND_MIN_MOBS,
   DIFFERS_MIN_N,
   USER_ONLY_AT,
   debuffAmount,
@@ -26,6 +27,7 @@ import {
 // The FORWARD half moved to its own module when JOS-385 pushed the pair past the line ceiling.
 // The tests below still read as one subject, because the calibration claim spans both.
 import {
+  BECOMES_RESISTANT_BELOW,
   BENCHMARK_LANDS_AT,
   IMMUNE_LEVEL_MOD,
   OVERCHANNEL_PER_CASTER_CLASS,
@@ -41,6 +43,7 @@ import {
   predict,
   priorResist,
   resistBenchmark,
+  STOPS_RESISTANT_ABOVE,
 } from '../src/shared/resistFormula'
 // The synthetic world moved to its own module when JOS-387 split this suite at the line ceiling;
 // tests/resistGuards.test.mts drives the same one, so "be the server for a moment" has one meaning.
@@ -69,13 +72,16 @@ test('the prior is Torven, and it is the only place a number is assumed', () => 
   assert.equal(priorResist('disease', 10), 15)
 })
 
-test('THE GUIDANCE IS THREE BANDS, drawn at 60% of a plain cast (JOS-387)', () => {
+test('THE GUIDANCE IS THREE BANDS: overchannel at 60%, the plain line with hysteresis (JOS-387, 2026-12-13)', () => {
   assert.equal(BENCHMARK_LANDS_AT, 0.6)
-  // The boundary belongs to the more optimistic band, in both places it is drawn.
-  assert.equal(benchmarkGuidance(0.6, 1), 'should land')
-  assert.equal(benchmarkGuidance(0.59, 1), 'needs overchannel')
-  assert.equal(benchmarkGuidance(0.59, 0.6), 'needs overchannel')
-  assert.equal(benchmarkGuidance(0.59, 0.59), 'may not land even with overchannel')
+  assert.equal(BECOMES_RESISTANT_BELOW, 0.5)
+  assert.equal(STOPS_RESISTANT_ABOVE, 0.7)
+  // No word yet: a mob becomes resistant only under 50% (option D), the boundary to the optimist.
+  assert.equal(benchmarkGuidance(0.5, 1), 'should land')
+  assert.equal(benchmarkGuidance(0.59, 1), 'should land', 'the old 60% line no longer tags it')
+  assert.equal(benchmarkGuidance(0.49, 1), 'needs overchannel')
+  assert.equal(benchmarkGuidance(0.49, 0.6), 'needs overchannel')
+  assert.equal(benchmarkGuidance(0.49, 0.59), 'may not land even with overchannel')
   assert.equal(benchmarkGuidance(0, 0), 'may not land even with overchannel')
 
   // AND THE SCANNABLE WORD IS THE OTHER READING OF THE SAME BAND (owner ruling, 2026-08-16): the
@@ -86,6 +92,40 @@ test('THE GUIDANCE IS THREE BANDS, drawn at 60% of a plain cast (JOS-387)', () =
   assert.equal(benchmarkTag(9, 'should land'), 'weak')
   assert.equal(benchmarkTag(9, 'needs overchannel'), 'resistant', 'weak never survives a harder band')
   assert.equal(benchmarkTag(200, 'may not land even with overchannel'), 'very resistant')
+})
+
+test('HYSTERESIS: a resistant mob stops being resistant only over 70% (owner, 2026-12-13, option D)', () => {
+  // Already resistant: it keeps the word anywhere from 50% to 70%, and at 70% exactly.
+  assert.equal(benchmarkGuidance(0.6, 1, true), 'needs overchannel')
+  assert.equal(benchmarkGuidance(0.7, 1, true), 'needs overchannel')
+  assert.equal(benchmarkGuidance(0.71, 1, true), 'should land')
+  // Not resistant: the same 60% is `should land`, and it takes under 50% to turn.
+  assert.equal(benchmarkGuidance(0.6, 1, false), 'should land')
+  assert.equal(benchmarkGuidance(0.49, 1, false), 'needs overchannel')
+  // The overchannel line has no memory: very resistant is still drawn at 60% either way.
+  assert.equal(benchmarkGuidance(0.1, 0.59, true), 'may not land even with overchannel')
+  assert.equal(benchmarkGuidance(0.1, 0.6, true), 'needs overchannel')
+
+  // THE FLAPPING CASE, as a cell walks round the old 60% line cast by cast (Cleric of Innoruuk
+  // flipped 8 times in 14 casts). With memory the word changes once, and only on a real move.
+  const walk = [0.45, 0.62, 0.55, 0.66, 0.58, 0.64, 0.69, 0.61, 0.74, 0.66, 0.55, 0.52]
+  let was = false
+  const words: string[] = []
+  for (const p of walk) {
+    const g = benchmarkGuidance(p, 1, was)
+    was = g !== 'should land'
+    words.push(was ? 'R' : '.')
+  }
+  assert.equal(words.join(''), 'RRRRRRRR....', 'resistant from 45%, kept to 69%, gone over 70%, not back at 52%')
+  let flipsAtOneLine = 0
+  for (let i = 1; i < walk.length; i++) if ((walk[i] < 0.6) !== (walk[i - 1] < 0.6)) flipsAtOneLine++
+  assert.equal(flipsAtOneLine, 6, 'the single 60% line flips six times on this walk')
+
+  // resistBenchmark carries the memory to the word: R 80 at an even level lands 60% of the time.
+  const middle = resistBenchmark(80, 50, 50)
+  assert.ok(middle.pPlain > BECOMES_RESISTANT_BELOW && middle.pPlain < STOPS_RESISTANT_ABOVE, String(middle.pPlain))
+  assert.equal(middle.tag, 'normal', 'first sight: not resistant')
+  assert.equal(resistBenchmark(80, 50, 50, true).tag, 'resistant', 'already resistant: stays')
 })
 
 test('THE BENCHMARK IS EVALUATED AT THE VIEWER LEVEL, and the level term alone can decide it', () => {
@@ -403,11 +443,16 @@ test('EVIDENCE SYMMETRY: a spell we never see land is not a mob that resists eve
   // drags a whole axis to "nearly immune" however much honest evidence sits beside it. Two real
   // causes, one shape: a bard song under the Symphonic Aura whose landing emote nothing joined to
   // (400 resists, 0 landings), and a proc whose landing prints no line at all (37 resists, 0).
+  // Resisted by three different creatures and seen landing nowhere: blind (BLIND_MIN_MOBS).
+  const elsewhere: ResistRow[] = [
+    blank({ mobKey: 'another mob', spellKey: 'test hold', family: 'cast', resist: 5, land: 0 }),
+    blank({ mobKey: 'a third mob', spellKey: 'test hold', family: 'cast', resist: 5, land: 0 }),
+  ]
   const rows: ResistRow[] = [
     blank({ spellKey: 'test hold', family: 'cast', resist: 200, land: 0 }),
     blank({ spellKey: 'test hold b', family: 'cast', resist: 10, land: 90 }),
   ]
-  const blind = unobservableSpells(rows)
+  const blind = unobservableSpells([...rows, ...elsewhere])
   assert.deepEqual([...blind], ['test hold'])
 
   const guarded = estimate(rows, SPELLS, { axis: 'magic', mobLevel: 50, unobservable: blind })
@@ -449,8 +494,52 @@ test('the verdict is about the SPELL, and the caller decides the scope', () => {
   })
   assert.equal(est.n, 40, 'the stubborn mob keeps its evidence')
   assert.ok(est.R > 150, 'and is allowed to be as resistant as it demonstrably is')
-  // …where the same rows judged alone would have been discarded.
-  assert.deepEqual([...unobservableSpells(stubborn)], ['test hold'])
+  // …and judged alone the same rows are one creature, which is not yet enough to call the spell
+  // blind (option A, 2026-12-13): its resists count until several creatures say the same.
+  assert.equal(unobservableSpells(stubborn).size, 0)
+})
+
+test('A NEW SPELL COUNTS FROM ITS FIRST RESIST (owner, 2026-12-13, option A)', () => {
+  assert.equal(BLIND_MIN_MOBS, 3)
+  // Lord of Loathing: a spell nothing has seen land yet, resisted 19 times by one creature. The
+  // first cut held every one of those out until the spell landed somewhere; now they are evidence.
+  const lord = [blank({ mobKey: 'lord of loathing', spellKey: 'test hold', family: 'cast', resist: 19, land: 0 })]
+  assert.equal(unobservableSpells(lord).size, 0)
+  const est = estimate(lord, SPELLS, { axis: 'magic', mobLevel: 50, unobservable: unobservableSpells(lord) })
+  assert.equal(est.n, 19)
+  assert.equal(est.droppedUnobservable, 0)
+  assert.ok(resistBenchmark(est.R, 50, 50).tag !== 'normal', `R=${String(est.R)} reads resistant`)
+  // Two creatures are still not enough; the third resisting it with no landing anywhere is.
+  const two = [...lord, blank({ mobKey: 'b', spellKey: 'test hold', family: 'cast', resist: 3, land: 0 })]
+  assert.equal(unobservableSpells(two).size, 0)
+  const three = [...two, blank({ mobKey: 'c', spellKey: 'test hold', family: 'cast', resist: 1, land: 0 })]
+  assert.deepEqual([...unobservableSpells(three)], ['test hold'])
+  // And one landing anywhere clears it, however many creatures resisted it.
+  const landed = [...three, blank({ mobKey: 'd', spellKey: 'test hold', family: 'cast', resist: 0, land: 1 })]
+  assert.equal(unobservableSpells(landed).size, 0)
+})
+
+test('LEVEL UNKNOWN IS COUNTED, NOT DROPPED SILENTLY (owner, 2026-12-13, option A)', () => {
+  const rows: ResistRow[] = [
+    // Your own casts on a mob nothing has stated a level for.
+    blank({ mobKey: 'm', spellKey: 'test hold', family: 'cast', mobLevel: null, resist: 4, land: 1 }),
+    // A creature's cast with no caster level.
+    blank({ mobKey: 'm', spellKey: 'test hold', family: 'cast', casterKind: 'npc', casterLevel: null, resist: 2, land: 0 }),
+    // Another player's: landings only, never in the count.
+    blank({ mobKey: 'm', spellKey: 'test hold', family: 'cast', casterKind: 'pc', casterLevel: null, resist: 0, land: 30 }),
+  ]
+  const est = estimate(rows, SPELLS, { axis: 'magic', mobLevel: null, unobservable: LANDS_ELSEWHERE })
+  assert.equal(est.n, 0, 'nothing could enter the fit')
+  assert.equal(est.droppedNoLevel, 37)
+  assert.deepEqual(est.levelUnknown, { total: 7, resisted: 6 })
+  // With a level on the row the same casts go to the fit and the level-unknown count stays empty.
+  const known = estimate([blank({ mobKey: 'm', spellKey: 'test hold', family: 'cast', resist: 4, land: 1 })], SPELLS, {
+    axis: 'magic',
+    mobLevel: 50,
+    unobservable: LANDS_ELSEWHERE,
+  })
+  assert.equal(known.n, 5)
+  assert.deepEqual(known.levelUnknown, { total: 0, resisted: 0 })
 })
 
 test('a thin cell does not scream immune', () => {

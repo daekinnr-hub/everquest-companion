@@ -10,6 +10,7 @@ import type { JSX } from 'react'
 import { Box, Chip, Stack, Typography } from '@mui/material'
 import { QuestIgnoreButton } from '../favorites/QuestFlagButtons'
 import { TurnInBadge } from './TurnInControls'
+import { ItemIcon } from '../../lib/ItemIcon'
 import { SkyItemCard } from './SkyItemCard'
 import type { QuestProgress } from './useProgress'
 
@@ -52,7 +53,8 @@ export function IgnoredList({
             {q.reward && (
               <SkyItemCard name={q.reward} stats={q.rewardStats}>
                 <Typography variant="caption" sx={{ color: 'primary.main' }}>
-                  → {q.reward}
+                  → <ItemIcon name={q.reward} size={14} inline hold={false} sx={{ mr: 0.25 }} />
+                  {q.reward}
                 </Typography>
               </SkyItemCard>
             )}

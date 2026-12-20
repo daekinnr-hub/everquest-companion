@@ -14,7 +14,8 @@
 import type { BuffsSnap } from './buffTypes'
 import { buildTimerRows, filterAllowedRows, rowsForSurface, timerReading, type BuffTimersSnap } from './buffTimers'
 import type { BuffAllowPrefs } from './buffAllow'
-import { orderRespawnRows, respawnClockLabel, respawnInZone, respawnReading, type RespawnSnap } from './respawn'
+import { orderRespawnRows, respawnClockLabel, respawnReading, type RespawnSnap } from './respawn'
+import { respawnInZoneAllTiers, respawnRowTier, respawnSnapTieredZones } from './respawnTiers'
 import type { ProgressionSnap } from './progressionTypes'
 import type { LootEvent } from './types'
 import { resolveSlice, type RecordBounds, type Timeslice } from './timeslice'
@@ -75,6 +76,8 @@ export interface RespawnHereRow {
   seen: boolean
   /** The estimate has run out. */
   due: boolean
+  /** Its D0-D4 chip, the Timers tab's (`respawnRowTier`): null in a zone with no tiers. */
+  tier: number | null
 }
 
 export interface RespawnsHere {
@@ -87,6 +90,10 @@ export interface RespawnsHere {
 /**
  * The watched mobs with a live clock where you stand, in the Timers tab's order (seen first, then
  * soonest due). A clock that went stale long ago is left to the tab: a glance is about now.
+ *
+ * "Where you stand" is every tier of the zone, as on the Timers tab (owner, 2026-12-14: "don't
+ * restrict by difficulty, show all +0 through +4"): the tab's own filter and chip rule
+ * (shared/respawnTiers.ts), so the card and the tab cannot disagree.
  */
 export function respawnsHere(
   snap: RespawnSnap,
@@ -94,12 +101,14 @@ export function respawnsHere(
   fmt: (ms: number | null | undefined) => string,
   limit = OVERVIEW_CARD_ROWS
 ): RespawnsHere {
-  const live = respawnInZone(snap.rows, snap.zone).filter((r) => !respawnReading(r, nowMs).stale)
+  const live = respawnInZoneAllTiers(snap.rows, snap.zone).filter((r) => !respawnReading(r, nowMs).stale)
+  const tiered = respawnSnapTieredZones(snap)
   const rows = orderRespawnRows(live, nowMs)
     .slice(0, limit)
     .map((row) => {
       const r = respawnReading(row, nowMs)
-      return { id: row.id, display: row.display, label: respawnClockLabel(row, nowMs, fmt), seen: r.seen, due: r.due }
+      const label = respawnClockLabel(row, nowMs, fmt)
+      return { id: row.id, display: row.display, label, seen: r.seen, due: r.due, tier: respawnRowTier(row.zone, tiered) }
     })
   return { zone: snap.zone, rows, tracked: snap.prefs.watches.length }
 }

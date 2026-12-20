@@ -20,6 +20,8 @@
 
 import { caredHurts, marksLoud, type QuestNodeMarks } from './questMarks'
 import type { QuestOverlayRow } from './questOverlay'
+import { questWarnShort } from './questPageWarns'
+import { questZonesShort } from './questZoneWords'
 import { questStepReady, type QuestLack } from './questReady'
 
 export type QuestOverlaySort = 'next' | 'zone'
@@ -57,10 +59,17 @@ export interface QuestOverlayView {
 const fold = (z: string | undefined): string => (z ?? '').trim().toLowerCase()
 
 /** A row in the player's zone: the publisher's hop count says 0 (the map tables' names through
- *  `zoneEntryFor`, so "Mistmoore" and "Castle Mistmoore" are one), else the zone names agree. An item
- *  row's zone is where the item is got (its drop or vendor), so a source here counts as here. */
-export function questRowHere(row: Pick<QuestOverlayRow, 'zone' | 'hops'>, here: string): boolean {
-  return row.hops === 0 || (row.zone !== undefined && fold(row.zone) === fold(here))
+ *  `zoneEntryFor`, so "Mistmoore" and "Castle Mistmoore" are one), else the zone names agree, any of
+ *  them for a step of several zones. An item row's zones are where the item is got (its drops and
+ *  vendors), so a source here counts as here. */
+export function questRowHere(row: Pick<QuestOverlayRow, 'zone' | 'zones' | 'hops'>, here: string): boolean {
+  return row.hops === 0 || [row.zone, ...(row.zones ?? [])].some((z) => z !== undefined && fold(z) === fold(here))
+}
+
+/** The row's place under its words: its zone, the nearest of several first ("Blackburrow, Qeynos Hills and 2 more"), with
+ *  how the item is got there when the words name no source of it there ("Misty Thicket and 7 more · drops from A bat"). */
+export function questOverlayPlaceLine(row: Pick<QuestOverlayRow, 'zone' | 'zones' | 'zonesMore' | 'at'>): string {
+  return row.at === undefined ? questZonesShort(row) : `${questZonesShort(row, 1)} · ${row.at}`
 }
 
 /** Shown under Ready: nothing known to be missing (an unknown alone does not hide it). */
@@ -113,6 +122,39 @@ export function questOverlayLackTag(row: Pick<QuestOverlayRow, 'lacks'> & Partia
   if (first === undefined) return ''
   return rest.length > 0 ? `${lackWords(first)} +${String(rest.length)}` : lackWords(first)
 }
+
+/**
+ * The row's say lines as visible text under its words (owner, 2026-12-08, the Shaman Epic's lesser spirit: "why doesn't
+ * our quest step say these?"; no tooltips on overlays, JOS-358): `say: "Hail, a lesser spirit" › "Yes" › "He
+ * threatened my life"`, in the order the NPC wants them. '' when the row says nothing, or its words already show every
+ * line (`Talk to Brother Balatin (say "I follow ...")`).
+ */
+export function questOverlaySayLine(row: Pick<QuestOverlayRow, 'verb'> & Partial<Pick<QuestOverlayRow, 'says'>>): string {
+  const says = row.says ?? []
+  const verb = row.verb.toLowerCase()
+  if (says.length === 0 || says.every((s) => verb.includes(s.toLowerCase()))) return ''
+  return `say: ${says.map((s) => `"${s}"`).join(' › ')}`
+}
+
+/**
+ * A hand-in's follow-up talk's lead-in as visible text (owner, 2026-12-08, Bondl Felligan: "turn in, and then the
+ * messages, or at least show me the messages"; no tooltips on overlays, JOS-358): `After the hand-in: Wait for him to
+ * move and follow him out of the sewers. ...`. '' when the row has none.
+ */
+export function questOverlayAfterLine(row: Partial<Pick<QuestOverlayRow, 'after'>>): string {
+  return row.after === undefined || row.after.trim() === '' ? '' : `${QUEST_AFTER_GIVE_TITLE}: ${row.after}`
+}
+
+/** The step's walkthrough warnings as one short visible line (owner 2026-12-08: he left Ooglyn's wait spot because no step
+ *  said not to; no tooltips on overlays): `⚠ Don't move: NPCs will try to lure you away (+2 more)`. '' when none. */
+export function questOverlayWarnLine(row: Partial<Pick<QuestOverlayRow, 'warns' | 'waitShort'>>): string {
+  // a timed run's length first, inline (`⚠ ~1 hour · Stand completely still ...`, owner 2026-12-08)
+  const short = [row.waitShort ?? '', questWarnShort(row.warns)].filter((x) => x !== '').join(' · ')
+  return short === '' ? '' : `⚠ ${short}`
+}
+
+/** The heading of a hand-in's follow-up lead-in, on the step panel, the step list and the overlay. */
+export const QUEST_AFTER_GIVE_TITLE = 'After the hand-in'
 
 /** The loud stripe down a row's left: a danger (dashed) beats a faction lowered (solid); else none. */
 export function questOverlayStripe(marks: QuestNodeMarks): 'danger' | 'hurts' | null {

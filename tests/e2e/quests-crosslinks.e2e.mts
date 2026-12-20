@@ -24,7 +24,7 @@
 import { copyFileSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright-core'
-import { buildIfStale, check, countOf, dumpArtifacts, failures, note, reportRun, settle } from './appHarness.mjs'
+import { buildIfStale, check, countOf, dumpArtifacts, failures, note, reportRun, settle, settleStable } from './appHarness.mjs'
 import { makeUserData, mainWindow, removeUserData } from './appWindow.mjs'
 import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
 import { hoverAt } from './settle.mjs'
@@ -94,6 +94,21 @@ async function openGiverPanel(page: Page): Promise<boolean> {
   return check("the Start card's giver opens the NPC panel", giver !== null && (await appears(page, '[data-testid="quests-panel"]', 10_000)), String(giver))
 }
 
+/** What the Zone map drew: the map, its no-map panel (`MapsView` draws that only once the packs and the
+ *  fetch have answered), or nothing yet. A panel must hold still before it counts as the answer. */
+async function mapOrPanel(page: Page): Promise<'map' | 'panel' | 'none'> {
+  const read = (): Promise<'map' | 'panel' | 'none'> =>
+    page.evaluate(() =>
+      document.querySelector('[data-testid="maps-surface"]') !== null
+        ? 'map'
+        : document.querySelector('[data-testid="maps-empty"]') !== null
+          ? 'panel'
+          : 'none'
+    )
+  const first = await settle(read, (s) => s !== 'none', { timeoutMs: 20_000 })
+  return first === 'map' ? first : settleStable(read, { timeoutMs: 5_000, stable: 4 })
+}
+
 /** The NPC panel's Show on map rings the giver's own pin on the Zone map (unit: tests/zoneLinkOpener.test.mts). */
 async function stepNpcMap(page: Page): Promise<void> {
   if (!(await openGiverPanel(page))) return
@@ -103,8 +118,10 @@ async function stepNpcMap(page: Page): Promise<void> {
   await page.click(button)
   const back = await settle(() => page.textContent('[data-testid="maps-back"]').catch(() => null), (t) => t !== null, { timeoutMs: 20_000 })
   check('Show on map opens the Maps tab with a Back to Quests', /^back to quests$/i.test(back ?? ''), String(back))
-  // The ring needs the zone's map: a machine with no map pack for it shows the zone picker instead.
-  if ((await settle(() => countOf(page, '[data-testid="maps-surface"]'), (n) => n === 1, { timeoutMs: 20_000 })) === 1) {
+  // The ring needs the zone's map: a machine with no map pack for it shows the no-map panel instead.
+  // Either one is the answer, so the wait is for whichever draws; it used to wait for the map alone
+  // and ran out its 20 s on every run, with no packs staged (audit 2026-12-14, row 4).
+  if ((await mapOrPanel(page)) === 'map') {
     const ring = await settle(() => countOf(page, '[data-testid="maps-pane-marker"]'), (n) => n === 1, { timeoutMs: 20_000 })
     check("…with the giver's pin ringed", ring === 1)
   } else note("no map is installed for the giver's zone: the ring was not checked")
@@ -192,6 +209,8 @@ async function openRowWithReward(page: Page): Promise<string | null> {
   for (const id of ids) {
     await page.click(`[data-testid="${id}"]`)
     if (!(await appears(page, `[data-testid="${id}"][data-open="true"]`, 5_000))) continue
+    // the quest list is under All or Quests (the switch opens on Best ways since 2026-12-07)
+    if ((await page.$('[data-testid="factions-work"]')) === null) await clickFirst(page, '[data-testid="factions-raise-all"]')
     const found = await settle(() => countOf(page, '[data-testid="factions-work"] [data-testid="factions-item-name"]'), (n) => n > 0, { timeoutMs: 8_000 })
     if (found > 0) return id
     await page.click(`[data-testid="${id}"]`)
@@ -290,7 +309,9 @@ function stageFactionDump(log: FixtureLog): void {
 
 async function main(): Promise<void> {
   buildIfStale()
-  const log = stageFixture('e2e-copy.log')
+  // The map packs junctioned in from the real install (as world-map and table-fit do), so Show on
+  // map draws the giver's zone and the ring check runs; a machine with none takes the note branch.
+  const log = stageFixture('e2e-copy.log', { maps: true })
   stageFactionDump(log)
   const userData = makeUserData()
   try {

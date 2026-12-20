@@ -1,12 +1,12 @@
-// pets/PetExaltationsWorn.tsx: the Exaltations section's worn card: the worn gem to put in each pet
-// item's Worn socket, and every worn gem you own ranked by what its worn effect adds to the pet in
+// pets/PetExaltationsWorn.tsx: the Exaltations section's worn card: the worn exaltation to put in each pet
+// item's Worn socket, and every worn exaltation you own ranked by what its worn effect adds to the pet in
 // the pet's own score (shared/pets/petExaltWorn.ts). Owner's ruling: worn stat effects show as
 // helping; that a worn exaltation on pet gear counts is not verified (the plan's "Open tests").
 
 import { useMemo, type JSX } from 'react'
 import { Box, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import { socketText } from '@shared/pets/petExalt'
-import { statsText, type WornAdvice, type WornGemRow } from '@shared/pets/petExaltWorn'
+import { statsText, type WornAdvice, type WornExaltationRow } from '@shared/pets/petExaltWorn'
 import type { PetMode } from '@shared/pets/petScore'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
@@ -18,7 +18,7 @@ const round1 = (n: number): string => (Math.abs(n) < 10 ? n.toFixed(1) : String(
 
 function Moves({ worn, mode }: { worn: WornAdvice[]; mode: PetMode }): JSX.Element {
   if (!worn.some((w) => w.best !== null)) {
-    return <Typography variant="body2" color="text.secondary">No worn gem you own adds more to the pet than what its items hold now.</Typography>
+    return <Typography variant="body2" color="text.secondary">No worn exaltation you own adds more to the pet than what its items hold now.</Typography>
   }
   return (
     <>
@@ -29,9 +29,9 @@ function Moves({ worn, mode }: { worn: WornAdvice[]; mode: PetMode }): JSX.Eleme
             <Typography variant="caption" color="text.secondary">{`${item.slot}, worn now: ${socketText(item.sockets.find((s) => s.kind === 'Worn') ?? item.sockets[0])}`}</Typography>
           </Stack>
           <Typography variant="body2">
-            {`Put in ${best.gem.name} (Exaltation): ${best.effect.name} (${statsText(best.value.stats)}), ${MODE_WORD[mode]} +${round1(mode === 'tank' ? best.value.tank : best.value.damage)}. `}
-            <CopyPlace label={`${best.gem.name} (Exaltation)`} where={best.gem.where} />
-            {best.gem.host ? ` (take it out of ${best.gem.host.item})` : ''}
+            {`Put in ${best.exaltation.name} (Exaltation): ${best.effect.name} (${statsText(best.value.stats)}), ${MODE_WORD[mode]} +${round1(mode === 'tank' ? best.value.tank : best.value.damage)}. `}
+            <CopyPlace label={`${best.exaltation.name} (Exaltation)`} where={best.exaltation.where} />
+            {best.exaltation.host ? ` (take it out of ${best.exaltation.host.item})` : ''}
           </Typography>
         </Box>
       ))}
@@ -41,12 +41,12 @@ function Moves({ worn, mode }: { worn: WornAdvice[]; mode: PetMode }): JSX.Eleme
 
 type Col = 'gem' | 'effect' | 'gives' | 'damage' | 'tank' | 'fits' | 'where'
 const SORT: ColumnSortSpec<Col> = { keys: ['gem', 'effect', 'gives', 'damage', 'tank', 'fits', 'where'], initial: null, natural: namesUpNumbersDown<Col>(['gem', 'effect', 'gives', 'fits', 'where']) }
-const valueOf = (r: WornGemRow, k: Col): SortValue =>
-  k === 'gem' ? r.gem.name : k === 'effect' ? r.effect.name : k === 'gives' ? statsText(r.value.stats) : k === 'damage' ? r.value.damage : k === 'tank' ? r.value.tank : k === 'fits' ? r.fits.join(' ') : r.gem.where
+const valueOf = (r: WornExaltationRow, k: Col): SortValue =>
+  k === 'gem' ? r.exaltation.name : k === 'effect' ? r.effect.name : k === 'gives' ? statsText(r.value.stats) : k === 'damage' ? r.value.damage : k === 'tank' ? r.value.tank : k === 'fits' ? r.fits.join(' ') : r.exaltation.where
 
-function RankTable({ rows }: { rows: WornGemRow[] }): JSX.Element {
+function RankTable({ rows }: { rows: WornExaltationRow[] }): JSX.Element {
   const sort = useColumnSort(TABLE_SORT_KEYS.petsExaltWorn, SORT)
-  const shown = useMemo(() => sortByColumn(rows, sort.sort, valueOf, (r) => r.gem.name), [rows, sort.sort])
+  const shown = useMemo(() => sortByColumn(rows, sort.sort, valueOf, (r) => r.exaltation.name), [rows, sort.sort])
   const head = (c: Col, label: string, right = false): JSX.Element => (
     <SortHeadCell col={c} state={sort} align={right ? 'right' : 'left'} testid={`pets-exalt-worn-sort-${c}`}>{label}</SortHeadCell>
   )
@@ -58,14 +58,14 @@ function RankTable({ rows }: { rows: WornGemRow[] }): JSX.Element {
         </TableHead>
         <TableBody>
           {shown.map((r) => (
-            <TableRow key={r.gem.id} data-testid="pets-exalt-worn-row">
-              <TableCell><ItemName label={`${r.gem.name} (Exaltation)`} /></TableCell>
+            <TableRow key={r.exaltation.id} data-testid="pets-exalt-worn-row">
+              <TableCell><ItemName label={`${r.exaltation.name} (Exaltation)`} /></TableCell>
               <TableCell>{r.effect.name}</TableCell>
               <TableCell sx={{ fontSize: 12 }}>{statsText(r.value.stats)}</TableCell>
               <TableCell align="right">{round1(r.value.damage)}</TableCell>
               <TableCell align="right">{round1(r.value.tank)}</TableCell>
               <TableCell sx={{ color: r.fits.length ? 'text.primary' : 'text.secondary' }}>{r.fits.length ? r.fits.join(', ') : 'none'}</TableCell>
-              <TableCell><CopyPlace label={`${r.gem.name} (Exaltation)`} where={r.gem.where} /></TableCell>
+              <TableCell><CopyPlace label={`${r.exaltation.name} (Exaltation)`} where={r.exaltation.where} /></TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -74,7 +74,7 @@ function RankTable({ rows }: { rows: WornGemRow[] }): JSX.Element {
   )
 }
 
-export function PetExaltationsWorn({ worn, rows, mode }: { worn: WornAdvice[]; rows: WornGemRow[]; mode: PetMode }): JSX.Element {
+export function PetExaltationsWorn({ worn, rows, mode }: { worn: WornAdvice[]; rows: WornExaltationRow[]; mode: PetMode }): JSX.Element {
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="pets-exalt-worn">
       <Stack direction="row" sx={{ gap: 1.5, alignItems: 'baseline', flexWrap: 'wrap', mb: 1 }}>

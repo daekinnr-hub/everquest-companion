@@ -6,19 +6,20 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { readPopupLines } from '../src/main/shot/popupLines.ts'
 import { stopOcr } from '../src/main/shot/ocr.ts'
 import { cleanPopupLine, isJournalPicture, namesWindow, orderPopups, popupCheckLines, popupLinksOfRows, popupRewards, readPopup, type PopupLineRead, type QuestPopup } from '../src/shared/questPopup.ts'
 import { withQuestLinks } from '../src/shared/gapForcedQuests.ts'
 import { questDraftPage } from '../src/shared/gapQuestPage.ts'
 import { mergeQuestPage } from '../src/shared/gapQuestMerge.ts'
 import type { QuestLog } from '../src/shared/gapQuests.ts'
-import { readPng } from './shotPng.mts'
+import { popupLinesOnce } from './popupLinesOnce.mts'
 
 const SHOTS = join(import.meta.dirname, 'fixtures', 'shots')
 after(() => stopOcr())
 
-const popupOf = async (file: string): Promise<QuestPopup | null> => readPopup(await readPopupLines(readPng(join(SHOTS, file))))
+/** The real popup read, once per picture for the file (13 reads of 6 pictures below). */
+const popupLines = popupLinesOnce(SHOTS)
+const popupOf = async (file: string): Promise<QuestPopup | null> => readPopup(await popupLines(file))
 
 /** Lines as main would hand them over: each 18 px below the last, a blank line where `''` stands. */
 function shaped(title: string, rows: [string, PopupLineRead['tones'][number]][]): PopupLineRead {

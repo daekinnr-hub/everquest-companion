@@ -41,7 +41,7 @@
 // dead link; an item whose lookup says nothing renders as its NAME, with no "what it's for"
 // block at all (an empty block would claim "we checked, there's nothing" — we can't know that).
 
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 import { MODULE_WORLD_CHANGED, type FeedEvent, type FeedSnap, type ModuleChanged } from '@shared/types'
 import { CONSIDER_FACTION_COLOR } from '@shared/logEvents'
 import { wikiPageUrl } from '@shared/wiki'
@@ -66,19 +66,27 @@ import { OVERLAY_FONT } from '../../../shared/overlayFont'
 import { EMPTY_QUEST_ITEM_LOG, eventLogRows, parseQuestItemLog, QUEST_ITEM_LOG_KEY } from '@shared/quests/questItemLog'
 import { QuestItemFeedRow } from './feedQuestItemRow'
 import { useSharedStorage } from './useSharedStorage'
+import { useOverlayModule } from './useOverlayModule'
+import { logSwitch } from './logSwitch'
+import { VoidlingGlyph } from '../lib/VoidlingGlyph'
+import { VOIDLINGS_MODULE, type VoidlingsSnap } from '@shared/voidlings'
+import { hasVoidlingHail, withVoidlingNotes } from '@shared/voidlingHail'
 
 const GOLD = '#d9b25f'
+const NO_VISITS: VoidlingsSnap = []
 
 /** Per-kind accent + glyph. Colors match the app's semantics (alerts gold, loot teal, quest green,
  *  consider violet — a hue none of the other three uses, so a con row is identifiable at a glance
  *  even before you read it). The '◎' glyph reads as an eye/reticle: you looked at something. */
-const KIND_STYLE: Record<FeedEvent['kind'], { color: string; glyph: string }> = {
+const KIND_STYLE: Record<FeedEvent['kind'], { color: string; glyph: ReactNode }> = {
   alert: { color: '#d9b25f', glyph: '!' },
   loot: { color: '#6fb3d2', glyph: '◆' },
   quest: { color: '#5fbf72', glyph: '✦' },
   con: { color: '#a98bf0', glyph: '◎' },
   // A merchant's offer for an item the wiki lacks: the mark's own amber, an item's diamond.
-  keep: { color: '#ffb74d', glyph: '◆' }
+  keep: { color: '#ffb74d', glyph: '◆' },
+  // A hailed voidling whose spot is not known: the app's one voidling icon, in its ring's red.
+  voidling: { color: '#e05a6b', glyph: <VoidlingGlyph size={11} /> }
 }
 
 /**
@@ -180,7 +188,13 @@ function previewItemOf(e: FeedEvent): string | undefined {
 /** The picture folders as this overlay sees them: read on mount and every half minute (it seldom takes focus). */
 const overlayFolder = folderPicturesStore(() => window.eqOverlay.shotFolderPictures(), 30_000)
 
-/** The Wiki Gaps mark on a row: missing, no picture, or KEEP (feedGapTags.ts). */
+/** Each mark's test id: the row's kind says it, else which wiki gap it is. */
+function tagTestId(e: FeedEvent): string {
+  if (e.kind === 'keep' || e.kind === 'voidling') return `feed-${e.kind}`
+  return e.unknown ? 'feed-unknown' : 'feed-needs-image'
+}
+
+/** The mark on a row: missing, no picture, KEEP, or a voidling's note (feedGapTags.ts). */
 function UnknownTag({ e }: { e: FeedEvent }): JSX.Element | null {
   const saved = useMobPictures()
   const folder = overlayFolder.use()
@@ -188,8 +202,9 @@ function UnknownTag({ e }: { e: FeedEvent }): JSX.Element | null {
   if (label === undefined) return null
   return (
     <span
-      data-testid={e.kind === 'keep' ? 'feed-keep' : e.unknown ? 'feed-unknown' : 'feed-needs-image'}
-      style={{ color: '#ffb74d', marginLeft: 5, fontWeight: 600 }}
+      data-testid={tagTestId(e)}
+      // "Spot saved" asks for nothing, so it is the done green, not the asking amber.
+      style={{ color: e.voidlingNote === 'saved' ? '#5fbf72' : '#ffb74d', marginLeft: 5, fontWeight: 600 }}
     >
       {label}
     </span>
@@ -373,6 +388,7 @@ function useEventFeed(): FeedSnap {
 
   useEffect(() => {
     let alive = true
+    const log = logSwitch()
     const hydrate = (): void => {
       void window.eqOverlay.getModuleSnapshot<FeedSnap>('eventFeed').then((snap) => {
         if (!alive || !snap) return
@@ -398,9 +414,21 @@ function useEventFeed(): FeedSnap {
       if (c.seq <= seqRef.current) return
       hydrate()
     }, 'eventFeed')
-    const offChar = window.eqOverlay.onCharacter(() => {
+    const offChar = window.eqOverlay.onCharacter((c) => {
+      // ANOTHER CHARACTER'S LOG, or none: the old world's rows come down NOW, before the answer (which never
+      // comes when the log folder went away), as useOverlayModule's rows do.
+      if (log.switched(c)) {
+        seqRef.current = -1
+        setRows([])
+      }
       hydrate()
     })
+    void window.eqOverlay.logReadReport().then(
+      (report) => {
+        if (alive) log.seed(report.logFile)
+      },
+      () => undefined
+    )
     // Asked after the listener, which tells main this window reads the feed (preload/moduleCursors.ts).
     hydrate()
     return () => {
@@ -418,7 +446,8 @@ export default function EventLogOverlay(): JSX.Element {
   const { locked, bgAlpha, textScale, hovering, patch, toggleLock, onEnter, onLeave, dragRegion, noDrag } =
     useOverlayChrome()
   const quest = useSharedStorage(QUEST_ITEM_LOG_KEY, parseQuestItemLog, EMPTY_QUEST_ITEM_LOG)
-  const feed = eventLogRows(useTradeskillFilter(newestFirst(rows)), quest)
+  const visits = useOverlayModule<VoidlingsSnap>(VOIDLINGS_MODULE, NO_VISITS, hasVoidlingHail(rows))
+  const feed = eventLogRows(withVoidlingNotes(useTradeskillFilter(newestFirst(rows)), visits), quest)
 
   return (
     <div

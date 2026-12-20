@@ -75,6 +75,14 @@ test('a stale override is skipped and counted', () => {
   assert.deepEqual(applyQuestReviews(DETAILS, [override()], {}).stale, [PAGE])
 })
 
+test('an owner override that only leaves a passage out of the guide never retires: the cut rides onto the detail', () => {
+  const cut = override({ by: 'owner', override: { guideCuts: ["You say, 'Toala sent me'"] } })
+  const res = applyQuestReviews(DETAILS, [cut], REVS)
+  assert.deepEqual([res.applied, res.retired], [[PAGE], []])
+  assert.deepEqual(res.details[PAGE].guideCuts, ["You say, 'Toala sent me'"])
+  assert.equal(res.details[PAGE].stepsFrom, DETAILS[PAGE].stepsFrom, 'no steps stated, the rules keep theirs')
+})
+
 test('log over owner over AI', () => {
   const ai = override()
   const owner = override({ by: 'owner', override: { handIns: [{ item: 'L.S. Pouch' }] } })
@@ -109,6 +117,13 @@ test('step ids: a paired step keeps the rule id, a new one gets the rules\' own 
   const moved: QuestStep[] = [{ id: 'r9', order: 0, kind: 'loot', text: 'Rule-read pouch line', receives: ['L.S. Pouch'] }]
   const recut = toOverrideSteps(steps, moved, new Map([[0, 0]]))
   assert.deepEqual([recut[0].id, recut[0].text], [steps[0].id, steps[0].text])
+})
+
+test("a judged combine keeps its rule step's container: a reading has no container field (Warrior Epic, e772890f6)", () => {
+  const rule: QuestStep[] = [{ id: 'c1', order: 0, kind: 'craft', text: 'Combine A in the Box', container: 'Box', needs: [{ item: 'A' }] }]
+  const read = toOverrideSteps([{ kind: 'craft', text: 'Combine A in the Box', needs: [{ item: 'A' }, { item: 'Box' }] }], rule, new Map([[0, 0]]))
+  assert.equal(read[0].container, 'Box')
+  assert.equal(toOverrideSteps([{ kind: 'craft', text: 'Combine A', needs: [{ item: 'A' }] }], [], new Map())[0].container, undefined)
 })
 
 test('an override kill step that names no mob is applied as a loot (or a plain step), the pack rule', () => {

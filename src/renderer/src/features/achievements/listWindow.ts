@@ -14,6 +14,7 @@
 
 import { useMemo, type RefObject } from 'react'
 import type { ListRow } from '@shared/achievements/listRows'
+import { rowOffsets, rowRange } from '../../lib/rowOffsets'
 import { useWindowedRows } from '../../lib/useWindowedRows'
 
 /** Pixels rendered above and below the viewport, so a scroll finds its rows already mounted. */
@@ -32,30 +33,6 @@ export interface ListWindow {
   bottomPad: number
   /** The whole list's height (px). */
   total: number
-}
-
-/** Each row's top edge, and one more: the end of the list. */
-export function rowOffsets(heights: readonly number[]): number[] {
-  const offsets = new Array<number>(heights.length + 1)
-  let at = 0
-  for (let i = 0; i < heights.length; i++) {
-    offsets[i] = at
-    at += Math.max(0, heights[i])
-  }
-  offsets[heights.length] = at
-  return offsets
-}
-
-/** The last row whose top edge is at or above `px`: the row `px` falls in. 0 before the list. */
-function rowAt(offsets: readonly number[], px: number): number {
-  let lo = 0
-  let hi = Math.max(0, offsets.length - 2)
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1
-    if (offsets[mid] <= px) lo = mid
-    else hi = mid - 1
-  }
-  return lo
 }
 
 function headingAbove(rows: readonly ListRow[], start: number): number {
@@ -77,8 +54,7 @@ export function windowRange(
   const n = rows.length
   const total = offsets[n] ?? 0
   if (n === 0) return { start: 0, end: 0, pinned: -1, topPad: 0, bottomPad: 0, total }
-  const start = rowAt(offsets, from)
-  const end = Math.max(start, Math.min(n, rowAt(offsets, Math.max(from, to - 1)) + 1))
+  const { start, end } = rowRange(offsets, from, to)
   const pinned = headingAbove(rows, start)
   const pinnedHeight = pinned >= 0 ? offsets[pinned + 1] - offsets[pinned] : 0
   return {

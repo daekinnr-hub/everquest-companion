@@ -17,6 +17,7 @@ import { FightPicker } from './FightPicker'
 // card grew tabs of its own (JOS-361) and had to wear the same control — see segmented.ts.
 import { segmented } from './segmented'
 import { ScopeStatus } from './ScopeStatus'
+import { DpsModeSwitch } from './DpsModeSwitch'
 import type { CombatScope, MeterMode, ScopeOptions } from './dashboardData'
 import type { MeterScope, RosterSnap } from '@shared/roster'
 import { fmtDur } from './combatShared'
@@ -431,7 +432,8 @@ export interface CombatHeaderProps {
  *
  * LINE 2 — LENS ("how am I looking at it"), left to right in decreasing consequence: the view
  * switch (the tab's navigation, the only control wearing the accent), the direction filter (dash
- * only), then right-aligned the purely passive readout — modifier slots and the in-combat dot,
+ * only), whose damage (You | Group | Everyone) and how its DPS is timed (Fight | Active | Both,
+ * damage only), then right-aligned the purely passive readout — modifier slots and the in-combat dot,
  * which are STATE, not controls. (The engine-combine pets chip that lived here was retired when
  * the pet-nesting preference replaced it — eq.combat.petRow, Preferences > Combat.)
  *
@@ -460,14 +462,14 @@ export function CombatHeader(p: CombatHeaderProps): React.JSX.Element {
         now={p.now}
       />
 
-      {/* ── LINE 2: LENS + REFINEMENTS ── controls left, passive state right. From md up it NEVER
+      {/* ── LINE 2: LENS + REFINEMENTS ── controls left, passive state right. At the minimum window width it NEVER
           wraps: wrapping turns content growth into HEIGHT, and this bar's whole contract is that it
           stays two ranks (the headless harness measures it). Overflow is absorbed by the passive
           readout instead, which shrinks and ellipsizes with its hover text intact.
-          BELOW md it wraps. Only a zoomed window is that narrow (125% text size on the 900px
+          Below the compact breakpoint it wraps. Only a zoomed window is that narrow (125% text size on the 900px
           minimum window lays out at 720px), and the scope buttons cannot shrink, so one row cut
           them and the roster button off at the header's edge. A taller bar beats a lost control. */}
-      <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: { xs: 'wrap', md: 'nowrap' }, mt: 0.5, minWidth: 0 }}>
+      <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', [COMBAT_WIDE]: { flexWrap: 'nowrap' }, mt: 0.5, minWidth: 0 }}>
         <ViewSwitch view={p.view} setView={p.setView} noTimeline={p.noTimeline} />
 
         {p.view === 'dash' && <DirectionFilter mode={p.mode} setMode={p.setMode} />}
@@ -477,9 +479,14 @@ export function CombatHeader(p: CombatHeaderProps): React.JSX.Element {
             that. Three buttons, the chosen one lit, for this tab alone (Preferences > Combat
             still sets every meter); the roster popover beside it is its own control, because a
             mis-inferred group is corrected where its rows are missing. The readout stays
-            compact because from md up this line never wraps — its two-rank height is a contract
+            compact because at normal zoom this line never wraps — its two-rank height is a contract
             the headless harness measures. */}
         {p.view === 'dash' && p.mode !== 'in' && <ScopeStatus scope={p.meterScope} roster={p.roster} />}
+
+        {/* WHAT A ROW'S DPS DIVIDES BY, Fight | Active | Both (owner, 2026-12-13): the one setting
+            every damage meter reads, switchable here as on the damage overlay. Damage only: the
+            healing meters do not follow it. */}
+        {p.view === 'dash' && p.mode !== 'heal' && <DpsModeSwitch />}
 
         <Box sx={{ flexGrow: 1, minWidth: 8 }} />
 
@@ -488,3 +495,6 @@ export function CombatHeader(p: CombatHeaderProps): React.JSX.Element {
     </Paper>
   )
 }
+
+// Allow for the Windows frame inside the 900px minimum outer width.
+export const COMBAT_WIDE = '@media (min-width: 880px)'

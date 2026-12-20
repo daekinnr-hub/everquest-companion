@@ -39,11 +39,12 @@ import {
 } from '../src/shared/tradeskillHome'
 import { CAP_NOTE, SPECIALIZATION_CAP, barLabel, barOfText, barTip, capTip, levelBar, skillTop } from '../src/shared/tradeskillLevelBar'
 import { haveLookup } from '../src/shared/tradeskillMaterials'
+import { EMPTY_WISHLIST, addWish, hasWish, removeWish, type WishEntry } from '../src/shared/planner/wishlist'
 import { bareRecipeText, madeBy, needQty } from '../src/shared/tradeskillPicked'
 import type { PlanDeps } from '../src/shared/tradeskillPlan'
 import { planHave } from '../src/shared/tradeskillPlanGather'
 import { TRADESKILLS, tradeskillOf, type Tradeskill } from '../src/shared/tradeskills'
-import { wishedCrafts, wishedHeldText, wishedMaterialsText, wishedSkillText } from '../src/shared/tradeskillWished'
+import { WISHED_EMPTY, wishedCrafts, wishedHeldText, wishedMaterialsText, wishedSkillText } from '../src/shared/tradeskillWished'
 import { MIN, SEP_12, fixtureSnap, item, span } from './tradeskillFixtures.mts'
 import { OWNER_LEVEL, ownerGuides, ownerHeld, ownerIndex, ownerSnap } from './tradeskillRouteFixtures.mts'
 
@@ -405,4 +406,26 @@ test('COMMITTED DATA: Aviak Egg Oil opens to its Brewing recipe; Medium Quality 
   assert.equal(parts.length, 4)
   assert.match(parts[0], /^wiki data of \d{4}-\d{2}-\d{2}$/)
   assert.doesNotMatch(parts.join(' '), /https?:/i)
+})
+
+// ---- the wish star (owner, 2026-12-06: "maybe show favorites somewhere?" / "or wishlists or something") ----
+
+test('a star is a wish: starring an item puts it on Working towards at once, a second star takes it off', () => {
+  // The star writes the one wish list through the same fold as the Add to wish list button.
+  // the entry wishFromGear writes (the star's own door, RecipeWish.tsx)
+  const entry = (key: string): WishEntry => ({ itemKey: key, name: key, kind: 'gear', addedAt: 1, source: 'user' })
+  let list = addWish(EMPTY_WISHLIST, entry('golden ruby ring'))
+  assert.equal(hasWish(list, 'golden ruby ring'), true)
+  assert.deepEqual(ownerWished(list.entries.map((e) => e.itemKey)).map((r) => r.recipe.item), ['Golden Ruby Ring'])
+  // A second star on the same item does not list it twice.
+  list = addWish(list, entry('golden ruby ring'))
+  assert.equal(ownerWished(list.entries.map((e) => e.itemKey)).length, 1)
+  list = removeWish(list, 'golden ruby ring')
+  assert.equal(hasWish(list, 'golden ruby ring'), false)
+  assert.equal(ownerWished(list.entries.map((e) => e.itemKey)).length, 0)
+})
+
+test('the empty Working towards line says how to fill it, in plain words', () => {
+  assert.equal(WISHED_EMPTY, 'Star a recipe to add it to your wish list.')
+  assert.doesNotMatch(WISHED_EMPTY, EM_DASH)
 })

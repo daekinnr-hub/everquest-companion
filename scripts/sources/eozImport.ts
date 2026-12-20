@@ -23,6 +23,13 @@
 //   replaces the record and the pack's values for that page go with it. The import is idempotent:
 //   it first takes every pack field off, then puts back what the rules allow, so it can run before
 //   the delta (wiki-delta.sh) and again after it.
+// - STILL STATED (2026-12-14). A page our cache holds at a newer revision than the pack's keeps the
+//   pack fields that newer text still states (`stillStated`), read from the cached wikitext: the
+//   page's own `|class` (equal to the pack's class on all 642 pages held at the pack's revision,
+//   measured 2026-12-14), the category zones its categories still name (683 of 683), a raid zone
+//   whose Raid Encounters category it still carries. Before, a delta that re-read an NPC page for
+//   another edit dropped these until the next pack: the second delta of 2026-12-14 dropped 16
+//   classes, 4 raid zones and 2 category zones from re-read pages that still stated every one.
 
 import type { LootSet, LootSetFile, MobEntry } from '../../src/shared/types'
 import { wikiTitle } from './eozCompare'
@@ -43,6 +50,19 @@ export interface HeldRev {
 }
 
 export type RevLookup = (title: string) => HeldRev | undefined
+
+/** The wikitext our caches hold of a page, at the revision its index records (a delta writes both together). */
+export type TextLookup = (title: string) => string | undefined
+
+/** A template field's value on its own `| key = value` line, as the page writes it, or undefined. */
+export function templateField(text: string, key: string): string | undefined {
+  return new RegExp(`^[ \\t]*\\|[ \\t]*${key}[ \\t]*=(.*)$`, 'im').exec(text)?.[1]
+}
+
+/** The page's categories as written: `[[Category: Raid Encounters]]` is `Raid Encounters`. */
+export function pageCategories(text: string): string[] {
+  return [...text.matchAll(/\[\[\s*Category\s*:\s*([^\]|]+?)\s*(?:\|[^\]]*)?\]\]/gi)].map((m) => m[1].replace(/_/g, ' ').trim())
+}
 
 /** Why a pack value for a page was or was not taken. */
 export type Gate = 'taken' | 'older' | 'unindexed'
@@ -137,26 +157,73 @@ export interface MobImport {
   skipped: PageSkip[]
   /** raid-instance rows dropped because the zone page that lists them is newer in our cache */
   raidRowsSkipped: number
+  /** pages newer in our cache than in the pack that kept pack fields their newer text still states */
+  restated: string[]
 }
+
+/** The pack's reason for a raid row its NPC's own page sources. */
+const RAID_CATEGORY_REASON = 'Raid Encounters category'
 
 /**
  * The zones a raid-instance row names, when its sources pass the revision rule. A source on the
- * NPC's own page (the Raid Encounters category) is the page's own gate; a zone page's "Raid
+ * NPC's own page (the Raid Encounters category) is the page's own gate, or, for a page our cache
+ * holds at a newer revision, `ownStated` (the newer text still states it); a zone page's "Raid
  * Instance" section is checked against that zone page's revision.
  */
-function raidZonesOf(rows: PackNpcRow[], held: RevLookup, packFirst: boolean): { zones: string[]; skipped: number } {
+function raidZonesOf(
+  rows: PackNpcRow[],
+  held: RevLookup,
+  packFirst: boolean,
+  ownStated?: (r: PackNpcRow, own: PackInstanceSource[]) => boolean
+): { zones: string[]; skipped: number } {
   const zones: string[] = []
   let skipped = 0
   for (const r of rows) {
     if (r.raidInstance !== true || !r.zone) continue
-    const sources = (r.instanceSources ?? []).filter((s) => wikiTitle(s.wikiTitle) !== wikiTitle(r.wikiTitle))
+    const all = r.instanceSources ?? []
+    const own = all.filter((s) => wikiTitle(s.wikiTitle) === wikiTitle(r.wikiTitle))
+    const sources = all.filter((s) => wikiTitle(s.wikiTitle) !== wikiTitle(r.wikiTitle))
     if (sources.some((s) => gate(s.wikiTitle, s.revisionId, held, packFirst) !== 'taken')) {
       skipped++
       continue
     }
+    if (ownStated !== undefined && !ownStated(r, own)) continue
     if (!zones.includes(r.zone)) zones.push(r.zone)
   }
   return { zones, skipped }
+}
+
+/**
+ * The pack fields a page our cache holds at a newer revision still states, read from that newer
+ * text (the header, STILL STATED): its own `|class`, read as the pack reads it; each category zone
+ * its categories still name; a raid row sourced on the page itself only while the page is still in
+ * the Raid Encounters category and the row's zone is still the record's, a row sourced on a zone
+ * page as before. A row with no source at all is not taken: nothing says it still holds.
+ */
+function stillStated(
+  m: MobEntry,
+  rows: PackNpcRow[],
+  text: string,
+  opts: { held: RevLookup; packFirst: boolean; sameZone: (a: string, b: string) => boolean }
+): { add: Partial<Record<PackMobField, unknown>>; raidSkipped: number } {
+  const cats = pageCategories(text)
+  const named = (z: string, among: readonly string[]): boolean =>
+    zoneParts(z).some((part) => among.some((o) => opts.sameZone(o, part) || nearSpelling(o, part)))
+  const inRaids = cats.some((c) => c.toLowerCase() === 'raid encounters')
+  const ourZones = (m.zones ?? []).flatMap(zoneParts)
+  const add: Partial<Record<PackMobField, unknown>> = {}
+  const cls = packClass(templateField(text, 'class'))
+  if (cls !== undefined) add.class = cls
+  const raid = raidZonesOf(rows, opts.held, opts.packFirst, (r, own) =>
+    own.length === 0
+      ? (r.instanceSources ?? []).length > 0
+      : inRaids && own.every((s) => s.reason === RAID_CATEGORY_REASON) && named(r.zone ?? '', ourZones)
+  )
+  if (raid.zones.length > 0) add.raidZones = raid.zones
+  const row = rows[0]
+  const cz = categoryZonesOf(m, { ...row, categoryZones: (row.categoryZones ?? []).filter((z) => named(z, cats)) }, opts.sameZone)
+  if (cz) add.categoryZones = cz
+  return { add, raidSkipped: raid.skipped }
 }
 
 /** The pack's category zones, only when they name a zone our `|zone` list does not (the rest is a copy of ours). */
@@ -185,13 +252,14 @@ export function nearSpelling(a: string, b: string): boolean {
 /**
  * The pack's NPC fields onto our mob records, under the revision rule. `sameZone` is the app's zone
  * fold (two spellings of one place). Records keep their order; a record the pack has no row for, or
- * whose row is not taken, ends with no pack field at all.
+ * whose row is not taken, ends with no pack field at all, except a page our cache holds at a newer
+ * revision, which keeps what `heldText` shows that newer revision still states (`stillStated`).
  */
 export function importMobs(
   mobs: readonly MobEntry[],
   pack: ImportPack,
   held: RevLookup,
-  opts: { packFirst: boolean; sameZone: (a: string, b: string) => boolean }
+  opts: { packFirst: boolean; sameZone: (a: string, b: string) => boolean; heldText?: TextLookup }
 ): MobImport {
   const rowsByTitle = new Map<string, PackNpcRow[]>()
   for (const r of pack.npcs) {
@@ -199,6 +267,7 @@ export function importMobs(
     rowsByTitle.set(t, [...(rowsByTitle.get(t) ?? []), r])
   }
   const skipped: PageSkip[] = []
+  const restated: string[] = []
   let raidRowsSkipped = 0
   const out = mobs.map((m0) => {
     const m = withoutPackFields(m0)
@@ -209,7 +278,13 @@ export function importMobs(
     const g = gate(title, row.revisionId, held, opts.packFirst)
     if (g !== 'taken') {
       skipped.push(skipOf(title, g, row.revisionId, held))
-      return m
+      const text = g === 'older' ? opts.heldText?.(title) : undefined
+      if (text === undefined) return m
+      const still = stillStated(m, rows, text, { ...opts, held })
+      raidRowsSkipped += still.raidSkipped
+      if (Object.keys(still.add).length === 0) return m
+      restated.push(m.page)
+      return { ...m, ...still.add } as MobEntry
     }
     const add: Partial<Record<PackMobField, unknown>> = {}
     const cls = packClass(row.class)
@@ -221,7 +296,7 @@ export function importMobs(
     if (cz) add.categoryZones = cz
     return Object.keys(add).length > 0 ? ({ ...m, ...add } as MobEntry) : m
   })
-  return { mobs: out, skipped, raidRowsSkipped }
+  return { mobs: out, skipped, raidRowsSkipped, restated }
 }
 
 // ---- loot sets ---------------------------------------------------------------------------------

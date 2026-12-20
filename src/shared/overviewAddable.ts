@@ -41,7 +41,7 @@ export interface OverviewAddableDef<S> {
 
 export const OVERVIEW_ADDABLE: { readonly [T in OverviewAddableType]: OverviewAddableDef<OverviewSettingsByType[T]> } = {
   bazaar: {
-    label: 'Bazaar search',
+    label: 'Auction House search',
     hint: 'Prices for one item or search, with its own filters.',
     defaultWidth: 2,
     minWidth: 1,

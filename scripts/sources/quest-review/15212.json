@@ -1,16 +1,11 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "The 'Strategy if KoS' section says the final turn-in needs Indifferent; the 'KoS Strategy 2' section says that is wrong and the quest can be finished at Dubious. The page contradicts itself on the standing needed. The 'Third Step' text says Dubious works for neither guildmaster and Indifferent is enough for both, which the KoS Strategy 2 text also disputes. The KoS sections describe sneaking, Harmony, Hide and Ring of Shadows methods; they are not separate steps, so only the normal walkthrough steps are written. The page does not name the vendor or the bar for the Dwarven Ale; it says to run up to the bar. The page links Note for Rebby but has no Rebby step; Janam Rekish is the NPC for the Janam hand-in.",
+  "note": "The ale for Beur, the note to Janam Rekish and the note back to Harkin are on the page. The final turn-in standing is left out: 'Strategy if KoS' says Indifferent is needed, the final Note says that is wrong and Dubious works.",
   "override": {
-    "factionGates": [
-      {
-        "standing": "Indifferent",
-        "text": "No matter what you do, you will need to con Indifferent for the final turn-in."
-      }
-    ],
     "handIns": [
       {
         "item": "Dwarven Ale"
@@ -24,25 +19,6 @@
     ],
     "steps": [
       {
-        "id": "03065f94",
-        "kind": "talk",
-        "npc": "Harkin Duskfoot",
-        "order": 0,
-        "part": "Ale",
-        "text": "Hail Harkin Duskfoot in the Freeport Tunnels",
-        "warn": "the rogue guildmasters in East Freeport will hit up to 350, no doubt backstab and maybe assassinate",
-        "zone": "Freeport"
-      },
-      {
-        "id": "6428f06d",
-        "kind": "talk",
-        "npc": "Beur Tenlah",
-        "order": 1,
-        "part": "Ale",
-        "text": "Hail Beur Tenlah and ask for a dwarven ale",
-        "zone": "Freeport"
-      },
-      {
         "id": "a9ecd0c2",
         "kind": "buy",
         "needs": [
@@ -50,9 +26,8 @@
             "item": "Dwarven Ale"
           }
         ],
-        "order": 2,
-        "text": "Buy Dwarven Ale",
-        "zone": "Freeport"
+        "order": 0,
+        "text": "Buy Dwarven Ale"
       },
       {
         "gives": [
@@ -60,25 +35,24 @@
             "item": "Dwarven Ale"
           }
         ],
-        "id": "998cac7b",
+        "id": "951d74a8",
         "kind": "give",
         "npc": "Beur Tenlah",
-        "order": 3,
-        "part": "Ale",
+        "order": 1,
         "text": "Give the Dwarven Ale to Beur Tenlah",
-        "zone": "Freeport"
+        "zone": "East Freeport"
       },
       {
-        "id": "9d178f86",
+        "id": "f906e6f3",
         "kind": "talk",
         "npc": "Harkin Duskfoot",
-        "order": 4,
-        "part": "Message to Janam",
+        "order": 2,
         "receives": [
           "Note to Janam"
         ],
-        "text": "Ask Harkin Duskfoot for the message",
-        "zone": "Freeport"
+        "say": "What message?",
+        "text": "Say \"What message?\" to Harkin Duskfoot",
+        "zone": "East Freeport"
       },
       {
         "gives": [
@@ -86,11 +60,10 @@
             "item": "Note to Janam"
           }
         ],
-        "id": "26eeee3d",
+        "id": "113d3ac5",
         "kind": "give",
         "npc": "Janam Rekish",
-        "order": 5,
-        "part": "Message to Janam",
+        "order": 3,
         "receives": [
           "Note to Harkin"
         ],
@@ -133,9 +106,9 @@
         "id": "e4e71300",
         "kind": "give",
         "npc": "Harkin Duskfoot",
-        "order": 6,
+        "order": 4,
         "text": "Give Note to Harkin to Harkin Duskfoot",
-        "zone": "Freeport"
+        "zone": "East Freeport"
       }
     ]
   },
@@ -281,11 +254,9 @@
     "wikiFix": "Make the standing for the final turn-in one line with the standing named, remove or fix the contradicting KoS Strategy 2 note, and give the KoS sections their own heading under the Walkthrough."
   },
   "reason": "contradiction",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "375d9e9b31fd",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "b47d310dec96",
   "signals": [
-    "uncoveredHandIn",
-    "unaccountedItems",
     "stepsPartial",
     "factionWordNoGate",
     "getNeverHandedIn"
@@ -296,5 +267,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Make the standing for the final turn-in one line with the standing named, remove or fix the contradicting KoS Strategy 2 note, and give the KoS sections their own heading under the Walkthrough."
+  "wikiFix": "State one standing for the final turn-in: remove either 'you will need to con Indifferent for the final turn-in' / 'Indifferent is enough for both', or the closing Note that says they are wrong. Add a Checklist: Buy [[Dwarven Ale]]; Give it to [[Beur Tenlah]]; Say \"What message?\" to [[Harkin Duskfoot]] (to receive [[Note to Janam]]); Give it to [[Janam Rekish]] (to receive [[Note to Harkin]]); Give [[Note to Harkin]] to [[Harkin Duskfoot]]."
 }

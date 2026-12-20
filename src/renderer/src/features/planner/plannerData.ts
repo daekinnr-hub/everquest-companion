@@ -30,6 +30,9 @@ import {
   type EraVerdict
 } from '../../../../shared/planner/era'
 import { metVersion, wasMet } from '../../../../shared/metInLog'
+import { eraViewOf, hiddenHere, type EraAsk, type EraView } from '../../../../shared/eraView'
+import { itemExpansions } from '../../../../shared/itemEra'
+import type { ExpansionId } from '../../../../shared/expansions'
 import { useBoolPref } from '../combat/useCombatPrefs'
 import { benefitsClasses, unusableReasons, type UnusableReason } from '../../../../shared/planner/usability'
 import { classesMismatch } from './plannerClasses'
@@ -65,8 +68,8 @@ export interface DonorFilters {
  * keeps four parameters (the measured `max-params` ceiling).
  */
 export interface DonorView {
-  /** hide donors whose only known sources are outside `currentEra()`. Default ON. */
-  eraOnly: boolean
+  /** the tab's Era choice (`eraHides`): `true` hides donors whose only known sources are outside `currentEra()`. Default ON. */
+  eraOnly: EraAsk
   /** show donors with NO equipment slot — the R2 escape hatch. Default OFF. */
   nonEquip: boolean
   /** the owned tri-state (fork ask, kaltinril 2026-09-09): absent = `'all'`, the pre-feature list */
@@ -113,7 +116,7 @@ export const DEFAULT_FILTERS: DonorFilters = {
 // ---- the fetch ----------------------------------------------------------------------
 
 function toRow(d: PlannerDonor): DonorRow {
-  return { ...d, searchKey: `${d.name} ${d.effect} ${d.detail ?? ''}`.toLowerCase() }
+  return { ...d, searchKey: `${d.name} ${d.effect} ${d.detail ?? ''} ${d.spellDoes ?? ''}`.toLowerCase() }
 }
 
 let CACHE: DonorRow[] | null = null
@@ -225,6 +228,8 @@ export type EraSubject = Pick<PlannerDonor, 'key'> &
     /** LAYER 3, built into the GEAR index at corpus-build time (`main/planner/eraDerive.ts`). Donor
      *  and wishlist subjects simply do not carry it, and absent is exactly "no derivation". */
     eraDerived?: EraDerivation
+    /** layer 3's release, for a row nothing else dates (`main/planner/eraEvidence.ts`) */
+    eraOpens?: Era
     /**
      * MORE LAYER-1 ZONES, already extracted (JOS-377). Same witness, second spelling: a mob drop
      * arrives from main carrying the zones its ITEM PAGE named (`MobDrop.eraZones`) rather than the
@@ -239,7 +244,7 @@ export type EraSubject = Pick<PlannerDonor, 'key'> &
 // never re-states which expansion came first, nor how one is spelled.
 
 /** The era the app is currently scoped to, spelled for a tooltip: the ONE shared label (`shared/
- *  eraScope.ts currentEraLabel`, e.g. "Classic + Nektropos Castle"), so every Current era control and
+ *  eraScope.ts currentEraLabel`, e.g. "Classic, Nektropos Castle and Rulers of Kunark"), so every Current era control and
  *  Preferences > Expansions say the same thing. Read at render: it follows the dates and the boxes. */
 export function currentEraLabel(): string {
   return sharedCurrentEraLabel()
@@ -297,7 +302,7 @@ function eraCacheKey(subject: EraSubject): string {
     // count would let a zone-less subject read a zone-backed answer straight off the cache.
     (subject.zones ?? []).join(','),
     // The verdict too: a refetched row (a new era scope) can turn the same edge from out to in.
-    derived === undefined ? '' : `${derived.basis}:${derived.verdict}:${derived.target}`
+    derived === undefined ? '' : `${derived.basis}:${derived.verdict}:${derived.target}:${derived.overTag === true ? 'over' : ''}`
   ].join('\u0000')
 }
 
@@ -351,8 +356,13 @@ export function donorEra(subject: EraSubject): DonorEra {
   //     the witness and `Plane of Hate` is not.
   // The era stays `null` either way: the edge names an expansion often enough, but what we know is
   // whether the way you GET this thing is open, not which expansion the thing itself belongs to.
+  //   * an `overTag` edge (2026-12-12) outranks the page's own banner but never a drop zone: an item
+  //     only quests that start in a later expansion hand out (Essence Lens, Western Wastes) stays out
+  //     when a mis-tag says an earlier era. Unless the log entered its start zone (`detail`): main builds the
+  //     edge with no log behind it, so `questStartsLater`'s "a zone the log entered stays in" is kept here.
   const derived = subject.eraDerived
-  const speaks = derived !== undefined && (derived.definitive === true || stated.verdict === 'unknown')
+  const overTag = derived?.overTag === true && stated.by === 'tag' && !(derived.detail !== undefined && wasMet('zones', derived.detail))
+  const speaks = derived !== undefined && (derived.definitive === true || stated.verdict === 'unknown' || overTag)
   const value: DonorEra = speaks ? { verdict: derived.verdict, era: null, by: 'derived' } : stated
   ERA_CACHE.set(id, value)
   return value
@@ -453,9 +463,44 @@ export function eraChip(subject: EraSubject): EraChipInfo | null {
  * the player can see on the wiki. The Recommended tab keeps its own stricter gate
  * (`shared/planner/progressionPlan.ts eraLegal`): it tells the player what to go and farm.
  */
-export function eraHides(subject: EraSubject, eraOnly: boolean): boolean {
-  if (!eraOnly) return false
-  return donorEra(subject).verdict === 'out-of-era'
+export function eraHides(subject: EraSubject, ask: EraAsk): boolean {
+  const view = eraViewOf(ask)
+  return (!view.later && donorEra(subject).verdict === 'out-of-era') || leftOutHere(subject, view)
+}
+
+// ---- which releases an item belongs to (a tab's Era menu) -----------------------------------------
+
+interface Releases {
+  tag: string | undefined
+  wiki: EraSubject['wikiSources']
+  zones: EraSubject['zones']
+  opens: Era | undefined
+  ids: readonly ExpansionId[]
+}
+/** One answer per item key and evidence. Nothing in it moves with the log or the era scope but
+ *  `eraOpens`, so a row scaled by the upgrade slider finds its base row's answer. */
+const RELEASES = new Map<string, Releases>()
+
+/** The releases this item belongs to (`shared/itemEra.ts itemExpansions`, the Loot tab's rule); empty is unknown. */
+export function subjectExpansions(subject: EraSubject): readonly ExpansionId[] {
+  const { eraTag: tag, wikiSources: wiki, zones, eraOpens: opens } = subject
+  const hit = RELEASES.get(subject.key)
+  if (hit !== undefined && hit.tag === tag && hit.wiki === wiki && hit.zones === zones && hit.opens === opens) return hit.ids
+  const page = [...(wiki ?? []).map((s) => ({ zones: s.zone === undefined ? [] : [s.zone] })), { zones: zones ?? [] }]
+  const ids = itemExpansions(tag, [...sourcesFor(subject.key), ...page], opens)
+  RELEASES.set(subject.key, { tag, wiki, zones, opens, ids })
+  return ids
+}
+
+/**
+ * Does the tab leave this item out: every release it comes from is unticked in the tab's Era menu
+ * (`shared/eraView.ts`)? The log is not asked: an item looted, held or worn from a release the tab leaves
+ * out is out of its results too (owner, 2026-12-14, Kunark unticked: "why is this showing kunark items when
+ * i don't have it selected?"; then "all era tabs need to correct control era results"). Only the separate
+ * Current era check (`donorEra`, is it in the game today) still lets a looted or held item through.
+ */
+export function leftOutHere(subject: EraSubject, view: EraView): boolean {
+  return view.off.size > 0 && hiddenHere(subjectExpansions(subject), view)
 }
 
 /**
@@ -465,9 +510,9 @@ export function eraHides(subject: EraSubject, eraOnly: boolean): boolean {
  * slot sheet (owner, 2026-11-25: Dwarven Plate Boots (Enchanted Imbued), a cultural armor piece no
  * page dates, filled Feet under Current era). The lists keep `eraHides`: they show what they cannot date.
  */
-export function eraUnconfirmed(subject: EraSubject, eraOnly: boolean): boolean {
-  if (!eraOnly) return false
-  return donorEra(subject).verdict !== 'in-era'
+export function eraUnconfirmed(subject: EraSubject, ask: EraAsk): boolean {
+  const view = eraViewOf(ask)
+  return (!view.later && donorEra(subject).verdict !== 'in-era') || leftOutHere(subject, view)
 }
 
 const ERA_KEY = 'eq.planner.era'
@@ -593,8 +638,17 @@ export function filterDonors(
   planClasses: readonly ClassAbbr[],
   view: DonorView = DEFAULT_VIEW
 ): DonorRow[] {
+  return rows.filter(donorFilter(filters, planClasses, view))
+}
+
+/** `filterDonors`' rule for one row, built once per filter state (the hidden counts ask it row by row). */
+export function donorFilter(
+  filters: DonorFilters,
+  planClasses: readonly ClassAbbr[],
+  view: DonorView = DEFAULT_VIEW
+): (d: DonorRow) => boolean {
   const needle = filters.text.trim().toLowerCase()
-  return rows.filter((d) => {
+  return (d) => {
     if (!view.nonEquip && isNonEquippable(d)) return false
     if (d.socket !== filters.socket) return false
     if (filters.slot !== null && !d.slots.includes(filters.slot)) return false
@@ -602,7 +656,7 @@ export function filterDonors(
     if (eraHides(d, view.eraOnly)) return false
     if (personalHides(view, d, planClasses)) return false
     return needle === '' || d.searchKey.includes(needle)
-  })
+  }
 }
 
 /**
@@ -645,7 +699,7 @@ export function hiddenByView(
   const candidates = filterDonors(rows, filters, planClasses, open)
   const unusable = (d: DonorRow): boolean => donorUnusable(d, planClasses, view).length > 0
   return {
-    era: view.eraOnly ? candidates.filter((d) => eraHides(d, true)).length : 0,
+    era: candidates.filter((d) => eraHides(d, view.eraOnly)).length,
     nonEquip: view.nonEquip ? 0 : candidates.filter((d) => isNonEquippable(d)).length,
     unusable: view.hideUnusable === true ? candidates.filter(unusable).length : 0
   }

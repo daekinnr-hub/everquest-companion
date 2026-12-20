@@ -60,6 +60,7 @@ import { type JSX, type ReactNode, useEffect, useState, type ReactElement } from
 import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import type { ItemKnowledge, ItemQuestUse, ItemRecipeUse } from '@shared/types'
 import { tradeskillOf } from '@shared/tradeskills'
+import { itemFlavor } from '@shared/itemFlavor'
 import { questWikiUrl } from '@shared/wiki'
 import { CellLink } from './CellLink'
 import { EQ_ITEM_COLORS } from './ItemWindow'
@@ -71,8 +72,12 @@ import { CLICK_THROUGH_POPPER, useCloseOnPointerDown } from './clickThroughHover
 import { useTradeskillLink } from './tradeskillLink'
 import { useQuestPageLink } from './questPageLink'
 import { opensInQuestsTab } from '@shared/questCatalogUses'
+import { keyPiecesOf } from '@shared/zoneKeys'
+import { KeyPieceLines } from './KeyPieceLine'
+import { LootedByYou } from './lootedByYou'
+import { ItemCardSources } from './ItemCardDropSources'
 
-/** How many quest uses / recipes the card lists before collapsing to "+N more". */
+/** How many quest uses / recipes / drop sources the card lists before collapsing to "+N more". */
 const MAX_LISTED = 4
 
 /** Deepest card that still offers hoverable outcomes. 0 = only the top card does. */
@@ -95,8 +100,8 @@ const MAX_HOVER_DEPTH = 0
 const ITEM_KNOWLEDGE = new Map<string, ItemKnowledge>()
 const ITEM_PENDING = new Map<string, Promise<ItemKnowledge | null>>()
 
-/** Resolve an item's knowledge, at most once per name. Never rejects — a failure resolves null. */
-function lookupItemCached(name: string): Promise<ItemKnowledge | null> {
+/** Resolve an item's knowledge, at most once per name (also the Raid Targets loot table's slot and classes). Never rejects — a failure resolves null. */
+export function lookupItemCached(name: string): Promise<ItemKnowledge | null> {
   const key = name.toLowerCase()
   const hit = ITEM_KNOWLEDGE.get(key)
   if (hit) return Promise.resolve(hit)
@@ -115,6 +120,14 @@ function lookupItemCached(name: string): Promise<ItemKnowledge | null> {
     })
   ITEM_PENDING.set(key, p)
   return p
+}
+
+/** The record already in hand for a name, if any: the Loot item page opens on it and asks again behind it. */
+export const heldItemKnowledge = (name: string): ItemKnowledge | null => ITEM_KNOWLEDGE.get(name.toLowerCase()) ?? null
+
+/** Keep a fresh answer for the next hover or page of that name. */
+export function rememberItemKnowledge(name: string, k: ItemKnowledge): void {
+  ITEM_KNOWLEDGE.set(name.toLowerCase(), k)
 }
 
 /** Drop every cached item record. For tests, and for anything that knows the dataset changed. */
@@ -280,6 +293,16 @@ function QuestUseName({ use }: { use: ItemQuestUse }): JSX.Element {
   )
 }
 
+/** The zone key the item is a piece of (the wiki's key quests), first: the answer to "why keep this". */
+function KeyPieceBlock({ name, depth, more }: { name: string; depth: number; more: boolean }): JSX.Element | null {
+  if (keyPiecesOf(name).length === 0) return null
+  return (
+    <Box sx={{ mb: more ? 0.6 : 0 }}>
+      <KeyPieceLines item={name} fontSize={11} color={EQ_ITEM_COLORS.text} keyName={(k) => <OutcomeName name={k} depth={depth} />} />
+    </Box>
+  )
+}
+
 /**
  * "What it's for" — the block BELOW the hairline. Quest uses first (they're the reason an item
  * is notable at all), then the recipes that consume it, which is the honest answer for the big
@@ -290,13 +313,14 @@ function QuestUseName({ use }: { use: ItemQuestUse }): JSX.Element {
 function WhatItsFor({ data, depth }: { data: ItemKnowledge; depth: number }): JSX.Element | null {
   const uses = data.questUses
   const recipes = data.recipes ?? []
-  if (uses.length === 0 && recipes.length === 0) return null
+  if (uses.length + recipes.length === 0 && keyPiecesOf(data.name).length === 0) return null
 
   const shownUses = uses.slice(0, MAX_LISTED)
   const shownRecipes = recipes.slice(0, MAX_LISTED)
 
   return (
     <Box sx={{ mt: 0.75, pt: 0.6, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+      <KeyPieceBlock name={data.name} depth={depth} more={shownUses.length + shownRecipes.length > 0} />
       {shownUses.length > 0 && (
         <Box sx={{ mb: shownRecipes.length > 0 ? 0.6 : 0 }}>
           <Muted>Used in {uses.length === 1 ? 'quest' : 'quests'}:</Muted>
@@ -350,7 +374,8 @@ function KnownItemCard({
   knowledge,
   outcomeDepth,
   stats,
-  extra
+  extra,
+  dropsStated
 }: {
   name: string
   knowledge?: ItemKnowledge
@@ -365,6 +390,8 @@ function KnownItemCard({
   stats?: string
   /** a caller's own knowledge block, drawn under the item window (see the props doc) */
   extra?: ReactNode
+  /** `extra` already names the droppers, so the card does not list them a second time */
+  dropsStated: boolean
 }): JSX.Element {
   const { data, loading } = useKnowledgeOnOpen(name, knowledge)
   return (
@@ -378,11 +405,12 @@ function KnownItemCard({
         // a Sky quest's scraped stat text is one wiki table's copy of what the item DB states.
         rawStats={data?.statsBlock ?? stats}
         iconId={data?.iconId}
-        flavor={data?.summary}
+        flavor={itemFlavor(data)}
         // The lookup is the wiki's BASE block; a ` +N` name is drawn at its own tier, as the Loot
         // drill-down's card is (`nameUpgrade`), and its meter still reads the name.
         upgrade={nameUpgrade(name)}
         simulated={false}
+        penaltiesGrow={data?.penaltiesGrow === true}
         compact
       />
       {loading && !data && (
@@ -395,6 +423,8 @@ function KnownItemCard({
           item comes from is the question the tab exists to answer, and the quest/recipe uses are
           the generic afterword. It never waits on the lookup — it is knowledge we already hold. */}
       {extra}
+      <LootedByYou item={name} />
+      <ItemCardSources item={name} knowledge={data} dropsStated={dropsStated} maxListed={MAX_LISTED} />
       {data && <WhatItsFor data={data} depth={outcomeDepth} />}
       {data?.offline && (
         <Typography sx={{ color: EQ_ITEM_COLORS.label, fontSize: 10, mt: 0.4 }}>
@@ -455,6 +485,8 @@ export interface KnownItemTooltipProps {
    * card only owns where it goes.
    */
   extra?: ReactNode
+  /** `extra` names the item's droppers itself (the Sky tracker's does): the card leaves its own "Dropped by" out. */
+  dropsStated?: boolean
   /**
    * Open DOWNWARD (above only when it does not fit below), take no pointer events, and close on any pointerdown — the mode
    * that makes this card safe above a dropdown toolbar (JOS-181; the header states all three and
@@ -472,6 +504,7 @@ export function KnownItemTooltip({
   depth = 0,
   stats,
   extra,
+  dropsStated = false,
   clickThrough = false,
   children
 }: KnownItemTooltipProps): JSX.Element {
@@ -490,6 +523,7 @@ export function KnownItemTooltip({
           outcomeDepth={clickThrough ? MAX_HOVER_DEPTH + 1 : depth}
           stats={stats}
           extra={extra}
+          dropsStated={dropsStated}
         />
       }
       arrow

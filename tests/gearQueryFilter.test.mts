@@ -169,12 +169,15 @@ test('IGNORE HASTE drops the haste credit from EFF DMG and BIS, and the WORN has
   // row, always — so the Club reads ~11 under EVERY knob and never clears effdmg>12, and the
   // ignore-haste flag and worn-haste ceiling are no-ops for weapons (they still matter for the
   // non-weapon surfaces that read the score). Thelvorn clears on white damage alone, as ever.
+  // 2026-12-12 (the wiki's damage bonus rides in every main-hand ratio): the Club reads ~18.9 under
+  // every knob (5/30 + 15/(2 x 30) at 40) and Thelvorn ~40.8, so the line moved to 20; ten haste
+  // credited at 0.3 would have lifted the Club over it.
   for (const deps of [undefined, { ownedHaste: 10 }, { ownedHaste: 5 }]) {
-    const got = names(filterGearRows(ALL, filters({ text: 'effdmg>12' }), deps))
+    const got = names(filterGearRows(ALL, filters({ text: 'effdmg>20' }), deps))
     assert.ok(!got.includes('Wooden Club'), 'the Club never buys the threshold with haste')
     assert.ok(got.includes('Thelvorn, Blade of Light'), 'a no-haste weapon is untouched')
   }
-  assert.ok(!names(filterGearRows(ALL, filters({ text: 'effdmg>12', ignoreHaste: true }))).includes('Wooden Club'))
+  assert.ok(!names(filterGearRows(ALL, filters({ text: 'effdmg>20', ignoreHaste: true }))).includes('Wooden Club'))
 })
 
 test('readsDerivedOpts names exactly the keys the knobs move - the Ignore-haste chip`s honest-hide gate', () => {

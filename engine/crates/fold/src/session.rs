@@ -71,6 +71,8 @@ fn is_first_person(kind: Kind) -> bool {
             | Kind::Consider
             | Kind::StanceChange
             | Kind::InvocationChange
+            | Kind::ArteChange
+            | Kind::PetLimit
             | Kind::PetClaim
     )
 }

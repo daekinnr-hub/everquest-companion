@@ -51,7 +51,7 @@ try {
     const selected = () => picker.locator('option:checked').innerText()
     await overlay.getByRole('rowheader', { name: 'Puma Maw V', exact: true }).waitFor()
     assert.equal(await selected(), 'Choose a spell')
-    assert.match(await summary.innerText(), /— PPM/)
+    assert.match(await summary.innerText(), /- PPM/)
     await picker.click()
     assert.ok(await picker.evaluate((el) => el.matches(':open')), 'the first click opens the spell list')
     await picker.press('Escape')
@@ -70,7 +70,7 @@ try {
     await picker.selectOption({ label: 'Choose a spell' })
     await overlay.reload()
     assert.equal(await selected(), 'Choose a spell')
-    assert.match(await summary.innerText(), /— PPM/)
+    assert.match(await summary.innerText(), /- PPM/)
 
     await picker.selectOption({ label: 'Spirit Tap VII' })
     await summary.getByText('Spirit Tap VII', { exact: true }).waitFor()

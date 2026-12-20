@@ -24,6 +24,7 @@
  */
 import type { Page } from 'playwright-core'
 import { check, countOf, note, settle } from './appHarness.mjs'
+import { chipText } from './chips.mjs'
 
 const sel = (id: string): string => `[data-testid="${id}"]`
 const NAV = sel('nav-tradeskills')
@@ -39,18 +40,16 @@ function textOf(page: Page, selector: string): Promise<string> {
   return page.evaluate((s) => (document.querySelector(s) as HTMLElement | null)?.innerText.trim() ?? '', selector)
 }
 
-/** Whether a switch (the testid sits on its root) is on, and whether it can be used. */
+/** Whether a filter chip is on, and whether it can be used. */
 function switchState(page: Page, selector: string): Promise<{ on: boolean; disabled: boolean }> {
   return page.evaluate((s) => {
-    const input = document.querySelector<HTMLInputElement>(`${s} input`)
-    return { on: input?.checked === true, disabled: input?.disabled === true }
+    const chip = document.querySelector(s)
+    return { on: chip?.getAttribute('aria-pressed') === 'true', disabled: chip?.getAttribute('aria-disabled') === 'true' }
   }, selector)
 }
 
-/** The words beside a switch: its label holds the count. */
-function switchLabel(page: Page, selector: string): Promise<string> {
-  return page.evaluate((s) => (document.querySelector(s)?.closest('label') as HTMLElement | null)?.innerText.trim() ?? '', selector)
-}
+/** The chip's words: its label holds the count. */
+const switchLabel = (page: Page, selector: string): Promise<string> => chipText(page, selector)
 
 /** Every link under a selector that does not go to eqlwiki.com. */
 function foreignLinks(page: Page, selector: string): Promise<string[]> {

@@ -1,18 +1,25 @@
 // The Quests tab's "Wiki guide" text (src/shared/quests/questGuide.ts) and the build plugin that ships it
 // (scripts/vite/questGuidePlugin.ts): which chunk a page lands in, what a chunk holds, the modules the
-// bundler is handed, and, over the committed cache, that every catalog quest with text ships in its chunk.
+// bundler is handed, and, over the committed cache, that every catalog quest with text ships in its chunk; an owner
+// override's guide cut (QuestDetail.guideCuts) and where the build applies it.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   QUEST_GUIDE_BUCKETS,
   QUEST_GUIDE_CHANGED,
+  QUEST_GUIDE_CUT_LINE,
   QUEST_GUIDE_OPTIONS,
   questGuideBucket,
   questGuideBuckets,
+  questGuideCut,
+  questGuideCutFaults,
   questGuidePage
 } from '../src/shared/quests/questGuide.ts'
+import type { QuestDetail } from '../src/shared/quests/types.ts'
 import { wikiTextBlocks } from '../src/shared/wikiText/wikiTextBlocks.ts'
 import { wikiTextSource } from '../src/shared/wikiText/wikiTextPrepass.ts'
 import { WIKI_TEXT_CHANGED } from '../src/shared/wikiText/wikiTextCredit.ts'
@@ -43,6 +50,31 @@ test('the chunks hold each page by title in its own chunk, after the first pass;
   assert.equal(questGuidePage(fiery, 'Nope'), undefined)
   assert.equal(questGuidePage(undefined, 'The Fiery Avenger'), undefined)
   assert.ok(QUEST_GUIDE_CHANGED.startsWith(WIKI_TEXT_CHANGED) && QUEST_GUIDE_CHANGED.includes('Start here'))
+})
+
+test("an owner override's guide cut: the passage gives way to one line saying so; a cut the page no longer holds changes nothing", () => {
+  const page = "== Walkthrough ==\r\nHand him the pouch.\r\n\r\n'''This time, you need:'''\r\n*[[Burning Rapier]]\r\n\r\nGive the pouch to Anson."
+  const cut = "'''This time, you need:'''\n*[[Burning Rapier]]"
+  assert.equal(questGuideCut(page, [cut]), `== Walkthrough ==\nHand him the pouch.\n\n${QUEST_GUIDE_CUT_LINE}\n\nGive the pouch to Anson.`)
+  assert.equal(questGuideCut(page, ['Not on it']), page.replace(/\r\n/g, '\n'))
+  assert.equal(questGuideCut(page, undefined), page.replace(/\r\n/g, '\n'))
+  assert.deepEqual(questGuideCutFaults(page, [cut]), [])
+  assert.deepEqual(questGuideCutFaults(page, ['Not on it', ' ', 'pouch']).length, 3, 'not on it, empty, more than once')
+})
+
+test("the build cuts a passage only where the quest pack's override was read at the cached revision", () => {
+  const rogue = 'Rogue Epic Quest'
+  const details = JSON.parse(readFileSync(join(ROOT, 'src/renderer/src/data/eqlegends/questDetails.json'), 'utf8')) as Record<string, QuestDetail>
+  const input = questGuideInputs(ROOT).find((p) => p.title === rogue)
+  const cuts = details[rogue]?.guideCuts ?? []
+  const raw = readFileSync(join(ROOT, `scripts/sources/cache/quests/page-${String(input?.pageId)}.wikitext`), 'utf8')
+  if (input === undefined || cuts.length === 0 || details[rogue]?.reviewRev !== input.rev) {
+    // the override retired or went stale with a page edit: the guide shows the page whole
+    assert.equal(input?.wikitext, raw)
+    return
+  }
+  assert.equal(input.wikitext, questGuideCut(raw, cuts))
+  assert.ok(input.wikitext.includes(QUEST_GUIDE_CUT_LINE) && cuts.every((c) => !input.wikitext.includes(c)))
 })
 
 test('the plugin hands the bundler an index of lazy loaders and one JSON chunk per bucket', () => {

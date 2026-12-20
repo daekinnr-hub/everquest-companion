@@ -24,11 +24,11 @@
 // world re-applies whatever it was last told at every attach, and a switch is one push rather than
 // a reconciliation.
 
-import { clientBuffDurations } from '../buffClientDurations'
+import { durationsForPush } from '../buffClientDurations'
 import { loadSpellDb } from '../data/spellDb'
 import { heldProcSpells } from '../itemLookup'
 import { spellTableNow } from '../resist/spellTable'
-import { getAlerts, getBuffTrustPrefs, getComboCorrections, getProgress, getRosterEdits } from '../store'
+import { getAlerts, getBuffTrustPrefs, getComboCorrections, getRosterEdits, readProgress } from '../store'
 import { getRespawnPrefs } from '../storeRespawn'
 import { activeCharId } from '../session'
 import type { DefineOp, DefineParams } from './definePush'
@@ -45,7 +45,7 @@ import type { DefineOp, DefineParams } from './definePush'
  * values are. Every other family is typed on both sides and the cast is only the generic's, which
  * TypeScript cannot see through — the values are already exactly the shapes the schema names.
  */
-export function readDefine<O extends DefineOp>(op: O): DefineParams<O> {
+export function readDefine<O extends DefineOp>(op: O, atAttach = false): DefineParams<O> {
   switch (op) {
     case 'alerts.define':
       return { defs: getAlerts() } as unknown as DefineParams<O>
@@ -59,8 +59,10 @@ export function readDefine<O extends DefineOp>(op: O): DefineParams<O> {
       return {
         trust: {
           ...getBuffTrustPrefs(),
-          procSpells: [...heldProcSpells(getProgress(activeCharId()).inventory ?? {})],
-          clientDurations: clientBuffDurations(spellTableNow(), loadSpellDb().byKey.keys())
+          procSpells: [...heldProcSpells(readProgress(activeCharId()).inventory ?? {})],
+          // None in the push before an attach (`durationsForPush`): late-loading data never decides
+          // the set a read is folded under.
+          clientDurations: durationsForPush(spellTableNow(), loadSpellDb().byKey.keys(), atAttach)
         }
       } as unknown as DefineParams<O>
     case 'respawn.define':

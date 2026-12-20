@@ -9,8 +9,8 @@ the map, plus the one thing no single file can state: **how the pieces connect a
 `EQC_ENGINE_SERVE` and `EQC_ENGINE_ALERTS` are deleted, and so is the world they used to select:
 owner ruling 12 moved the app fully to the engine and the TypeScript fold is gone. A flag that
 can only answer one way is a gate every future reader has to prove is dead, so each was removed
-rather than defaulted to true. `src/shared/dataServer/engineFlags.ts` survives with no reader in
-this directory.
+rather than defaulted to true, and `src/shared/dataServer/engineFlags.ts`, which read them, is
+deleted too.
 
 What used to be `EQC_ENGINE=0` is not a supported configuration; it is simply **an app that
 cannot answer**, and that state is now honest rather than silently substituted:

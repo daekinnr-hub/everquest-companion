@@ -133,6 +133,19 @@ test('quests: a read page on no list that files itself as a quest joins the list
   assert.deepEqual(fold.fresh.map((p) => p.pageid), [72900, 72903])
 })
 
+test('quests: a read page with a quest header table joins the list with no quest category (2026-12-18)', () => {
+  // Claw of the Spiritual Elder Quest (the Beastlord Trial of Cabilis) had the header and no [[Category:...]] at all.
+  const header = '{| class="questTopTable"\n! Start Zone:\n| [[Cabilis]]\n|}\n'
+  const pages: PageTexts = new Map([
+    ['Claw Quest', `${header}${QUEST}`],
+    ['Cabilis', 'The Iksar city.\n[[Category:Zones]]\n']
+  ])
+  const fold = foldQuests(questCache(), [], { pages, ids: ids([['Claw Quest', 73632, 9], ['Cabilis', 34051, 9]]), aux: new Map() })
+  assert.deepEqual(fold.added, ['Claw Quest'])
+  assert.deepEqual(fold.quests.map((q) => q.page), ['Claw Quest'])
+  assert.deepEqual(fold.fresh.map((p) => p.pageid), [73632])
+})
+
 test('quests: an edited page folds with its faction lines read as scrape:quests reads them', () => {
   // The delta parses a changed page with scrape-quests.ts's own buildCatalog, so the plain name,
   // the label and the figure beside the verb reach quests.json from a delta too.

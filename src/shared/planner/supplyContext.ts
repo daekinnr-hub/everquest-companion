@@ -8,13 +8,14 @@ import { sourceItemKey, type ItemSource, type SourceIndex } from '../itemSources
 import type { MobEntry } from '../mobTypes'
 import type { WikiRespawn } from '../respawnWiki'
 import type { PoskyQuest, QuestEntry, RaidTarget } from '../types'
+import { isEpicQuest } from '../quests/questBrowse'
 import { mobKey, raidFactsOf, type CampFacts, type RewardPart, type RewardRoad, type SupplyContext } from './itemSupply'
 
 export interface SupplyData {
   mobs: readonly MobEntry[]
   respawns: readonly WikiRespawn[]
   targets: readonly Pick<RaidTarget, 'name' | 'category' | 'match' | 'zone'>[]
-  quests: readonly Pick<QuestEntry, 'name' | 'rewards' | 'requiredItems'>[]
+  quests: readonly Pick<QuestEntry, 'name' | 'rewards' | 'requiredItems' | 'eraTag'>[]
   sky: readonly Pick<PoskyQuest, 'name' | 'reward' | 'items'>[]
   /** drop-list pages that are not items: group name to its items */
   groups: Readonly<Record<string, readonly string[]>>
@@ -49,7 +50,9 @@ function rewardIndex(data: SupplyData, sources: SourceIndex): Map<string, Reward
   for (const q of data.quests) {
     if (q.rewards === undefined || q.rewards.length === 0) continue
     const parts = (q.requiredItems ?? []).map((name) => ({ name, count: 1, sources: sources.get(sourceItemKey(name)) ?? [] }))
-    for (const r of q.rewards) add(r.name, { quest: q.name, parts })
+    // An epic (the Quests tab's rule, by name and era banner) marks its roads: the Gear tab's Source column says EPIC.
+    const epic = isEpicQuest({ name: q.name, eraTag: q.eraTag }, undefined)
+    for (const r of q.rewards) add(r.name, { quest: q.name, parts, ...(epic ? { epic: true as const } : {}) })
   }
   for (const q of data.sky) {
     if (q.reward !== undefined) add(q.reward, { quest: q.name, parts: q.items.map((i) => skyPart(i, sources)) })

@@ -19,7 +19,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mobDropNames, splitMobDrops } from '../src/shared/mobDrops'
+import { foldSeenTiers, hideMobDrops, mobDropNames, splitMobDrops, tiersText } from '../src/shared/mobDrops'
 import {
   RESPAWN_CARD_LABEL,
   respawnCandidateNote,
@@ -160,4 +160,46 @@ test('a page that lists an item twice still joins your count onto each listing',
     { item: 'Bone Chips', rarity: '18.4%', seenCount: 7 }
   ])
   assert.deepEqual(split.extraSeen, [])
+})
+
+test('tiered copies fold onto the base item: counted in its "seen", listed once, the tiers kept (owner, 2026-12-15)', () => {
+  // Queen Velazul Di`zok's card listed "Shard of Night · seen 1×" and again "Shard of Night +2 ×1, Shard of Night +1 ×1".
+  const split = splitMobDrops(
+    knowledge({
+      dropsWiki: [{ item: 'Ancient Blade' }, { item: 'Shard of Night' }],
+      dropsSeen: [
+        { item: 'Ancient Blade', count: 4, lastTs: T },
+        { item: 'Shard of Night +2', count: 1, lastTs: T + 5 },
+        { item: 'Spell: Plainsight', count: 1, lastTs: T },
+        { item: 'Shard of Night', count: 1, lastTs: T },
+        { item: 'Shard of Night +1', count: 1, lastTs: T + 9 },
+        { item: 'Fine Steel Rapier +1 (Exaltation)', count: 2, lastTs: T },
+        { item: 'Fine Steel Rapier', count: 1, lastTs: T }
+      ]
+    })
+  )
+  assert.deepEqual(split.wiki, [
+    { item: 'Ancient Blade', seenCount: 4 },
+    { item: 'Shard of Night', seenCount: 3, tiers: [1, 2] }
+  ])
+  // Not one Shard of Night under "Also looted by you"; an Exaltation copy folds the same way, base spelling kept.
+  assert.deepEqual(split.extraSeen, [
+    { item: 'Fine Steel Rapier', count: 3, lastTs: T, tiers: [1] },
+    { item: 'Spell: Plainsight', count: 1, lastTs: T }
+  ])
+  assert.equal(tiersText([1, 2]), '+1, +2')
+  assert.equal(tiersText(undefined), '')
+})
+
+test('a tier looted with no base copy names the row by the base item', () => {
+  assert.deepEqual(foldSeenTiers([{ item: 'Shard of Night +2', count: 1, lastTs: T }]), [{ item: 'Shard of Night', count: 1, lastTs: T, tiers: [2] }])
+})
+
+test('hideMobDrops takes rows off both lists and counts them', () => {
+  const split = splitMobDrops(knowledge({ dropsWiki: [{ item: 'Fine Steel Rapier' }, { item: 'Sarnak Blood' }], dropsSeen: [{ item: 'Bronze Spear', count: 1, lastTs: T }] }))
+  const out = hideMobDrops(split, (i) => /Fine Steel|Bronze/.test(i))
+  assert.deepEqual(out.wiki.map((d) => d.item), ['Sarnak Blood'])
+  assert.deepEqual(out.extraSeen, [])
+  assert.equal(out.hidden, 2)
+  assert.equal(hideMobDrops(split, undefined).hidden, 0)
 })

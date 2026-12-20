@@ -7,7 +7,7 @@
 // The engine counts a log's first line for a skill as a raise, having nothing to compare it with.
 // When that line states the level the older log ended on, it was a repeat and is taken back out.
 
-import type { SkillRow, SkillsSnap } from '../skills'
+import { skillBest, type SkillRow, type SkillsSnap } from '../skills'
 
 function isRow(x: unknown): x is SkillRow {
   return x !== null && typeof x === 'object' && typeof (x as { skill?: unknown }).skill === 'string'
@@ -19,8 +19,21 @@ function isSkillsSnap(x: unknown): x is SkillsSnap {
   return Array.isArray(rows) && rows.every(isRow)
 }
 
+/**
+ * The largest level either side stated (`best`, owner 2026-12-12: "keep the largest"), set on the row
+ * only when it is more than the row shows by itself, so a row with nothing to add is left as it was.
+ */
+function withBest(row: SkillRow, older: SkillRow | undefined): SkillRow {
+  const best = Math.max(skillBest(row), older === undefined ? 0 : skillBest(older))
+  return best > skillBest(row) ? { ...row, best } : row
+}
+
 /** The newer row, less its log's first line when that line repeated the older log's level. */
 function joined(older: SkillRow | undefined, newer: SkillRow): SkillRow {
+  return withBest(repeatTakenOut(older, newer), older)
+}
+
+function repeatTakenOut(older: SkillRow | undefined, newer: SkillRow): SkillRow {
   if (older === undefined || newer.firstTs === undefined || newer.firstValue !== older.value) return newer
   const row: SkillRow = { ...newer }
   // The session counted that line only while no offline gap has followed it.
@@ -40,6 +53,6 @@ export function mergeSkills(older: unknown, newer: unknown): SkillsSnap | null {
   const have = new Set(newer.rows.map((r) => r.skill))
   const carried = older.rows
     .filter((r) => !have.has(r.skill))
-    .map((r): SkillRow => ({ skill: r.skill, value: r.value, lastTs: r.lastTs, sessionUps: 0 }))
+    .map((r): SkillRow => withBest({ skill: r.skill, value: r.value, lastTs: r.lastTs, sessionUps: 0 }, r))
   return { ...newer, rows: [...newer.rows.map((r) => joined(held.get(r.skill), r)), ...carried] }
 }

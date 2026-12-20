@@ -1,9 +1,9 @@
-//! Several summoned pets per player from Rulers of Kunark (2026-12-08), a best guess built before
+//! Several summoned pets per player from Rulers of Kunark (2026-12-08 14:00 UTC), a best guess built before
 //! any multi-pet line was seen (owner, relayed 2026-12-02: "make your best guess. We'll fix it on
 //! go-live day."; Kunark readiness plan item 17; requirements/pet-rules.md).
 //!
-//! The switch is each line's own date (`petcap.rs`). Before launch day a claim retires your earlier
-//! summoned pet, as it always has. From launch day it retires nothing until you would hold more
+//! The switch is each line's own time (`petcap.rs`). Before launch a claim retires your earlier
+//! summoned pet, as it always has. From launch it retires nothing until you would hold more
 //! than `KUNARK_SUMMONED_PET_CAP`; then the pet seen least lately goes. A pet's death still retires
 //! that pet alone. A group mate's guessed summons follow the same rule.
 //!
@@ -35,8 +35,8 @@ impl RosterSource for Group {
 const ME: &str = "Thornvale";
 
 /// Fold `body` (lines without their stamp) on `day` (`Mon Dec 07` or `Tue Dec 08`), one line a
-/// second from noon, with Orrinth and Quessa in your group. Returns the zone's rows as (kind, name,
-/// total), sorted.
+/// second from noon Los Angeles time (Dec 8 noon PST is past the 06:00 PST launch), with Orrinth
+/// and Quessa in your group. Returns the zone's rows as (kind, name, total), sorted.
 fn rows_on(day: &str, body: &[&str]) -> Vec<(String, String, i64)> {
     let lines: Vec<String> = body
         .iter()

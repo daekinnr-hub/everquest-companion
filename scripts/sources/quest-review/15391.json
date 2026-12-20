@@ -1,9 +1,8 @@
 {
   "by": "ai",
   "minor": [
-    "the no-step fallback draws it: a step the rules lack: talk Captain Gideen (\"Hail Captain Gideen and ask 'What goblin watchers?'\")",
-    "the no-step fallback draws it: a step the rules lack: kill a goblin watcher [Watcher Signal Torch] (\"Kill goblin watchers for Watcher Signal Torches\")",
-    "the no-step fallback draws it: a step the rules lack: give Captain Gideen [Watcher Signal Torch] (\"Hand in three Watcher Signal Torches to Captain Gideen\")"
+    "a hail to a known NPC: a step the rules lack: talk Captain Gideen (\"Hail Captain Gideen and ask 'What goblin watchers?'\")",
+    "where a handed item comes from: a step the rules lack: kill a goblin watcher [Watcher Signal Torch] (\"Kill goblin watchers for Watcher Signal Torches\")"
   ],
   "models": [
     "haiku"
@@ -83,7 +82,7 @@
     ],
     "wikiFix": "Name the reward item in the 'Take this reward' line, and the zone the goblin watchers are in."
   },
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "168abfde8c52",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "f2c132516be6",
   "verdict": "agrees"
 }

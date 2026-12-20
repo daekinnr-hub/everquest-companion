@@ -9,6 +9,7 @@ import type { GapRow, GapsSnap } from '@shared/gaps'
 import { openNeeds } from '@shared/gapReady'
 import type { LootEvent } from '@shared/types'
 import { stillNeeded, type MobSightings, type PageExtras } from '@shared/wikiPage'
+import { withoutHandStated } from '@shared/gapEdits'
 import { useSpellFacts } from '../../lib/gapSpellFacts'
 import { PAGE_EXTRAS, type GapsData } from './useGapsData'
 import { useItemShots, useMobPictures, useSpellShots } from './itemShotsStore'
@@ -44,7 +45,7 @@ export function useGapReady(data: Pick<GapsData, 'engine' | 'kills'>, spellNames
   const folder = useFolderPictures()
   const { engine, kills } = data
   const sightings = useMemo(() => ({ ...sightingsOf(engine), spellFacts, itemShots, spellShots, ...merchant }), [engine, spellFacts, itemShots, spellShots, merchant])
-  const needed = useCallback((row: GapRow) => openNeeds(row, stillNeeded(row, NO_LOOT, kills, sightings), { pictures, folder }), [kills, sightings, pictures, folder])
+  const needed = useCallback((row: GapRow) => openNeeds(row, withoutHandStated(row, stillNeeded(row, NO_LOOT, kills, sightings)), { pictures, folder }), [kills, sightings, pictures, folder])
   const isReady = useCallback((row: GapRow) => needed(row).length === 0, [needed])
   return useMemo(() => ({ sightings, needed, isReady }), [sightings, needed, isReady])
 }

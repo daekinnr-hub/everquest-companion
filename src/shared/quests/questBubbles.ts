@@ -62,7 +62,7 @@ const padded = (b: Box, m: BubbleMetrics): QuestBubbleRect => ({
   x1: b.x - m.BP,
   y1: b.y - m.BT,
   x2: b.x + m.NW + m.BP,
-  y2: b.y + m.NH + m.BP,
+  y2: b.y + b.h + m.BP,
   node: true
 })
 

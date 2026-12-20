@@ -1,0 +1,635 @@
+{
+  "by": "ai",
+  "models": [
+    "haiku"
+  ],
+  "note": "Page is marked {{Delete}} and says it is replaced by Beastlord Patriarch Tests. Part 5 heading and its reward are '???'; no reward is stated for the Froglok Tuk Buckler hand-in. Part 5 collect says 'Swamp of No Hope??': the zone is uncertain. Pre-Quest Faction: an optional Trooper Mozo bone chips quest for Beastlord Guild faction; no standing or required step is stated, so it is not a step. Part 2 spiderling zone is implied only by the speech sending the player to the Field of Bone. Part 3 goblin watcher zone is not named; the page says only 'outside our gates'.",
+  "override": {
+    "handIns": [
+      {
+        "count": 4,
+        "item": "Leech Husk"
+      },
+      {
+        "count": 3,
+        "item": "Spiderling Silk"
+      },
+      {
+        "item": "Scarab Carapace"
+      },
+      {
+        "count": 4,
+        "item": "Watcher Signal Torch"
+      },
+      {
+        "count": 2,
+        "item": "Goblin Hunter Javelin"
+      },
+      {
+        "count": 2,
+        "item": "Sarnak Broodling Fang"
+      },
+      {
+        "count": 4,
+        "item": "Froglok Tuk Buckler"
+      }
+    ],
+    "steps": [
+      {
+        "id": "ce201aeb",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 0,
+        "part": "Part 1 - Patriarch Bracer",
+        "say": "Hail, Prime Patriarch Vuzx",
+        "text": "Hail Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "c4df1bd0",
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 1,
+        "part": "Part 1 - Patriarch Bracer",
+        "say": "I want to develop my powers",
+        "text": "Tell Prime Patriarch Vuzx you want to develop your powers",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "9bb42672",
+        "kind": "kill",
+        "note": "or in Swamp of No Hope",
+        "npc": "a swamp leech",
+        "order": 2,
+        "part": "Part 1 - Patriarch Bracer",
+        "receives": [
+          "Leech Husk"
+        ],
+        "text": "Kill swamp leeches for Leech Husks",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Leech Husk"
+          }
+        ],
+        "id": "a8697ca1",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 3,
+        "part": "Part 1 - Patriarch Bracer",
+        "receives": [
+          "Patriarch's Bracer"
+        ],
+        "text": "Hand four Leech Husks to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "bc306c8e",
+        "kind": "kill",
+        "npc": "a spiderling",
+        "order": 4,
+        "part": "Part 2 - Patriarch's Cap",
+        "receives": [
+          "Spiderling Silk"
+        ],
+        "text": "Kill spiderlings for Spiderling Silk",
+        "zone": "Field of Bone"
+      },
+      {
+        "id": "b76b527d",
+        "kind": "loot",
+        "order": 5,
+        "part": "Part 2 - Patriarch's Cap",
+        "receives": [
+          "Scarab Carapace"
+        ],
+        "text": "Loot Scarab Carapace from beetles",
+        "zone": "Field of Bone"
+      },
+      {
+        "gives": [
+          {
+            "count": 3,
+            "item": "Spiderling Silk"
+          }
+        ],
+        "id": "a345ae84",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 6,
+        "part": "Part 2 - Patriarch's Cap",
+        "text": "Hand three Spiderling Silks to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Scarab Carapace"
+          }
+        ],
+        "id": "61e8d188",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 7,
+        "part": "Part 2 - Patriarch's Cap",
+        "receives": [
+          "Patriarch's Cap"
+        ],
+        "text": "Hand a Scarab Carapace to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "fe51958a",
+        "kind": "kill",
+        "note": "prowling just outside our gates",
+        "npc": "a goblin watcher",
+        "order": 8,
+        "part": "Part 3 - Patriarch's Leggings",
+        "receives": [
+          "Watcher Signal Torch"
+        ],
+        "text": "Kill goblin watchers for Watcher Signal Torches"
+      },
+      {
+        "factions": [
+          {
+            "amount": 8,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Watcher Signal Torch"
+          }
+        ],
+        "id": "da67a2da",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 9,
+        "part": "Part 3 - Patriarch's Leggings",
+        "receives": [
+          "Patriarch's Leggings"
+        ],
+        "text": "Hand four Watcher Signal Torches to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "b2449b53",
+        "kind": "kill",
+        "note": "Both of these spawn near Cabilis - there's a single ruined building in the middle of the area filled with undead.",
+        "npc": "a goblin hunter",
+        "order": 10,
+        "part": "Part 4 - Patriarch's Claw",
+        "receives": [
+          "Goblin Hunter Javelin"
+        ],
+        "text": "Kill goblin hunters for Goblin Hunter Javelins",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "id": "b918f9c9",
+        "kind": "kill",
+        "note": "The broodlings are pretty rare and only about 1 out of 6 or so drops a fang.",
+        "npc": "a Sarnak broodling",
+        "order": 11,
+        "part": "Part 4 - Patriarch's Claw",
+        "receives": [
+          "Sarnak Broodling Fang"
+        ],
+        "text": "Kill Sarnak broodlings for Sarnak Broodling Fangs",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "gives": [
+          {
+            "count": 2,
+            "item": "Goblin Hunter Javelin"
+          }
+        ],
+        "id": "585ed602",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 12,
+        "part": "Part 4 - Patriarch's Claw",
+        "text": "Hand two Goblin Hunter Javelins to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 2,
+            "item": "Sarnak Broodling Fang"
+          }
+        ],
+        "id": "b569bd4e",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 13,
+        "part": "Part 4 - Patriarch's Claw",
+        "receives": [
+          "Patriarch's Claw"
+        ],
+        "text": "Hand two Sarnak Broodling Fangs to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "id": "2f8b83de",
+        "kind": "kill",
+        "npc": "a froglok tuk warrior",
+        "order": 14,
+        "part": "Part 5 - ???",
+        "receives": [
+          "Froglok Tuk Buckler"
+        ],
+        "text": "Kill froglok tuk warriors for Froglok Tuk Bucklers",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Froglok Tuk Buckler"
+          }
+        ],
+        "id": "3ff1700b",
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "order": 15,
+        "part": "Part 5 - ???",
+        "text": "Hand four Froglok Tuk Bucklers to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      }
+    ]
+  },
+  "page": "Patriarch Armor Quest",
+  "pageRev": 202655,
+  "pageid": 73642,
+  "reading": {
+    "factionGates": [],
+    "handIns": [
+      {
+        "count": 4,
+        "item": "Leech Husk"
+      },
+      {
+        "count": 3,
+        "item": "Spiderling Silk"
+      },
+      {
+        "item": "Scarab Carapace"
+      },
+      {
+        "count": 4,
+        "item": "Watcher Signal Torch"
+      },
+      {
+        "count": 2,
+        "item": "Goblin Hunter Javelin"
+      },
+      {
+        "count": 2,
+        "item": "Sarnak Broodling Fang"
+      },
+      {
+        "count": 4,
+        "item": "Froglok Tuk Buckler"
+      }
+    ],
+    "page": "Patriarch Armor Quest",
+    "pageRev": 202655,
+    "prereqQuests": [],
+    "problems": [
+      "Page is marked {{Delete}} and says it is replaced by Beastlord Patriarch Tests.",
+      "Part 5 heading and its reward are '???'; no reward is stated for the Froglok Tuk Buckler hand-in.",
+      "Part 5 collect says 'Swamp of No Hope??': the zone is uncertain.",
+      "Pre-Quest Faction: an optional Trooper Mozo bone chips quest for Beastlord Guild faction; no standing or required step is stated, so it is not a step.",
+      "Part 2 spiderling zone is implied only by the speech sending the player to the Field of Bone.",
+      "Part 3 goblin watcher zone is not named; the page says only 'outside our gates'."
+    ],
+    "steps": [
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 1 - Patriarch Bracer",
+        "say": "Hail, Prime Patriarch Vuzx",
+        "text": "Hail Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "talk",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 1 - Patriarch Bracer",
+        "say": "I want to develop my powers",
+        "text": "Tell Prime Patriarch Vuzx you want to develop your powers",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "note": "or in Swamp of No Hope",
+        "npc": "a swamp leech",
+        "part": "Part 1 - Patriarch Bracer",
+        "receives": [
+          "Leech Husk"
+        ],
+        "text": "Kill swamp leeches for Leech Husks",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Leech Husk"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 1 - Patriarch Bracer",
+        "receives": [
+          "Patriarch's Bracer"
+        ],
+        "text": "Hand four Leech Husks to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "npc": "a spiderling",
+        "part": "Part 2 - Patriarch's Cap",
+        "receives": [
+          "Spiderling Silk"
+        ],
+        "text": "Kill spiderlings for Spiderling Silk",
+        "zone": "Field of Bone"
+      },
+      {
+        "kind": "loot",
+        "part": "Part 2 - Patriarch's Cap",
+        "receives": [
+          "Scarab Carapace"
+        ],
+        "text": "Loot Scarab Carapace from beetles",
+        "zone": "Field of Bone"
+      },
+      {
+        "gives": [
+          {
+            "count": 3,
+            "item": "Spiderling Silk"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 2 - Patriarch's Cap",
+        "text": "Hand three Spiderling Silks to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 5,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "item": "Scarab Carapace"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 2 - Patriarch's Cap",
+        "receives": [
+          "Patriarch's Cap"
+        ],
+        "text": "Hand a Scarab Carapace to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "note": "prowling just outside our gates",
+        "npc": "a goblin watcher",
+        "part": "Part 3 - Patriarch's Leggings",
+        "receives": [
+          "Watcher Signal Torch"
+        ],
+        "text": "Kill goblin watchers for Watcher Signal Torches"
+      },
+      {
+        "factions": [
+          {
+            "amount": 8,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Watcher Signal Torch"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 3 - Patriarch's Leggings",
+        "receives": [
+          "Patriarch's Leggings"
+        ],
+        "text": "Hand four Watcher Signal Torches to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "note": "Both of these spawn near Cabilis - there's a single ruined building in the middle of the area filled with undead.",
+        "npc": "a goblin hunter",
+        "part": "Part 4 - Patriarch's Claw",
+        "receives": [
+          "Goblin Hunter Javelin"
+        ],
+        "text": "Kill goblin hunters for Goblin Hunter Javelins",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "kind": "kill",
+        "note": "The broodlings are pretty rare and only about 1 out of 6 or so drops a fang.",
+        "npc": "a Sarnak broodling",
+        "part": "Part 4 - Patriarch's Claw",
+        "receives": [
+          "Sarnak Broodling Fang"
+        ],
+        "text": "Kill Sarnak broodlings for Sarnak Broodling Fangs",
+        "zone": "Lake of Ill Omen"
+      },
+      {
+        "gives": [
+          {
+            "count": 2,
+            "item": "Goblin Hunter Javelin"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 4 - Patriarch's Claw",
+        "text": "Hand two Goblin Hunter Javelins to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 2,
+            "item": "Sarnak Broodling Fang"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 4 - Patriarch's Claw",
+        "receives": [
+          "Patriarch's Claw"
+        ],
+        "text": "Hand two Sarnak Broodling Fangs to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      },
+      {
+        "kind": "kill",
+        "npc": "a froglok tuk warrior",
+        "part": "Part 5 - ???",
+        "receives": [
+          "Froglok Tuk Buckler"
+        ],
+        "text": "Kill froglok tuk warriors for Froglok Tuk Bucklers",
+        "zone": "Swamp of No Hope"
+      },
+      {
+        "factions": [
+          {
+            "amount": 10,
+            "faction": "Scaled Mystics",
+            "up": true
+          },
+          {
+            "amount": 5,
+            "faction": "Legion of Cabilis",
+            "up": true
+          }
+        ],
+        "gives": [
+          {
+            "count": 4,
+            "item": "Froglok Tuk Buckler"
+          }
+        ],
+        "kind": "give",
+        "npc": "Prime Patriarch Vuzx",
+        "part": "Part 5 - ???",
+        "text": "Hand four Froglok Tuk Bucklers to Prime Patriarch Vuzx",
+        "zone": "Cabilis"
+      }
+    ],
+    "wikiFix": "Fill in the Part 5 reward and confirm the Swamp of No Hope?? zone, or redirect the page to Beastlord Patriarch Tests."
+  },
+  "reason": "prose",
+  "reviewedAt": "2026-12-18",
+  "rulesHash": "a96a2e9c25cc",
+  "signals": [
+    "unaccountedItems",
+    "pageChanged"
+  ],
+  "validation": {
+    "ok": true,
+    "unmatched": [],
+    "unresolved": []
+  },
+  "verdict": "override",
+  "wikiFix": "Fill in the Part 5 reward and confirm the Swamp of No Hope?? zone, or redirect the page to Beastlord Patriarch Tests."
+}

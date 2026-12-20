@@ -145,7 +145,7 @@ async function stepSpawned(launch: FixtureLaunch, before: readonly number[]): Pr
   })
   const found = ours(launch, before)
   if (!found.attributed) {
-    note('this machine has no wmic — the engine is identified as "the one that appeared during this launch" rather than by descent')
+    note('this machine can name no process parents (no wmic, no CIM) — the engine is identified as "the one that appeared during this launch" rather than by descent')
   }
   check(
     'launching with EQC_ENGINE=1 spawns exactly one engined.exe under this launch',

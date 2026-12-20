@@ -8,9 +8,7 @@ import { type JSX, useMemo } from 'react'
 import {
   Box,
   Button,
-  FormControlLabel,
   Stack,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -40,6 +38,7 @@ import { useBoolPref } from '../combat/useCombatPrefs'
 import { SortHeadCell } from '../../lib/SortHeadCell'
 import { useColumnSort, type ColumnSortSpec } from '../../lib/useTableSort'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type SortValue } from '@shared/tableSort'
+import { FilterChip } from '../../components/FilterChip'
 
 const TRADESKILLS_ONLY_KEY = 'eq.skills.tradeskills'
 
@@ -173,19 +172,7 @@ function SkillsView(): JSX.Element {
       <Stack direction="row" sx={{ alignItems: 'center' }} spacing={2}>
         <Typography variant="h6">Skills</Typography>
         <OpenTradeskills />
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={tradeskillsOnly}
-              onChange={(_e, on) => {
-                setTradeskillsOnly(on)
-              }}
-              data-testid="skills-tradeskills-only"
-            />
-          }
-          label="Tradeskills only"
-        />
+        <FilterChip label="Tradeskills only" on={tradeskillsOnly} onChange={setTradeskillsOnly} testId="skills-tradeskills-only" />
       </Stack>
       <Typography variant="caption" sx={{ color: 'text.secondary', mb: 1 }}>
         Skills appear here once the log shows them going up.

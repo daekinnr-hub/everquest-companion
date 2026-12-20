@@ -34,6 +34,7 @@ export const LOOT_DETAIL = '[data-testid="loot-detail"]'
 export const LOOT_BACK = '[data-testid="loot-back"]'
 export const LOOT_TITLE = '[data-testid="loot-detail-title"]'
 export const ITEM_ZONE_TABLE = '[data-testid="item-zone-table"]'
+export const ITEM_ZONE_RATE = '[data-testid="item-zone-rate"]'
 export const ITEM_ZONE_ROW = '[data-testid="item-zone-row"]'
 
 /** Rendered text of the first match; '' when the node isn't mounted. */
@@ -151,12 +152,12 @@ async function stepDropRoundTrip(page: Page): Promise<void> {
     // ticket as `Nagafen's Lair 3 - -`. The predicate is now the assertion.
     const text = (
       await settle(
-        () => textOf(page, ITEM_ZONE_TABLE),
-        (t) => /drops\/hr|—/.test(t),
+        () => textOf(page, ITEM_ZONE_RATE),
+        (t) => /^\d+\.\d\d$/.test(t.trim()),
         { timeoutMs: 20_000 }
       )
     ).replace(/\s+/g, ' ')
-    check('…and each row states a rate or an honest em-dash', /drops\/hr|—/.test(text), text.slice(0, 140))
+    check('…and the row states its rate per hour', /^\d+\.\d\d$/.test(text.trim()), text.slice(0, 140))
   }
 
   // The affordance states its destination BEFORE it is pressed — the assertion that cannot pass

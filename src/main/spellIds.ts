@@ -3,7 +3,7 @@
 // 38 MB read is off-thread and the scan yields, so the thread tailing the log is not held up.
 
 import { readFile, stat } from 'node:fs/promises'
-import { type IndexedSpell, type SpellIdReply, idsForNames, readSpellIdAsk, readSpellRows, searchSpells } from '../shared/macros/spellIds'
+import { type IndexedSpell, type SpellIdReply, type SpellIdRow, idsForNames, readSpellIdAsk, readSpellRows, scrollsIn, searchSpells, spellsNamed } from '../shared/macros/spellIds'
 import { spellTablePath } from './resist/spellTable'
 
 const LINES_A_TURN = 2000
@@ -44,6 +44,46 @@ async function index(): Promise<Held> {
   }
   held = await loading.done
   return held
+}
+
+/** The spells of these ids, in order, an unknown one left out; none when the game's spell file cannot be read. Uncapped: for main's own use. */
+export async function spellsByIds(ids: readonly number[]): Promise<Pick<SpellIdRow, 'id' | 'name'>[]> {
+  try {
+    const { names } = await index()
+    return ids.flatMap((id) => {
+      const name = names.get(id)
+      return name === undefined ? [] : [{ id, name }]
+    })
+  } catch {
+    return []
+  }
+}
+
+/** Exact names to ids; an unknown name left out, and none when the file cannot be read. */
+export async function idsBySpellName(names: readonly string[]): Promise<Record<string, number>> {
+  try {
+    return idsForNames((await index()).rows, names)
+  } catch {
+    return {}
+  }
+}
+
+/** The player's own file's rows for these names, for a spell the wiki's list lacks; none when the file cannot be read. */
+export async function clientSpellsNamed(names: readonly string[]): Promise<Pick<SpellIdRow, 'name' | 'classes'>[]> {
+  try {
+    return spellsNamed((await index()).rows, names)
+  } catch {
+    return []
+  }
+}
+
+/** The spells a chat message may name as scrolls, by the player's own file; none when it cannot be read. */
+export async function clientScrollsIn(text: string): Promise<string[]> {
+  try {
+    return scrollsIn((await index()).rows, text)
+  } catch {
+    return []
+  }
 }
 
 /** Never rejects: an install with no spell file answers `available: false`. */

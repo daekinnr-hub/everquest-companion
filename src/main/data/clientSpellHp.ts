@@ -7,8 +7,8 @@
 // and canonicalised at boundaries. Two call sites each writing their own `table[name.toLowerCase()]`
 // is two opinions about what a spell's key is, and the wrong one fails SILENTLY: a spell that
 // should have gained figures simply keeps showing none, which is the exact defect this ticket
-// exists to fix. `spellCanonKey` is the key the client table was BUILT with (spellsUsParse.ts), so
-// it is the only key that can read it back.
+// exists to fix. `clientSpellRow` (resistTypes.ts) reads the table back by the keys it was BUILT
+// with (spellsUsParse.ts): the spell's own name first, then the family key.
 //
 // WHY IT TAKES THE TABLE AS AN ARGUMENT rather than reaching for it. `src/main/resist/spellTable.ts`
 // imports Electron, and both callers are pure node-tested modules (tests/levelUnlocks.test.mts,
@@ -19,8 +19,7 @@
 // null into the dataset for the rest of the run.
 
 import type { ClientHpFacts } from '../../shared/spellMetrics'
-import type { SpellResistTable } from '../../shared/resistTypes'
-import { spellCanonKey } from '../../shared/spellKey'
+import { clientSpellRow, type SpellResistTable } from '../../shared/resistTypes'
 
 /**
  * The client's facts for one catalog spell name, or undefined when there is nothing to add.
@@ -41,7 +40,7 @@ export function clientHpFor(
   name: string
 ): ClientHpFacts | undefined {
   if (!table) return undefined
-  const info = table[spellCanonKey(name)]
+  const info = clientSpellRow(table, name)
   if (!info) return undefined
   const hasHp = info.hp !== undefined && info.hp.length > 0
   return hasHp || info.recastMs !== undefined || info.mana !== undefined ? info : undefined

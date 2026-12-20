@@ -11,6 +11,7 @@
  */
 import type { ElectronApplication, Page } from 'playwright-core'
 import { check, countOf, rectOf, settle } from './appHarness.mjs'
+import { resizeMainWindow } from './appWindow.mjs'
 
 const MOTES_TAB = '[data-testid="tab-voidMotes"]'
 const GEAR_TAB = '[data-testid="tab-gear"]'
@@ -142,10 +143,8 @@ export async function stepGearVoidMotesNarrow(app: ElectronApplication, page: Pa
 
   await scale(1)
   await until(async () => Math.abs((await page.evaluate(() => window.devicePixelRatio)) / baseDpr - 1) < 0.02, 15_000)
-  await win.evaluate((w, b) => {
-    w.setBounds(b)
-  }, before)
-  await until(async () => Math.abs((await page.evaluate(() => window.outerWidth)) - before.width) <= 2, 10_000)
+  // Back to the window it was, laid out at it: the page's viewport, never `outerWidth` (resizeMainWindow says why).
+  await resizeMainWindow(app, page, before)
   await page.click(GEAR_TAB, { timeout: 15_000 })
   await until(async () => (await countOf(page, GEAR_VIEW)) === 1, 15_000)
 }

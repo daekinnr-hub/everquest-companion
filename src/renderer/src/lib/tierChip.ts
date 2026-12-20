@@ -55,7 +55,7 @@ export const TIER_STYLES: TierStyle[] = [
 // They are deliberately NOT in the palette above. The five difficulties are a colour LADDER, and
 // dropping a sixth hue into it would say "another rung"; these are dark neutrals with light text,
 // which reads as "off the ladder" before the label is even parsed. Contrast, dark theme:
-//   OW  #f3f5f8 on #4b5563 → 7.44        ?  #f3f5f8 on #3a3f4a → 9.56
+//   OW  #f3f5f8 on #4b5563 → 7.44        D?  #f3f5f8 on #3a3f4a → 9.56
 // Both clear WCAG AA (4.5) by the same measurement the palette above documents.
 const OFF_LADDER_FG = '#f3f5f8'
 
@@ -67,12 +67,24 @@ export const OPEN_WORLD_STYLE: TierStyle = {
   long: 'Open world · no lockout'
 }
 
-/** The log never said where: no zone line yet, or an instance adjective we cannot decode. */
+/**
+ * The log never said where: no zone line yet, or an instance adjective we cannot decode. `D?`, not a bare `?`
+ * (2026-12-12: a lone question mark on a kill badge read as a missing value): a difficulty, not known.
+ */
 export const UNKNOWN_TIER_STYLE: TierStyle = {
   bg: '#3a3f4a',
   fg: OFF_LADDER_FG,
-  label: '?',
+  label: 'D?',
   long: 'Difficulty not stated'
+}
+
+/**
+ * A kill only the game's own raid list states (the achievements export; features/bosses/raidListKills.ts): the
+ * same D? chip, its long label saying where the kill comes from (owner, 2026-12-14: "a D? vs D0").
+ */
+export const LIST_KILL_STYLE: TierStyle = {
+  ...UNKNOWN_TIER_STYLE,
+  long: 'D? · in your achievements export, difficulty not stated'
 }
 
 /**

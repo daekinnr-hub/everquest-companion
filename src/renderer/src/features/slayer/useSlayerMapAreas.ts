@@ -3,6 +3,7 @@
 // (SlayerMapLayer.tsx) and the Map pins overlay's feed (SlayerOverlayPublisher.tsx). The text on an
 // area is `areaLabel` (slayerAreas.ts) through `areaText` (shared/slayerOverlay.ts).
 
+import { useEraView } from '../../lib/useEraFilter'
 import { useEffect, useMemo, useState } from 'react'
 import type { CharacterSnap } from '@shared/characterTypes'
 import type { ZoneShort } from '@shared/maps'
@@ -57,9 +58,10 @@ export function useSlayerMapAreas(zone: ZoneShort | null): SlayerMapAreas {
   const noFactionHits = loadFlag(NO_FACTION_HITS_KEY)
   const outOfEra = loadFlag(OUT_OF_ERA_KEY)
   const met = eraVersion()
+  const era = useEraView('slayer', outOfEra)
   const cap = useMemo(
-    () => ({ maxLevel, noFactionHits, outOfEra, met }),
-    [maxLevel, noFactionHits, outOfEra, met]
+    () => ({ maxLevel, noFactionHits, outOfEra, met, era }),
+    [maxLevel, noFactionHits, outOfEra, met, era]
   )
   const picked = useMemo(() => {
     if (record === null) return []

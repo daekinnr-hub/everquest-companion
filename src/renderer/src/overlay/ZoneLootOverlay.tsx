@@ -13,7 +13,7 @@
 // The pack is main's (main/zoneLootPack.ts); what is shown of it is shared/zoneLootView.ts; the
 // rows are zoneLootRows.tsx. MUI-free, like every file in this bundle.
 
-import { type JSX, useEffect, useMemo, useState } from 'react'
+import { type JSX, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { resolvedClasses, type ComboSnap } from '@shared/classCombo'
 import type { KillsSnap } from '@shared/kills'
 import { EMPTY_RESPAWN_SNAP, canonRespawnKey, type RespawnSnap } from '@shared/respawn'
@@ -321,6 +321,9 @@ export default function ZoneLootOverlay(): JSX.Element {
   const cfg = useMemo(() => normalizeZoneLootConfig(rawCfg), [rawCfg])
   const write = (p: Partial<ZoneLootConfig>): void => patch({ zoneLoot: { ...cfg, ...p } })
   const [filter, setFilter] = useState('')
+  // The box echoes `filter` at once; the zone view and its rows read the DEFERRED text (AGENTS.md's search rule),
+  // so a keystroke never waits on a re-filter of every mob and drop while live updates also land.
+  const asked = useDeferredValue(filter)
   const who = useOverlayModule<CharacterSnap>('character', NO_CHARACTER)
   const zone = who.zone ?? ''
   const live = useLive(cfg)
@@ -330,14 +333,14 @@ export default function ZoneLootOverlay(): JSX.Element {
   const wish = useWishKeys()
   const lens = useTierLens(live.classes, cfg.stats)
   const interact = useZoneInteract(chrome)
-  const list = useZoneLootList(zone, cfg, filter)
+  const list = useZoneLootList(zone, cfg, asked)
   useZoneLootEvents(pack, live.consider, live.killMap, list.onEvent)
   const now = useSecondsClock(list.reveal !== null || list.hit?.until !== undefined)
   useEffect(() => list.tick(now), [now]) // eslint-disable-line react-hooks/exhaustive-deps -- the tick reads this render's list
 
-  const view = useMemo(() => zoneLootView(pack, cfg, filter, { reveal: list.reveal, seen: live.seen }), [pack, cfg, filter, list.reveal, live.seen])
-  const env: RowEnv = { cfg, write, list, filter, now, zone, myLevel: levelOf(who), live }
-  const ctx = rowCtx({ filter, cfg, lens, live, wish, list })
+  const view = useMemo(() => zoneLootView(pack, cfg, asked, { reveal: list.reveal, seen: live.seen }), [pack, cfg, asked, list.reveal, live.seen])
+  const env: RowEnv = { cfg, write, list, filter: asked, now, zone, myLevel: levelOf(who), live }
+  const ctx = rowCtx({ filter: asked, cfg, lens, live, wish, list })
 
   return (
     <div data-testid="zone-loot-overlay" data-interact={interact.interact ? 'on' : undefined} onMouseEnter={interact.onEnter} style={rootStyle(bgAlpha, locked, interact.interact)}>

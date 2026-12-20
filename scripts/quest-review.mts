@@ -4,7 +4,7 @@
 // the Haiku readers and Sonnet judges between these stages. Zero wiki requests. Run it through
 // scripts/community/quest-review.sh, which sets Node 24 and prints the next step.
 //
-//   npx tsx scripts/quest-review.mts prepare [--era=classic|nektropos|kunark|current] [--pages="A,B"] [--limit=N] [--audit=N] [--seed=S] [--fresh]
+//   npx tsx scripts/quest-review.mts prepare [--era=classic|nektropos|kunark|current] [--pages="A,B"] [--limit=N] [--audit=N] [--seed=S] [--fresh] [--recheck]
 //   npx tsx scripts/quest-review.mts compare
 //   npx tsx scripts/quest-review.mts collect
 //   npx tsx scripts/quest-review.mts status
@@ -25,7 +25,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_AUDIT = 20
 
 const KNOWN: Record<string, readonly string[]> = {
-  prepare: ['--era', '--pages', '--limit', '--audit', '--seed', '--fresh'],
+  prepare: ['--era', '--pages', '--limit', '--audit', '--seed', '--fresh', '--recheck'],
   compare: [],
   collect: [],
   status: [],
@@ -58,7 +58,8 @@ function runPrepare(f: Map<string, string>): void {
     pages: pages?.split(','),
     limit: whole(f.get('--limit'), '--limit'),
     audit: whole(f.get('--audit'), '--audit') ?? DEFAULT_AUDIT,
-    seed: f.get('--seed') ?? today()
+    seed: f.get('--seed') ?? today(),
+    recheck: f.has('--recheck')
   })
 }
 

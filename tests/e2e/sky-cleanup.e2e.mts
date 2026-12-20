@@ -92,6 +92,7 @@ import {
 } from './appHarness.mjs'
 import { mainWindow } from './appWindow.mjs'
 import { launchOnFixture, type FixtureLog } from './logFixture.mjs'
+import { chipOn, chipText } from './chips.mjs'
 
 const NAV_SKY = '[data-testid="nav-posky"]'
 const NAV_OVERVIEW = '[data-testid="nav-overview"]'
@@ -474,14 +475,10 @@ async function stepRefarmMakesItSpare(page: Page, log: FixtureLog): Promise<bool
     placed[0].reason
   )
   check('…and no per-quest lines until its Why is opened', placed[0].turnIns.length === 0, placed[0].turnIns.join(' | '))
-  const keepToggle = await page.evaluate((s) => {
-    const box = document.querySelector(s) as HTMLElement | null
-    const input = box?.querySelector('input') as HTMLInputElement | null
-    return { checked: input?.checked ?? null, label: box?.closest('label')?.textContent?.trim() ?? '' }
-  }, SHOW_KEEP)
+  const keepToggle = { on: await chipOn(page, SHOW_KEEP), label: await chipText(page, SHOW_KEEP) }
   check(
     'the worth-keeping toggle is off by default and counts none here',
-    keepToggle.checked === false && keepToggle.label === 'Show items worth keeping (0)',
+    keepToggle.on === false && keepToggle.label === 'Show items worth keeping (0)',
     JSON.stringify(keepToggle)
   )
   await page.click(ROW_WHY, { timeout: 15_000 })

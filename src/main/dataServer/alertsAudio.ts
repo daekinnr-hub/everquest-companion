@@ -60,34 +60,13 @@ import { getAlerts } from '../store'
 import { armVerdict, fireToFiring } from './alertsAudioRules'
 import type { FireMessage } from '../../shared/dataServer/protocol.generated'
 
-/**
- * IS THE ENGINE ALLOWED TO MAKE THE SOUND ON THIS LAUNCH? Read once, at module load, for
- * `serveShim.ts SERVING`'s reason: an environment variable is a fact about how the process was
- * started, and re-reading it per call would invite the belief that it can change. `EQC_ENGINE` is
- * deliberately not read here — the only caller is inside its guard.
- *
- * TRUE BY DEFAULT since JOS-495, and still the AND of both narrower flags: either `=0` hands the
- * sound back to this process's evaluator, and they are both read rather than one, because "the
- * engine answers the reads" and "the engine plays the alerts" are the two halves a bisecting
- * developer is trying to tell apart.
- */
-// THE THIRD FLAG IS GONE (JOS-499 item 9), and it is the deletion that removes it rather than a
-// tidy. `EQC_ENGINE_ALERTS=0` was a BISECT: it handed the sound back to this process's own
-// evaluator so a developer could tell "the engine matched the wrong thing" from "the sound path is
-// broken" in one launch. There is no evaluator to hand it back to. Keeping the variable would mean
-// shipping a switch whose only effect is TOTAL SILENCE, which is the one outcome this file exists
-// to prevent — so the read is deleted rather than defaulted, and `armed` below is now decided
+// THE FLAG IS GONE (JOS-499 item 9). `EQC_ENGINE_ALERTS=0` handed the sound back to this
+// process's own evaluator, and there is no evaluator to hand it back to; `armed` below is decided
 // entirely by whether a real engine has been proven.
-const WANTED = true
 
-/** True once the swap has actually happened. `WANTED` is what the developer asked for; this is what
- *  the gate allowed, and the two differ on any store holding an early-warning def. */
+/** True once the swap has actually happened: the gate allowed it, which it does not on a store
+ *  holding an early-warning def. */
 let armed = false
-
-/** Whether this launch is playing alerts from engine fires. */
-export function engineAlertsArmed(): boolean {
-  return armed
-}
 
 /** The dev log's voice for this file. `logInfo` is `console.log` verbatim, which is what a
  *  developer watching `npm run dev` reads and what the e2e harness taps. */
@@ -116,7 +95,7 @@ function note(line: string): void {
  * compiled is a gate answering a different question.
  */
 export function armEngineAlerts(): void {
-  if (!WANTED || armed) return
+  if (armed) return
   const verdict = armVerdict(getAlerts())
   note(verdict.line)
   if (!verdict.arm) return
@@ -148,9 +127,8 @@ export function disarmEngineAlerts(): void {
   note('data-server alerts: the engine is gone; no alerts will fire until it is back')
 }
 
-/** Fires this launch actually PLAYED, and frames no def answered to. Both are reported on the line
- *  a drop prints, so a silence carries a number beside it rather than an absence. */
-let played = 0
+/** Frames no def answered to this launch, reported on the line a drop prints, so a silence carries
+ *  a number beside it rather than an absence. */
 let unplaceable = 0
 
 /**
@@ -176,7 +154,6 @@ export function playEngineFire(fire: FireMessage): boolean {
     )
     return false
   }
-  played += 1
   // STRAIGHT TO THE WINDOW THAT MAKES THE SOUND (JOS-499 item 7).
   //
   // THIS USED TO GO THROUGH THIS PROCESS'S OWN ALERTS MODULE — `alertsModule.engineFired(firing)`
@@ -196,9 +173,4 @@ export function playEngineFire(fire: FireMessage): boolean {
   // is the one thing the engine cannot do, which is ruling 9's whole point: make a noise.
   sendToMain(IPC.onAlertFired, firing)
   return true
-}
-
-/** How many engine fires this launch has played. */
-export function enginePlayedCount(): number {
-  return played
 }

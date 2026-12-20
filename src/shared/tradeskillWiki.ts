@@ -43,6 +43,7 @@
 //
 // No link to a guide is built here or anywhere in the app: the credit is text (owner, 2026-11-20).
 
+import type { EraAsk } from './eraView'
 import type { GuideMaterial } from './guideData'
 import type { ItemSource } from './itemSources'
 import { materialDrops, type BookIndex, type BookIngredient, type BookRecipe, type BookSpell, type LadderFilter, type MaterialDrops } from './tradeskillBook'
@@ -116,7 +117,7 @@ export interface MaterialOrigin {
 /** What `materialOrigin` reads beside the book: the merchant table, the era setting, and the material's drop sources (the Loot page's join). */
 export interface OriginAsk {
   sellers: SellerIndex
-  eraOnly: boolean
+  eraOnly: EraAsk
   drops: readonly ItemSource[]
 }
 

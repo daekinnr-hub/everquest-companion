@@ -257,6 +257,10 @@
           "description": "The ` - a rare creature - ` infix was on the line. Absent rather than false when it was not, which is the shape the app's payload has.",
           "type": "boolean"
         },
+        "lootLocked": {
+          "description": "The line ended ` (loot locked)`, the game's tail on a starred named mob's con (`*Deep scowls at you, ... (Lvl: 58) (loot locked)`). Absent rather than false when it did not, as `rare` is.",
+          "type": "boolean"
+        },
         "faction": {
           "description": "The faction rung the line printed (`scowls`, `threatening`, `amiably`, `ally`, ...), the parser's 1:1 key for the phrase, never inferred. Absent when the event carried none. The card shows it so a player chatting in another window still sees their standing (upstream issue #75).",
           "type": "string"

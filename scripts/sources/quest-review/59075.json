@@ -104,12 +104,11 @@
         "zone": "New Sebilis Expedition"
       },
       {
-        "id": "c3f586a5",
+        "id": "fcf20ed0",
         "kind": "kill",
         "npc": "Abomination of Ro",
         "order": 10,
-        "part": "Walkthrough",
-        "text": "Kill the Abomination of Ro (kill some failed experiments first if it does not pop)",
+        "text": "Kill Abomination of Ro",
         "zone": "New Sebilis Expedition"
       },
       {
@@ -133,30 +132,27 @@
         "zone": "New Sebilis Expedition"
       },
       {
-        "id": "474e5392",
+        "id": "557146ac",
         "kind": "kill",
         "npc": "Spirit of Dessication",
         "order": 13,
-        "part": "Walkthrough",
-        "text": "Kill the Spirit of Dessication (southern most room, /waypoint -623, -204)",
+        "text": "Kill Spirit of Dessication",
         "zone": "New Sebilis Expedition"
       },
       {
-        "id": "f885e252",
+        "id": "bdf404a3",
         "kind": "kill",
         "npc": "Flaming Wraith",
         "order": 14,
-        "part": "Walkthrough",
-        "text": "Kill the Flaming Wraith (southern most room, /waypoint -623, -204)",
+        "text": "Kill Flaming Wraith",
         "zone": "New Sebilis Expedition"
       },
       {
-        "id": "18a08849",
+        "id": "903b65c3",
         "kind": "kill",
         "npc": "A Vitrified Skeleton",
         "order": 15,
-        "part": "Walkthrough",
-        "text": "Kill A Vitrified Skeleton (western most room, /waypoint 116, 457)",
+        "text": "Kill A Vitrified Skeleton",
         "zone": "New Sebilis Expedition"
       },
       {
@@ -344,8 +340,8 @@
     "wikiFix": "Name the scroll item in each find step and name the failed experiments the Abomination needs."
   },
   "reason": "prose",
-  "reviewedAt": "2026-12-05",
-  "rulesHash": "6f1ca78df653",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "fbfd8a1df8d2",
   "signals": [
     "walkthroughNoSteps"
   ],

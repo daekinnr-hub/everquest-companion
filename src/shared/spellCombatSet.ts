@@ -69,6 +69,8 @@ export interface CombatPick {
   mana: number | null
   /** The lowest level a class in the trio gains it at. */
   gainedAt: number
+  /** From Rulers of Kunark: the level the player's rank lowered the stated level to (`spellRankLevel.ts`). */
+  loweredAt?: number
   classes: readonly ClassAbbr[]
 }
 
@@ -128,6 +130,7 @@ export function combatSet(
         metrics: row.metrics,
         mana: row.mana,
         gainedAt: row.gainedAt,
+        ...(row.loweredAt === undefined ? {} : { loweredAt: row.loweredAt }),
         classes: row.classes
       })
     }
@@ -143,6 +146,7 @@ export interface CombatSource {
   metrics: SpellMetrics
   mana: number | null
   gainedAt: number
+  loweredAt?: number
   classes: ClassAbbr[]
   iconId?: number
 }

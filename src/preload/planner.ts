@@ -23,6 +23,7 @@ import type { GearIndexPayload } from '../shared/planner/gear'
 import type { GearSet } from '../shared/planner/gearSet'
 import type { OwnershipPayload } from '../shared/planner/ownership'
 import type { WishList } from '../shared/planner/wishlist'
+import type { ItemTradeFacts } from '../shared/bazaarFacts'
 import type { BazaarWatchlist } from '../shared/bazaarWatch'
 
 export const plannerApi = {
@@ -105,6 +106,9 @@ export const plannerApi = {
 
   setBazaarWatch: (list: BazaarWatchlist): Promise<BazaarWatchlist> => ipcRenderer.invoke(IPC.bazaarWatchSet, list),
 
-  /** Save the Bazaar's offers as a CSV through a save dialog; the path, or null if cancelled. */
-  saveBazaarCsv: (text: string, name: string): Promise<string | null> => ipcRenderer.invoke(IPC.bazaarSaveCsv, text, name)
+  /** Save the Auction House tab's ledger as a CSV through a save dialog; the path, or null if cancelled. */
+  saveBazaarCsv: (text: string, name: string): Promise<string | null> => ipcRenderer.invoke(IPC.bazaarSaveCsv, text, name),
+
+  /** Each item's class and type, for the Auction House tab's filters. */
+  itemTradeFacts: (names: readonly string[]): Promise<Record<string, ItemTradeFacts>> => ipcRenderer.invoke(IPC.bazaarItemFacts, names)
 }

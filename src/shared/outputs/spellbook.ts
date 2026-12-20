@@ -37,6 +37,12 @@
 // THE PARSER IS STRICT, on the factions parser's argument: the real file had no irregular row, so a row
 // that is not `<integer 1..255> <TAB> <non-empty name>` is DROPPED rather than guessed at. Blank lines
 // are skipped and CR is stripped.
+//
+// THE NAME IS THE SECOND COLUMN ONLY (2026-12-15 patch: "The Spells section of the Actions window now has
+// a Source column"). If the dump grows a column after the name, it is ignored rather than read into the
+// name: `5 <TAB> Gate <TAB> Granted` is Gate. Before this, everything after the first tab was the name, so
+// a third column would have left every row unjoined and every spell "missing". Whatever a new column holds
+// is not read until a real dump shows it (plans/2026-12-15-patch-check.md).
 
 /** The level the dump writes for a spell no class of the current loadout casts. */
 export const OTHER_LOADOUT_LEVEL = 255
@@ -49,7 +55,7 @@ export interface SpellbookEntry {
   level: number | null
 }
 
-const ROW = /^(\d{1,3})\t(.*\S.*)$/
+const ROW = /^(\d{1,3})\t([^\t]*\S[^\t]*)(?:\t.*)?$/
 
 /** Every regular row of a spellbook dump, in file order. */
 export function parseSpellbookDump(text: string): SpellbookEntry[] {

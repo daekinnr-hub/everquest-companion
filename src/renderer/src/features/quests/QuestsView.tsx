@@ -6,91 +6,43 @@
 // PROGRESS COMES THROUGH ONE SEAM (questProgressSeam.ts); everything below takes it as props.
 // THE GRAPH IS BUILT HERE (questGraphHooks.ts), once per page, so the page and the node panel agree.
 
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, useCallback, useEffect, useRef, useState } from 'react'
 import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import type { ClassAbbr } from '@shared/classCombo'
-import { resolvedClasses } from '@shared/classCombo'
-import type { ZoneShort } from '@shared/maps'
-import type { TradeskillItemDoor } from '@shared/tradeskillItemDoor'
-import { readQuestGraphState, toggledOpen } from '@shared/quests/questGraphView'
-import { ticksFull } from '@shared/quests/questProgressStore'
 import type { NavBack } from '../../appRouting'
 import { useBackTarget, useForwardTarget } from '../../appBack'
-import type { MobTarget } from '../mobs/mobTarget'
-import type { MapFocus } from '../maps/mapFocus'
 import { ItemDrillDown } from '../mobs/MobDropRow'
-import { useComboSnap } from '../profiles/ClassComboData'
+import { useCurrentClasses } from '../profiles/ClassComboData'
 import { QuestBrowse } from './QuestBrowse'
 import { QuestNavRow } from './QuestNavRow'
 import { QuestPage } from './QuestPage'
 import { QuestPlanPage } from './QuestPlanPage'
-import { QuestSidePanel, questDockKind, type QuestPanelTarget } from './QuestSidePanel'
-import { useQuestViewPrefs } from './questViewPrefs'
-import { useDockWide } from '../../lib/DockPanel'
-import { dockRoom } from '@shared/dockPanel'
+import { QuestSidePanel, type QuestPanelTarget } from './QuestSidePanel'
 import { useQuestData, type QuestTabData } from './questData'
 import { useRouteGraph, type RouteGraph } from './questGraphHooks'
 import { BROWSE, type QuestSnapshot } from './questHistory'
-import { zoneShortFor, type QuestLinks } from './questPlaces'
-import { QuestPanelContext } from './questPanelContext'
+import type { QuestLinks } from './questPlaces'
 import { useQuestTabProgress, type QuestTabProgress } from './questProgressSeam'
-import { QuestStepContext } from './questStepContext'
 import { useQuestSidePanel } from './useQuestPanel'
 import { takeQuestStep } from './questStepPark'
-import { QuestPlanContext, type QuestPlanActions } from './QuestPlanButton'
+import { QuestContextProviders, useQuestLinks, useQuestPageContexts, type QuestDoors } from './questContexts'
 import { useQuestTabState, type QuestTabState } from './useQuestTabState'
 import { useQuestEvidenceServed } from './useQuestEvidence'
 import { LogStillReadingNote } from '../../components/LogReadInline'
 
-export interface QuestsViewProps {
+export interface QuestsViewProps extends QuestDoors {
   /** the app's Back contract: set when another tab's link opened a quest here */
   nav?: NavBack
   /** a quest page another tab asked for (`appRouting.openQuestPage`) */
   focusPage?: string | null
   focusNonce?: number
   onFocusConsumed?: () => void
-  onOpenMob?: (t: MobTarget) => void
-  onOpenMapZone?: (zone: ZoneShort) => void
-  /** the Zone map with one mob's pin ringed (`appRouting.openMapAt`): the NPC panel's "Show on map" */
-  onOpenMapAt?: (focus: MapFocus) => void
   onOpenLoot?: (item: string) => void
-  onOpenTradeskills?: (door: TradeskillItemDoor) => void
-  /** the Maps tab's World map (the plan page's "World map") */
-  onOpenWorldMap?: () => void
 }
 
 /** The classes the app believes this character runs, for "My classes". */
 function useMyClasses(): readonly ClassAbbr[] {
-  const current = useComboSnap().current
-  return useMemo(() => (current === null ? [] : resolvedClasses(current)), [current])
-}
-
-/** The doors a name opens: the panel, another quest in this tab, the Maps, Mobs and Tradeskills tabs. */
-function useQuestLinks(props: QuestsViewProps, tab: QuestTabState, setPanel: (t: QuestPanelTarget | null) => void): QuestLinks {
-  const { onOpenMapZone, onOpenMapAt, onOpenMob, onOpenTradeskills, onOpenWorldMap } = props
-  const { go } = tab
-  return useMemo(
-    () => ({
-      onOpenItem: (name: string) => setPanel({ kind: 'item', name }),
-      onOpenNpc: (name: string) => setPanel({ kind: 'npc', name }),
-      onOpenZone: (name: string) => setPanel({ kind: 'zone', name }),
-      onOpenQuest: (page: string) => go({ kind: 'quest', page }),
-      onOpenGuide: (page: string) => setPanel({ kind: 'guide', name: page }),
-      ...(onOpenMapZone === undefined
-        ? {}
-        : {
-            onOpenMap: (zone: string) => {
-              const short = zoneShortFor(zone)
-              if (short !== null) onOpenMapZone(short)
-            }
-          }),
-      ...(onOpenMapAt === undefined ? {} : { onOpenMapAt }),
-      ...(onOpenMob === undefined ? {} : { onOpenMob: (mob: string) => onOpenMob({ mob }) }),
-      ...(onOpenTradeskills === undefined ? {} : { onOpenTradeskills }),
-      ...(onOpenWorldMap === undefined ? {} : { onOpenWorldMap })
-    }),
-    [go, setPanel, onOpenMapZone, onOpenMapAt, onOpenMob, onOpenTradeskills, onOpenWorldMap]
-  )
+  return useCurrentClasses()
 }
 
 /** A link from another tab: open that quest on a fresh trail (Back leaves for that tab), then retire the ask. */
@@ -236,7 +188,10 @@ export default function QuestsView(props: QuestsViewProps): JSX.Element {
   const myClasses = useMyClasses()
   const [panel, setPanel] = useQuestSidePanel(tab.nav.route, tab.pageState, tab.patchPageState)
   const [fullItem, setFullItem] = useState<string | null>(null)
-  const links = useQuestLinks(props, tab, setPanel)
+  const { go } = tab
+  // another quest opens in this tab and joins its Back / Forward
+  const openQuest = useCallback((page: string) => go({ kind: 'quest', page }), [go])
+  const links = useQuestLinks(props, openQuest, setPanel)
   const appNav = props.nav
   // The tab it returns to comes back as it was left: the history entry carries it (lib/viewHistory.ts).
   const originBack = useCallback((): boolean => (appNav?.origin ?? null) !== null && appNav?.back() === true, [appNav])
@@ -247,75 +202,34 @@ export default function QuestsView(props: QuestsViewProps): JSX.Element {
   const closePanel = useCallback(() => setPanel(null), [setPanel])
   const rg = useRouteGraph(tab.nav.route, data, prog, tab.pageState)
   const openNode = useCallback((key: string) => setPanel({ kind: 'node', name: key }), [setPanel])
-  const { pageState, patchPageState } = tab
-  const nodeCtx = useMemo(
-    () =>
-      rg === null
-        ? undefined
-        : {
-            graph: rg.graph,
-            ...(rg.plan === undefined ? {} : { plan: rg.plan }),
-            progress: prog.progress,
-            evidence: prog.evidence,
-            setTick: prog.setTick,
-            loading: prog.loading,
-            onToggleOpen: (key: string) => patchPageState({ open: toggledOpen(readQuestGraphState(pageState).open, key) })
-          },
-    [rg, prog, pageState, patchPageState]
-  )
   // The item card belongs to the page it was opened on (the panel too: useQuestPanel.ts).
   const route = tab.nav.route
   useEffect(() => {
     setFullItem(null)
   }, [route])
   const nameOf = (s: QuestSnapshot): string => (s.route.kind === 'quest' ? (data.byPage.get(s.route.page)?.name ?? s.route.page) : s.route.kind === 'plan' ? 'Plan' : 'Quests')
-  // the room the graph leaves on its right: the panel's width as the player left it, docked on the right only
-  const dock = useQuestViewPrefs().dock
-  const wide = useDockWide()
-  const room = panel === null ? 0 : dockRoom(dock[questDockKind(panel.kind)], wide, window.innerWidth)
-  const panelView = useMemo(() => ({ nodeKey: panel?.kind === 'node' ? panel.name : null, open: panel !== null, room }), [panel, room])
-  const { progress, setTick, loading, evidence } = prog
-  const items = data.items
-  const logPending = !evidenceServed
-  const stepView = useMemo(() => ({ ticks: progress.ticks, full: ticksFull(progress), loading, setTick, evidence, items, logPending }), [progress, loading, setTick, evidence, items, logPending])
-  const { addToPlan, removeFromPlan } = prog
-  const planActions = useMemo<QuestPlanActions>(
-    () => ({
-      plan: new Set(progress.plan),
-      busy: loading,
-      // explicit operations, and none while progress is unknown (the quest page's own button waits too)
-      toggle: (page, planned) => {
-        if (loading) return
-        if (planned) removeFromPlan(page)
-        else addToPlan(page)
-      }
-    }),
-    [progress.plan, loading, addToPlan, removeFromPlan]
-  )
+  const ctx = useQuestPageContexts({ data, prog, rg, panel, pageState: tab.pageState, patchPageState: tab.patchPageState, evidenceServed })
+  const nodeCtx = ctx.nodeCtx
   return (
-    <QuestPlanContext.Provider value={planActions}>
-    <QuestPanelContext.Provider value={panelView}>
-      <QuestStepContext.Provider value={stepView}>
-        <Box ref={rootRef} data-testid="quests-view" sx={{ pb: 4 }}>
-          <QuestNavRow
-            nav={tab.nav}
-            nameOf={nameOf}
-            planCount={prog.progress.plan.length}
-            originLabel={appNav?.origin?.label}
-            onOrigin={appNav?.origin == null ? undefined : () => void originBack()}
-            onList={() => tab.go(BROWSE)}
-            onBack={() => void tab.back()}
-            onForward={() => void tab.forward()}
-            onOpenPlan={() => tab.go({ kind: 'plan' })}
-          />
-          {/* the log's ticks are still coming: unticked steps are not final (owner, 2026-12-05) */}
-          <LogStillReadingNote served={evidenceServed} />
-          {data.loading || data.error !== undefined ? <Loading error={data.error} /> : <RouteBody data={data} tab={tab} prog={prog} links={links} myClasses={myClasses} rg={rg} onOpenNode={openNode} />}
-          {panel !== null && <QuestSidePanel target={panel} data={data} links={links} onClose={closePanel} onFullItem={setFullItem} {...(nodeCtx === undefined ? {} : { nodeCtx })} />}
-          {fullItem !== null && <ItemDrillDown item={fullItem} onClose={() => setFullItem(null)} onOpenLoot={props.onOpenLoot} />}
-        </Box>
-      </QuestStepContext.Provider>
-    </QuestPanelContext.Provider>
-    </QuestPlanContext.Provider>
+    <QuestContextProviders ctx={ctx}>
+      <Box ref={rootRef} data-testid="quests-view" sx={{ pb: 4 }}>
+        <QuestNavRow
+          nav={tab.nav}
+          nameOf={nameOf}
+          planCount={prog.progress.plan.length}
+          originLabel={appNav?.origin?.label}
+          onOrigin={appNav?.origin == null ? undefined : () => void originBack()}
+          onList={() => tab.go(BROWSE)}
+          onBack={() => void tab.back()}
+          onForward={() => void tab.forward()}
+          onOpenPlan={() => tab.go({ kind: 'plan' })}
+        />
+        {/* the log's ticks are still coming: unticked steps are not final (owner, 2026-12-05) */}
+        <LogStillReadingNote served={evidenceServed} />
+        {data.loading || data.error !== undefined ? <Loading error={data.error} /> : <RouteBody data={data} tab={tab} prog={prog} links={links} myClasses={myClasses} rg={rg} onOpenNode={openNode} />}
+        {panel !== null && <QuestSidePanel target={panel} data={data} links={links} onClose={closePanel} onFullItem={setFullItem} {...(nodeCtx === undefined ? {} : { nodeCtx })} />}
+        {fullItem !== null && <ItemDrillDown item={fullItem} onClose={() => setFullItem(null)} onOpenLoot={props.onOpenLoot} />}
+      </Box>
+    </QuestContextProviders>
   )
 }

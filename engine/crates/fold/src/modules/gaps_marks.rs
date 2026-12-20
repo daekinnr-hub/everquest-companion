@@ -55,11 +55,19 @@ pub struct FeedMarks {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unknown: bool,
     /// Beside `unknown` on a con: the Gaps tab serves the row "may be a player" (owner, 2026-10-23).
-    #[serde(default, rename = "maybePlayer", skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        default,
+        rename = "maybePlayer",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub maybe_player: bool,
     /// The mob's wiki pages exist but none has a picture (the Gaps tab's Images row): screenshot
     /// it (owner, 2026-10-20). Never beside `unknown`, which wins.
-    #[serde(default, rename = "needsImage", skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        default,
+        rename = "needsImage",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub needs_image: bool,
 }
 
@@ -93,15 +101,28 @@ impl GapsModule {
     /// whole names (owner, 2026-10-23: "there is no 'a fragile'"). Elsewhere the shape is a mob's pet:
     /// the owner's log has 918 lines of `a dar ghoul knight pet`, 570 of `a worry wraith pet`.
     pub(super) fn filed_as<'a>(&self, k: &dyn Knowledge, name: &'a str) -> (bool, &'a str) {
-        let known = self.installed.mob_names.known_in(k, name, self.zone.as_deref());
+        let known = self
+            .installed
+            .mob_names
+            .known_in(k, name, self.zone.as_deref());
         let whole = self.zone.as_deref().is_some_and(is_tutorial_zone);
-        (known, if known || whole { name } else { owner_of_pet(name) })
+        (
+            known,
+            if known || whole {
+                name
+            } else {
+                owner_of_pet(name)
+            },
+        )
     }
 
     /// The tab's "may be a player": a one-word name only hailed or conned that the log has not yet
     /// shown to be an NPC (`gaps_players.rs`).
     pub(super) fn maybe_player(&self, row: &GapRow) -> bool {
-        let only_met = row.kinds.iter().all(|k| *k == "hailed" || *k == "considered");
+        let only_met = row
+            .kinds
+            .iter()
+            .all(|k| *k == "hailed" || *k == "considered");
         only_met && is_player_shaped_name(&row.name) && !self.who.is_npc(&row.name)
     }
 
@@ -119,7 +140,9 @@ impl GapsModule {
                 needs_image: false,
             },
             _ => FeedMarks {
-                needs_image: known && !self.who.is_player(name) && self.installed.mob_names.needs_image(k, name),
+                needs_image: known
+                    && !self.who.is_player(name)
+                    && self.installed.mob_names.needs_image(k, name),
                 ..FeedMarks::default()
             },
         }
@@ -154,7 +177,10 @@ impl GapsModule {
         let zone = self.zone.clone();
         let placed = self.mob_locs.target(mob, ev.ts(), zone.as_deref());
         // A player's con is no mob's level (gaps_players.rs).
-        let leveled = !self.who.is_player(mob) && self.mob_cons.con(mob, ev.int("level"), ev.bool("rare"), zone.as_deref());
+        let leveled = !self.who.is_player(mob)
+            && self
+                .mob_cons
+                .con(mob, ev.int("level"), ev.bool("rare"), zone.as_deref());
         let filed = placed | leveled | self.met(mob, false, ev);
         self.mark_slot.set(Some((ev.seq(), self.con_marks_of(mob))));
         filed

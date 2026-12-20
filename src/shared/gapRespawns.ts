@@ -13,6 +13,7 @@
 
 import type { GapAction, GapRow } from './gaps'
 import { wikiEditUrl } from './gapUrls'
+import { mobKey } from './mobKey'
 import { mobPageFinder } from './mobPageTitle'
 import { AGREES_MS, RULE_WORDS, verdictFor, verdictsOf, wikiRespawnText, type LearnedEvidence, type RespawnVerdict } from './respawnLearn'
 
@@ -123,7 +124,7 @@ function respawnRow(page: string, e: LearnedEvidence, v: RespawnVerdict): GapRow
 /** A Mobs row (a mob with no page) with the respawn its kills agree on, for its new page. */
 export function withLearnedRespawn(row: GapRow, learned: readonly LearnedEvidence[]): GapRow {
   if (row.domain !== 'mob' || row.respawn !== undefined) return row
-  const best = verdictFor(learned, row.name.trim().toLowerCase())
+  const best = verdictFor(learned, mobKey(row.name))
   return best === null ? row : { ...row, respawn: factOf(best.verdict) }
 }
 
@@ -133,16 +134,4 @@ export function withRespawnField(page: string, row: GapRow): string {
   if (text === undefined) return page
   const key = 'respawn_time'.padEnd(17)
   return page.replace(`| ${key} = \n`, `| ${key} = ${text}\n`)
-}
-
-/** The served snapshot with the Respawns rows joined and counted, and Mobs rows given their respawn. */
-export function withRespawnRows<S extends { rows: GapRow[]; totals: Record<string, number> }>(
-  snap: S,
-  learned: readonly LearnedEvidence[],
-  catalog: readonly TitledMob[]
-): S {
-  if (learned.length === 0) return snap
-  const rows = respawnGaps(learned, catalog)
-  const mobs = snap.rows.map((r) => withLearnedRespawn(r, learned))
-  return { ...snap, rows: [...mobs, ...rows], totals: { ...snap.totals, respawn: rows.length } }
 }

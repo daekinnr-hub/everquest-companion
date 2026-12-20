@@ -15,7 +15,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { AlertDef, PoisonSlowRecency, SpellCatalog, SpellCatalogEntry } from '@shared/types'
 import type { ClassAbbr } from '@shared/classCombo'
-import { resolvedClasses } from '@shared/classCombo'
 import {
   buildSpellLine,
   detectPoisonSlowOffers,
@@ -26,7 +25,7 @@ import {
   type RankUpgradeOffer,
   type SpellLine
 } from '@shared/spellLines'
-import { useComboSnap } from '../profiles/ClassComboData'
+import { useCurrentClasses } from '../profiles/ClassComboData'
 
 /**
  * localStorage key for offers the user waved away (session-independent, schema-free).
@@ -116,8 +115,7 @@ export function useSpellLines(
  * to the minimum across every class that can cast the line, flagged ambiguous.
  */
 export function useResolvedClasses(): ClassAbbr[] {
-  const combo = useComboSnap()
-  return useMemo(() => (combo.current ? resolvedClasses(combo.current) : []), [combo])
+  return useCurrentClasses()
 }
 
 /** One class-level chip: the DB fact, plus whether it is a class YOUR loadout resolved to. */

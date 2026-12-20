@@ -46,6 +46,8 @@ fn bazaar_corpus() {
     let ix = ItemIndex::new(names);
     let (mut trade, mut with_item, mut with_price, mut offers, mut priced) = (0, 0, 0, 0, 0);
     let mut counted = 0;
+    // The corpus's stamps are this PC's wall clock, read as the parser would.
+    let clock = eqlog::Clock::new(eqlog::host_timezone());
     for l in std::fs::read_to_string(corpus).unwrap().lines() {
         let Some((_, msg)) = super::chat_of(crate::message_overlay::message_text_of(l)) else {
             continue;
@@ -62,7 +64,13 @@ fn bazaar_corpus() {
             continue;
         }
         trade += 1;
-        let cap = super::day_of(l).map_or(ITEM_TIER_CAP, |d| item_tier_cap(&d));
+        let ts = (l.strip_prefix('[').and_then(|r| r.split(']').next()))
+            .map_or(0, |stamp| clock.parse_eq_timestamp(stamp));
+        let cap = if ts == 0 {
+            ITEM_TIER_CAP
+        } else {
+            item_tier_cap(ts)
+        };
         let o = parse_trade(msg, &ix, cap);
         offers += o.len();
         priced += o.iter().filter(|x| x.price_pp.is_some()).count();

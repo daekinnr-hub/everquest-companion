@@ -1,31 +1,26 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "Flaming Pungla is bought from Pungla for 3 gold; the page does not say it is handed in or used later, and the uncovered-item signal names it. The reward list under 'one of the following' has four blank entries; only Ringmail Armor Set is named, and the step does not list it as a sure receive. The Flaming Pungla purchase names the zone as Neriak - Foreign Quarter in the step but the start-zone field is Oggok.",
+  "note": "The page links Clurg as [[Clurg (NPC)|Clurg]] and writes Clurg; the parser kept the link target. It also dropped the dialogue with Clurg and the 3 gold purchase of a Flaming Pungla. The four blank reward entries name nothing.",
   "override": {
-    "handIns": [
-      {
-        "item": "Ogre Head"
-      }
-    ],
     "steps": [
       {
-        "id": "22625eae",
+        "id": "6813f1c3",
         "kind": "talk",
         "npc": "Clurg",
         "order": 0,
-        "part": "Walkthrough",
-        "text": "Ask Clurg about the imposter drink"
+        "text": "Ask Clurg about the imposter drink",
+        "zone": "Oggok"
       },
       {
         "coin": "3 gold",
-        "id": "00ce5fbd",
+        "id": "1eed7c20",
         "kind": "buy",
         "npc": "Pungla",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Flaming Pungla"
         ],
@@ -33,15 +28,14 @@
         "zone": "Neriak - Foreign Quarter"
       },
       {
-        "id": "bb63978b",
+        "id": "727817eb",
         "kind": "kill",
         "npc": "Pungla",
         "order": 2,
-        "part": "Walkthrough",
         "receives": [
           "Ogre Head"
         ],
-        "text": "Kill Pungla, loot the Ogre Head",
+        "text": "Kill Pungla and loot Ogre Head",
         "zone": "Neriak - Foreign Quarter"
       },
       {
@@ -77,12 +71,11 @@
             "item": "Ogre Head"
           }
         ],
-        "id": "bdf7163b",
+        "id": "e00d4f67",
         "kind": "give",
         "npc": "Clurg",
         "order": 3,
-        "part": "Walkthrough",
-        "text": "Return the Ogre Head to Clurg in Oggok",
+        "text": "Give Ogre Head to Clurg (NPC)",
         "zone": "Oggok"
       }
     ]
@@ -175,13 +168,15 @@
     ],
     "wikiFix": "Add a Checklist section with the three steps (give Pungla 3 gold, kill Pungla and loot the Ogre Head, return the Ogre Head to Clurg) and fill the four blank reward entries with item names."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "a2ab60c9eeb7",
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Give Ogre Head to Clurg (NPC)\": npc Clurg against the rules' Clurg (NPC)"
+  ],
+  "rulesHash": "70064bf284bf",
   "signals": [
     "uncoveredHandIn",
-    "unaccountedItems",
-    "walkthroughNoSteps"
+    "unaccountedItems"
   ],
   "validation": {
     "ok": true,
@@ -189,5 +184,5 @@
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section with the three steps (give Pungla 3 gold, kill Pungla and loot the Ogre Head, return the Ogre Head to Clurg) and fill the four blank reward entries with item names."
+  "wikiFix": "Add a Checklist section: Ask [[Clurg (NPC)|Clurg]] about the imposter drink; Give [[Pungla]] 3 gold (to receive [[Flaming Pungla]]); Kill [[Pungla]] to loot [[Ogre Head]]; Give [[Ogre Head]] to Clurg. Fill the four blank reward entries."
 }

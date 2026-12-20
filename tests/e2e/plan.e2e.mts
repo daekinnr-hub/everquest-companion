@@ -43,7 +43,7 @@
  *      row: a second click REMOVES (JOS-343), a third adds back, and the row's `data-wished` follows
  *      — which is the fold re-reading the wish document, not the control repainting itself.
  *   7. THE GEAR TAB'S HOVER COMPARISON IS ON THESE ROWS (owner ask, 2026-08-15 20:17). Asserted as
- *      mounting the SAME node (`gear-compare-pair`, keyed to the hovered item), because reuse is
+ *      mounting the SAME node (`gear-compare-card`, keyed to the hovered item), because reuse is
  *      the claim — `tests/gearCompare.test.mts` and `gear.e2e` already own what is IN it.
  *
  * NOTHING HERE IS A FROZEN NUMBER except the level this spec itself states (AGENTS.md, "frozen
@@ -85,14 +85,13 @@ const BRACKET = '[data-testid="plan-bracket"]'
 const TARGET = '[data-testid="plan-target"]'
 const ROLE = '[data-testid="plan-role"]'
 const REACH = '[data-testid="plan-reach"]'
-/** The comparison pair, by the testid the Gear tab's own spec reads — reuse is the claim. */
-const PAIR = '[data-testid="gear-compare-pair"]'
+/** The comparison card, by the testid the Gear tab's own spec reads — reuse is the claim. */
 const PAIR_ITEM = '[data-testid="gear-compare-card"]'
 /** The Loot drill-down, by the testids the wish list's own deep-link step reads (planner.e2e). */
 const LOOT_DETAIL = '[data-testid="loot-detail"]'
 const LOOT_TITLE = '[data-testid="loot-detail-title"]'
 
-/** One target row, and the name inside it that carries both affordances (Loot link, hover pair). */
+/** One target row, and the name inside it that carries both affordances (Loot link, hover card). */
 const targetOf = (key: string): string => `${TARGET}[data-item-key="${key}"]`
 const nameOf = (key: string): string => `${targetOf(key)} [data-testid="planner-donor-name"]`
 
@@ -364,13 +363,13 @@ async function stepToggleWish(page: Page, keys: readonly string[]): Promise<void
 /**
  * 7. THE GEAR TAB'S HOVER COMPARISON, ON A PLAN ROW.
  *
- * REUSE IS THE WHOLE CLAIM, so what is asserted is the identity of the node: `gear-compare-pair`
- * with the hovered item's own key on its left card. What is IN the pair — the stats, the equipped
+ * REUSE IS THE WHOLE CLAIM, so what is asserted is the identity of the node: `gear-compare-card`
+ * with the hovered item's own key. What is IN the card — the stats, the equipped
  * cells, the freshness line, the anchoring geometry — belongs to `gear.e2e`'s compare step and
  * `tests/gearCompare.test.mts`, and restating any of it here would be a second opinion about a
  * component this tab does not own.
  *
- * The pointer is parked afterwards so the pair closes and cannot sit over the overflow measurement.
+ * The pointer is parked afterwards so the card closes and cannot sit over the overflow measurement.
  */
 async function stepHoverCompare(page: Page, keys: readonly string[]): Promise<void> {
   const key = keys[0]
@@ -382,11 +381,11 @@ async function stepHoverCompare(page: Page, keys: readonly string[]): Promise<vo
   }
   const opened = await until(async () => (await countOf(page, `${PAIR_ITEM}[data-item-key="${key}"]`)) === 1, 20_000)
   check(
-    'hovering a plan target opens the SAME comparison pair the Gear tab opens',
+    'hovering a plan target opens the SAME comparison card the Gear tab opens',
     opened,
-    `${String(await countOf(page, PAIR))} pairs open for ${key}`
+    `${String(await countOf(page, PAIR_ITEM))} cards open for ${key}`
   )
-  // Park the pointer off the row so the pair leaves before anything else is measured.
+  // Park the pointer off the row so the card leaves before anything else is measured.
   await page.mouse.move(2, 2)
 }
 
@@ -436,7 +435,7 @@ async function main(): Promise<void> {
       if (await stepDing(page, log)) {
         await stepRuns(page)
         // The hover claim runs on rows the add step has already written to the wish list, which
-        // costs it nothing (the pair is about the ITEM, not about its wish state) and saves a
+        // costs it nothing (the card is about the ITEM, not about its wish state) and saves a
         // second read of the route.
         keys = await stepAddBracket(page)
         await stepToggleWish(page, keys)

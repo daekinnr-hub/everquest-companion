@@ -28,20 +28,23 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | alt-advancement.md | Alt. Advancement tab | `aa` |
 | auto-update-toggle.md | "Update automatically" switch in Preferences | `preferences` |
 | back-navigation.md | Back and Forward across tabs (mouse buttons, Alt+Left / Alt+Right): each tab put back as it was left; searches and filters kept by every door, with one Clear filters button | - (shell: `appRouting.ts`, `navOrigin.ts`, `lib/viewHistory.ts`) |
-| bazaar-tab.md | Bazaar tab and watchlist | `bazaar` |
+| bazaar-tab.md | Auction House tab (the Bazaar tab until 2026-12-16; view id `bazaar`) and the trade chat watchlist | `bazaar` |
 | bis-sheet.md | Best in slot tab (tier board) | `gear` (Bis*.tsx) |
 | branding.md | The Community Edition's logo (the compass; every icon file, `npm run gen:icon`) and the credit to the original author | - (`build/logo/`, `scripts/gen-icon.mts`, `preferences` ThanksSetting, README, `site/`) |
 | buff-conflicts.md | Buffs tab: conflicting buffs | `buffs` |
 | buff-durations.md | Buffs tab: durations table | `buffs` |
 | buff-tracking.md | Buffs tab and timer windows: which landings are drawn (whose casts, unknown sources) | `buffs` |
+| chat-tab.md | Chat tab: every chat message, searchable, the docked conversation panel, the noise and profanity filters | `chat` |
 | catch_all.md | Early mixed asks (installer prompt, scraper fixes, lag sweeps) | - |
 | class-detection.md | The character's classes (loadout) the app works out from the log: /who rows, casts, stances, skill-ups; what is not evidence | - (engine `combo` module) |
 | coin-and-deaths.md | Leveling range stats: coin and deaths | `leveling` |
 | collections.md | Collections tab (built from the client's files; in-collection marks wait on 2026-12-08) | `collections` |
 | code-signing.md | Signing the installer and what it ships (Azure Artifact Signing; the release workflow signs once the owner's secrets exist) | - (build, `.github/workflows/community-release.yml`) |
 | colorblind-mode.md | Colorblind-friendly colours: the Preferences > Appearance switch, the good / bad palette swap | `preferences`, - (`theme`, `shared/goodBad.ts`) |
+| owned-items.md | What counts as owned on every screen and where it is ("In collection" on Gear, BiS, Plan, Pets, Gaps, Quests, Sky) | - (`shared/planner/ownership.ts`, several tabs) |
 | pets.md | Pets tab (Pet Den): pet gear from your own storage, `/pet inventory check` | `pets` |
 | combat-procs.md | Proc counting on the Combat tab (procs list, PPM) | `combat` |
+| combat-skill-names.md | The names your swings get on the Combat tab: the special-attack lanes (Round Kick, Dragon Punch) and the loadout they hold to | - (engine `combat/others.rs`) |
 | competitor-quick-wins.md | Death recap, friends online, map heading arrow, swing timer | `combat`, `maps`, `overlays` |
 | con-card-standing.md | The /con card: colour, faction, resists | `mobs` |
 | cursor-ring.md | Cursor ring overlay | `preferences`, `overlays` |
@@ -55,6 +58,7 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | faction-tab.md | Faction tab | `factions` |
 | feedback-and-analytics.md | Issue links and analytics | `preferences` |
 | fix-combat-reading-log.md | Combat "Reading log..." and log-loading failures | `combat` |
+| find-in-page.md | Ctrl+F: find text on the page in the app window | - (components, app shell) |
 | fix-engine-read-latency.md | How fast the engine answers reads | - (engine, main) |
 | fix-sky-turnin-undo.md | Sky turn-in undo, reset and crediting | `posky` |
 | fix-spells-us-column-shift.md | `spells_us.txt` column layout | `spells` |
@@ -64,16 +68,23 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | gear-tab-improvements.md | Gear tab columns, filters and sockets | `gear` |
 | healing-meter.md | Healing on the meter | `combat` |
 | installer-size.md | Installer and download size | - (build) |
+| inventory.md | What the character holds and what each item is for (asked in fork #34; today "Everything you carry" on the Character tab) | `character`, `loot` |
 | install-help.md | Player guide to the browser and Windows warnings at install (`docs/INSTALL.md`, the README step, the release body) | - (documentation) |
 | item-hover-cards.md | Item hover cards | `loot` (shared item card) |
+| item-page.md | The Loot tab's page for one item, and the same page as a dialog (Mobs tab, Loot > Currencies) | `loot` (`itemPage/`, ItemDetailDialog, ItemDetailPane) |
 | item-icons-pack.md | Item icons pack | - (shared, main) |
 | leveling-zones.md | Leveling guide and zones | `leveling` |
 | licensing.md | Licence questions | - |
 | log-archive.md | Log archive | `preferences` |
+| loot-currencies.md | Loot tab Currencies section: the currency window, tokens, void motes; no log guess for motes | `loot` |
+| loot-epic-items.md | Loot tab epic chip (which epic takes a looted item) and the Only epic items switch | `loot` |
+| loot-era-filter.md | Loot tab era filter and era chip (Kunark items apart from classic ones) | `loot` |
+| loot-place.md | Where an item drops: Open world, Dungeon Crawl, Instance or Raid chips on source lines and "You looted it" lines (every item hover, Best in slot, Gear Source card, Loot drill-down, wish list) | `gear`, `loot`, `wishlist`, `lib` (lootedByYou, mobPlaces, PlaceChips) |
 | loot-search.md | Loot search: several words as chips, Any / All (Loot tab and the Overview widget) | `loot`, `overview` |
 | loot-sort-headers.md | Sortable Loot columns | `loot` |
 | macro-editor.md | Macros tab | `macros` |
 | map-improvements.md | Maps tab | `maps` |
+| mote-calculator.md | Loot tab Motes section: the mote and fragment calculator, its overlay and Read screen | `loot/motes` |
 | map-waypoints.md | Waypoint copy buttons on the map | `maps` |
 | meter-cadence.md | Meter refresh rate | `combat` |
 | meter-dps-clock.md | Meter DPS clock | `combat` |
@@ -102,6 +113,7 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | sky-rune-count.md | Sky item count sources | `posky` |
 | sky-rune-names.md | How a wind rune is named on screen | `posky`, `loot`, `overview`, `mobs`, `quests`, `overlays` |
 | slayer-tab.md | Slayer tab | `slayer` |
+| spell-copytext.md | Spells > Spells to share: the message made from carried scrolls, and other players' offers (PR #35) | `spells` |
 | spell-sets.md | Spells > Spell sets (includes the old Loadout) | `spells` |
 | spell-upgrades.md | Upgrades, Spellbook, New at this level | `spells` |
 | test-hygiene.md | Test census floors | - (tests) |
@@ -109,6 +121,7 @@ folder of its own (a cross-cutting, engine, main-process, build or documentation
 | timers-clear-all.md | Timers: Clear all | `timers` |
 | unlocks-tab.md | Unlocks tab | `unlocks` |
 | unreleased-gate.md | The UNRELEASED gate | - (shell) |
+| voidlings.md | Maps: where the voidlings are (log and wiki), the wiki export | `maps` |
 | whats-new.md | What's new page | `whatsnew` |
 | wiki-scraper-fixes.md | Wiki scraper corrections | - (scripts) |
 | wiki-traffic.md | The app never reads the wiki on its own | - (main) |

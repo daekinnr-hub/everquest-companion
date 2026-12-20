@@ -27,6 +27,7 @@ import type { JSX } from 'react'
 import { Link, Stack, Typography } from '@mui/material'
 import FavoriteIcon from '@mui/icons-material/Favorite'
 import { GUIDE_CREDITS, guideCreditLine } from '@shared/guideCredits'
+import { SOURCE_CREDITS } from '@shared/sourceCredits'
 import { EQLWIKI_TEXT_LICENCE } from '@shared/wiki'
 import type { PrefSection } from './PreferencesView'
 
@@ -59,7 +60,7 @@ export const IMAGE_CREDITS: readonly Credit[] = [
   {
     host: 'eqlwiki.com',
     url: 'https://eqlwiki.com/',
-    what: "the item icons throughout loot, inventory and the planner - and the item, spell and quest knowledge behind them, and the quest pages' own text in the Quests tab's Wiki guide",
+    what: "the item icons throughout loot, inventory and the planner - and the item, spell and quest knowledge behind them (a few item fields from the wiki's own Eye of Zomm data pack), and the quest pages' own text in the Quests tab's Wiki guide",
     // The wiki's About page: "all original text on EQL Wiki is licensed under Creative Commons
     // Attribution-ShareAlike 4.0 International", reused "with credit and attribution". One
     // constant for every credit of the wiki's text (shared/wiki.ts; the Wiki guide's credit line too).
@@ -69,6 +70,32 @@ export const IMAGE_CREDITS: readonly Credit[] = [
     }
   }
 ]
+
+/**
+ * Every other outside source, with the page that credits it (owner, 2026-12-14: "make sure we credit things like
+ * this in readme, about/thanks, and on the page"; shared/sourceCredits.ts). Names only, as the guides.
+ */
+function SourceCredits(): JSX.Element {
+  return (
+    <Stack spacing={0.5} data-testid="prefs-thanks-sources">
+      <Typography variant="body2">Guides, tools and models the app learned from or downloads:</Typography>
+      {SOURCE_CREDITS.map((c) => (
+        <Stack key={c.id} spacing={0.25}>
+          <Typography variant="body2" data-testid={`prefs-thanks-source-${c.id}`}>
+            {`${c.name}, by ${c.by}`}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {c.where === undefined ? `${c.what}.` : `${c.what}. On screen: ${c.where}.`}
+          </Typography>
+        </Stack>
+      ))}
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        The Maps tab draws the map files in your own EverQuest folder and shows the credit each map file carries.
+        None of these is affiliated with this app.
+      </Typography>
+    </Stack>
+  )
+}
 
 export function ThanksSetting(): JSX.Element {
   return (
@@ -159,6 +186,7 @@ export function ThanksSetting(): JSX.Element {
           Neither author is affiliated with this app.
         </Typography>
       </Stack>
+      <SourceCredits />
     </Stack>
   )
 }
@@ -180,7 +208,9 @@ export function thanksSection(): PrefSection {
           'about copyright author josh moyers original community edition logo kaltinril contributors ' +
           'thanks credit credits attribution wiki wikis eqlwiki project1999 p99 image images icon icons ' +
           'art portrait portraits picture source sources license attribution offline bundled shipped ' +
-          'tradeskill tradeskills guide guides author authors zakarsis myztikal kornerstore',
+          'tradeskill tradeskills guide guides author authors zakarsis myztikal kornerstore ' +
+          'almar almars eqlogparser eql info amerzel eqemu stacking kokoro voice rickman sound pack eye of zomm maps ' +
+          'patch notes daybreak official everquestlegends',
         content: <ThanksSetting />
       }
     ]

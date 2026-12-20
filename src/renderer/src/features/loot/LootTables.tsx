@@ -5,12 +5,21 @@ import type { ItemKnowledge } from '@shared/types'
 import type { Row } from '@shared/dataServer/protocol.generated'
 import type { WindowedRows } from '../../lib/useWindowedRows'
 import type { InventoryRow } from '../inventory/reconcile'
+import { useHeldWhere } from '../inventory/useHeldWhere'
 import type { GroupRow, KeyedLoot } from './lootGrouping'
-import { EngineFlatRow, FlatRow, GroupedRow } from './lootRows'
+import { EngineFlatRow, FlatRow, GroupedRow, estimateOf } from './lootRows'
 import type { LootSort, LootSortKey } from './lootSort'
-import { SortHeadCell } from '../../lib/SortHeadCell'
+import { SORT_ICON_SX, SortHeadCell } from '../../lib/SortHeadCell'
 import { useColumnSort, type ColumnSortSpec, type ColumnSortState } from '../../lib/useTableSort'
 import { namesUpNumbersDown, sortByColumn, TABLE_SORT_KEYS, type ColumnSort, type SortValue } from '@shared/tableSort'
+import { itemDisplayName } from '@shared/itemDisplayName'
+import { MUI_TABLE_METRICS, type FitCell, type FitColumn, type FitPiece } from '../../lib/columnFit'
+import { TABLE_WIDTH_KEYS } from '../../lib/columnResize'
+import { ColumnGrip, ColumnResizeScope, useColumnWidths } from '../../lib/useColumnResize'
+import { useColumnFit } from '../../lib/useColumnFit'
+import { FitColGroup, fitTableSx } from '../../lib/FitColGroup'
+import { formatShortStamp } from '../../lib/formatDate'
+import { isQuestItem } from './lootItemData'
 
 /** The flat ledgers' four columns. Every one sorts (owner, 2026-12-03); newest first is the start. */
 export type FlatLootCol = 'time' | 'item' | 'from' | 'zone'
@@ -35,17 +44,16 @@ function FlatHead({ sort }: { sort: ColumnSortState<FlatLootCol> }): JSX.Element
   return (
     <TableHead>
       <TableRow>
-        <SortHeadCell col="time" state={sort} testid="loot-flat-sort-time" sx={{ width: '15%' }}>
+        <SortHeadCell col="time" state={sort} testid="loot-flat-sort-time">
           Time
         </SortHeadCell>
-        {/* No width: the item NAME takes whatever the stated columns leave. */}
         <SortHeadCell col="item" state={sort} testid="loot-flat-sort-item">
           Item
         </SortHeadCell>
-        <SortHeadCell col="from" state={sort} testid="loot-flat-sort-from" sx={{ width: '24%' }}>
+        <SortHeadCell col="from" state={sort} testid="loot-flat-sort-from">
           From
         </SortHeadCell>
-        <SortHeadCell col="zone" state={sort} testid="loot-flat-sort-zone" sx={{ width: '20%' }}>
+        <SortHeadCell col="zone" state={sort} testid="loot-flat-sort-zone">
           Zone
         </SortHeadCell>
       </TableRow>
@@ -59,17 +67,74 @@ function FlatHead({ sort }: { sort: ColumnSortState<FlatLootCol> }): JSX.Element
  * An AUTO-layout table sizes its columns from the widest cell it can see, and a windowed table can
  * only ever see a screenful: scrolling swaps the rows underneath, the widest visible item name
  * changes, the columns re-measure and the row heights move with them — under a hook whose every
- * index assumes they cannot. Fixed layout takes the widths from the HEADER row alone, so the
+ * index assumes they cannot. Fixed layout takes the widths from the `<colgroup>` alone, so the
  * geometry stops depending on which slice happens to be mounted, and a long name is clipped by the
  * cell rather than being allowed to wrap the row to two lines.
  *
- * Percentages, not pixels, so the columns always add up to the pane the user actually has: a fixed
- * table whose stated widths exceed its box grows past it and hands the ledger a horizontal
- * scrollbar. Every stated width is a percentage now — the one pixel exception was the favorite
- * star's 44 px column, which left with the star (JOS-345); the unstated Item column simply
- * absorbed it, since it is the column that takes whatever the others leave.
+ * THE WIDTHS ARE THE CONTENT'S (owner, 2026-12-12: "just allow things to increase to maximums if
+ * they need to (set some max)"). Each column is as wide as its header and its widest cell over EVERY
+ * row, not the screenful (`lib/columnFit.ts`, measured in the app's font), up to its kind's maximum;
+ * the Item column takes what the others leave and never less than its own fit. The percentages
+ * that stood here squeezed "Times looted" to "Times looteo" and the zones to "Zo" at a 1000 px
+ * window; now a pane narrower than the columns scrolls the ledger sideways in its own box.
  */
-const FIXED_TABLE = { tableLayout: 'fixed' } as const
+/** Beside an item's name: its icon (22) and the gap after it (8), then room for one knowledge tag ("tradeskill",
+ *  "quest", an epic's): those are read per drawn row (KnowledgeBadge), so the fit keeps the widest one's room. */
+const ITEM_BESIDE = 30 + 64
+/** A tag chip beside a name: its 11 px word, its padding and border, the gap before it. */
+const tag = (text: string): FitPiece => ({ text, size: 11, pad: 22 })
+const nameCell = (name: string, shown: string, disposition: string | undefined): FitPiece[] => [
+  { text: shown },
+  ...(isQuestItem(name) ? [tag('PoSky')] : []),
+  ...(disposition === undefined ? [] : [tag(disposition)])
+]
+const ITEM_MAX = 440
+
+const FLAT_IDS = ['time', 'item', 'from', 'zone'] as const
+const FLAT_FIT: readonly FitColumn<KeyedLoot>[] = [
+  { id: 'time', label: 'Time', kind: 'number', sortable: true, cell: (e) => formatShortStamp(e.ts) },
+  {
+    id: 'item',
+    label: 'Item',
+    kind: 'name',
+    sortable: true,
+    max: ITEM_MAX,
+    extra: ITEM_BESIDE,
+    cell: (e) => [
+      ...nameCell(e.item, e.count && e.count > 1 ? `${String(e.count)} × ${itemDisplayName(e.item, e.count)}` : itemDisplayName(e.item), e.disposition),
+      ...(e.created ? [{ text: `→ ${e.created}`, size: 12, pad: 8 }] : [])
+    ]
+  },
+  { id: 'from', label: 'From', kind: 'place', sortable: true, cell: (e) => e.source ?? '-' },
+  { id: 'zone', label: 'Zone', kind: 'place', sortable: true, cell: (e) => e.zone ?? '-' }
+]
+const cellText = (r: Row, name: string): string => {
+  const v = r.cells[name]
+  return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : ''
+}
+const ENGINE_FIT: readonly FitColumn<Row>[] = [
+  { id: 'time', label: 'Time', kind: 'number', sortable: true, cell: (r) => cellText(r, 'at') },
+  {
+    id: 'item',
+    label: 'Item',
+    kind: 'name',
+    sortable: true,
+    max: ITEM_MAX,
+    extra: ITEM_BESIDE,
+    cell: (r) => {
+      const item = cellText(r, 'item')
+      const count = r.cells.count
+      const created = cellText(r, 'created')
+      const disposition = cellText(r, 'disposition')
+      return [
+        ...nameCell(item, typeof count === 'number' && count > 1 ? `${String(count)} × ${itemDisplayName(item, count)}` : itemDisplayName(item), disposition === '' ? undefined : disposition),
+        ...(created === '' ? [] : [{ text: `→ ${created}`, size: 12, pad: 8 }])
+      ]
+    }
+  },
+  { id: 'from', label: 'From', kind: 'place', sortable: true, cell: (r) => cellText(r, 'from') || '-' },
+  { id: 'zone', label: 'Zone', kind: 'place', sortable: true, cell: (r) => cellText(r, 'zone') || '-' }
+]
 
 // The spacer rows (top/bottom) that reserve the full scroll height so only the visible
 // slice of MUI rows is ever mounted — see useWindowedRows.
@@ -131,16 +196,32 @@ export function LootTable({
   )
 }
 
-/** The grouped table's columns, each a sort key; no width on Item, which takes what is left.
+/** The grouped table's columns, each a sort key; Item takes what the others leave (the fit above).
  *  The inventory header carries its caveat as ONE WORD (JOS-127 + the house tooltip diet): a
  *  popper on a sticky header hangs over the first rows, and every row is a control. */
-const GROUPED_COLUMNS: readonly { key: LootSortKey; label: string; width?: string; right?: boolean }[] = [
+const GROUPED_COLUMNS: readonly { key: LootSortKey; label: string; right?: boolean }[] = [
   { key: 'item', label: 'Item' },
-  { key: 'count', label: 'Times looted', width: '11%', right: true },
-  { key: 'inventory', label: 'In inventory (est.)', width: '13%', right: true },
-  { key: 'source', label: 'Top source', width: '20%' },
-  { key: 'zones', label: 'Zones', width: '8%', right: true },
-  { key: 'recent', label: 'Last looted', width: '15%' }
+  { key: 'count', label: 'Times looted', right: true },
+  { key: 'inventory', label: 'In inventory (est.)', right: true },
+  { key: 'source', label: 'Top source' },
+  { key: 'zones', label: 'Zones', right: true },
+  { key: 'recent', label: 'Last looted' }
+]
+const GROUPED_IDS = GROUPED_COLUMNS.map((c) => c.key)
+/** The held cell: its chip (lootRows' InventoryEstimate), "~12" or "~12 · since export", or a dash. */
+const heldCell = (g: GroupRow, inv: InventoryRow | undefined): FitCell => {
+  const { n, since } = estimateOf(g, inv)
+  if (n <= 0) return '-'
+  return [tag(since > 0 ? `~${String(n)} · since export` : `~${String(n)}`)]
+}
+/** The grouped table's columns, for its fit; the held cell reads the reconciled counts. */
+const groupedFit = (invByKey: Map<string, InventoryRow>): readonly FitColumn<GroupRow>[] => [
+  { id: 'item', label: 'Item', kind: 'name', sortable: true, max: ITEM_MAX, extra: ITEM_BESIDE, cell: (g) => nameCell(g.item, itemDisplayName(g.item), g.disposition) },
+  { id: 'count', label: 'Times looted', kind: 'number', sortable: true, cell: (g) => (g.invOnly ? '-' : String(g.count)) },
+  { id: 'inventory', label: 'In inventory (est.)', kind: 'number', sortable: true, cell: (g) => heldCell(g, invByKey.get(g.countKey)) },
+  { id: 'source', label: 'Top source', kind: 'place', sortable: true, cell: (g) => g.topSource ?? '-' },
+  { id: 'zones', label: 'Zones', kind: 'number', sortable: true, cell: (g) => String(g.zoneCount || '-') },
+  { id: 'recent', label: 'Last looted', kind: 'number', sortable: true, cell: (g) => (g.invOnly ? '-' : formatShortStamp(g.last)) }
 ]
 
 /** The grouped header: every column sorts on a click, a second click flips it. The row's testid
@@ -153,10 +234,10 @@ function GroupedHead({ sort, onSort }: { sort: LootSort; onSort: (key: LootSortK
           <TableCell
             key={c.key}
             align={c.right === true ? 'right' : undefined}
-            sx={c.width === undefined ? undefined : { width: c.width }}
             sortDirection={sort.key === c.key ? sort.dir : false}
           >
             <TableSortLabel
+              sx={SORT_ICON_SX}
               active={sort.key === c.key}
               direction={sort.key === c.key ? sort.dir : 'asc'}
               onClick={() => onSort(c.key)}
@@ -164,6 +245,7 @@ function GroupedHead({ sort, onSort }: { sort: LootSort; onSort: (key: LootSortK
             >
               {c.label}
             </TableSortLabel>
+            <ColumnGrip col={c.key} />
           </TableCell>
         ))}
       </TableRow>
@@ -188,23 +270,31 @@ export function GroupedLootTable({
   sort: LootSort
   onSort: (key: LootSortKey) => void
 }): JSX.Element {
+  const where = useHeldWhere()
+  const fitCols = useMemo(() => groupedFit(invByKey), [invByKey])
+  const widths = useColumnWidths(TABLE_WIDTH_KEYS.lootGrouped)
+  const fit = useColumnFit(fitCols, rows, MUI_TABLE_METRICS, widths.user)
   return (
-    <Table size="small" stickyHeader sx={FIXED_TABLE}>
-      <GroupedHead sort={sort} onSort={onSort} />
-      <TableBody>
-        <PadRow height={win.topPad} colSpan={6} />
-        {rows.slice(win.start, win.end).map((g) => (
-          <GroupedRow
-            key={g.key}
-            g={g}
-            knowledge={knowledgeByKey.get(g.countKey)}
-            inv={invByKey.get(g.countKey)}
-            onSelect={onSelect}
-          />
-        ))}
-        <PadRow height={win.bottomPad} colSpan={6} />
-      </TableBody>
-    </Table>
+    <ColumnResizeScope widths={widths} cols={fitCols} ids={GROUPED_IDS} flex="item" fit={fit} testId="loot-grouped">
+      <Table size="small" stickyHeader sx={fitTableSx(fit)} data-testid="loot-grouped-table">
+        <FitColGroup ids={GROUPED_IDS} fit={fit} flex="item" />
+        <GroupedHead sort={sort} onSort={onSort} />
+        <TableBody>
+          <PadRow height={win.topPad} colSpan={6} />
+          {rows.slice(win.start, win.end).map((g) => (
+            <GroupedRow
+              key={g.key}
+              g={g}
+              knowledge={knowledgeByKey.get(g.countKey)}
+              inv={invByKey.get(g.countKey)}
+              where={where}
+              onSelect={onSelect}
+            />
+          ))}
+          <PadRow height={win.bottomPad} colSpan={6} />
+        </TableBody>
+      </Table>
+    </ColumnResizeScope>
   )
 }
 
@@ -244,41 +334,46 @@ export function EngineLootTable({
   /** the header's order; the ENGINE sorts by it (the ledger's descriptor), this table only draws */
   sort: ColumnSortState<FlatLootCol>
 }): JSX.Element {
+  const widths = useColumnWidths(TABLE_WIDTH_KEYS.lootEngine)
+  const fit = useColumnFit(ENGINE_FIT, rows, MUI_TABLE_METRICS, widths.user)
   return (
-    <Table size="small" stickyHeader sx={FIXED_TABLE}>
-      <TableHead>
-        <TableRow>
-          <SortHeadCell col="time" state={sort} testid="loot-engine-sort-time" sx={{ width: '15%' }}>
-            Time
-          </SortHeadCell>
-          <SortHeadCell col="item" state={sort} testid="loot-engine-sort-item">
-            Item
-          </SortHeadCell>
-          <SortHeadCell col="from" state={sort} testid="loot-engine-sort-from" sx={{ width: '24%' }}>
-            From
-          </SortHeadCell>
-          <SortHeadCell col="zone" state={sort} testid="loot-engine-sort-zone" sx={{ width: '20%' }}>
-            Zone
-          </SortHeadCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        <PadRow height={win.topPad} colSpan={4} />
-        {/* `slice` over the VIEWPORT window, which is the one slice this file has always done and is
-            not a domain operation: it selects which of the rows the engine already ordered are
-            mounted. Nothing is re-ordered, re-keyed or dropped. The React key is the engine's own
-            row key — identity outside the data, exactly as the diff protocol sends it. */}
-        {rows.slice(win.start, win.end).map((r) => (
-          <EngineFlatRow
-            key={r.key}
-            cells={r.cells}
-            knowledge={knowledgeByKey.get(keyOf(r))}
-            onSelect={onSelect}
-          />
-        ))}
-        <PadRow height={win.bottomPad} colSpan={4} />
-      </TableBody>
-    </Table>
+    <ColumnResizeScope widths={widths} cols={ENGINE_FIT} ids={FLAT_IDS} flex="item" fit={fit} testId="loot-engine">
+      <Table size="small" stickyHeader sx={fitTableSx(fit)} data-testid="loot-engine-table">
+        <FitColGroup ids={FLAT_IDS} fit={fit} flex="item" />
+        <TableHead>
+          <TableRow>
+            <SortHeadCell col="time" state={sort} testid="loot-engine-sort-time">
+              Time
+            </SortHeadCell>
+            <SortHeadCell col="item" state={sort} testid="loot-engine-sort-item">
+              Item
+            </SortHeadCell>
+            <SortHeadCell col="from" state={sort} testid="loot-engine-sort-from">
+              From
+            </SortHeadCell>
+            <SortHeadCell col="zone" state={sort} testid="loot-engine-sort-zone">
+              Zone
+            </SortHeadCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          <PadRow height={win.topPad} colSpan={4} />
+          {/* `slice` over the VIEWPORT window, which is the one slice this file has always done and is
+              not a domain operation: it selects which of the rows the engine already ordered are
+              mounted. Nothing is re-ordered, re-keyed or dropped. The React key is the engine's own
+              row key — identity outside the data, exactly as the diff protocol sends it. */}
+          {rows.slice(win.start, win.end).map((r) => (
+            <EngineFlatRow
+              key={r.key}
+              cells={r.cells}
+              knowledge={knowledgeByKey.get(keyOf(r))}
+              onSelect={onSelect}
+            />
+          ))}
+          <PadRow height={win.bottomPad} colSpan={4} />
+        </TableBody>
+      </Table>
+    </ColumnResizeScope>
   )
 }
 
@@ -296,21 +391,27 @@ export function FlatLootTable({
   const sort = useColumnSort(TABLE_SORT_KEYS.lootFlat, FLAT_LOOT_SORT)
   // The whole ledger is ordered, then the viewport window is cut from it.
   const sorted = useMemo(() => sortFlat(events, sort.sort), [events, sort.sort])
+  // Fitted over the events, not the sorted copy: a sort changes no width.
+  const widths = useColumnWidths(TABLE_WIDTH_KEYS.lootFlat)
+  const fit = useColumnFit(FLAT_FIT, events, MUI_TABLE_METRICS, widths.user)
   return (
-    <Table size="small" stickyHeader sx={FIXED_TABLE}>
-      <FlatHead sort={sort} />
-      <TableBody>
-        <PadRow height={win.topPad} colSpan={4} />
-        {sorted.slice(win.start, win.end).map((e, i) => (
-          <FlatRow
-            key={`${e.ts}-${e.item}-${win.start + i}`}
-            e={e}
-            knowledge={knowledgeByKey.get(e.countKey)}
-            onSelect={onSelect}
-          />
-        ))}
-        <PadRow height={win.bottomPad} colSpan={4} />
-      </TableBody>
-    </Table>
+    <ColumnResizeScope widths={widths} cols={FLAT_FIT} ids={FLAT_IDS} flex="item" fit={fit} testId="loot-flat">
+      <Table size="small" stickyHeader sx={fitTableSx(fit)} data-testid="loot-flat-table">
+        <FitColGroup ids={FLAT_IDS} fit={fit} flex="item" />
+        <FlatHead sort={sort} />
+        <TableBody>
+          <PadRow height={win.topPad} colSpan={4} />
+          {sorted.slice(win.start, win.end).map((e, i) => (
+            <FlatRow
+              key={`${e.ts}-${e.item}-${win.start + i}`}
+              e={e}
+              knowledge={knowledgeByKey.get(e.countKey)}
+              onSelect={onSelect}
+            />
+          ))}
+          <PadRow height={win.bottomPad} colSpan={4} />
+        </TableBody>
+      </Table>
+    </ColumnResizeScope>
   )
 }

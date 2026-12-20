@@ -85,7 +85,7 @@
 // fits a resist from.
 
 import { axisFromResistType, type ResistAxis, type ResistDebuffSlot, type SpellEffectSlot, type SpellHpSlot, type SpellResistInfo, type SpellResistTable } from '../../shared/resistTypes'
-import { spellCanonKey } from '../../shared/spellKey'
+import { spellCanonKey, spellUpgrade } from '../../shared/spellKey'
 import { spellsUsShift, unshiftRow } from './spellsUsLayout'
 // The column numbers have ONE definition, shared with the engine's reader (its test holds its Rust
 // consts equal to the file). The notes below say how each index was measured.
@@ -377,6 +377,14 @@ function prefer(existing: { info: SpellResistInfo; playable: boolean }, playable
   return !existing.playable && playable
 }
 
+type Seen = Map<string, { info: SpellResistInfo; playable: boolean }>
+
+/** Whether a row takes `key`: the first row there, or a playable one over a row no class can cast. */
+function takes(seen: Seen, key: string, playable: boolean): boolean {
+  const existing = seen.get(key)
+  return !existing || prefer(existing, playable)
+}
+
 /**
  * Parse the whole file. ~74k rows; measured around 350 ms on the owner's machine, which is
  * exactly why the caller runs it on a worker thread (JOS-371: no synchronous multi-MB work on the
@@ -384,7 +392,12 @@ function prefer(existing: { info: SpellResistInfo; playable: boolean }, playable
  */
 export function parseSpellsUs(text: string): SpellResistTable {
   const table: SpellResistTable = {}
-  const seen = new Map<string, { info: SpellResistInfo; playable: boolean }>()
+  const seen: Seen = new Map()
+  // A spell whose own name ends in a numeral (`Cannibalize II`) ALSO keeps its row under its own
+  // key, by the same rule: the family fold hands `cannibalize` to the base spell, and a by-name
+  // reader (`clientSpellRow`, resistTypes.ts) asks for the numbered spell's own row first. Additive:
+  // ~50 of those names have no base row, and the family key is what ledger and catalog keys read.
+  const seenOwn: Seen = new Map()
   const shift = spellsUsShift(text)
   for (const line of text.split('\n')) {
     if (!line) continue
@@ -395,11 +408,19 @@ export function parseSpellsUs(text: string): SpellResistTable {
     const key = spellCanonKey(name)
     if (!key) continue
     const playable = classLevels(f).any
-    const existing = seen.get(key)
-    if (existing && !prefer(existing, playable)) continue
+    const own = spellUpgrade(name).key
+    const takeFamily = takes(seen, key, playable)
+    const takeOwn = own !== key && takes(seenOwn, own, playable)
+    if (!takeFamily && !takeOwn) continue
     const info = rowInfo(f)
-    seen.set(key, { info, playable })
-    table[key] = info
+    if (takeFamily) {
+      seen.set(key, { info, playable })
+      table[key] = info
+    }
+    if (takeOwn) {
+      seenOwn.set(own, { info, playable })
+      table[own] = info
+    }
   }
   return table
 }

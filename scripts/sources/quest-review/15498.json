@@ -21,15 +21,14 @@
         "zone": "North Qeynos"
       },
       {
-        "id": "72b22973",
+        "id": "33f202b6",
         "kind": "kill",
         "npc": "A rabid grizzly",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Putrid Bear Hide"
         ],
-        "text": "Kill a rabid grizzly and loot its putrid hide",
+        "text": "Kill A rabid grizzly",
         "zone": "Qeynos Hills"
       },
       {
@@ -165,8 +164,8 @@
     "wikiFix": "Add a Checklist section: talk to Priestess Caulria, kill a rabid grizzly for its putrid hide, hand the hide in; name the faction in the dubious note and fill the Missing Dialog."
   },
   "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "d659be3f72c7",
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "2f343ff25b82",
   "signals": [
     "walkthroughNoSteps",
     "factionWordNoGate"

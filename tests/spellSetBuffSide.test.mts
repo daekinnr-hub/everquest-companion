@@ -34,6 +34,8 @@ import {
   suggestStackNames
 } from '../src/shared/spellSetSuggest'
 import type { PartyMember } from '../src/shared/spellParty'
+import type { SpellDbFile } from '../src/shared/types'
+import spellsJson from '../src/main/data/spells.json' with { type: 'json' }
 
 const REAL = buildLevelUnlocks()
 const NEC_TRIO = ['MNK', 'NEC', 'WAR'] as never
@@ -153,7 +155,7 @@ test('the Loadout view is retired: no tab, and a stored spellLoadout opens Spell
   const src = readFileSync(new URL('../src/renderer/src/appViews.ts', import.meta.url), 'utf8')
   assert.match(src, /RETIRED_VIEWS[^=]*= \{[^}]*spellLoadout: 'spellLines'/, 'a stored spellLoadout lands on spellLines')
   assert.doesNotMatch(src, /\| 'spellLoadout'/, 'not a View any more')
-  assert.match(src, /\['spells', 'spellUpgrades', 'spellLines'\] as const/, 'the tab bar: Spellbook, Upgrades, Spell sets')
+  assert.match(src, /\['spells', 'spellUpgrades', 'spellLines', 'spellCopytext'\] as const/, 'the tab bar: Spellbook, Upgrades, Spell sets, Spell copytext')
   assert.match(src, /RETIRED_VIEWS\[stored\]/, 'the remembered Spells tab is mapped too')
 })
 
@@ -262,8 +264,13 @@ test("the rule is the Buff set's: the Pet set keeps a short pet buff", () => {
 
 const permNames = new Set(REAL.spells.filter((s) => s.permanent === true).map((s) => s.name))
 
-test('the catalog marks the self buffs the page calls Permanent (62 rows less the NPC-only Fire Elemental Aura), and nothing timed', () => {
-  assert.equal(permNames.size, 61)
+test('the catalog marks the self buffs the page calls Permanent (less the NPC-only Fire Elemental Aura), and nothing timed', () => {
+  // Intent kept: the mark is exactly the page's word, counted by a second route (the raw scrape's `durationText`
+  // over the rows the catalog lists), not a count of rows that moves with each delta (61, then 64 on 2026-12-12).
+  const listed = new Set(REAL.spells.map((s) => s.name))
+  const pageSays = new Set((spellsJson as SpellDbFile).spells.filter((s) => listed.has(s.name) && /permanent/i.test(s.durationText ?? '')).map((s) => s.name))
+  assert.deepEqual([...permNames].sort(), [...pageSays].sort())
+  assert.ok(permNames.size >= 55, `only ${String(permNames.size)} permanent buffs`)
   for (const n of ['Yaulp', 'Rage', 'Divine Might', 'Valor of Marr', 'Instrument of Nife', 'Thistlecoat', 'Arch Shielding']) {
     assert.ok(permNames.has(n), `${n} is permanent`)
   }

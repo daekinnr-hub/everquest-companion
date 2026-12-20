@@ -71,7 +71,7 @@ async function pointerAway(p: Page): Promise<void> {
 
 async function stepBeta(page: Page): Promise<void> {
   await page.waitForSelector(nav('quests'), { timeout: 60_000 })
-  for (const [id, name] of [['quests', 'Quests'], ['collections', 'Collections']] as const) {
+  for (const [id, name] of [['quests', 'Quests'], ['collections', 'Collections'], ['chat', 'Chat']] as const) {
     const mark = await page.$eval(nav(`${id}-beta`), (el) => (el as HTMLElement).innerText).catch(() => '')
     check(`the ${name} row carries "(beta)"`, mark === '(beta)', mark)
     check(`…and is named "${name}, beta"`, (await attr(page, nav(id), 'aria-label')) === `${name}, beta`)
@@ -84,7 +84,8 @@ async function stepBeta(page: Page): Promise<void> {
     check(`…on one line: the row is as tall as the Maps row`, one < 0.5, String(one))
   }
   // Quests, Collections and Pets (2026-12-04, appViews.ts BETA_VIEWS) carry the mark; pets-tab.e2e checks Pets' own.
-  check('Gear and Spells stay unmarked', (await countOf(page, '[data-testid$="-beta"]')) === 3)
+  // Quests, Collections, Pets and Chat carry the mark; Gear and Spells do not
+  check('Gear and Spells stay unmarked', (await countOf(page, '[data-testid$="-beta"]')) === 4)
   check('the menu is a nav landmark', (await countOf(page, 'nav[aria-label="Main menu"]')) === 1)
   check('the collapse button says what it does', (await attr(page, TOGGLE, 'aria-label')) === 'Collapse menu to icons' && (await attr(page, TOGGLE, 'aria-expanded')) === 'true')
   await shoot(page, '1-expanded-beta')
@@ -213,7 +214,7 @@ async function stepHide(page: Page): Promise<void> {
   check('the eye hides the Maps row', await gone(page, nav('maps')))
   check('…without navigating', await selected(page, nav('overview')))
   check('…and the foot says "Show hidden (1)"', (await text(page, FOOT)).includes('Show hidden (1)'), await text(page, FOOT))
-  for (const id of ['alerts', 'macros', 'overlays', 'timers']) await hideRow(page, id)
+  for (const id of ['motes', 'alerts', 'macros', 'overlays', 'timers']) await hideRow(page, id)
   check('a group with every tab hidden loses its heading', await gone(page, nav('group-config')))
   await page.click('[data-testid="overview-open-leveling"]')
   await hideRow(page, 'leveling')
@@ -234,7 +235,7 @@ async function stepHiddenInRail(page: Page): Promise<void> {
   await settle(() => railOn(page), (v) => v === 'true', { timeoutMs: 10_000 })
   check('in the rail a hidden tab has no icon', (await countOf(page, nav('maps'))) === 0 && (await countOf(page, nav('group-config'))) === 0)
   check('…the rail has no eye', (await countOf(page, '[data-testid^="nav-hide-"]')) === 0)
-  check('…and the foot keeps a "Show hidden" icon', (await attr(page, FOOT, 'aria-label')) === 'Show hidden (6)', String(await attr(page, FOOT, 'aria-label')))
+  check('…and the foot keeps a "Show hidden" icon', (await attr(page, FOOT, 'aria-label')) === 'Show hidden (7)', String(await attr(page, FOOT, 'aria-label')))
   await shoot(page, '7-rail-hidden')
   await page.reload()
   await page.waitForSelector(nav('overview'), { timeout: 60_000 })
@@ -250,7 +251,7 @@ async function stepRestore(page: Page): Promise<void> {
   await shoot(page, '8-show-hidden-menu')
   await page.click('[data-testid="nav-hidden-show-maps"]')
   check('the foot list shows a tab again', await back(page, nav('maps')))
-  check('…and counts down', (await text(page, FOOT)).includes('Show hidden (5)'))
+  check('…and counts down', (await text(page, FOOT)).includes('Show hidden (6)'))
   await page.click('[data-testid="nav-hidden-show-all"]')
   check('"Show all" brings every tab back', await back(page, nav('group-config')) && (await countOf(page, nav('timers'))) === 1)
   check('…and the foot control goes', await gone(page, FOOT))
@@ -340,7 +341,12 @@ async function checkPinnedEye(page: Page, want: number): Promise<void> {
 
 async function stepEyeSizes(page: Page): Promise<void> {
   const seen = new Set<boolean | null>()
+  // The smallest menu must fit without scrolling: the window grows for that one measurement, so a new
+  // tab row (Chat, 2026-12-06) cannot turn the non-scrolling case into a scrolling one.
+  const win = APP === null ? null : await APP.browserWindow(page)
+  const before = win === null ? null : await win.evaluate((w) => { const s = w.getContentSize(); w.setContentSize(s[0] ?? 1280, 1400); return s })
   seen.add(await checkEyeAt(page, 12, 24))
+  if (win !== null && before !== null) await win.evaluate((w, s) => { w.setContentSize(s[0] ?? 1280, s[1] ?? 800) }, before)
   await hoverAt(page, nav('mobs'), 0.5, 0.5)
   await shoot(page, '10-eye-12px-not-scrolling')
   seen.add(await checkEyeAt(page, 16, 24))

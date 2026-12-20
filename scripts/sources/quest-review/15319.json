@@ -1,43 +1,31 @@
 {
   "by": "ai",
   "models": [
-    "haiku"
+    "haiku",
+    "sonnet"
   ],
-  "note": "After the first Tattered Note is turned in, a second note 'with the same name, flagged as a new note' is received; the page does not say whether it is the same item The armor reward is a random low-level piece 'such as' Raw Hide Tunic, so no fixed reward is written",
+  "note": "The page has Gnasher Furgutt drop the Gnoll Head and a Tattered Note, Larsk take the note and return another note with the same name, and Captain Tillin take that one for the Medal of Merit; the parser kept only Larsk's two hand-ins.",
   "override": {
-    "handIns": [
-      {
-        "item": "Gnoll Head"
-      },
-      {
-        "item": "Tattered Note"
-      },
-      {
-        "item": "Tattered Note"
-      }
-    ],
     "steps": [
       {
-        "id": "f8118d97",
+        "id": "a635374f",
         "kind": "talk",
         "npc": "Larsk Juton",
         "order": 0,
-        "part": "Walkthrough",
         "say": "halt this meeting",
         "text": "Ask Larsk Juton about the pact and agree to halt the meeting",
         "zone": "Surefall Glade"
       },
       {
-        "id": "5b3cabfe",
+        "id": "7829a100",
         "kind": "kill",
         "npc": "Gnasher Furgutt",
         "order": 1,
-        "part": "Walkthrough",
         "receives": [
           "Gnoll Head",
           "Tattered Note"
         ],
-        "text": "Kill Gnasher Furgutt and loot the Gnoll Head and a Tattered Note",
+        "text": "Loot Gnoll Head",
         "zone": "Qeynos Hills"
       },
       {
@@ -68,12 +56,11 @@
             "item": "Gnoll Head"
           }
         ],
-        "id": "acdcc6bd",
+        "id": "5346337c",
         "kind": "give",
         "npc": "Larsk Juton",
         "order": 2,
-        "part": "Walkthrough",
-        "text": "Give the Gnoll Head to Larsk Juton",
+        "text": "Give Gnoll Head to Larsk Juton",
         "zone": "Surefall Glade"
       },
       {
@@ -104,15 +91,14 @@
             "item": "Tattered Note"
           }
         ],
-        "id": "d55c50ce",
+        "id": "c8f1e52f",
         "kind": "give",
         "npc": "Larsk Juton",
         "order": 3,
-        "part": "Walkthrough",
         "receives": [
           "Tattered Note"
         ],
-        "text": "Turn in the Tattered Note to Larsk Juton",
+        "text": "Give Tattered Note to Larsk Juton",
         "zone": "Surefall Glade"
       },
       {
@@ -148,11 +134,10 @@
             "item": "Tattered Note"
           }
         ],
-        "id": "b0f361da",
+        "id": "7ac1ebc4",
         "kind": "give",
         "npc": "Captain Tillin",
         "order": 4,
-        "part": "Walkthrough",
         "receives": [
           "Medal of Merit"
         ],
@@ -324,18 +309,17 @@
     ],
     "wikiFix": "Add a Checklist section: kill Gnasher Furgutt in Qeynos Hills, give the Gnoll Head and the Tattered Note to Larsk Juton, then give the new Tattered Note to Captain Tillin in South Qeynos."
   },
-  "reason": "missing",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "dc6eda1d764e",
-  "signals": [
-    "unaccountedItems",
-    "walkthroughNoSteps"
+  "reason": "prose",
+  "reviewedAt": "2026-12-12",
+  "ruled": [
+    "steps: step \"Loot Gnoll Head\": kind kill against the rules' loot"
   ],
+  "rulesHash": "a5c59d759d1f",
   "validation": {
     "ok": true,
     "unmatched": [],
     "unresolved": []
   },
   "verdict": "override",
-  "wikiFix": "Add a Checklist section: kill Gnasher Furgutt in Qeynos Hills, give the Gnoll Head and the Tattered Note to Larsk Juton, then give the new Tattered Note to Captain Tillin in South Qeynos."
+  "wikiFix": "Add a Checklist section: Kill [[Gnasher Furgutt]] (Gnoll Head, Tattered Note); Give Gnoll Head to Larsk Juton; Give Tattered Note to Larsk Juton (to receive another Tattered Note); Give the new Tattered Note to [[Captain Tillin]] (to receive [[Medal of Merit]])."
 }

@@ -160,20 +160,22 @@ test('D8 the derived effect classes come off the effect list, not off the name',
 
 // ─────────────────────────── 3. the rank lineage, and its boundary ───────────────────────────
 
-test('D9 a rank the DB itself carries names what it replaces, from the DB alone', () => {
+test('D9 a numbered spell the DB carries is a spell of its own: its own row, no rank, tiers on the ladder', () => {
+  // REWRITTEN 2026-12-11. It pinned `Rune III` as "Rank III · replaces Rune II", the family reading.
+  // Every DB name ending in a numeral is a spell of its own (spellNumeralNames.json; BRANCH_NOTES
+  // "Spell names that end in a numeral"): Rune III upgrades to `Rune III I`, never from Rune II. The
+  // tier order Rune I..V is the ladder's (`linePath`), and the Rank block is the upgrade's.
   const d = buildSpellDetail(db, 'Rune III')
   assert.equal(d.found, true)
-  assert.equal(d.lineage?.rank, 3)
-  assert.equal(d.lineage?.suffixed, true)
-  assert.equal(d.lineage?.replaces, 'Rune II')
-  assert.equal(spellLineageLine(d), 'Rank III · replaces Rune II')
-  // Every member is the DB's, so none of them wears the "your log" tag.
-  const members = spellLineageMembers(d)
-  assert.ok(members.includes('Rune II'), members.join(' | '))
-  assert.ok(!members.some((m) => m.includes('your log')), members.join(' | '))
-  // And the DB has a row per rank here, so the numbers on the card are rank III's own.
   assert.equal(d.name, 'Rune III')
   assert.equal(spellFactsAreForLine(d), false)
+  assert.equal(d.lineage, null)
+  assert.equal(spellLineageLine(d), null)
+  // An upgrade of it your log has seen is Rune III's rank, on Rune III's own row.
+  const up = buildSpellDetail(db, 'Rune III II', ['Rune III II'])
+  assert.equal(up.name, 'Rune III')
+  assert.equal(spellLineageLine(up), 'Rank II')
+  assert.deepEqual(spellLineageMembers(up), ['Rune III', 'Rune III II (your log)'])
 })
 
 test('D10 a rank ONLY your log names is named, and is labelled as your log’s', () => {
@@ -205,18 +207,16 @@ test('D11 the facts for a rank the DB has no row for are the LINE’s, and the c
 test('D12 "replaces" is the highest rank BELOW this one that a source names, never "rank minus one"', () => {
   // A source that names III and V and nothing between: asked about V, the honest answer is III.
   //
-  // MOVED 2026-10-10 from Cannibalize IV, whose gap closed: the whole-wiki delta run of that day
-  // names spells by PAGE TITLE, and the page titled `Cannibalize II` (shaman 38) used to arrive as
-  // `McMerin's Feast`, its |spellname. Flowing Thought is the committed DB's remaining real gap in a
-  // player line: I, II, III and V, no IV.
-  const d = buildSpellDetail(db, 'Flowing Thought V')
+  // MOVED 2026-12-11 from Flowing Thought V (and before 2026-10-10 from Cannibalize IV): Flowing
+  // Thought I..V are spells of their own (spellNumeralNames.json), so the DB carries no upgrade rows
+  // at all and only the log names upgrades. The rule itself is unchanged.
+  const d = buildSpellDetail(db, 'Celestial Remedy V', ['Celestial Remedy II', 'Celestial Remedy III', 'Celestial Remedy V'])
   assert.equal(d.lineage?.rank, 5)
   const below = d.lineage?.members.filter((m) => m.rank < 5).map((m) => m.name) ?? []
-  assert.ok(below.length > 0, 'the DB carries Flowing Thought rank siblings')
   assert.equal(d.lineage?.replaces, below[below.length - 1])
-  assert.equal(d.lineage?.replaces, 'Flowing Thought III', 'the highest rank a source names, not rank minus one')
-  // There is no rank IV row, and the card must not invent one.
-  assert.ok(!below.includes('Flowing Thought IV'), below.join(' | '))
+  assert.equal(d.lineage?.replaces, 'Celestial Remedy III', 'the highest rank a source names, not rank minus one')
+  // There is no rank IV, and the card must not invent one.
+  assert.ok(!below.includes('Celestial Remedy IV'), below.join(' | '))
 })
 
 test('D13 a single-rank line with an unsuffixed name has NO lineage block', () => {
@@ -227,31 +227,69 @@ test('D13 a single-rank line with an unsuffixed name has NO lineage block', () =
 })
 
 test('D14 an unsuffixed name whose line HAS siblings lists them, without claiming a rank', () => {
-  const d = buildSpellDetail(db, 'Rune')
+  // MOVED 2026-12-11 from `Rune`, whose DB siblings Rune I..V are spells of their own, not its ranks.
+  const d = buildSpellDetail(db, 'Cannibalize', ['Cannibalize III', 'Cannibalize V'])
   assert.equal(d.lineage?.suffixed, false)
   // No "Rank I" sentence: the name states no numeral, so the card states none.
   assert.equal(spellLineageLine(d), null)
-  assert.ok((spellLineageMembers(d).length ?? 0) > 1, spellLineageMembers(d).join(' | '))
+  assert.deepEqual(spellLineageMembers(d), ['Cannibalize', 'Cannibalize V (your log)'])
 })
 
 test('D15 an observed rank of a DIFFERENT line never joins this one', () => {
-  const d = buildSpellDetail(db, 'Rune III', ['Clarity III', 'Mesmerization III'])
+  // MOVED 2026-12-11 from `Rune III`, which now has no lineage, so the check had gone vacuous.
+  const d = buildSpellDetail(db, 'Celestial Remedy III', ['Clarity III', 'Mesmerization III', 'Celestial Remedy II'])
   const members = d.lineage?.members.map((m) => m.name) ?? []
-  assert.ok(members.every((m) => m.toLowerCase().startsWith('rune')), members.join(' | '))
+  assert.ok(members.length > 1, members.join(' | '))
+  assert.ok(members.every((m) => m.toLowerCase().startsWith('celestial remedy')), members.join(' | '))
 })
 
 test('D16 a name the DB and the log BOTH carry is not listed twice', () => {
-  const d = buildSpellDetail(db, 'Rune III', ['Rune III', 'Rune II'])
+  // MOVED 2026-12-11 from `Rune III` / `Rune II` (two spells of their own, so no shared line).
+  const d = buildSpellDetail(db, 'Celestial Remedy III', ['Celestial Remedy', 'Celestial Remedy III'])
   const names = d.lineage?.members.map((m) => m.name) ?? []
   assert.equal(new Set(names.map((n) => n.toLowerCase())).size, names.length, names.join(' | '))
-  assert.equal(d.lineage?.members.find((m) => m.name === 'Rune III')?.source, 'both')
+  assert.equal(d.lineage?.members.find((m) => m.name === 'Celestial Remedy')?.source, 'both')
   // A rank both sources name is NOT tagged - the tag means "only your log states this".
-  assert.ok(spellLineageMembers(d).includes('Rune III'))
+  assert.ok(spellLineageMembers(d).includes('Celestial Remedy'))
 })
 
 test('D17 an empty / whitespace name is answered, never thrown on', () => {
   assert.equal(buildSpellDetail(db, '').found, false)
   assert.equal(buildSpellDetail(db, '   ').found, false)
+})
+
+// A NUMBER IN A SPELL'S OWN NAME IS NOT A RANK (2026-12-11, BRANCH_NOTES "Spell names that end in a
+// numeral"). `Clarity II`, `Cannibalize III` and `Burnout III` are spells of their own, each with its
+// own upgrades (`Burnout III X` is Burnout III at upgrade X). The card's Rank block is the upgrade,
+// so it reads `spellUpgrade`, never the family fold.
+
+test('D23 a spell whose own name ends in a numeral states no rank', () => {
+  for (const name of ['Clarity II', 'Yaulp II', 'Cannibalize III', 'Burnout III']) {
+    const d = buildSpellDetail(db, name)
+    assert.equal(d.found, true, name)
+    assert.equal(spellLineageLine(d), null, name)
+    assert.equal(d.lineage, null, `${name}: no source names an upgrade of it`)
+  }
+})
+
+test('D24 a line lists only its OWN spell`s upgrades, never another numbered spell`s', () => {
+  const observed = ['Burnout III X', 'Burnout II', 'Burnout V', 'Cannibalize III', 'Cannibalize V']
+  const burnout = buildSpellDetail(db, 'Burnout', observed)
+  const names = burnout.lineage?.members.map((m) => m.name) ?? []
+  assert.deepEqual(names, ['Burnout', 'Burnout V'])
+  const canni = buildSpellDetail(db, 'Cannibalize V', observed)
+  assert.equal(spellLineageLine(canni), 'Rank V')
+  assert.deepEqual(canni.lineage?.members.map((m) => m.name), ['Cannibalize', 'Cannibalize V'])
+  // Burnout III's own upgrade is listed on Burnout III's card, at its own rank.
+  const three = buildSpellDetail(db, 'Burnout III', observed)
+  assert.deepEqual(
+    three.lineage?.members.map((m) => `${m.name}:${String(m.rank)}`),
+    ['Burnout III:1', 'Burnout III X:10']
+  )
+  assert.equal(spellLineageLine(three), null, 'Burnout III itself names no upgrade')
+  const ten = buildSpellDetail(db, 'Burnout III X', observed)
+  assert.equal(ten.name, 'Burnout III', 'the upgrade reads its own spell`s row, not Burnout`s')
+  assert.equal(spellLineageLine(ten), 'Rank X')
 })
 
 // ─────────────────────────── 3. what it is worth (JOS-392) ───────────────────────────────────

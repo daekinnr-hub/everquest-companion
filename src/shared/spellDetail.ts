@@ -31,6 +31,7 @@ import type { ClassAbbr } from './classCombo'
 import type { SpellStatGrant } from './spellStats'
 import type { SpellTierReading, UpgradeCategory, UpgradePayoff } from './spellUpgrade'
 import type { SocketType } from './planner/types'
+import { romanRank } from './spellLines'
 
 // ── THE LINE, WHICH IS NOT THE RANK (JOS-508) ──────────────────────────────────────────────────
 //
@@ -105,7 +106,7 @@ export interface SpellDetailFocus {
 export interface SpellRankMember {
   /** display name exactly as its source spells it ("Lay on Hands IX"). */
   name: string
-  /** 1..10. A name with no roman numeral is rank 1. */
+  /** 1..11 (XI from Rulers of Kunark). A name with no roman numeral is rank 1. */
   rank: number
   /** `db` = the committed spell DB has a row; `log` = you have cast it; `both` = both. */
   source: 'db' | 'log' | 'both'
@@ -516,10 +517,9 @@ export function spellLineageLine(d: SpellDetail): string | null {
   return lin.replaces === undefined ? rank : `${rank} · replaces ${lin.replaces}`
 }
 
-/** Ordinal → the numeral the game prints. Only 1..10 exist (shared/spellLines.ts RANK_VALUE). */
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+/** Ordinal → the numeral the game prints: the one table (`spellLines.romanRank`, I..XI). */
 function romanOf(rank: number): string {
-  return ROMAN[rank - 1] ?? String(rank)
+  return romanRank(rank)
 }
 
 /**

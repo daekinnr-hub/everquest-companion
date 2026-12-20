@@ -10,6 +10,7 @@
 // discipline), so a test's child and the app's child are the same type and neither is a cast.
 
 import { encodeLine } from '../src/shared/dataServer/ndjson'
+import { PROTOCOL_VERSION } from '../src/shared/dataServer/protocol.generated'
 import type { ByteChannel } from '../src/shared/dataServer/ndjson'
 import type { EngineTimer } from '../src/main/dataServer/engineProtocol'
 import type {
@@ -131,7 +132,7 @@ export class FakeChild implements SupervisedChild {
   }
 
   /** The one line the contract allows on stdout. */
-  announce(port = 51413, protocolVersion = 1): void {
+  announce(port = 51413, protocolVersion = PROTOCOL_VERSION): void {
     this.stdout.emit(`EQC-ENGINE PORT=${String(port)} PROTOCOL=${String(protocolVersion)}\n`)
   }
   exit(code: number | null, signal: string | null = null): void {
@@ -180,7 +181,7 @@ export function connectError(code: string, port = 51413): Error & { code: string
  * `session.health`. Replies arrive on a microtask so the supervisor's promise chain behaves exactly
  * as it does over a socket: nothing resolves inside the call that sent it.
  */
-export function scriptedChannel(token: string, behaviour: EngineBehaviour, protocol = 1): ByteChannel {
+export function scriptedChannel(token: string, behaviour: EngineBehaviour, protocol = PROTOCOL_VERSION): ByteChannel {
   let onData: ((chunk: string) => void) | undefined
   let onClose: ((error?: unknown) => void) | undefined
   let greeted = false

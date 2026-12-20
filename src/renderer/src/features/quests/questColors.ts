@@ -8,6 +8,9 @@ import { mixHex } from '@shared/quests/questGraphView'
 
 export const QUEST_VIOLET = '#b39ddb'
 export const QUEST_TEAL = '#5fc4b8'
+/** A hovered box's own lines (QuestGraphHover.tsx): brighter than any mark a box wears, and never by colour alone. */
+export const QUEST_LINK_IN = '#ffc61a'
+export const QUEST_LINK_OUT = '#2fe37c'
 const SLATE = '#96aac8'
 const RED = '#e07a6a'
 /** The plan and zone palettes' green and amber: the standard tokens' hues, fixed, because those are

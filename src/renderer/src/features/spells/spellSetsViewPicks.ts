@@ -5,7 +5,7 @@
 // opened (AGENTS.md: a view unmounts on every tab switch, so `useState` in one is a promise you
 // cannot keep). So the picks live here, one value for the window, read from localStorage on first
 // use and written on every change, the way the group is (spellSetParty.ts): which pane is open, the
-// suggested kind, Simulate upgrade, the saved set being compared, whether "Left out, and why" is
+// suggested kind, Simulate upgrade, the "Mote up higher spells" box (owner, 2026-12-08), the saved set being compared, whether "Left out, and why" is
 // open, whether the diff's "spells already match" line is open, the reference list's "Only spells
 // in a line" chip, the character file the Saved Set Workbench shows (and the Suggested pane saves
 // into), and the workbench palette's source chip. The staged edits themselves are in memory (spellSetStageStore.ts). The typed level and the Undead box stay where they were (spellLinesPicks.ts, in
@@ -15,6 +15,7 @@
 // Relative imports and no MUI: node-tested in tests/spellSetsViewPicks.test.mts.
 
 import { useSyncExternalStore } from 'react'
+import { spellMaxRankNow } from '../../../../shared/eraScope'
 import type { SuggestPaneKind } from '../../../../shared/spellSetSuggest'
 import { readKey, writeKey } from './spellSetParty'
 
@@ -30,15 +31,14 @@ const KINDS = ['buff', 'permanent', 'heal', 'damage', 'pet'] as const satisfies 
 export const PALETTE_SOURCES = [...KINDS, 'all'] as const
 export type PaletteSource = (typeof PALETTE_SOURCES)[number]
 
-/** Simulate upgrade's top rank (SPELL_MAX_RANK); a stored tier past it reads as 0. */
-const MAX_TIER = 10
-
 export interface SpellSetsViewPicks {
   pane: SpellSetsPane
   /** the suggested kind chip; null shows none */
   kind: SuggestPaneKind | null
   /** Simulate upgrade, 0 = the ranks the log saw */
   tier: number
+  /** "Mote up higher spells": offer spells above the level an upgrade makes usable now (spellMoteDown.ts) */
+  moteDown: boolean
   /** Compare a saved set: the choice's key (`<file>|<slot>`), '' for none */
   compare: string
   /** "Left out, and why" open */
@@ -57,6 +57,7 @@ export const DEFAULT_SPELL_SETS_VIEW: SpellSetsViewPicks = {
   pane: 'lines',
   kind: null,
   tier: 0,
+  moteDown: false,
   compare: '',
   leftOut: false,
   sameOpen: false,
@@ -69,8 +70,9 @@ function oneOf<T extends string>(list: readonly T[], v: unknown): v is T {
   return typeof v === 'string' && (list as readonly string[]).includes(v)
 }
 
+/** Simulate upgrade's top rank is today's cap (`spellMaxRankNow`); a stored tier past it reads as 0. */
 function isTier(v: unknown): v is number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_TIER
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= spellMaxRankNow()
 }
 
 function isFile(v: unknown): v is string {
@@ -95,6 +97,7 @@ export function parseSpellSetsView(raw: string | null): SpellSetsViewPicks {
     pane: oneOf(SPELL_SETS_PANES, r.pane) ? r.pane : d.pane,
     kind: oneOf(KINDS, r.kind) ? r.kind : d.kind,
     tier: isTier(r.tier) ? r.tier : d.tier,
+    moteDown: typeof r.moteDown === 'boolean' ? r.moteDown : d.moteDown,
     compare: typeof r.compare === 'string' ? r.compare : d.compare,
     leftOut: typeof r.leftOut === 'boolean' ? r.leftOut : d.leftOut,
     sameOpen: typeof r.sameOpen === 'boolean' ? r.sameOpen : d.sameOpen,

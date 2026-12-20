@@ -57,8 +57,9 @@ export interface Segment {
   character: string
   state: SegmentState
   log: SegmentLog
-  /** Which build produced the totals, so a later parser can re-derive them (phase 5). */
-  producedBy: { app: string; engine: string }
+  /** Which build produced the totals, so a later parser can re-derive them (phase 5), and the archive re-read epoch
+   *  it folded at (`rereadEpoch.ts`; absent on an archive written before 2026-12-06, read as 0). */
+  producedBy: { app: string; engine: string; rereadEpoch?: number }
   /** The compressed archive, once one exists. */
   archivePath: string | null
   /** What the archive holds once uncompressed. It can be longer than `log` when the game wrote
@@ -81,6 +82,28 @@ export interface Segment {
   extrasTriedBy?: string
   /** The same for the respawn state's learned evidence (`lacksLearned`, main/logArchive/refresh.ts). */
   learnedTriedBy?: string
+  /** The re-read epoch whose refresh last tried to fill the extras (`rereadEpoch.ts`, since 2026-12-06: tried once per
+   *  epoch, not per version). `extrasTriedBy` is kept as written by older builds and no longer read. */
+  extrasTriedEpoch?: number
+  /** The same for the respawn state's learned evidence. */
+  learnedTriedEpoch?: number
+}
+
+/**
+ * The log a segment was archived from, as its live file name (`eqlog_<Name>_<server>.txt`), read back off the
+ * archive's name (`main/logArchive/backup.ts archiveName`). A character with several names (Rulers of Kunark
+ * aliases) archives each name's log on its own, and this is how a segment says whose log it was. An archive whose
+ * name does not read is taken as the character's own (`eqlog_<character>.txt`), as before aliases.
+ */
+export function segmentLogName(s: Pick<Segment, 'archivePath' | 'character'>): string {
+  const name = (s.archivePath ?? '').split(/[\\/]/).pop() ?? ''
+  const m = /^(eqlog_.+?)_(?:\d{4}-\d{2}-\d{2}|unknown)_to_/i.exec(name)
+  return m !== null ? `${m[1]}.txt` : `eqlog_${s.character}.txt`
+}
+
+/** Two log file names name the same log (Windows file names are case-blind). */
+export function sameLogName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase()
 }
 
 export type ParsedSegment = { ok: true; segment: Segment } | { ok: false; reason: string }

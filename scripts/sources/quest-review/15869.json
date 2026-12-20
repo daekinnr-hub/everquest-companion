@@ -3,59 +3,6 @@
   "models": [
     "haiku"
   ],
-  "note": "The dialogue line names the giver 'Kilem Oresinger'; the infobox and the rest of the page say 'Kilam Oresinger'.",
-  "override": {
-    "steps": [
-      {
-        "id": "ccd37ab5",
-        "kind": "talk",
-        "npc": "Kilam Oresinger",
-        "order": 0,
-        "part": "Walkthrough",
-        "receives": [
-          "A Bardic Letter (Kelethin)"
-        ],
-        "say": "I will deliver mail to Kelethin",
-        "text": "Ask Kilam Oresinger to deliver mail to Kelethin; receive A Bardic Letter (Kelethin)",
-        "zone": "Kaladim"
-      },
-      {
-        "factions": [
-          {
-            "faction": "League of Antonican Bards",
-            "up": true
-          },
-          {
-            "faction": "Knights of Truth",
-            "up": true
-          },
-          {
-            "faction": "Guards of Qeynos",
-            "up": true
-          },
-          {
-            "faction": "Ring of Scale",
-            "up": false
-          },
-          {
-            "faction": "Mayong Mistmoore (Faction)",
-            "up": false
-          }
-        ],
-        "gives": [
-          {
-            "item": "A Bardic Letter (Kelethin)"
-          }
-        ],
-        "id": "957a2657",
-        "kind": "give",
-        "npc": "Jakum Webdancer",
-        "order": 1,
-        "text": "Give A Bardic Letter (Kelethin) to Jakum Webdancer",
-        "zone": "Greater Faydark"
-      }
-    ]
-  },
   "page": "Going Postal (Kaladim to Kelethin)",
   "pageRev": 31787,
   "pageid": 15869,
@@ -125,14 +72,7 @@
     ],
     "wikiFix": "Correct the 'Kilem' spelling in Kilam Oresinger's dialogue line so it matches the infobox name."
   },
-  "reason": "prose",
-  "reviewedAt": "2026-12-03",
-  "rulesHash": "b6db6844bfa7",
-  "validation": {
-    "ok": true,
-    "unmatched": [],
-    "unresolved": []
-  },
-  "verdict": "override",
-  "wikiFix": "Correct the 'Kilem' spelling in Kilam Oresinger's dialogue line so it matches the infobox name."
+  "reviewedAt": "2026-12-12",
+  "rulesHash": "e155e0b23b23",
+  "verdict": "agrees"
 }

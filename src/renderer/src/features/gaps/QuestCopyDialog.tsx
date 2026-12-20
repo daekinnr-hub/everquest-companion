@@ -92,8 +92,9 @@ export function QuestCopyDialog({ row, read, offline, onClose }: { row: GapRow; 
     () => {
       if (read.state === 'reading') return undefined
       const made: QuestLiveCopy = merge !== null ? merge(row, read.live) : { kind: 'offline', title: row.name, text: offline(), added: [], changes: [], notes: [] }
-      // The player's own corrections, written into what is shown and copied (shared/gapEdits.ts).
-      return { ...made, text: applyEditText(made.text, row) }
+      // The player's own corrections, written into what is shown and copied (shared/gapEdits.ts); a merged
+      // live page keeps its own era banner.
+      return { ...made, text: applyEditText(made.text, row, made.kind === 'merged') }
     },
     [read, merge, row, offline]
   )

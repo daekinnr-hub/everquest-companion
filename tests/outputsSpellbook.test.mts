@@ -38,6 +38,15 @@ test('the parser is strict: an irregular row is dropped, CR and blank lines are 
   assert.deepEqual(parseSpellbookDump(''), [])
 })
 
+test('a column after the name (the 2026-12-15 Source column, if the dump gets it) never joins the name', () => {
+  const rows = parseSpellbookDump(`5\tGate\tGranted\r\n255\tRing of Feerrott\tBought\r\n39\tCircle of Skyfire Mountains\t\r\n12\t\tDropped`)
+  assert.deepEqual(rows, [
+    { name: 'Gate', level: 5 },
+    { name: 'Ring of Feerrott', level: null },
+    { name: 'Circle of Skyfire Mountains', level: 39 }
+  ])
+})
+
 test('the kind is graduated: verified name, parsed through the registry, its own file only', () => {
   const def = outputKind('spellbook')
   assert.equal(def.status, 'supported')

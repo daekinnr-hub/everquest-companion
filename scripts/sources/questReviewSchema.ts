@@ -30,6 +30,9 @@ export interface ReaderStep {
   coin?: string
   say?: string
   optional?: boolean
+  /** steps sharing a number can be done in any order (QuestStep.group): an owner override states it ("The next three
+   *  steps can be done in any order", Call for Aid); never compared on the bar beyond MINOR */
+  group?: number
   /** standing changes the page states for this step (plan D20): its receipt lines; `amount` signed, only when stated */
   factions?: { faction: string; up: boolean; amount?: number }[]
   /** a danger the page states for this step, in a few of its own words (at most 120 characters); never advice */
@@ -53,6 +56,12 @@ export interface ReadingFields {
   prereqQuests?: string[]
   giverLoc?: QuestLoc
   sayLines?: QuestSayLine[]
+  /** the page is a list of options, not steps (owner overrides only; `QuestDetail.options`) */
+  options?: boolean
+  /** passages of the page the Wiki guide leaves out, whole and verbatim (owner overrides only; `QuestDetail.guideCuts`) */
+  guideCuts?: string[]
+  /** catalog required items the quest does not need (owner overrides only; `QuestDetail.notNeeded`) */
+  notNeeded?: string[]
   /** names the page misspells and the record of our data each means (READER.md; questReviewValidate.ts
    *  holds each to the page, our data and questResolve.ts `spellingClose`). Additive, never judged alone. */
   spellings?: QuestSpelling[]
@@ -183,7 +192,7 @@ const loc = obj({ y: [num, 'req'], x: [num, 'req'], z: [num, 'opt'] })
 const sayLine = obj({ npc: [str, 'opt'], say: [str, 'req'], reply: [str, 'opt'] })
 const stepFaction = obj({ faction: [str, 'req'], up: [bool, 'req'], amount: [nonZeroInt, 'opt'] })
 const spelling = obj({ kind: [oneOf(SPELLING_KINDS), 'req'], page: [str, 'req'], means: [str, 'req'] })
-const step = obj({
+const STEP_SPEC: Record<string, Field> = {
   kind: [oneOf(STEP_KINDS), 'req'],
   part: [str, 'opt'],
   text: [str, 'req'],
@@ -196,20 +205,32 @@ const step = obj({
   coin: [str, 'opt'],
   say: [str, 'opt'],
   optional: [bool, 'opt'],
+  group: [posInt, 'opt'],
   factions: [arr(stepFaction), 'opt'],
   warn: [str, 'opt'],
   note: [str, 'opt'],
   role: [oneOf(STEP_ROLES), 'opt']
-})
-const fields = obj({
-  steps: [arr(step), 'opt'],
-  handIns: [arr(need), 'opt'],
-  factionGates: [arr(gate), 'opt'],
-  prereqQuests: [arr(str), 'opt'],
-  giverLoc: [loc, 'opt'],
-  sayLines: [arr(sayLine), 'opt'],
-  spellings: [arr(spelling), 'opt']
-})
+}
+const step = obj(STEP_SPEC)
+/** An owner step may name the stored step it stands for (`id`): it keeps that id and its own text (questReviewStore.ts
+ *  `toOverrideSteps`), so a hand-written override never re-pairs a tick key to another step's text. A reader writes none.
+ *  It may state the step's own `loc` (`QuestStep.loc`, the page's numbers only: questReviewValidate.ts `locFault`), for two
+ *  NPCs of one name the NPC record cannot tell apart (Monk Epic's mad Kaiaren in the ruins, sane Kaiaren at the lake hut). */
+const ownerStep = obj({ ...STEP_SPEC, id: [str, 'opt'], loc: [loc, 'opt'] })
+const fieldsOf = (stepCheck: Check): Check =>
+  obj({
+    steps: [arr(stepCheck), 'opt'],
+    handIns: [arr(need), 'opt'],
+    factionGates: [arr(gate), 'opt'],
+    prereqQuests: [arr(str), 'opt'],
+    giverLoc: [loc, 'opt'],
+    sayLines: [arr(sayLine), 'opt'],
+    options: [bool, 'opt'],
+    guideCuts: [arr(str), 'opt'],
+    notNeeded: [arr(str), 'opt'],
+    spellings: [arr(spelling), 'opt']
+  })
+const fields = fieldsOf(step)
 
 const reader = obj({
   page: [str, 'req'],
@@ -237,7 +258,7 @@ const judge = obj({
 })
 
 const owner = obj({
-  override: [fields, 'req'],
+  override: [fieldsOf(ownerStep), 'req'],
   reason: [oneOf(REASONS), 'req'],
   note: [str, 'req'],
   wikiFix: [str, 'opt'],
