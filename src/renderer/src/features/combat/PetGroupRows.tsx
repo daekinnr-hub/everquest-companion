@@ -5,7 +5,8 @@
 // Every row ends in a total box, and the boxes share one column down the list. The overlay draws the
 // same rows in plain React (overlay/petGroupBars.tsx): keep the two in step.
 
-import { memo } from 'react'
+import { memo, useState } from 'react'
+import { OwnerTotal, usePetMenu } from './PetOwnerControls'
 import { Box, Chip, Stack, Typography } from '@mui/material'
 import { KIND_COLOR } from './combatShared'
 import { KindChip, StatBadges } from './EntityRow'
@@ -34,7 +35,17 @@ function AmbiguousChip({ e }: { e: SourceView }): React.JSX.Element {
         e.ambiguousTotal
       )} dmg) are name-ambiguous: a same-named hostile twin exists, so this damage could belong to the twin rather than your pet.`}
     >
-      <Chip label="~" size="small" sx={{ ml: 0.5, height: 14, fontSize: 10, fontWeight: 700, bgcolor: 'rgba(207,102,121,0.25)' }} />
+      <Chip
+        label="~"
+        size="small"
+        sx={{
+          ml: 0.5,
+          height: 14,
+          fontSize: 10,
+          fontWeight: 700,
+          bgcolor: 'rgba(207,102,121,0.25)'
+        }}
+      />
     </Tooltip>
   )
 }
@@ -87,12 +98,19 @@ function GroupLine({
   onDrill?: () => void
 }): React.JSX.Element {
   const e = line.source
+  const menu = usePetMenu(e)
   const lead = rank !== null
   return (
     <Box
       data-testid="meter-group-line"
+      {...(onDrill ? menu : {})}
       onClick={onDrill}
-      sx={{ position: 'relative', minWidth: 0, cursor: onDrill ? 'pointer' : 'default', '&:hover .group-fill': { opacity: 0.7 } }}
+      sx={{
+        position: 'relative',
+        minWidth: 0,
+        cursor: onDrill ? 'pointer' : 'default',
+        '&:hover .group-fill': { opacity: 0.7 }
+      }}
     >
       <Box
         className="group-fill"
@@ -108,7 +126,15 @@ function GroupLine({
         }}
       />
       <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', position: 'absolute', inset: 0, px: 0.75 }}>
-        <Typography variant="caption" sx={{ color: 'text.secondary', width: 16, flexShrink: 0, textAlign: 'right' }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: 'text.secondary',
+            width: 16,
+            flexShrink: 0,
+            textAlign: 'right'
+          }}
+        >
           {rank ?? ''}
         </Typography>
         <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexGrow: 1, minWidth: 0 }}>
@@ -137,7 +163,8 @@ function TotalBox({ row, pair }: { row: PetGroupRow; pair: boolean }): React.JSX
         px: 0.75,
         display: 'flex',
         flexDirection: pair ? 'column' : 'row',
-        justifyContent: 'center',
+        justifyContent: pair ? 'flex-start' : 'center',
+        pt: pair ? '3px' : 0,
         alignItems: pair ? 'flex-end' : 'center',
         fontVariantNumeric: 'tabular-nums'
       }}
@@ -161,20 +188,21 @@ function TotalBox({ row, pair }: { row: PetGroupRow; pair: boolean }): React.JSX
 }
 
 const GroupRow = memo(
-  function GroupRow({
-    row,
-    rank,
-    onDrill
-  }: {
-    row: PetGroupRow
-    rank: number
-    onDrill?: (e: SourceView) => void
-  }): React.JSX.Element {
+  function GroupRow({ row, rank, onDrill }: { row: PetGroupRow; rank: number; onDrill?: (e: SourceView) => void }): React.JSX.Element {
     const pair = row.lines.length > 1
+    const [closed, setClosed] = useState(false)
+    const collapsed = pair && closed && !!onDrill
+    const count = pair && !collapsed ? row.lines.length + 1 : 1
     return (
       <Box
         data-testid="meter-group-row"
-        sx={{ display: 'grid', gridColumn: '1 / -1', gridTemplateColumns: 'subgrid', mb: '3px', height: LINE_H * row.lines.length }}
+        sx={{
+          display: 'grid',
+          gridColumn: '1 / -1',
+          gridTemplateColumns: 'subgrid',
+          mb: '3px',
+          height: LINE_H * count
+        }}
       >
         <Box
           sx={{
@@ -184,27 +212,44 @@ const GroupRow = memo(
             overflow: 'hidden',
             bgcolor: 'rgba(255,255,255,0.04)',
             display: 'grid',
-            gridTemplateRows: `repeat(${row.lines.length}, 1fr)`
+            gridTemplateRows: `repeat(${count}, 1fr)`
           }}
         >
           {/* The pair's shared bar, behind both lines, at the pair's own length. */}
           {pair && (
             <Box
               data-testid="meter-group-shared"
-              sx={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${row.pct}%`, bgcolor: GROUP_COLOR, opacity: 0.8 }}
+              sx={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: `${row.pct}%`,
+                bgcolor: GROUP_COLOR,
+                opacity: 0.8
+              }}
             />
           )}
-          {row.lines.map((l, i) => (
-            <GroupLine
-              key={l.source.id}
-              line={l}
-              rank={i === 0 ? rank : null}
-              pair={pair}
-              onDrill={onDrill ? () => onDrill(l.source) : undefined}
+          {pair && (
+            <OwnerTotal
+              name={row.lines[0].label}
+              rank={rank}
+              collapsed={collapsed}
+              toggle={onDrill ? () => setClosed(!closed) : undefined}
             />
-          ))}
+          )}
+          {!collapsed &&
+            row.lines.map((l, i) => (
+              <GroupLine
+                key={l.source.id}
+                line={l}
+                rank={i === 0 ? rank : null}
+                pair={pair}
+                onDrill={onDrill && (l.source.total || l.source.skills.length) ? () => onDrill(l.source) : undefined}
+              />
+            ))}
         </Box>
-        <TotalBox row={row} pair={pair} />
+        <TotalBox row={row} pair={pair && !collapsed} />
       </Box>
     )
   },

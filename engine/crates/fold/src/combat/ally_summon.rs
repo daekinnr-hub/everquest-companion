@@ -43,6 +43,8 @@ pub struct SummonWatch {
     /// The line being folded allows several summoned pets per owner (`petcap::several_pets`). Set
     /// before every line; the line's time, so `reset` leaves it alone.
     several_pets: bool,
+    #[serde(default)]
+    pub(super) recent_pet_casts: Vec<(String, String, i64)>,
 }
 
 impl SummonWatch {
@@ -50,6 +52,7 @@ impl SummonWatch {
         self.waiting.clear();
         self.own_waiting = None;
         self.first_unbound.clear();
+        self.recent_pet_casts.clear();
     }
 
     /// The line now being folded was written on or after Rulers of Kunark's launch instant.
@@ -207,7 +210,7 @@ impl AllyCharms {
     }
 
     /// A summoned pet's bind: no clock and no break rule. `owner` is (key, display).
-    fn bind_summoned(
+    pub(super) fn bind_summoned(
         &mut self,
         pet_key: &str,
         pet: &str,
@@ -237,7 +240,7 @@ impl AllyCharms {
     /// Make room for a new summon guess for this owner. Before Rulers of Kunark: one pet at a time,
     /// so an earlier guess is over. From it: the owner's guesses stay up to the cap, and the oldest
     /// past it (counting the new one) end.
-    fn end_guesses_past_cap(&mut self, owner_key: &str) {
+    pub(super) fn end_guesses_past_cap(&mut self, owner_key: &str) {
         let is_guess = |b: &AllyBind| b.via == AllyVia::Summon && b.charmer_key == owner_key;
         if !self.watch.several_pets() {
             self.binds.retain(|_, b| !is_guess(b));

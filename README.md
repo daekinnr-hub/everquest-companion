@@ -2,9 +2,20 @@
 
 A Windows companion for EverQuest Legends with live melee accuracy for players and pets. The floating meter also tracks your Spell Blade, Puma and other logged spell and weapon procs per active melee minute.
 
-**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.80-krieg.8/Krieg-EQ-Companion-v0.1.80-krieg.8-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.80-krieg.8) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.80-krieg.8/Krieg-EQ-Companion-v0.1.80-krieg.8-win-x64.zip.sha256)
+**[Download the Windows x64 ZIP](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.80-krieg.9/Krieg-EQ-Companion-v0.1.80-krieg.9-win-x64.zip)** · [Release notes](https://github.com/daekinnr-hub/everquest-companion/releases/tag/v0.1.80-krieg.9) · [SHA-256 checksum](https://github.com/daekinnr-hub/everquest-companion/releases/download/v0.1.80-krieg.9/Krieg-EQ-Companion-v0.1.80-krieg.9-win-x64.zip.sha256)
 
-## New in Krieg.8 · Community Edition 0.1.80
+## What changed in Krieg.9
+
+- **See each player's combined DPS.** The Combat dashboard and floating damage meters rank players by their combined damage rate with their pets. Click a total to expand or collapse the individual rows.
+- **Identify pets without `/pet who leader`.** Companion uses owner names, pet-specific spells and summon timing. Timing matches show **guessed**. A pet's leader message takes priority. Pets with no clear owner stay separate.
+- **Correct a match.** Right-click an inferred or unassigned pet on the dashboard or an unlocked meter. Changes apply to the current zone visit and sync between meters. Choose **Use automatic detection** to undo.
+- Fixed a damage shield issue that could count an enemy as a player and hide damage dealt to that enemy.
+
+## Using the meter
+
+Choose **Preferences → Combat → With its owner**. New profiles use this layout automatically. Existing profiles keep their saved choice. For raid totals, choose **Combat → Overall → Outgoing → Everyone** and select **Fight** for a shared clock.
+
+## Community Edition 0.1.80
 
 Thank you to [Jeremy Swartwood (Kaltinril)](https://github.com/kaltinril) for maintaining [EQ Legends Companion Community Edition](https://github.com/kaltinril/everquest-companion/releases/tag/community-0.1.80) and to everyone who contributed to releases 0.1.66 through 0.1.80. [Josh Moyers](https://github.com/jmoyers/everquest-companion) created the original EQ Legends Companion.
 
@@ -26,7 +37,7 @@ A pet with 18 Lifedraw triggers in 16 minutes and 22 seconds of melee shows **1.
 
 Companion starts counting when it recognizes the pet’s owner. If a pet is missing, target it and use `/pet who leader`. The meter joins melee attempts up to ten seconds apart. Missing log lines, innate abilities, and buff effects can affect estimates, so a row alone cannot identify which weapon caused a proc.
 
-The panel remembers the selected tab separately from **Swings**. [Read the Krieg.8 release notes](docs/releases/v0.1.80-krieg.8.md).
+The panel remembers the selected tab separately from **Swings**. [Read the Krieg.9 release notes](docs/releases/v0.1.80-krieg.9.md).
 
 ## First run
 
@@ -37,7 +48,7 @@ The panel remembers the selected tab separately from **Swings**. [Read the Krieg
 5. Unlock **Melee accuracy** and select **Procs**. Choose **Overall** for the zone visit or **Fight** for a single encounter. On **You** or **Group**, click **Spell Blade spell** to pick an observed spell or **Enter spell name** to type a name and press Enter. Select **Choose a spell** to clear the selection. Each character keeps its own setting.
 6. Enable **Motes** in the XP overlay. Each tier shows its total and latest pickup. For example, **8 gained (+4)** includes the last four fragments in the total of eight. Select **Zone + Session** for the current zone’s rewards this session. Open **Dungeon Crawl** to see the reward on completion, or click the crawl count in **Overview** to compare fragment totals and time in the zone across runs.
 
-The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.80-krieg.8-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates. The first launch after updating may take longer while Companion rebuilds combat history from your log.
+The Windows build is unsigned. To verify your ZIP, run `Get-FileHash .\Krieg-EQ-Companion-v0.1.80-krieg.9-win-x64.zip -Algorithm SHA256` and compare the result with the release checksum. This edition keeps your Krieg settings and panel positions between manual updates. The first launch after updating may take longer while Companion rebuilds combat history from your log.
 
 ## Reading the meter
 
@@ -57,7 +68,7 @@ This release builds on Josh Moyers’ EQ Legends Companion and the Community Edi
 
 The original code and contributing changes retain their applicable FSL-1.1-MIT and MIT terms. Bundled content carries the notices supplied by its authors. [FSL terms](LICENSE) · [MIT terms](licenses/LICENSE-MIT) · [License guide](licenses/LICENSING.md)
 
-For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../outputs/Krieg-Companion-v0.1.80-krieg.8/win-unpacked/`.
+For a Windows source build, install Node.js 24, the Rust toolchain pinned in `engine/rust-toolchain.toml`, and the Windows C++ build tools. Run these commands from the repository root. The unpacked desktop app is written under `../package-krieg9/win-unpacked/`.
 
 ```powershell
 npm ci

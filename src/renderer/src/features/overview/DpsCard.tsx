@@ -63,6 +63,7 @@ import { DrillCrumb, MeterRows, crumbOf } from '../combat/MeterRows'
 import { meterPanel, panelRate, panelTotals, type MeterPanel } from '../combat/petRows'
 import { scopeModeRate, scopeSources, scopeTotals } from '../combat/meterScope'
 import { useDpsMode, useMeterScope, usePetLayout, usePetPack } from '../combat/useCombatPrefs'
+import { usePetOwners } from '../combat/PetOwnerControls'
 import { DPS_ROWS_TAG, dpsClock, type DpsClock, type DpsMode } from '../../../../shared/meterDpsMode'
 import { useModule } from '../../lib/useModule'
 import { selfMeterLabel, withSelfLabel } from '../combat/selfMeterLabel'
@@ -263,7 +264,8 @@ export function DpsCard({ snap, onOpenCombat }: DpsCardProps): JSX.Element {
   const pack = usePetPack(selfName)
   // Fight | Active | Both, the key every damage meter reads (combatPrefs.DPS_MODE_KEY).
   const dpsMode = cardDpsMode(useDpsMode()[0])
-  const body = seg ? cardBody(scopedView(seg, meterScope, roster, dpsMode), combinePetRow, drill, { selfLabel, pack }) : null
+  const { entities } = usePetOwners(seg ?? undefined, selfName)
+  const body = seg ? cardBody(scopedView({ ...seg, entities }, meterScope, roster, dpsMode), combinePetRow, drill, { selfLabel, pack }) : null
 
   return (
     // The link down is offered even with nothing to show: "there are no fights" is a thing the

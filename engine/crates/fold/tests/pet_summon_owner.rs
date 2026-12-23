@@ -74,6 +74,64 @@ const PET_HITS: &str = "[Sat Oct 10 18:13:52 2026] Jeber bites a gnoll for 70 po
 const PET_HITS_AGAIN: &str =
     "[Sat Oct 10 18:13:55 2026] Jeber bites a gnoll for 30 points of damage.";
 
+const REMEDY: &str =
+    "[Sat Oct 10 18:13:53 2026] Kamas healed Jeber over time for 151 hit points by Primal Remedy.";
+
+#[test]
+fn pet_heal_rekeys_unknown_damage_and_overrides_timing_once() {
+    for first in [vec![I_ENGAGE], vec![MALKIL_SUMMONS, I_ENGAGE]] {
+        let mut events = first;
+        events.extend([PET_HITS, REMEDY, PET_HITS_AGAIN]);
+        let rows = fold(&events);
+        assert!(
+            rows.contains(&row("allyPet", "Pet (Jeber) - Kamas (pet spell)", 100)),
+            "{rows:?}"
+        );
+        assert_eq!(rows.len(), 2);
+    }
+}
+
+#[test]
+fn stated_leader_overrides_a_pet_heal_and_generic_heals_prove_nothing() {
+    let says = "[Sat Oct 10 18:13:54 2026] Jeber says, 'My leader is Malkil.'";
+    let heal = "[Sat Oct 10 18:13:53 2026] Kamas healed Jeber for 100 hit points by Complete Heal.";
+    let rows = fold(&[I_ENGAGE, PET_HITS, heal]);
+    assert!(
+        rows.contains(&row("other", "Pet (Jeber) - owner unknown", 70)),
+        "{rows:?}"
+    );
+    let rows = fold(&[I_ENGAGE, PET_HITS, REMEDY, says, PET_HITS_AGAIN]);
+    assert!(
+        rows.contains(&row("allyPet", "Pet (Jeber) - Malkil", 100)),
+        "{rows:?}"
+    );
+    assert_eq!(rows.len(), 2);
+}
+
+#[test]
+fn a_shield_hitting_a_known_pet_does_not_turn_a_boss_into_a_player() {
+    let shield = "[Sat Oct 10 18:13:54 2026] Jeber is burned by Golem's flames for 42 points of non-melee damage.";
+    let rows = fold(&[I_ENGAGE, PET_HITS, REMEDY, shield]);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+}
+
+#[test]
+fn epic_aura_needs_a_single_recent_summoner() {
+    let cast = "[Sat Oct 10 18:13:30 2026] Malkil begins casting Manifest Elements XI.";
+    let other = "[Sat Oct 10 18:13:31 2026] Kamas begins casting Manifest Elements XI.";
+    let aura = "[Sat Oct 10 18:13:42 2026] Jeber begins casting Aura of Elemental Mastery.";
+    let rows = fold(&[cast, aura, I_ENGAGE, PET_HITS]);
+    assert!(
+        rows.contains(&row("allyPet", "Pet (Jeber) - Malkil (guessed)", 70)),
+        "{rows:?}"
+    );
+    let rows = fold(&[cast, other, aura, I_ENGAGE, PET_HITS]);
+    assert!(
+        rows.contains(&row("other", "Pet (Jeber) - owner unknown", 70)),
+        "{rows:?}"
+    );
+}
+
 #[test]
 fn one_group_mate_summoned_and_a_new_pet_joins_the_fight_it_is_theirs_and_marked_a_guess() {
     let rows = fold(&[MALKIL_SUMMONS, I_ENGAGE, PET_HITS]);

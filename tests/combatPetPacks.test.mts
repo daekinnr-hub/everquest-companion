@@ -221,9 +221,10 @@ test('a group mate with no row of their own: the name comes from the pets\' rows
   assert.deepEqual(rows.map((r) => r.name), ['You', "Nobody's Pets"])
   const bob = level1(panel([YOU, ZOB, ZOB2], LAYOUTS[1], null, ON))
   assert.deepEqual(bob.map((r) => r.name), ['You', "Bob's Pets"])
-  // …and under With its owner, a pack whose owner dealt nothing is a row of its own, as a lone pet is.
+  // The grouped meter adds an idle owner line above the pack.
   const g = panel([YOU, STRAY, STRAY2], LAYOUTS[2], null, ON)
-  assert.deepEqual(g.level === 1 && g.groups?.map((r) => r.lines.length), [1, 1])
+  assert.deepEqual(g.level === 1 && g.groups?.map((r) => r.lines.length), [1, 2])
+  assert.equal(g.level === 1 && g.groups?.[1].lines[0].source.total, 0)
 })
 
 test('pets with no known owner are never packed, whatever their number', () => {

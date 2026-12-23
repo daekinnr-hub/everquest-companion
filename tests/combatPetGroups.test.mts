@@ -16,6 +16,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cat, skill, source, PET, YOU } from './combatMeterFixture.mts'
 import { pairedPetLabel, petGroupRows, summedFigures } from '../src/shared/combatPetGroups'
+import { assignPets, editablePet, readAssignments, saveAssignment } from '../src/shared/petAssignments'
 import { groupedPanel, meterPanel } from '../src/renderer/src/features/combat/petRows'
 import type { SourceView } from '../src/shared/combat'
 
@@ -31,6 +32,34 @@ const KIB = dealt('allypet:gnomer:kibbit', 'Pet (Kibbit) - Gnomer', 'allyPet', 3
 const STRAY = dealt('allypet:nobody:wolf', 'Pet (a wolf) - Nobody', 'allyPet', 500)
 
 const ALL = [PET, YOU, KYLE, BOB, ZOB, STRAY, GNOMER, KIB]
+
+test('pet corrections are reversible, stay in one visit and cannot replace a direct claim', () => {
+  const pet = dealt('member:jeber', 'Pet (Jeber) - owner unknown', 'other', 100)
+  const inferred = dealt('allypet:kyle:jeber', 'Pet (Jeber) - Kyle (pet spell)', 'allyPet', 100)
+  const change = { visit: '1', pet: 'Jeber', owner: 'Bob' }
+  const saved = readAssignments(saveAssignment([], change))
+  assert.equal(editablePet(ZOB), null)
+  assert.deepEqual(readAssignments('[null, {}, 1]'), [])
+  for (const original of [pet, inferred]) {
+    const rows = [BOB, ZOB, original]
+    const corrected = assignPets(rows, saved, '1')
+    const [group] = petGroupRows(corrected)
+    assert.equal(group.total, 6100)
+    assert.equal(group.lines[2].label, 'Jeber (manual)')
+    assert.equal(group.lines[2].source.skills, original.skills)
+    assert.equal(assignPets(rows, saved, '2'), rows)
+    assert.equal(assignPets(rows, readAssignments(saveAssignment(saved, { ...change, owner: '' })), '1'), rows)
+  }
+})
+
+test('two pets share an idle owner in the grouped meter without adding any damage', () => {
+  const pet = dealt('allypet:bob:jeber', 'Pet (Jeber) - Bob (pet spell)', 'allyPet', 100)
+  const panel = groupedPanel(meterPanel([ZOB, pet], false, null), true)
+  assert.ok(panel.level === 1 && panel.groups?.length === 1)
+  assert.deepEqual(panel.groups[0].lines.map((l) => l.label), ['Bob', 'Zobaner', 'Jeber (pet spell)'])
+  assert.equal(panel.groups[0].total, 2100)
+  assert.equal(panel.sources.length, 2)
+})
 
 test('combined pet rows keep both active DPS and swings against invulnerable targets', () => {
   const owner = { ...YOU, activeDps: 80, missBreakdown: { ...YOU.missBreakdown, invulnerable: 2 } }

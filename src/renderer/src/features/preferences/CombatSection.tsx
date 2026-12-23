@@ -65,7 +65,7 @@ const LAYOUT_HINT: Record<PetLayout, string> = {
   separate:
     'Your pet gets its own bar beside yours, and each bar drills into its own skills. The DPS chart’s gold line is you alone; your pet and your group get lines of their own.',
   grouped:
-    'Each pet sits on the line under its owner, grouped by a shared bar, with the pair’s total on the right. A group-mate’s pet joins its owner once they have typed /pet who leader near you. The Overview card shows your pet inside your bar.'
+    'Click a total to show or hide the player and pets. Pet spells and summon timing can identify owners without /pet who leader. In Everyone, right-click an unknown or inferred pet to assign its owner for this zone visit. Turn off combined pet bars to edit individual pets.'
 }
 
 /**

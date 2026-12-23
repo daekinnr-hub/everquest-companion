@@ -54,6 +54,8 @@ pub enum AllyVia {
     Leader,
     /// Guessed from a group mate's summon (`infer_summon_owner`). Never a charm.
     Summon,
+    /// A named, pet-targeted spell is stronger evidence than a timing guess.
+    PetSpell,
     /// The pet's own name states its owner (`Brindle`s warder`, `bind_by_name`).
     Name,
 }

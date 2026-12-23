@@ -54,7 +54,7 @@
 //     reads `outTotal`, so the two can't drift.
 
 import { flattenSkills, type SkillRow } from './dashboardData'
-import { combinedRate, foldPetsIntoMasters, masterOfPet, petGroupRows, petsByMaster, type PetGroupRow } from '../../../../shared/combatPetGroups'
+import { combinedRate, foldPetsIntoMasters, includeIdleOwners, masterOfPet, petGroupRows, petsByMaster, type PetGroupRow } from '../../../../shared/combatPetGroups'
 import { packById, packHolding, packPets, type PackedSources, type PetPackOpts } from '../../../../shared/combatPetPacks'
 import { byRate, rankByRate, rateWidth, topRate } from '../../../../shared/meterRank'
 import { activeSum, withDpsMode, type DpsClock } from '../../../../shared/meterDpsMode'
@@ -362,7 +362,7 @@ export function panelRate(panel: MeterPanel, dps: number): number {
  * only the level-1 drawing changes. Any other level, or `on` false, comes back by reference.
  */
 export function groupedPanel(panel: MeterPanel, on: boolean): MeterPanel {
-  return on && panel.level === 1 ? { ...panel, groups: petGroupRows(panel.sources) } : panel
+  return on && panel.level === 1 ? { ...panel, groups: petGroupRows(includeIdleOwners(panel.sources)) } : panel
 }
 
 /** What a panel is built with beyond the rows, the layout and the drill. */

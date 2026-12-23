@@ -11,6 +11,7 @@
 // scope/dimension resolution) and the mob-drill arm that only this surface has.
 
 import { useMemo } from 'react'
+import { PetOwnerControls, usePetOwners } from './PetOwnerControls'
 import { Box, Paper, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { TargetSkillBars } from './CombatDashboard'
 import { DefensePanel } from './DefensePanel'
@@ -367,7 +368,6 @@ export function SegmentBody({
   // Opens on Damage breakdown (the ruling above); only a Back to the tab puts back the one left (lib/viewHistory.ts).
   const [tab, setTab] = useHistoryState<MeterTab>('combat', 'segmentTab', 'damage')
   const [dpsMode] = useDpsMode()
-  const dim = scopedDimension(seg, mode, { scope, roster, dpsMode })
   const [petLayout] = usePetLayout()
   // Show the self row as the tailed character's own name — `Primitive (You)` — when the user
   // asked for it (features/combat/selfMeterLabel.ts). Off by default: `withSelfLabel` hands back
@@ -376,6 +376,8 @@ export function SegmentBody({
   // on the Incoming (attackers) list is nearly impossible, and if one ever appears the
   // `<Char> (You)` label is still the correct thing to show for it.
   const selfName = useModule<CharacterSnap>('character')?.character?.name ?? null
+  const owners = usePetOwners(seg, selfName)
+  const dim = scopedDimension({ ...seg, entities: owners.entities }, mode, { scope, roster, dpsMode })
   const selfLabel = selfMeterLabel(selfName, useShowSelfName())
   const scoped = withSelfLabel(dim.rows, selfLabel)
   // THE one row builder — the same call the floating overlay makes (petRows.meterPanel). Nesting
@@ -474,18 +476,20 @@ export function SegmentBody({
       {tabbed && <MeterTabs mode={mode} tab={shownTab} setTab={setTab} died={died} />}
       {/* What the You / Group scope keeps off the list at its top level, with Show = Everyone. */}
       <ScopeHiddenNote count={dim.scopedOut} top={drill === null} scope={scope} roster={roster} />
-      <SegmentContent
-        seg={seg}
-        sources={scoped}
-        mode={mode}
-        panel={panel}
-        scope={scope}
-        roster={roster}
-        d={d}
-        drill={drill}
-        setDrill={setDrill}
-        tab={shownTab}
-      />
+      <PetOwnerControls value={owners}>
+        <SegmentContent
+          seg={seg}
+          sources={scoped}
+          mode={mode}
+          panel={panel}
+          scope={scope}
+          roster={roster}
+          d={d}
+          drill={drill}
+          setDrill={setDrill}
+          tab={shownTab}
+        />
+      </PetOwnerControls>
     </Paper>
   )
 }

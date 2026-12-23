@@ -5,7 +5,8 @@
 // Every bar is its own true length and text never sizes one; every row ends in a total box, the
 // boxes in one column down the list. No hover, as on every overlay bar (JOS-358).
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
+import { OwnerTotal, usePetMenu } from '../features/combat/PetOwnerControls'
 import type { OverlayDrill } from '@shared/types'
 import type { PetGroupLine, PetGroupRow } from '@shared/combatPetGroups'
 import { bothCells, formatNum as fmt, formatRate } from '../lib/formatRate'
@@ -31,11 +32,17 @@ function Line({
   onClick?: () => void
 }): JSX.Element {
   const e = line.source
+  const menu = usePetMenu(e)
   return (
     <div
       data-testid="overlay-group-line"
+      {...(onClick ? menu : {})}
       onClick={onClick}
-      style={{ position: 'relative', minWidth: 0, cursor: onClick ? 'pointer' : 'default' }}
+      style={{
+        position: 'relative',
+        minWidth: 0,
+        cursor: onClick ? 'pointer' : 'default'
+      }}
     >
       <div
         style={{
@@ -62,16 +69,30 @@ function Line({
           textShadow: '0 1px 2px rgba(0,0,0,0.9)'
         }}
       >
-        <span style={{ color: 'rgba(255,255,255,0.55)', width: 12, flexShrink: 0, textAlign: 'right' }}>{rank ?? ''}</span>
-        <span style={{ fontWeight: 600, flexGrow: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span
+          style={{
+            color: 'rgba(255,255,255,0.55)',
+            width: 12,
+            flexShrink: 0,
+            textAlign: 'right'
+          }}
+        >
+          {rank ?? ''}
+        </span>
+        <span
+          style={{
+            fontWeight: 600,
+            flexGrow: 1,
+            minWidth: 0,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis'
+          }}
+        >
           {line.label}
           {rank !== null && kindSuffix(e)}
         </span>
-        {pair && (
-          <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-            {rateTotal(e)}
-          </span>
-        )}
+        {pair && <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{rateTotal(e)}</span>}
       </div>
     </div>
   )
@@ -91,7 +112,8 @@ function TotalBox({ row, pair }: { row: PetGroupRow; pair: boolean }): JSX.Eleme
         padding: '0 6px',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'center',
+        justifyContent: pair ? 'flex-start' : 'center',
+        paddingTop: pair ? 2 : 0,
         alignItems: 'flex-end',
         fontSize: 11,
         lineHeight: 1.25,
@@ -126,10 +148,19 @@ function GroupRow({
   setDrill: ((d: OverlayDrill | null) => void) | null
 }): JSX.Element {
   const pair = row.lines.length > 1
+  const [closed, setClosed] = useState(false)
+  const collapsed = pair && closed
+  const count = pair && !collapsed ? row.lines.length + 1 : 1
   return (
     <div
       data-testid="overlay-group-row"
-      style={{ display: 'grid', gridColumn: '1 / -1', gridTemplateColumns: 'subgrid', height: LINE_H * row.lines.length, marginBottom: 2 }}
+      style={{
+        display: 'grid',
+        gridColumn: '1 / -1',
+        gridTemplateColumns: 'subgrid',
+        height: LINE_H * count,
+        marginBottom: 2
+      }}
     >
       <div
         style={{
@@ -139,24 +170,43 @@ function GroupRow({
           overflow: 'hidden',
           background: 'rgba(255,255,255,0.06)',
           display: 'grid',
-          gridTemplateRows: `repeat(${row.lines.length}, 1fr)`
+          gridTemplateRows: `repeat(${count}, 1fr)`
         }}
       >
         {/* The pair's shared bar, behind both lines, at the pair's own length. */}
         {pair && (
-          <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${row.pct}%`, background: GROUP_COLOR, opacity: 0.8 }} />
-        )}
-        {row.lines.map((l, i) => (
-          <Line
-            key={l.source.id}
-            line={l}
-            rank={i === 0 ? rank : null}
-            pair={pair}
-            onClick={setDrill ? () => setDrill({ entityId: l.source.id }) : undefined}
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: `${row.pct}%`,
+              background: GROUP_COLOR,
+              opacity: 0.8
+            }}
           />
-        ))}
+        )}
+        {pair && (
+          <OwnerTotal
+            name={row.lines[0].label}
+            rank={rank}
+            collapsed={collapsed}
+            toggle={setDrill ? () => setClosed(!closed) : undefined}
+          />
+        )}
+        {!collapsed &&
+          row.lines.map((l, i) => (
+            <Line
+              key={l.source.id}
+              line={l}
+              rank={i === 0 ? rank : null}
+              pair={pair}
+              onClick={setDrill && (l.source.total || l.source.skills.length) ? () => setDrill({ entityId: l.source.id }) : undefined}
+            />
+          ))}
       </div>
-      <TotalBox row={row} pair={pair} />
+      <TotalBox row={row} pair={pair && !collapsed} />
     </div>
   )
 }

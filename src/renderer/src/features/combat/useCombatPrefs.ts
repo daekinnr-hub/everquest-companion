@@ -167,8 +167,12 @@ function readRaw(key: string): string | null {
 export function usePetLayout(): [PetLayout, (v: PetLayout) => void] {
   const value = useSyncExternalStore<PetLayout>(
     subscribe,
-    () => unsavedLayout ?? readPetLayout(readRaw(PET_LAYOUT_KEY), readRaw(LEGACY_PET_ROW_KEY)),
-    () => 'nested'
+    () => {
+      const layout = readRaw(PET_LAYOUT_KEY)
+      const legacy = readRaw(LEGACY_PET_ROW_KEY)
+      return unsavedLayout ?? (layout === null && legacy === null ? 'grouped' : readPetLayout(layout, legacy))
+    },
+    () => 'grouped'
   )
   const set = useCallback((v: PetLayout) => {
     try {

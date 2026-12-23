@@ -56,7 +56,7 @@ export function petsLabel(owner: string | null | undefined): string {
 function ownerInLabel(label: string): string | null {
   const cut = label.lastIndexOf(') - ')
   if (!label.startsWith('Pet (') || cut < 0) return null
-  const owner = label.slice(cut + ') - '.length).replace(/ \(guessed\)$/, '').trim()
+  const owner = label.slice(cut + ') - '.length).replace(/ \((?:guessed|pet spell|manual)\)$/, '').trim()
   return owner || null
 }
 

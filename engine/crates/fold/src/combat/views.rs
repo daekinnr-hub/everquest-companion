@@ -419,6 +419,8 @@ pub struct HealerView {
 #[serde(rename_all = "camelCase")]
 pub struct SegmentView {
     id: String,
+    /// Visit clock for local pet corrections shared across fights in this stay.
+    pet_session: i64,
     kind: &'static str,
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -875,6 +877,10 @@ fn build_view(spec: ViewSpec) -> SegmentView {
     incoming_healers.sort_by_key(|h| std::cmp::Reverse(h.total));
     let (rate_sec, active_rate_sec) = (spec.rate.sec, spec.rate.active_sec);
     SegmentView {
+        pet_session: spec.st.zone_history.iter().map(|z| z.start_ts)
+            .chain(std::iter::once(spec.st.zone_start_ts))
+            .filter(|&start| start > 0 && start <= spec.start_ts)
+            .max().unwrap_or(spec.start_ts),
         out_dps: out_total as f64 / rate_sec,
         active_dps: out_total as f64 / active_rate_sec,
         in_dps: in_total as f64 / duration_sec,

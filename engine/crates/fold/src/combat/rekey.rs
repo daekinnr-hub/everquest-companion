@@ -105,12 +105,12 @@ impl EngineState {
     /// A guessed owner (`AllyVia::Summon`) has been replaced by a statement: the guessed row goes
     /// to the row the statement names. `guess` is the bind as it was before the statement.
     pub fn settle_guessed_pet(&mut self, guess: &super::ally::AllyBind, to: &SourceRef) {
-        if guess.via != super::ally::AllyVia::Summon {
+        if !matches!(guess.via, super::ally::AllyVia::Summon | super::ally::AllyVia::PetSpell) {
             return;
         }
         let from = super::routing::ally_pet_source(guess);
         // A guessed row is this owner's and this pet's by its id, so every stay holding it moves.
-        self.move_in_closed_stays(&from.id, to, Some(i64::MIN));
+        self.move_in_closed_stays(&from.id, to, Some(guess.bound_ts));
         if self.move_recorded(&from.id, to) {
             let ts = self.last_activity_ts;
             self.log_lazy(ts, "charm", "info", || {

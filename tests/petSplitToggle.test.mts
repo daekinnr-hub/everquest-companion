@@ -42,8 +42,11 @@ test('a press splits and merges through the one layout key, and the split layout
   g.localStorage.removeItem(PET_SPLIT_LAYOUT_KEY)
   const toggle = mountHook(() => usePetSplit())
   const meter = mountHook(() => usePetLayout())
-  assert.equal(toggle.value[0], false, 'a fresh install: every pet inside its owner’s bar')
-  assert.equal(meter.value[0], 'nested')
+  assert.equal(toggle.value[0], true, 'Krieg opens with each pet below its owner')
+  assert.equal(meter.value[0], 'grouped')
+  toggle.act(() => toggle.value[1]())
+  assert.equal(toggle.value[0], false)
+  assert.equal(meter.render()[0], 'nested')
 
   toggle.act(() => toggle.value[1]())
   assert.equal(g.localStorage.getItem(PET_LAYOUT_KEY), 'grouped', 'split the first time: With its owner')

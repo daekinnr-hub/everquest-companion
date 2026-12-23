@@ -44,6 +44,7 @@ use eqlog::names::{id_key, id_key_ref, warder_owner};
 use std::borrow::Cow;
 
 mod member_procs;
+mod pet_evidence;
 
 /// Fold one canonical event into the state machine.
 pub fn ingest_event(st: &mut EngineState, ev: &Event) {
@@ -73,6 +74,7 @@ pub fn ingest_event(st: &mut EngineState, ev: &Event) {
     // resist or a heal that opened the next pull was booked in the fight that had ended, and the
     // same log read differently after a restart (tests/replay_matches_live.rs).
     eval_closure(st, ev.ts());
+    pet_evidence::observe(st, ev);
     // The two families a meter is drawn from are counted for the `combat` cursor
     // (`EngineState::meter_lines`); casts, choices and annotations move no meter row by themselves.
     if ingest_world(st, ev) || ingest_combat(st, ev) {

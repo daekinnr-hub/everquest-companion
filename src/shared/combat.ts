@@ -387,6 +387,7 @@ export interface SourceView {
 
 export interface SegmentView {
   id: string
+  petSession?: number
   kind: 'fight' | 'zone'
   name: string
   zone?: string

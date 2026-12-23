@@ -29,6 +29,7 @@ import { useOverlayModule } from './useOverlayModule'
 import { selfMeterLabel, withSelfLabel } from '../features/combat/selfMeterLabel'
 import { useShowSelfName } from '../features/combat/useSelfMeterName'
 import { scopeSources } from '../features/combat/meterScope'
+import { PetOwnerControls, usePetOwners } from '../features/combat/PetOwnerControls'
 import { landEvidence } from '../features/combat/landEvidence'
 import { MeterCrumb, type CrumbTotal } from './meterCrumb'
 import { BothCols, BothHead, rateTotal } from './meterBothCols'
@@ -437,7 +438,8 @@ export function MeterBars({
   // …and the SAME scope filter, out of the same shared module (features/combat/meterScope). It
   // returns the identical array by reference when nothing is filtered out, so a solo session
   // pays nothing and this memo does not churn.
-  const scoped = useMemo(() => scopeSources(seg?.entities ?? [], scope, roster), [seg, scope, roster])
+  const owners = usePetOwners(seg, selfName)
+  const scoped = useMemo(() => scopeSources(owners.entities, scope, roster), [owners.entities, scope, roster])
   // The self relabel rides on top — `withSelfLabel` returns `scoped` BY REFERENCE when the label
   // is null (pref off, or the name not known yet) or no row is the self row, so the default path
   // is reference-stable and this memo does not churn either.
@@ -482,7 +484,9 @@ export function MeterBars({
 
   return (
     <MeterCrumb name={null} dur={dur} total={total} tag={tag} onBack={null}>
-      <Level1Bars panel={panel} both={both} setDrill={setDrill} />
+      <PetOwnerControls value={owners}>
+        <Level1Bars panel={panel} both={both} setDrill={setDrill} />
+      </PetOwnerControls>
     </MeterCrumb>
   )
 }

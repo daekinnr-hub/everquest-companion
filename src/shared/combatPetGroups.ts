@@ -206,11 +206,12 @@ export function pairedPetLabel(pet: SourceView, master: SourceView): string {
   if (pet.kind !== 'allyPet') return pet.name
   const head = 'Pet ('
   const tail = `) - ${master.name}`
-  const n = pet.name
+  const tag = / \((?:guessed|pet spell|manual)\)$/.exec(pet.name)?.[0] ?? ''
+  const n = pet.name.slice(0, pet.name.length - tag.length)
   const fits = n.startsWith(head) && n.length > head.length + tail.length
   return fits && n.slice(n.length - tail.length).toLowerCase() === tail.toLowerCase()
-    ? n.slice(head.length, n.length - tail.length)
-    : n
+    ? n.slice(head.length, n.length - tail.length) + tag
+    : pet.name
 }
 
 /**
@@ -219,6 +220,30 @@ export function pairedPetLabel(pet: SourceView, master: SourceView): string {
  */
 export function combinedRate(sources: readonly SourceView[]): number {
   return sources.reduce((n, s) => n + s.dps, 0)
+}
+
+function idleOwner(pet: SourceView): { id: string; name: string } | null {
+  if (pet.kind === 'pet') return { id: 'you', name: 'You' }
+  if (pet.kind !== 'allyPet') return null
+  const key = ownerKeyOf(pet.id)
+  const name = /\) - ([a-z]+)(?: \(.+\))?$/i.exec(pet.name)?.[1] ?? /^([a-z]+)'s Pets$/i.exec(pet.name)?.[1]
+  if (!name) return null
+  return name.toLowerCase() === key ? { id: 'member:' + key, name } : null
+}
+
+/** For the grouped display only. A pet can fight while its owner deals no damage.
+ * Add one zero line for that owner without changing the sources used for totals or drills. */
+export function includeIdleOwners(sources: SourceView[]): SourceView[] {
+  const seen = new Set(sources.map((row) => row.id))
+  const extra: SourceView[] = []
+  for (const pet of sources) {
+    const owner = idleOwner(pet)
+    if (!owner || seen.has(owner.id)) continue
+    seen.add(owner.id)
+    extra.push({ ...owner, kind: owner.id === 'you' ? 'you' : 'other', pct: 0, ...summedFigures([]),
+      ...(pet.activeDps === undefined ? {} : { activeDps: 0 }), skills: [], categories: [] })
+  }
+  return extra.length ? [...sources, ...extra] : sources
 }
 
 /** One printed line of the grouped list: a source (a row's first line has the rank), or a pair's total. */
